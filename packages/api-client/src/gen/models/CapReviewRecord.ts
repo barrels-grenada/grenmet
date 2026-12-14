@@ -7,7 +7,6 @@ import type { CapReviewRecordPropertiesOutcomeEnum } from "./CapReviewRecordProp
 
 /**
  * @description An optional colleague review (owner decision 2026-10-23); never blocks.
- * @type object
  */
 export type CapReviewRecord = {
   outcome: CapReviewRecordPropertiesOutcomeEnum;

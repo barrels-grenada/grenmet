@@ -11,32 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsUpdateSuggestion } from "../clients/eventsUpdateSuggestion.js";
-import type {
-  EventsUpdateSuggestionOptions,
-  EventsUpdateSuggestionStatus200,
-  EventsUpdateSuggestionStatus401,
-  EventsUpdateSuggestionStatus403,
-  EventsUpdateSuggestionStatus404,
-  EventsUpdateSuggestionStatus422,
-  EventsUpdateSuggestionStatus429,
-} from "../models/EventsUpdateSuggestion.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SuggestionPublic } from "../models/SuggestionPublic.js";
+import type { SuggestionUpdate } from "../models/SuggestionUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUpdateSuggestionStatus429 = ApiError | ErrorMessage;
+
+type EventsUpdateSuggestionOptions = {
+  body: SuggestionUpdate;
+  path: {
+    suggestion_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsUpdateSuggestionMutationKey = () =>
   [{ url: "/api/v1/events/moderation/suggestions/:suggestion_id" }] as const;
 
 export function eventsUpdateSuggestionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsUpdateSuggestionMutationKey();
   return mutationOptions<
-    EventsUpdateSuggestionStatus200,
+    SuggestionPublic,
     ResponseErrorConfig<
-      | EventsUpdateSuggestionStatus401
-      | EventsUpdateSuggestionStatus403
-      | EventsUpdateSuggestionStatus404
-      | EventsUpdateSuggestionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateSuggestionStatus429
     >,
     EventsUpdateSuggestionOptions,
@@ -55,26 +65,35 @@ export function eventsUpdateSuggestionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/events/moderation/suggestions/{suggestion_id}`
  * @description Approve or reject a resident suggestion.
  * @summary Review a suggestion
- * {@link /api/v1/events/moderation/suggestions/:suggestion_id}
  */
 export function useEventsUpdateSuggestion<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsUpdateSuggestionStatus200,
+      SuggestionPublic,
       ResponseErrorConfig<
-        | EventsUpdateSuggestionStatus401
-        | EventsUpdateSuggestionStatus403
-        | EventsUpdateSuggestionStatus404
-        | EventsUpdateSuggestionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsUpdateSuggestionStatus429
       >,
       EventsUpdateSuggestionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,12 +105,12 @@ export function useEventsUpdateSuggestion<TContext>(
   const baseOptions = eventsUpdateSuggestionMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsUpdateSuggestionStatus200,
+    SuggestionPublic,
     ResponseErrorConfig<
-      | EventsUpdateSuggestionStatus401
-      | EventsUpdateSuggestionStatus403
-      | EventsUpdateSuggestionStatus404
-      | EventsUpdateSuggestionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateSuggestionStatus429
     >,
     EventsUpdateSuggestionOptions,
@@ -99,12 +118,12 @@ export function useEventsUpdateSuggestion<TContext>(
   >;
 
   return useMutation<
-    EventsUpdateSuggestionStatus200,
+    SuggestionPublic,
     ResponseErrorConfig<
-      | EventsUpdateSuggestionStatus401
-      | EventsUpdateSuggestionStatus403
-      | EventsUpdateSuggestionStatus404
-      | EventsUpdateSuggestionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateSuggestionStatus429
     >,
     EventsUpdateSuggestionOptions,
@@ -117,12 +136,12 @@ export function useEventsUpdateSuggestion<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsUpdateSuggestionStatus200,
+    SuggestionPublic,
     ResponseErrorConfig<
-      | EventsUpdateSuggestionStatus401
-      | EventsUpdateSuggestionStatus403
-      | EventsUpdateSuggestionStatus404
-      | EventsUpdateSuggestionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateSuggestionStatus429
     >,
     EventsUpdateSuggestionOptions,

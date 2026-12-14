@@ -8,7 +8,6 @@ import type { AccessRequestPublic } from "./AccessRequestPublic.js";
 export type AccessStatusPublic = {
   /**
    * @description Whether the organisation holds gmsdash.
-   * @type boolean
    */
   entitled: boolean;
   /**

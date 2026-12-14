@@ -6,34 +6,50 @@
 import * as z from "zod";
 import { stationSettingsPropertiesPendingItemsEnumSchema } from "./stationSettingsPropertiesPendingItemsEnumSchema.js";
 
-export const stationSettingsSchema = z
-  .object({
-    station_id: z.string(),
-    total_correction_hpa: z
-      .union([z.number(), z.null()])
-      .optional()
-      .describe("Total barometer correction; null until supplied."),
-    qfe_offset_hpa: z
-      .union([z.number(), z.null()])
-      .optional()
-      .describe("QFE minus station pressure; null until supplied."),
-    sea_level_offset_hpa: z
-      .union([z.number(), z.null()])
-      .optional()
-      .describe(
-        "Mean sea level pressure minus station pressure; null until supplied."
-      ),
-    qnh_offset_hpa: z
-      .union([z.number(), z.null()])
-      .optional()
-      .describe("QNH minus mean sea level pressure; null until supplied."),
-    pending: z
-      .array(stationSettingsPropertiesPendingItemsEnumSchema)
-      .optional()
-      .describe("The amounts that are still empty."),
-    updated_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    updated_by: z.union([z.string(), z.null()]).optional(),
-  })
-  .describe(
-    "Fixed amounts (hPa) the register uses to work out the pressures.\n\nStation pressure = barometer as read + total correction; QFE = station\npressure + QFE offset; mean sea level pressure = station pressure + sea level\noffset; QNH = mean sea level pressure + QNH offset. 78958 is seeded with the\nowner-confirmed 0.0, 0.3, 1.0 and 0.1; other stations start empty."
-  );
+/**
+ * StationSettings
+ * Fixed amounts (hPa) the register uses to work out the pressures.
+ * Station pressure = barometer as read + total correction; QFE = station
+ * pressure + QFE offset; mean sea level pressure = station pressure + sea level
+ * offset; QNH = mean sea level pressure + QNH offset. 78958 is seeded with the
+ * owner-confirmed 0.0, 0.3, 1.0 and 0.1; other stations start empty.
+ */
+export const stationSettingsSchema = z.object({
+  /**
+   * Station Id
+   */
+  station_id: z.string(),
+  /**
+   * Total Correction Hpa
+   * Total barometer correction; null until supplied.
+   */
+  total_correction_hpa: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Qfe Offset Hpa
+   * QFE minus station pressure; null until supplied.
+   */
+  qfe_offset_hpa: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Sea Level Offset Hpa
+   * Mean sea level pressure minus station pressure; null until supplied.
+   */
+  sea_level_offset_hpa: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Qnh Offset Hpa
+   * QNH minus mean sea level pressure; null until supplied.
+   */
+  qnh_offset_hpa: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Pending
+   * The amounts that are still empty.
+   */
+  pending: z.array(stationSettingsPropertiesPendingItemsEnumSchema).optional(),
+  /**
+   * Updated At
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Updated By
+   */
+  updated_by: z.union([z.string(), z.null().nullable()]).optional(),
+});

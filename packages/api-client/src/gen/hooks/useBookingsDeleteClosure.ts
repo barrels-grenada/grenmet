@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsDeleteClosure } from "../clients/bookingsDeleteClosure.js";
-import type {
-  BookingsDeleteClosureOptions,
-  BookingsDeleteClosureStatus204,
-  BookingsDeleteClosureStatus400,
-  BookingsDeleteClosureStatus401,
-  BookingsDeleteClosureStatus403,
-  BookingsDeleteClosureStatus404,
-  BookingsDeleteClosureStatus409,
-  BookingsDeleteClosureStatus422,
-} from "../models/BookingsDeleteClosure.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsDeleteClosureOptions = {
+  body?: never;
+  path: {
+    closure_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsDeleteClosureMutationKey = () =>
   [{ url: "/api/v1/bookings/org/closures/:closure_id" }] as const;
 
 export function bookingsDeleteClosureMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsDeleteClosureMutationKey();
   return mutationOptions<
-    BookingsDeleteClosureStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteClosureStatus400
-      | BookingsDeleteClosureStatus401
-      | BookingsDeleteClosureStatus403
-      | BookingsDeleteClosureStatus404
-      | BookingsDeleteClosureStatus409
-      | BookingsDeleteClosureStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteClosureOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsDeleteClosureMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/bookings/org/closures/{closure_id}`
  * @description Removes one closure. Deleting a closure already removed returns 204 again. Another business's closure answers 404. A member needs `bookings.closures.delete` (owners and admins hold it).
  * @summary Reopen the business for a closure
- * {@link /api/v1/bookings/org/closures/:closure_id}
  */
 export function useBookingsDeleteClosure<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsDeleteClosureStatus204,
+      unknown,
       ResponseErrorConfig<
-        | BookingsDeleteClosureStatus400
-        | BookingsDeleteClosureStatus401
-        | BookingsDeleteClosureStatus403
-        | BookingsDeleteClosureStatus404
-        | BookingsDeleteClosureStatus409
-        | BookingsDeleteClosureStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsDeleteClosureOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsDeleteClosure<TContext>(
   const baseOptions = bookingsDeleteClosureMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsDeleteClosureStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteClosureStatus400
-      | BookingsDeleteClosureStatus401
-      | BookingsDeleteClosureStatus403
-      | BookingsDeleteClosureStatus404
-      | BookingsDeleteClosureStatus409
-      | BookingsDeleteClosureStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteClosureOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsDeleteClosureStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteClosureStatus400
-      | BookingsDeleteClosureStatus401
-      | BookingsDeleteClosureStatus403
-      | BookingsDeleteClosureStatus404
-      | BookingsDeleteClosureStatus409
-      | BookingsDeleteClosureStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteClosureOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsDeleteClosure<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsDeleteClosureStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteClosureStatus400
-      | BookingsDeleteClosureStatus401
-      | BookingsDeleteClosureStatus403
-      | BookingsDeleteClosureStatus404
-      | BookingsDeleteClosureStatus409
-      | BookingsDeleteClosureStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteClosureOptions,
     TContext

@@ -4,34 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutUpdateEndpointOptions,
-  WebhooksOutUpdateEndpointResponses,
-} from "../models/WebhooksOutUpdateEndpoint.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookEndpointPublic } from "../models/WebhookEndpointPublic.js";
+import type { WebhookEndpointUpdate } from "../models/WebhookEndpointUpdate.js";
+
+type WebhooksOutUpdateEndpointResponses = {
+  "200": WebhookEndpointPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `PATCH /api/v1/webhooks-out/org/endpoints/{endpoint_id}`
  * @description Change the URL, description or subscribed events. Setting `status` to `active` re-enables a disabled endpoint and resets its failure count.
  * @summary Update a webhook endpoint
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id}
  */
 export function webhooksOutUpdateEndpoint<ThrowOnError extends boolean = true>(
-  options: Options<WebhooksOutUpdateEndpointOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WebhookEndpointUpdate;
+      path: {
+        endpoint_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WebhooksOutUpdateEndpointResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutUpdateEndpointResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutUpdateEndpointResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/webhooks-out/org/endpoints/{endpoint_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WebhooksOutUpdateEndpointResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

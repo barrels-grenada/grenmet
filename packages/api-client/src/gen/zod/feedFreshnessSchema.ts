@@ -6,12 +6,34 @@
 import * as z from "zod";
 import { feedStatusSchema } from "./feedStatusSchema.js";
 
+/**
+ * FeedFreshness
+ */
 export const feedFreshnessSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string(),
-  status: feedStatusSchema.describe(
-    "fresh: last success within its window. stale: older than the window.\nnever: no success recorded yet. unknown: telemetry off or Redis unreachable.\ndisabled: the feed's flag is off, so it is not expected to run.\n\nShared with ``JobFreshness``. A job is never ``disabled``: every tracked job is\nscheduled, and whether it alerts is a separate field."
-  ),
+  /**
+   * FeedStatus
+   * fresh: last success within its window. stale: older than the window.
+   * never: no success recorded yet. unknown: telemetry off or Redis unreachable.
+   * disabled: the feed's flag is off, so it is not expected to run.
+   *
+   * Shared with ``JobFreshness``. A job is never ``disabled``: every tracked job is
+   * scheduled, and whether it alerts is a separate field.
+   */
+  status: feedStatusSchema,
+  /**
+   * Enabled
+   */
   enabled: z.boolean(),
-  last_success_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Last Success At
+   */
+  last_success_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Max Age Minutes
+   */
   max_age_minutes: z.int(),
 });

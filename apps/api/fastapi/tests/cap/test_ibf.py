@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Permission, Role, User
-from src.cap import ibf, ibf_suggest, profiles
+from src.cap import ibf_suggest, profiles
 from src.cap.escalation import (
     IBF_LIBRARY,
     IMPACT_PARAMETER,
@@ -20,6 +20,7 @@ from src.cap.escalation import (
 )
 from src.cap.profile_schemas import CapProfileDefinition, CapProfileSave
 from src.exceptions import AuthorizationError, NotFoundError
+from src.utils import risk_matrix as ibf
 from src.wxproducts import service
 from tests.cap.test_profiles import definition
 from tests.cap.test_profiles import profile_session as profile_session

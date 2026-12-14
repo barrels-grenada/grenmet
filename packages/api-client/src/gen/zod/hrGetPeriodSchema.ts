@@ -8,26 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rosterPeriodDetailsSchema } from "./rosterPeriodDetailsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrGetPeriodPathPeriodIdSchema = z.uuid();
 
+/**
+ * RosterPeriodDetails
+ */
 export const hrGetPeriodStatus200Schema = rosterPeriodDetailsSchema;
 
-export const hrGetPeriodStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPeriodStatus401Schema = apiErrorSchema;
 
-export const hrGetPeriodStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPeriodStatus403Schema = apiErrorSchema;
 
-export const hrGetPeriodStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPeriodStatus404Schema = apiErrorSchema;
 
-export const hrGetPeriodStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetPeriodStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetPeriodResponseSchema = hrGetPeriodStatus200Schema;
 
@@ -39,5 +52,5 @@ export const hrGetPeriodErrorSchema = z.union([
 ]);
 
 export const hrGetPeriodPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrGetPeriodPathPeriodIdSchema,
 });

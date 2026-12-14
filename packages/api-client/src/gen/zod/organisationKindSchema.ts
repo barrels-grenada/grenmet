@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * OrganisationKind
+ */
 export const organisationKindSchema = z.enum(["barrels", "client", "business"]);

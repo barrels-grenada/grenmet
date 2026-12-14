@@ -39,6 +39,8 @@ MOVES: dict[WarningStatus, Callable[[AviationWarning], None]] = {
         w, actor_id=ISSUER, reason=None
     ),
     WarningStatus.EXPIRED: transitions.expire_warning,
+    WarningStatus.SUPERSEDED: transitions.supersede_warning,
+    WarningStatus.DISCARDED: lambda w: transitions.discard_warning(w, actor_id=DRAFTER),
 }
 
 
@@ -67,6 +69,8 @@ def test_every_illegal_move_is_refused(
         (WarningStatus.CHECKED, WarningStatus.ISSUED),
         (WarningStatus.ISSUED, WarningStatus.CANCELLED),
         (WarningStatus.ISSUED, WarningStatus.EXPIRED),
+        (WarningStatus.ISSUED, WarningStatus.SUPERSEDED),
+        (WarningStatus.DRAFT, WarningStatus.DISCARDED),
     ],
 )
 def test_legal_moves(start: WarningStatus, target: WarningStatus) -> None:

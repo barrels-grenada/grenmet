@@ -11,34 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsOpenTill } from "../clients/eventsOpenTill.js";
-import type {
-  EventsOpenTillOptions,
-  EventsOpenTillStatus201,
-  EventsOpenTillStatus401,
-  EventsOpenTillStatus403,
-  EventsOpenTillStatus404,
-  EventsOpenTillStatus409,
-  EventsOpenTillStatus422,
-  EventsOpenTillStatus429,
-} from "../models/EventsOpenTill.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TillOpen } from "../models/TillOpen.js";
+import type { TillPublic } from "../models/TillPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOpenTillStatus429 = ApiError | ErrorMessage;
+
+type EventsOpenTillOptions = {
+  body: TillOpen;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsOpenTillMutationKey = () =>
   [{ url: "/api/v1/events/manage/:listing_id/outlet/till" }] as const;
 
 export function eventsOpenTillMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsOpenTillMutationKey();
   return mutationOptions<
-    EventsOpenTillStatus201,
+    TillPublic,
     ResponseErrorConfig<
-      | EventsOpenTillStatus401
-      | EventsOpenTillStatus403
-      | EventsOpenTillStatus404
-      | EventsOpenTillStatus409
-      | EventsOpenTillStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsOpenTillStatus429
     >,
     EventsOpenTillOptions,
@@ -58,27 +69,36 @@ export function eventsOpenTillMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/outlet/till`
  * @description Start today's till with an opening float. One till per staff member, event and Grenada day.
  * @summary Open my cash till
- * {@link /api/v1/events/manage/:listing_id/outlet/till}
  */
 export function useEventsOpenTill<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsOpenTillStatus201,
+      TillPublic,
       ResponseErrorConfig<
-        | EventsOpenTillStatus401
-        | EventsOpenTillStatus403
-        | EventsOpenTillStatus404
-        | EventsOpenTillStatus409
-        | EventsOpenTillStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsOpenTillStatus429
       >,
       EventsOpenTillOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,13 +110,13 @@ export function useEventsOpenTill<TContext>(
   const baseOptions = eventsOpenTillMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsOpenTillStatus201,
+    TillPublic,
     ResponseErrorConfig<
-      | EventsOpenTillStatus401
-      | EventsOpenTillStatus403
-      | EventsOpenTillStatus404
-      | EventsOpenTillStatus409
-      | EventsOpenTillStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsOpenTillStatus429
     >,
     EventsOpenTillOptions,
@@ -104,13 +124,13 @@ export function useEventsOpenTill<TContext>(
   >;
 
   return useMutation<
-    EventsOpenTillStatus201,
+    TillPublic,
     ResponseErrorConfig<
-      | EventsOpenTillStatus401
-      | EventsOpenTillStatus403
-      | EventsOpenTillStatus404
-      | EventsOpenTillStatus409
-      | EventsOpenTillStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsOpenTillStatus429
     >,
     EventsOpenTillOptions,
@@ -123,13 +143,13 @@ export function useEventsOpenTill<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsOpenTillStatus201,
+    TillPublic,
     ResponseErrorConfig<
-      | EventsOpenTillStatus401
-      | EventsOpenTillStatus403
-      | EventsOpenTillStatus404
-      | EventsOpenTillStatus409
-      | EventsOpenTillStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsOpenTillStatus429
     >,
     EventsOpenTillOptions,

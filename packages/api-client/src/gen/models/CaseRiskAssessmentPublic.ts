@@ -9,13 +9,11 @@ import type { CaseRiskKind } from "./CaseRiskKind.js";
 /**
  * @description ``index`` is the grid index, such as ``4B``. The labels and band are as
  * they were when the assessment was made.
- * @type object
  */
 export type CaseRiskAssessmentPublic = {
   id: string;
   /**
    * @description ``initial`` is before controls; ``residual`` is after them.
-   * @type string
    */
   kind: CaseRiskKind;
   likelihood: number;
@@ -26,23 +24,18 @@ export type CaseRiskAssessmentPublic = {
   /**
    * @description What a cell of the grid means (ICAO Doc 9859). The order is fixed; an
    * organisation chooses which cells fall in which band, never what a band means.
-   * @type string
    */
   band: CaseRiskBand;
   rationale: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   assessed_by: string;
   accepted_by: string | null;
   accepted_at: string | null;
   acceptance_note: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

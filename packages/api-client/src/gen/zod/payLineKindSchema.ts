@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * PayLineKind
+ */
 export const payLineKindSchema = z.enum([
   "COMPUTED",
   "MANUAL",

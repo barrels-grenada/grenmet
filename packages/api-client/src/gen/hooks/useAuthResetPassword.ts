@@ -11,27 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authResetPassword } from "../clients/authResetPassword.js";
-import type {
-  AuthResetPasswordOptions,
-  AuthResetPasswordStatus200,
-  AuthResetPasswordStatus422,
-  AuthResetPasswordStatus429,
-} from "../models/AuthResetPassword.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { NewPassword } from "../models/NewPassword.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthResetPasswordStatus429 = ApiError | ErrorMessage;
+
+type AuthResetPasswordOptions = {
+  body: NewPassword;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authResetPasswordMutationKey = () =>
   [{ url: "/api/v1/auth/password/reset" }] as const;
 
 export function authResetPasswordMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authResetPasswordMutationKey();
   return mutationOptions<
-    AuthResetPasswordStatus200,
-    ResponseErrorConfig<
-      AuthResetPasswordStatus422 | AuthResetPasswordStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
     AuthResetPasswordOptions,
     TContext
   >({
@@ -47,22 +56,29 @@ export function authResetPasswordMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/password/reset`
  * @description Reset password.
  * @summary Reset Password
- * {@link /api/v1/auth/password/reset}
  */
 export function useAuthResetPassword<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthResetPasswordStatus200,
-      ResponseErrorConfig<
-        AuthResetPasswordStatus422 | AuthResetPasswordStatus429
-      >,
+      Message,
+      ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
       AuthResetPasswordOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,19 +90,15 @@ export function useAuthResetPassword<TContext>(
   const baseOptions = authResetPasswordMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthResetPasswordStatus200,
-    ResponseErrorConfig<
-      AuthResetPasswordStatus422 | AuthResetPasswordStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
     AuthResetPasswordOptions,
     TContext
   >;
 
   return useMutation<
-    AuthResetPasswordStatus200,
-    ResponseErrorConfig<
-      AuthResetPasswordStatus422 | AuthResetPasswordStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
     AuthResetPasswordOptions,
     TContext
   >(
@@ -97,10 +109,8 @@ export function useAuthResetPassword<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthResetPasswordStatus200,
-    ResponseErrorConfig<
-      AuthResetPasswordStatus422 | AuthResetPasswordStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
     AuthResetPasswordOptions,
     TContext
   >;

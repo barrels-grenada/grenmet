@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
-export const featureFlagEvaluationSchema = z
-  .object({
-    flags: z.record(z.string(), z.boolean()),
-  })
-  .describe(
-    "Flag key to on/off for the caller. Only flags marked exposed appear."
-  );
+/**
+ * FeatureFlagEvaluation
+ * Flag key to on/off for the caller. Only flags marked exposed appear.
+ */
+export const featureFlagEvaluationSchema = z.object({
+  /**
+   * Flags
+   */
+  flags: z.record(z.string(), z.boolean()),
+});

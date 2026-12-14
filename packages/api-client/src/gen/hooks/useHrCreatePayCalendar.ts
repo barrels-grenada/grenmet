@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreatePayCalendar } from "../clients/hrCreatePayCalendar.js";
-import type {
-  HrCreatePayCalendarOptions,
-  HrCreatePayCalendarStatus201,
-  HrCreatePayCalendarStatus400,
-  HrCreatePayCalendarStatus401,
-  HrCreatePayCalendarStatus403,
-  HrCreatePayCalendarStatus404,
-  HrCreatePayCalendarStatus409,
-  HrCreatePayCalendarStatus422,
-} from "../models/HrCreatePayCalendar.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayCalendarCreate } from "../models/PayCalendarCreate.js";
+import type { PayCalendarPublic } from "../models/PayCalendarPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePayCalendarOptions = {
+  body: PayCalendarCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreatePayCalendarMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/calendars" }] as const;
 
 export function hrCreatePayCalendarMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreatePayCalendarMutationKey();
   return mutationOptions<
-    HrCreatePayCalendarStatus201,
+    PayCalendarPublic,
     ResponseErrorConfig<
-      | HrCreatePayCalendarStatus400
-      | HrCreatePayCalendarStatus401
-      | HrCreatePayCalendarStatus403
-      | HrCreatePayCalendarStatus404
-      | HrCreatePayCalendarStatus409
-      | HrCreatePayCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayCalendarOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrCreatePayCalendarMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/calendars`
  * @description Needs organisation-wide hr.payroll.prepare. The approving department's PAYROLL_RUN workflow approves its periods. Starts provisional.
  * @summary Create a pay calendar
- * {@link /api/v1/hr/payroll/calendars}
  */
 export function useHrCreatePayCalendar<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreatePayCalendarStatus201,
+      PayCalendarPublic,
       ResponseErrorConfig<
-        | HrCreatePayCalendarStatus400
-        | HrCreatePayCalendarStatus401
-        | HrCreatePayCalendarStatus403
-        | HrCreatePayCalendarStatus404
-        | HrCreatePayCalendarStatus409
-        | HrCreatePayCalendarStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreatePayCalendarOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrCreatePayCalendar<TContext>(
   const baseOptions = hrCreatePayCalendarMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreatePayCalendarStatus201,
+    PayCalendarPublic,
     ResponseErrorConfig<
-      | HrCreatePayCalendarStatus400
-      | HrCreatePayCalendarStatus401
-      | HrCreatePayCalendarStatus403
-      | HrCreatePayCalendarStatus404
-      | HrCreatePayCalendarStatus409
-      | HrCreatePayCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayCalendarOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreatePayCalendarStatus201,
+    PayCalendarPublic,
     ResponseErrorConfig<
-      | HrCreatePayCalendarStatus400
-      | HrCreatePayCalendarStatus401
-      | HrCreatePayCalendarStatus403
-      | HrCreatePayCalendarStatus404
-      | HrCreatePayCalendarStatus409
-      | HrCreatePayCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayCalendarOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrCreatePayCalendar<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreatePayCalendarStatus201,
+    PayCalendarPublic,
     ResponseErrorConfig<
-      | HrCreatePayCalendarStatus400
-      | HrCreatePayCalendarStatus401
-      | HrCreatePayCalendarStatus403
-      | HrCreatePayCalendarStatus404
-      | HrCreatePayCalendarStatus409
-      | HrCreatePayCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayCalendarOptions,
     TContext

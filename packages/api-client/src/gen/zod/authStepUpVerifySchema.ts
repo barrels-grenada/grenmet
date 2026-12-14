@@ -10,29 +10,44 @@ import { stepUpCeremonyVerifySchema } from "./stepUpCeremonyVerifySchema.js";
 import { stepUpCompletedSchema } from "./stepUpCompletedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * StepUpCompleted
+ */
 export const authStepUpVerifyStatus200Schema = stepUpCompletedSchema;
 
-export const authStepUpVerifyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpVerifyStatus400Schema = apiErrorSchema;
 
-export const authStepUpVerifyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpVerifyStatus401Schema = apiErrorSchema;
 
-export const authStepUpVerifyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpVerifyStatus403Schema = apiErrorSchema;
 
-export const authStepUpVerifyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpVerifyStatus404Schema = apiErrorSchema;
 
-export const authStepUpVerifyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authStepUpVerifyStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authstepupverify
+ */
 export const authStepUpVerifyStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -49,4 +64,7 @@ export const authStepUpVerifyErrorSchema = z.union([
   authStepUpVerifyStatus429Schema,
 ]);
 
+/**
+ * StepUpCeremonyVerify
+ */
 export const authStepUpVerifyBodySchema = stepUpCeremonyVerifySchema;

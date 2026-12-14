@@ -10,25 +10,39 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const eventsRequestConnectionStatus200Schema = messageSchema;
 
-export const eventsRequestConnectionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRequestConnectionStatus401Schema = apiErrorSchema;
 
-export const eventsRequestConnectionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRequestConnectionStatus404Schema = apiErrorSchema;
 
-export const eventsRequestConnectionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRequestConnectionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsRequestConnectionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsrequestconnection
+ */
 export const eventsRequestConnectionStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -45,4 +59,7 @@ export const eventsRequestConnectionErrorSchema = z.union([
   eventsRequestConnectionStatus429Schema,
 ]);
 
+/**
+ * ConnectionCreate
+ */
 export const eventsRequestConnectionBodySchema = connectionCreateSchema;

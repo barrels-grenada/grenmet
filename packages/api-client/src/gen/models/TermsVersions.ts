@@ -5,7 +5,6 @@
 
 /**
  * @description The Terms and Privacy Notice versions in force; public, the same for everyone.
- * @type object
  */
 export type TermsVersions = {
   terms_version: string;

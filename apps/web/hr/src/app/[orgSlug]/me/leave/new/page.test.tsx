@@ -1,9 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMySignature } from "@/lib/hr-my-signature";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import RequestLeavePage from "./page";
 
+vi.mock("@/env", () => ({
+  env: { GAA_ADMIN_APP_URL: "https://portal.example.test" },
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
@@ -15,6 +20,8 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-me-employment", () => ({ loadMyEmployment: vi.fn() }));
+vi.mock("@/lib/hr-my-signature", () => ({ loadMySignature: vi.fn() }));
+vi.mock("@/lib/hr-co-approvers", () => ({ loadCoApproverChoices: vi.fn() }));
 vi.mock("@/app/[orgSlug]/me/leave/actions", () => ({
   requestLeaveAction: vi.fn(),
 }));
@@ -39,6 +46,7 @@ function employment(departmentId: string | null) {
     employment: {
       department_id: departmentId,
       department_name: "Forecasting",
+      leave_note_required_types: ["OTHER", "JURY_DUTY"],
     } as never,
   };
 }
@@ -51,6 +59,24 @@ beforeEach(() => {
       organisations: [GAA],
     });
   vi.mocked(loadMyEmployment).mockReset();
+  vi.mocked(loadMySignature)
+    .mockReset()
+    .mockResolvedValue({
+      ok: true,
+      signature: {
+        version: "55555555-5555-4555-8555-555555555555",
+        image_data_url: "data:image/png;base64,iVBORw0KGgo=",
+        updated_at: "2026-12-01T10:00:00Z",
+      },
+    });
+  vi.mocked(loadCoApproverChoices)
+    .mockReset()
+    .mockResolvedValue({
+      ok: true,
+      choices: [
+        { name: "Ann Example", userId: "66666666-6666-4666-8666-666666666666" },
+      ],
+    });
 });
 
 describe("request leave (/<orgSlug>/me/leave/new)", () => {
@@ -64,7 +90,7 @@ describe("request leave (/<orgSlug>/me/leave/new)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Forecasting")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Send leave request" })
+      screen.getByRole("button", { name: "Sign and send leave request" })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Back to my leave" })
@@ -77,6 +103,38 @@ describe("request leave (/<orgSlug>/me/leave/new)", () => {
       screen.getByText("No access to this organisation")
     ).toBeInTheDocument();
     expect(loadMyEmployment).not.toHaveBeenCalled();
+    expect(loadMySignature).not.toHaveBeenCalled();
+    expect(loadCoApproverChoices).not.toHaveBeenCalled();
+  });
+
+  it("reads co-approvers from the person's own department and leaves them out", async () => {
+    vi.mocked(loadMyEmployment).mockResolvedValue(employment("dept-1"));
+    render(await RequestLeavePage(params("gaa")));
+
+    expect(loadMySignature).toHaveBeenCalledWith("tok-1");
+    expect(loadCoApproverChoices).toHaveBeenCalledWith(
+      "tok-1",
+      "dept-1",
+      "22222222-2222-4222-8222-222222222222"
+    );
+    expect(screen.getByLabelText("Ann Example")).toBeInTheDocument();
+    expect(screen.getByAltText("Your saved signature")).toBeInTheDocument();
+  });
+
+  it("links to the portal profile when no signature is saved", async () => {
+    vi.mocked(loadMyEmployment).mockResolvedValue(employment("dept-1"));
+    vi.mocked(loadMySignature).mockResolvedValue({ ok: true, signature: null });
+    render(await RequestLeavePage(params("gaa")));
+
+    expect(
+      screen.getByRole("link", { name: "Save it in your staff portal profile" })
+    ).toHaveAttribute(
+      "href",
+      "https://portal.example.test/profile?tab=signature"
+    );
+    expect(
+      screen.getByRole("button", { name: "Sign and send leave request" })
+    ).toBeDisabled();
   });
 
   it("shows no form when there is no employment record or no department", async () => {
@@ -95,6 +153,7 @@ describe("request leave (/<orgSlug>/me/leave/new)", () => {
     render(await RequestLeavePage(params("gaa")));
     expect(screen.getByText(NO_DEPARTMENT_YET_RE)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(loadCoApproverChoices).not.toHaveBeenCalled();
   });
 
   it("shows an alert, not a form, when the employment read fails", async () => {

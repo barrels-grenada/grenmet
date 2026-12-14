@@ -11,35 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateArea } from "../clients/janitorialCreateArea.js";
-import type {
-  JanitorialCreateAreaOptions,
-  JanitorialCreateAreaStatus201,
-  JanitorialCreateAreaStatus401,
-  JanitorialCreateAreaStatus403,
-  JanitorialCreateAreaStatus404,
-  JanitorialCreateAreaStatus409,
-  JanitorialCreateAreaStatus422,
-  JanitorialCreateAreaStatus503,
-} from "../models/JanitorialCreateArea.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AreaCreate } from "../models/AreaCreate.js";
+import type { JanitorialArea } from "../models/JanitorialArea.js";
+
+type JanitorialCreateAreaOptions = {
+  body: AreaCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateAreaMutationKey = () =>
   [{ url: "/api/v1/janitorial/areas" }] as const;
 
 export function janitorialCreateAreaMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateAreaMutationKey();
   return mutationOptions<
-    JanitorialCreateAreaStatus201,
+    JanitorialArea,
     ResponseErrorConfig<
-      | JanitorialCreateAreaStatus401
-      | JanitorialCreateAreaStatus403
-      | JanitorialCreateAreaStatus404
-      | JanitorialCreateAreaStatus409
-      | JanitorialCreateAreaStatus422
-      | JanitorialCreateAreaStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateAreaOptions,
     TContext
@@ -56,27 +54,31 @@ export function janitorialCreateAreaMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/areas`
  * @description Adds a cleanable area. The printable code is assigned automatically; an omitted space type and APPA level are inferred from the name.
  * @summary Add an area
- * {@link /api/v1/janitorial/areas}
  */
 export function useJanitorialCreateArea<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateAreaStatus201,
+      JanitorialArea,
       ResponseErrorConfig<
-        | JanitorialCreateAreaStatus401
-        | JanitorialCreateAreaStatus403
-        | JanitorialCreateAreaStatus404
-        | JanitorialCreateAreaStatus409
-        | JanitorialCreateAreaStatus422
-        | JanitorialCreateAreaStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialCreateAreaOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +90,18 @@ export function useJanitorialCreateArea<TContext>(
   const baseOptions = janitorialCreateAreaMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateAreaStatus201,
+    JanitorialArea,
     ResponseErrorConfig<
-      | JanitorialCreateAreaStatus401
-      | JanitorialCreateAreaStatus403
-      | JanitorialCreateAreaStatus404
-      | JanitorialCreateAreaStatus409
-      | JanitorialCreateAreaStatus422
-      | JanitorialCreateAreaStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateAreaOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateAreaStatus201,
+    JanitorialArea,
     ResponseErrorConfig<
-      | JanitorialCreateAreaStatus401
-      | JanitorialCreateAreaStatus403
-      | JanitorialCreateAreaStatus404
-      | JanitorialCreateAreaStatus409
-      | JanitorialCreateAreaStatus422
-      | JanitorialCreateAreaStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateAreaOptions,
     TContext
@@ -121,14 +113,9 @@ export function useJanitorialCreateArea<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateAreaStatus201,
+    JanitorialArea,
     ResponseErrorConfig<
-      | JanitorialCreateAreaStatus401
-      | JanitorialCreateAreaStatus403
-      | JanitorialCreateAreaStatus404
-      | JanitorialCreateAreaStatus409
-      | JanitorialCreateAreaStatus422
-      | JanitorialCreateAreaStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateAreaOptions,
     TContext

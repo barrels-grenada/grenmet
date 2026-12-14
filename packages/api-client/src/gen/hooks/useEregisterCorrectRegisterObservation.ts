@@ -11,15 +11,24 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterCorrectRegisterObservation } from "../clients/eregisterCorrectRegisterObservation.js";
-import type {
-  EregisterCorrectRegisterObservationOptions,
-  EregisterCorrectRegisterObservationStatus201,
-  EregisterCorrectRegisterObservationStatus401,
-  EregisterCorrectRegisterObservationStatus403,
-  EregisterCorrectRegisterObservationStatus404,
-  EregisterCorrectRegisterObservationStatus409,
-  EregisterCorrectRegisterObservationStatus422,
-} from "../models/EregisterCorrectRegisterObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EregisterValidationError } from "../models/EregisterValidationError.js";
+import type { RegisterObservationCorrection } from "../models/RegisterObservationCorrection.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterCorrectRegisterObservationStatus422 =
+  | EregisterValidationError
+  | ValidationErrorResponse;
+
+type EregisterCorrectRegisterObservationOptions = {
+  body: RegisterObservationCorrection;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterCorrectRegisterObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/:observation_id/correct" }] as const;
@@ -28,17 +37,20 @@ export function eregisterCorrectRegisterObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterCorrectRegisterObservationMutationKey();
   return mutationOptions<
-    EregisterCorrectRegisterObservationStatus201,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterCorrectRegisterObservationStatus401
-      | EregisterCorrectRegisterObservationStatus403
-      | EregisterCorrectRegisterObservationStatus404
-      | EregisterCorrectRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterCorrectRegisterObservationStatus422
     >,
     EregisterCorrectRegisterObservationOptions,
@@ -57,26 +69,35 @@ export function eregisterCorrectRegisterObservationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/eregister/observations/{observation_id}/correct`
  * @description Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.
  * @summary Correct a register observation
- * {@link /api/v1/eregister/observations/:observation_id/correct}
  */
 export function useEregisterCorrectRegisterObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterCorrectRegisterObservationStatus201,
+      RegisterObservationRead,
       ResponseErrorConfig<
-        | EregisterCorrectRegisterObservationStatus401
-        | EregisterCorrectRegisterObservationStatus403
-        | EregisterCorrectRegisterObservationStatus404
-        | EregisterCorrectRegisterObservationStatus409
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterCorrectRegisterObservationStatus422
       >,
       EregisterCorrectRegisterObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,12 +110,12 @@ export function useEregisterCorrectRegisterObservation<TContext>(
   const baseOptions = eregisterCorrectRegisterObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterCorrectRegisterObservationStatus201,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterCorrectRegisterObservationStatus401
-      | EregisterCorrectRegisterObservationStatus403
-      | EregisterCorrectRegisterObservationStatus404
-      | EregisterCorrectRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterCorrectRegisterObservationStatus422
     >,
     EregisterCorrectRegisterObservationOptions,
@@ -102,12 +123,12 @@ export function useEregisterCorrectRegisterObservation<TContext>(
   >;
 
   return useMutation<
-    EregisterCorrectRegisterObservationStatus201,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterCorrectRegisterObservationStatus401
-      | EregisterCorrectRegisterObservationStatus403
-      | EregisterCorrectRegisterObservationStatus404
-      | EregisterCorrectRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterCorrectRegisterObservationStatus422
     >,
     EregisterCorrectRegisterObservationOptions,
@@ -120,12 +141,12 @@ export function useEregisterCorrectRegisterObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterCorrectRegisterObservationStatus201,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterCorrectRegisterObservationStatus401
-      | EregisterCorrectRegisterObservationStatus403
-      | EregisterCorrectRegisterObservationStatus404
-      | EregisterCorrectRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterCorrectRegisterObservationStatus422
     >,
     EregisterCorrectRegisterObservationOptions,

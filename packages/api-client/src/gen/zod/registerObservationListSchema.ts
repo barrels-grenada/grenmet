@@ -6,7 +6,17 @@
 import * as z from "zod";
 import { registerObservationReadSchema } from "./registerObservationReadSchema.js";
 
+/**
+ * RegisterObservationList
+ */
 export const registerObservationListSchema = z.object({
+  /**
+   * Observations
+   */
   observations: z.array(registerObservationReadSchema),
-  total: z.int().optional().default(0).describe("Matching rows before paging."),
+  /**
+   * Total
+   * Matching rows before paging.
+   */
+  total: z.int().optional().default(0),
 });

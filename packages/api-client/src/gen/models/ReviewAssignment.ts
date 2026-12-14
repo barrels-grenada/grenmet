@@ -5,15 +5,11 @@
 
 export type ReviewAssignment = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   name: string;
@@ -21,9 +17,7 @@ export type ReviewAssignment = {
   scope: string;
   department_id: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   effective_from: string;
   effective_to: string | null;

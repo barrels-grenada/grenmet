@@ -7,17 +7,13 @@ import type { PersonChip } from "./PersonChip.js";
 
 export type MessagePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   author: PersonChip | null;
   body: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   sent_at: string;
   mine: boolean;

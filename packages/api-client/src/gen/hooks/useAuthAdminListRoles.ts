@@ -11,37 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authAdminListRoles } from "../clients/authAdminListRoles.js";
-import type {
-  AuthAdminListRolesOptions,
-  AuthAdminListRolesStatus200,
-  AuthAdminListRolesStatus401,
-  AuthAdminListRolesStatus403,
-  AuthAdminListRolesStatus422,
-} from "../models/AuthAdminListRoles.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminRolePublic } from "../models/PaginatedResponseAdminRolePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListRolesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const authAdminListRolesQueryKey = ({
   query,
 }: Omit<AuthAdminListRolesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/auth/admin/roles" }, ...(query ? [query] : [])] as const;
 
-type AuthAdminListRolesQueryKey = ReturnType<typeof authAdminListRolesQueryKey>;
+export type AuthAdminListRolesQueryKey = ReturnType<
+  typeof authAdminListRolesQueryKey
+>;
 
 export function authAdminListRolesQueryOptions(
   { query }: AuthAdminListRolesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authAdminListRolesQueryKey({ query });
   return queryOptions<
-    AuthAdminListRolesStatus200,
-    ResponseErrorConfig<
-      | AuthAdminListRolesStatus401
-      | AuthAdminListRolesStatus403
-      | AuthAdminListRolesStatus422
-    >,
-    AuthAdminListRolesStatus200,
+    PaginatedResponseAdminRolePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaginatedResponseAdminRolePublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +65,13 @@ export function authAdminListRolesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/admin/roles`
  * @description Every role with its permission keys and how many people hold it. Superusers only.
  * @summary List role definitions
- * {@link /api/v1/auth/admin/roles}
  */
 export function useAuthAdminListRoles<
-  TData = AuthAdminListRolesStatus200,
-  TQueryData = AuthAdminListRolesStatus200,
+  TData = PaginatedResponseAdminRolePublic,
+  TQueryData = PaginatedResponseAdminRolePublic,
   TQueryKey extends QueryKey = AuthAdminListRolesQueryKey,
 >(
   {
@@ -76,19 +84,24 @@ export function useAuthAdminListRoles<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthAdminListRolesStatus200,
-        ResponseErrorConfig<
-          | AuthAdminListRolesStatus401
-          | AuthAdminListRolesStatus403
-          | AuthAdminListRolesStatus422
-        >,
+        PaginatedResponseAdminRolePublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +122,8 @@ export function useAuthAdminListRoles<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthAdminListRolesStatus401
-      | AuthAdminListRolesStatus403
-      | AuthAdminListRolesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

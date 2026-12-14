@@ -8,24 +8,35 @@ import { accessReviewDataSchema } from "./accessReviewDataSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * AccessReviewData
+ */
 export const authGetAccessReviewsStatus200Schema = accessReviewDataSchema;
 
-export const authGetAccessReviewsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetAccessReviewsStatus401Schema = apiErrorSchema;
 
-export const authGetAccessReviewsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetAccessReviewsStatus403Schema = apiErrorSchema;
 
-export const authGetAccessReviewsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetAccessReviewsStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authGetAccessReviewsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authGetAccessReviewsResponseSchema =
   authGetAccessReviewsStatus200Schema;

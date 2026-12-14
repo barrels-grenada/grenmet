@@ -16,16 +16,40 @@ export const hrPreviewAbsenteeReportPdfStatus200Schema = z.union([
   hrPreviewAbsenteeReportPdfStatus200SchemaPdf,
 ]);
 
-export const hrPreviewAbsenteeReportPdfStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewAbsenteeReportPdfStatus400Schema = apiErrorSchema;
 
-export const hrPreviewAbsenteeReportPdfStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewAbsenteeReportPdfStatus401Schema = apiErrorSchema;
 
-export const hrPreviewAbsenteeReportPdfStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewAbsenteeReportPdfStatus403Schema = apiErrorSchema;
 
 export const hrPreviewAbsenteeReportPdfStatus422Schema = z.unknown();
+
+export const hrPreviewAbsenteeReportPdfStatus200HeadersSchema = z.object({
+  /**
+   * Always `private, no-store`.
+   */
+  "Cache-Control": z.string().optional(),
+  /**
+   * RFC 6266 `filename` and `filename*` for download and print.
+   */
+  "Content-Disposition": z.string().optional(),
+  /**
+   * Always `nosniff`.
+   */
+  "X-Content-Type-Options": z.string().optional(),
+});
 
 export const hrPreviewAbsenteeReportPdfResponseSchema =
   hrPreviewAbsenteeReportPdfStatus200Schema;
@@ -37,4 +61,7 @@ export const hrPreviewAbsenteeReportPdfErrorSchema = z.union([
   hrPreviewAbsenteeReportPdfStatus422Schema,
 ]);
 
+/**
+ * AbsenteeReportCreate
+ */
 export const hrPreviewAbsenteeReportPdfBodySchema = absenteeReportCreateSchema;

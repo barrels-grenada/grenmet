@@ -4,36 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsUpdateOrganiserProfileOptions,
-  EventsUpdateOrganiserProfileResponses,
-} from "../models/EventsUpdateOrganiserProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserProfileUpdate } from "../models/OrganiserProfileUpdate.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+
+type EventsUpdateOrganiserProfileResponses = {
+  "200": OrganiserPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PATCH /api/v1/events/manage/organiser`
  * @description Owners and admins of an approved organiser change its public name, bio, brand colour and public links (website, email, phone, WhatsApp, Instagram, Facebook, TikTok); null or blank clears a colour or link. Links are validated and stored normalised (https website, E.164 phone, handles). Send only the fields to change; the slug is fixed and the approval stays. Each real change is logged. Pass ?organiser=<slug> when you manage several.
  * @summary Edit my approved organiser's profile
- * {@link /api/v1/events/manage/organiser}
  */
 export function eventsUpdateOrganiserProfile<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EventsUpdateOrganiserProfileOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrganiserProfileUpdate;
+      path?: never;
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EventsUpdateOrganiserProfileResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsUpdateOrganiserProfileResponses, ThrowOnError>
+  >(
+    apiClient<EventsUpdateOrganiserProfileResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/events/manage/organiser",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsUpdateOrganiserProfileResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

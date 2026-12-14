@@ -9,26 +9,40 @@ import { clockSiteActiveSchema } from "./clockSiteActiveSchema.js";
 import { clockSitePublicSchema } from "./clockSitePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site Id
+ */
 export const hrSetClockSiteActivePathSiteIdSchema = z.uuid();
 
+/**
+ * ClockSitePublic
+ */
 export const hrSetClockSiteActiveStatus200Schema = clockSitePublicSchema;
 
-export const hrSetClockSiteActiveStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSetClockSiteActiveStatus401Schema = apiErrorSchema;
 
-export const hrSetClockSiteActiveStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSetClockSiteActiveStatus403Schema = apiErrorSchema;
 
-export const hrSetClockSiteActiveStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSetClockSiteActiveStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrSetClockSiteActiveStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrSetClockSiteActiveResponseSchema =
   hrSetClockSiteActiveStatus200Schema;
@@ -40,8 +54,11 @@ export const hrSetClockSiteActiveErrorSchema = z.union([
   hrSetClockSiteActiveStatus422Schema,
 ]);
 
+/**
+ * ClockSiteActive
+ */
 export const hrSetClockSiteActiveBodySchema = clockSiteActiveSchema;
 
 export const hrSetClockSiteActivePathSchema = z.object({
-  site_id: z.uuid(),
+  site_id: hrSetClockSiteActivePathSiteIdSchema,
 });

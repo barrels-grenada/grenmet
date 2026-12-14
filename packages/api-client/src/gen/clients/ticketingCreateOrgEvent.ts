@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingCreateOrgEventOptions,
-  TicketingCreateOrgEventResponses,
-} from "../models/TicketingCreateOrgEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPublic } from "../models/TicketingEventPublic.js";
+import type { TicketingOrgEventCreate } from "../models/TicketingOrgEventCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCreateOrgEventResponses = {
+  "201": TicketingEventPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/org/events`
  * @description Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs ticketing.events.manage.
  * @summary Create a Printix event for my organisation
- * {@link /api/v1/ticketing/org/events}
  */
 export function ticketingCreateOrgEvent<ThrowOnError extends boolean = true>(
-  options: Options<TicketingCreateOrgEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TicketingOrgEventCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingCreateOrgEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingCreateOrgEventResponses, ThrowOnError>
+  >(
+    apiClient<TicketingCreateOrgEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/org/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingCreateOrgEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

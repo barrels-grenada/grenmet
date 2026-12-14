@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsSendMessageOptions,
-  EventsSendMessageResponses,
-} from "../models/EventsSendMessage.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { MessageCreate } from "../models/MessageCreate.js";
+import type { MessagePublic } from "../models/MessagePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsSendMessageResponses = {
+  "201": MessagePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/threads/{thread_id}/messages`
  * @description Post to a conversation. The messaging rule is re-checked on every send.
  * @summary Send a message
- * {@link /api/v1/events/threads/:thread_id/messages}
  */
 export function eventsSendMessage<ThrowOnError extends boolean = true>(
-  options: Options<EventsSendMessageOptions, ThrowOnError>
+  options: Options<
+    {
+      body: MessageCreate;
+      path: {
+        thread_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsSendMessageResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsSendMessageResponses, ThrowOnError>>(
+    apiClient<EventsSendMessageResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/threads/{thread_id}/messages",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsSendMessageResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

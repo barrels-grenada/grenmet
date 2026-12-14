@@ -5,7 +5,6 @@
 
 /**
  * @description A mailing list the address behind the link is confirmed on.
- * @type object
  */
 export type SubscribedList = {
   list_key: string;

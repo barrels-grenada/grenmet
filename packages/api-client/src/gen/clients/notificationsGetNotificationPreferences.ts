@@ -4,41 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  NotificationsGetNotificationPreferencesOptions,
-  NotificationsGetNotificationPreferencesResponses,
-} from "../models/NotificationsGetNotificationPreferences.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationPreferencePublic } from "../models/NotificationPreferencePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsGetNotificationPreferencesResponses = {
+  "200": NotificationPreferencePublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/notifications/preferences`
  * @description Per notification the signed-in person can receive: whether they get it in the bell and by email. Only notifications their employment, roles or organisation memberships make them a recipient of are listed (a member of the public sees only their own, such as tickets). Urgent notifications always appear in the bell.
  * @summary Read my bell and email preferences
- * {@link /api/v1/notifications/preferences}
  */
 export function notificationsGetNotificationPreferences<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    NotificationsGetNotificationPreferencesOptions,
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
     ThrowOnError
   > = {}
 ): Unwrappable<
   RequestResult<NotificationsGetNotificationPreferencesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<
+      NotificationsGetNotificationPreferencesResponses,
+      ThrowOnError
+    >
+  >(
+    apiClient<NotificationsGetNotificationPreferencesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/notifications/preferences",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        NotificationsGetNotificationPreferencesResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

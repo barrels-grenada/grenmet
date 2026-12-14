@@ -4,36 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgStartSalesbusRunOptions,
-  CommerceOrgStartSalesbusRunResponses,
-} from "../models/CommerceOrgStartSalesbusRun.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusRunPublic } from "../models/SalesbusRunPublic.js";
+import type { SalesbusRunStart } from "../models/SalesbusRunStart.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgStartSalesbusRunResponses = {
+  "200": unknown;
+  "201": SalesbusRunPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/commerce/org/salesbus/runs`
  * @description Starts today's run (Grenada date) of a route, with the caller as driver. A route has one run per date: starting it again returns that run (200).
  * @summary Start today's van run
- * {@link /api/v1/commerce/org/salesbus/runs}
  */
 export function commerceOrgStartSalesbusRun<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CommerceOrgStartSalesbusRunOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SalesbusRunStart;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CommerceOrgStartSalesbusRunResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgStartSalesbusRunResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgStartSalesbusRunResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/commerce/org/salesbus/runs",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgStartSalesbusRunResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

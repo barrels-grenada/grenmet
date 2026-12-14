@@ -234,6 +234,30 @@ async def test_eligibility_is_false_outside_the_pilot(
     assert response.json() == {"can_register": False}
 
 
+async def test_setting_the_pilot_flag_to_everyone_offers_passkeys_to_any_account(
+    async_client, db_async: AsyncSession
+) -> None:
+    """The owner's switch (#3756): ``passkeys-pilot`` audience ``everyone`` ends the
+    pilot, and an ordinary account then may register; turning it off reverses it."""
+    person = await sign_in(db_async, await make_user(db_async))
+    db_async.add(
+        FeatureFlag(key="passkeys-pilot", enabled=True, audience={"everyone": True})
+    )
+    await db_async.commit()
+    flag_service.clear_cache()
+    response = await async_client.get(f"{BASE}/eligibility", headers=person.headers)
+    assert response.json() == {"can_register": True}
+
+    flag = await db_async.scalar(
+        select(FeatureFlag).where(FeatureFlag.key == "passkeys-pilot")
+    )
+    flag.enabled = False
+    await db_async.commit()
+    flag_service.clear_cache()
+    response = await async_client.get(f"{BASE}/eligibility", headers=person.headers)
+    assert response.json() == {"can_register": False}
+
+
 async def test_the_flag_needs_everyone_restricted_by_environment(
     db_async: AsyncSession,
 ) -> None:

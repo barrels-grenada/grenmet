@@ -8,54 +8,77 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponsePricePublicSchema } from "./paginatedResponsePricePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const commerceOrgListPricesPathProductIdSchema = z.uuid();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const commerceOrgListPricesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const commerceOrgListPricesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgListPricesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaginatedResponse[PricePublic]
+ */
 export const commerceOrgListPricesStatus200Schema =
   paginatedResponsePricePublicSchema;
 
-export const commerceOrgListPricesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListPricesStatus400Schema = apiErrorSchema;
 
-export const commerceOrgListPricesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListPricesStatus401Schema = apiErrorSchema;
 
-export const commerceOrgListPricesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListPricesStatus403Schema = apiErrorSchema;
 
-export const commerceOrgListPricesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListPricesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgListPricesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgListPricesResponseSchema =
   commerceOrgListPricesStatus200Schema;
@@ -69,31 +92,15 @@ export const commerceOrgListPricesErrorSchema = z.union([
 ]);
 
 export const commerceOrgListPricesPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: commerceOrgListPricesPathProductIdSchema,
 });
 
 export const commerceOrgListPricesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: commerceOrgListPricesQueryPageSchema,
+  size: commerceOrgListPricesQuerySizeSchema,
 });
 
 export const commerceOrgListPricesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgListPricesHeaderXBarrelsOrganisationSchema,
 });

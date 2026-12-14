@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * TrainingEmployeePublic
+ */
 export const trainingEmployeePublicSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Can Create
+   */
   can_create: z.boolean(),
 });

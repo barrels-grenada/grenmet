@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrPreviewOrganisation } from "../clients/hrPreviewOrganisation.js";
-import type {
-  HrPreviewOrganisationStatus200,
-  HrPreviewOrganisationStatus401,
-  HrPreviewOrganisationStatus403,
-  HrPreviewOrganisationStatus409,
-  HrPreviewOrganisationStatus422,
-} from "../models/HrPreviewOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationPreview } from "../models/OrganisationPreview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrPreviewOrganisationQueryKey = () =>
   [{ url: "/api/v1/hr/setup/organisation" }] as const;
 
-type HrPreviewOrganisationQueryKey = ReturnType<
+export type HrPreviewOrganisationQueryKey = ReturnType<
   typeof hrPreviewOrganisationQueryKey
 >;
 
 export function hrPreviewOrganisationQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrPreviewOrganisationQueryKey();
   return queryOptions<
-    HrPreviewOrganisationStatus200,
+    OrganisationPreview,
     ResponseErrorConfig<
-      | HrPreviewOrganisationStatus401
-      | HrPreviewOrganisationStatus403
-      | HrPreviewOrganisationStatus409
-      | HrPreviewOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrPreviewOrganisationStatus200,
+    OrganisationPreview,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function hrPreviewOrganisationQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/organisation`
  * @description Compare the May 2026 structure with existing data; never change staff or access.
  * @summary Preview GAA organisation seed
- * {@link /api/v1/hr/setup/organisation}
  */
 export function useHrPreviewOrganisation<
-  TData = HrPreviewOrganisationStatus200,
-  TQueryData = HrPreviewOrganisationStatus200,
+  TData = OrganisationPreview,
+  TQueryData = OrganisationPreview,
   TQueryKey extends QueryKey = HrPreviewOrganisationQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrPreviewOrganisationStatus200,
+        OrganisationPreview,
         ResponseErrorConfig<
-          | HrPreviewOrganisationStatus401
-          | HrPreviewOrganisationStatus403
-          | HrPreviewOrganisationStatus409
-          | HrPreviewOrganisationStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useHrPreviewOrganisation<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +102,9 @@ export function useHrPreviewOrganisation<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrPreviewOrganisationStatus401
-      | HrPreviewOrganisationStatus403
-      | HrPreviewOrganisationStatus409
-      | HrPreviewOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

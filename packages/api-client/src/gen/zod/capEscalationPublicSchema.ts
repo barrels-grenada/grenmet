@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { capEscalationSourceSchema } from "./capEscalationSourceSchema.js";
 
+/**
+ * CapEscalationPublic
+ */
 export const capEscalationPublicSchema = z.object({
+  /**
+   * Alert Id
+   */
   alert_id: z.uuid(),
+  /**
+   * Created
+   */
   created: z.boolean(),
+  /**
+   * CapEscalationSource
+   */
   source: capEscalationSourceSchema,
 });

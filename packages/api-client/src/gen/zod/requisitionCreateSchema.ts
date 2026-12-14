@@ -6,13 +6,25 @@
 import * as z from "zod";
 import { requisitionLineCreateSchema } from "./requisitionLineCreateSchema.js";
 
+/**
+ * RequisitionCreate
+ */
 export const requisitionCreateSchema = z.object({
-  purpose: z.union([z.string().max(500), z.null()]).optional(),
-  needed_by: z.union([z.iso.date(), z.null()]).optional(),
+  /**
+   * Purpose
+   */
+  purpose: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Needed By
+   */
+  needed_by: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Lines
+   */
   lines: z.array(requisitionLineCreateSchema).min(1).max(100),
-  submit: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe("Submit for approval immediately instead of saving a draft"),
+  /**
+   * Submit
+   * Submit for approval immediately instead of saving a draft
+   */
+  submit: z.boolean().optional().default(false),
 });

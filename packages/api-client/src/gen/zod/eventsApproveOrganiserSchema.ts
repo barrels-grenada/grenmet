@@ -8,28 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { verificationApprovalSchema } from "./verificationApprovalSchema.js";
 import { verificationCaseDetailSchema } from "./verificationCaseDetailSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const eventsApproveOrganiserPathOrganisationIdSchema = z
   .string()
   .max(100);
 
+/**
+ * VerificationCaseDetail
+ */
 export const eventsApproveOrganiserStatus200Schema =
   verificationCaseDetailSchema;
 
-export const eventsApproveOrganiserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsApproveOrganiserStatus401Schema = apiErrorSchema;
 
-export const eventsApproveOrganiserStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsApproveOrganiserStatus403Schema = apiErrorSchema;
 
-export const eventsApproveOrganiserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsApproveOrganiserStatus404Schema = apiErrorSchema;
 
-export const eventsApproveOrganiserStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsApproveOrganiserStatus409Schema = apiErrorSchema;
 
 export const eventsApproveOrganiserStatus422Schema = z.unknown();
 
@@ -44,8 +58,11 @@ export const eventsApproveOrganiserErrorSchema = z.union([
   eventsApproveOrganiserStatus422Schema,
 ]);
 
+/**
+ * VerificationApproval
+ */
 export const eventsApproveOrganiserBodySchema = verificationApprovalSchema;
 
 export const eventsApproveOrganiserPathSchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: eventsApproveOrganiserPathOrganisationIdSchema,
 });

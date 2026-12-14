@@ -9,14 +9,12 @@ export type ProblemCreate = {
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   areaId: number;
   category: CleanerProblemPropertiesCategoryEnum;
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   description: string;
   idempotencyKey?: string | null;

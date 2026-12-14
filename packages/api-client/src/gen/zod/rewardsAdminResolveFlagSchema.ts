@@ -9,34 +9,52 @@ import { flagPublicSchema } from "./flagPublicSchema.js";
 import { flagResolveSchema } from "./flagResolveSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Flag Id
+ */
 export const rewardsAdminResolveFlagPathFlagIdSchema = z.uuid();
 
+/**
+ * FlagPublic
+ */
 export const rewardsAdminResolveFlagStatus200Schema = flagPublicSchema;
 
-export const rewardsAdminResolveFlagStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminResolveFlagStatus400Schema = apiErrorSchema;
 
-export const rewardsAdminResolveFlagStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminResolveFlagStatus401Schema = apiErrorSchema;
 
-export const rewardsAdminResolveFlagStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminResolveFlagStatus403Schema = apiErrorSchema;
 
-export const rewardsAdminResolveFlagStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminResolveFlagStatus404Schema = apiErrorSchema;
 
-export const rewardsAdminResolveFlagStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminResolveFlagStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsAdminResolveFlagStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsAdminResolveFlagResponseSchema =
   rewardsAdminResolveFlagStatus200Schema;
@@ -50,8 +68,11 @@ export const rewardsAdminResolveFlagErrorSchema = z.union([
   rewardsAdminResolveFlagStatus422Schema,
 ]);
 
+/**
+ * FlagResolve
+ */
 export const rewardsAdminResolveFlagBodySchema = flagResolveSchema;
 
 export const rewardsAdminResolveFlagPathSchema = z.object({
-  flag_id: z.uuid(),
+  flag_id: rewardsAdminResolveFlagPathFlagIdSchema,
 });

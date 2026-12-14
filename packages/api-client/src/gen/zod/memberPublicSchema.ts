@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
+/**
+ * MemberPublic
+ */
 export const memberPublicSchema = z.object({
+  /**
+   * Membership Id
+   */
   membership_id: z.string(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Email
+   */
   email: z.string(),
+  /**
+   * Full Name
+   */
   full_name: z.string(),
+  /**
+   * MembershipRole
+   */
   role: membershipRoleSchema,
+  /**
+   * Joined At
+   */
   joined_at: z.iso.datetime(),
 });

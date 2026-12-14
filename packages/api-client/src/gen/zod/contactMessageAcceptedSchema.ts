@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ContactMessageAccepted
+ */
 export const contactMessageAcceptedSchema = z.object({
+  /**
+   * Ok
+   */
   ok: z.boolean(),
 });

@@ -1,15 +1,28 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import { LeaveRequestForm } from "@/components/leave-request-form";
+import {
+  LeaveRequestForm,
+  type SignatureChoice,
+} from "@/components/leave-request-form";
 import { NoAccess } from "@/components/no-access";
 import {
   AllOrganisationsLink,
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
+import { env } from "@/env";
+import { portalHref } from "@/lib/advanced-links";
+import {
+  type CoApproverLoad,
+  loadCoApproverChoices,
+} from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMySignature } from "@/lib/hr-my-signature";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { type HrSession, requireSession } from "@/lib/session";
+
+/** Where the person saves a signature until this app has its own screen. */
+const SIGNATURE_PORTAL_PATH = "/profile?tab=signature";
 
 export const metadata: Metadata = {
   title: "Request leave",
@@ -24,7 +37,9 @@ interface RequestLeaveProps {
 /**
  * The staff leave request form, at `/<orgSlug>/me/leave/new`. The slug is
  * checked first; the department shown is the person's own, from
- * `GET /hr/me/employment`. Signature and co-approvers are not asked yet (#2273).
+ * `GET /hr/me/employment`. The person signs with their saved signature
+ * (`GET /hr/signature/me`) and may name co-approvers from their own department
+ * (`GET /hr/departments/{id}/members`, checked by the API).
  */
 export default async function RequestLeavePage({ params }: RequestLeaveProps) {
   const { orgSlug } = await params;
@@ -82,14 +97,15 @@ export default async function RequestLeavePage({ params }: RequestLeaveProps) {
           Back to my leave
         </Link>
       </header>
-      {renderBody(load, organisation.slug)}
+      {await renderBody(load, organisation.slug, session)}
     </OrganisationPage>
   );
 }
 
-function renderBody(
+async function renderBody(
   load: Awaited<ReturnType<typeof loadMyEmployment>>,
-  orgSlug: string
+  orgSlug: string,
+  session: HrSession
 ) {
   if (!load.ok) {
     if (load.reason === "not-employed") {
@@ -115,10 +131,45 @@ function renderBody(
       </p>
     );
   }
+  const [signatureLoad, coApproverLoad] = await Promise.all([
+    loadMySignature(session.accessToken),
+    loadCoApproverChoices(
+      session.accessToken,
+      load.employment.department_id,
+      session.userId
+    ),
+  ]);
   return (
     <LeaveRequestForm
+      coApprovers={coApproverChoices(coApproverLoad)}
       departmentName={load.employment.department_name}
+      noteRequiredTypes={load.employment.leave_note_required_types}
       orgSlug={orgSlug}
+      signature={signatureChoice(signatureLoad)}
+      signatureHref={portalHref(env.GAA_ADMIN_APP_URL, SIGNATURE_PORTAL_PATH)}
     />
   );
+}
+
+function signatureChoice(
+  load: Awaited<ReturnType<typeof loadMySignature>>
+): SignatureChoice {
+  if (!load.ok) {
+    return { state: "unavailable" };
+  }
+  if (!load.signature) {
+    return { state: "missing" };
+  }
+  return {
+    state: "saved",
+    imageDataUrl: load.signature.image_data_url,
+    version: load.signature.version,
+  };
+}
+
+function coApproverChoices(load: CoApproverLoad) {
+  if (load.ok) {
+    return { state: "ready" as const, choices: load.choices };
+  }
+  return { state: load.reason };
 }

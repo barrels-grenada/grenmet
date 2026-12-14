@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthCreateUserOptions,
-  AuthCreateUserResponses,
-} from "../models/AuthCreateUser.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserCreate } from "../models/UserCreate.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreateUserResponses = {
+  "201": UserPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/users`
  * @description Create a global account (superuser only). HR placement and app admission are separate explicit actions. Superuser status is never granted here (403): send a superuser invitation instead (POST /api/v1/auth/superuser-invitations).
  * @summary Create user
- * {@link /api/v1/auth/users}
  */
 export function authCreateUser<ThrowOnError extends boolean = true>(
-  options: Options<AuthCreateUserOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UserCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthCreateUserResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthCreateUserResponses, ThrowOnError>>(
+    apiClient<AuthCreateUserResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthCreateUserResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

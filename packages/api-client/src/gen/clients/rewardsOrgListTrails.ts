@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgListTrailsOptions,
-  RewardsOrgListTrailsResponses,
-} from "../models/RewardsOrgListTrails.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsTrailPublic } from "../models/RewardsTrailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgListTrailsResponses = {
+  "200": RewardsTrailPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/org/trails`
  * @description Trails owned by the organisation, with their stops.
  * @summary List my organisation's trails
- * {@link /api/v1/rewards/org/trails}
  */
 export function rewardsOrgListTrails<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgListTrailsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsOrgListTrailsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsOrgListTrailsResponses, ThrowOnError>>(
+    apiClient<RewardsOrgListTrailsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/org/trails",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsOrgListTrailsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

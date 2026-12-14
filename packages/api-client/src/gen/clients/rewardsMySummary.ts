@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsMySummaryOptions,
-  RewardsMySummaryResponses,
-} from "../models/RewardsMySummary.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsSummaryPublic } from "../models/RewardsSummaryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsMySummaryResponses = {
+  "200": RewardsSummaryPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/summary`
  * @description The signed-in person's level and points from real, non-reversed actions in every Barrels app (event admissions, completed bookings, paid invoices, successful payments, venue check-ins), with points by app and the last ten actions. Derived on every read; nothing is stored. Points are status only: not redeemable, not transferable, not purchasable. Nothing is earned for opening the app, signing in or viewing a page, and a payment's size does not change its points. Reads only the signed-in person's own records.
  * @summary My Barrels level and points
- * {@link /api/v1/rewards/me/summary}
  */
 export function rewardsMySummary<ThrowOnError extends boolean = true>(
-  options: Options<RewardsMySummaryOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsMySummaryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsMySummaryResponses, ThrowOnError>>(
+    apiClient<RewardsMySummaryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/summary",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsMySummaryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

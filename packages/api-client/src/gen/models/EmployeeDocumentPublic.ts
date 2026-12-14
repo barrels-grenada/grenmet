@@ -10,19 +10,14 @@ export type EmployeeDocumentPublic = {
   organisation_id: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   can_manage?: boolean;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   category: DocumentCategory;
@@ -30,7 +25,6 @@ export type EmployeeDocumentPublic = {
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   title: string;
   description?: string | null;
@@ -46,15 +40,11 @@ export type EmployeeDocumentPublic = {
   uploaded_by_user_id?: string | null;
   archived_at?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

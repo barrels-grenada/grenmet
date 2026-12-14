@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * DeductionKind
+ */
 export const deductionKindSchema = z.enum([
   "PERCENT_OF_BASIC",
   "PERCENT_OF_GROSS",

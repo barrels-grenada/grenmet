@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * ClockSitePublic
+ */
 export const clockSitePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

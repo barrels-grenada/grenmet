@@ -11,33 +11,38 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgSetFavourite } from "../clients/commerceOrgSetFavourite.js";
-import type {
-  CommerceOrgSetFavouriteOptions,
-  CommerceOrgSetFavouriteStatus200,
-  CommerceOrgSetFavouriteStatus400,
-  CommerceOrgSetFavouriteStatus401,
-  CommerceOrgSetFavouriteStatus403,
-  CommerceOrgSetFavouriteStatus404,
-  CommerceOrgSetFavouriteStatus422,
-} from "../models/CommerceOrgSetFavourite.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FavouriteSet } from "../models/FavouriteSet.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgSetFavouriteOptions = {
+  body: FavouriteSet;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgSetFavouriteMutationKey = () =>
   [{ url: "/api/v1/commerce/org/products/:product_id/favourite" }] as const;
 
 export function commerceOrgSetFavouriteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgSetFavouriteMutationKey();
   return mutationOptions<
-    CommerceOrgSetFavouriteStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgSetFavouriteStatus400
-      | CommerceOrgSetFavouriteStatus401
-      | CommerceOrgSetFavouriteStatus403
-      | CommerceOrgSetFavouriteStatus404
-      | CommerceOrgSetFavouriteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgSetFavouriteOptions,
     TContext
@@ -56,26 +61,31 @@ export function commerceOrgSetFavouriteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/commerce/org/products/{product_id}/favourite`
  * @description Puts the product on the favourites grid at a position (1 is first).
  * @summary Set favourite
- * {@link /api/v1/commerce/org/products/:product_id/favourite}
  */
 export function useCommerceOrgSetFavourite<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgSetFavouriteStatus200,
+      ProductPublic,
       ResponseErrorConfig<
-        | CommerceOrgSetFavouriteStatus400
-        | CommerceOrgSetFavouriteStatus401
-        | CommerceOrgSetFavouriteStatus403
-        | CommerceOrgSetFavouriteStatus404
-        | CommerceOrgSetFavouriteStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CommerceOrgSetFavouriteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,26 +97,18 @@ export function useCommerceOrgSetFavourite<TContext>(
   const baseOptions = commerceOrgSetFavouriteMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgSetFavouriteStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgSetFavouriteStatus400
-      | CommerceOrgSetFavouriteStatus401
-      | CommerceOrgSetFavouriteStatus403
-      | CommerceOrgSetFavouriteStatus404
-      | CommerceOrgSetFavouriteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgSetFavouriteOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgSetFavouriteStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgSetFavouriteStatus400
-      | CommerceOrgSetFavouriteStatus401
-      | CommerceOrgSetFavouriteStatus403
-      | CommerceOrgSetFavouriteStatus404
-      | CommerceOrgSetFavouriteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgSetFavouriteOptions,
     TContext
@@ -118,13 +120,9 @@ export function useCommerceOrgSetFavourite<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgSetFavouriteStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgSetFavouriteStatus400
-      | CommerceOrgSetFavouriteStatus401
-      | CommerceOrgSetFavouriteStatus403
-      | CommerceOrgSetFavouriteStatus404
-      | CommerceOrgSetFavouriteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgSetFavouriteOptions,
     TContext

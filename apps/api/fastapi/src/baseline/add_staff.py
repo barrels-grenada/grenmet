@@ -13,8 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
-from src.audit.service import set_actor
+from src.audit.service import set_actor, stage_setup_entry
 from src.auth import account_notices, app_service, assignments
 from src.auth.delegation import (
     DEPARTMENT_AUTHORITY_ROLES,
@@ -298,21 +297,21 @@ async def _add(
         granted.append(role.name)
         changed = True
     set_actor(session, actor.id)
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            subject_id=user.id,
-            action="staff.added",
-            details={
-                "department_id": body.department_id,
-                "grade_id": body.grade_id,
-                "account_created": created,
-                "approved": approved,
-                "staff_access_restored": access_restored,
-                "roles_granted": granted,
-                "roles_already_held": held,
-            },
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        subject_id=user.id,
+        organisation_id=employment.organisation_id,
+        action="staff.added",
+        details={
+            "department_id": body.department_id,
+            "grade_id": body.grade_id,
+            "account_created": created,
+            "approved": approved,
+            "staff_access_restored": access_restored,
+            "roles_granted": granted,
+            "roles_already_held": held,
+        },
     )
     if changed:
         account_notices.notify_staff_added(

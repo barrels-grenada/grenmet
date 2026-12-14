@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingDeleteInvoice } from "../clients/billingDeleteInvoice.js";
-import type {
-  BillingDeleteInvoiceOptions,
-  BillingDeleteInvoiceStatus204,
-  BillingDeleteInvoiceStatus401,
-  BillingDeleteInvoiceStatus403,
-  BillingDeleteInvoiceStatus404,
-  BillingDeleteInvoiceStatus409,
-  BillingDeleteInvoiceStatus422,
-} from "../models/BillingDeleteInvoice.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingDeleteInvoiceOptions = {
+  body?: never;
+  path: {
+    invoice_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const billingDeleteInvoiceMutationKey = () =>
   [{ url: "/api/v1/billing/invoices/:invoice_id" }] as const;
 
 export function billingDeleteInvoiceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingDeleteInvoiceMutationKey();
   return mutationOptions<
-    BillingDeleteInvoiceStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BillingDeleteInvoiceStatus401
-      | BillingDeleteInvoiceStatus403
-      | BillingDeleteInvoiceStatus404
-      | BillingDeleteInvoiceStatus409
-      | BillingDeleteInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingDeleteInvoiceOptions,
     TContext
@@ -54,26 +55,31 @@ export function billingDeleteInvoiceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/billing/invoices/{invoice_id}`
  * @description Delete a draft that was never issued. Issued invoices are voided instead (409).
  * @summary Delete a draft invoice
- * {@link /api/v1/billing/invoices/:invoice_id}
  */
 export function useBillingDeleteInvoice<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingDeleteInvoiceStatus204,
+      unknown,
       ResponseErrorConfig<
-        | BillingDeleteInvoiceStatus401
-        | BillingDeleteInvoiceStatus403
-        | BillingDeleteInvoiceStatus404
-        | BillingDeleteInvoiceStatus409
-        | BillingDeleteInvoiceStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       BillingDeleteInvoiceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useBillingDeleteInvoice<TContext>(
   const baseOptions = billingDeleteInvoiceMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingDeleteInvoiceStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BillingDeleteInvoiceStatus401
-      | BillingDeleteInvoiceStatus403
-      | BillingDeleteInvoiceStatus404
-      | BillingDeleteInvoiceStatus409
-      | BillingDeleteInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingDeleteInvoiceOptions,
     TContext
   >;
 
   return useMutation<
-    BillingDeleteInvoiceStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BillingDeleteInvoiceStatus401
-      | BillingDeleteInvoiceStatus403
-      | BillingDeleteInvoiceStatus404
-      | BillingDeleteInvoiceStatus409
-      | BillingDeleteInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingDeleteInvoiceOptions,
     TContext
@@ -116,13 +114,9 @@ export function useBillingDeleteInvoice<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingDeleteInvoiceStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BillingDeleteInvoiceStatus401
-      | BillingDeleteInvoiceStatus403
-      | BillingDeleteInvoiceStatus404
-      | BillingDeleteInvoiceStatus409
-      | BillingDeleteInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingDeleteInvoiceOptions,
     TContext

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapSeverity
+ */
 export const capSeveritySchema = z.enum([
   "Extreme",
   "Severe",

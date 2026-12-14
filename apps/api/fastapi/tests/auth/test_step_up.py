@@ -638,6 +638,11 @@ def _gate_names(dependant: object) -> set[str]:
     call = getattr(dependant, "call", None)
     if call is not None:
         found.add(getattr(call, "__name__", ""))
+        # ``require_global_permission`` returns a closure named ``dependency``: name it
+        # by its factory so a route that was superuser-only and is now keyed (#3424)
+        # still counts as a superuser route.
+        if "require_global_permission." in getattr(call, "__qualname__", ""):
+            found.add("require_global_permission")
     for sub in getattr(dependant, "dependencies", []):
         found |= _gate_names(sub)
     return found
@@ -1325,6 +1330,11 @@ def _admin_write_routes() -> dict[tuple[str, str], set[str]]:
             or "/admin" in path
             or "/hr/setup" in path
             or "is_superuser" in source
+            # The organisations control plane was superuser-only and is keyed now (#3424).
+            or (
+                module[0] == "organisations"
+                and "require_global_permission" in _gate_names(route.dependant)
+            )
         ):
             continue
         body_field = getattr(route, "body_field", None)

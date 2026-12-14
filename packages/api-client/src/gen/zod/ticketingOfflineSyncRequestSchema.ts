@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { ticketingOfflineAdmissionSchema } from "./ticketingOfflineAdmissionSchema.js";
 
+/**
+ * TicketingOfflineSyncRequest
+ */
 export const ticketingOfflineSyncRequestSchema = z.object({
+  /**
+   * Admissions
+   */
   admissions: z.array(ticketingOfflineAdmissionSchema).min(1).max(100),
 });

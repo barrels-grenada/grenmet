@@ -5,17 +5,17 @@
 
 import * as z from "zod";
 
-export const factorCategorySchema = z
-  .enum([
-    "human_factors",
-    "procedures",
-    "equipment",
-    "environment",
-    "organisation",
-    "training",
-    "communication",
-    "supervision",
-  ])
-  .describe(
-    "Categories of contributing factor, after ICAO Doc 9859 and the SHELL model."
-  );
+/**
+ * FactorCategory
+ * Categories of contributing factor, after ICAO Doc 9859 and the SHELL model.
+ */
+export const factorCategorySchema = z.enum([
+  "human_factors",
+  "procedures",
+  "equipment",
+  "environment",
+  "organisation",
+  "training",
+  "communication",
+  "supervision",
+]);

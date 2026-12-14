@@ -8,27 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { photoAttachSchema } from "./photoAttachSchema.js";
 import { proofPhotoSchema } from "./proofPhotoSchema.js";
 
+/**
+ * Problem Id
+ */
 export const janitorialAttachProblemPhotoPathProblemIdSchema = z.uuid();
 
+/**
+ * ProofPhoto
+ */
 export const janitorialAttachProblemPhotoStatus201Schema = proofPhotoSchema;
 
-export const janitorialAttachProblemPhotoStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialAttachProblemPhotoStatus401Schema = apiErrorSchema;
 
-export const janitorialAttachProblemPhotoStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialAttachProblemPhotoStatus403Schema = apiErrorSchema;
 
-export const janitorialAttachProblemPhotoStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialAttachProblemPhotoStatus404Schema = apiErrorSchema;
 
-export const janitorialAttachProblemPhotoStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialAttachProblemPhotoStatus409Schema = apiErrorSchema;
 
-export const janitorialAttachProblemPhotoStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialAttachProblemPhotoStatus422Schema = apiErrorSchema;
 
-export const janitorialAttachProblemPhotoStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialAttachProblemPhotoStatus503Schema = apiErrorSchema;
 
 export const janitorialAttachProblemPhotoResponseSchema =
   janitorialAttachProblemPhotoStatus201Schema;
@@ -42,8 +66,11 @@ export const janitorialAttachProblemPhotoErrorSchema = z.union([
   janitorialAttachProblemPhotoStatus503Schema,
 ]);
 
+/**
+ * PhotoAttach
+ */
 export const janitorialAttachProblemPhotoBodySchema = photoAttachSchema;
 
 export const janitorialAttachProblemPhotoPathSchema = z.object({
-  problem_id: z.uuid(),
+  problem_id: janitorialAttachProblemPhotoPathProblemIdSchema,
 });

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
-export const profileImageSizeSchema = z
-  .union([z.literal(64), z.literal(256), z.literal(512)])
-  .describe("Square sizes stored for each photo, in pixels.");
+/**
+ * ProfileImageSize
+ * Square sizes stored for each photo, in pixels.
+ */
+export const profileImageSizeSchema = z.union([
+  z.literal(64),
+  z.literal(256),
+  z.literal(512),
+]);

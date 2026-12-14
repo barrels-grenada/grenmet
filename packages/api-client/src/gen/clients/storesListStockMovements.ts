@@ -4,31 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresListStockMovementsOptions,
-  StoresListStockMovementsResponses,
-} from "../models/StoresListStockMovements.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StockMovementListPublic } from "../models/StockMovementListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresListStockMovementsResponses = {
+  "200": StockMovementListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/stores/stock-movements`
  * @description Newest first; includes deliveries against requisitions. Requires stores.view.
  * @summary List stock movements
- * {@link /api/v1/stores/stock-movements}
  */
 export function storesListStockMovements<ThrowOnError extends boolean = true>(
-  options: Options<StoresListStockMovementsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        item_id?: string | null;
+        location_id?: string | null;
+        requisition_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<StoresListStockMovementsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresListStockMovementsResponses, ThrowOnError>
+  >(
+    apiClient<StoresListStockMovementsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/stores/stock-movements",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<StoresListStockMovementsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

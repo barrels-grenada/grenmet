@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthIssueActivationOptions,
-  AuthIssueActivationResponses,
-} from "../models/AuthIssueActivation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ActivationIssue } from "../models/ActivationIssue.js";
+import type { ActivationLink } from "../models/ActivationLink.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthIssueActivationResponses = {
+  "201": ActivationLink;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/onboarding/{user_id}/activation`
  * @description Superuser confirms identity and delivers a 30-minute link directly. Replaces previous activation links. Never verifies email or grants roles.
  * @summary Issue a one-use activation link
- * {@link /api/v1/auth/onboarding/:user_id/activation}
  */
 export function authIssueActivation<ThrowOnError extends boolean = true>(
-  options: Options<AuthIssueActivationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ActivationIssue;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthIssueActivationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthIssueActivationResponses, ThrowOnError>>(
+    apiClient<AuthIssueActivationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/onboarding/{user_id}/activation",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthIssueActivationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -8,16 +8,45 @@ import { challengeMetricSchema } from "./challengeMetricSchema.js";
 import { rewardsLeaderboardRowSchema } from "./rewardsLeaderboardRowSchema.js";
 import { scopeKindSchema } from "./scopeKindSchema.js";
 
+/**
+ * RewardsLeaderboardPublic
+ */
 export const rewardsLeaderboardPublicSchema = z.object({
+  /**
+   * ScopeKind
+   */
   scope_kind: scopeKindSchema,
+  /**
+   * Scope Id
+   */
   scope_id: z.string(),
-  metric: challengeMetricSchema.describe(
-    "Real-world action counts only. Never an amount of money."
-  ),
+  /**
+   * ChallengeMetric
+   * Real-world action counts only. Never an amount of money.
+   */
+  metric: challengeMetricSchema,
+  /**
+   * Available
+   */
   available: z.boolean(),
-  reason: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Min Cohort
+   */
   min_cohort: z.int(),
+  /**
+   * Rows
+   */
   rows: z.array(rewardsLeaderboardRowSchema),
-  my_rank: z.union([z.int(), z.null()]).optional(),
-  my_score: z.union([z.int(), z.null()]).optional(),
+  /**
+   * My Rank
+   */
+  my_rank: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * My Score
+   */
+  my_score: z.union([z.int(), z.null().nullable()]).optional(),
 });

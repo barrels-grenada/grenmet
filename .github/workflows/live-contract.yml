@@ -34,7 +34,7 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -107,10 +107,11 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
       deployments: read
       issues: write
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -155,17 +156,22 @@ jobs:
           GH_REPO: ${{ github.repository }}
           CODE: ${{ steps.sweep.outputs.code }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          JOB_NAME: Sweep production read-only GETs
         run: |
           gh label create live-contract-production --color b60205 --description "Production live API contract check results" 2>/dev/null || true
           existing=$(gh issue list --label live-contract-production --author app/github-actions --state open --json number --jq '.[0].number // empty')
           printf '%s\n\nRun: %s\n' "$(cat "$RUNNER_TEMP/contract.md")" "$RUN_URL" > "$RUNNER_TEMP/issue.md"
-          if [ "$CODE" != "0" ]; then
-            if [ -n "$existing" ]; then
-              gh issue comment "$existing" --body-file "$RUNNER_TEMP/issue.md"
-            else
-              gh issue create --title "Live contract checks failed (production)" --label live-contract-production --body-file "$RUNNER_TEMP/issue.md"
-            fi
-          elif [ -n "$existing" ]; then
+          # One failed night is held; the issue opens after two in a row (scripts/ci/contract-alert.mjs).
+          EXISTING="$existing" node scripts/ci/contract-alert.mjs
+          action=$(sed -n 's/^action=//p' "$GITHUB_OUTPUT" | tail -1)
+          if [ "$action" = "hold" ]; then
+            echo "One failed night: no issue yet. A second failed night in a row opens one." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$action" = "comment" ]; then
+            gh issue comment "$existing" --body-file "$RUNNER_TEMP/issue.md"
+          elif [ "$action" = "open" ]; then
+            gh issue create --title "Live contract checks failed (production)" --label live-contract-production --body-file "$RUNNER_TEMP/issue.md"
+          elif [ "$action" = "close" ]; then
             gh issue close "$existing" --comment "The nightly production sweep passed again: $RUN_URL"
           fi
       - name: Fail when a check failed

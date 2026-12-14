@@ -4,38 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsListTropicalSystemsOptions,
-  WxproductsListTropicalSystemsResponses,
-} from "../models/WxproductsListTropicalSystems.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemList } from "../models/TropicalSystemList.js";
+import type { TropicalSystemPublicPropertiesStatusEnum } from "../models/TropicalSystemPublicPropertiesStatusEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsListTropicalSystemsResponses = {
+  "200": TropicalSystemList;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/tropical-systems`
  * @description Tracked systems newest first, optionally filtered by status and season. Needs product access to the outlook.
  * @summary List tracked tropical systems
- * {@link /api/v1/wxproducts/tropical-systems}
  */
 export function wxproductsListTropicalSystems<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsListTropicalSystemsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        status?: TropicalSystemPublicPropertiesStatusEnum | null;
+        season?: number | null;
+        limit?: number;
+        offset?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<WxproductsListTropicalSystemsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsListTropicalSystemsResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsListTropicalSystemsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/tropical-systems",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsListTropicalSystemsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

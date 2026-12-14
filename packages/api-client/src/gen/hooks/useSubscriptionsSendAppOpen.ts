@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { subscriptionsSendAppOpen } from "../clients/subscriptionsSendAppOpen.js";
-import type {
-  SubscriptionsSendAppOpenOptions,
-  SubscriptionsSendAppOpenStatus200,
-  SubscriptionsSendAppOpenStatus401,
-  SubscriptionsSendAppOpenStatus403,
-  SubscriptionsSendAppOpenStatus409,
-  SubscriptionsSendAppOpenStatus422,
-} from "../models/SubscriptionsSendAppOpen.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppOpenRequest } from "../models/AppOpenRequest.js";
+import type { AppOpenResult } from "../models/AppOpenResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsSendAppOpenOptions = {
+  body: AppOpenRequest;
+  path: {
+    app_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const subscriptionsSendAppOpenMutationKey = () =>
   [{ url: "/api/v1/subscriptions/admin/app-open/:app_id" }] as const;
 
 export function subscriptionsSendAppOpenMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = subscriptionsSendAppOpenMutationKey();
   return mutationOptions<
-    SubscriptionsSendAppOpenStatus200,
+    AppOpenResult,
     ResponseErrorConfig<
-      | SubscriptionsSendAppOpenStatus401
-      | SubscriptionsSendAppOpenStatus403
-      | SubscriptionsSendAppOpenStatus409
-      | SubscriptionsSendAppOpenStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     SubscriptionsSendAppOpenOptions,
     TContext
@@ -53,25 +58,31 @@ export function subscriptionsSendAppOpenMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/subscriptions/admin/app-open/{app_id}`
  * @description Needs `app_waitlists.app_open.send` (superusers hold it) and a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.
  * @summary Send the now-open mail for a launched app
- * {@link /api/v1/subscriptions/admin/app-open/:app_id}
  */
 export function useSubscriptionsSendAppOpen<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      SubscriptionsSendAppOpenStatus200,
+      AppOpenResult,
       ResponseErrorConfig<
-        | SubscriptionsSendAppOpenStatus401
-        | SubscriptionsSendAppOpenStatus403
-        | SubscriptionsSendAppOpenStatus409
-        | SubscriptionsSendAppOpenStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       SubscriptionsSendAppOpenOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useSubscriptionsSendAppOpen<TContext>(
   const baseOptions = subscriptionsSendAppOpenMutationOptions(
     config
   ) as UseMutationOptions<
-    SubscriptionsSendAppOpenStatus200,
+    AppOpenResult,
     ResponseErrorConfig<
-      | SubscriptionsSendAppOpenStatus401
-      | SubscriptionsSendAppOpenStatus403
-      | SubscriptionsSendAppOpenStatus409
-      | SubscriptionsSendAppOpenStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     SubscriptionsSendAppOpenOptions,
     TContext
   >;
 
   return useMutation<
-    SubscriptionsSendAppOpenStatus200,
+    AppOpenResult,
     ResponseErrorConfig<
-      | SubscriptionsSendAppOpenStatus401
-      | SubscriptionsSendAppOpenStatus403
-      | SubscriptionsSendAppOpenStatus409
-      | SubscriptionsSendAppOpenStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     SubscriptionsSendAppOpenOptions,
     TContext
@@ -112,12 +117,9 @@ export function useSubscriptionsSendAppOpen<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    SubscriptionsSendAppOpenStatus200,
+    AppOpenResult,
     ResponseErrorConfig<
-      | SubscriptionsSendAppOpenStatus401
-      | SubscriptionsSendAppOpenStatus403
-      | SubscriptionsSendAppOpenStatus409
-      | SubscriptionsSendAppOpenStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     SubscriptionsSendAppOpenOptions,
     TContext

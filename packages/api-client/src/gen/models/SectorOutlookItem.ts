@@ -9,7 +9,6 @@ import type { SectorOutlookItemPropertiesSourceEnum } from "./SectorOutlookItemP
 
 /**
  * @description One alert or warning that applies to the coming days, with its sectors.
- * @type object
  */
 export type SectorOutlookItem = {
   source: SectorOutlookItemPropertiesSourceEnum;

@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * CleanerClockIn
+ */
 export const cleanerClockInSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Shiftassignmentid
+   */
   shiftAssignmentId: z.uuid(),
+  /**
+   * Clockedinat
+   */
   clockedInAt: z.iso.datetime(),
+  /**
+   * Duplicate
+   */
   duplicate: z.boolean(),
 });

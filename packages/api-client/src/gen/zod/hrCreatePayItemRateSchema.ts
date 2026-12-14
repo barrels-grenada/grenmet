@@ -9,32 +9,46 @@ import { payItemRateCreateSchema } from "./payItemRateCreateSchema.js";
 import { payItemRatePublicSchema } from "./payItemRatePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PayItemRatePublic
+ */
 export const hrCreatePayItemRateStatus201Schema = payItemRatePublicSchema;
 
-export const hrCreatePayItemRateStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayItemRateStatus400Schema = apiErrorSchema;
 
-export const hrCreatePayItemRateStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayItemRateStatus401Schema = apiErrorSchema;
 
-export const hrCreatePayItemRateStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayItemRateStatus403Schema = apiErrorSchema;
 
-export const hrCreatePayItemRateStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayItemRateStatus404Schema = apiErrorSchema;
 
-export const hrCreatePayItemRateStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayItemRateStatus409Schema = apiErrorSchema;
 
-export const hrCreatePayItemRateStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreatePayItemRateStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreatePayItemRateResponseSchema =
   hrCreatePayItemRateStatus201Schema;
@@ -48,4 +62,7 @@ export const hrCreatePayItemRateErrorSchema = z.union([
   hrCreatePayItemRateStatus422Schema,
 ]);
 
+/**
+ * PayItemRateCreate
+ */
 export const hrCreatePayItemRateBodySchema = payItemRateCreateSchema;

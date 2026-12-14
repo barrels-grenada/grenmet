@@ -4,35 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingCreateOrgPortalSessionOptions,
-  BillingCreateOrgPortalSessionResponses,
-} from "../models/BillingCreateOrgPortalSession.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BillingPortalSessionPublic } from "../models/BillingPortalSessionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingCreateOrgPortalSessionResponses = {
+  "201": BillingPortalSessionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "502": unknown;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/billing/org/portal-session`
  * @description Create a Stripe Customer Portal session for the organisation's own Stripe customer, so its admin or owner can cancel the plan, update the card and see invoices. Returns the Stripe URL; Stripe returns the customer to the organisation's studio plan page. Cancelling stops at the end of the paid period. 409 when the organisation has no billing account yet; 502 when the Stripe call fails (when Stripe rejects the portal configuration, the gateway finds or creates it and retries once; no other gateway retry exists, though the Stripe client itself retries connection errors and retryable server errors); 503 when billing is not configured or the Stripe key does not match the billing mode. Organisation admins and owners only, signed in with an account or the bookings studio session.
  * @summary Open the Stripe Customer Portal
- * {@link /api/v1/billing/org/portal-session}
  */
 export function billingCreateOrgPortalSession<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BillingCreateOrgPortalSessionOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BillingCreateOrgPortalSessionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BillingCreateOrgPortalSessionResponses, ThrowOnError>
+  >(
+    apiClient<BillingCreateOrgPortalSessionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/billing/org/portal-session",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BillingCreateOrgPortalSessionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

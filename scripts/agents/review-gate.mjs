@@ -33,7 +33,7 @@ import {
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
-import { requiredContextsFrom } from "./pr-queue.mjs";
+import { requiredContextsFrom } from "../lib/required-contexts.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
 
 export const REPO = GRENMET_REPO;
@@ -63,7 +63,7 @@ const CODEX_BRANCH = /^codex\//u;
 const SHA_IN_VERDICT = /\b([0-9a-f]{40})\b/iu;
 const CO_AUTHOR = /^Co-Authored-By:/imu;
 const OWNER_ONLY_MESSAGE = /an enforcement file/u;
-const AGENT_RULES_MESSAGE = /without both review lines/u;
+const AGENT_RULES_MESSAGE = /without the Security review line/u;
 const BOT_LOGIN = /\[bot\]$/u;
 const RISK_LABEL = /^risk:(low|standard|high)$/u;
 const PR_NUMBER = /^\d+$/u;
@@ -616,6 +616,8 @@ export function classifyPath(path, head, find = findBlockedPattern) {
       lookupBody: () => "",
       lookupFiles: () => [path],
       lookupHead: () => head,
+      // Only the path is classified here, not the state of the checks.
+      required: [],
     }
   );
   if (message === undefined) return "ordinary";

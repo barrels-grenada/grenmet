@@ -6,11 +6,29 @@
 import * as z from "zod";
 import { payFrequencySchema } from "./payFrequencySchema.js";
 
+/**
+ * PayCalendarCreate
+ */
 export const payCalendarCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Name
+   */
   name: z.string().min(2).max(120),
+  /**
+   * Approval Department Id
+   */
   approval_department_id: z.string().min(1).max(100),
-  frequency: z.union([payFrequencySchema, z.null()]).optional(),
-  anchor_date: z.union([z.iso.date(), z.null()]).optional(),
+  frequency: z.union([payFrequencySchema, z.null().nullable()]).optional(),
+  /**
+   * Anchor Date
+   */
+  anchor_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Is Default
+   */
   is_default: z.boolean().optional().default(true),
 });

@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsRemoveWaitlistEntry } from "../clients/bookingsRemoveWaitlistEntry.js";
-import type {
-  BookingsRemoveWaitlistEntryOptions,
-  BookingsRemoveWaitlistEntryStatus204,
-  BookingsRemoveWaitlistEntryStatus400,
-  BookingsRemoveWaitlistEntryStatus401,
-  BookingsRemoveWaitlistEntryStatus403,
-  BookingsRemoveWaitlistEntryStatus404,
-  BookingsRemoveWaitlistEntryStatus409,
-  BookingsRemoveWaitlistEntryStatus422,
-} from "../models/BookingsRemoveWaitlistEntry.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRemoveWaitlistEntryOptions = {
+  body?: never;
+  path: {
+    entry_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsRemoveWaitlistEntryMutationKey = () =>
   [{ url: "/api/v1/bookings/org/waitlist/:entry_id" }] as const;
 
 export function bookingsRemoveWaitlistEntryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsRemoveWaitlistEntryMutationKey();
   return mutationOptions<
-    BookingsRemoveWaitlistEntryStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsRemoveWaitlistEntryStatus400
-      | BookingsRemoveWaitlistEntryStatus401
-      | BookingsRemoveWaitlistEntryStatus403
-      | BookingsRemoveWaitlistEntryStatus404
-      | BookingsRemoveWaitlistEntryStatus409
-      | BookingsRemoveWaitlistEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRemoveWaitlistEntryOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsRemoveWaitlistEntryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/bookings/org/waitlist/{entry_id}`
  * @description Staff take an entry off the waitlist. Removing a closed entry does nothing.
  * @summary Remove a waitlist entry
- * {@link /api/v1/bookings/org/waitlist/:entry_id}
  */
 export function useBookingsRemoveWaitlistEntry<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsRemoveWaitlistEntryStatus204,
+      unknown,
       ResponseErrorConfig<
-        | BookingsRemoveWaitlistEntryStatus400
-        | BookingsRemoveWaitlistEntryStatus401
-        | BookingsRemoveWaitlistEntryStatus403
-        | BookingsRemoveWaitlistEntryStatus404
-        | BookingsRemoveWaitlistEntryStatus409
-        | BookingsRemoveWaitlistEntryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsRemoveWaitlistEntryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsRemoveWaitlistEntry<TContext>(
   const baseOptions = bookingsRemoveWaitlistEntryMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsRemoveWaitlistEntryStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsRemoveWaitlistEntryStatus400
-      | BookingsRemoveWaitlistEntryStatus401
-      | BookingsRemoveWaitlistEntryStatus403
-      | BookingsRemoveWaitlistEntryStatus404
-      | BookingsRemoveWaitlistEntryStatus409
-      | BookingsRemoveWaitlistEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRemoveWaitlistEntryOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsRemoveWaitlistEntryStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsRemoveWaitlistEntryStatus400
-      | BookingsRemoveWaitlistEntryStatus401
-      | BookingsRemoveWaitlistEntryStatus403
-      | BookingsRemoveWaitlistEntryStatus404
-      | BookingsRemoveWaitlistEntryStatus409
-      | BookingsRemoveWaitlistEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRemoveWaitlistEntryOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsRemoveWaitlistEntry<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsRemoveWaitlistEntryStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsRemoveWaitlistEntryStatus400
-      | BookingsRemoveWaitlistEntryStatus401
-      | BookingsRemoveWaitlistEntryStatus403
-      | BookingsRemoveWaitlistEntryStatus404
-      | BookingsRemoveWaitlistEntryStatus409
-      | BookingsRemoveWaitlistEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRemoveWaitlistEntryOptions,
     TContext

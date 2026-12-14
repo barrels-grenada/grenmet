@@ -16,39 +16,29 @@ import type { TillPublic } from "./TillPublic.js";
 
 export type Settlement = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   title: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   /**
    * @default 'draft'
-   * @type string
    */
   status: ListingUpsertPropertiesStatusEnum;
   currency: ListingCardPropertiesCurrencyEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   generated_at: string;
   /**
    * @description Ticket counts. ``claimed`` is issued minus cancelled and refunded.
-   * @type object
    */
   totals: SettlementCounts;
   channels: SettlementChannel[];
@@ -56,7 +46,6 @@ export type Settlement = {
   tills: TillPublic[];
   /**
    * @description Cash across every till. Difference counts closed tills only.
-   * @type object
    */
   cash: SettlementCash;
   discrepancies: SettlementIssue[];

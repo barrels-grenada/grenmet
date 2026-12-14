@@ -7,7 +7,6 @@ export type ClockPunchReject = {
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

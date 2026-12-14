@@ -6,20 +6,62 @@
 import * as z from "zod";
 import { featureFlagAudienceSchema } from "./featureFlagAudienceSchema.js";
 
+/**
+ * FeatureFlagAdmin
+ */
 export const featureFlagAdminSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Key
+   */
   key: z.string(),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * Enabled
+   */
   enabled: z.boolean(),
+  /**
+   * Exposed
+   */
   exposed: z.boolean(),
-  audience: featureFlagAudienceSchema.describe(
-    "Who a flag is on for. Any matching rule includes the subject; the\nenvironment allowlist (when not empty) gates all of them."
-  ),
-  success_metric: z.union([z.string(), z.null()]),
-  owner: z.union([z.string(), z.null()]),
-  expires_at: z.union([z.iso.datetime(), z.null()]),
-  review_by: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * FeatureFlagAudience
+   * Who a flag is on for. Any matching rule includes the subject; the
+   * environment allowlist (when not empty) gates all of them.
+   */
+  audience: featureFlagAudienceSchema,
+  /**
+   * Success Metric
+   */
+  success_metric: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Owner
+   */
+  owner: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Review By
+   */
+  review_by: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Stale
+   */
   stale: z.boolean(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

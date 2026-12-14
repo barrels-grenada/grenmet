@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * GrantCreate
+ */
 export const grantCreateSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Buildingids
+   */
   buildingIds: z.array(z.int().min(1).max(2147483647)).min(1).max(500),
 });

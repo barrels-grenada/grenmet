@@ -11,39 +11,49 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storesListRequisitions } from "../clients/storesListRequisitions.js";
-import type {
-  StoresListRequisitionsOptions,
-  StoresListRequisitionsStatus200,
-  StoresListRequisitionsStatus401,
-  StoresListRequisitionsStatus403,
-  StoresListRequisitionsStatus422,
-} from "../models/StoresListRequisitions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionListPublic } from "../models/RequisitionListPublic.js";
+import type { RequisitionStatus } from "../models/RequisitionStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresListRequisitionsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    status?: RequisitionStatus[] | null;
+    department_id?: string | null;
+    mine?: boolean;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const storesListRequisitionsQueryKey = ({
   query,
 }: Omit<StoresListRequisitionsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/stores/requisitions" }, ...(query ? [query] : [])] as const;
 
-type StoresListRequisitionsQueryKey = ReturnType<
+export type StoresListRequisitionsQueryKey = ReturnType<
   typeof storesListRequisitionsQueryKey
 >;
 
 export function storesListRequisitionsQueryOptions(
   { query }: StoresListRequisitionsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = storesListRequisitionsQueryKey({ query });
   return queryOptions<
-    StoresListRequisitionsStatus200,
-    ResponseErrorConfig<
-      | StoresListRequisitionsStatus401
-      | StoresListRequisitionsStatus403
-      | StoresListRequisitionsStatus422
-    >,
-    StoresListRequisitionsStatus200,
+    RequisitionListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RequisitionListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +69,13 @@ export function storesListRequisitionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/stores/requisitions`
  * @description The caller's own requisitions plus those of departments where they hold stores.approve or stores.manage. Requires stores.view.
  * @summary List requisitions
- * {@link /api/v1/stores/requisitions}
  */
 export function useStoresListRequisitions<
-  TData = StoresListRequisitionsStatus200,
-  TQueryData = StoresListRequisitionsStatus200,
+  TData = RequisitionListPublic,
+  TQueryData = RequisitionListPublic,
   TQueryKey extends QueryKey = StoresListRequisitionsQueryKey,
 >(
   {
@@ -78,19 +88,24 @@ export function useStoresListRequisitions<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        StoresListRequisitionsStatus200,
-        ResponseErrorConfig<
-          | StoresListRequisitionsStatus401
-          | StoresListRequisitionsStatus403
-          | StoresListRequisitionsStatus422
-        >,
+        RequisitionListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +126,8 @@ export function useStoresListRequisitions<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | StoresListRequisitionsStatus401
-      | StoresListRequisitionsStatus403
-      | StoresListRequisitionsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

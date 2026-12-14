@@ -16,7 +16,6 @@ import type { IncidentWeather } from "./IncidentWeather.js";
 /**
  * @description Checks in order, the timeline oldest first, notes oldest first. Private
  * notes appear only for holders of ``incidents.incidents.private``.
- * @type object
  */
 export type IncidentDetail = {
   id: string;
@@ -26,17 +25,13 @@ export type IncidentDetail = {
   summary: string | null;
   location: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   occurred_at: string;
   exercise: boolean;
   status: IncidentStatus;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   reported_by: string;
   reported_by_name: string | null;
@@ -45,15 +40,11 @@ export type IncidentDetail = {
   closed_at: string | null;
   closed_by: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   checks: IncidentCheckPublic[];
@@ -61,22 +52,18 @@ export type IncidentDetail = {
   notes: IncidentNotePublic[];
   /**
    * @default []
-   * @type array | undefined
    */
   attachments?: IncidentAttachmentPublic[];
   /**
    * @default []
-   * @type array | undefined
    */
   parties?: IncidentPartyPublic[];
   /**
    * @default []
-   * @type array | undefined
    */
   damage?: IncidentDamagePublic[];
   /**
    * @default []
-   * @type array | undefined
    */
   resources?: IncidentResourcePublic[];
 };

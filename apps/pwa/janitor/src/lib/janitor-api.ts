@@ -1,62 +1,57 @@
-// The Janitor calls: sign-in by emailed code and the resumed session. Every
+// The Janitor calls: the sign-in redeem (ADR-0086) and the resumed session. Every
 // answer must match the generated schema before a screen shows it.
 //
 // The cleaner's shift list (`GET /janitorial/me/shift-assignments`) is not in the
 // API yet; it arrives with issue #2892, and Today calls nothing until then.
 
-import {
-  authAppEmailCodeStart,
-  authAppEmailCodeVerify,
-} from "@barrelsgd/api-client";
+import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { failed, type Outcome } from "@/lib/problems";
 import { type JanitorSession, type Person, parseLogin } from "@/lib/session";
 
-/** The app's name in the sign-in routes (`/auth/apps/{app}/...`). */
+/** The app's key in the registry (`AppDefinition.key`). */
 export const JANITOR_APP = "janitor";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-function signal(): AbortSignal {
-  return AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+/** What the return from auth.barrels.gd gave back, checked by `readCallback`. */
+export interface SignInReturn {
+  readonly code: string;
+  readonly state: string;
+  readonly verifier: string;
 }
 
-/** Asks for a 6-digit code by email. The reply is the same for every address. */
-export async function requestEmailCode(
-  session: JanitorSession,
-  email: string
-): Promise<Outcome<true>> {
-  session.prepare();
-  try {
-    await authAppEmailCodeStart({
-      path: { app: JANITOR_APP },
-      body: { email },
-      signal: signal(),
-    });
-    return { ok: true, value: true };
-  } catch (error) {
-    return failed(error, "janitor-sign-in");
-  }
+/** The app's return address: its own page, which the registry lists exactly. */
+export function returnAddress(): string {
+  return `${window.location.origin}/`;
 }
 
 /**
- * Checks the emailed code and, when it passes, stores the session on `session`.
- * An account with an authenticator also needs `totpCode` (a one-time or recovery
- * code); an account without one signs in with the email code alone.
+ * Swaps the one-use code and the PKCE verifier for the app's session (ADR-0086)
+ * and stores it on `session`. Called only after the address was cleaned.
  */
-export async function verifyEmailCode(
+export async function redeemSignIn(
   session: JanitorSession,
-  email: string,
-  code: string,
-  totpCode?: string
+  origin: string,
+  authUrl: string,
+  result: SignInReturn
 ): Promise<Outcome<Person>> {
-  session.prepare();
   try {
-    const { data } = await authAppEmailCodeVerify({
-      path: { app: JANITOR_APP },
-      body: totpCode ? { email, code, totp_code: totpCode } : { email, code },
-      signal: signal(),
+    const login = await redeemCode({
+      apiUrl: `${origin}/api/v1`,
+      code: result.code,
+      config: { app: JANITOR_APP, authUrl, redirectUri: returnAddress() },
+      fetcher: (url, init) =>
+        fetch(
+          new Request(url, {
+            ...init,
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          })
+        ),
+      parse: parseLogin,
+      state: result.state,
+      verifier: result.verifier,
     });
-    session.adopt(parseLogin(data));
+    session.adopt(login);
     return signedInPerson(session);
   } catch (error) {
     return failed(error, "janitor-sign-in");

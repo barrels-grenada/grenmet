@@ -4,38 +4,64 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterListRegisterObservationsOptions,
-  EregisterListRegisterObservationsResponses,
-} from "../models/EregisterListRegisterObservations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RegisterObservationList } from "../models/RegisterObservationList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterListRegisterObservationsResponses = {
+  "200": RegisterObservationList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/eregister/observations`
  * @description Returns SYNOP, METAR, and SPECI observations, newest first, optionally filtered by station, kind, QC state (comma separated, for example `draft,qc_pending`; `historical` is an imported archive record) and an observation time range (`observed_from` inclusive, `observed_to` exclusive, UTC), with `limit`/`offset` paging and the matching `total`. SYNOP rows carry the coded row, validation findings (each stored row is checked as saved, without the station's current pressure amounts) and who recorded them. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary List register observations
- * {@link /api/v1/eregister/observations}
  */
 export function eregisterListRegisterObservations<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterListRegisterObservationsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        station_id?: string | null;
+        kind?: string | null;
+        state?: string | null;
+        reviewed?: boolean | null;
+        observed_at?: string | null;
+        observed_from?: string | null;
+        observed_to?: string | null;
+        limit?: number;
+        offset?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EregisterListRegisterObservationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterListRegisterObservationsResponses, ThrowOnError>
+  >(
+    apiClient<EregisterListRegisterObservationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/observations",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterListRegisterObservationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

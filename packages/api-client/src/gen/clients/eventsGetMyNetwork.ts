@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetMyNetworkOptions,
-  EventsGetMyNetworkResponses,
-} from "../models/EventsGetMyNetwork.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { NetworkPublic } from "../models/NetworkPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetMyNetworkResponses = {
+  "200": NetworkPublic;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/me/network`
  * @description Connections, pending requests both ways, and people you may know.
  * @summary Get my network
- * {@link /api/v1/events/me/network}
  */
 export function eventsGetMyNetwork<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetMyNetworkOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EventsGetMyNetworkResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsGetMyNetworkResponses, ThrowOnError>>(
+    apiClient<EventsGetMyNetworkResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/me/network",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsGetMyNetworkResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

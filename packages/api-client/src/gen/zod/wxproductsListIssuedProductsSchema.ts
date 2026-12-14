@@ -8,6 +8,9 @@ import { issuedProductsSchema } from "./issuedProductsSchema.js";
 import { productFeedErrorSchema } from "./productFeedErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Limit
+ */
 export const wxproductsListIssuedProductsQueryLimitSchema = z
   .int()
   .min(1)
@@ -15,16 +18,24 @@ export const wxproductsListIssuedProductsQueryLimitSchema = z
   .optional()
   .default(20);
 
-export const wxproductsListIssuedProductsStatus200Schema =
-  issuedProductsSchema.describe(
-    "Recently published products, newest first, current or expired (#1197).\n\nThe public archive and RSS feed read this; each item has a permanent page and\nPDF. Withdrawn products are not listed."
-  );
+/**
+ * IssuedProducts
+ * Recently published products, newest first, current or expired (#1197).
+ * The public archive and RSS feed read this; each item has a permanent page and
+ * PDF. Withdrawn products are not listed.
+ */
+export const wxproductsListIssuedProductsStatus200Schema = issuedProductsSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsListIssuedProductsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * ProductFeedError
+ */
 export const wxproductsListIssuedProductsStatus503Schema =
   productFeedErrorSchema;
 
@@ -37,5 +48,5 @@ export const wxproductsListIssuedProductsErrorSchema = z.union([
 ]);
 
 export const wxproductsListIssuedProductsQuerySchema = z.object({
-  limit: z.int().min(1).max(50).optional().default(20),
+  limit: wxproductsListIssuedProductsQueryLimitSchema,
 });

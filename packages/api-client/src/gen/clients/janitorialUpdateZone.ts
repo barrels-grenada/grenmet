@@ -4,33 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialUpdateZoneOptions,
-  JanitorialUpdateZoneResponses,
-} from "../models/JanitorialUpdateZone.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialZone } from "../models/JanitorialZone.js";
+import type { ZoneUpdate } from "../models/ZoneUpdate.js";
+
+type JanitorialUpdateZoneResponses = {
+  "200": JanitorialZone;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PATCH /api/v1/janitorial/zones/{zone_id}`
  * @description Renames a zone, replaces its areas or (de)activates it. Send the revision you last read.
  * @summary Update a zone
- * {@link /api/v1/janitorial/zones/:zone_id}
  */
 export function janitorialUpdateZone<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialUpdateZoneOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ZoneUpdate;
+      path: {
+        zone_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialUpdateZoneResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialUpdateZoneResponses, ThrowOnError>>(
+    apiClient<JanitorialUpdateZoneResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/janitorial/zones/{zone_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialUpdateZoneResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

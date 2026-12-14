@@ -5,13 +5,27 @@
 
 import * as z from "zod";
 
+/**
+ * UploadRequest
+ */
 export const uploadRequestSchema = z.object({
-  app: z.string().min(1).max(60).describe("App key, e.g. events."),
-  purpose: z
-    .string()
-    .min(1)
-    .max(60)
-    .describe("e.g. organiser-logo, listing-image."),
+  /**
+   * App
+   * App key, e.g. events.
+   */
+  app: z.string().min(1).max(60),
+  /**
+   * Purpose
+   * e.g. organiser-logo, listing-image.
+   */
+  purpose: z.string().min(1).max(60),
+  /**
+   * Content Type
+   */
   content_type: z.string().min(1).max(60),
-  size_bytes: z.int().gt(0).describe("Exact size of the file in bytes."),
+  /**
+   * Size Bytes
+   * Exact size of the file in bytes.
+   */
+  size_bytes: z.int().gt(0),
 });

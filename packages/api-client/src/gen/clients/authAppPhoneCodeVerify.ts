@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppPhoneCodeVerifyOptions,
-  AuthAppPhoneCodeVerifyResponses,
-} from "../models/AuthAppPhoneCodeVerify.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPhoneCodeVerify } from "../models/AppPhoneCodeVerify.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPhoneCodeVerifyResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/phone-code/verify`
  * @description Verify a phone code and create an app-scoped session.
  * @summary Sign in with a phone or WhatsApp code
- * {@link /api/v1/auth/apps/:app/phone-code/verify}
  */
 export function authAppPhoneCodeVerify<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppPhoneCodeVerifyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppPhoneCodeVerify;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppPhoneCodeVerifyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAppPhoneCodeVerifyResponses, ThrowOnError>
+  >(
+    apiClient<AuthAppPhoneCodeVerifyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/phone-code/verify",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppPhoneCodeVerifyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

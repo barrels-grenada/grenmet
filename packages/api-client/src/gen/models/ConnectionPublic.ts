@@ -8,9 +8,7 @@ import type { PersonChip } from "./PersonChip.js";
 
 export type ConnectionPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   person: PersonChip;

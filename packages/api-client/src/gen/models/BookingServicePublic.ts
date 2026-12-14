@@ -5,9 +5,7 @@
 
 export type BookingServicePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
@@ -19,7 +17,6 @@ export type BookingServicePublic = {
   price_minor: number;
   /**
    * @default false
-   * @type boolean | undefined
    */
   price_varies?: boolean;
   deposit_minor: number;
@@ -27,18 +24,15 @@ export type BookingServicePublic = {
   sort_order: number;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_add_on?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   also_add_on?: boolean;
   add_on_categories?: string[] | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   new_clients_only?: boolean;
   first_visit_lead_days?: number | null;

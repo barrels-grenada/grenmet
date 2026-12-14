@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogListCategoriesOptions,
-  OpslogListCategoriesResponses,
-} from "../models/OpslogListCategories.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCategoryList } from "../models/OpsLogCategoryList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogListCategoriesResponses = {
+  "200": OpsLogCategoryList;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/opslog/org/logs/{log_id}/categories`
  * @description Up to three levels, shallowest first. `parent_id` links the tree.
  * @summary List a log's categories
- * {@link /api/v1/opslog/org/logs/:log_id/categories}
  */
 export function opslogListCategories<ThrowOnError extends boolean = true>(
-  options: Options<OpslogListCategoriesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        log_id: string;
+      };
+      query?: {
+        include_archived?: boolean;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogListCategoriesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogListCategoriesResponses, ThrowOnError>>(
+    apiClient<OpslogListCategoriesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/opslog/org/logs/{log_id}/categories",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogListCategoriesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

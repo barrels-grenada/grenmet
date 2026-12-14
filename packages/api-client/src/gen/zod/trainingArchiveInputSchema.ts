@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * TrainingArchiveInput
+ */
 export const trainingArchiveInputSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z.string().min(5).max(500),
 });

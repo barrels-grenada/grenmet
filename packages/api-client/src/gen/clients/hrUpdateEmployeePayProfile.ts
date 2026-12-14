@@ -4,34 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateEmployeePayProfileOptions,
-  HrUpdateEmployeePayProfileResponses,
-} from "../models/HrUpdateEmployeePayProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeePayProfilePublic } from "../models/EmployeePayProfilePublic.js";
+import type { EmployeePayProfileUpdate } from "../models/EmployeePayProfileUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateEmployeePayProfileResponses = {
+  "200": EmployeePayProfilePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/payroll/profiles/{user_id}`
  * @description Needs organisation-wide hr.payroll.prepare. Empty values fall back to the defaults.
  * @summary Set an employee's pay profile
- * {@link /api/v1/hr/payroll/profiles/:user_id}
  */
 export function hrUpdateEmployeePayProfile<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateEmployeePayProfileOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmployeePayProfileUpdate;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrUpdateEmployeePayProfileResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrUpdateEmployeePayProfileResponses, ThrowOnError>
+  >(
+    apiClient<HrUpdateEmployeePayProfileResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/payroll/profiles/{user_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrUpdateEmployeePayProfileResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

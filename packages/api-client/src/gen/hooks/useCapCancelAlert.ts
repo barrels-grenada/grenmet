@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capCancelAlert } from "../clients/capCancelAlert.js";
-import type {
-  CapCancelAlertOptions,
-  CapCancelAlertStatus200,
-  CapCancelAlertStatus401,
-  CapCancelAlertStatus403,
-  CapCancelAlertStatus404,
-  CapCancelAlertStatus422,
-} from "../models/CapCancelAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertAction } from "../models/CapAlertAction.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCancelAlertOptions = {
+  body: CapAlertAction;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capCancelAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/cancel" }] as const;
 
 export function capCancelAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capCancelAlertMutationKey();
   return mutationOptions<
-    CapCancelAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapCancelAlertStatus401
-      | CapCancelAlertStatus403
-      | CapCancelAlertStatus404
-      | CapCancelAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCancelAlertOptions,
     TContext
@@ -53,25 +58,31 @@ export function capCancelAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/cancel`
  * @description Cancels the selected CAP alert and records the supplied workflow reason.
  * @summary Cancel a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/cancel}
  */
 export function useCapCancelAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapCancelAlertStatus200,
+      CapAlertPublic,
       ResponseErrorConfig<
-        | CapCancelAlertStatus401
-        | CapCancelAlertStatus403
-        | CapCancelAlertStatus404
-        | CapCancelAlertStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapCancelAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useCapCancelAlert<TContext>(
   const baseOptions = capCancelAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapCancelAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapCancelAlertStatus401
-      | CapCancelAlertStatus403
-      | CapCancelAlertStatus404
-      | CapCancelAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCancelAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapCancelAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapCancelAlertStatus401
-      | CapCancelAlertStatus403
-      | CapCancelAlertStatus404
-      | CapCancelAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCancelAlertOptions,
     TContext
@@ -112,12 +117,9 @@ export function useCapCancelAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapCancelAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapCancelAlertStatus401
-      | CapCancelAlertStatus403
-      | CapCancelAlertStatus404
-      | CapCancelAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCancelAlertOptions,
     TContext

@@ -9,38 +9,59 @@ import { tableStatePublicSchema } from "./tableStatePublicSchema.js";
 import { tableStateUpdateSchema } from "./tableStateUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Kind
+ */
 export const hrSetStatutoryTableStatePathKindSchema = z
   .string()
   .regex(/^(tax|social-insurance|deduction)$/);
 
+/**
+ * Table Id
+ */
 export const hrSetStatutoryTableStatePathTableIdSchema = z.uuid();
 
+/**
+ * TableStatePublic
+ */
 export const hrSetStatutoryTableStateStatus200Schema = tableStatePublicSchema;
 
-export const hrSetStatutoryTableStateStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSetStatutoryTableStateStatus400Schema = apiErrorSchema;
 
-export const hrSetStatutoryTableStateStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSetStatutoryTableStateStatus401Schema = apiErrorSchema;
 
-export const hrSetStatutoryTableStateStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSetStatutoryTableStateStatus403Schema = apiErrorSchema;
 
-export const hrSetStatutoryTableStateStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSetStatutoryTableStateStatus404Schema = apiErrorSchema;
 
-export const hrSetStatutoryTableStateStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSetStatutoryTableStateStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrSetStatutoryTableStateStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrSetStatutoryTableStateResponseSchema =
   hrSetStatutoryTableStateStatus200Schema;
@@ -54,9 +75,12 @@ export const hrSetStatutoryTableStateErrorSchema = z.union([
   hrSetStatutoryTableStateStatus422Schema,
 ]);
 
+/**
+ * TableStateUpdate
+ */
 export const hrSetStatutoryTableStateBodySchema = tableStateUpdateSchema;
 
 export const hrSetStatutoryTableStatePathSchema = z.object({
-  kind: z.string().regex(/^(tax|social-insurance|deduction)$/),
-  table_id: z.uuid(),
+  kind: hrSetStatutoryTableStatePathKindSchema,
+  table_id: hrSetStatutoryTableStatePathTableIdSchema,
 });

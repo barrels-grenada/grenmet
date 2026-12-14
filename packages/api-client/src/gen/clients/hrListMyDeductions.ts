@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListMyDeductionsOptions,
-  HrListMyDeductionsResponses,
-} from "../models/HrListMyDeductions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MyDeductionsPublic } from "../models/MyDeductionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListMyDeductionsResponses = {
+  "200": MyDeductionsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/me/deductions`
  * @description Deductions set up for the caller, and whether they have confirmed each. Needs hr.payroll.read.self.
  * @summary List my deductions
- * {@link /api/v1/hr/payroll/me/deductions}
  */
 export function hrListMyDeductions<ThrowOnError extends boolean = true>(
-  options: Options<HrListMyDeductionsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrListMyDeductionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListMyDeductionsResponses, ThrowOnError>>(
+    apiClient<HrListMyDeductionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/me/deductions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListMyDeductionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

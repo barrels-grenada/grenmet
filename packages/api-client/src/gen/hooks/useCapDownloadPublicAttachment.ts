@@ -11,13 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capDownloadPublicAttachment } from "../clients/capDownloadPublicAttachment.js";
-import type {
-  CapDownloadPublicAttachmentOptions,
-  CapDownloadPublicAttachmentResponse,
-  CapDownloadPublicAttachmentStatus404,
-  CapDownloadPublicAttachmentStatus422,
-} from "../models/CapDownloadPublicAttachment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapDownloadPublicAttachmentParametersSchemaEnum } from "../models/CapDownloadPublicAttachmentParametersSchemaEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDownloadPublicAttachmentOptions = {
+  body?: never;
+  path: {
+    identifier: string;
+    kind: CapDownloadPublicAttachmentParametersSchemaEnum;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type CapDownloadPublicAttachmentResponse =
+  | unknown
+  | ApiError
+  | ValidationErrorResponse;
 
 export const capDownloadPublicAttachmentQueryKey = ({
   path,
@@ -26,23 +39,23 @@ export const capDownloadPublicAttachmentQueryKey = ({
     { url: "/api/cap/alerts/:identifier/attachments/:kind", params: path },
   ] as const;
 
-type CapDownloadPublicAttachmentQueryKey = ReturnType<
+export type CapDownloadPublicAttachmentQueryKey = ReturnType<
   typeof capDownloadPublicAttachmentQueryKey
 >;
 
 export function capDownloadPublicAttachmentQueryOptions(
   { path }: CapDownloadPublicAttachmentOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capDownloadPublicAttachmentQueryKey({ path });
   return queryOptions<
     CapDownloadPublicAttachmentResponse,
-    ResponseErrorConfig<
-      | CapDownloadPublicAttachmentStatus404
-      | CapDownloadPublicAttachmentStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     CapDownloadPublicAttachmentResponse,
     typeof queryKey
   >({
@@ -59,9 +72,9 @@ export function capDownloadPublicAttachmentQueryOptions(
 }
 
 /**
+ * `GET /api/cap/alerts/{identifier}/attachments/{kind}`
  * @description Checks the public alert scope and publication lifecycle, then redirects to a private-storage URL valid for 60 seconds. Actual alerts only; PDF, social image and map only.
  * @summary Download a generated public CAP attachment
- * {@link /api/cap/alerts/:identifier/attachments/:kind}
  */
 export function useCapDownloadPublicAttachment<
   TData = CapDownloadPublicAttachmentResponse,
@@ -79,17 +92,23 @@ export function useCapDownloadPublicAttachment<
     query?: Partial<
       QueryObserverOptions<
         CapDownloadPublicAttachmentResponse,
-        ResponseErrorConfig<
-          | CapDownloadPublicAttachmentStatus404
-          | CapDownloadPublicAttachmentStatus422
-        >,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,13 +128,8 @@ export function useCapDownloadPublicAttachment<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapDownloadPublicAttachmentStatus404
-      | CapDownloadPublicAttachmentStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

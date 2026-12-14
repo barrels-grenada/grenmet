@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * WarningKind
+ */
 export const warningKindSchema = z.enum(["aerodrome", "wind_shear"]);

@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentDamagePublic
+ */
 export const incidentDamagePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
-  item: z.union([z.string(), z.null()]),
+  /**
+   * Item
+   */
+  item: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Description
+   */
   description: z.string(),
-  estimated_cost_minor: z.union([z.int(), z.null()]),
+  /**
+   * Estimated Cost Minor
+   */
+  estimated_cost_minor: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

@@ -11,15 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingAddMember } from "../clients/ticketingAddMember.js";
-import type {
-  TicketingAddMemberOptions,
-  TicketingAddMemberStatus201,
-  TicketingAddMemberStatus401,
-  TicketingAddMemberStatus403,
-  TicketingAddMemberStatus404,
-  TicketingAddMemberStatus409,
-  TicketingAddMemberStatus422,
-} from "../models/TicketingAddMember.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingMemberAccess } from "../models/TicketingMemberAccess.js";
+import type { TicketingMemberAdd } from "../models/TicketingMemberAdd.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingAddMemberOptions = {
+  body: TicketingMemberAdd;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingAddMemberMutationKey = () =>
   [
@@ -28,18 +32,17 @@ export const ticketingAddMemberMutationKey = () =>
 
 export function ticketingAddMemberMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingAddMemberMutationKey();
   return mutationOptions<
-    TicketingAddMemberStatus201,
+    TicketingMemberAccess,
     ResponseErrorConfig<
-      | TicketingAddMemberStatus401
-      | TicketingAddMemberStatus403
-      | TicketingAddMemberStatus404
-      | TicketingAddMemberStatus409
-      | TicketingAddMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingAddMemberOptions,
     TContext
@@ -57,26 +60,31 @@ export function ticketingAddMemberMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/organisations/{organisation_id}/members`
  * @description Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).
  * @summary Add a person to a Printix organisation (audited)
- * {@link /api/v1/ticketing/admin/organisations/:organisation_id/members}
  */
 export function useTicketingAddMember<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingAddMemberStatus201,
+      TicketingMemberAccess,
       ResponseErrorConfig<
-        | TicketingAddMemberStatus401
-        | TicketingAddMemberStatus403
-        | TicketingAddMemberStatus404
-        | TicketingAddMemberStatus409
-        | TicketingAddMemberStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingAddMemberOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,26 +96,18 @@ export function useTicketingAddMember<TContext>(
   const baseOptions = ticketingAddMemberMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingAddMemberStatus201,
+    TicketingMemberAccess,
     ResponseErrorConfig<
-      | TicketingAddMemberStatus401
-      | TicketingAddMemberStatus403
-      | TicketingAddMemberStatus404
-      | TicketingAddMemberStatus409
-      | TicketingAddMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingAddMemberOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingAddMemberStatus201,
+    TicketingMemberAccess,
     ResponseErrorConfig<
-      | TicketingAddMemberStatus401
-      | TicketingAddMemberStatus403
-      | TicketingAddMemberStatus404
-      | TicketingAddMemberStatus409
-      | TicketingAddMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingAddMemberOptions,
     TContext
@@ -119,13 +119,9 @@ export function useTicketingAddMember<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingAddMemberStatus201,
+    TicketingMemberAccess,
     ResponseErrorConfig<
-      | TicketingAddMemberStatus401
-      | TicketingAddMemberStatus403
-      | TicketingAddMemberStatus404
-      | TicketingAddMemberStatus409
-      | TicketingAddMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingAddMemberOptions,
     TContext

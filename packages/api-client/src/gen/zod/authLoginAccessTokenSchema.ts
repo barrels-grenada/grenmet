@@ -10,17 +10,27 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { tokenSchema } from "./tokenSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Token
+ */
 export const authLoginAccessTokenStatus200Schema = tokenSchema;
 
-export const authLoginAccessTokenStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authLoginAccessTokenStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authLoginAccessTokenStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authloginaccesstoken
+ */
 export const authLoginAccessTokenStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -35,4 +45,7 @@ export const authLoginAccessTokenErrorSchema = z.union([
   authLoginAccessTokenStatus429Schema,
 ]);
 
+/**
+ * Body_authLoginAccessToken
+ */
 export const authLoginAccessTokenBodySchema = bodyAuthLoginAccessTokenSchema;

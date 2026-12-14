@@ -6,20 +6,65 @@
 import * as z from "zod";
 import { deliveryAdminPropertiesStatusEnumSchema } from "./deliveryAdminPropertiesStatusEnumSchema.js";
 
+/**
+ * DeliveryAdmin
+ */
 export const deliveryAdminSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Collection
+   */
   collection: z.string(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Platform
+   */
   platform: z.string(),
+  /**
+   * Url
+   */
   url: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
   status: deliveryAdminPropertiesStatusEnumSchema,
+  /**
+   * Automated
+   */
   automated: z.boolean(),
+  /**
+   * Attempts
+   */
   attempts: z.int(),
-  external_id: z.union([z.string(), z.null()]),
-  reason: z.union([z.string(), z.null()]),
-  error: z.union([z.string(), z.null()]),
+  /**
+   * External Id
+   */
+  external_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Error
+   */
+  error: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Publish At
+   */
   publish_at: z.iso.datetime(),
-  processed_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Processed At
+   */
+  processed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

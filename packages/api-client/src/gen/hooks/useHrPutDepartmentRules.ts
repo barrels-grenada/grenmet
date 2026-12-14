@@ -11,30 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPutDepartmentRules } from "../clients/hrPutDepartmentRules.js";
-import type {
-  HrPutDepartmentRulesOptions,
-  HrPutDepartmentRulesStatus200,
-  HrPutDepartmentRulesStatus401,
-  HrPutDepartmentRulesStatus403,
-  HrPutDepartmentRulesStatus422,
-} from "../models/HrPutDepartmentRules.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRulesPublic } from "../models/RosterRulesPublic.js";
+import type { RosterRulesUpdate } from "../models/RosterRulesUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPutDepartmentRulesOptions = {
+  body: RosterRulesUpdate;
+  path: {
+    department_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrPutDepartmentRulesMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/departments/:department_id/rules" }] as const;
 
 export function hrPutDepartmentRulesMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrPutDepartmentRulesMutationKey();
   return mutationOptions<
-    HrPutDepartmentRulesStatus200,
-    ResponseErrorConfig<
-      | HrPutDepartmentRulesStatus401
-      | HrPutDepartmentRulesStatus403
-      | HrPutDepartmentRulesStatus422
-    >,
+    RosterRulesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPutDepartmentRulesOptions,
     TContext
   >({
@@ -51,25 +56,30 @@ export function hrPutDepartmentRulesMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/rosters/departments/{department_id}/rules`
  * @description Deprecated: use PUT /departments/{department_id}/rule-set. Sets the department's consecutive-shift and weekly-hour limits on its rule set; min_rest_hours is ignored. Requires roster.rules.manage within the department scope.
  * @summary Set department roster rule limits (deprecated)
  * @deprecated
- * {@link /api/v1/hr/rosters/departments/:department_id/rules}
  */
 export function useHrPutDepartmentRules<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrPutDepartmentRulesStatus200,
-      ResponseErrorConfig<
-        | HrPutDepartmentRulesStatus401
-        | HrPutDepartmentRulesStatus403
-        | HrPutDepartmentRulesStatus422
-      >,
+      RosterRulesPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrPutDepartmentRulesOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,23 +91,15 @@ export function useHrPutDepartmentRules<TContext>(
   const baseOptions = hrPutDepartmentRulesMutationOptions(
     config
   ) as UseMutationOptions<
-    HrPutDepartmentRulesStatus200,
-    ResponseErrorConfig<
-      | HrPutDepartmentRulesStatus401
-      | HrPutDepartmentRulesStatus403
-      | HrPutDepartmentRulesStatus422
-    >,
+    RosterRulesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPutDepartmentRulesOptions,
     TContext
   >;
 
   return useMutation<
-    HrPutDepartmentRulesStatus200,
-    ResponseErrorConfig<
-      | HrPutDepartmentRulesStatus401
-      | HrPutDepartmentRulesStatus403
-      | HrPutDepartmentRulesStatus422
-    >,
+    RosterRulesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPutDepartmentRulesOptions,
     TContext
   >(
@@ -108,12 +110,8 @@ export function useHrPutDepartmentRules<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrPutDepartmentRulesStatus200,
-    ResponseErrorConfig<
-      | HrPutDepartmentRulesStatus401
-      | HrPutDepartmentRulesStatus403
-      | HrPutDepartmentRulesStatus422
-    >,
+    RosterRulesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPutDepartmentRulesOptions,
     TContext
   >;

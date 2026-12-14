@@ -5,14 +5,37 @@
 
 import * as z from "zod";
 
+/**
+ * GradeInput
+ */
 export const gradeInputSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string().min(1).max(100),
+  /**
+   * Code
+   */
   code: z
     .string()
     .max(50)
     .regex(/^[A-Z0-9_]+$/),
+  /**
+   * Label
+   */
   label: z.string().min(1).max(150),
+  /**
+   * Rank
+   */
   rank: z.int().min(1).max(1000),
-  establishment_band: z.union([z.string().max(100), z.null()]).optional(),
+  /**
+   * Establishment Band
+   */
+  establishment_band: z
+    .union([z.string().max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean().optional().default(true),
 });

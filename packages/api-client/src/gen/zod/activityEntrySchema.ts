@@ -6,16 +6,43 @@
 import * as z from "zod";
 import { activityEntryPropertiesActorCapacityEnumSchema } from "./activityEntryPropertiesActorCapacityEnumSchema.js";
 
+/**
+ * ActivityEntry
+ */
 export const activityEntrySchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Action
+   */
   action: z.string(),
+  /**
+   * Entity Type
+   */
   entity_type: z.string(),
+  /**
+   * Entity Id
+   */
   entity_id: z.string(),
+  /**
+   * Actor Id
+   */
   actor_id: z.uuid(),
-  actor_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Actor Name
+   */
+  actor_name: z.union([z.string(), z.null().nullable()]).optional(),
   actor_capacity: activityEntryPropertiesActorCapacityEnumSchema
     .optional()
     .default("member"),
+  /**
+   * Summary
+   */
   summary: z.looseObject({}),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

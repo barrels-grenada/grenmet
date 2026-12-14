@@ -11,34 +11,112 @@ import { capReferencePublicSchema } from "./capReferencePublicSchema.js";
 import { capScopeSchema } from "./capScopeSchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
 
-export const capAlertPublicViewSchema = z
-  .object({
-    id: z.uuid(),
-    identifier: z.string(),
-    sender: z.string(),
-    sent: z.iso.datetime(),
-    status: capStatusSchema,
-    msg_type: capMessageTypeSchema,
-    source: z.union([z.string(), z.null()]).optional(),
-    scope: capScopeSchema,
-    restriction: z.union([z.string(), z.null()]).optional(),
-    addresses: z.array(z.string()).optional(),
-    codes: z.array(z.string()).optional(),
-    lifecycle_state: capLifecycleStateSchema,
-    submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    approved_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    published_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    expired_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-    references: z.array(capReferencePublicSchema).optional(),
-    incidents: z.array(z.string()).optional(),
-    info: z.array(capInfoPublicSchema).optional(),
-    xml_url: z.union([z.string(), z.null()]).optional(),
-    replaced_by_identifier: z.union([z.string(), z.null()]).optional(),
-    cancellation_reason: z.union([z.string(), z.null()]).optional(),
-    note: z.union([z.string(), z.null()]).optional(),
-  })
-  .describe(
-    "An alert as the anonymous public sees it.\n\nStaff-only fields are left out: the schema check result, the imported marker,\nand who created or last changed the alert. The note is kept on purpose: the\npublic XML publishes it as ``<note>``."
-  );
+/**
+ * CapAlertPublicView
+ * An alert as the anonymous public sees it.
+ * Staff-only fields are left out: the schema check result, the imported marker,
+ * and who created or last changed the alert. The note is kept on purpose: the
+ * public XML publishes it as ``<note>``.
+ */
+export const capAlertPublicViewSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Identifier
+   */
+  identifier: z.string(),
+  /**
+   * Sender
+   */
+  sender: z.string(),
+  /**
+   * Sent
+   */
+  sent: z.iso.datetime(),
+  /**
+   * CapStatus
+   */
+  status: capStatusSchema,
+  /**
+   * CapMessageType
+   */
+  msg_type: capMessageTypeSchema,
+  /**
+   * Source
+   */
+  source: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * CapScope
+   */
+  scope: capScopeSchema,
+  /**
+   * Restriction
+   */
+  restriction: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Addresses
+   */
+  addresses: z.array(z.string()).optional(),
+  /**
+   * Codes
+   */
+  codes: z.array(z.string()).optional(),
+  /**
+   * CapLifecycleState
+   */
+  lifecycle_state: capLifecycleStateSchema,
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Approved At
+   */
+  approved_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Published At
+   */
+  published_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Expired At
+   */
+  expired_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
+   * References
+   */
+  references: z.array(capReferencePublicSchema).optional(),
+  /**
+   * Incidents
+   */
+  incidents: z.array(z.string()).optional(),
+  /**
+   * Info
+   */
+  info: z.array(capInfoPublicSchema).optional(),
+  /**
+   * Xml Url
+   */
+  xml_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Replaced By Identifier
+   */
+  replaced_by_identifier: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Cancellation Reason
+   */
+  cancellation_reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]).optional(),
+});

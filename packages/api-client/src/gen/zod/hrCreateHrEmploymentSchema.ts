@@ -9,30 +9,46 @@ import { employmentCreateSchema } from "./employmentCreateSchema.js";
 import { employmentRecordPublicSchema } from "./employmentRecordPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const hrCreateHrEmploymentPathUserIdSchema = z.uuid();
 
+/**
+ * EmploymentRecordPublic
+ */
 export const hrCreateHrEmploymentStatus201Schema = employmentRecordPublicSchema;
 
-export const hrCreateHrEmploymentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateHrEmploymentStatus400Schema = apiErrorSchema;
 
-export const hrCreateHrEmploymentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateHrEmploymentStatus401Schema = apiErrorSchema;
 
-export const hrCreateHrEmploymentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateHrEmploymentStatus403Schema = apiErrorSchema;
 
-export const hrCreateHrEmploymentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateHrEmploymentStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateHrEmploymentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateHrEmploymentResponseSchema =
   hrCreateHrEmploymentStatus201Schema;
@@ -45,8 +61,11 @@ export const hrCreateHrEmploymentErrorSchema = z.union([
   hrCreateHrEmploymentStatus422Schema,
 ]);
 
+/**
+ * EmploymentCreate
+ */
 export const hrCreateHrEmploymentBodySchema = employmentCreateSchema;
 
 export const hrCreateHrEmploymentPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrCreateHrEmploymentPathUserIdSchema,
 });

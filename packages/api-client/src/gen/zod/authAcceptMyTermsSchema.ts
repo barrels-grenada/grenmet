@@ -10,27 +10,39 @@ import { termsAcceptSchema } from "./termsAcceptSchema.js";
 import { termsStatusSchema } from "./termsStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authAcceptMyTermsStatus200Schema = termsStatusSchema.describe(
-  "The current Terms and Privacy Notice versions and the account's agreement."
-);
+/**
+ * TermsStatus
+ * The current Terms and Privacy Notice versions and the account's agreement.
+ */
+export const authAcceptMyTermsStatus200Schema = termsStatusSchema;
 
-export const authAcceptMyTermsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAcceptMyTermsStatus401Schema = apiErrorSchema;
 
-export const authAcceptMyTermsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAcceptMyTermsStatus403Schema = apiErrorSchema;
 
-export const authAcceptMyTermsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAcceptMyTermsStatus409Schema = apiErrorSchema;
 
-export const authAcceptMyTermsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAcceptMyTermsStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authacceptmyterms
+ */
 export const authAcceptMyTermsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -46,6 +58,8 @@ export const authAcceptMyTermsErrorSchema = z.union([
   authAcceptMyTermsStatus429Schema,
 ]);
 
-export const authAcceptMyTermsBodySchema = termsAcceptSchema.describe(
-  'The versions shown on the "Agree" screen; they must be the current ones.'
-);
+/**
+ * TermsAccept
+ * The versions shown on the "Agree" screen; they must be the current ones.
+ */
+export const authAcceptMyTermsBodySchema = termsAcceptSchema;

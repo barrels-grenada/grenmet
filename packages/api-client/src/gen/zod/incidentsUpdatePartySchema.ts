@@ -9,46 +9,67 @@ import { incidentPartyPublicSchema } from "./incidentPartyPublicSchema.js";
 import { incidentPartyUpdateSchema } from "./incidentPartyUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Incident Id
+ */
 export const incidentsUpdatePartyPathIncidentIdSchema = z.string();
 
+/**
+ * Party Id
+ */
 export const incidentsUpdatePartyPathPartyIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsUpdatePartyHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const incidentsUpdatePartyStatus200Schema =
-  incidentPartyPublicSchema.describe(
-    "``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer\nholds ``incidents.incidents.private``."
-  );
+/**
+ * IncidentPartyPublic
+ * ``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer
+ * holds ``incidents.incidents.private``.
+ */
+export const incidentsUpdatePartyStatus200Schema = incidentPartyPublicSchema;
 
-export const incidentsUpdatePartyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsUpdatePartyStatus400Schema = apiErrorSchema;
 
-export const incidentsUpdatePartyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsUpdatePartyStatus401Schema = apiErrorSchema;
 
-export const incidentsUpdatePartyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsUpdatePartyStatus403Schema = apiErrorSchema;
 
-export const incidentsUpdatePartyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsUpdatePartyStatus404Schema = apiErrorSchema;
 
-export const incidentsUpdatePartyStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsUpdatePartyStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const incidentsUpdatePartyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const incidentsUpdatePartyResponseSchema =
   incidentsUpdatePartyStatus200Schema;
@@ -62,21 +83,18 @@ export const incidentsUpdatePartyErrorSchema = z.union([
   incidentsUpdatePartyStatus422Schema,
 ]);
 
-export const incidentsUpdatePartyBodySchema =
-  incidentPartyUpdateSchema.describe(
-    "Only the fields sent change; the earlier values stay in the history."
-  );
+/**
+ * IncidentPartyUpdate
+ * Only the fields sent change; the earlier values stay in the history.
+ */
+export const incidentsUpdatePartyBodySchema = incidentPartyUpdateSchema;
 
 export const incidentsUpdatePartyPathSchema = z.object({
-  incident_id: z.string(),
-  party_id: z.string(),
+  incident_id: incidentsUpdatePartyPathIncidentIdSchema,
+  party_id: incidentsUpdatePartyPathPartyIdSchema,
 });
 
 export const incidentsUpdatePartyHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsUpdatePartyHeaderXBarrelsOrganisationSchema,
 });

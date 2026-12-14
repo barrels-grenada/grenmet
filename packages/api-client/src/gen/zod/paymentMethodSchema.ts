@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * PaymentMethod
+ */
 export const paymentMethodSchema = z.enum(["bank_transfer", "cash", "cheque"]);

@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authCreateOnboardingAccount } from "../clients/authCreateOnboardingAccount.js";
-import type {
-  AuthCreateOnboardingAccountOptions,
-  AuthCreateOnboardingAccountStatus201,
-  AuthCreateOnboardingAccountStatus401,
-  AuthCreateOnboardingAccountStatus403,
-  AuthCreateOnboardingAccountStatus409,
-  AuthCreateOnboardingAccountStatus422,
-} from "../models/AuthCreateOnboardingAccount.js";
+import type { ActivationAccountCreate } from "../models/ActivationAccountCreate.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreateOnboardingAccountOptions = {
+  body: ActivationAccountCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authCreateOnboardingAccountMutationKey = () =>
   [{ url: "/api/v1/auth/onboarding/accounts" }] as const;
 
 export function authCreateOnboardingAccountMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authCreateOnboardingAccountMutationKey();
   return mutationOptions<
-    AuthCreateOnboardingAccountStatus201,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthCreateOnboardingAccountStatus401
-      | AuthCreateOnboardingAccountStatus403
-      | AuthCreateOnboardingAccountStatus409
-      | AuthCreateOnboardingAccountStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthCreateOnboardingAccountOptions,
     TContext
@@ -52,25 +55,31 @@ export function authCreateOnboardingAccountMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/onboarding/accounts`
  * @description Superuser creates an account without choosing or sharing its password. Does not grant app roles.
  * @summary Create an account for activation
- * {@link /api/v1/auth/onboarding/accounts}
  */
 export function useAuthCreateOnboardingAccount<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthCreateOnboardingAccountStatus201,
+      UserPublic,
       ResponseErrorConfig<
-        | AuthCreateOnboardingAccountStatus401
-        | AuthCreateOnboardingAccountStatus403
-        | AuthCreateOnboardingAccountStatus409
-        | AuthCreateOnboardingAccountStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthCreateOnboardingAccountOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useAuthCreateOnboardingAccount<TContext>(
   const baseOptions = authCreateOnboardingAccountMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthCreateOnboardingAccountStatus201,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthCreateOnboardingAccountStatus401
-      | AuthCreateOnboardingAccountStatus403
-      | AuthCreateOnboardingAccountStatus409
-      | AuthCreateOnboardingAccountStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthCreateOnboardingAccountOptions,
     TContext
   >;
 
   return useMutation<
-    AuthCreateOnboardingAccountStatus201,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthCreateOnboardingAccountStatus401
-      | AuthCreateOnboardingAccountStatus403
-      | AuthCreateOnboardingAccountStatus409
-      | AuthCreateOnboardingAccountStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthCreateOnboardingAccountOptions,
     TContext
@@ -111,12 +114,9 @@ export function useAuthCreateOnboardingAccount<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthCreateOnboardingAccountStatus201,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthCreateOnboardingAccountStatus401
-      | AuthCreateOnboardingAccountStatus403
-      | AuthCreateOnboardingAccountStatus409
-      | AuthCreateOnboardingAccountStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthCreateOnboardingAccountOptions,
     TContext

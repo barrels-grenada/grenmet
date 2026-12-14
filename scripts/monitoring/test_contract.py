@@ -860,10 +860,9 @@ class SweepTests(unittest.TestCase):
             ("anonymous", "the API"), [(r, n) for r, n, _ in sweep_failures(report)]
         )
 
-    def test_a_long_sweep_renews_its_token_through_the_session(self):
+    def long_sweep(self, api):
         ticks = iter(range(0, 10_000_000, 100))
-        api = FakeApi()
-        run_sweep(
+        return run_sweep(
             SPEC,
             CONFIG,
             STAGING,
@@ -872,9 +871,27 @@ class SweepTests(unittest.TestCase):
             sleep=lambda _: None,
             clock=lambda: next(ticks),
         )
+
+    def test_a_long_sweep_renews_an_app_token_through_its_session(self):
+        api = FakeApi()
+        self.long_sweep(api)
         renewals = [c for c in api.calls if c[1].endswith(REFRESH_PATH)]
         self.assertGreater(len(renewals), 1)
         self.assertEqual(json.loads(renewals[0][3]), {"session_token": SECRET})
+
+    def test_a_long_sweep_signs_the_account_in_again_before_ten_minutes(self):
+        """Staff routes need an account sign-in under 10 minutes old (#3842), and a
+        refresh keeps the old sign-in time, so the account signs in again."""
+        api = FakeApi()
+        report = self.long_sweep(api)
+        member = next(r for r in report["roles"] if r["role"] == "member")
+        self.assertNotIn("stopped", member)
+        account_sign_ins = [c for c in api.calls if c[1].endswith(SIGN_IN_PATH)]
+        self.assertGreater(len(account_sign_ins), 2)
+        self.assertLess(contract.SIGN_IN_AGAIN_SECONDS, 600)
+        # Every replaced session is signed out: one sign-out per sign-in at least.
+        sign_outs = [c for c in api.calls if c[1].endswith(SIGN_OUT_PATH)]
+        self.assertGreaterEqual(len(sign_outs), len(account_sign_ins))
 
     def test_a_429_is_retried_once_after_retry_after(self):
         operation = SPEC["paths"]["/api/v1/auth/users/me"]["get"]

@@ -11,35 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialListGrants } from "../clients/janitorialListGrants.js";
-import type {
-  JanitorialListGrantsStatus200,
-  JanitorialListGrantsStatus401,
-  JanitorialListGrantsStatus403,
-  JanitorialListGrantsStatus422,
-  JanitorialListGrantsStatus503,
-} from "../models/JanitorialListGrants.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialGrant } from "../models/JanitorialGrant.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialListGrantsStatus200 = JanitorialGrant[];
 
 export const janitorialListGrantsQueryKey = () =>
   [{ url: "/api/v1/janitorial/grants" }] as const;
 
-type JanitorialListGrantsQueryKey = ReturnType<
+export type JanitorialListGrantsQueryKey = ReturnType<
   typeof janitorialListGrantsQueryKey
 >;
 
 export function janitorialListGrantsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialListGrantsQueryKey();
   return queryOptions<
     JanitorialListGrantsStatus200,
     ResponseErrorConfig<
-      | JanitorialListGrantsStatus401
-      | JanitorialListGrantsStatus403
-      | JanitorialListGrantsStatus422
-      | JanitorialListGrantsStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     JanitorialListGrantsStatus200,
     typeof queryKey
@@ -56,9 +55,9 @@ export function janitorialListGrantsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/grants`
  * @description Active building grants that scope what GAA supervisors and managers may see and manage.
  * @summary List building grants
- * {@link /api/v1/janitorial/grants}
  */
 export function useJanitorialListGrants<
   TData = JanitorialListGrantsStatus200,
@@ -70,10 +69,7 @@ export function useJanitorialListGrants<
       QueryObserverOptions<
         JanitorialListGrantsStatus200,
         ResponseErrorConfig<
-          | JanitorialListGrantsStatus401
-          | JanitorialListGrantsStatus403
-          | JanitorialListGrantsStatus422
-          | JanitorialListGrantsStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -81,7 +77,16 @@ export function useJanitorialListGrants<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +104,9 @@ export function useJanitorialListGrants<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialListGrantsStatus401
-      | JanitorialListGrantsStatus403
-      | JanitorialListGrantsStatus422
-      | JanitorialListGrantsStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -9,29 +9,53 @@ import { notificationSnoozeCreateSchema } from "./notificationSnoozeCreateSchema
 import { notificationSnoozePublicSchema } from "./notificationSnoozePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const notificationsCreateNotificationSnoozeQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * NotificationSnoozePublic
+ */
 export const notificationsCreateNotificationSnoozeStatus201Schema =
   notificationSnoozePublicSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsCreateNotificationSnoozeStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsCreateNotificationSnoozeStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsCreateNotificationSnoozeStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsCreateNotificationSnoozeStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsCreateNotificationSnoozeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const notificationsCreateNotificationSnoozeResponseSchema =
   notificationsCreateNotificationSnoozeStatus201Schema;
@@ -44,9 +68,13 @@ export const notificationsCreateNotificationSnoozeErrorSchema = z.union([
   notificationsCreateNotificationSnoozeStatus422Schema,
 ]);
 
+/**
+ * NotificationSnoozeCreate
+ */
 export const notificationsCreateNotificationSnoozeBodySchema =
   notificationSnoozeCreateSchema;
 
 export const notificationsCreateNotificationSnoozeQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id:
+    notificationsCreateNotificationSnoozeQueryOrganisationIdSchema,
 });

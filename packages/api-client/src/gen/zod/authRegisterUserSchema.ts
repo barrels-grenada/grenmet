@@ -10,17 +10,26 @@ import { messageSchema } from "./messageSchema.js";
 import { userRegisterSchema } from "./userRegisterSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authRegisterUserStatus200Schema = messageSchema;
 
-export const authRegisterUserStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterUserStatus400Schema = apiErrorSchema;
 
-export const authRegisterUserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authRegisterUserStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authregisteruser
+ */
 export const authRegisterUserStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -34,4 +43,7 @@ export const authRegisterUserErrorSchema = z.union([
   authRegisterUserStatus429Schema,
 ]);
 
+/**
+ * UserRegister
+ */
 export const authRegisterUserBodySchema = userRegisterSchema;

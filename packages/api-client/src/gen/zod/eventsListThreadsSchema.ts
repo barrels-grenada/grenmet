@@ -9,21 +9,32 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { threadSummarySchema } from "./threadSummarySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Eventslistthreads
+ */
 export const eventsListThreadsStatus200Schema = z.array(threadSummarySchema);
 
-export const eventsListThreadsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListThreadsStatus401Schema = apiErrorSchema;
 
-export const eventsListThreadsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListThreadsStatus404Schema = apiErrorSchema;
 
-export const eventsListThreadsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsListThreadsStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventslistthreads
+ */
 export const eventsListThreadsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

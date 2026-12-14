@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListApiKeyScopes } from "../clients/organisationsListApiKeyScopes.js";
-import type {
-  OrganisationsListApiKeyScopesOptions,
-  OrganisationsListApiKeyScopesStatus200,
-  OrganisationsListApiKeyScopesStatus400,
-  OrganisationsListApiKeyScopesStatus401,
-  OrganisationsListApiKeyScopesStatus403,
-  OrganisationsListApiKeyScopesStatus404,
-  OrganisationsListApiKeyScopesStatus422,
-} from "../models/OrganisationsListApiKeyScopes.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyScopeCatalogue } from "../models/ApiKeyScopeCatalogue.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const organisationsListApiKeyScopesQueryKey = () =>
-  [{ url: "/api/v1/organisations/org/api-key-scopes" }] as const;
+type OrganisationsListApiKeyScopesOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type OrganisationsListApiKeyScopesQueryKey = ReturnType<
+export const organisationsListApiKeyScopesQueryKey = ({
+  headers,
+}: Omit<OrganisationsListApiKeyScopesOptions, "headers"> & {
+  headers?: OrganisationsListApiKeyScopesOptions["headers"];
+} = {}) => [{ url: "/api/v1/organisations/org/api-key-scopes" }] as const;
+
+export type OrganisationsListApiKeyScopesQueryKey = ReturnType<
   typeof organisationsListApiKeyScopesQueryKey
 >;
 
 export function organisationsListApiKeyScopesQueryOptions(
   { headers }: OrganisationsListApiKeyScopesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = organisationsListApiKeyScopesQueryKey();
+  const queryKey = organisationsListApiKeyScopesQueryKey({ headers });
   return queryOptions<
-    OrganisationsListApiKeyScopesStatus200,
+    ApiKeyScopeCatalogue,
     ResponseErrorConfig<
-      | OrganisationsListApiKeyScopesStatus400
-      | OrganisationsListApiKeyScopesStatus401
-      | OrganisationsListApiKeyScopesStatus403
-      | OrganisationsListApiKeyScopesStatus404
-      | OrganisationsListApiKeyScopesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OrganisationsListApiKeyScopesStatus200,
+    ApiKeyScopeCatalogue,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function organisationsListApiKeyScopesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/org/api-key-scopes`
  * @description Every scope an API key can hold. Admins and owners only.
  * @summary List API key scopes
- * {@link /api/v1/organisations/org/api-key-scopes}
  */
 export function useOrganisationsListApiKeyScopes<
-  TData = OrganisationsListApiKeyScopesStatus200,
-  TQueryData = OrganisationsListApiKeyScopesStatus200,
+  TData = ApiKeyScopeCatalogue,
+  TQueryData = ApiKeyScopeCatalogue,
   TQueryKey extends QueryKey = OrganisationsListApiKeyScopesQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useOrganisationsListApiKeyScopes<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsListApiKeyScopesStatus200,
+        ApiKeyScopeCatalogue,
         ResponseErrorConfig<
-          | OrganisationsListApiKeyScopesStatus400
-          | OrganisationsListApiKeyScopesStatus401
-          | OrganisationsListApiKeyScopesStatus403
-          | OrganisationsListApiKeyScopesStatus404
-          | OrganisationsListApiKeyScopesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useOrganisationsListApiKeyScopes<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useOrganisationsListApiKeyScopes<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? organisationsListApiKeyScopesQueryKey();
+    resolvedOptions?.queryKey ??
+    organisationsListApiKeyScopesQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useOrganisationsListApiKeyScopes<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsListApiKeyScopesStatus400
-      | OrganisationsListApiKeyScopesStatus401
-      | OrganisationsListApiKeyScopesStatus403
-      | OrganisationsListApiKeyScopesStatus404
-      | OrganisationsListApiKeyScopesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

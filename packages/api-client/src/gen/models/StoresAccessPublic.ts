@@ -5,7 +5,6 @@
 
 /**
  * @description UI hint: the API still enforces every permission.
- * @type object
  */
 export type StoresAccessPublic = {
   organisation_id: string;

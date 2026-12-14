@@ -4,36 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgCreateAchievementOptions,
-  RewardsOrgCreateAchievementResponses,
-} from "../models/RewardsOrgCreateAchievement.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsAchievementCreate } from "../models/RewardsAchievementCreate.js";
+import type { RewardsAchievementDefinitionPublic } from "../models/RewardsAchievementDefinitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgCreateAchievementResponses = {
+  "201": RewardsAchievementDefinitionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/org/achievements`
  * @description Rule types: attended_n_events {n}, visited_all_stops_of_trail {trail_id}, streak_days {days}. Achievements are awarded from records, never bought or granted by hand.
  * @summary Create an achievement definition
- * {@link /api/v1/rewards/org/achievements}
  */
 export function rewardsOrgCreateAchievement<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<RewardsOrgCreateAchievementOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RewardsAchievementCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<RewardsOrgCreateAchievementResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgCreateAchievementResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgCreateAchievementResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/org/achievements",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOrgCreateAchievementResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

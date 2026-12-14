@@ -11,45 +11,35 @@ export type DataRequestCreate = {
   /**
    * @minLength 2
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   email: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   organisation: string;
   /**
    * @minLength 10
    * @maxLength 2000
-   * @type string
    */
   purpose: string;
   parameters: DataParameter[];
   /**
    * @minLength 2
    * @maxLength 500
-   * @type string
    */
   stations: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_start: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_end: string;
   data_format: DataFormat;

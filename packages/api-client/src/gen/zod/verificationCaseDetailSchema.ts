@@ -8,18 +8,57 @@ import { suggestionPublicPropertiesStatusEnumSchema } from "./suggestionPublicPr
 import { verificationCaseEventSchema } from "./verificationCaseEventSchema.js";
 import { verificationCaseOwnerSchema } from "./verificationCaseOwnerSchema.js";
 
+/**
+ * VerificationCaseDetail
+ */
 export const verificationCaseDetailSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Organiser Id
+   */
   organiser_id: z.uuid(),
+  /**
+   * Organiser Slug
+   */
   organiser_slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
   verification_status: suggestionPublicPropertiesStatusEnumSchema,
+  /**
+   * Requested At
+   */
   requested_at: z.iso.datetime(),
-  decided_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Decided At
+   */
+  decided_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Bio
+   */
   bio: z.string(),
-  logo_file_id: z.union([z.uuid(), z.null()]).optional(),
-  verification_reason: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Logo File Id
+   */
+  logo_file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Verification Reason
+   */
+  verification_reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Owners
+   */
   owners: z.array(verificationCaseOwnerSchema),
+  /**
+   * Listing Counts
+   */
   listing_counts: z.record(z.string(), z.int()),
+  /**
+   * History
+   */
   history: z.array(verificationCaseEventSchema),
 });

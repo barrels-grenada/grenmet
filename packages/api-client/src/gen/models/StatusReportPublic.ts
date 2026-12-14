@@ -13,24 +13,18 @@ export type StatusReportPublic = {
   workflow_status?: WorkflowStatus | null;
   returned_reason?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   report_date: string;
   shift_code: string;
   shift_period?: ShiftPeriod | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   submitted_by_user_id: string;
   all_personnel_reported_on_time?: boolean | null;
@@ -52,15 +46,11 @@ export type StatusReportPublic = {
   status: RequestStatus;
   workflow_instance_id?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

@@ -7,20 +7,15 @@ import type { ForecastSourcePropertiesKindEnum } from "./ForecastSourcePropertie
 
 /**
  * @description Compatibility response shape for anonymous public consumers.
- * @type object
  */
 export type PublicPublishedProduct = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   revision: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   publishedAt: string;
   kind: ForecastSourcePropertiesKindEnum;

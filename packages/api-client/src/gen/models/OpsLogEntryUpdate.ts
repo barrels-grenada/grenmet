@@ -5,7 +5,6 @@
 
 /**
  * @description Only the fields sent change. The earlier values stay in the history.
- * @type object
  */
 export type OpsLogEntryUpdate = {
   text?: string | null;

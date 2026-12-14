@@ -9,46 +9,63 @@ import { productCreateSchema } from "./productCreateSchema.js";
 import { productPublicSchema } from "./productPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgCreateProductHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const commerceOrgCreateProductHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * ProductPublic
+ */
 export const commerceOrgCreateProductStatus201Schema = productPublicSchema;
 
-export const commerceOrgCreateProductStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateProductStatus400Schema = apiErrorSchema;
 
-export const commerceOrgCreateProductStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateProductStatus401Schema = apiErrorSchema;
 
-export const commerceOrgCreateProductStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateProductStatus403Schema = apiErrorSchema;
 
-export const commerceOrgCreateProductStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateProductStatus404Schema = apiErrorSchema;
 
-export const commerceOrgCreateProductStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateProductStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgCreateProductStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgCreateProductResponseSchema =
   commerceOrgCreateProductStatus201Schema;
@@ -62,19 +79,13 @@ export const commerceOrgCreateProductErrorSchema = z.union([
   commerceOrgCreateProductStatus422Schema,
 ]);
 
+/**
+ * ProductCreate
+ */
 export const commerceOrgCreateProductBodySchema = productCreateSchema;
 
 export const commerceOrgCreateProductHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgCreateProductHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": commerceOrgCreateProductHeaderIdempotencyKeySchema,
 });

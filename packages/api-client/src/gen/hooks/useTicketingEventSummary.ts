@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingEventSummary } from "../clients/ticketingEventSummary.js";
-import type {
-  TicketingEventSummaryOptions,
-  TicketingEventSummaryStatus200,
-  TicketingEventSummaryStatus401,
-  TicketingEventSummaryStatus403,
-  TicketingEventSummaryStatus404,
-  TicketingEventSummaryStatus422,
-} from "../models/TicketingEventSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventSummary } from "../models/TicketingEventSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingEventSummaryOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingEventSummaryQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const ticketingEventSummaryQueryKey = ({
     { url: "/api/v1/ticketing/admin/events/:event_id/summary", params: path },
   ] as const;
 
-type TicketingEventSummaryQueryKey = ReturnType<
+export type TicketingEventSummaryQueryKey = ReturnType<
   typeof ticketingEventSummaryQueryKey
 >;
 
 export function ticketingEventSummaryQueryOptions(
   { path }: TicketingEventSummaryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = ticketingEventSummaryQueryKey({ path });
   return queryOptions<
-    TicketingEventSummaryStatus200,
+    TicketingEventSummary,
     ResponseErrorConfig<
-      | TicketingEventSummaryStatus401
-      | TicketingEventSummaryStatus403
-      | TicketingEventSummaryStatus404
-      | TicketingEventSummaryStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TicketingEventSummaryStatus200,
+    TicketingEventSummary,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function ticketingEventSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/admin/events/{event_id}/summary`
  * @description Issued, void, admitted and not-yet-in counts, duplicate scans refused, and admissions per gate.
  * @summary Printix event summary
- * {@link /api/v1/ticketing/admin/events/:event_id/summary}
  */
 export function useTicketingEventSummary<
-  TData = TicketingEventSummaryStatus200,
-  TQueryData = TicketingEventSummaryStatus200,
+  TData = TicketingEventSummary,
+  TQueryData = TicketingEventSummary,
   TQueryKey extends QueryKey = TicketingEventSummaryQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useTicketingEventSummary<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingEventSummaryStatus200,
+        TicketingEventSummary,
         ResponseErrorConfig<
-          | TicketingEventSummaryStatus401
-          | TicketingEventSummaryStatus403
-          | TicketingEventSummaryStatus404
-          | TicketingEventSummaryStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useTicketingEventSummary<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,9 @@ export function useTicketingEventSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingEventSummaryStatus401
-      | TicketingEventSummaryStatus403
-      | TicketingEventSummaryStatus404
-      | TicketingEventSummaryStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

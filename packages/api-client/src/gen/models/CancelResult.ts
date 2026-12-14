@@ -5,41 +5,33 @@
 
 export type CancelResult = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   status: "cancelled";
   tickets_cancelled: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   orders_refunded?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   orders_queued?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   orders_kept?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   refunds_failed?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   orders_released?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   orders_pending?: number;
 };

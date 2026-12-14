@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingCloseOrgEventOptions,
-  TicketingCloseOrgEventResponses,
-} from "../models/TicketingCloseOrgEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPublic } from "../models/TicketingEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCloseOrgEventResponses = {
+  "200": TicketingEventPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/org/events/{event_id}/close`
  * @description Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs ticketing.events.manage.
  * @summary Close my organisation's Printix event
- * {@link /api/v1/ticketing/org/events/:event_id/close}
  */
 export function ticketingCloseOrgEvent<ThrowOnError extends boolean = true>(
-  options: Options<TicketingCloseOrgEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingCloseOrgEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingCloseOrgEventResponses, ThrowOnError>
+  >(
+    apiClient<TicketingCloseOrgEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/org/events/{event_id}/close",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingCloseOrgEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

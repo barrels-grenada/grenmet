@@ -11,15 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsUpdateMemberAdmin } from "../clients/organisationsUpdateMemberAdmin.js";
-import type {
-  OrganisationsUpdateMemberAdminOptions,
-  OrganisationsUpdateMemberAdminStatus200,
-  OrganisationsUpdateMemberAdminStatus401,
-  OrganisationsUpdateMemberAdminStatus403,
-  OrganisationsUpdateMemberAdminStatus404,
-  OrganisationsUpdateMemberAdminStatus409,
-  OrganisationsUpdateMemberAdminStatus422,
-} from "../models/OrganisationsUpdateMemberAdmin.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MemberPublic } from "../models/MemberPublic.js";
+import type { PlatformMemberRoleUpdate } from "../models/PlatformMemberRoleUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsUpdateMemberAdminOptions = {
+  body: PlatformMemberRoleUpdate;
+  path: {
+    organisation_id: string;
+    membership_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsUpdateMemberAdminMutationKey = () =>
   [
@@ -32,18 +37,17 @@ export function organisationsUpdateMemberAdminMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsUpdateMemberAdminMutationKey();
   return mutationOptions<
-    OrganisationsUpdateMemberAdminStatus200,
+    MemberPublic,
     ResponseErrorConfig<
-      | OrganisationsUpdateMemberAdminStatus401
-      | OrganisationsUpdateMemberAdminStatus403
-      | OrganisationsUpdateMemberAdminStatus404
-      | OrganisationsUpdateMemberAdminStatus409
-      | OrganisationsUpdateMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateMemberAdminOptions,
     TContext
@@ -61,26 +65,31 @@ export function organisationsUpdateMemberAdminMutationOptions<
 }
 
 /**
+ * `PATCH /api/v1/organisations/{organisation_id}/admin/members/{membership_id}`
  * @description Superuser with an enrolled authenticator changes a member's role. A reason is required. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.
  * @summary Change any member's role (audited)
- * {@link /api/v1/organisations/:organisation_id/admin/members/:membership_id}
  */
 export function useOrganisationsUpdateMemberAdmin<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsUpdateMemberAdminStatus200,
+      MemberPublic,
       ResponseErrorConfig<
-        | OrganisationsUpdateMemberAdminStatus401
-        | OrganisationsUpdateMemberAdminStatus403
-        | OrganisationsUpdateMemberAdminStatus404
-        | OrganisationsUpdateMemberAdminStatus409
-        | OrganisationsUpdateMemberAdminStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsUpdateMemberAdminOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,26 +101,18 @@ export function useOrganisationsUpdateMemberAdmin<TContext>(
   const baseOptions = organisationsUpdateMemberAdminMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsUpdateMemberAdminStatus200,
+    MemberPublic,
     ResponseErrorConfig<
-      | OrganisationsUpdateMemberAdminStatus401
-      | OrganisationsUpdateMemberAdminStatus403
-      | OrganisationsUpdateMemberAdminStatus404
-      | OrganisationsUpdateMemberAdminStatus409
-      | OrganisationsUpdateMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateMemberAdminOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsUpdateMemberAdminStatus200,
+    MemberPublic,
     ResponseErrorConfig<
-      | OrganisationsUpdateMemberAdminStatus401
-      | OrganisationsUpdateMemberAdminStatus403
-      | OrganisationsUpdateMemberAdminStatus404
-      | OrganisationsUpdateMemberAdminStatus409
-      | OrganisationsUpdateMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateMemberAdminOptions,
     TContext
@@ -123,13 +124,9 @@ export function useOrganisationsUpdateMemberAdmin<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsUpdateMemberAdminStatus200,
+    MemberPublic,
     ResponseErrorConfig<
-      | OrganisationsUpdateMemberAdminStatus401
-      | OrganisationsUpdateMemberAdminStatus403
-      | OrganisationsUpdateMemberAdminStatus404
-      | OrganisationsUpdateMemberAdminStatus409
-      | OrganisationsUpdateMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateMemberAdminOptions,
     TContext

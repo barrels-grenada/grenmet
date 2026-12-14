@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListRoleBundles } from "../clients/organisationsListRoleBundles.js";
-import type {
-  OrganisationsListRoleBundlesOptions,
-  OrganisationsListRoleBundlesStatus200,
-  OrganisationsListRoleBundlesStatus400,
-  OrganisationsListRoleBundlesStatus401,
-  OrganisationsListRoleBundlesStatus403,
-  OrganisationsListRoleBundlesStatus404,
-  OrganisationsListRoleBundlesStatus422,
-} from "../models/OrganisationsListRoleBundles.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleBundlePublic } from "../models/RoleBundlePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const organisationsListRoleBundlesQueryKey = () =>
-  [{ url: "/api/v1/organisations/org/role-bundles" }] as const;
+type OrganisationsListRoleBundlesOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type OrganisationsListRoleBundlesQueryKey = ReturnType<
+type OrganisationsListRoleBundlesStatus200 = RoleBundlePublic[];
+
+export const organisationsListRoleBundlesQueryKey = ({
+  headers,
+}: Omit<OrganisationsListRoleBundlesOptions, "headers"> & {
+  headers?: OrganisationsListRoleBundlesOptions["headers"];
+} = {}) => [{ url: "/api/v1/organisations/org/role-bundles" }] as const;
+
+export type OrganisationsListRoleBundlesQueryKey = ReturnType<
   typeof organisationsListRoleBundlesQueryKey
 >;
 
 export function organisationsListRoleBundlesQueryOptions(
   { headers }: OrganisationsListRoleBundlesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = organisationsListRoleBundlesQueryKey();
+  const queryKey = organisationsListRoleBundlesQueryKey({ headers });
   return queryOptions<
     OrganisationsListRoleBundlesStatus200,
     ResponseErrorConfig<
-      | OrganisationsListRoleBundlesStatus400
-      | OrganisationsListRoleBundlesStatus401
-      | OrganisationsListRoleBundlesStatus403
-      | OrganisationsListRoleBundlesStatus404
-      | OrganisationsListRoleBundlesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsListRoleBundlesStatus200,
     typeof queryKey
@@ -61,9 +69,9 @@ export function organisationsListRoleBundlesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/org/role-bundles`
  * @description Bundles of the products the organisation is entitled to. `grantable` is true when the caller holds every permission in the bundle and the product's team-manage permission. Needs a team-manage permission (owners and admins hold it).
  * @summary List role bundles my organisation can grant
- * {@link /api/v1/organisations/org/role-bundles}
  */
 export function useOrganisationsListRoleBundles<
   TData = OrganisationsListRoleBundlesStatus200,
@@ -82,11 +90,7 @@ export function useOrganisationsListRoleBundles<
       QueryObserverOptions<
         OrganisationsListRoleBundlesStatus200,
         ResponseErrorConfig<
-          | OrganisationsListRoleBundlesStatus400
-          | OrganisationsListRoleBundlesStatus401
-          | OrganisationsListRoleBundlesStatus403
-          | OrganisationsListRoleBundlesStatus404
-          | OrganisationsListRoleBundlesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useOrganisationsListRoleBundles<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +117,8 @@ export function useOrganisationsListRoleBundles<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? organisationsListRoleBundlesQueryKey();
+    resolvedOptions?.queryKey ??
+    organisationsListRoleBundlesQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +130,9 @@ export function useOrganisationsListRoleBundles<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsListRoleBundlesStatus400
-      | OrganisationsListRoleBundlesStatus401
-      | OrganisationsListRoleBundlesStatus403
-      | OrganisationsListRoleBundlesStatus404
-      | OrganisationsListRoleBundlesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

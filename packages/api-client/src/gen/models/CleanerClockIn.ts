@@ -5,21 +5,15 @@
 
 export type CleanerClockIn = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   shiftAssignmentId: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   clockedInAt: string;
   duplicate: boolean;

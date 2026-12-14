@@ -5,23 +5,80 @@
 
 import * as z from "zod";
 
+/**
+ * ArchiveEdition
+ */
 export const archiveEditionSchema = z.object({
-  image_asset_id: z.union([z.string(), z.null()]).optional(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  storm_id: z.union([z.string(), z.null()]).optional(),
-  bulletin_code: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Image Asset Id
+   */
+  image_asset_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Storm Id
+   */
+  storm_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Bulletin Code
+   */
+  bulletin_code: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Has Bulletin
+   */
   has_bulletin: z.boolean().optional().default(false),
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
+  /**
+   * Source
+   */
   source: z.string(),
+  /**
+   * Product Key
+   */
   product_key: z.string(),
-  nominal_time: z.union([z.iso.datetime(), z.null()]),
-  observed_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Nominal Time
+   */
+  nominal_time: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Time Basis
+   */
   time_basis: z.string(),
+  /**
+   * First Received At
+   */
   first_received_at: z.iso.datetime(),
-  storage_path: z.union([z.string(), z.null()]),
-  verification_status: z.union([z.string(), z.null()]),
-  replica_state: z.union([z.string(), z.null()]),
-  sha256: z.union([z.string(), z.null()]),
-  byte_size: z.union([z.int(), z.null()]),
+  /**
+   * Storage Path
+   */
+  storage_path: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Verification Status
+   */
+  verification_status: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Replica State
+   */
+  replica_state: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Sha256
+   */
+  sha256: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Byte Size
+   */
+  byte_size: z.union([z.int(), z.null().nullable()]),
 });

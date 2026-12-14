@@ -5,17 +5,39 @@
 
 import * as z from "zod";
 
+/**
+ * RosterGridImportRequest
+ */
 export const rosterGridImportRequestSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
+  /**
+   * Csv Text
+   */
   csv_text: z.string(),
+  /**
+   * File Name
+   */
   file_name: z.string().optional().default("roster.csv"),
+  /**
+   * Publish
+   */
   publish: z.boolean().optional().default(false),
+  /**
+   * Rule Override Reason
+   * Required to save a change that breaks a roster rule; recorded with the supervisor, the time and the rules overridden. At most 1,000 characters; NUL is refused, and control, bidi and zero-width characters are removed.
+   */
   rule_override_reason: z
-    .union([z.string().max(1000), z.null()])
-    .optional()
-    .describe(
-      "Required to save a change that breaks a roster rule; recorded with the supervisor, the time and the rules overridden. At most 1,000 characters; NUL is refused, and control, bidi and zero-width characters are removed."
-    ),
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
 });

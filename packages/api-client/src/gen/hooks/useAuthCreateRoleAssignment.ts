@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authCreateRoleAssignment } from "../clients/authCreateRoleAssignment.js";
-import type {
-  AuthCreateRoleAssignmentOptions,
-  AuthCreateRoleAssignmentStatus201,
-  AuthCreateRoleAssignmentStatus401,
-  AuthCreateRoleAssignmentStatus403,
-  AuthCreateRoleAssignmentStatus422,
-} from "../models/AuthCreateRoleAssignment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentCreate } from "../models/UserRoleAssignmentCreate.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreateRoleAssignmentOptions = {
+  body: UserRoleAssignmentCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authCreateRoleAssignmentMutationKey = () =>
   [{ url: "/api/v1/auth/role-assignments" }] as const;
 
 export function authCreateRoleAssignmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authCreateRoleAssignmentMutationKey();
   return mutationOptions<
-    AuthCreateRoleAssignmentStatus201,
-    ResponseErrorConfig<
-      | AuthCreateRoleAssignmentStatus401
-      | AuthCreateRoleAssignmentStatus403
-      | AuthCreateRoleAssignmentStatus422
-    >,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthCreateRoleAssignmentOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function authCreateRoleAssignmentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/role-assignments`
  * @description Superusers appoint explicit authority and special duties. Scoped managers delegate canonical staff self-service only, to another employee in their employer/department, bounded by their active authority.
  * @summary Create role assignment
- * {@link /api/v1/auth/role-assignments}
  */
 export function useAuthCreateRoleAssignment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthCreateRoleAssignmentStatus201,
-      ResponseErrorConfig<
-        | AuthCreateRoleAssignmentStatus401
-        | AuthCreateRoleAssignmentStatus403
-        | AuthCreateRoleAssignmentStatus422
-      >,
+      UserRoleAssignmentPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthCreateRoleAssignmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useAuthCreateRoleAssignment<TContext>(
   const baseOptions = authCreateRoleAssignmentMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthCreateRoleAssignmentStatus201,
-    ResponseErrorConfig<
-      | AuthCreateRoleAssignmentStatus401
-      | AuthCreateRoleAssignmentStatus403
-      | AuthCreateRoleAssignmentStatus422
-    >,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthCreateRoleAssignmentOptions,
     TContext
   >;
 
   return useMutation<
-    AuthCreateRoleAssignmentStatus201,
-    ResponseErrorConfig<
-      | AuthCreateRoleAssignmentStatus401
-      | AuthCreateRoleAssignmentStatus403
-      | AuthCreateRoleAssignmentStatus422
-    >,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthCreateRoleAssignmentOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useAuthCreateRoleAssignment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthCreateRoleAssignmentStatus201,
-    ResponseErrorConfig<
-      | AuthCreateRoleAssignmentStatus401
-      | AuthCreateRoleAssignmentStatus403
-      | AuthCreateRoleAssignmentStatus422
-    >,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthCreateRoleAssignmentOptions,
     TContext
   >;

@@ -7,34 +7,49 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrExportPayPeriodCsvPathPeriodIdSchema = z.uuid();
 
 export const hrExportPayPeriodCsvStatus200Schema = z.string();
 
-export const hrExportPayPeriodCsvStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportPayPeriodCsvStatus400Schema = apiErrorSchema;
 
-export const hrExportPayPeriodCsvStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportPayPeriodCsvStatus401Schema = apiErrorSchema;
 
-export const hrExportPayPeriodCsvStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportPayPeriodCsvStatus403Schema = apiErrorSchema;
 
-export const hrExportPayPeriodCsvStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportPayPeriodCsvStatus404Schema = apiErrorSchema;
 
-export const hrExportPayPeriodCsvStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportPayPeriodCsvStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrExportPayPeriodCsvStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrExportPayPeriodCsvResponseSchema =
   hrExportPayPeriodCsvStatus200Schema;
@@ -49,5 +64,5 @@ export const hrExportPayPeriodCsvErrorSchema = z.union([
 ]);
 
 export const hrExportPayPeriodCsvPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrExportPayPeriodCsvPathPeriodIdSchema,
 });

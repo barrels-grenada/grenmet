@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * NotificationSnoozeCreate
+ */
 export const notificationSnoozeCreateSchema = z.object({
+  /**
+   * Event Key
+   */
   event_key: z.string().max(80),
-  entity_type: z.union([z.string().max(60), z.null()]).optional(),
-  entity_id: z.union([z.string().max(100), z.null()]).optional(),
+  /**
+   * Entity Type
+   */
+  entity_type: z.union([z.string().max(60), z.null().nullable()]).optional(),
+  /**
+   * Entity Id
+   */
+  entity_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Until
+   */
   until: z.iso.datetime(),
+  /**
+   * Reason
+   */
   reason: z.string().max(300).optional().default(""),
 });

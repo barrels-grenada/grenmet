@@ -7,7 +7,6 @@ export type RosterCsvValidationRequest = {
   department_id: string;
   /**
    * @default 'roster.csv'
-   * @type string | undefined
    */
   file_name?: string;
   roster_period_id?: string | null;

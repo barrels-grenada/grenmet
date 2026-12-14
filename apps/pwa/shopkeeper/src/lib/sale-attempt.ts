@@ -1,9 +1,10 @@
 // The sale that may exist on the server: the exact request body (client id, lines,
 // prices, VAT rates, cash) and the basket it came from. It is kept in this tab's
-// sessionStorage, per person and business, from the moment it is sent until the
-// server gives a definite answer, so leaving the screen, switching business or
-// reloading cannot mint a second id or change a byte of the sale. Never
-// localStorage or IndexedDB (AGENTS.md).
+// localStorage, per person and business (owner decision, #3778), from the moment
+// it is sent until the server gives a definite answer, so leaving the screen,
+// switching business, reloading or closing the app cannot mint a second id or
+// change a byte of the sale. It holds no token and no customer details, expires
+// after 24 hours and is swept on sign-out. Never IndexedDB (AGENTS.md).
 
 import { saleCreateSchema } from "@barrelsgd/api-client";
 import {
@@ -16,9 +17,15 @@ import { MAX_AMOUNT_MINOR } from "@/lib/money";
 import { reportError } from "@/lib/report-error";
 import type { SessionStorageLike } from "@/lib/session";
 
+/** A stored attempt older than this is dropped: the sale is long since settled or abandoned. */
+export const ATTEMPT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** Every attempt key starts with this. */
+export const ATTEMPT_KEY_PREFIX = "shopkeeper.sale.";
+
 /** The key for one person's attempt at one business. */
 export function attemptKey(userId: string, businessId: string): string {
-  return `shopkeeper.sale.${userId}.${businessId}`;
+  return `${ATTEMPT_KEY_PREFIX}${userId}.${businessId}`;
 }
 
 /** The request body of a sale, exactly as it is sent. */
@@ -40,6 +47,16 @@ export interface SaleAttempt {
    * is always sent: it is only ever written just before the request.
    */
   readonly sent: boolean;
+}
+
+/** True when a record saved at `savedAt` is still within its 24 hours (and not from the future). */
+function isFresh(savedAt: unknown, now: number): boolean {
+  return (
+    typeof savedAt === "number" &&
+    Number.isFinite(savedAt) &&
+    savedAt <= now &&
+    now - savedAt <= ATTEMPT_MAX_AGE_MS
+  );
 }
 
 function whole(value: unknown, max: number): value is number {
@@ -74,8 +91,14 @@ function isLine(value: unknown): value is CartLine {
   );
 }
 
-/** A stored attempt, or null when it does not meet the server's limits. */
-export function parseAttempt(text: string): SaleAttempt | null {
+/**
+ * A stored attempt, or null when it does not meet the server's limits or is
+ * older than 24 hours (or has no save time, or one in the future).
+ */
+export function parseAttempt(
+  text: string,
+  now: number = Date.now()
+): SaleAttempt | null {
   const value: unknown = JSON.parse(text);
   if (typeof value !== "object" || value === null) {
     return null;
@@ -83,7 +106,7 @@ export function parseAttempt(text: string): SaleAttempt | null {
   const row = value as Record<string, unknown>;
   const body = saleCreateSchema.safeParse(row.body);
   if (
-    !body.success ||
+    !(isFresh(row.savedAt, now) && body.success) ||
     typeof row.cashText !== "string" ||
     typeof row.sent !== "boolean" ||
     !Array.isArray(row.cart) ||
@@ -107,15 +130,18 @@ export function parseAttempt(text: string): SaleAttempt | null {
 class Slot<T> {
   private readonly storage: SessionStorageLike | null;
   private readonly key: string | null;
+  private readonly encode: (value: T) => string;
   private value: T | null = null;
 
   /** Without a user id nothing is written: the lock then lives in memory only. */
   constructor(
     storage: SessionStorageLike | null,
     key: string | null,
-    parseValue: (text: string) => T | null
+    parseValue: (text: string) => T | null,
+    encode: (value: T) => string = (value) => JSON.stringify(value)
   ) {
     this.storage = storage;
+    this.encode = encode;
     this.key = key;
     if (key === null) {
       return;
@@ -150,7 +176,7 @@ class Slot<T> {
       if (next === null) {
         this.storage?.removeItem(this.key);
       } else {
-        this.storage?.setItem(this.key, JSON.stringify(next));
+        this.storage?.setItem(this.key, this.encode(next));
       }
     } catch (error) {
       reportError(error, "shopkeeper-storage");
@@ -169,9 +195,13 @@ export function saleSlot(
   return new Slot(
     storage,
     userId === null ? null : attemptKey(userId, businessId),
-    parseAttempt
+    (text) => parseAttempt(text),
+    (attempt) => JSON.stringify({ ...attempt, savedAt: Date.now() })
   );
 }
+
+/** Every void key starts with this. */
+export const VOID_KEY_PREFIX = "shopkeeper.void.";
 
 /** A void that may have left the phone: the client id it was sent under. */
 export interface VoidAttempt {
@@ -180,16 +210,24 @@ export interface VoidAttempt {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-function parseVoid(text: string): VoidAttempt | null {
+/** A stored void, or null when the id is not a UUID or the record is older than 24 hours. */
+function parseVoid(text: string, now: number = Date.now()): VoidAttempt | null {
   const value: unknown = JSON.parse(text);
-  const id =
-    typeof value === "object" && value !== null
-      ? (value as Record<string, unknown>).voidId
-      : null;
-  return typeof id === "string" && UUID.test(id) ? { voidId: id } : null;
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  const id = row.voidId;
+  return typeof id === "string" && UUID.test(id) && isFresh(row.savedAt, now)
+    ? { voidId: id }
+    : null;
 }
 
-/** The void attempt of this person for one sale. */
+/**
+ * The void attempt of this person for one sale: kept in localStorage with a save
+ * time and the same 24 hour expiry as the sale attempt (#3881), so a void in
+ * flight survives an app restart and the till can ask the server about it.
+ */
 export function voidSlot(
   storage: SessionStorageLike | null,
   userId: string | null,
@@ -200,7 +238,70 @@ export function voidSlot(
     storage,
     userId === null
       ? null
-      : `shopkeeper.void.${userId}.${businessId}.${saleId}`,
-    parseVoid
+      : `${VOID_KEY_PREFIX}${userId}.${businessId}.${saleId}`,
+    (text) => parseVoid(text),
+    (attempt) => JSON.stringify({ ...attempt, savedAt: Date.now() })
   );
+}
+
+function isAttemptKey(key: string | null): key is string {
+  return (
+    key !== null &&
+    (key.startsWith(ATTEMPT_KEY_PREFIX) || key.startsWith(VOID_KEY_PREFIX))
+  );
+}
+
+/** Removes the stored sale and void keys that `drop` accepts. Storage that cannot be listed is left alone. */
+function sweep(
+  storage: SessionStorageLike | null,
+  drop: (key: string, text: string | null) => boolean
+): void {
+  try {
+    if (!storage || typeof storage.length !== "number" || !storage.key) {
+      return;
+    }
+    const keys: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (isAttemptKey(key) && drop(key, storage.getItem(key))) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) {
+      storage.removeItem(key);
+    }
+  } catch (error) {
+    reportError(error, "shopkeeper-storage");
+  }
+}
+
+/**
+ * Removes every stored sale attempt and void (any person, any business). Run on
+ * sign-out so a shared phone keeps nothing of the last person's sale.
+ */
+export function clearSaleAttempts(storage: SessionStorageLike | null): void {
+  sweep(storage, () => true);
+}
+
+/**
+ * Removes stored sale and void records that are older than 24 hours, have no
+ * save time or cannot be read. Run at app start: a session the server ended
+ * leaves its records behind, and on a shared phone they must not linger.
+ */
+export function sweepExpiredAttempts(
+  storage: SessionStorageLike | null,
+  now: number = Date.now()
+): void {
+  sweep(storage, (_key, text) => {
+    try {
+      const value: unknown = text === null ? null : JSON.parse(text);
+      return (
+        typeof value !== "object" ||
+        value === null ||
+        !isFresh((value as Record<string, unknown>).savedAt, now)
+      );
+    } catch {
+      return true;
+    }
+  });
 }

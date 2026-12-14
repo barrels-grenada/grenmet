@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { leaveRequestPublicSchema } from "./leaveRequestPublicSchema.js";
 
+/**
+ * LeaveRequestListPublic
+ */
 export const leaveRequestListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(leaveRequestPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
 });

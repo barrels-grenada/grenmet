@@ -6,28 +6,50 @@
 import * as z from "zod";
 import { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 
-export const clientErrorReportSchema = z
-  .strictObject({
-    app: clientErrorAppSchema.describe(
-      "Phone apps that report client errors: the old and the new scanner name (#2851)."
-    ),
-    area: z
-      .string()
-      .max(40)
-      .regex(/^[a-z][a-z0-9-]{1,39}$/),
-    error_class: z
-      .string()
-      .max(64)
-      .regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/),
-    digest: z
-      .union([z.string().regex(/^[0-9a-f]{8,64}$/), z.null()])
-      .optional(),
-    occurred_at: z.iso.datetime(),
-    release: z
-      .union([z.string().regex(/^[A-Za-z0-9._+-]{1,32}$/), z.null()])
-      .optional(),
-    count: z.int().min(1).max(50),
-  })
-  .describe(
-    "One error a phone app caught, sent once per coalesced group (ADR-0037).\n\nUnknown fields are refused. ``occurred_at`` is checked against the clock in\nthe service (within the last 24 hours, not in the future)."
-  );
+/**
+ * ClientErrorReport
+ * One error a phone app caught, sent once per coalesced group (ADR-0037).
+ * Unknown fields are refused. ``occurred_at`` is checked against the clock in
+ * the service (within the last 24 hours, not in the future).
+ */
+export const clientErrorReportSchema = z.strictObject({
+  /**
+   * ClientErrorApp
+   * Phone apps that report client errors: the old and the new scanner name (#2851).
+   */
+  app: clientErrorAppSchema,
+  /**
+   * Area
+   */
+  area: z
+    .string()
+    .max(40)
+    .regex(/^[a-z][a-z0-9-]{1,39}$/),
+  /**
+   * Error Class
+   */
+  error_class: z
+    .string()
+    .max(64)
+    .regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/),
+  /**
+   * Digest
+   */
+  digest: z
+    .union([z.string().regex(/^[0-9a-f]{8,64}$/), z.null().nullable()])
+    .optional(),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.iso.datetime(),
+  /**
+   * Release
+   */
+  release: z
+    .union([z.string().regex(/^[A-Za-z0-9._+-]{1,32}$/), z.null().nullable()])
+    .optional(),
+  /**
+   * Count
+   */
+  count: z.int().min(1).max(50),
+});

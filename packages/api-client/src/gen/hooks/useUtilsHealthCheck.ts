@@ -11,27 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { utilsHealthCheck } from "../clients/utilsHealthCheck.js";
-import type {
-  UtilsHealthCheckStatus200,
-  UtilsHealthCheckStatus422,
-} from "../models/UtilsHealthCheck.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const utilsHealthCheckQueryKey = () =>
   [{ url: "/api/v1/utils/health-check/" }] as const;
 
-type UtilsHealthCheckQueryKey = ReturnType<typeof utilsHealthCheckQueryKey>;
+export type UtilsHealthCheckQueryKey = ReturnType<
+  typeof utilsHealthCheckQueryKey
+>;
 
 export function utilsHealthCheckQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = utilsHealthCheckQueryKey();
   return queryOptions<
-    UtilsHealthCheckStatus200,
-    ResponseErrorConfig<UtilsHealthCheckStatus422>,
-    UtilsHealthCheckStatus200,
+    boolean,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    boolean,
     typeof queryKey
   >({
     queryKey,
@@ -46,27 +49,36 @@ export function utilsHealthCheckQueryOptions(
 }
 
 /**
+ * `GET /api/v1/utils/health-check/`
  * @description Simple liveness probe; returns 200 if the process is running.
  * @summary Liveness
- * {@link /api/v1/utils/health-check/}
  */
 export function useUtilsHealthCheck<
-  TData = UtilsHealthCheckStatus200,
-  TQueryData = UtilsHealthCheckStatus200,
+  TData = boolean,
+  TQueryData = boolean,
   TQueryKey extends QueryKey = UtilsHealthCheckQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        UtilsHealthCheckStatus200,
-        ResponseErrorConfig<UtilsHealthCheckStatus422>,
+        boolean,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,11 +93,9 @@ export function useUtilsHealthCheck<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<TData, ResponseErrorConfig<UtilsHealthCheckStatus422>> & {
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
     queryKey: TQueryKey;
   };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

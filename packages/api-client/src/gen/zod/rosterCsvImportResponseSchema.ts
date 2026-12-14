@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { importStatusSchema } from "./importStatusSchema.js";
 
+/**
+ * RosterCsvImportResponse
+ */
 export const rosterCsvImportResponseSchema = z.object({
+  /**
+   * Job Id
+   */
   job_id: z.uuid(),
+  /**
+   * ImportStatus
+   */
   status: importStatusSchema,
+  /**
+   * Total Rows
+   */
   total_rows: z.int(),
+  /**
+   * Valid Rows
+   */
   valid_rows: z.int(),
+  /**
+   * Invalid Rows
+   */
   invalid_rows: z.int(),
 });

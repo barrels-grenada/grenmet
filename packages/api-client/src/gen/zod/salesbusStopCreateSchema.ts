@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * SalesbusStopCreate
+ */
 export const salesbusStopCreateSchema = z.object({
+  /**
+   * Label
+   */
   label: z.string().min(1).max(120),
-  contact_id: z.union([z.string().max(100), z.null()]).optional(),
+  /**
+   * Contact Id
+   */
+  contact_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

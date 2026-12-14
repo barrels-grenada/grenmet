@@ -5,17 +5,13 @@
 
 export type AdminUsernameResult = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   username: string;
   previous_username: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   previous_held_until: string;
 };

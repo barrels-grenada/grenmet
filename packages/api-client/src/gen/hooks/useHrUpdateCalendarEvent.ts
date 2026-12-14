@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateCalendarEvent } from "../clients/hrUpdateCalendarEvent.js";
-import type {
-  HrUpdateCalendarEventOptions,
-  HrUpdateCalendarEventStatus200,
-  HrUpdateCalendarEventStatus400,
-  HrUpdateCalendarEventStatus401,
-  HrUpdateCalendarEventStatus403,
-  HrUpdateCalendarEventStatus404,
-  HrUpdateCalendarEventStatus422,
-} from "../models/HrUpdateCalendarEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CalendarEventPublic } from "../models/CalendarEventPublic.js";
+import type { CalendarEventUpdate } from "../models/CalendarEventUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateCalendarEventOptions = {
+  body: CalendarEventUpdate;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateCalendarEventMutationKey = () =>
   [{ url: "/api/v1/hr/calendar/events/:event_id" }] as const;
 
 export function hrUpdateCalendarEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateCalendarEventMutationKey();
   return mutationOptions<
-    HrUpdateCalendarEventStatus200,
+    CalendarEventPublic,
     ResponseErrorConfig<
-      | HrUpdateCalendarEventStatus400
-      | HrUpdateCalendarEventStatus401
-      | HrUpdateCalendarEventStatus403
-      | HrUpdateCalendarEventStatus404
-      | HrUpdateCalendarEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateCalendarEventOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateCalendarEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/calendar/events/{event_id}`
  * @description Edit an entry, or set cancelled=true to strike it from the calendar without deleting the record. The author may change their own entry; changing anyone else's requires calendar.manage.
  * @summary Update or cancel a department calendar event
- * {@link /api/v1/hr/calendar/events/:event_id}
  */
 export function useHrUpdateCalendarEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateCalendarEventStatus200,
+      CalendarEventPublic,
       ResponseErrorConfig<
-        | HrUpdateCalendarEventStatus400
-        | HrUpdateCalendarEventStatus401
-        | HrUpdateCalendarEventStatus403
-        | HrUpdateCalendarEventStatus404
-        | HrUpdateCalendarEventStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateCalendarEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateCalendarEvent<TContext>(
   const baseOptions = hrUpdateCalendarEventMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateCalendarEventStatus200,
+    CalendarEventPublic,
     ResponseErrorConfig<
-      | HrUpdateCalendarEventStatus400
-      | HrUpdateCalendarEventStatus401
-      | HrUpdateCalendarEventStatus403
-      | HrUpdateCalendarEventStatus404
-      | HrUpdateCalendarEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateCalendarEventOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateCalendarEventStatus200,
+    CalendarEventPublic,
     ResponseErrorConfig<
-      | HrUpdateCalendarEventStatus400
-      | HrUpdateCalendarEventStatus401
-      | HrUpdateCalendarEventStatus403
-      | HrUpdateCalendarEventStatus404
-      | HrUpdateCalendarEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateCalendarEventOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateCalendarEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateCalendarEventStatus200,
+    CalendarEventPublic,
     ResponseErrorConfig<
-      | HrUpdateCalendarEventStatus400
-      | HrUpdateCalendarEventStatus401
-      | HrUpdateCalendarEventStatus403
-      | HrUpdateCalendarEventStatus404
-      | HrUpdateCalendarEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateCalendarEventOptions,
     TContext

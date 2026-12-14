@@ -9,65 +9,93 @@ import { casePageSchema } from "./casePageSchema.js";
 import { caseStatusSchema } from "./caseStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesListCasesPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * Status
+ */
 export const casesListCasesQueryStatusSchema = z
-  .union([caseStatusSchema, z.null()])
+  .union([caseStatusSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Q
+ */
 export const casesListCasesQueryQSchema = z
-  .union([z.string().max(200), z.null()])
+  .union([z.string().max(200), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const casesListCasesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const casesListCasesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesListCasesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * CasePage
+ */
 export const casesListCasesStatus200Schema = casePageSchema;
 
-export const casesListCasesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesListCasesStatus400Schema = apiErrorSchema;
 
-export const casesListCasesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesListCasesStatus401Schema = apiErrorSchema;
 
-export const casesListCasesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesListCasesStatus403Schema = apiErrorSchema;
 
-export const casesListCasesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesListCasesStatus404Schema = apiErrorSchema;
 
-export const casesListCasesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const casesListCasesStatus422Schema = validationErrorResponseSchema;
 
 export const casesListCasesResponseSchema = casesListCasesStatus200Schema;
 
@@ -80,37 +108,16 @@ export const casesListCasesErrorSchema = z.union([
 ]);
 
 export const casesListCasesPathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesListCasesPathProgrammeSchema,
 });
 
 export const casesListCasesQuerySchema = z.object({
-  status: z.union([caseStatusSchema, z.null()]).optional(),
-  q: z.union([z.string().max(200), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: casesListCasesQueryStatusSchema,
+  q: casesListCasesQueryQSchema,
+  page: casesListCasesQueryPageSchema,
+  size: casesListCasesQuerySizeSchema,
 });
 
 export const casesListCasesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesListCasesHeaderXBarrelsOrganisationSchema,
 });

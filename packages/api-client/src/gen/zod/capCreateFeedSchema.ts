@@ -9,20 +9,28 @@ import { capFeedImportCreateSchema } from "./capFeedImportCreateSchema.js";
 import { capFeedImportPublicSchema } from "./capFeedImportPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CapFeedImportPublic
+ */
 export const capCreateFeedStatus201Schema = capFeedImportPublicSchema;
 
-export const capCreateFeedStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreateFeedStatus401Schema = apiErrorSchema;
 
-export const capCreateFeedStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreateFeedStatus403Schema = apiErrorSchema;
 
-export const capCreateFeedStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capCreateFeedStatus422Schema = validationErrorResponseSchema;
 
 export const capCreateFeedResponseSchema = capCreateFeedStatus201Schema;
 
@@ -32,4 +40,7 @@ export const capCreateFeedErrorSchema = z.union([
   capCreateFeedStatus422Schema,
 ]);
 
+/**
+ * CapFeedImportCreate
+ */
 export const capCreateFeedBodySchema = capFeedImportCreateSchema;

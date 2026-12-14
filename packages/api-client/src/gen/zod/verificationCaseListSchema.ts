@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { verificationCaseSchema } from "./verificationCaseSchema.js";
 
+/**
+ * VerificationCaseList
+ */
 export const verificationCaseListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(verificationCaseSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

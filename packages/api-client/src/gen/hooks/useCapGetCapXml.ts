@@ -11,32 +11,41 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetCapXml } from "../clients/capGetCapXml.js";
-import type {
-  CapGetCapXmlOptions,
-  CapGetCapXmlStatus200,
-  CapGetCapXmlStatus404,
-  CapGetCapXmlStatus422,
-} from "../models/CapGetCapXml.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetCapXmlOptions = {
+  body?: never;
+  path: {
+    identifier: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capGetCapXmlQueryKey = ({
   path,
 }: Omit<CapGetCapXmlOptions, "headers">) =>
   [{ url: "/api/cap/:identifier.xml", params: path }] as const;
 
-type CapGetCapXmlQueryKey = ReturnType<typeof capGetCapXmlQueryKey>;
+export type CapGetCapXmlQueryKey = ReturnType<typeof capGetCapXmlQueryKey>;
 
 export function capGetCapXmlQueryOptions(
   { path }: CapGetCapXmlOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetCapXmlQueryKey({ path });
   return queryOptions<
-    CapGetCapXmlStatus200,
-    ResponseErrorConfig<CapGetCapXmlStatus404 | CapGetCapXmlStatus422>,
-    CapGetCapXmlStatus200,
+    Blob,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    Blob,
     typeof queryKey
   >({
     queryKey,
@@ -52,13 +61,13 @@ export function capGetCapXmlQueryOptions(
 }
 
 /**
+ * `GET /api/cap/{identifier}.xml`
  * @description Returns the latest published CAP XML document for the supplied alert identifier.
  * @summary Get a public CAP XML document
- * {@link /api/cap/:identifier.xml}
  */
 export function useCapGetCapXml<
-  TData = CapGetCapXmlStatus200,
-  TQueryData = CapGetCapXmlStatus200,
+  TData = Blob,
+  TQueryData = Blob,
   TQueryKey extends QueryKey = CapGetCapXmlQueryKey,
 >(
   {
@@ -69,15 +78,24 @@ export function useCapGetCapXml<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetCapXmlStatus200,
-        ResponseErrorConfig<CapGetCapXmlStatus404 | CapGetCapXmlStatus422>,
+        Blob,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,10 +114,8 @@ export function useCapGetCapXml<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<CapGetCapXmlStatus404 | CapGetCapXmlStatus422>
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

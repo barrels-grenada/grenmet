@@ -11,28 +11,29 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSignInOptions } from "../clients/authSignInOptions.js";
-import type {
-  AuthSignInOptionsStatus200,
-  AuthSignInOptionsStatus404,
-  AuthSignInOptionsStatus422,
-  AuthSignInOptionsStatus429,
-} from "../models/AuthSignInOptions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyOptionsPublic } from "../models/PasskeyOptionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSignInOptionsStatus429 = ApiError | ErrorMessage;
 
 export const authSignInOptionsMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/sign-in/options" }] as const;
 
 export function authSignInOptionsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSignInOptionsMutationKey();
   return mutationOptions<
-    AuthSignInOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthSignInOptionsStatus404
-      | AuthSignInOptionsStatus422
-      | AuthSignInOptionsStatus429
+      ApiError | ValidationErrorResponse | AuthSignInOptionsStatus429
     >,
     undefined,
     TContext
@@ -45,24 +46,31 @@ export function authSignInOptionsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/sign-in/options`
  * @description Intentionally public: no account is known before the assertion verifies. Returns the options for navigator.credentials.get (discoverable credentials, user verification required) and a ceremony token the auth site keeps in a __Host- cookie (Secure, HttpOnly, SameSite=Lax) for five minutes. The challenge is single use.
  * @summary Start a passkey sign-in
- * {@link /api/v1/auth/passkeys/sign-in/options}
  */
 export function useAuthSignInOptions<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSignInOptionsStatus200,
+      PasskeyOptionsPublic,
       ResponseErrorConfig<
-        | AuthSignInOptionsStatus404
-        | AuthSignInOptionsStatus422
-        | AuthSignInOptionsStatus429
+        ApiError | ValidationErrorResponse | AuthSignInOptionsStatus429
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,22 +82,18 @@ export function useAuthSignInOptions<TContext>(
   const baseOptions = authSignInOptionsMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSignInOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthSignInOptionsStatus404
-      | AuthSignInOptionsStatus422
-      | AuthSignInOptionsStatus429
+      ApiError | ValidationErrorResponse | AuthSignInOptionsStatus429
     >,
     undefined,
     TContext
   >;
 
   return useMutation<
-    AuthSignInOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthSignInOptionsStatus404
-      | AuthSignInOptionsStatus422
-      | AuthSignInOptionsStatus429
+      ApiError | ValidationErrorResponse | AuthSignInOptionsStatus429
     >,
     undefined,
     TContext
@@ -101,11 +105,9 @@ export function useAuthSignInOptions<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSignInOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthSignInOptionsStatus404
-      | AuthSignInOptionsStatus422
-      | AuthSignInOptionsStatus429
+      ApiError | ValidationErrorResponse | AuthSignInOptionsStatus429
     >,
     undefined,
     TContext

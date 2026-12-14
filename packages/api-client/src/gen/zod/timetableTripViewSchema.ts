@@ -8,16 +8,52 @@ import { timetableStopTimeViewSchema } from "./timetableStopTimeViewSchema.js";
 import { transportDirectionSchema } from "./transportDirectionSchema.js";
 import { transportTripStatusSchema } from "./transportTripStatusSchema.js";
 
+/**
+ * TimetableTripView
+ */
 export const timetableTripViewSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Routeid
+   */
   routeId: z.int(),
+  /**
+   * Shiftid
+   */
   shiftId: z.int(),
+  /**
+   * Calendarid
+   */
   calendarId: z.int(),
+  /**
+   * TransportDirection
+   */
   direction: transportDirectionSchema,
+  /**
+   * Departtime
+   */
   departTime: z.string(),
-  arriveTime: z.union([z.string(), z.null()]),
+  /**
+   * Arrivetime
+   */
+  arriveTime: z.union([z.string(), z.null().nullable()]),
+  /**
+   * TransportTripStatus
+   */
   status: transportTripStatusSchema,
-  notes: z.union([z.string(), z.null()]),
-  sourceRef: z.union([z.string(), z.null()]),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Sourceref
+   */
+  sourceRef: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Stops
+   */
   stops: z.array(timetableStopTimeViewSchema),
 });

@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgListSalesOptions,
-  CommerceOrgListSalesResponses,
-} from "../models/CommerceOrgListSales.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SaleDayPublic } from "../models/SaleDayPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgListSalesResponses = {
+  "200": SaleDayPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/org/sales`
  * @description The receipts of one Grenada calendar day (default today), newest first, with the day's net total: voids subtract.
  * @summary List a day's sales
- * {@link /api/v1/commerce/org/sales}
  */
 export function commerceOrgListSales<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgListSalesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        date?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CommerceOrgListSalesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CommerceOrgListSalesResponses, ThrowOnError>>(
+    apiClient<CommerceOrgListSalesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/org/sales",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgListSalesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

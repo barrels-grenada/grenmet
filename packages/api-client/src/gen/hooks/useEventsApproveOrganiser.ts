@@ -11,15 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsApproveOrganiser } from "../clients/eventsApproveOrganiser.js";
-import type {
-  EventsApproveOrganiserOptions,
-  EventsApproveOrganiserStatus200,
-  EventsApproveOrganiserStatus401,
-  EventsApproveOrganiserStatus403,
-  EventsApproveOrganiserStatus404,
-  EventsApproveOrganiserStatus409,
-  EventsApproveOrganiserStatus422,
-} from "../models/EventsApproveOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { VerificationApproval } from "../models/VerificationApproval.js";
+import type { VerificationCaseDetail } from "../models/VerificationCaseDetail.js";
+
+type EventsApproveOrganiserOptions = {
+  body: VerificationApproval;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsApproveOrganiserMutationKey = () =>
   [
@@ -28,19 +31,16 @@ export const eventsApproveOrganiserMutationKey = () =>
 
 export function eventsApproveOrganiserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsApproveOrganiserMutationKey();
   return mutationOptions<
-    EventsApproveOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsApproveOrganiserStatus401
-      | EventsApproveOrganiserStatus403
-      | EventsApproveOrganiserStatus404
-      | EventsApproveOrganiserStatus409
-      | EventsApproveOrganiserStatus422
-    >,
+    VerificationCaseDetail,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EventsApproveOrganiserOptions,
     TContext
   >({
@@ -57,26 +57,29 @@ export function eventsApproveOrganiserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/admin/moderation/organisers/{organisation_id}/approve`
  * @description Needs `events.organisers.approve` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 403 for a member of the organisation; 409 when already verified, or when rejected and the caller is not a superuser.
  * @summary Approve an organiser
- * {@link /api/v1/admin/moderation/organisers/:organisation_id/approve}
  */
 export function useEventsApproveOrganiser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsApproveOrganiserStatus200,
-      ResponseErrorConfig<
-        | EventsApproveOrganiserStatus401
-        | EventsApproveOrganiserStatus403
-        | EventsApproveOrganiserStatus404
-        | EventsApproveOrganiserStatus409
-        | EventsApproveOrganiserStatus422
-      >,
+      VerificationCaseDetail,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
       EventsApproveOrganiserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,27 +91,15 @@ export function useEventsApproveOrganiser<TContext>(
   const baseOptions = eventsApproveOrganiserMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsApproveOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsApproveOrganiserStatus401
-      | EventsApproveOrganiserStatus403
-      | EventsApproveOrganiserStatus404
-      | EventsApproveOrganiserStatus409
-      | EventsApproveOrganiserStatus422
-    >,
+    VerificationCaseDetail,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EventsApproveOrganiserOptions,
     TContext
   >;
 
   return useMutation<
-    EventsApproveOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsApproveOrganiserStatus401
-      | EventsApproveOrganiserStatus403
-      | EventsApproveOrganiserStatus404
-      | EventsApproveOrganiserStatus409
-      | EventsApproveOrganiserStatus422
-    >,
+    VerificationCaseDetail,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EventsApproveOrganiserOptions,
     TContext
   >(
@@ -119,14 +110,8 @@ export function useEventsApproveOrganiser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsApproveOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsApproveOrganiserStatus401
-      | EventsApproveOrganiserStatus403
-      | EventsApproveOrganiserStatus404
-      | EventsApproveOrganiserStatus409
-      | EventsApproveOrganiserStatus422
-    >,
+    VerificationCaseDetail,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EventsApproveOrganiserOptions,
     TContext
   >;

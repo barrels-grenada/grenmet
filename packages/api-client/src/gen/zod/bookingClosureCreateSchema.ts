@@ -5,10 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * BookingClosureCreate
+ */
 export const bookingClosureCreateSchema = z.object({
-  starts_on: z.iso
-    .date()
-    .describe("First closed day, the business's local date."),
-  ends_on: z.iso.date().describe("Last closed day, inclusive, local date."),
-  reason: z.union([z.string().max(200), z.null()]).optional(),
+  /**
+   * Starts On
+   * First closed day, the business's local date.
+   */
+  starts_on: z.iso.date(),
+  /**
+   * Ends On
+   * Last closed day, inclusive, local date.
+   */
+  ends_on: z.iso.date(),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string().max(200), z.null().nullable()]).optional(),
 });

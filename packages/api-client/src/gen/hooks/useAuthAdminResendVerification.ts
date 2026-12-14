@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminResendVerification } from "../clients/authAdminResendVerification.js";
-import type {
-  AuthAdminResendVerificationOptions,
-  AuthAdminResendVerificationStatus200,
-  AuthAdminResendVerificationStatus401,
-  AuthAdminResendVerificationStatus403,
-  AuthAdminResendVerificationStatus404,
-  AuthAdminResendVerificationStatus409,
-  AuthAdminResendVerificationStatus422,
-} from "../models/AuthAdminResendVerification.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SuperuserActionReason } from "../models/SuperuserActionReason.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VerificationResend } from "../models/VerificationResend.js";
+
+type AuthAdminResendVerificationOptions = {
+  body: SuperuserActionReason;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminResendVerificationMutationKey = () =>
   [{ url: "/api/v1/auth/onboarding/:user_id/resend-verification" }] as const;
 
 export function authAdminResendVerificationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminResendVerificationMutationKey();
   return mutationOptions<
-    AuthAdminResendVerificationStatus200,
+    VerificationResend,
     ResponseErrorConfig<
-      | AuthAdminResendVerificationStatus401
-      | AuthAdminResendVerificationStatus403
-      | AuthAdminResendVerificationStatus404
-      | AuthAdminResendVerificationStatus409
-      | AuthAdminResendVerificationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminResendVerificationOptions,
     TContext
@@ -55,26 +58,31 @@ export function authAdminResendVerificationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/onboarding/{user_id}/resend-verification`
  * @description Superuser with an enrolled authenticator re-sends the verification link. Reports `delivered: false` when mail is not configured or fails. A reason is required and audited.
  * @summary Send an existing account its verification email again
- * {@link /api/v1/auth/onboarding/:user_id/resend-verification}
  */
 export function useAuthAdminResendVerification<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminResendVerificationStatus200,
+      VerificationResend,
       ResponseErrorConfig<
-        | AuthAdminResendVerificationStatus401
-        | AuthAdminResendVerificationStatus403
-        | AuthAdminResendVerificationStatus404
-        | AuthAdminResendVerificationStatus409
-        | AuthAdminResendVerificationStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthAdminResendVerificationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useAuthAdminResendVerification<TContext>(
   const baseOptions = authAdminResendVerificationMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminResendVerificationStatus200,
+    VerificationResend,
     ResponseErrorConfig<
-      | AuthAdminResendVerificationStatus401
-      | AuthAdminResendVerificationStatus403
-      | AuthAdminResendVerificationStatus404
-      | AuthAdminResendVerificationStatus409
-      | AuthAdminResendVerificationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminResendVerificationOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminResendVerificationStatus200,
+    VerificationResend,
     ResponseErrorConfig<
-      | AuthAdminResendVerificationStatus401
-      | AuthAdminResendVerificationStatus403
-      | AuthAdminResendVerificationStatus404
-      | AuthAdminResendVerificationStatus409
-      | AuthAdminResendVerificationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminResendVerificationOptions,
     TContext
@@ -117,13 +117,9 @@ export function useAuthAdminResendVerification<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminResendVerificationStatus200,
+    VerificationResend,
     ResponseErrorConfig<
-      | AuthAdminResendVerificationStatus401
-      | AuthAdminResendVerificationStatus403
-      | AuthAdminResendVerificationStatus404
-      | AuthAdminResendVerificationStatus409
-      | AuthAdminResendVerificationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminResendVerificationOptions,
     TContext

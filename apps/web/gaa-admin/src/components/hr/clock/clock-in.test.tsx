@@ -12,7 +12,7 @@ const BUTTON = { name: "Clock in or out" };
 const ATTENDANCE = {
   roster_assignment_id: "a1",
   user_id: "u1",
-  employee_name: "Gerad Tamar",
+  employee_name: "Grove Example07",
   department_id: "dept_met",
   shift_date: "2026-07-06",
   shift_code: "M",

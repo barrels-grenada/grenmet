@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetPredefinedAreas } from "../clients/capGetPredefinedAreas.js";
-import type {
-  CapGetPredefinedAreasStatus200,
-  CapGetPredefinedAreasStatus401,
-  CapGetPredefinedAreasStatus403,
-  CapGetPredefinedAreasStatus422,
-} from "../models/CapGetPredefinedAreas.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapPredefinedAreaPublic } from "../models/CapPredefinedAreaPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetPredefinedAreasStatus200 = CapPredefinedAreaPublic[];
 
 export const capGetPredefinedAreasQueryKey = () =>
   [{ url: "/api/v1/cap/areas/predefined" }] as const;
 
-type CapGetPredefinedAreasQueryKey = ReturnType<
+export type CapGetPredefinedAreasQueryKey = ReturnType<
   typeof capGetPredefinedAreasQueryKey
 >;
 
 export function capGetPredefinedAreasQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetPredefinedAreasQueryKey();
   return queryOptions<
     CapGetPredefinedAreasStatus200,
-    ResponseErrorConfig<
-      | CapGetPredefinedAreasStatus401
-      | CapGetPredefinedAreasStatus403
-      | CapGetPredefinedAreasStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapGetPredefinedAreasStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function capGetPredefinedAreasQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/areas/predefined`
  * @description Returns predefined geographic areas available for selection in CAP alerts.
  * @summary List predefined CAP areas
- * {@link /api/v1/cap/areas/predefined}
  */
 export function useCapGetPredefinedAreas<
   TData = CapGetPredefinedAreasStatus200,
@@ -67,18 +66,23 @@ export function useCapGetPredefinedAreas<
     query?: Partial<
       QueryObserverOptions<
         CapGetPredefinedAreasStatus200,
-        ResponseErrorConfig<
-          | CapGetPredefinedAreasStatus401
-          | CapGetPredefinedAreasStatus403
-          | CapGetPredefinedAreasStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +99,8 @@ export function useCapGetPredefinedAreas<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetPredefinedAreasStatus401
-      | CapGetPredefinedAreasStatus403
-      | CapGetPredefinedAreasStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

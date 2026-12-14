@@ -4,34 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialListMyProblemsOptions,
-  JanitorialListMyProblemsResponses,
-} from "../models/JanitorialListMyProblems.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerProblem } from "../models/CleanerProblem.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialListMyProblemsResponses = {
+  "200": CleanerProblem[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/me/problems`
  * @description Returns the signed-in cleaner's own latest 50 problem reports, newest first. Each photo shows its id and when it was added; the cleaner cannot open the image (the contractor's organisation and building supervisors can).
  * @summary List my problem reports
- * {@link /api/v1/janitorial/me/problems}
  */
 export function janitorialListMyProblems<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialListMyProblemsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<JanitorialListMyProblemsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialListMyProblemsResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialListMyProblemsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/me/problems",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialListMyProblemsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

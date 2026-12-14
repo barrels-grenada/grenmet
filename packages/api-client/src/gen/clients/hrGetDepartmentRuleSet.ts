@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetDepartmentRuleSetOptions,
-  HrGetDepartmentRuleSetResponses,
-} from "../models/HrGetDepartmentRuleSet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleSetPublic } from "../models/RosterRuleSetPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDepartmentRuleSetResponses = {
+  "200": RosterRuleSetPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/departments/{department_id}/rule-set`
  * @description Return the rules that apply to a department: its own rule set, else the organisation default, else the built-in defaults (see source). Requires roster.view within the department scope.
  * @summary Read a department's effective roster rules
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-set}
  */
 export function hrGetDepartmentRuleSet<ThrowOnError extends boolean = true>(
-  options: Options<HrGetDepartmentRuleSetOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetDepartmentRuleSetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetDepartmentRuleSetResponses, ThrowOnError>
+  >(
+    apiClient<HrGetDepartmentRuleSetResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/departments/{department_id}/rule-set",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetDepartmentRuleSetResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

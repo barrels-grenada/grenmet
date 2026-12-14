@@ -32,12 +32,16 @@ import {
   redactSecrets,
 } from "../../.claude/hooks/audit-log.mjs";
 import {
-  findBlockedPattern,
+  findBlockedPattern as findBlockedPatternWithLookups,
+  findUnfinishedRequiredCheck,
+  lookupHeadChecks,
+  lookupLiveRequiredChecks,
   lookupMergeBase,
   lookupMergeBody,
   lookupMergeFiles,
   lookupPushTargets,
   missingReviewLines,
+  requiredCheckNames,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { isInsideRepo } from "../../.claude/hooks/format-changed-file.mjs";
 import { mainCheckoutRoot } from "../../.claude/hooks/main-checkout.mjs";
@@ -49,6 +53,7 @@ import {
 } from "../../.claude/hooks/protect-files.mjs";
 import {
   MAX_OUTPUT_CHARS,
+  entrySortKey,
   renderHandoff,
 } from "../../.claude/hooks/session-handoff.mjs";
 import {
@@ -62,6 +67,25 @@ import {
 } from "../../scripts/verification/receipt.mjs";
 
 const BLOCKED_MESSAGE = /BLOCKED/u;
+// Required checks as the hook reads them from infra/github/rulesets.json. Every
+// merge test runs with all of them passing unless it says otherwise; the merge
+// checks section below covers pending, failed and missing ones.
+const REQUIRED_CHECKS = requiredCheckNames() ?? [];
+const passing = (name, id) => ({
+  conclusion: "success",
+  id,
+  name,
+  started_at: "2026-12-13T10:00:00Z",
+  status: "completed",
+});
+const allGreen = () => REQUIRED_CHECKS.map((name, id) => passing(name, id + 1));
+const findBlockedPattern = (command, lookups = {}) =>
+  findBlockedPatternWithLookups(command, {
+    lookupChecks: allGreen,
+    lookupRequired: () => REQUIRED_CHECKS,
+    required: REQUIRED_CHECKS,
+    ...lookups,
+  });
 const baseIs = (base, files = ["apps/web/docs/page.tsx"], body = "") => ({
   lookupBase: () => base,
   lookupFiles: () => files,
@@ -80,7 +104,7 @@ const securityLine = (sha = HEAD_SHA, reviewer = "security-reviewer") =>
 const codexLine = (sha = HEAD_SHA) =>
   `Codex review: no blocking findings (${sha})`;
 const bothLines = (sha = HEAD_SHA) => `${securityLine(sha)}\n${codexLine(sha)}`;
-const NO_REVIEW_LINES = /without both review lines/u;
+const NO_REVIEW_LINES = /without the Security review line/u;
 const NEEDS_SECURITY_LINE = /needs: Security review: no open findings/u;
 // Owner decision, 3 Dec 2026: a Codex review is advisory and never gates a
 // merge, so the security line is the only line the hook asks for. A Codex line
@@ -121,6 +145,9 @@ const SECOND_NEWEST_ENTRY = /entry 58 /u;
 const ELLIPSIS = /…/u;
 const FIRST_BULLET = /first/u;
 const SECOND_BULLET = /second\n {2}continued/u;
+const TODAY_LATE = /2026-12-12 ~20:45 UTC today late/u;
+const TODAY_EARLY = /2026-12-12 ~09:05 UTC today early/u;
+const YESTERDAY = /2026-12-11 ~15:30 UTC yesterday/u;
 
 const hooksDir = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -1907,6 +1934,25 @@ test("session-handoff: splits bullet entries that have no blank line between the
   assert.match(body[1], FIRST_BULLET);
 });
 
+test("session-handoff: orders by each entry's own date and time, not file position", () => {
+  // Newest-first head with an appended oldest-first tail, as the real log has.
+  const log = [
+    "- 2026-12-12 ~09:05 UTC today early",
+    "- 2026-12-12 ~20:45 UTC today late",
+    "- 2026-12-07 afternoon UTC undated time",
+    "- 2026-12-08 ~11:55 UTC tail",
+    "- 2026-12-11 ~15:30 UTC yesterday",
+  ].join("\n");
+  const body = renderHandoff(log, "/repo/SESSION_LOG.md").split("\n").slice(2);
+  assert.match(body[0], TODAY_LATE);
+  assert.match(body[2], TODAY_EARLY);
+  assert.match(body[4], YESTERDAY);
+  assert.equal(entrySortKey("2026-12-07 afternoon"), "2026-12-07T00:00:00");
+  assert.equal(entrySortKey("- 2026-10-03T21:52:15Z x"), "2026-10-03T21:52:15");
+  assert.equal(entrySortKey("2026-12-12 ~9:05 UTC"), "2026-12-12T09:05:00");
+  assert.equal(entrySortKey("no date"), "");
+});
+
 test("session-handoff: runs from encoded paths and reads only the main checkout log", () => {
   const dir = mkdtempSync(join(tmpdir(), "handoff-path-"));
   try {
@@ -2085,4 +2131,186 @@ test("verify-before-stop: a rename back onto a verified path still needs verific
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// A merge into dev with a merge queue arms auto-merge when checks are pending,
+// so the pinned merge is allowed only once every required check passed.
+const MERGE_ARGS = `--repo Marcus100/grenmet --merge --match-head-commit ${HEAD_SHA}`;
+const MERGE_COMMAND = `gh pr merge 3279 ${MERGE_ARGS}`;
+const NOT_PASSED = /required checks have not passed/u;
+const checkedWith = (checks, extra = {}) =>
+  findBlockedPatternWithLookups(MERGE_COMMAND, {
+    ...baseIs("dev"),
+    lookupChecks: () => checks,
+    lookupRequired: () => REQUIRED_CHECKS,
+    required: REQUIRED_CHECKS,
+    ...extra,
+  });
+
+test("the required checks come from the Protect dev ruleset", () => {
+  assert.equal(REQUIRED_CHECKS.length, 7);
+  assert.ok(REQUIRED_CHECKS.includes("CI Success"));
+  assert.equal(requiredCheckNames("/nonexistent/rulesets.json"), null);
+});
+
+test("merge: allowed when every required check passed on the head", () => {
+  assert.equal(checkedWith(allGreen()), undefined);
+  // The REST merge meets the same rule.
+  assert.equal(
+    findBlockedPatternWithLookups(
+      `gh api -X PUT repos/Marcus100/grenmet/pulls/3279/merge -f sha=${HEAD_SHA} -f merge_method=merge`,
+      {
+        ...baseIs("dev"),
+        lookupChecks: allGreen,
+        lookupRequired: () => REQUIRED_CHECKS,
+        required: REQUIRED_CHECKS,
+      }
+    ),
+    undefined
+  );
+});
+
+test("merge: refused while one required check is pending", () => {
+  const checks = allGreen();
+  checks[2] = { ...checks[2], conclusion: null, status: "in_progress" };
+  const hit = checkedWith(checks);
+  assert.match(hit, NOT_PASSED);
+  assert.match(hit, new RegExp(`${REQUIRED_CHECKS[2]} \\(pending\\)`, "u"));
+});
+
+test("merge: refused when one required check failed", () => {
+  const checks = allGreen();
+  checks[4] = { ...checks[4], conclusion: "failure" };
+  const hit = checkedWith(checks);
+  assert.match(hit, NOT_PASSED);
+  assert.match(hit, new RegExp(`${REQUIRED_CHECKS[4]} \\(failed\\)`, "u"));
+});
+
+test("merge: refused when a required check has not started", () => {
+  const hit = checkedWith(allGreen().slice(1));
+  assert.match(hit, NOT_PASSED);
+  assert.match(hit, /\(not started\)/u);
+});
+
+test("merge: only the newest run of a check counts", () => {
+  const rerun = { ...passing(REQUIRED_CHECKS[0], 99) };
+  const stale = { ...rerun, conclusion: "failure", id: 1 };
+  assert.equal(checkedWith([stale, ...allGreen().slice(1), rerun]), undefined);
+  const failedRerun = { ...rerun, conclusion: "failure", id: 100 };
+  assert.match(checkedWith([...allGreen(), failedRerun]), NOT_PASSED);
+});
+
+test("merge: refused when checks or the ruleset cannot be read", () => {
+  assert.match(checkedWith(null), NOT_PASSED);
+  assert.match(checkedWith(allGreen(), { required: null }), NOT_PASSED);
+  assert.equal(
+    findUnfinishedRequiredCheck(["a"], [passing("a", 1)]),
+    undefined
+  );
+});
+
+test("merge: --disable-auto is allowed alone, --auto stays refused", () => {
+  const lookups = { ...baseIs("dev"), lookupChecks: () => [] };
+  assert.equal(
+    findBlockedPatternWithLookups(
+      "gh pr merge 3279 --repo Marcus100/grenmet --disable-auto",
+      lookups
+    ),
+    undefined
+  );
+  assert.match(
+    findBlockedPatternWithLookups(
+      "gh pr merge 3279 --repo Other/repo --disable-auto",
+      lookups
+    ),
+    OTHER_REPO
+  );
+  assert.ok(
+    findBlockedPatternWithLookups(
+      `gh pr merge 3279 ${MERGE_ARGS} --auto`,
+      lookups
+    )
+  );
+});
+
+test("lookupHeadChecks reads the check runs of the head commit", () => {
+  const calls = [];
+  const spawn = (command, args) => {
+    calls.push([command, ...args]);
+    return {
+      status: 0,
+      stdout: `${JSON.stringify(passing("CI Success", 7))}\n`,
+    };
+  };
+  const checks = lookupHeadChecks(
+    ["3279", "--repo", "Marcus100/grenmet"],
+    HEAD_SHA,
+    spawn
+  );
+  assert.equal(checks[0].name, "CI Success");
+  assert.match(calls[0][2], new RegExp(`commits/${HEAD_SHA}/check-runs`, "u"));
+  assert.equal(
+    lookupHeadChecks(["3279"], HEAD_SHA, () => ({ status: 1, stdout: "" })),
+    null
+  );
+});
+
+test("merge: a check GitHub requires but this checkout's snapshot lacks still blocks", () => {
+  // An old or edited worktree snapshot cannot shorten the list.
+  const hit = checkedWith(allGreen(), {
+    lookupRequired: () => [...REQUIRED_CHECKS, "Brand New Gate"],
+    required: REQUIRED_CHECKS.slice(0, 2),
+  });
+  assert.match(hit, NOT_PASSED);
+  assert.match(hit, /Brand New Gate \(not started\)/u);
+});
+
+test("merge: refused when GitHub's live required checks cannot be read", () => {
+  assert.match(
+    checkedWith(allGreen(), { lookupRequired: () => null }),
+    /could not be read from GitHub/u
+  );
+});
+
+test("lookupLiveRequiredChecks reads the active branch rules for dev", () => {
+  const calls = [];
+  const spawn = (command, args) => {
+    calls.push([command, ...args]);
+    return { status: 0, stdout: "CI Success\nApply risk tier\n" };
+  };
+  assert.deepEqual(
+    lookupLiveRequiredChecks(["3279", "--repo", "Marcus100/grenmet"], spawn),
+    ["CI Success", "Apply risk tier"]
+  );
+  assert.match(calls[0][2], /repos\/Marcus100\/grenmet\/rules\/branches\/dev/u);
+  assert.equal(
+    lookupLiveRequiredChecks(["3279"], () => ({ status: 1, stdout: "" })),
+    null
+  );
+  assert.equal(
+    lookupLiveRequiredChecks(["3279"], () => ({ status: 0, stdout: "" })),
+    null
+  );
+});
+
+test("merge: --disable-auto only on a PR into dev, and alone", () => {
+  const disable = "gh pr merge 3279 --repo Marcus100/grenmet --disable-auto";
+  assert.equal(
+    findBlockedPatternWithLookups(disable, baseIs("dev")),
+    undefined
+  );
+  for (const base of ["staging", "main", null]) {
+    assert.match(
+      findBlockedPatternWithLookups(disable, baseIs(base)),
+      /agents may disarm only PRs into dev/u
+    );
+  }
+  assert.match(
+    findBlockedPatternWithLookups(`${disable} --merge`, baseIs("dev")),
+    /disarm on its own/u
+  );
+  assert.match(
+    findBlockedPatternWithLookups(`${disable} --delete-branch`, baseIs("dev")),
+    /disarm on its own/u
+  );
 });

@@ -14,7 +14,7 @@ transmission log. The airport forecast lifecycle follows.
 - Lifecycle (``transitions.py``): draft, checked, issued, then cancelled or
   expired. Only a draft is edited. A second person checks it (not its drafter);
   the issuer is never the checker. Every status write is in ``transitions.py``.
-- Issue, cancel and expiry each publish one integration event (``events.py``;
+- Issue, amendment, cancel and expiry each publish one integration event (``events.py``;
   ``aviationmet.aerodrome_warning_issued``, ``…_cancelled``, ``…_expired`` and the
   same three for ``wind_shear_warning``), in the caller's transaction. Issue and
   cancel also write one transmission-log row. The event key is
@@ -22,7 +22,12 @@ transmission log. The airport forecast lifecycle follows.
   picture (``opspicture``, #2887) consumes all six. The old plain ``met.*`` topics are gone; nothing read them.
 - Expiry: the worker job ``expire_warnings`` (every five minutes) calls
   ``service.expire_overdue``; listing active warnings also filters on the time.
-- Not built yet: amendment (``.amended``), recipients and real channels (GMS has
+- Amendment: ``service.amend_warning`` copies an issued warning into a new draft
+  (``supersedes_id``; one open amendment per warning, key
+  ``aviationmet.warnings.amend``). Issuing the amendment marks the old warning
+  ``superseded`` and publishes ``…_amended`` (instead of ``…_issued``) with the
+  superseded id. Kind and aerodrome stay fixed. The check and issue rules are unchanged.
+- Not built yet: recipients and real channels (GMS has
   not given thresholds or recipients), the eRegister observation lookup,
   forecast verification, IWXXM and CAP rendering, web screens (#2885).
 """

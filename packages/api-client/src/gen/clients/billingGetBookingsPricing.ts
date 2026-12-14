@@ -4,32 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingGetBookingsPricingOptions,
-  BillingGetBookingsPricingResponses,
-} from "../models/BillingGetBookingsPricing.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { BookingsPricing } from "../models/BookingsPricing.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingGetBookingsPricingResponses = {
+  "200": BookingsPricing;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/billing/public/plans/bookings`
  * @description The one source of the Bookings price in XCD minor units (#2898, ADR-0065 amendment): the base plan, each staff login beyond the first, and the flat Premium add-on with its included messages. Public. Give `staff_logins` (1 to 100) to get a worked monthly `quote`, with `premium` to include the add-on; `premium` without `staff_logins` is 422. Cacheable.
  * @summary The Bookings price list
- * {@link /api/v1/billing/public/plans/bookings}
  */
 export function billingGetBookingsPricing<ThrowOnError extends boolean = true>(
-  options: Options<BillingGetBookingsPricingOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        staff_logins?: number | null;
+        premium?: boolean;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BillingGetBookingsPricingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BillingGetBookingsPricingResponses, ThrowOnError>
+  >(
+    apiClient<BillingGetBookingsPricingResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/billing/public/plans/bookings",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BillingGetBookingsPricingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

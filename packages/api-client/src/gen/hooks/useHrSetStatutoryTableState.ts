@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSetStatutoryTableState } from "../clients/hrSetStatutoryTableState.js";
-import type {
-  HrSetStatutoryTableStateOptions,
-  HrSetStatutoryTableStateStatus200,
-  HrSetStatutoryTableStateStatus400,
-  HrSetStatutoryTableStateStatus401,
-  HrSetStatutoryTableStateStatus403,
-  HrSetStatutoryTableStateStatus404,
-  HrSetStatutoryTableStateStatus409,
-  HrSetStatutoryTableStateStatus422,
-} from "../models/HrSetStatutoryTableState.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TableStatePublic } from "../models/TableStatePublic.js";
+import type { TableStateUpdate } from "../models/TableStateUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSetStatutoryTableStateOptions = {
+  body: TableStateUpdate;
+  path: {
+    kind: string;
+    table_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSetStatutoryTableStateMutationKey = () =>
   [
@@ -29,19 +33,22 @@ export const hrSetStatutoryTableStateMutationKey = () =>
 
 export function hrSetStatutoryTableStateMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSetStatutoryTableStateMutationKey();
   return mutationOptions<
-    HrSetStatutoryTableStateStatus200,
+    TableStatePublic,
     ResponseErrorConfig<
-      | HrSetStatutoryTableStateStatus400
-      | HrSetStatutoryTableStateStatus401
-      | HrSetStatutoryTableStateStatus403
-      | HrSetStatutoryTableStateStatus404
-      | HrSetStatutoryTableStateStatus409
-      | HrSetStatutoryTableStateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSetStatutoryTableStateOptions,
     TContext
@@ -59,27 +66,36 @@ export function hrSetStatutoryTableStateMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/payroll/statutory-tables/{kind}/{table_id}/state`
  * @description Sets PROVISIONAL, OWNER_CONFIRMED or CONFIRMED with a note, recorded in the change history. Needs organisation-wide hr.payroll.tables.confirm and two-step verification; never the table's creator.
  * @summary Confirm or reopen a table
- * {@link /api/v1/hr/payroll/statutory-tables/:kind/:table_id/state}
  */
 export function useHrSetStatutoryTableState<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSetStatutoryTableStateStatus200,
+      TableStatePublic,
       ResponseErrorConfig<
-        | HrSetStatutoryTableStateStatus400
-        | HrSetStatutoryTableStateStatus401
-        | HrSetStatutoryTableStateStatus403
-        | HrSetStatutoryTableStateStatus404
-        | HrSetStatutoryTableStateStatus409
-        | HrSetStatutoryTableStateStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrSetStatutoryTableStateOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +107,28 @@ export function useHrSetStatutoryTableState<TContext>(
   const baseOptions = hrSetStatutoryTableStateMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSetStatutoryTableStateStatus200,
+    TableStatePublic,
     ResponseErrorConfig<
-      | HrSetStatutoryTableStateStatus400
-      | HrSetStatutoryTableStateStatus401
-      | HrSetStatutoryTableStateStatus403
-      | HrSetStatutoryTableStateStatus404
-      | HrSetStatutoryTableStateStatus409
-      | HrSetStatutoryTableStateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSetStatutoryTableStateOptions,
     TContext
   >;
 
   return useMutation<
-    HrSetStatutoryTableStateStatus200,
+    TableStatePublic,
     ResponseErrorConfig<
-      | HrSetStatutoryTableStateStatus400
-      | HrSetStatutoryTableStateStatus401
-      | HrSetStatutoryTableStateStatus403
-      | HrSetStatutoryTableStateStatus404
-      | HrSetStatutoryTableStateStatus409
-      | HrSetStatutoryTableStateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSetStatutoryTableStateOptions,
     TContext
@@ -124,14 +140,14 @@ export function useHrSetStatutoryTableState<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSetStatutoryTableStateStatus200,
+    TableStatePublic,
     ResponseErrorConfig<
-      | HrSetStatutoryTableStateStatus400
-      | HrSetStatutoryTableStateStatus401
-      | HrSetStatutoryTableStateStatus403
-      | HrSetStatutoryTableStateStatus404
-      | HrSetStatutoryTableStateStatus409
-      | HrSetStatutoryTableStateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSetStatutoryTableStateOptions,
     TContext

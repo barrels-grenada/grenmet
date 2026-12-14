@@ -4,33 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminListOrganisationsOptions,
-  AuthAdminListOrganisationsResponses,
-} from "../models/AuthAdminListOrganisations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminOrganisationOption } from "../models/PaginatedResponseAdminOrganisationOption.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListOrganisationsResponses = {
+  "200": PaginatedResponseAdminOrganisationOption;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/admin/organisations`
  * @description Id and name only, name search, for granting an organisation role. Superusers only.
  * @summary List organisations for the grant picker
- * {@link /api/v1/auth/admin/organisations}
  */
 export function authAdminListOrganisations<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminListOrganisationsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        search?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<AuthAdminListOrganisationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminListOrganisationsResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminListOrganisationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/admin/organisations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAdminListOrganisationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

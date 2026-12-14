@@ -8,44 +8,65 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { trainingEmployeeListSchema } from "./trainingEmployeeListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrGetTrainingEmployeesQueryOrganisationIdSchema = z.string();
 
+/**
+ * Search
+ */
 export const hrGetTrainingEmployeesQuerySearchSchema = z
   .string()
   .max(100)
   .optional()
   .default("");
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetTrainingEmployeesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetTrainingEmployeesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * TrainingEmployeeList
+ */
 export const hrGetTrainingEmployeesStatus200Schema = trainingEmployeeListSchema;
 
-export const hrGetTrainingEmployeesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTrainingEmployeesStatus401Schema = apiErrorSchema;
 
-export const hrGetTrainingEmployeesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTrainingEmployeesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetTrainingEmployeesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetTrainingEmployeesResponseSchema =
   hrGetTrainingEmployeesStatus200Schema;
@@ -57,20 +78,8 @@ export const hrGetTrainingEmployeesErrorSchema = z.union([
 ]);
 
 export const hrGetTrainingEmployeesQuerySchema = z.object({
-  organisation_id: z.string(),
-  search: z.string().max(100).optional().default(""),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: hrGetTrainingEmployeesQueryOrganisationIdSchema,
+  search: hrGetTrainingEmployeesQuerySearchSchema,
+  page: hrGetTrainingEmployeesQueryPageSchema,
+  size: hrGetTrainingEmployeesQuerySizeSchema,
 });

@@ -11,15 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrDownloadSignedDocument } from "../clients/hrDownloadSignedDocument.js";
-import type {
-  HrDownloadSignedDocumentOptions,
-  HrDownloadSignedDocumentStatus200,
-  HrDownloadSignedDocumentStatus401,
-  HrDownloadSignedDocumentStatus403,
-  HrDownloadSignedDocumentStatus404,
-  HrDownloadSignedDocumentStatus422,
-} from "../models/HrDownloadSignedDocument.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDownloadSignedDocumentOptions = {
+  body?: never;
+  path: {
+    document_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type HrDownloadSignedDocumentStatus200 = unknown | Blob;
 
 export const hrDownloadSignedDocumentQueryKey = ({
   path,
@@ -28,24 +34,24 @@ export const hrDownloadSignedDocumentQueryKey = ({
     { url: "/api/v1/hr/signed-documents/:document_id/pdf", params: path },
   ] as const;
 
-type HrDownloadSignedDocumentQueryKey = ReturnType<
+export type HrDownloadSignedDocumentQueryKey = ReturnType<
   typeof hrDownloadSignedDocumentQueryKey
 >;
 
 export function hrDownloadSignedDocumentQueryOptions(
   { path }: HrDownloadSignedDocumentOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrDownloadSignedDocumentQueryKey({ path });
   return queryOptions<
     HrDownloadSignedDocumentStatus200,
     ResponseErrorConfig<
-      | HrDownloadSignedDocumentStatus401
-      | HrDownloadSignedDocumentStatus403
-      | HrDownloadSignedDocumentStatus404
-      | HrDownloadSignedDocumentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDownloadSignedDocumentStatus200,
     typeof queryKey
@@ -63,9 +69,9 @@ export function hrDownloadSignedDocumentQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/signed-documents/{document_id}/pdf`
  * @description Returns the original PDF to its signer, subject, or an HR document reader with scope over the subject. The download file name is human and dated, for example 'Leave Application - Ana Smith - 2026-10-23.pdf'.
  * @summary Download a signed HR document
- * {@link /api/v1/hr/signed-documents/:document_id/pdf}
  */
 export function useHrDownloadSignedDocument<
   TData = HrDownloadSignedDocumentStatus200,
@@ -84,10 +90,7 @@ export function useHrDownloadSignedDocument<
       QueryObserverOptions<
         HrDownloadSignedDocumentStatus200,
         ResponseErrorConfig<
-          | HrDownloadSignedDocumentStatus401
-          | HrDownloadSignedDocumentStatus403
-          | HrDownloadSignedDocumentStatus404
-          | HrDownloadSignedDocumentStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +98,16 @@ export function useHrDownloadSignedDocument<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,14 +128,9 @@ export function useHrDownloadSignedDocument<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrDownloadSignedDocumentStatus401
-      | HrDownloadSignedDocumentStatus403
-      | HrDownloadSignedDocumentStatus404
-      | HrDownloadSignedDocumentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

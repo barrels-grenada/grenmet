@@ -8,40 +8,56 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardsQrTokenPublicSchema } from "./rewardsQrTokenPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Venue Id
+ */
 export const rewardsOrgGetVenueQrTokenPathVenueIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgGetVenueQrTokenHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * RewardsQrTokenPublic
+ * The current code for the venue's display screen; refetch before it expires.
+ */
 export const rewardsOrgGetVenueQrTokenStatus200Schema =
-  rewardsQrTokenPublicSchema.describe(
-    "The current code for the venue's display screen; refetch before it expires."
-  );
+  rewardsQrTokenPublicSchema;
 
-export const rewardsOrgGetVenueQrTokenStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetVenueQrTokenStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgGetVenueQrTokenStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetVenueQrTokenStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgGetVenueQrTokenStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetVenueQrTokenStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgGetVenueQrTokenStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetVenueQrTokenStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgGetVenueQrTokenStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgGetVenueQrTokenStatus503Schema = z.unknown();
 
@@ -58,14 +74,10 @@ export const rewardsOrgGetVenueQrTokenErrorSchema = z.union([
 ]);
 
 export const rewardsOrgGetVenueQrTokenPathSchema = z.object({
-  venue_id: z.uuid(),
+  venue_id: rewardsOrgGetVenueQrTokenPathVenueIdSchema,
 });
 
 export const rewardsOrgGetVenueQrTokenHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgGetVenueQrTokenHeaderXBarrelsOrganisationSchema,
 });

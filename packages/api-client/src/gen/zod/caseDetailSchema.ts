@@ -10,29 +10,86 @@ import { caseSourcePublicSchema } from "./caseSourcePublicSchema.js";
 import { caseStatusSchema } from "./caseStatusSchema.js";
 import { investigationPublicSchema } from "./investigationPublicSchema.js";
 
-export const caseDetailSchema = z
-  .object({
-    id: z.string(),
-    programme: z.string(),
-    reference: z.string(),
-    title: z.string(),
-    description: z.union([z.string(), z.null()]),
-    location: z.union([z.string(), z.null()]),
-    occurred_at: z.union([z.iso.datetime(), z.null()]),
-    status: caseStatusSchema,
-    source: z.union([caseSourcePublicSchema, z.null()]),
-    reported_by: z.uuid(),
-    reported_by_name: z.union([z.string(), z.null()]),
-    closed_at: z.union([z.iso.datetime(), z.null()]),
-    closed_by: z.union([z.uuid(), z.null()]),
-    closed_no_risk: z.boolean(),
-    close_reason: z.union([z.string(), z.null()]),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-    risk_assessments: z.array(caseRiskAssessmentPublicSchema),
-    actions: z.array(caseActionPublicSchema),
-    investigation: z.union([investigationPublicSchema, z.null()]).optional(),
-  })
-  .describe(
-    "Assessments oldest first; actions by due date. ``investigation`` is null until\nthe investigation is first written."
-  );
+/**
+ * CaseDetail
+ * Assessments oldest first; actions by due date. ``investigation`` is null until
+ * the investigation is first written.
+ */
+export const caseDetailSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Programme
+   */
+  programme: z.string(),
+  /**
+   * Reference
+   */
+  reference: z.string(),
+  /**
+   * Title
+   */
+  title: z.string(),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * CaseStatus
+   */
+  status: caseStatusSchema,
+  source: z.union([caseSourcePublicSchema, z.null().nullable()]),
+  /**
+   * Reported By
+   */
+  reported_by: z.uuid(),
+  /**
+   * Reported By Name
+   */
+  reported_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Closed At
+   */
+  closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Closed By
+   */
+  closed_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Closed No Risk
+   */
+  closed_no_risk: z.boolean(),
+  /**
+   * Close Reason
+   */
+  close_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
+   * Risk Assessments
+   */
+  risk_assessments: z.array(caseRiskAssessmentPublicSchema),
+  /**
+   * Actions
+   */
+  actions: z.array(caseActionPublicSchema),
+  investigation: z
+    .union([investigationPublicSchema, z.null().nullable()])
+    .optional(),
+});

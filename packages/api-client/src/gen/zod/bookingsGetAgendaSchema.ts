@@ -9,18 +9,33 @@ import { bookingAgendaSchema } from "./bookingAgendaSchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * From Date
+ */
 export const bookingsGetAgendaQueryFromDateSchema = z.iso.date();
 
+/**
+ * To Date
+ */
 export const bookingsGetAgendaQueryToDateSchema = z.iso.date();
 
+/**
+ * Provider Id
+ */
 export const bookingsGetAgendaQueryProviderIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Status
+ */
 export const bookingsGetAgendaQueryStatusSchema = z
-  .union([z.array(bookingStatusSchema), z.null()])
+  .union([z.array(bookingStatusSchema), z.null().nullable()])
   .optional();
 
+/**
+ * Limit
+ */
 export const bookingsGetAgendaQueryLimitSchema = z
   .int()
   .min(1)
@@ -28,6 +43,9 @@ export const bookingsGetAgendaQueryLimitSchema = z
   .optional()
   .default(200);
 
+/**
+ * Offset
+ */
 export const bookingsGetAgendaQueryOffsetSchema = z
   .int()
   .min(0)
@@ -35,37 +53,51 @@ export const bookingsGetAgendaQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsGetAgendaHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const bookingsGetAgendaStatus200Schema = bookingAgendaSchema.describe(
-  "Bookings grouped by local day. `total` counts every match so a client\ncan page with `limit` and `offset`; days arrive in order and only days with\nbookings are listed."
-);
+/**
+ * BookingAgenda
+ * Bookings grouped by local day. `total` counts every match so a client
+ * can page with `limit` and `offset`; days arrive in order and only days with
+ * bookings are listed.
+ */
+export const bookingsGetAgendaStatus200Schema = bookingAgendaSchema;
 
-export const bookingsGetAgendaStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetAgendaStatus400Schema = apiErrorSchema;
 
-export const bookingsGetAgendaStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetAgendaStatus401Schema = apiErrorSchema;
 
-export const bookingsGetAgendaStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetAgendaStatus403Schema = apiErrorSchema;
 
-export const bookingsGetAgendaStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetAgendaStatus404Schema = apiErrorSchema;
 
-export const bookingsGetAgendaStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const bookingsGetAgendaStatus422Schema = validationErrorResponseSchema;
 
 export const bookingsGetAgendaResponseSchema = bookingsGetAgendaStatus200Schema;
 
@@ -78,19 +110,14 @@ export const bookingsGetAgendaErrorSchema = z.union([
 ]);
 
 export const bookingsGetAgendaQuerySchema = z.object({
-  from_date: z.iso.date(),
-  to_date: z.iso.date(),
-  provider_id: z.union([z.uuid(), z.null()]).optional(),
-  status: z.union([z.array(bookingStatusSchema), z.null()]).optional(),
-  limit: z.int().min(1).max(500).optional().default(200),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  from_date: bookingsGetAgendaQueryFromDateSchema,
+  to_date: bookingsGetAgendaQueryToDateSchema,
+  provider_id: bookingsGetAgendaQueryProviderIdSchema,
+  status: bookingsGetAgendaQueryStatusSchema,
+  limit: bookingsGetAgendaQueryLimitSchema,
+  offset: bookingsGetAgendaQueryOffsetSchema,
 });
 
 export const bookingsGetAgendaHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation": bookingsGetAgendaHeaderXBarrelsOrganisationSchema,
 });

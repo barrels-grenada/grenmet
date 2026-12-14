@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { timesheetEntryInputSchema } from "./timesheetEntryInputSchema.js";
 
+/**
+ * TimesheetCreate
+ */
 export const timesheetCreateSchema = z.object({
-  user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * User Id
+   */
+  user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Department Id
+   */
   department_id: z.string().min(1).max(100),
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
+  /**
+   * Entries
+   */
   entries: z.array(timesheetEntryInputSchema).optional(),
 });

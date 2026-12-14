@@ -4,31 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminListRoleHoldersOptions,
-  AuthAdminListRoleHoldersResponses,
-} from "../models/AuthAdminListRoleHolders.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminRoleHolder } from "../models/PaginatedResponseAdminRoleHolder.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListRoleHoldersResponses = {
+  "200": PaginatedResponseAdminRoleHolder;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/admin/roles/{role_id}/holders`
  * @description Plain links and live organisation assignments, name order. Superusers only. Every read is audited as people_read.
  * @summary List the holders of a role
- * {@link /api/v1/auth/admin/roles/:role_id/holders}
  */
 export function authAdminListRoleHolders<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminListRoleHoldersOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        role_id: string;
+      };
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminListRoleHoldersResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminListRoleHoldersResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminListRoleHoldersResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/admin/roles/{role_id}/holders",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAdminListRoleHoldersResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

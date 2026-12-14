@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { contactsSetOrgContactConsent } from "../clients/contactsSetOrgContactConsent.js";
-import type {
-  ContactsSetOrgContactConsentOptions,
-  ContactsSetOrgContactConsentStatus201,
-  ContactsSetOrgContactConsentStatus400,
-  ContactsSetOrgContactConsentStatus401,
-  ContactsSetOrgContactConsentStatus403,
-  ContactsSetOrgContactConsentStatus404,
-  ContactsSetOrgContactConsentStatus409,
-  ContactsSetOrgContactConsentStatus422,
-} from "../models/ContactsSetOrgContactConsent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactConsentPublic } from "../models/ContactConsentPublic.js";
+import type { ContactConsentSet } from "../models/ContactConsentSet.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsSetOrgContactConsentOptions = {
+  body: ContactConsentSet;
+  path: {
+    contact_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const contactsSetOrgContactConsentMutationKey = () =>
   [{ url: "/api/v1/contacts/org/contacts/:contact_id/consents" }] as const;
 
 export function contactsSetOrgContactConsentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = contactsSetOrgContactConsentMutationKey();
   return mutationOptions<
-    ContactsSetOrgContactConsentStatus201,
+    ContactConsentPublic,
     ResponseErrorConfig<
-      | ContactsSetOrgContactConsentStatus400
-      | ContactsSetOrgContactConsentStatus401
-      | ContactsSetOrgContactConsentStatus403
-      | ContactsSetOrgContactConsentStatus404
-      | ContactsSetOrgContactConsentStatus409
-      | ContactsSetOrgContactConsentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsSetOrgContactConsentOptions,
     TContext
@@ -58,27 +66,36 @@ export function contactsSetOrgContactConsentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/contacts/org/contacts/{contact_id}/consents`
  * @description Appends a grant or revocation; earlier decisions are kept. A consent recorded here is always sourced `manual` (staff-recorded); any `source` in the body is ignored.
  * @summary Record a consent decision
- * {@link /api/v1/contacts/org/contacts/:contact_id/consents}
  */
 export function useContactsSetOrgContactConsent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ContactsSetOrgContactConsentStatus201,
+      ContactConsentPublic,
       ResponseErrorConfig<
-        | ContactsSetOrgContactConsentStatus400
-        | ContactsSetOrgContactConsentStatus401
-        | ContactsSetOrgContactConsentStatus403
-        | ContactsSetOrgContactConsentStatus404
-        | ContactsSetOrgContactConsentStatus409
-        | ContactsSetOrgContactConsentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       ContactsSetOrgContactConsentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useContactsSetOrgContactConsent<TContext>(
   const baseOptions = contactsSetOrgContactConsentMutationOptions(
     config
   ) as UseMutationOptions<
-    ContactsSetOrgContactConsentStatus201,
+    ContactConsentPublic,
     ResponseErrorConfig<
-      | ContactsSetOrgContactConsentStatus400
-      | ContactsSetOrgContactConsentStatus401
-      | ContactsSetOrgContactConsentStatus403
-      | ContactsSetOrgContactConsentStatus404
-      | ContactsSetOrgContactConsentStatus409
-      | ContactsSetOrgContactConsentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsSetOrgContactConsentOptions,
     TContext
   >;
 
   return useMutation<
-    ContactsSetOrgContactConsentStatus201,
+    ContactConsentPublic,
     ResponseErrorConfig<
-      | ContactsSetOrgContactConsentStatus400
-      | ContactsSetOrgContactConsentStatus401
-      | ContactsSetOrgContactConsentStatus403
-      | ContactsSetOrgContactConsentStatus404
-      | ContactsSetOrgContactConsentStatus409
-      | ContactsSetOrgContactConsentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsSetOrgContactConsentOptions,
     TContext
@@ -123,14 +140,14 @@ export function useContactsSetOrgContactConsent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ContactsSetOrgContactConsentStatus201,
+    ContactConsentPublic,
     ResponseErrorConfig<
-      | ContactsSetOrgContactConsentStatus400
-      | ContactsSetOrgContactConsentStatus401
-      | ContactsSetOrgContactConsentStatus403
-      | ContactsSetOrgContactConsentStatus404
-      | ContactsSetOrgContactConsentStatus409
-      | ContactsSetOrgContactConsentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsSetOrgContactConsentOptions,
     TContext

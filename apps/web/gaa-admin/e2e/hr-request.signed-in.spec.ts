@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, test } from "@playwright/test";
-import { processEnv, storageStatePath } from "../../../../tests/kit";
-import { APPROVER_INDEX, REQUESTER_INDEX } from "./hr-accounts";
+import { processEnv } from "../../../../tests/kit";
+import { freshStorageState } from "./fresh-session";
+import { ACCOUNTS, APPROVER_INDEX, REQUESTER_INDEX } from "./hr-accounts";
 import { isJourneyStack } from "./journey-stack";
 
 // The requester and the approver are two seeded accounts (hr-accounts.ts) signed
@@ -30,10 +31,16 @@ test("an employee's leave request is approved and the employee sees it", {
     "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh)."
   );
   const requester = await browser.newContext({
-    storageState: storageStatePath(REQUESTER_INDEX),
+    storageState: await freshStorageState(
+      REQUESTER_INDEX,
+      ACCOUNTS[REQUESTER_INDEX]
+    ),
   });
   const approver = await browser.newContext({
-    storageState: storageStatePath(APPROVER_INDEX),
+    storageState: await freshStorageState(
+      APPROVER_INDEX,
+      ACCOUNTS[APPROVER_INDEX]
+    ),
   });
 
   try {

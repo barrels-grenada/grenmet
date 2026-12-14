@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { rosterAvailabilitySchema } from "./rosterAvailabilitySchema.js";
 
+/**
+ * RosterAssignmentPublic
+ */
 export const rosterAssignmentPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Roster Period Id
+   */
   roster_period_id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Assignment Date
+   */
   assignment_date: z.iso.date(),
+  /**
+   * Shift Code
+   */
   shift_code: z.string(),
-  remarks: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Remarks
+   */
+  remarks: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * RosterAvailability
+   */
   availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),
 });

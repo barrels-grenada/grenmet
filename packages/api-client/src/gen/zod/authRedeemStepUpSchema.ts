@@ -10,29 +10,44 @@ import { stepUpPublicSchema } from "./stepUpPublicSchema.js";
 import { stepUpRequestRefSchema } from "./stepUpRequestRefSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * StepUpPublic
+ */
 export const authRedeemStepUpStatus200Schema = stepUpPublicSchema;
 
-export const authRedeemStepUpStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRedeemStepUpStatus400Schema = apiErrorSchema;
 
-export const authRedeemStepUpStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRedeemStepUpStatus401Schema = apiErrorSchema;
 
-export const authRedeemStepUpStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRedeemStepUpStatus403Schema = apiErrorSchema;
 
-export const authRedeemStepUpStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRedeemStepUpStatus404Schema = apiErrorSchema;
 
-export const authRedeemStepUpStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authRedeemStepUpStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authredeemstepup
+ */
 export const authRedeemStepUpStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -49,4 +64,7 @@ export const authRedeemStepUpErrorSchema = z.union([
   authRedeemStepUpStatus429Schema,
 ]);
 
+/**
+ * StepUpRequestRef
+ */
 export const authRedeemStepUpBodySchema = stepUpRequestRefSchema;

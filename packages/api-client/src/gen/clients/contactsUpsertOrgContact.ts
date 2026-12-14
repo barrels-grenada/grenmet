@@ -4,32 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactsUpsertOrgContactOptions,
-  ContactsUpsertOrgContactResponses,
-} from "../models/ContactsUpsertOrgContact.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactCreate } from "../models/ContactCreate.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsUpsertOrgContactResponses = {
+  "200": ContactDetailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/contacts/org/contacts`
  * @description Idempotent on the email address: an existing contact is returned with blank details filled in. Recorded with source `manual`.
  * @summary Add or update a contact by email
- * {@link /api/v1/contacts/org/contacts}
  */
 export function contactsUpsertOrgContact<ThrowOnError extends boolean = true>(
-  options: Options<ContactsUpsertOrgContactOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContactCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ContactsUpsertOrgContactResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactsUpsertOrgContactResponses, ThrowOnError>
+  >(
+    apiClient<ContactsUpsertOrgContactResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/contacts/org/contacts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ContactsUpsertOrgContactResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

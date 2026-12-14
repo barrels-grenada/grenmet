@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListRoleBundlesOptions,
-  OrganisationsListRoleBundlesResponses,
-} from "../models/OrganisationsListRoleBundles.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleBundlePublic } from "../models/RoleBundlePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListRoleBundlesResponses = {
+  "200": RoleBundlePublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/org/role-bundles`
  * @description Bundles of the products the organisation is entitled to. `grantable` is true when the caller holds every permission in the bundle and the product's team-manage permission. Needs a team-manage permission (owners and admins hold it).
  * @summary List role bundles my organisation can grant
- * {@link /api/v1/organisations/org/role-bundles}
  */
 export function organisationsListRoleBundles<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsListRoleBundlesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<OrganisationsListRoleBundlesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsListRoleBundlesResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsListRoleBundlesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/org/role-bundles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsListRoleBundlesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

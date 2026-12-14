@@ -11,36 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgStartSalesbusRun } from "../clients/commerceOrgStartSalesbusRun.js";
-import type {
-  CommerceOrgStartSalesbusRunOptions,
-  CommerceOrgStartSalesbusRunStatus200,
-  CommerceOrgStartSalesbusRunStatus201,
-  CommerceOrgStartSalesbusRunStatus400,
-  CommerceOrgStartSalesbusRunStatus401,
-  CommerceOrgStartSalesbusRunStatus403,
-  CommerceOrgStartSalesbusRunStatus404,
-  CommerceOrgStartSalesbusRunStatus409,
-  CommerceOrgStartSalesbusRunStatus422,
-} from "../models/CommerceOrgStartSalesbusRun.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusRunPublic } from "../models/SalesbusRunPublic.js";
+import type { SalesbusRunStart } from "../models/SalesbusRunStart.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgStartSalesbusRunOptions = {
+  body: SalesbusRunStart;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgStartSalesbusRunMutationKey = () =>
   [{ url: "/api/v1/commerce/org/salesbus/runs" }] as const;
 
 export function commerceOrgStartSalesbusRunMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgStartSalesbusRunMutationKey();
   return mutationOptions<
-    CommerceOrgStartSalesbusRunStatus200 | CommerceOrgStartSalesbusRunStatus201,
+    unknown | SalesbusRunPublic,
     ResponseErrorConfig<
-      | CommerceOrgStartSalesbusRunStatus400
-      | CommerceOrgStartSalesbusRunStatus401
-      | CommerceOrgStartSalesbusRunStatus403
-      | CommerceOrgStartSalesbusRunStatus404
-      | CommerceOrgStartSalesbusRunStatus409
-      | CommerceOrgStartSalesbusRunStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgStartSalesbusRunOptions,
     TContext
@@ -58,28 +63,36 @@ export function commerceOrgStartSalesbusRunMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/commerce/org/salesbus/runs`
  * @description Starts today's run (Grenada date) of a route, with the caller as driver. A route has one run per date: starting it again returns that run (200).
  * @summary Start today's van run
- * {@link /api/v1/commerce/org/salesbus/runs}
  */
 export function useCommerceOrgStartSalesbusRun<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      | CommerceOrgStartSalesbusRunStatus200
-      | CommerceOrgStartSalesbusRunStatus201,
+      unknown | SalesbusRunPublic,
       ResponseErrorConfig<
-        | CommerceOrgStartSalesbusRunStatus400
-        | CommerceOrgStartSalesbusRunStatus401
-        | CommerceOrgStartSalesbusRunStatus403
-        | CommerceOrgStartSalesbusRunStatus404
-        | CommerceOrgStartSalesbusRunStatus409
-        | CommerceOrgStartSalesbusRunStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CommerceOrgStartSalesbusRunOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +104,28 @@ export function useCommerceOrgStartSalesbusRun<TContext>(
   const baseOptions = commerceOrgStartSalesbusRunMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgStartSalesbusRunStatus200 | CommerceOrgStartSalesbusRunStatus201,
+    unknown | SalesbusRunPublic,
     ResponseErrorConfig<
-      | CommerceOrgStartSalesbusRunStatus400
-      | CommerceOrgStartSalesbusRunStatus401
-      | CommerceOrgStartSalesbusRunStatus403
-      | CommerceOrgStartSalesbusRunStatus404
-      | CommerceOrgStartSalesbusRunStatus409
-      | CommerceOrgStartSalesbusRunStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgStartSalesbusRunOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgStartSalesbusRunStatus200 | CommerceOrgStartSalesbusRunStatus201,
+    unknown | SalesbusRunPublic,
     ResponseErrorConfig<
-      | CommerceOrgStartSalesbusRunStatus400
-      | CommerceOrgStartSalesbusRunStatus401
-      | CommerceOrgStartSalesbusRunStatus403
-      | CommerceOrgStartSalesbusRunStatus404
-      | CommerceOrgStartSalesbusRunStatus409
-      | CommerceOrgStartSalesbusRunStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgStartSalesbusRunOptions,
     TContext
@@ -124,14 +137,14 @@ export function useCommerceOrgStartSalesbusRun<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgStartSalesbusRunStatus200 | CommerceOrgStartSalesbusRunStatus201,
+    unknown | SalesbusRunPublic,
     ResponseErrorConfig<
-      | CommerceOrgStartSalesbusRunStatus400
-      | CommerceOrgStartSalesbusRunStatus401
-      | CommerceOrgStartSalesbusRunStatus403
-      | CommerceOrgStartSalesbusRunStatus404
-      | CommerceOrgStartSalesbusRunStatus409
-      | CommerceOrgStartSalesbusRunStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgStartSalesbusRunOptions,
     TContext

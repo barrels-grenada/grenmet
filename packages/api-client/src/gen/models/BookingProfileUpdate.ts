@@ -11,68 +11,57 @@ import type { BookingProfilePublicPropertiesReminderLeadHoursEnum } from "./Book
 
 /**
  * @description Create or replace the organisation's booking profile.
- * @type object
  */
 export type BookingProfileUpdate = {
   /**
    * @description Address under the bookings host. A new or changed address must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422. The address the profile already has is kept even if it was reserved later.
    * @pattern ^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$
-   * @type string
    */
   public_slug: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   display_name: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   enabled?: boolean;
   /**
    * @default 'America/Grenada'
-   * @type string | undefined
    */
   timezone?: string;
   /**
    * @pattern ^[A-Z]{3}$
    * @default 'XCD'
-   * @type string | undefined
    */
   currency?: string;
   /**
    * @minimum 5
    * @maximum 240
    * @default 30
-   * @type integer | undefined
    */
   slot_step_min?: number;
   /**
    * @minimum 0
    * @maximum 1440
    * @default 120
-   * @type integer | undefined
    */
   lead_time_min?: number;
   /**
    * @minimum 1
    * @maximum 365
    * @default 60
-   * @type integer | undefined
    */
   horizon_days?: number;
   /**
    * @minimum 0
    * @maximum 720
    * @default 24
-   * @type integer | undefined
    */
   cancel_cutoff_hours?: number;
   /**
    * @default false
-   * @type boolean | undefined
    */
   requires_confirmation?: boolean;
   /**
@@ -85,13 +74,11 @@ export type BookingProfileUpdate = {
    * @minimum 1
    * @maximum 20
    * @default 3
-   * @type integer | undefined
    */
   max_open_per_customer?: number;
   /**
    * @description Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept.
    * @default 24
-   * @type number | undefined
    */
   reminder_lead_hours?: BookingProfilePublicPropertiesReminderLeadHoursEnum;
   notify_email?: string | null;
@@ -115,19 +102,16 @@ export type BookingProfileUpdate = {
   /**
    * @description Offer add-on services (for example a brow wax with a lash set) on the booking page. Off by default; while off, add-ons are neither shown nor accepted. Left out, the stored value is kept.
    * @default false
-   * @type boolean | undefined
    */
   add_ons_enabled?: boolean;
   /**
    * @description What an online booking pays when it is made. `deposit`: each service's own deposit (none when it is 0). `full_price`: the service price by card, only while online card payments are available on the platform; otherwise it acts as `deposit`. Left out, the stored value is kept.
    * @default 'deposit'
-   * @type string | undefined
    */
   payment_at_booking?: BookingPaymentMode;
   /**
    * @description Business-wide deposit rule, used for a service only when its own deposit is 0. `none`: no rule (the default). `percent`: `deposit_percent` of the price, rounded up to whole currency units. `fixed`: `deposit_fixed_minor` per booking. Never more than the price. Left out, the stored value is kept.
    * @default 'none'
-   * @type string | undefined
    */
   deposit_mode?: BookingDepositMode;
   /**
@@ -145,7 +129,6 @@ export type BookingProfileUpdate = {
   /**
    * @description When true, a paid deposit is kept when the booking is cancelled, by the customer or by the business without a refund choice. A move keeps it with the booking. Declines still refund. Left out, the stored value is kept.
    * @default false
-   * @type boolean | undefined
    */
   deposit_non_refundable?: boolean;
   /**
@@ -159,7 +142,6 @@ export type BookingProfileUpdate = {
   /**
    * @description Who collects the deposit. `online` (the default): Barrels, through payments, as before. `business`: the customer pays the business by hand (PayPal, bank transfer, cash), outside Barrels. Booking then shows the amount and `deposit_instructions`, takes no online payment and needs no payments entitlement. The amount follows the usual deposit rules. Left out, the stored value is kept.
    * @default 'online'
-   * @type string | undefined
    */
   deposit_collection?: BookingDepositCollection;
   /**
@@ -197,7 +179,6 @@ export type BookingProfileUpdate = {
   /**
    * @description Show this business on the Barrels Bookings home page. Off by default. Only an enabled business that is open for booking is listed. Left out, the stored value is kept.
    * @default false
-   * @type boolean | undefined
    */
   listed?: boolean;
   /**

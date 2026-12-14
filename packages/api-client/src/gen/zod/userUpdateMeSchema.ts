@@ -5,11 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * UserUpdateMe
+ */
 export const userUpdateMeSchema = z.object({
-  email: z.union([z.email(), z.null()]).optional(),
-  username: z.union([z.string().min(3).max(255), z.null()]).optional(),
-  first_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  middle_name: z.union([z.string().max(100), z.null()]).optional(),
-  last_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  email_code: z.union([z.string().min(6).max(6), z.null()]).optional(),
+  /**
+   * Email
+   */
+  email: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * Username
+   */
+  username: z
+    .union([z.string().min(3).max(255), z.null().nullable()])
+    .optional(),
+  /**
+   * First Name
+   */
+  first_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
+  last_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Email Code
+   */
+  email_code: z
+    .union([z.string().min(6).max(6), z.null().nullable()])
+    .optional(),
 });

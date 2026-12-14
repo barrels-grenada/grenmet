@@ -11,39 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListMyEntries } from "../clients/rewardsListMyEntries.js";
-import type {
-  RewardsListMyEntriesOptions,
-  RewardsListMyEntriesStatus200,
-  RewardsListMyEntriesStatus401,
-  RewardsListMyEntriesStatus403,
-  RewardsListMyEntriesStatus422,
-} from "../models/RewardsListMyEntries.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardEntryListPublic } from "../models/RewardEntryListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMyEntriesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const rewardsListMyEntriesQueryKey = ({
   query,
 }: Omit<RewardsListMyEntriesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/rewards/me/entries" }, ...(query ? [query] : [])] as const;
 
-type RewardsListMyEntriesQueryKey = ReturnType<
+export type RewardsListMyEntriesQueryKey = ReturnType<
   typeof rewardsListMyEntriesQueryKey
 >;
 
 export function rewardsListMyEntriesQueryOptions(
   { query }: RewardsListMyEntriesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListMyEntriesQueryKey({ query });
   return queryOptions<
-    RewardsListMyEntriesStatus200,
-    ResponseErrorConfig<
-      | RewardsListMyEntriesStatus401
-      | RewardsListMyEntriesStatus403
-      | RewardsListMyEntriesStatus422
-    >,
-    RewardsListMyEntriesStatus200,
+    RewardEntryListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RewardEntryListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +65,13 @@ export function rewardsListMyEntriesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/entries`
  * @description The account's ledger entries, newest first.
  * @summary My rewards history
- * {@link /api/v1/rewards/me/entries}
  */
 export function useRewardsListMyEntries<
-  TData = RewardsListMyEntriesStatus200,
-  TQueryData = RewardsListMyEntriesStatus200,
+  TData = RewardEntryListPublic,
+  TQueryData = RewardEntryListPublic,
   TQueryKey extends QueryKey = RewardsListMyEntriesQueryKey,
 >(
   {
@@ -78,19 +84,24 @@ export function useRewardsListMyEntries<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        RewardsListMyEntriesStatus200,
-        ResponseErrorConfig<
-          | RewardsListMyEntriesStatus401
-          | RewardsListMyEntriesStatus403
-          | RewardsListMyEntriesStatus422
-        >,
+        RewardEntryListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +122,8 @@ export function useRewardsListMyEntries<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsListMyEntriesStatus401
-      | RewardsListMyEntriesStatus403
-      | RewardsListMyEntriesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

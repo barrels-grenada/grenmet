@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateShiftSwapOptions,
-  HrUpdateShiftSwapResponses,
-} from "../models/HrUpdateShiftSwap.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRequestCreate } from "../models/ShiftSwapRequestCreate.js";
+import type { ShiftSwapRequestPublic } from "../models/ShiftSwapRequestPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateShiftSwapResponses = {
+  "200": ShiftSwapRequestPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/shift-swaps/{shift_swap_id}`
  * @description Update a still-DRAFT shift swap request in place. Requires shift_swap.request.create.self permission and ownership.
  * @summary Edit a draft shift swap request
- * {@link /api/v1/hr/shift-swaps/:shift_swap_id}
  */
 export function hrUpdateShiftSwap<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateShiftSwapOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ShiftSwapRequestCreate;
+      path: {
+        shift_swap_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateShiftSwapResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateShiftSwapResponses, ThrowOnError>>(
+    apiClient<HrUpdateShiftSwapResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/shift-swaps/{shift_swap_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateShiftSwapResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

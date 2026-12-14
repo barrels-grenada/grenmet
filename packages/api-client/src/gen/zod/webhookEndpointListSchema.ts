@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { webhookEndpointPublicSchema } from "./webhookEndpointPublicSchema.js";
 
+/**
+ * WebhookEndpointList
+ */
 export const webhookEndpointListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(webhookEndpointPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

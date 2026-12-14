@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsListDisputesOptions,
-  PaymentsListDisputesResponses,
-} from "../models/PaymentsListDisputes.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DisputeListPublic } from "../models/DisputeListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsListDisputesResponses = {
+  "200": DisputeListPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/payments/org/disputes`
  * @description Disputes Stripe reported on the business's payments, newest first. Barrels does not answer or reverse them; the business responds in its Stripe Dashboard.
  * @summary Card disputes against the organisation
- * {@link /api/v1/payments/org/disputes}
  */
 export function paymentsListDisputes<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsListDisputesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<PaymentsListDisputesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PaymentsListDisputesResponses, ThrowOnError>>(
+    apiClient<PaymentsListDisputesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/org/disputes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PaymentsListDisputesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

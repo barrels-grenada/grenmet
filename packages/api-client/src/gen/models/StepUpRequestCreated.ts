@@ -6,12 +6,10 @@
 export type StepUpRequestCreated = {
   /**
    * @description Single use, five minutes, bound to the admin session that made it.
-   * @type string
    */
   request_id: string;
   /**
    * @description The page on the auth site that runs the passkey ceremony. The request id is not part of it: the admin app passes it on.
-   * @type string
    */
   auth_url: string;
   expires_in_seconds: number;

@@ -28,7 +28,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Editing a deleted account (#2906, #3457).** An account that was deleted (anonymised) cannot be edited: `PATCH /api/v1/auth/users/me`, `PATCH /api/v1/auth/users/me/profile`, `PATCH /api/v1/auth/users/{user_id}` and `PATCH /api/v1/hr/profile/me` answer 409 "That account has been deleted." and change nothing. Every edit takes the account row lock first (after the active superusers when a superuser would be deactivated or demoted), so an edit and a deletion never interleave; the HR save takes it even when it sends no name.
 
-`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` also needs an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
+`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
 **Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
 
@@ -222,7 +222,12 @@ policy (`inherit`, `off`, or `enforce` with the site's own encrypted secret).
 `GET /api/v1/organisations/public/sites/{site_key}` (`organisationsGetPublicSite`)
 returns what a site needs to render its forms (name, accepted forms, Turnstile
 site key), never a secret. Superusers manage sites through
-`/api/v1/organisations/admin/sites`; organisation admins read theirs through
+`/api/v1/organisations/admin/sites` (listing needs `organisations.platform.read`,
+create and update `organisations.sites.manage`; superusers hold both). The other
+organisation control-plane routes (`POST /api/v1/organisations`, `PATCH
+/api/v1/organisations/{organisation_id}`, verify, unverify, apps) need
+`organisations.platform.manage` and the reads `organisations.platform.read`;
+member writes under `/{organisation_id}/admin/members` stay superuser-only; organisation admins read theirs through
 `GET /api/v1/organisations/org/sites`.
 
 - `POST /api/v1/contact/public/{site_key}/messages`
@@ -720,7 +725,7 @@ Session lifetimes (#2915): privileged sessions (superusers, holders of a privile
 permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
 with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
-shorten the absolute limit (Shop Keeper and Janitor: 12 hours; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
+shorten the absolute limit (Shop Keeper and Janitor: 24 hours, and `max_idle_minutes` ends them after 4 hours unused; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
 30 days for every app. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
@@ -755,7 +760,7 @@ route. Only these self-service routes accept unapproved accounts (`AccountUser`)
 (`GET /setup/staff`) lists approved staff plus accounts that asked.
 HR setup under `/hr/setup/*` (staff, grades, policies, balances, catalogue,
 registration approval) is open to holders of `hr.setup.manage` for the organisation
-they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
+they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/hr/org/staff?organisation_id=` and `GET /api/v1/hr/org/staff/{user_id}?organisation_id=` (`hr.staff.read`, #3790) read the staff list and one staff record for hr.barrels.gd under the same per-organisation rule; a person outside the organisation is a 404. `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
 Superusers keep every organisation. Role bundles
@@ -1675,7 +1680,7 @@ format are provisional settings (`docs/env.md`).
 minute per address) is the one source of the Bookings price, in XCD minor units:
 `base_monthly_minor` (2000), `extra_login_monthly_minor` (1000, for every staff login
 beyond the first, front-desk logins included), `premium_monthly_minor` (3000, flat),
-`premium_messages_included` (200 a month) and `premium_features` (new features only: `text_whatsapp_reminders`, `full_branding`, `locations`, `marketing`). Cacheable (`Cache-Control` public, 5 minutes in the browser, an hour at the edge). With
+`premium_messages_included` (200 a month) and `premium_features` (new features only: `text_whatsapp_reminders`, `full_branding`, `locations`, `marketing`) and `premium_features_available` (the built subset, empty until a Premium feature ships; the plan page words the rest as coming soon). Cacheable (`Cache-Control` public, 5 minutes in the browser, an hour at the edge). With
 `staff_logins` (1 to 100, else 422) and optionally `premium` (422 without `staff_logins`), `quote` holds the worked
 monthly total; otherwise it is null. Clients render these values and never hard-code a
 price. Premium features and keys may be added (additive).
@@ -2328,8 +2333,9 @@ HR operations continue to enforce their own permissions.
 
 `GET /api/v1/hr/me/employment?organisation_id=<id>` returns the caller's own live
 employment in that organisation: `status`, `position`, `department_id`, `department_name`,
-`employment_type`, `start_date`, `end_date` and `leave_balances` (`leave_type`,
-`balance_days`, for every type with a ledger entry). No permission key applies
+`employment_type`, `start_date`, `end_date`, `leave_balances` (`leave_type`,
+`balance_days`, for every type with a ledger entry) and `leave_note_required_types`
+(the leave types that need a reason, so staff forms read the rule from the API, #3725). No permission key applies
 because only the caller's record is read; there is no user parameter, and
 superusers get no shortcut. Leave balances are held per person, not per
 organisation. Each person has at most one employment record, so the balances
@@ -2352,6 +2358,8 @@ department; transfers and supervisors across organisations are rejected.
 
 
 `approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
+
+Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
 
 `PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
 
@@ -2379,7 +2387,7 @@ Creating a draft never publishes it; its assessment remains Unknown.
 
 The colour of a warning is read from a 4x4 grid of likelihood (Very low, Low,
 Medium, High; about 10, 30, 60 and 80 per cent) against impact (Minimal, Minor,
-Significant, Severe). The standard grid lives once in `src/cap/ibf.py`; a hazard
+Significant, Severe). The standard grid lives once in `src/utils/risk_matrix.py`; a hazard
 profile may carry its own `matrix` (16 colours, which must never get milder as
 likelihood or impact rises). A subtype that sets any of `impact_levels` (impacts
 and thresholds per impact), `colour_responses` (what to do at each of the four
@@ -3245,7 +3253,7 @@ anyone else only on granted buildings (none by default).
 | `POST /janitorial/public/problems` | public | Report through an area's QR label: body `qrToken`, `category`, `description`, `turnstileToken`; no personal data, no reporter stored. Turnstile, 5/minute and 30/hour per address, 10 public reports per area per hour (429); any unusable label is the same 422 (no area enumeration). Answers 202 `{received}` |
 | `GET /janitorial/problems?status&buildingId&limit&offset`, `POST /janitorial/problems/{id}/resolve` | `janitorial.shifts.manage` + building in scope | Supervisor list (SQL-filtered to granted buildings, newest first) and one-way resolve with an optional note; out-of-scope is a 404, a second resolve is 409 |
 | `GET /janitorial/me/photo-upload` | `janitorial.work` + own active staff record | `ready` and the contractor's organisation id (send as `X-Organisation` when uploading `janitorial-photo`); not ready when the contractor has no organisation recorded |
-| `POST /janitorial/me/visits/{id}/photos`, `POST /janitorial/me/problems/{id}/photos` | `janitorial.work` + own record | Attach a finished `janitorial-photo` upload owned by the contractor's organisation (at most 5 per record); another cleaner's record 404, no organisation recorded 409 `PHOTO_PROOF_UNAVAILABLE`, an upload storage does not accept 422. A cleaner's problem list shows each photo's id and time, not the image: only the contractor's organisation (`janitorial.photos.read`, through `GET /storage/files/{id}`) and building supervisors (through the problem's photo link route) open photos |
+| `POST /janitorial/me/visits/{id}/photos`, `POST /janitorial/me/problems/{id}/photos` | `janitorial.work` + own record | Attach a finished `janitorial-photo` upload owned by the contractor's organisation (at most 5 per record); another cleaner's record 404, no organisation recorded 409 `PHOTO_PROOF_UNAVAILABLE`, an upload storage does not accept 422. A cleaner's problem list shows each photo's id and time, not the image: only the contractor's organisation (`janitorial.photos.read`, through `GET /storage/files/{id}`) and building supervisors (`janitorial.shifts.manage` plus the building in scope through `GET /janitorial/problems/{id}/photos/{photoId}/link`; for a visit, `GET /janitorial/visits/{id}/photos/{photoId}/link` needs `janitorial.visit_photos.open` instead (granted to no role by default) plus the building; no key 403, else 404) open photos |
 
 ### Approved timestamp/input corrections
 
@@ -3923,6 +3931,12 @@ is no longer checked by any route, bundles still hold it).
 
 ## Admin console reads (`/auth/admin`, ADR-0070, #2311)
 
+- `POST /auth/admin/roles`, `PATCH`/`DELETE /auth/admin/roles/{role_id}`: need
+  `auth.roles.create`, `.update`, `.delete` (elevated global keys; a superuser holds
+  them, no default role does) and a fresh step-up; a non-superuser holder also needs an
+  MFA session (#3424 B3). A non-superuser holder is also refused (403) creating,
+  renaming to, renaming or deleting a role whose name a notification setting lists in
+  `recipient_roles`, so a key holder cannot redirect or drop notifications.
 - `GET /auth/admin/roles/{role_id}/holders`: superuser only. Plain links plus
   organisation assignments inside their effective window, in one SQL union with
   paging. A plain link has no recorded date, so `since` is null for it.

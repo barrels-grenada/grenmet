@@ -4,28 +4,40 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetActiveMapOptions,
-  CapGetActiveMapResponses,
-} from "../models/CapGetActiveMap.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetActiveMapResponses = {
+  "200": {
+    [key: string]: unknown;
+  };
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/cap/active-map`
  * @description Returns the cached GeoJSON feature collection of active Actual public CAP alerts.
  * @summary Get the active CAP map
- * {@link /api/cap/active-map}
  */
 export function capGetActiveMap<ThrowOnError extends boolean = true>(
-  options: Options<CapGetActiveMapOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetActiveMapResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetActiveMapResponses, ThrowOnError>>(
+    apiClient<CapGetActiveMapResponses, ThrowOnError>({
       method: "GET",
       url: "/api/cap/active-map",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetActiveMapResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

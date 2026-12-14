@@ -10,31 +10,50 @@ import { bookingWaitlistReceiptSchema } from "./bookingWaitlistReceiptSchema.js"
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsJoinWaitlistPathSlugSchema = z.string().max(60);
 
+/**
+ * BookingWaitlistReceipt
+ */
 export const bookingsJoinWaitlistStatus201Schema = bookingWaitlistReceiptSchema;
 
-export const bookingsJoinWaitlistStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsJoinWaitlistStatus400Schema = apiErrorSchema;
 
-export const bookingsJoinWaitlistStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsJoinWaitlistStatus403Schema = apiErrorSchema;
 
-export const bookingsJoinWaitlistStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsJoinWaitlistStatus404Schema = apiErrorSchema;
 
-export const bookingsJoinWaitlistStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsJoinWaitlistStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsJoinWaitlistStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsjoinwaitlist
+ */
 export const bookingsJoinWaitlistStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -55,11 +74,12 @@ export const bookingsJoinWaitlistErrorSchema = z.union([
   bookingsJoinWaitlistStatus503Schema,
 ]);
 
-export const bookingsJoinWaitlistBodySchema =
-  bookingWaitlistJoinSchema.describe(
-    "A customer's request to be told when a time opens on one date."
-  );
+/**
+ * BookingWaitlistJoin
+ * A customer's request to be told when a time opens on one date.
+ */
+export const bookingsJoinWaitlistBodySchema = bookingWaitlistJoinSchema;
 
 export const bookingsJoinWaitlistPathSchema = z.object({
-  slug: z.string().max(60),
+  slug: bookingsJoinWaitlistPathSlugSchema,
 });

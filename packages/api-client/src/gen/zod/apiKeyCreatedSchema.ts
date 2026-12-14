@@ -5,19 +5,57 @@
 
 import * as z from "zod";
 
+/**
+ * ApiKeyCreated
+ */
 export const apiKeyCreatedSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Key Prefix
+   */
   key_prefix: z.string(),
+  /**
+   * Scopes
+   */
   scopes: z.array(z.string()),
-  created_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  last_used_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  revoked_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  rotated_from_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Created By User Id
+   */
+  created_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Last Used At
+   */
+  last_used_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Revoked At
+   */
+  revoked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Rotated From Id
+   */
+  rotated_from_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  secret: z
-    .string()
-    .describe("The full key. Shown once; only its hash is stored."),
+  /**
+   * Secret
+   * The full key. Shown once; only its hash is stored.
+   */
+  secret: z.string(),
 });

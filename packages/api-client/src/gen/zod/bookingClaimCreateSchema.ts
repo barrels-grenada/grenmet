@@ -5,12 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * BookingClaimCreate
+ */
 export const bookingClaimCreateSchema = z.object({
-  booking_ids: z
-    .array(z.uuid())
-    .min(1)
-    .max(100)
-    .describe(
-      "Bookings from `GET /bookings/me/claimable`. Claiming a booking links the business's record of the caller to the account, so every booking the business holds under the same address then appears in My bookings."
-    ),
+  /**
+   * Booking Ids
+   * Bookings from `GET /bookings/me/claimable`. Claiming a booking links the business's record of the caller to the account, so every booking the business holds under the same address then appears in My bookings.
+   */
+  booking_ids: z.array(z.uuid()).min(1).max(100),
 });

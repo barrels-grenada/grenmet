@@ -6,15 +6,45 @@
 import * as z from "zod";
 import { refundCreatePropertiesMethodEnumSchema } from "./refundCreatePropertiesMethodEnumSchema.js";
 
+/**
+ * RefundPublic
+ */
 export const refundPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Ticket Id
+   */
   ticket_id: z.uuid(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Tier Name
+   */
   tier_name: z.string(),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
   method: refundCreatePropertiesMethodEnumSchema,
-  reference: z.union([z.string(), z.null()]).optional(),
-  refunded_by_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Reference
+   */
+  reference: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Refunded By Name
+   */
+  refunded_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Refunded At
+   */
   refunded_at: z.iso.datetime(),
-  till_session_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Till Session Id
+   */
+  till_session_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

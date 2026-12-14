@@ -8,26 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { customerPublicSchema } from "./customerPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Customer Id
+ */
 export const billingGetCustomerPathCustomerIdSchema = z.uuid();
 
+/**
+ * CustomerPublic
+ */
 export const billingGetCustomerStatus200Schema = customerPublicSchema;
 
-export const billingGetCustomerStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingGetCustomerStatus401Schema = apiErrorSchema;
 
-export const billingGetCustomerStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingGetCustomerStatus403Schema = apiErrorSchema;
 
-export const billingGetCustomerStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingGetCustomerStatus404Schema = apiErrorSchema;
 
-export const billingGetCustomerStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const billingGetCustomerStatus422Schema = validationErrorResponseSchema;
 
 export const billingGetCustomerResponseSchema =
   billingGetCustomerStatus200Schema;
@@ -40,5 +53,5 @@ export const billingGetCustomerErrorSchema = z.union([
 ]);
 
 export const billingGetCustomerPathSchema = z.object({
-  customer_id: z.uuid(),
+  customer_id: billingGetCustomerPathCustomerIdSchema,
 });

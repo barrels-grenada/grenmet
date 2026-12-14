@@ -5,15 +5,48 @@
 
 import * as z from "zod";
 
+/**
+ * ReviewAssignment
+ */
 export const reviewAssignmentSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Role
+   */
   role: z.string(),
+  /**
+   * Scope
+   */
   scope: z.string(),
-  department_id: z.union([z.string(), z.null()]),
+  /**
+   * Department Id
+   */
+  department_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.datetime(),
-  effective_to: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Is Superuser
+   */
   is_superuser: z.boolean(),
+  /**
+   * Permissions
+   */
   permissions: z.array(z.string()),
 });

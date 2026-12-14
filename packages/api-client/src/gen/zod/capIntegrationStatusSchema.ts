@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapIntegrationStatus
+ */
 export const capIntegrationStatusSchema = z.enum([
   "ACTIVE",
   "INACTIVE",

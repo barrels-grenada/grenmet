@@ -8,26 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { runFinishSchema } from "./runFinishSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Run Id
+ */
 export const wxwatchFinishRunPathRunIdSchema = z.uuid();
 
+/**
+ * Authorization
+ */
 export const wxwatchFinishRunHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const wxwatchFinishRunStatus204Schema = z.unknown();
 
-export const wxwatchFinishRunStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchFinishRunStatus401Schema = apiErrorSchema;
 
-export const wxwatchFinishRunStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchFinishRunStatus409Schema = apiErrorSchema;
 
-export const wxwatchFinishRunStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchFinishRunStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchFinishRunResponseSchema = wxwatchFinishRunStatus204Schema;
 
@@ -37,12 +48,15 @@ export const wxwatchFinishRunErrorSchema = z.union([
   wxwatchFinishRunStatus422Schema,
 ]);
 
+/**
+ * RunFinish
+ */
 export const wxwatchFinishRunBodySchema = runFinishSchema;
 
 export const wxwatchFinishRunPathSchema = z.object({
-  run_id: z.uuid(),
+  run_id: wxwatchFinishRunPathRunIdSchema,
 });
 
 export const wxwatchFinishRunHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: wxwatchFinishRunHeaderAuthorizationSchema,
 });

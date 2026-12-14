@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * CapFeedImportCreate
+ */
 export const capFeedImportCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(255),
+  /**
+   * Url
+   */
   url: z.string().min(1).max(1000),
 });

@@ -49,7 +49,7 @@ current_db() { if [[ -e "$state/switched" ]]; then echo newdb; else echo olddb; 
 fail_at() { [[ "$TEST_FAIL_AT" == "$1" ]]; }
 case "$args" in
   "compose "*" config --quiet") exit 0 ;;
-  "compose "*" up -d --no-deps --wait --wait-timeout 300 db") touch "$state/switched"; exit 0 ;;
+  "compose "*" up -d --no-deps --wait --wait-timeout 300 db") echo "dbdir=$CORE_DB_SCRIPTS_DIR" >> "$TEST_LOG"; touch "$state/switched"; exit 0 ;;
   "ps -q --filter label=com.docker.compose.project="*"service=db")
     [[ -n "$TEST_NO_DB" ]] || current_db; exit 0 ;;
   "ps --filter label=com.docker.compose.project="*)
@@ -159,12 +159,26 @@ function sandbox() {
     "bin",
     "locks",
     "work",
+    "infra/postgres",
   ])
     mkdirSync(join(root, dir), { recursive: true });
   copyFileSync(
     new URL("./postgres-major-upgrade.sh", import.meta.url),
     join(root, "scripts/production/postgres-major-upgrade.sh")
   );
+  copyFileSync(
+    new URL("./db-scripts.sh", import.meta.url),
+    join(root, "scripts/production/db-scripts.sh")
+  );
+  for (const script of [
+    "init-databases.sh",
+    "grant-api-runtime.sh",
+    "grant-wxproducts-runtime.sh",
+  ])
+    copyFileSync(
+      new URL(`../../infra/postgres/${script}`, import.meta.url),
+      join(root, "infra/postgres", script)
+    );
   for (const [environment, volume] of [
     ["staging", "grenmet-staging_pgdata-staging"],
     ["production", "grenmet_pgdata"],
@@ -201,6 +215,7 @@ function run(args, env = {}, given = null) {
         HOME: root,
         TEST_LOG: join(root, "log"),
         CORE_LOCK_DIR: join(root, "locks"),
+        CORE_DB_SCRIPTS_DIR: join(root, "db-scripts"),
         PG_UPGRADE_DIR: join(root, "work"),
         PG_UPGRADE_POLL_SECONDS: "0",
         GITHUB_STEP_SUMMARY: summary,
@@ -359,6 +374,12 @@ test("free disk counts the data three times on one disk, and per disk when separ
   assert.equal(separate.status, 0, separate.output);
   assert.ok(separate.output.includes("need 22528 MB"));
   assert.ok(separate.output.includes("need 12288 MB"));
+});
+
+test("the upgrade starts the db with the db scripts mounted from the fixed path (#3917)", () => {
+  const { status, output, log } = run(UPGRADE);
+  assert.equal(status, 0, output);
+  assert.match(log, /^dbdir=.+\/db-scripts$/mu);
 });
 
 test("an upgrade holds the writers, dumps, marks, switches, restores, checks and reopens in order", () => {

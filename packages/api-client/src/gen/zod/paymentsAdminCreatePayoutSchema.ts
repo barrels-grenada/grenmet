@@ -9,33 +9,48 @@ import { paymentLedgerEntryPublicSchema } from "./paymentLedgerEntryPublicSchema
 import { paymentPayoutCreateSchema } from "./paymentPayoutCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PaymentLedgerEntryPublic
+ */
 export const paymentsAdminCreatePayoutStatus201Schema =
   paymentLedgerEntryPublicSchema;
 
-export const paymentsAdminCreatePayoutStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminCreatePayoutStatus400Schema = apiErrorSchema;
 
-export const paymentsAdminCreatePayoutStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminCreatePayoutStatus401Schema = apiErrorSchema;
 
-export const paymentsAdminCreatePayoutStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminCreatePayoutStatus403Schema = apiErrorSchema;
 
-export const paymentsAdminCreatePayoutStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminCreatePayoutStatus404Schema = apiErrorSchema;
 
-export const paymentsAdminCreatePayoutStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminCreatePayoutStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsAdminCreatePayoutStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsAdminCreatePayoutResponseSchema =
   paymentsAdminCreatePayoutStatus201Schema;
@@ -49,4 +64,7 @@ export const paymentsAdminCreatePayoutErrorSchema = z.union([
   paymentsAdminCreatePayoutStatus422Schema,
 ]);
 
+/**
+ * PaymentPayoutCreate
+ */
 export const paymentsAdminCreatePayoutBodySchema = paymentPayoutCreateSchema;

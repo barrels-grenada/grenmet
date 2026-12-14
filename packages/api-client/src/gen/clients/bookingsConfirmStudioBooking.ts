@@ -4,35 +4,64 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsConfirmStudioBookingOptions,
-  BookingsConfirmStudioBookingResponses,
-} from "../models/BookingsConfirmStudioBooking.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsConfirmStudioBookingResponses = {
+  "200": BookingStudioDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/confirm`
  * @description Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment. A member needs `bookings.bookings.confirm` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Confirm a booking request
- * {@link /api/v1/bookings/org/bookings/:booking_id/confirm}
  */
 export function bookingsConfirmStudioBooking<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsConfirmStudioBookingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        booking_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsConfirmStudioBookingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsConfirmStudioBookingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsConfirmStudioBookingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/bookings/{booking_id}/confirm",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsConfirmStudioBookingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

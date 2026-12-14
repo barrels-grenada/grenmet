@@ -144,6 +144,30 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
+    "auth.permissions.create": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
+    "auth.roles.create": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
+    "auth.roles.delete": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
     "auth.roles.read": {
       "binding": "global",
       "entitlement": "auth",
@@ -152,6 +176,14 @@
       "audit_reads": false,
       "description": "List the roles you may assign in the organisation you administer (never roles above your own access)"
     },
+    "auth.roles.update": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
     "aviationmet.team.manage": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -159,6 +191,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Give organisation members aviation met roles you hold yourself"
+    },
+    "aviationmet.warnings.amend": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: start an amendment of an issued warning (a new draft that supersedes it)"
     },
     "aviationmet.warnings.cancel": {
       "binding": "organisation",
@@ -1320,6 +1360,14 @@
       "audit_reads": false,
       "description": "Read restricted employee documents (medical, disciplinary, appraisal)"
     },
+    "hr.employment.end": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)"
+    },
     "hr.employment.manage": {
       "binding": "global",
       "entitlement": "hr",
@@ -1327,6 +1375,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage employment records"
+    },
+    "hr.employment.transfer": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Move a person to another department (ends their roles there; needs hr.employment.manage too)"
     },
     "hr.organisations.create": {
       "binding": "global",
@@ -1423,6 +1479,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Offboard a staff member in the organisation you administer: invalidate the credential and revoke access"
+    },
+    "hr.staff.read": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": true,
+      "description": "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)"
     },
     "hr.training.manage": {
       "binding": "global",
@@ -1576,6 +1640,14 @@
       "audit_reads": false,
       "description": "View the janitorial admin portal"
     },
+    "janitorial.visit_photos.open": {
+      "binding": "global",
+      "entitlement": "janitorial",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Open the photos cleaners attach to area visits, in granted buildings"
+    },
     "janitorial.work": {
       "binding": "global",
       "entitlement": "janitorial",
@@ -1723,7 +1795,7 @@
     "organisations.api_keys.read": {
       "binding": "global",
       "entitlement": "organisations",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "See the API keys of any organisation in the admin console (names, scopes and last use; never the secret)"
@@ -1731,7 +1803,7 @@
     "organisations.api_keys.revoke": {
       "binding": "global",
       "entitlement": "organisations",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
@@ -1739,10 +1811,26 @@
     "organisations.platform.manage": {
       "binding": "global",
       "entitlement": "organisations",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage organisations across the platform in the admin console: status, apps and verification"
+    },
+    "organisations.platform.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation, its members and apps in the admin console"
+    },
+    "organisations.sites.manage": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create and edit public sites, including their Turnstile secrets, in the admin console"
     },
     "parking.permit.create": {
       "binding": "global",
@@ -1959,6 +2047,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Create and manage rosters"
+    },
+    "roster.period.close": {
+      "binding": "global",
+      "entitlement": "roster",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Close a published roster period"
+    },
+    "roster.period.publish": {
+      "binding": "global",
+      "entitlement": "roster",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Publish a draft roster period to staff"
     },
     "roster.rules.manage": {
       "binding": "global",
@@ -2617,7 +2721,9 @@
         "billing.manage",
         "organisations.api_keys.read",
         "organisations.api_keys.revoke",
-        "organisations.platform.manage"
+        "organisations.platform.manage",
+        "organisations.platform.read",
+        "organisations.sites.manage"
       ]
     },
     "console-developer": {
@@ -2653,7 +2759,9 @@
         "hr.departments.manage",
         "hr.document.create",
         "hr.document.read.department",
+        "hr.employment.end",
         "hr.employment.manage",
+        "hr.employment.transfer",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -2663,6 +2771,8 @@
         "parking.permit.read.department",
         "roster.import",
         "roster.manage",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.view",
         "shift_swap.request.action",
         "shift_swap.request.create.self",
@@ -2693,7 +2803,9 @@
         "hr.departments.manage",
         "hr.document.create",
         "hr.document.read.department",
+        "hr.employment.end",
         "hr.employment.manage",
+        "hr.employment.transfer",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -2703,6 +2815,8 @@
         "parking.permit.read.department",
         "roster.import",
         "roster.manage",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.view",
         "shift_swap.request.action",
         "shift_swap.request.create.self",
@@ -2869,10 +2983,13 @@
         "hr.document.manage",
         "hr.document.read.department",
         "hr.document.read.restricted",
+        "hr.employment.end",
         "hr.employment.manage",
+        "hr.employment.transfer",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
+        "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -2881,6 +2998,8 @@
         "parking.permit.read.department",
         "roster.import",
         "roster.manage",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.rules.manage",
         "roster.view",
         "shift_swap.request.action",
@@ -3188,7 +3307,11 @@
     "hr.departments.manage",
     "auth.roles.read",
     "hr.employment.manage",
+    "hr.employment.transfer",
+    "hr.employment.end",
     "roster.manage",
+    "roster.period.publish",
+    "roster.period.close",
     "roster.import",
     "hr.training.manage"
   ]

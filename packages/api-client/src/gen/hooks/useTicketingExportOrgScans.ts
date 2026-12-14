@@ -11,21 +11,28 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingExportOrgScans } from "../clients/ticketingExportOrgScans.js";
-import type {
-  TicketingExportOrgScansOptions,
-  TicketingExportOrgScansStatus200,
-  TicketingExportOrgScansStatus400,
-  TicketingExportOrgScansStatus401,
-  TicketingExportOrgScansStatus403,
-  TicketingExportOrgScansStatus404,
-  TicketingExportOrgScansStatus413,
-  TicketingExportOrgScansStatus422,
-} from "../models/TicketingExportOrgScans.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingExportOrgScansOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingExportOrgScansQueryKey = ({
   path,
-}: Omit<TicketingExportOrgScansOptions, "headers">) =>
+  headers,
+}: Omit<TicketingExportOrgScansOptions, "headers"> & {
+  headers?: TicketingExportOrgScansOptions["headers"];
+}) =>
   [
     {
       url: "/api/v1/ticketing/org/events/:event_id/scans/export",
@@ -33,28 +40,31 @@ export const ticketingExportOrgScansQueryKey = ({
     },
   ] as const;
 
-type TicketingExportOrgScansQueryKey = ReturnType<
+export type TicketingExportOrgScansQueryKey = ReturnType<
   typeof ticketingExportOrgScansQueryKey
 >;
 
 export function ticketingExportOrgScansQueryOptions(
   { path, headers }: TicketingExportOrgScansOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = ticketingExportOrgScansQueryKey({ path });
+  const queryKey = ticketingExportOrgScansQueryKey({ path, headers });
   return queryOptions<
-    TicketingExportOrgScansStatus200,
+    string,
     ResponseErrorConfig<
-      | TicketingExportOrgScansStatus400
-      | TicketingExportOrgScansStatus401
-      | TicketingExportOrgScansStatus403
-      | TicketingExportOrgScansStatus404
-      | TicketingExportOrgScansStatus413
-      | TicketingExportOrgScansStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    TicketingExportOrgScansStatus200,
+    string,
     typeof queryKey
   >({
     queryKey,
@@ -71,13 +81,13 @@ export function ticketingExportOrgScansQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/scans/export`
  * @description Every scan, oldest first: time (Grenada clock), gate, printed number, outcome, entry (scanned or typed) and offline. Printed numbers only, never barcodes. Cells that start with =, +, - or @ (also after spaces) get a leading apostrophe. The last line is `# end,<rows> rows`: a file without it was cut short. Streamed, Cache-Control no-store, at most six downloads a minute. Needs ticketing.events.manage or ticketing.gates.manage.
  * @summary Download the scan log of my organisation's event as CSV
- * {@link /api/v1/ticketing/org/events/:event_id/scans/export}
  */
 export function useTicketingExportOrgScans<
-  TData = TicketingExportOrgScansStatus200,
-  TQueryData = TicketingExportOrgScansStatus200,
+  TData = string,
+  TQueryData = string,
   TQueryKey extends QueryKey = TicketingExportOrgScansQueryKey,
 >(
   {
@@ -94,14 +104,14 @@ export function useTicketingExportOrgScans<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingExportOrgScansStatus200,
+        string,
         ResponseErrorConfig<
-          | TicketingExportOrgScansStatus400
-          | TicketingExportOrgScansStatus401
-          | TicketingExportOrgScansStatus403
-          | TicketingExportOrgScansStatus404
-          | TicketingExportOrgScansStatus413
-          | TicketingExportOrgScansStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -109,7 +119,16 @@ export function useTicketingExportOrgScans<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -133,16 +152,14 @@ export function useTicketingExportOrgScans<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingExportOrgScansStatus400
-      | TicketingExportOrgScansStatus401
-      | TicketingExportOrgScansStatus403
-      | TicketingExportOrgScansStatus404
-      | TicketingExportOrgScansStatus413
-      | TicketingExportOrgScansStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

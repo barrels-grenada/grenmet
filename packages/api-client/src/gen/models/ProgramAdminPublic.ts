@@ -8,9 +8,7 @@ import type { ProgramStatus } from "./ProgramStatus.js";
 
 export type ProgramAdminPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -23,9 +21,7 @@ export type ProgramAdminPublic = {
   max_redemptions_per_account: number | null;
   status: ProgramStatus;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   organisation_name: string;

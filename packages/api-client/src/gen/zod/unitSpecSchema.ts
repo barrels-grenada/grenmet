@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * UnitSpec
+ */
 export const unitSpecSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
-  parent_id: z.union([z.string(), z.null()]),
+  /**
+   * Parent Id
+   */
+  parent_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Source Slide
+   */
   source_slide: z.int(),
 });

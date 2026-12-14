@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * RolePublic
+ */
 export const rolePublicSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Description
+   */
   description: z.string().optional().default(""),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

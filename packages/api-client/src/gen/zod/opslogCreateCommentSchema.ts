@@ -9,41 +9,59 @@ import { opsLogCommentCreateSchema } from "./opsLogCommentCreateSchema.js";
 import { opsLogCommentPublicSchema } from "./opsLogCommentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Entry Id
+ */
 export const opslogCreateCommentPathEntryIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogCreateCommentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * OpsLogCommentPublic
+ */
 export const opslogCreateCommentStatus201Schema = opsLogCommentPublicSchema;
 
-export const opslogCreateCommentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCommentStatus400Schema = apiErrorSchema;
 
-export const opslogCreateCommentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCommentStatus401Schema = apiErrorSchema;
 
-export const opslogCreateCommentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCommentStatus403Schema = apiErrorSchema;
 
-export const opslogCreateCommentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCommentStatus404Schema = apiErrorSchema;
 
-export const opslogCreateCommentStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCommentStatus409Schema = apiErrorSchema;
 
-export const opslogCreateCommentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const opslogCreateCommentStatus422Schema = validationErrorResponseSchema;
 
 export const opslogCreateCommentResponseSchema =
   opslogCreateCommentStatus201Schema;
@@ -57,17 +75,15 @@ export const opslogCreateCommentErrorSchema = z.union([
   opslogCreateCommentStatus422Schema,
 ]);
 
+/**
+ * OpsLogCommentCreate
+ */
 export const opslogCreateCommentBodySchema = opsLogCommentCreateSchema;
 
 export const opslogCreateCommentPathSchema = z.object({
-  entry_id: z.string(),
+  entry_id: opslogCreateCommentPathEntryIdSchema,
 });
 
 export const opslogCreateCommentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": opslogCreateCommentHeaderXBarrelsOrganisationSchema,
 });

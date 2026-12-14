@@ -11,29 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsCreateSuggestion } from "../clients/eventsCreateSuggestion.js";
-import type {
-  EventsCreateSuggestionOptions,
-  EventsCreateSuggestionStatus201,
-  EventsCreateSuggestionStatus401,
-  EventsCreateSuggestionStatus422,
-  EventsCreateSuggestionStatus429,
-} from "../models/EventsCreateSuggestion.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { SuggestionCreate } from "../models/SuggestionCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCreateSuggestionStatus429 = ApiError | ErrorMessage;
+
+type EventsCreateSuggestionOptions = {
+  body: SuggestionCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eventsCreateSuggestionMutationKey = () =>
   [{ url: "/api/v1/events/suggestions" }] as const;
 
 export function eventsCreateSuggestionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsCreateSuggestionMutationKey();
   return mutationOptions<
-    EventsCreateSuggestionStatus201,
+    Message,
     ResponseErrorConfig<
-      | EventsCreateSuggestionStatus401
-      | EventsCreateSuggestionStatus422
-      | EventsCreateSuggestionStatus429
+      ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
@@ -50,24 +58,31 @@ export function eventsCreateSuggestionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/suggestions`
  * @description Anyone may suggest an event; suggestions are reviewed before anything is published.
  * @summary Suggest a missing event
- * {@link /api/v1/events/suggestions}
  */
 export function useEventsCreateSuggestion<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsCreateSuggestionStatus201,
+      Message,
       ResponseErrorConfig<
-        | EventsCreateSuggestionStatus401
-        | EventsCreateSuggestionStatus422
-        | EventsCreateSuggestionStatus429
+        ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
       >,
       EventsCreateSuggestionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,22 +94,18 @@ export function useEventsCreateSuggestion<TContext>(
   const baseOptions = eventsCreateSuggestionMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsCreateSuggestionStatus201,
+    Message,
     ResponseErrorConfig<
-      | EventsCreateSuggestionStatus401
-      | EventsCreateSuggestionStatus422
-      | EventsCreateSuggestionStatus429
+      ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
   >;
 
   return useMutation<
-    EventsCreateSuggestionStatus201,
+    Message,
     ResponseErrorConfig<
-      | EventsCreateSuggestionStatus401
-      | EventsCreateSuggestionStatus422
-      | EventsCreateSuggestionStatus429
+      ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
@@ -106,11 +117,9 @@ export function useEventsCreateSuggestion<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsCreateSuggestionStatus201,
+    Message,
     ResponseErrorConfig<
-      | EventsCreateSuggestionStatus401
-      | EventsCreateSuggestionStatus422
-      | EventsCreateSuggestionStatus429
+      ApiError | ValidationErrorResponse | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext

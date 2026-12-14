@@ -4,32 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgUpdateProductOptions,
-  CommerceOrgUpdateProductResponses,
-} from "../models/CommerceOrgUpdateProduct.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ProductUpdate } from "../models/ProductUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgUpdateProductResponses = {
+  "200": ProductPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/commerce/org/products/{product_id}`
  * @description Sets whether the product is zero-rated (carries no VAT on a receipt).
  * @summary Update product
- * {@link /api/v1/commerce/org/products/:product_id}
  */
 export function commerceOrgUpdateProduct<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgUpdateProductOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProductUpdate;
+      path: {
+        product_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgUpdateProductResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgUpdateProductResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgUpdateProductResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/commerce/org/products/{product_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgUpdateProductResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

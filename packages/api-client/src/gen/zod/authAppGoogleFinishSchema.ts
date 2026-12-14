@@ -10,29 +10,45 @@ import { googleFinishSchema } from "./googleFinishSchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppGoogleFinishPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * SessionLoginResponse
+ */
 export const authAppGoogleFinishStatus200Schema = sessionLoginResponseSchema;
 
-export const authAppGoogleFinishStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleFinishStatus400Schema = apiErrorSchema;
 
-export const authAppGoogleFinishStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleFinishStatus403Schema = apiErrorSchema;
 
-export const authAppGoogleFinishStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleFinishStatus404Schema = apiErrorSchema;
 
-export const authAppGoogleFinishStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAppGoogleFinishStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authappgooglefinish
+ */
 export const authAppGoogleFinishStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,8 +68,11 @@ export const authAppGoogleFinishErrorSchema = z.union([
   authAppGoogleFinishStatus503Schema,
 ]);
 
+/**
+ * GoogleFinish
+ */
 export const authAppGoogleFinishBodySchema = googleFinishSchema;
 
 export const authAppGoogleFinishPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppGoogleFinishPathAppSchema,
 });

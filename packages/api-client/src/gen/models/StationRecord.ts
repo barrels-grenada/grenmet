@@ -8,7 +8,6 @@ import type { StationRecordPropertiesScheduleEnum } from "./StationRecordPropert
 
 /**
  * @description One station in the observation station registry (ADR-0032).
- * @type object
  */
 export type StationRecord = {
   station_id: string;
@@ -20,25 +19,19 @@ export type StationRecord = {
   source_kind: StationCreatePropertiesSourceKindEnum;
   /**
    * @description Derived publish schedule: `manual` (all 24 hours), `hybrid` (some hours) or `automatic`.
-   * @type string
    */
   schedule: StationRecordPropertiesScheduleEnum;
   /**
    * @description UTC hours (0-23) the observer publishes; empty for automatic.
-   * @type array
    */
   manual_hours_utc: number[];
   active: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

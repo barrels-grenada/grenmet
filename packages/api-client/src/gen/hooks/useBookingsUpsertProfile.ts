@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsUpsertProfile } from "../clients/bookingsUpsertProfile.js";
-import type {
-  BookingsUpsertProfileOptions,
-  BookingsUpsertProfileStatus200,
-  BookingsUpsertProfileStatus400,
-  BookingsUpsertProfileStatus401,
-  BookingsUpsertProfileStatus403,
-  BookingsUpsertProfileStatus404,
-  BookingsUpsertProfileStatus409,
-  BookingsUpsertProfileStatus422,
-} from "../models/BookingsUpsertProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProfilePublic } from "../models/BookingProfilePublic.js";
+import type { BookingProfileUpdate } from "../models/BookingProfileUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsUpsertProfileOptions = {
+  body: BookingProfileUpdate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsUpsertProfileMutationKey = () =>
   [{ url: "/api/v1/bookings/org/profile" }] as const;
 
 export function bookingsUpsertProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsUpsertProfileMutationKey();
   return mutationOptions<
-    BookingsUpsertProfileStatus200,
+    BookingProfilePublic,
     ResponseErrorConfig<
-      | BookingsUpsertProfileStatus400
-      | BookingsUpsertProfileStatus401
-      | BookingsUpsertProfileStatus403
-      | BookingsUpsertProfileStatus404
-      | BookingsUpsertProfileStatus409
-      | BookingsUpsertProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpsertProfileOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsUpsertProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/bookings/org/profile`
  * @description Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails. A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, deposit rule (mode, percentage, fixed amount, minimum price, non-refundable), deposit hold, payment at booking, late fee and grace, currency, cancellation cutoff, whether requests need confirmation, how long a request waits to be confirmed, booking policy, manage-booking address, notification email or the online booking switch, or to move an existing booking address (`deposit_*`, `payment_at_booking`, `late_*`, `currency`, `cancel_cutoff_hours`, `requires_confirmation`, `pending_expiry_hours`, `booking_policy`, `manage_url_template`, `notify_email`, `enabled`, `public_slug` once set). Such a change also needs a fresh "Confirm it's you" on the session (403 `recent_sign_in_required` otherwise).
  * @summary Create or update my booking profile
- * {@link /api/v1/bookings/org/profile}
  */
 export function useBookingsUpsertProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsUpsertProfileStatus200,
+      BookingProfilePublic,
       ResponseErrorConfig<
-        | BookingsUpsertProfileStatus400
-        | BookingsUpsertProfileStatus401
-        | BookingsUpsertProfileStatus403
-        | BookingsUpsertProfileStatus404
-        | BookingsUpsertProfileStatus409
-        | BookingsUpsertProfileStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsUpsertProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsUpsertProfile<TContext>(
   const baseOptions = bookingsUpsertProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsUpsertProfileStatus200,
+    BookingProfilePublic,
     ResponseErrorConfig<
-      | BookingsUpsertProfileStatus400
-      | BookingsUpsertProfileStatus401
-      | BookingsUpsertProfileStatus403
-      | BookingsUpsertProfileStatus404
-      | BookingsUpsertProfileStatus409
-      | BookingsUpsertProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpsertProfileOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsUpsertProfileStatus200,
+    BookingProfilePublic,
     ResponseErrorConfig<
-      | BookingsUpsertProfileStatus400
-      | BookingsUpsertProfileStatus401
-      | BookingsUpsertProfileStatus403
-      | BookingsUpsertProfileStatus404
-      | BookingsUpsertProfileStatus409
-      | BookingsUpsertProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpsertProfileOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsUpsertProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsUpsertProfileStatus200,
+    BookingProfilePublic,
     ResponseErrorConfig<
-      | BookingsUpsertProfileStatus400
-      | BookingsUpsertProfileStatus401
-      | BookingsUpsertProfileStatus403
-      | BookingsUpsertProfileStatus404
-      | BookingsUpsertProfileStatus409
-      | BookingsUpsertProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpsertProfileOptions,
     TContext

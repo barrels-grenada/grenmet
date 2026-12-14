@@ -8,22 +8,31 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { myMembershipPublicSchema } from "./myMembershipPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Organisationslistmine
+ */
 export const organisationsListMineStatus200Schema = z.array(
   myMembershipPublicSchema
 );
 
-export const organisationsListMineStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListMineStatus401Schema = apiErrorSchema;
 
-export const organisationsListMineStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListMineStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsListMineStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsListMineResponseSchema =
   organisationsListMineStatus200Schema;

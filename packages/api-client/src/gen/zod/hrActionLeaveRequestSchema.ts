@@ -10,31 +10,49 @@ import { leaveRequestPublicSchema } from "./leaveRequestPublicSchema.js";
 import { rosterRuleWarningsErrorPublicSchema } from "./rosterRuleWarningsErrorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Leave Request Id
+ */
 export const hrActionLeaveRequestPathLeaveRequestIdSchema = z.uuid();
 
+/**
+ * LeaveRequestPublic
+ */
 export const hrActionLeaveRequestStatus200Schema = leaveRequestPublicSchema;
 
-export const hrActionLeaveRequestStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrActionLeaveRequestStatus401Schema = apiErrorSchema;
 
-export const hrActionLeaveRequestStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrActionLeaveRequestStatus403Schema = apiErrorSchema;
 
-export const hrActionLeaveRequestStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrActionLeaveRequestStatus404Schema = apiErrorSchema;
 
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
 export const hrActionLeaveRequestStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+  rosterRuleWarningsErrorPublicSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrActionLeaveRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrActionLeaveRequestResponseSchema =
   hrActionLeaveRequestStatus200Schema;
@@ -47,8 +65,11 @@ export const hrActionLeaveRequestErrorSchema = z.union([
   hrActionLeaveRequestStatus422Schema,
 ]);
 
+/**
+ * LeaveRequestAction
+ */
 export const hrActionLeaveRequestBodySchema = leaveRequestActionSchema;
 
 export const hrActionLeaveRequestPathSchema = z.object({
-  leave_request_id: z.uuid(),
+  leave_request_id: hrActionLeaveRequestPathLeaveRequestIdSchema,
 });

@@ -4,32 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AviationmetCancelWarningOptions,
-  AviationmetCancelWarningResponses,
-} from "../models/AviationmetCancelWarning.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningCancel } from "../models/WarningCancel.js";
+import type { WarningDetail } from "../models/WarningDetail.js";
+
+type AviationmetCancelWarningResponses = {
+  "200": WarningDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/aviationmet/org/warnings/{warning_id}/cancel`
  * @description Writes one transmission-log row and one outbox event.
  * @summary Cancel an issued warning
- * {@link /api/v1/aviationmet/org/warnings/:warning_id/cancel}
  */
 export function aviationmetCancelWarning<ThrowOnError extends boolean = true>(
-  options: Options<AviationmetCancelWarningOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: WarningCancel;
+      path: {
+        warning_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AviationmetCancelWarningResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AviationmetCancelWarningResponses, ThrowOnError>
+  >(
+    apiClient<AviationmetCancelWarningResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/aviationmet/org/warnings/{warning_id}/cancel",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AviationmetCancelWarningResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,30 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authBrowserSession } from "../clients/authBrowserSession.js";
-import type {
-  AuthBrowserSessionStatus200,
-  AuthBrowserSessionStatus401,
-  AuthBrowserSessionStatus422,
-} from "../models/AuthBrowserSession.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BrowserSession } from "../models/BrowserSession.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authBrowserSessionQueryKey = () =>
   [{ url: "/api/v1/auth/browser/session" }] as const;
 
-type AuthBrowserSessionQueryKey = ReturnType<typeof authBrowserSessionQueryKey>;
+export type AuthBrowserSessionQueryKey = ReturnType<
+  typeof authBrowserSessionQueryKey
+>;
 
 export function authBrowserSessionQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authBrowserSessionQueryKey();
   return queryOptions<
-    AuthBrowserSessionStatus200,
-    ResponseErrorConfig<
-      AuthBrowserSessionStatus401 | AuthBrowserSessionStatus422
-    >,
-    AuthBrowserSessionStatus200,
+    BrowserSession,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    BrowserSession,
     typeof queryKey
   >({
     queryKey,
@@ -49,29 +51,36 @@ export function authBrowserSessionQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/browser/session`
  * @description Validate the cookie and return a session-bound CSRF token, never the session secret.
  * @summary Browser Session
- * {@link /api/v1/auth/browser/session}
  */
 export function useAuthBrowserSession<
-  TData = AuthBrowserSessionStatus200,
-  TQueryData = AuthBrowserSessionStatus200,
+  TData = BrowserSession,
+  TQueryData = BrowserSession,
   TQueryKey extends QueryKey = AuthBrowserSessionQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthBrowserSessionStatus200,
-        ResponseErrorConfig<
-          AuthBrowserSessionStatus401 | AuthBrowserSessionStatus422
-        >,
+        BrowserSession,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,12 +97,8 @@ export function useAuthBrowserSession<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      AuthBrowserSessionStatus401 | AuthBrowserSessionStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -11,46 +11,55 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgListFavourites } from "../clients/commerceOrgListFavourites.js";
-import type {
-  CommerceOrgListFavouritesOptions,
-  CommerceOrgListFavouritesStatus200,
-  CommerceOrgListFavouritesStatus400,
-  CommerceOrgListFavouritesStatus401,
-  CommerceOrgListFavouritesStatus403,
-  CommerceOrgListFavouritesStatus404,
-  CommerceOrgListFavouritesStatus422,
-} from "../models/CommerceOrgListFavourites.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseProductPublic } from "../models/PaginatedResponseProductPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgListFavouritesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgListFavouritesQueryKey = ({
   query,
-}: Omit<CommerceOrgListFavouritesOptions, "headers"> = {}) =>
+  headers,
+}: Omit<CommerceOrgListFavouritesOptions, "headers"> & {
+  headers?: CommerceOrgListFavouritesOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/commerce/org/favourites" },
     ...(query ? [query] : []),
   ] as const;
 
-type CommerceOrgListFavouritesQueryKey = ReturnType<
+export type CommerceOrgListFavouritesQueryKey = ReturnType<
   typeof commerceOrgListFavouritesQueryKey
 >;
 
 export function commerceOrgListFavouritesQueryOptions(
   { query, headers }: CommerceOrgListFavouritesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgListFavouritesQueryKey({ query });
+  const queryKey = commerceOrgListFavouritesQueryKey({ query, headers });
   return queryOptions<
-    CommerceOrgListFavouritesStatus200,
+    PaginatedResponseProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgListFavouritesStatus400
-      | CommerceOrgListFavouritesStatus401
-      | CommerceOrgListFavouritesStatus403
-      | CommerceOrgListFavouritesStatus404
-      | CommerceOrgListFavouritesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgListFavouritesStatus200,
+    PaginatedResponseProductPublic,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +76,13 @@ export function commerceOrgListFavouritesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/favourites`
  * @description The organisation's favourite products in grid order.
  * @summary List favourites
- * {@link /api/v1/commerce/org/favourites}
  */
 export function useCommerceOrgListFavourites<
-  TData = CommerceOrgListFavouritesStatus200,
-  TQueryData = CommerceOrgListFavouritesStatus200,
+  TData = PaginatedResponseProductPublic,
+  TQueryData = PaginatedResponseProductPublic,
   TQueryKey extends QueryKey = CommerceOrgListFavouritesQueryKey,
 >(
   {
@@ -90,13 +99,9 @@ export function useCommerceOrgListFavourites<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgListFavouritesStatus200,
+        PaginatedResponseProductPublic,
         ResponseErrorConfig<
-          | CommerceOrgListFavouritesStatus400
-          | CommerceOrgListFavouritesStatus401
-          | CommerceOrgListFavouritesStatus403
-          | CommerceOrgListFavouritesStatus404
-          | CommerceOrgListFavouritesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +109,16 @@ export function useCommerceOrgListFavourites<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -128,15 +142,9 @@ export function useCommerceOrgListFavourites<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgListFavouritesStatus400
-      | CommerceOrgListFavouritesStatus401
-      | CommerceOrgListFavouritesStatus403
-      | CommerceOrgListFavouritesStatus404
-      | CommerceOrgListFavouritesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

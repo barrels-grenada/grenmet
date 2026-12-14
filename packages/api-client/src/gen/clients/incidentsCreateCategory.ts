@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsCreateCategoryOptions,
-  IncidentsCreateCategoryResponses,
-} from "../models/IncidentsCreateCategory.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCategoryCreate } from "../models/IncidentCategoryCreate.js";
+import type { IncidentCategoryPublic } from "../models/IncidentCategoryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateCategoryResponses = {
+  "201": IncidentCategoryPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/categories`
  * @description `manager_user_id` must be an active member. Names are unique per organisation, ignoring case.
  * @summary Create an incident category
- * {@link /api/v1/incidents/org/categories}
  */
 export function incidentsCreateCategory<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsCreateCategoryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentCategoryCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsCreateCategoryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsCreateCategoryResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsCreateCategoryResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/categories",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsCreateCategoryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

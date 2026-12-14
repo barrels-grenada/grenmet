@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppGoogleStart } from "../clients/authAppGoogleStart.js";
-import type {
-  AuthAppGoogleStartOptions,
-  AuthAppGoogleStartStatus200,
-  AuthAppGoogleStartStatus400,
-  AuthAppGoogleStartStatus403,
-  AuthAppGoogleStartStatus404,
-  AuthAppGoogleStartStatus422,
-  AuthAppGoogleStartStatus429,
-  AuthAppGoogleStartStatus503,
-} from "../models/AuthAppGoogleStart.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { GoogleStart } from "../models/GoogleStart.js";
+import type { GoogleStartPublic } from "../models/GoogleStartPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppGoogleStartStatus429 = ApiError | ErrorMessage;
+
+type AuthAppGoogleStartOptions = {
+  body: GoogleStart;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppGoogleStartMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/google/start" }] as const;
 
 export function authAppGoogleStartMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppGoogleStartMutationKey();
   return mutationOptions<
-    AuthAppGoogleStartStatus200,
+    GoogleStartPublic,
     ResponseErrorConfig<
-      | AuthAppGoogleStartStatus400
-      | AuthAppGoogleStartStatus403
-      | AuthAppGoogleStartStatus404
-      | AuthAppGoogleStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppGoogleStartStatus429
-      | AuthAppGoogleStartStatus503
+      | unknown
     >,
     AuthAppGoogleStartOptions,
     TContext
@@ -57,27 +66,36 @@ export function authAppGoogleStartMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/google/start`
  * @description Return the Google authorisation URL using this app's redirect URI.
  * @summary Start Google sign-in for an app
- * {@link /api/v1/auth/apps/:app/google/start}
  */
 export function useAuthAppGoogleStart<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppGoogleStartStatus200,
+      GoogleStartPublic,
       ResponseErrorConfig<
-        | AuthAppGoogleStartStatus400
-        | AuthAppGoogleStartStatus403
-        | AuthAppGoogleStartStatus404
-        | AuthAppGoogleStartStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppGoogleStartStatus429
-        | AuthAppGoogleStartStatus503
+        | unknown
       >,
       AuthAppGoogleStartOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +107,28 @@ export function useAuthAppGoogleStart<TContext>(
   const baseOptions = authAppGoogleStartMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppGoogleStartStatus200,
+    GoogleStartPublic,
     ResponseErrorConfig<
-      | AuthAppGoogleStartStatus400
-      | AuthAppGoogleStartStatus403
-      | AuthAppGoogleStartStatus404
-      | AuthAppGoogleStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppGoogleStartStatus429
-      | AuthAppGoogleStartStatus503
+      | unknown
     >,
     AuthAppGoogleStartOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppGoogleStartStatus200,
+    GoogleStartPublic,
     ResponseErrorConfig<
-      | AuthAppGoogleStartStatus400
-      | AuthAppGoogleStartStatus403
-      | AuthAppGoogleStartStatus404
-      | AuthAppGoogleStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppGoogleStartStatus429
-      | AuthAppGoogleStartStatus503
+      | unknown
     >,
     AuthAppGoogleStartOptions,
     TContext
@@ -122,14 +140,14 @@ export function useAuthAppGoogleStart<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppGoogleStartStatus200,
+    GoogleStartPublic,
     ResponseErrorConfig<
-      | AuthAppGoogleStartStatus400
-      | AuthAppGoogleStartStatus403
-      | AuthAppGoogleStartStatus404
-      | AuthAppGoogleStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppGoogleStartStatus429
-      | AuthAppGoogleStartStatus503
+      | unknown
     >,
     AuthAppGoogleStartOptions,
     TContext

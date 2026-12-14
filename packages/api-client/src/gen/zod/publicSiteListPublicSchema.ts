@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { publicSiteAdminSchema } from "./publicSiteAdminSchema.js";
 
+/**
+ * PublicSiteListPublic
+ */
 export const publicSiteListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(publicSiteAdminSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

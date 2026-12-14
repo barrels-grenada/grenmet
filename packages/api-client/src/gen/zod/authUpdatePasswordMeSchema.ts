@@ -10,25 +10,39 @@ import { messageSchema } from "./messageSchema.js";
 import { updatePasswordSchema } from "./updatePasswordSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authUpdatePasswordMeStatus200Schema = messageSchema;
 
-export const authUpdatePasswordMeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdatePasswordMeStatus400Schema = apiErrorSchema;
 
-export const authUpdatePasswordMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdatePasswordMeStatus401Schema = apiErrorSchema;
 
-export const authUpdatePasswordMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdatePasswordMeStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authUpdatePasswordMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authupdatepasswordme
+ */
 export const authUpdatePasswordMeStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -45,4 +59,7 @@ export const authUpdatePasswordMeErrorSchema = z.union([
   authUpdatePasswordMeStatus429Schema,
 ]);
 
+/**
+ * UpdatePassword
+ */
 export const authUpdatePasswordMeBodySchema = updatePasswordSchema;

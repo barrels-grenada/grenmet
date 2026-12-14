@@ -8,7 +8,6 @@ import type { FactorCategory } from "./FactorCategory.js";
 /**
  * @description Only the fields sent change. A retired factor (``is_active`` false) stays on
  * the investigations that chose it but cannot be chosen again.
- * @type object
  */
 export type ContributingFactorUpdate = {
   category?: FactorCategory | null;

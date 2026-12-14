@@ -9,22 +9,29 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrDeleteMySignatureStatus204Schema = z.unknown();
 
-export const hrDeleteMySignatureStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteMySignatureStatus400Schema = apiErrorSchema;
 
-export const hrDeleteMySignatureStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteMySignatureStatus401Schema = apiErrorSchema;
 
-export const hrDeleteMySignatureStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteMySignatureStatus403Schema = apiErrorSchema;
 
-export const hrDeleteMySignatureStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrDeleteMySignatureStatus422Schema = validationErrorResponseSchema;
 
 export const hrDeleteMySignatureResponseSchema =
   hrDeleteMySignatureStatus204Schema;

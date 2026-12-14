@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ReviewDaySeen
+ */
 export const reviewDaySeenSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

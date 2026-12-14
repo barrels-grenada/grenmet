@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * BookingStatus
+ */
 export const bookingStatusSchema = z.enum([
   "pending_payment",
   "pending",

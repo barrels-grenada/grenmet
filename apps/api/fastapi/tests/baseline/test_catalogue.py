@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from src.audit.models import SetupAudit
+from src.audit.models import AuditEntry
 from src.auth.models import Role, User
 from src.baseline import catalogue, product_access, service
 from src.baseline.console_guard import TRUSTED
@@ -78,7 +78,10 @@ async def test_preview_apply_repeat_preserves_online_records(db_async):
         len(
             (
                 await db_async.execute(
-                    select(SetupAudit).where(SetupAudit.action == "catalogue.import")
+                    select(AuditEntry).where(
+                        AuditEntry.entity_type == "setup",
+                        AuditEntry.record_type == "catalogue.import",
+                    )
                 )
             )
             .scalars()

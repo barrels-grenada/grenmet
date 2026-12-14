@@ -23,9 +23,8 @@ Revision ID: bookingmanagesecret20261130
 Revises: bookingreminderlead20261130
 """
 
-import sqlalchemy as sa
-
 from alembic import op
+from src.migration_indexes import repair_invalid_index
 
 revision = "bookingmanagesecret20261130"
 down_revision = "bookingreminderlead20261130"
@@ -34,12 +33,6 @@ depends_on = None
 
 _SCHEMA = "bookings"
 _INDEX = "ix_booking_manage_reference"
-_VALID_CHECK = sa.text(
-    "SELECT i.indisvalid FROM pg_index i "
-    "JOIN pg_class c ON c.oid = i.indexrelid "
-    "JOIN pg_namespace n ON n.oid = c.relnamespace "
-    "WHERE n.nspname = 'bookings' AND c.relname = 'ix_booking_manage_reference'"
-)
 
 
 def upgrade() -> None:
@@ -52,14 +45,9 @@ def upgrade() -> None:
     # transaction block.
     with op.get_context().autocommit_block():
         # An interrupted concurrent build leaves an invalid index behind (#2118), and
-        # ``if_not_exists`` would keep it: rebuild that one in place.
-        valid = op.get_bind().scalar(
-            _VALID_CHECK
-        )  # migration-safety: no destructive ops
-        if valid is False:
-            op.execute(
-                "REINDEX INDEX CONCURRENTLY bookings.ix_booking_manage_reference"
-            )
+        # ``if_not_exists`` would keep it: rebuild that one in place, first dropping
+        # failed ``_ccnew`` leftovers (``src/migration_indexes.py``, #3768).
+        repair_invalid_index(op.get_bind(), "booking", _INDEX, schema=_SCHEMA)
         op.create_index(
             _INDEX,
             "booking",

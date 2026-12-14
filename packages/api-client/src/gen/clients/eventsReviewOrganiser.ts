@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsReviewOrganiserOptions,
-  EventsReviewOrganiserResponses,
-} from "../models/EventsReviewOrganiser.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { OrganiserReview } from "../models/OrganiserReview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsReviewOrganiserResponses = {
+  "200": OrganiserPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PATCH /api/v1/events/moderation/organisers/{organiser_id}`
  * @description MFA superuser only (a staff session, not an Events token) with a fresh step-up (403 `step_up_required`). Approve or withdraw approval of an organiser account through the same path as `/admin/moderation/organisers`. 409 for a rejected organiser, which must be resubmitted first.
  * @summary Verify an organiser
- * {@link /api/v1/events/moderation/organisers/:organiser_id}
  */
 export function eventsReviewOrganiser<ThrowOnError extends boolean = true>(
-  options: Options<EventsReviewOrganiserOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrganiserReview;
+      path: {
+        organiser_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsReviewOrganiserResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsReviewOrganiserResponses, ThrowOnError>
+  >(
+    apiClient<EventsReviewOrganiserResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/events/moderation/organisers/{organiser_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsReviewOrganiserResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

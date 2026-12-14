@@ -9,47 +9,69 @@ import { investigationPublicSchema } from "./investigationPublicSchema.js";
 import { investigationWaiverSchema } from "./investigationWaiverSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Case Id
+ */
 export const casesWaiveInvestigationPathCaseIdSchema = z.string();
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesWaiveInvestigationPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesWaiveInvestigationHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * InvestigationPublic
+ */
 export const casesWaiveInvestigationStatus200Schema = investigationPublicSchema;
 
-export const casesWaiveInvestigationStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesWaiveInvestigationStatus400Schema = apiErrorSchema;
 
-export const casesWaiveInvestigationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesWaiveInvestigationStatus401Schema = apiErrorSchema;
 
-export const casesWaiveInvestigationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesWaiveInvestigationStatus403Schema = apiErrorSchema;
 
-export const casesWaiveInvestigationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesWaiveInvestigationStatus404Schema = apiErrorSchema;
 
-export const casesWaiveInvestigationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesWaiveInvestigationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const casesWaiveInvestigationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const casesWaiveInvestigationResponseSchema =
   casesWaiveInvestigationStatus200Schema;
@@ -63,25 +85,20 @@ export const casesWaiveInvestigationErrorSchema = z.union([
   casesWaiveInvestigationStatus422Schema,
 ]);
 
-export const casesWaiveInvestigationBodySchema =
-  investigationWaiverSchema.describe(
-    "Why no investigation is needed. Only for a case that needs none: never for\nan investigation with written content, or one the caller created, edited or\nsubmitted."
-  );
+/**
+ * InvestigationWaiver
+ * Why no investigation is needed. Only for a case that needs none: never for
+ * an investigation with written content, or one the caller created, edited or
+ * submitted.
+ */
+export const casesWaiveInvestigationBodySchema = investigationWaiverSchema;
 
 export const casesWaiveInvestigationPathSchema = z.object({
-  case_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesWaiveInvestigationPathCaseIdSchema,
+  programme: casesWaiveInvestigationPathProgrammeSchema,
 });
 
 export const casesWaiveInvestigationHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesWaiveInvestigationHeaderXBarrelsOrganisationSchema,
 });

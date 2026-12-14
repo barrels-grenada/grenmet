@@ -5,31 +5,64 @@
 
 import * as z from "zod";
 
+/**
+ * TimesheetEntryInput
+ */
 export const timesheetEntryInputSchema = z.object({
+  /**
+   * Entry Date
+   */
   entry_date: z.iso.date(),
-  shift_code: z.union([z.string().max(10), z.null()]).optional(),
+  /**
+   * Shift Code
+   */
+  shift_code: z.union([z.string().max(10), z.null().nullable()]).optional(),
+  /**
+   * Roster Hours
+   */
   roster_hours: z
     .union([z.number().min(0).max(24), z.string()])
     .optional()
     .default("0.0"),
+  /**
+   * Actual Hours
+   */
   actual_hours: z
     .union([z.number().min(0).max(24), z.string()])
     .optional()
     .default("0.0"),
+  /**
+   * Total Hours
+   */
   total_hours: z
-    .union([z.number().min(0).max(24), z.string(), z.null()])
+    .union([z.number().min(0).max(24), z.string(), z.null().nullable()])
     .optional(),
+  /**
+   * Overtime Hours
+   */
   overtime_hours: z
     .union([z.number().min(0).max(24), z.string()])
     .optional()
     .default("0.0"),
+  /**
+   * Break Hours
+   */
   break_hours: z
     .union([z.number().min(0).max(24), z.string()])
     .optional()
     .default("0.0"),
+  /**
+   * Hours Worked
+   */
   hours_worked: z
-    .union([z.number().min(0).max(24), z.string(), z.null()])
+    .union([z.number().min(0).max(24), z.string(), z.null().nullable()])
     .optional(),
+  /**
+   * Medical Certificate Attached
+   */
   medical_certificate_attached: z.boolean().optional().default(false),
-  comments: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Comments
+   */
+  comments: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

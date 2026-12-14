@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentResourcePublic
+ */
 export const incidentResourcePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Quantity
+   */
   quantity: z.int(),
-  started_at: z.union([z.iso.datetime(), z.null()]),
-  ended_at: z.union([z.iso.datetime(), z.null()]),
-  notes: z.union([z.string(), z.null()]),
+  /**
+   * Started At
+   */
+  started_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Ended At
+   */
+  ended_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

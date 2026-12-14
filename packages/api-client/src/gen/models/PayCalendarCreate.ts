@@ -9,26 +9,22 @@ export type PayCalendarCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minLength 2
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   approval_department_id: string;
   frequency?: PayFrequency | null;
   anchor_date?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_default?: boolean;
 };

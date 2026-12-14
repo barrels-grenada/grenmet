@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * WorkflowStatus
+ */
 export const workflowStatusSchema = z.enum([
   "DRAFT",
   "PENDING",

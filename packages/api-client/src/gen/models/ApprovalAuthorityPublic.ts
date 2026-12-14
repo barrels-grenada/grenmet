@@ -7,25 +7,21 @@ export type ApprovalAuthorityPublic = {
   /**
    * @deprecated
    * @default false
-   * @type boolean | undefined
    */
   can_approve_leave?: boolean;
   /**
    * @deprecated
    * @default false
-   * @type boolean | undefined
    */
   can_approve_shift_swap?: boolean;
   /**
    * @deprecated
    * @default false
-   * @type boolean | undefined
    */
   can_approve_timesheets?: boolean;
   /**
    * @deprecated
    * @default false
-   * @type boolean | undefined
    */
   can_approve_absentee_reports?: boolean;
 };

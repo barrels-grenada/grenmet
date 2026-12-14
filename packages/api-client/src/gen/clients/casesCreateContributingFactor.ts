@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesCreateContributingFactorOptions,
-  CasesCreateContributingFactorResponses,
-} from "../models/CasesCreateContributingFactor.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContributingFactorCreate } from "../models/ContributingFactorCreate.js";
+import type { ContributingFactorPublic } from "../models/ContributingFactorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesCreateContributingFactorResponses = {
+  "201": ContributingFactorPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cases/org/{programme}/contributing-factors`
  * @description Names are unique within the programme, ignoring case. The first write seeds the starting list before this factor is added.
  * @summary Add a contributing factor
- * {@link /api/v1/cases/org/:programme/contributing-factors}
  */
 export function casesCreateContributingFactor<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CasesCreateContributingFactorOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContributingFactorCreate;
+      path: {
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CasesCreateContributingFactorResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CasesCreateContributingFactorResponses, ThrowOnError>
+  >(
+    apiClient<CasesCreateContributingFactorResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cases/org/{programme}/contributing-factors",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CasesCreateContributingFactorResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

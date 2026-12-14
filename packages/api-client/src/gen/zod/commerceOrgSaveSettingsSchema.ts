@@ -9,31 +9,43 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 import { vatSettingsPublicSchema } from "./vatSettingsPublicSchema.js";
 import { vatSettingsUpdateSchema } from "./vatSettingsUpdateSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgSaveSettingsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * VatSettingsPublic
+ */
 export const commerceOrgSaveSettingsStatus200Schema = vatSettingsPublicSchema;
 
-export const commerceOrgSaveSettingsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgSaveSettingsStatus400Schema = apiErrorSchema;
 
-export const commerceOrgSaveSettingsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgSaveSettingsStatus401Schema = apiErrorSchema;
 
-export const commerceOrgSaveSettingsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgSaveSettingsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgSaveSettingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgSaveSettingsResponseSchema =
   commerceOrgSaveSettingsStatus200Schema;
@@ -45,16 +57,15 @@ export const commerceOrgSaveSettingsErrorSchema = z.union([
   commerceOrgSaveSettingsStatus422Schema,
 ]);
 
-export const commerceOrgSaveSettingsBodySchema =
-  vatSettingsUpdateSchema.describe(
-    "Replaces the whole settings record (a full replacement, not a patch).\n\nAn omitted ``standard_rate_bp`` resets to 1500 (15%), and an omitted\n``vat_registration_number`` clears it. Send the current values to keep them."
-  );
+/**
+ * VatSettingsUpdate
+ * Replaces the whole settings record (a full replacement, not a patch).
+ * An omitted ``standard_rate_bp`` resets to 1500 (15%), and an omitted
+ * ``vat_registration_number`` clears it. Send the current values to keep them.
+ */
+export const commerceOrgSaveSettingsBodySchema = vatSettingsUpdateSchema;
 
 export const commerceOrgSaveSettingsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgSaveSettingsHeaderXBarrelsOrganisationSchema,
 });

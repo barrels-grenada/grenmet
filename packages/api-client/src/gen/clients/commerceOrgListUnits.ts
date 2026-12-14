@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgListUnitsOptions,
-  CommerceOrgListUnitsResponses,
-} from "../models/CommerceOrgListUnits.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseProductUnitPublic } from "../models/PaginatedResponseProductUnitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgListUnitsResponses = {
+  "200": PaginatedResponseProductUnitPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/org/products/{product_id}/units`
  * @description A product's units, smallest first.
  * @summary List units
- * {@link /api/v1/commerce/org/products/:product_id/units}
  */
 export function commerceOrgListUnits<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgListUnitsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        product_id: string;
+      };
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgListUnitsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CommerceOrgListUnitsResponses, ThrowOnError>>(
+    apiClient<CommerceOrgListUnitsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/org/products/{product_id}/units",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgListUnitsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrClosePeriodOptions,
-  HrClosePeriodResponses,
-} from "../models/HrClosePeriod.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodPublic } from "../models/RosterPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrClosePeriodResponses = {
+  "200": RosterPeriodPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Close a published roster period. Requires roster.manage permission.
+ * `PATCH /api/v1/hr/rosters/periods/{period_id}/close`
+ * @description Close a published roster period. Requires roster.period.close permission.
  * @summary Close roster period
- * {@link /api/v1/hr/rosters/periods/:period_id/close}
  */
 export function hrClosePeriod<ThrowOnError extends boolean = true>(
-  options: Options<HrClosePeriodOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrClosePeriodResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrClosePeriodResponses, ThrowOnError>>(
+    apiClient<HrClosePeriodResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/rosters/periods/{period_id}/close",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrClosePeriodResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

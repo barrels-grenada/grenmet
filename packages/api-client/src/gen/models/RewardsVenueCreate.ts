@@ -7,7 +7,6 @@ export type RewardsVenueCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
 };

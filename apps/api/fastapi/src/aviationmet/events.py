@@ -1,9 +1,10 @@
 """The integration events aviationmet publishes (#2887, ADR-0078, ADR-0079).
 
 One event per warning kind and step: ``aviationmet.<kind>_warning_<step>`` with
-step ``issued``, ``cancelled`` or ``expired``. All six carry ``WarningEvent``.
-The occurrence key is ``<warning id>:<issue|cancel|expire>``, so publishing a
-step twice adds nothing. Payloads hold the warning's identity, validity and
+step ``issued``, ``cancelled``, ``expired`` or ``amended``. All eight carry
+``WarningEvent``. ``amended`` replaces ``issued`` for a warning that supersedes
+another (``supersedes_id`` names it). The occurrence key is
+``<warning id>:<issue|cancel|expire|amend>``, so publishing a step twice adds nothing. Payloads hold the warning's identity, validity and
 message text only: no names of people.
 """
 
@@ -28,6 +29,8 @@ class WarningEvent(BaseModel):
     valid_to: UtcDateTime
     sequence: int | None = None
     text: str | None = None
+    #: For an ``amended`` event: the issued warning this one replaces.
+    supersedes_id: str | None = None
 
 
 async def publish_warning(
@@ -57,6 +60,7 @@ async def publish_warning(
             valid_to=warning.valid_to,
             sequence=sequence,
             text=text,
+            supersedes_id=warning.supersedes_id if key == "amend" else None,
         ),
         key=f"{warning.id}:{key}",
         organisation_id=warning.organisation_id,

@@ -9,63 +9,92 @@ import { ticketingTicketPageSchema } from "./ticketingTicketPageSchema.js";
 import { ticketingTicketStatusSchema } from "./ticketingTicketStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingListOrgTicketsPathEventIdSchema = z.uuid();
 
+/**
+ * Status
+ * Only valid or only void tickets.
+ */
 export const ticketingListOrgTicketsQueryStatusSchema = z
-  .union([ticketingTicketStatusSchema, z.null()])
-  .optional()
-  .describe("Only valid or only void tickets.");
+  .union([ticketingTicketStatusSchema, z.null().nullable()])
+  .optional();
 
+/**
+ * Admitted
+ * True for admitted tickets, false for those not yet in.
+ */
 export const ticketingListOrgTicketsQueryAdmittedSchema = z
-  .union([z.boolean(), z.null()])
-  .optional()
-  .describe("True for admitted tickets, false for those not yet in.");
+  .union([z.boolean(), z.null().nullable()])
+  .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const ticketingListOrgTicketsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const ticketingListOrgTicketsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.
+ */
 export const ticketingListOrgTicketsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * TicketingTicketPage
+ */
 export const ticketingListOrgTicketsStatus200Schema = ticketingTicketPageSchema;
 
-export const ticketingListOrgTicketsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListOrgTicketsStatus400Schema = apiErrorSchema;
 
-export const ticketingListOrgTicketsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListOrgTicketsStatus401Schema = apiErrorSchema;
 
-export const ticketingListOrgTicketsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListOrgTicketsStatus403Schema = apiErrorSchema;
 
-export const ticketingListOrgTicketsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListOrgTicketsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingListOrgTicketsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingListOrgTicketsResponseSchema =
   ticketingListOrgTicketsStatus200Schema;
@@ -79,39 +108,17 @@ export const ticketingListOrgTicketsErrorSchema = z.union([
 ]);
 
 export const ticketingListOrgTicketsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingListOrgTicketsPathEventIdSchema,
 });
 
 export const ticketingListOrgTicketsQuerySchema = z.object({
-  status: z
-    .union([ticketingTicketStatusSchema, z.null()])
-    .optional()
-    .describe("Only valid or only void tickets."),
-  admitted: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe("True for admitted tickets, false for those not yet in."),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: ticketingListOrgTicketsQueryStatusSchema,
+  admitted: ticketingListOrgTicketsQueryAdmittedSchema,
+  page: ticketingListOrgTicketsQueryPageSchema,
+  size: ticketingListOrgTicketsQuerySizeSchema,
 });
 
 export const ticketingListOrgTicketsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-    ),
+  "X-Barrels-Organisation":
+    ticketingListOrgTicketsHeaderXBarrelsOrganisationSchema,
 });

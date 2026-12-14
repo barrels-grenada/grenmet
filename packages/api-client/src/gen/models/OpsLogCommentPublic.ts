@@ -7,17 +7,13 @@ export type OpsLogCommentPublic = {
   id: string;
   entry_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   author_id: string;
   author_name: string | null;
   text: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

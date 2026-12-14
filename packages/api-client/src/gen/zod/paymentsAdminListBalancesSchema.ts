@@ -8,21 +8,30 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paymentBalanceListPublicSchema } from "./paymentBalanceListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PaymentBalanceListPublic
+ */
 export const paymentsAdminListBalancesStatus200Schema =
   paymentBalanceListPublicSchema;
 
-export const paymentsAdminListBalancesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminListBalancesStatus401Schema = apiErrorSchema;
 
-export const paymentsAdminListBalancesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminListBalancesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsAdminListBalancesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsAdminListBalancesResponseSchema =
   paymentsAdminListBalancesStatus200Schema;

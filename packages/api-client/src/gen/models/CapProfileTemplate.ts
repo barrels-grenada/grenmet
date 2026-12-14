@@ -10,19 +10,16 @@ export type CapProfileTemplate = {
   /**
    * @maxLength 500
    * @default ''
-   * @type string | undefined
    */
   headline?: string;
   /**
    * @maxLength 10000
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   /**
    * @maxLength 10000
    * @default ''
-   * @type string | undefined
    */
   instruction?: string;
 };

@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapUpdateWebhookOptions,
-  CapUpdateWebhookResponses,
-} from "../models/CapUpdateWebhook.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapWebhookPublic } from "../models/CapWebhookPublic.js";
+import type { CapWebhookUpdate } from "../models/CapWebhookUpdate.js";
+
+type CapUpdateWebhookResponses = {
+  "200": CapWebhookPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `PATCH /api/v1/cap/webhooks/{webhook_id}`
  * @description Renames or retargets a webhook, or disables it with status INACTIVE. The signing secret is never changed or returned here. Needs `cap.webhooks.manage`.
  * @summary Update a CAP webhook
- * {@link /api/v1/cap/webhooks/:webhook_id}
  */
 export function capUpdateWebhook<ThrowOnError extends boolean = true>(
-  options: Options<CapUpdateWebhookOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapWebhookUpdate;
+      path: {
+        webhook_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapUpdateWebhookResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapUpdateWebhookResponses, ThrowOnError>>(
+    apiClient<CapUpdateWebhookResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/cap/webhooks/{webhook_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapUpdateWebhookResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

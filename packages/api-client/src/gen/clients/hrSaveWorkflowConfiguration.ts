@@ -4,36 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSaveWorkflowConfigurationOptions,
-  HrSaveWorkflowConfigurationResponses,
-} from "../models/HrSaveWorkflowConfiguration.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowConfigurationInput } from "../models/WorkflowConfigurationInput.js";
+import type { WorkflowConfigurationPublic } from "../models/WorkflowConfigurationPublic.js";
+
+type HrSaveWorkflowConfigurationResponses = {
+  "200": WorkflowConfigurationPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/setup/workflows/{template_id}`
  * @description Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved.
  * @summary Configure future workflows
- * {@link /api/v1/hr/setup/workflows/:template_id}
  */
 export function hrSaveWorkflowConfiguration<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<HrSaveWorkflowConfigurationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WorkflowConfigurationInput;
+      path: {
+        template_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrSaveWorkflowConfigurationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrSaveWorkflowConfigurationResponses, ThrowOnError>
+  >(
+    apiClient<HrSaveWorkflowConfigurationResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/setup/workflows/{template_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrSaveWorkflowConfigurationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,39 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterRejectRegisterObservationOptions,
-  EregisterRejectRegisterObservationResponses,
-} from "../models/EregisterRejectRegisterObservation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { QcDecisionBody } from "../models/QcDecisionBody.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterRejectRegisterObservationResponses = {
+  "200": RegisterObservationRead;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError | ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/eregister/observations/{observation_id}/reject`
  * @description Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires `eregister.observations.reject`. Audited.
  * @summary Reject a register observation (QC)
- * {@link /api/v1/eregister/observations/:observation_id/reject}
  */
 export function eregisterRejectRegisterObservation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterRejectRegisterObservationOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: QcDecisionBody;
+      path: {
+        observation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterRejectRegisterObservationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterRejectRegisterObservationResponses, ThrowOnError>
+  >(
+    apiClient<EregisterRejectRegisterObservationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/eregister/observations/{observation_id}/reject",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterRejectRegisterObservationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

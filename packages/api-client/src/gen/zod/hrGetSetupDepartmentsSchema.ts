@@ -8,34 +8,50 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { departmentSetupSchema } from "./departmentSetupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrGetSetupDepartmentsQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Response Hrgetsetupdepartments
+ */
 export const hrGetSetupDepartmentsStatus200Schema = z.array(
   departmentSetupSchema
 );
 
-export const hrGetSetupDepartmentsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupDepartmentsStatus401Schema = apiErrorSchema;
 
-export const hrGetSetupDepartmentsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupDepartmentsStatus403Schema = apiErrorSchema;
 
-export const hrGetSetupDepartmentsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupDepartmentsStatus404Schema = apiErrorSchema;
 
-export const hrGetSetupDepartmentsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupDepartmentsStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetSetupDepartmentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetSetupDepartmentsResponseSchema =
   hrGetSetupDepartmentsStatus200Schema;
@@ -49,5 +65,5 @@ export const hrGetSetupDepartmentsErrorSchema = z.union([
 ]);
 
 export const hrGetSetupDepartmentsQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: hrGetSetupDepartmentsQueryOrganisationIdSchema,
 });

@@ -8,45 +8,71 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { webhookEndpointListSchema } from "./webhookEndpointListSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const webhooksOutAdminListEndpointsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const webhooksOutAdminListEndpointsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const webhooksOutAdminListEndpointsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * WebhookEndpointList
+ */
 export const webhooksOutAdminListEndpointsStatus200Schema =
   webhookEndpointListSchema;
 
-export const webhooksOutAdminListEndpointsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminListEndpointsStatus400Schema = apiErrorSchema;
 
-export const webhooksOutAdminListEndpointsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminListEndpointsStatus401Schema = apiErrorSchema;
 
-export const webhooksOutAdminListEndpointsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminListEndpointsStatus403Schema = apiErrorSchema;
 
-export const webhooksOutAdminListEndpointsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminListEndpointsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const webhooksOutAdminListEndpointsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const webhooksOutAdminListEndpointsResponseSchema =
   webhooksOutAdminListEndpointsStatus200Schema;
@@ -60,19 +86,7 @@ export const webhooksOutAdminListEndpointsErrorSchema = z.union([
 ]);
 
 export const webhooksOutAdminListEndpointsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: webhooksOutAdminListEndpointsQueryOrganisationIdSchema,
+  page: webhooksOutAdminListEndpointsQueryPageSchema,
+  size: webhooksOutAdminListEndpointsQuerySizeSchema,
 });

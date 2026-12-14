@@ -10,19 +10,57 @@ import { capReferenceCreateSchema } from "./capReferenceCreateSchema.js";
 import { capScopeSchema } from "./capScopeSchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
 
+/**
+ * CapAlertUpdate
+ */
 export const capAlertUpdateSchema = z.object({
-  identifier: z.union([z.string().max(255), z.null()]).optional(),
-  sender: z.union([z.string().max(255), z.null()]).optional(),
-  sent: z.union([z.iso.datetime(), z.null()]).optional(),
-  status: z.union([capStatusSchema, z.null()]).optional(),
-  msg_type: z.union([capMessageTypeSchema, z.null()]).optional(),
-  source: z.union([z.string().max(255), z.null()]).optional(),
-  scope: z.union([capScopeSchema, z.null()]).optional(),
-  restriction: z.union([z.string().max(500), z.null()]).optional(),
-  addresses: z.union([z.array(z.string()), z.null()]).optional(),
-  codes: z.union([z.array(z.string()), z.null()]).optional(),
-  note: z.union([z.string().max(2000), z.null()]).optional(),
-  references: z.union([z.array(capReferenceCreateSchema), z.null()]).optional(),
-  incidents: z.union([z.array(z.string()), z.null()]).optional(),
-  info: z.union([z.array(capInfoCreateSchema), z.null()]).optional(),
+  /**
+   * Identifier
+   */
+  identifier: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Sender
+   */
+  sender: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Sent
+   */
+  sent: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  status: z.union([capStatusSchema, z.null().nullable()]).optional(),
+  msg_type: z.union([capMessageTypeSchema, z.null().nullable()]).optional(),
+  /**
+   * Source
+   */
+  source: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  scope: z.union([capScopeSchema, z.null().nullable()]).optional(),
+  /**
+   * Restriction
+   */
+  restriction: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Addresses
+   */
+  addresses: z.union([z.array(z.string()), z.null().nullable()]).optional(),
+  /**
+   * Codes
+   */
+  codes: z.union([z.array(z.string()), z.null().nullable()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * References
+   */
+  references: z
+    .union([z.array(capReferenceCreateSchema), z.null().nullable()])
+    .optional(),
+  /**
+   * Incidents
+   */
+  incidents: z.union([z.array(z.string()), z.null().nullable()]).optional(),
+  /**
+   * Info
+   */
+  info: z.union([z.array(capInfoCreateSchema), z.null().nullable()]).optional(),
 });

@@ -5,12 +5,24 @@
 
 import * as z from "zod";
 
-export const probeReportSchema = z
-  .object({
-    healthy: z.boolean(),
-    checked_at: z.iso.datetime(),
-    failing_checks: z.array(z.string()),
-  })
-  .describe(
-    "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending`` or\n``email_outbox.dead_last_window``."
-  );
+/**
+ * ProbeReport
+ * The uptime probe answer: a verdict and failing check names, nothing personal.
+ * Failing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,
+ * ``telemetry``, ``email_outbox.stale_pending`` or
+ * ``email_outbox.dead_last_window``.
+ */
+export const probeReportSchema = z.object({
+  /**
+   * Healthy
+   */
+  healthy: z.boolean(),
+  /**
+   * Checked At
+   */
+  checked_at: z.iso.datetime(),
+  /**
+   * Failing Checks
+   */
+  failing_checks: z.array(z.string()),
+});

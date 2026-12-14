@@ -5,33 +5,23 @@
 
 export type PayslipPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   period_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_start: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_end: string;
   employee_name: string;
@@ -39,9 +29,7 @@ export type PayslipPublic = {
   currency: string;
   sha256: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   issued_at: string;
 };

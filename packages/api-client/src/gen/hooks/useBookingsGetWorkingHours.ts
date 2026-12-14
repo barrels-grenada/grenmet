@@ -11,43 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetWorkingHours } from "../clients/bookingsGetWorkingHours.js";
-import type {
-  BookingsGetWorkingHoursOptions,
-  BookingsGetWorkingHoursStatus200,
-  BookingsGetWorkingHoursStatus400,
-  BookingsGetWorkingHoursStatus401,
-  BookingsGetWorkingHoursStatus403,
-  BookingsGetWorkingHoursStatus404,
-  BookingsGetWorkingHoursStatus422,
-} from "../models/BookingsGetWorkingHours.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWorkingPeriodPublic } from "../models/BookingWorkingPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetWorkingHoursOptions = {
+  body?: never;
+  path: {
+    provider_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type BookingsGetWorkingHoursStatus200 = BookingWorkingPeriodPublic[];
 
 export const bookingsGetWorkingHoursQueryKey = ({
   path,
-}: Omit<BookingsGetWorkingHoursOptions, "headers">) =>
+  headers,
+}: Omit<BookingsGetWorkingHoursOptions, "headers"> & {
+  headers?: BookingsGetWorkingHoursOptions["headers"];
+}) =>
   [
     { url: "/api/v1/bookings/org/providers/:provider_id/hours", params: path },
   ] as const;
 
-type BookingsGetWorkingHoursQueryKey = ReturnType<
+export type BookingsGetWorkingHoursQueryKey = ReturnType<
   typeof bookingsGetWorkingHoursQueryKey
 >;
 
 export function bookingsGetWorkingHoursQueryOptions(
   { path, headers }: BookingsGetWorkingHoursOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetWorkingHoursQueryKey({ path });
+  const queryKey = bookingsGetWorkingHoursQueryKey({ path, headers });
   return queryOptions<
     BookingsGetWorkingHoursStatus200,
     ResponseErrorConfig<
-      | BookingsGetWorkingHoursStatus400
-      | BookingsGetWorkingHoursStatus401
-      | BookingsGetWorkingHoursStatus403
-      | BookingsGetWorkingHoursStatus404
-      | BookingsGetWorkingHoursStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsGetWorkingHoursStatus200,
     typeof queryKey
@@ -66,9 +76,9 @@ export function bookingsGetWorkingHoursQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/providers/{provider_id}/hours`
  * @description Working periods per weekday (Monday = 0), in the profile's timezone.
  * @summary Get a provider's weekly hours
- * {@link /api/v1/bookings/org/providers/:provider_id/hours}
  */
 export function useBookingsGetWorkingHours<
   TData = BookingsGetWorkingHoursStatus200,
@@ -91,11 +101,7 @@ export function useBookingsGetWorkingHours<
       QueryObserverOptions<
         BookingsGetWorkingHoursStatus200,
         ResponseErrorConfig<
-          | BookingsGetWorkingHoursStatus400
-          | BookingsGetWorkingHoursStatus401
-          | BookingsGetWorkingHoursStatus403
-          | BookingsGetWorkingHoursStatus404
-          | BookingsGetWorkingHoursStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +109,16 @@ export function useBookingsGetWorkingHours<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +142,9 @@ export function useBookingsGetWorkingHours<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetWorkingHoursStatus400
-      | BookingsGetWorkingHoursStatus401
-      | BookingsGetWorkingHoursStatus403
-      | BookingsGetWorkingHoursStatus404
-      | BookingsGetWorkingHoursStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

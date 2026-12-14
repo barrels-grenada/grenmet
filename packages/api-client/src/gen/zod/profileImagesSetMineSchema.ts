@@ -9,36 +9,54 @@ import { binaryFileSchema } from "./binaryFileSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { profileImagePublicSchema } from "./profileImagePublicSchema.js";
 
+/**
+ * ProfileImagePublic
+ */
 export const profileImagesSetMineStatus200Schema = profileImagePublicSchema;
 
-export const profileImagesSetMineStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesSetMineStatus401Schema = apiErrorSchema;
 
-export const profileImagesSetMineStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesSetMineStatus403Schema = apiErrorSchema;
 
-export const profileImagesSetMineStatus413Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesSetMineStatus413Schema = apiErrorSchema;
 
-export const profileImagesSetMineStatus415Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesSetMineStatus415Schema = apiErrorSchema;
 
-export const profileImagesSetMineStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesSetMineStatus422Schema = apiErrorSchema;
 
+/**
+ * Response 429 Profileimagessetmine
+ */
 export const profileImagesSetMineStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
 ]);
 
-export const profileImagesSetMineStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesSetMineStatus503Schema = apiErrorSchema;
 
 export const profileImagesSetMineResponseSchema =
   profileImagesSetMineStatus200Schema;
@@ -53,10 +71,19 @@ export const profileImagesSetMineErrorSchema = z.union([
   profileImagesSetMineStatus503Schema,
 ]);
 
+/**
+ * BinaryFile
+ */
 export const profileImagesSetMineBodySchemaJpeg = binaryFileSchema;
 
+/**
+ * BinaryFile
+ */
 export const profileImagesSetMineBodySchemaPng = binaryFileSchema;
 
+/**
+ * BinaryFile
+ */
 export const profileImagesSetMineBodySchemaWebp = binaryFileSchema;
 
 export const profileImagesSetMineBodySchema = z.union([

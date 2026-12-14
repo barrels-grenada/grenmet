@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * CapSnapshotPublic
+ */
 export const capSnapshotPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Alert Id
+   */
   alert_id: z.uuid(),
+  /**
+   * Identifier
+   */
   identifier: z.string(),
+  /**
+   * Content Hash
+   */
   content_hash: z.string(),
+  /**
+   * Generated At
+   */
   generated_at: z.iso.datetime(),
-  signed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  signing_key_ref: z.union([z.string(), z.null()]).optional(),
-  schema_mismatch: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Signed At
+   */
+  signed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Signing Key Ref
+   */
+  signing_key_ref: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Schema Mismatch
+   */
+  schema_mismatch: z.union([z.string(), z.null().nullable()]).optional(),
 });

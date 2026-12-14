@@ -10,21 +10,39 @@ import { registerObservationCreateSchema } from "./registerObservationCreateSche
 import { registerObservationReadSchema } from "./registerObservationReadSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RegisterObservationRead
+ */
 export const eregisterCreateRegisterObservationStatus200Schema =
   registerObservationReadSchema;
 
+/**
+ * RegisterObservationRead
+ */
 export const eregisterCreateRegisterObservationStatus201Schema =
   registerObservationReadSchema;
 
-export const eregisterCreateRegisterObservationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterCreateRegisterObservationStatus401Schema = apiErrorSchema;
 
-export const eregisterCreateRegisterObservationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterCreateRegisterObservationStatus403Schema = apiErrorSchema;
 
-export const eregisterCreateRegisterObservationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterCreateRegisterObservationStatus409Schema = apiErrorSchema;
 
+/**
+ * Response 422 Eregistercreateregisterobservation
+ */
 export const eregisterCreateRegisterObservationStatus422Schema = z.union([
   eregisterValidationErrorSchema,
   validationErrorResponseSchema,
@@ -42,5 +60,8 @@ export const eregisterCreateRegisterObservationErrorSchema = z.union([
   eregisterCreateRegisterObservationStatus422Schema,
 ]);
 
+/**
+ * RegisterObservationCreate
+ */
 export const eregisterCreateRegisterObservationBodySchema =
   registerObservationCreateSchema;

@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrCheckPeriodRules } from "../clients/hrCheckPeriodRules.js";
-import type {
-  HrCheckPeriodRulesOptions,
-  HrCheckPeriodRulesStatus200,
-  HrCheckPeriodRulesStatus401,
-  HrCheckPeriodRulesStatus403,
-  HrCheckPeriodRulesStatus404,
-  HrCheckPeriodRulesStatus422,
-} from "../models/HrCheckPeriodRules.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleCheckPublic } from "../models/RosterRuleCheckPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCheckPeriodRulesOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrCheckPeriodRulesQueryKey = ({
   path,
@@ -28,24 +33,26 @@ export const hrCheckPeriodRulesQueryKey = ({
     { url: "/api/v1/hr/rosters/periods/:period_id/rule-check", params: path },
   ] as const;
 
-type HrCheckPeriodRulesQueryKey = ReturnType<typeof hrCheckPeriodRulesQueryKey>;
+export type HrCheckPeriodRulesQueryKey = ReturnType<
+  typeof hrCheckPeriodRulesQueryKey
+>;
 
 export function hrCheckPeriodRulesQueryOptions(
   { path }: HrCheckPeriodRulesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrCheckPeriodRulesQueryKey({ path });
   return queryOptions<
-    HrCheckPeriodRulesStatus200,
+    RosterRuleCheckPublic,
     ResponseErrorConfig<
-      | HrCheckPeriodRulesStatus401
-      | HrCheckPeriodRulesStatus403
-      | HrCheckPeriodRulesStatus404
-      | HrCheckPeriodRulesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrCheckPeriodRulesStatus200,
+    RosterRuleCheckPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +68,13 @@ export function hrCheckPeriodRulesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/periods/{period_id}/rule-check`
  * @description Return the roster rule breaches in a roster period (consecutive shifts, days off, daily and weekly hours, weekends, Monday-to-Friday pattern). Neighbouring published periods are included so runs crossing the edge are seen; staff not covered by the union agreement are not checked. Requires roster.view.
  * @summary Check a roster period against department rules
- * {@link /api/v1/hr/rosters/periods/:period_id/rule-check}
  */
 export function useHrCheckPeriodRules<
-  TData = HrCheckPeriodRulesStatus200,
-  TQueryData = HrCheckPeriodRulesStatus200,
+  TData = RosterRuleCheckPublic,
+  TQueryData = RosterRuleCheckPublic,
   TQueryKey extends QueryKey = HrCheckPeriodRulesQueryKey,
 >(
   {
@@ -80,12 +87,9 @@ export function useHrCheckPeriodRules<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrCheckPeriodRulesStatus200,
+        RosterRuleCheckPublic,
         ResponseErrorConfig<
-          | HrCheckPeriodRulesStatus401
-          | HrCheckPeriodRulesStatus403
-          | HrCheckPeriodRulesStatus404
-          | HrCheckPeriodRulesStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +97,16 @@ export function useHrCheckPeriodRules<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,14 +126,9 @@ export function useHrCheckPeriodRules<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrCheckPeriodRulesStatus401
-      | HrCheckPeriodRulesStatus403
-      | HrCheckPeriodRulesStatus404
-      | HrCheckPeriodRulesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

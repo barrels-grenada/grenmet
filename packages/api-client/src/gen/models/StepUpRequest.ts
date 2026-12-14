@@ -5,13 +5,11 @@
 
 /**
  * @description An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070).
- * @type object
  */
 export type StepUpRequest = {
   /**
    * @minLength 6
    * @maxLength 10
-   * @type string
    */
   code: string;
 };

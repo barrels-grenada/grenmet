@@ -5,21 +5,27 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingOfflineAdmission
+ */
 export const ticketingOfflineAdmissionSchema = z.object({
-  client_ref: z
-    .uuid()
-    .describe(
-      "The phone's reference for this queued admission. A retry with the same reference gets the first answer back and is not scanned again."
-    ),
+  /**
+   * Client Ref
+   * The phone's reference for this queued admission. A retry with the same reference gets the first answer back and is not scanned again.
+   */
+  client_ref: z.uuid(),
+  /**
+   * Value
+   * The scanned barcode value. Control characters are refused.
+   */
   value: z
     .string()
     .min(1)
     .max(256)
-    .regex(/^[^\x00-\x1f\x7f]*$/)
-    .describe("The scanned barcode value. Control characters are refused."),
-  scanned_at: z.iso
-    .datetime()
-    .describe(
-      "When the phone admitted the ticket offline, between 2020-01-01 UTC and a day after the server's time (else 422). Kept between the pairing's creation and the time of the sync."
-    ),
+    .regex(/^[^\x00-\x1f\x7f]*$/),
+  /**
+   * Scanned At
+   * When the phone admitted the ticket offline, between 2020-01-01 UTC and a day after the server's time (else 422). Kept between the pairing's creation and the time of the sync.
+   */
+  scanned_at: z.iso.datetime(),
 });

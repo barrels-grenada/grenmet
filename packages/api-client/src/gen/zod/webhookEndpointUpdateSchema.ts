@@ -6,11 +6,26 @@
 import * as z from "zod";
 import { endpointStatusSchema } from "./endpointStatusSchema.js";
 
+/**
+ * WebhookEndpointUpdate
+ */
 export const webhookEndpointUpdateSchema = z.object({
-  url: z.union([z.string().min(8).max(2048), z.null()]).optional(),
-  description: z.union([z.string().max(255), z.null()]).optional(),
+  /**
+   * Url
+   */
+  url: z.union([z.string().min(8).max(2048), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Event Types
+   */
   event_types: z
-    .union([z.array(z.string().min(1).max(60)).min(1).max(20), z.null()])
+    .union([
+      z.array(z.string().min(1).max(60)).min(1).max(20),
+      z.null().nullable(),
+    ])
     .optional(),
-  status: z.union([endpointStatusSchema, z.null()]).optional(),
+  status: z.union([endpointStatusSchema, z.null().nullable()]).optional(),
 });

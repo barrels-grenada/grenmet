@@ -12,8 +12,8 @@ export interface AdvancedLink {
 export const ADVANCED_LINKS: readonly AdvancedLink[] = [
   {
     description:
-      "Grades, approval policies, opening leave balances, probation and service dates.",
-    label: "HR setup",
+      "Approval policies, opening-balance import, union coverage, roster overrides and notification snoozes.",
+    label: "More HR setup tools",
     path: "/hr-setup",
   },
   {
@@ -30,11 +30,6 @@ export const ADVANCED_LINKS: readonly AdvancedLink[] = [
     description: "HR forms and their submissions.",
     label: "Forms",
     path: "/hr/forms",
-  },
-  {
-    description: "Training records and courses.",
-    label: "Training",
-    path: "/hr/training",
   },
   {
     description: "Parking allocations.",

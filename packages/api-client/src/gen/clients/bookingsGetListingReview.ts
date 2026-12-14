@@ -4,31 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetListingReviewOptions,
-  BookingsGetListingReviewResponses,
-} from "../models/BookingsGetListingReview.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingListingReview } from "../models/BookingListingReview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetListingReviewResponses = {
+  "200": BookingListingReview;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/admin/businesses/{organisation_id}/listing`
  * @description Whether the business asked for the home page listing, whether staff approved it, and the flags staff review (a self-created business, an owner who left).
  * @summary Get a business's listing review (Barrels staff)
- * {@link /api/v1/bookings/admin/businesses/:organisation_id/listing}
  */
 export function bookingsGetListingReview<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetListingReviewOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsGetListingReviewResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetListingReviewResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetListingReviewResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/admin/businesses/{organisation_id}/listing",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetListingReviewResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

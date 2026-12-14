@@ -11,35 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialUpdateStaff } from "../clients/janitorialUpdateStaff.js";
-import type {
-  JanitorialUpdateStaffOptions,
-  JanitorialUpdateStaffStatus200,
-  JanitorialUpdateStaffStatus401,
-  JanitorialUpdateStaffStatus403,
-  JanitorialUpdateStaffStatus404,
-  JanitorialUpdateStaffStatus409,
-  JanitorialUpdateStaffStatus422,
-  JanitorialUpdateStaffStatus503,
-} from "../models/JanitorialUpdateStaff.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialStaffMember } from "../models/JanitorialStaffMember.js";
+import type { StaffUpdate } from "../models/StaffUpdate.js";
+
+type JanitorialUpdateStaffOptions = {
+  body: StaffUpdate;
+  path: {
+    staff_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialUpdateStaffMutationKey = () =>
   [{ url: "/api/v1/janitorial/staff/:staff_id" }] as const;
 
 export function janitorialUpdateStaffMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialUpdateStaffMutationKey();
   return mutationOptions<
-    JanitorialUpdateStaffStatus200,
+    JanitorialStaffMember,
     ResponseErrorConfig<
-      | JanitorialUpdateStaffStatus401
-      | JanitorialUpdateStaffStatus403
-      | JanitorialUpdateStaffStatus404
-      | JanitorialUpdateStaffStatus409
-      | JanitorialUpdateStaffStatus422
-      | JanitorialUpdateStaffStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateStaffOptions,
     TContext
@@ -57,27 +57,31 @@ export function janitorialUpdateStaffMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/janitorial/staff/{staff_id}`
  * @description Changes a staff member's contractor, role, badge number or active state. Send the revision you last read.
  * @summary Update a staff member
- * {@link /api/v1/janitorial/staff/:staff_id}
  */
 export function useJanitorialUpdateStaff<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialUpdateStaffStatus200,
+      JanitorialStaffMember,
       ResponseErrorConfig<
-        | JanitorialUpdateStaffStatus401
-        | JanitorialUpdateStaffStatus403
-        | JanitorialUpdateStaffStatus404
-        | JanitorialUpdateStaffStatus409
-        | JanitorialUpdateStaffStatus422
-        | JanitorialUpdateStaffStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialUpdateStaffOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +93,18 @@ export function useJanitorialUpdateStaff<TContext>(
   const baseOptions = janitorialUpdateStaffMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialUpdateStaffStatus200,
+    JanitorialStaffMember,
     ResponseErrorConfig<
-      | JanitorialUpdateStaffStatus401
-      | JanitorialUpdateStaffStatus403
-      | JanitorialUpdateStaffStatus404
-      | JanitorialUpdateStaffStatus409
-      | JanitorialUpdateStaffStatus422
-      | JanitorialUpdateStaffStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateStaffOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialUpdateStaffStatus200,
+    JanitorialStaffMember,
     ResponseErrorConfig<
-      | JanitorialUpdateStaffStatus401
-      | JanitorialUpdateStaffStatus403
-      | JanitorialUpdateStaffStatus404
-      | JanitorialUpdateStaffStatus409
-      | JanitorialUpdateStaffStatus422
-      | JanitorialUpdateStaffStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateStaffOptions,
     TContext
@@ -122,14 +116,9 @@ export function useJanitorialUpdateStaff<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialUpdateStaffStatus200,
+    JanitorialStaffMember,
     ResponseErrorConfig<
-      | JanitorialUpdateStaffStatus401
-      | JanitorialUpdateStaffStatus403
-      | JanitorialUpdateStaffStatus404
-      | JanitorialUpdateStaffStatus409
-      | JanitorialUpdateStaffStatus422
-      | JanitorialUpdateStaffStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateStaffOptions,
     TContext

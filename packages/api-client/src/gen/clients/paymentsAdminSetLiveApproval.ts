@@ -4,36 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsAdminSetLiveApprovalOptions,
-  PaymentsAdminSetLiveApprovalResponses,
-} from "../models/PaymentsAdminSetLiveApproval.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MerchantAccountPublic } from "../models/MerchantAccountPublic.js";
+import type { MerchantLiveApproval } from "../models/MerchantLiveApproval.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminSetLiveApprovalResponses = {
+  "200": MerchantAccountPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/payments/admin/merchant-accounts/{organisation_id}/{provider}/live-approval`
  * @description The owner's switch. Approval needs a verified sandbox payment first (409 otherwise). Withdrawing it stops new live checkouts at once.
  * @summary Approve or withdraw live payments for a business
- * {@link /api/v1/payments/admin/merchant-accounts/:organisation_id/:provider/live-approval}
  */
 export function paymentsAdminSetLiveApproval<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<PaymentsAdminSetLiveApprovalOptions, ThrowOnError>
+  options: Options<
+    {
+      body: MerchantLiveApproval;
+      path: {
+        organisation_id: string;
+        provider: "wipay";
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<PaymentsAdminSetLiveApprovalResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsAdminSetLiveApprovalResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsAdminSetLiveApprovalResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/admin/merchant-accounts/{organisation_id}/{provider}/live-approval",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsAdminSetLiveApprovalResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

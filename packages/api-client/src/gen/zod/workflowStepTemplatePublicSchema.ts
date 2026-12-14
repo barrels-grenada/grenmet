@@ -7,19 +7,55 @@ import * as z from "zod";
 import { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
 import { workflowStepInstancePublicPropertiesPurposeEnumSchema } from "./workflowStepInstancePublicPropertiesPurposeEnumSchema.js";
 
+/**
+ * WorkflowStepTemplatePublic
+ */
 export const workflowStepTemplatePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Workflow Template Id
+   */
   workflow_template_id: z.uuid(),
+  /**
+   * Step Order
+   */
   step_order: z.int(),
-  required_role_id: z.union([z.uuid(), z.null()]).optional(),
-  required_user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Required Role Id
+   */
+  required_role_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Required User Id
+   */
+  required_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * RoleAssignmentScope
+   */
   required_scope: roleAssignmentScopeSchema,
+  /**
+   * Is Required
+   */
   is_required: z.boolean(),
+  /**
+   * Scope Enforced
+   */
   scope_enforced: z.boolean().optional().default(true),
   purpose: workflowStepInstancePublicPropertiesPurposeEnumSchema
     .optional()
     .default("APPROVAL"),
+  /**
+   * Label
+   */
   label: z.string().optional().default("Approval"),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

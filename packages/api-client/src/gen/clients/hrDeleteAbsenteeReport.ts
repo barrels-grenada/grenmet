@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrDeleteAbsenteeReportOptions,
-  HrDeleteAbsenteeReportResponses,
-} from "../models/HrDeleteAbsenteeReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteAbsenteeReportResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/hr/absentee-reports/{absentee_report_id}`
  * @description Delete an own DRAFT absentee report. Requires absentee.report.create permission and ownership.
  * @summary Delete a draft absentee report
- * {@link /api/v1/hr/absentee-reports/:absentee_report_id}
  */
 export function hrDeleteAbsenteeReport<ThrowOnError extends boolean = true>(
-  options: Options<HrDeleteAbsenteeReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        absentee_report_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrDeleteAbsenteeReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrDeleteAbsenteeReportResponses, ThrowOnError>
+  >(
+    apiClient<HrDeleteAbsenteeReportResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/hr/absentee-reports/{absentee_report_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrDeleteAbsenteeReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -10,7 +10,6 @@ account and dispute events are acknowledged and not applied; payments already on
 account still apply.
 """
 
-import json
 import logging
 import time
 from collections.abc import Mapping
@@ -28,7 +27,7 @@ from src.payments.providers.stripe import (
     WHSEC_PREFIX,
     StripeProvider,
     normalise_event,
-    verify_signature,
+    verify_event,
 )
 from src.utils.secret_value import secret_value
 
@@ -54,20 +53,13 @@ def _verify(headers: Mapping[str, str], body: bytes) -> dict[str, Any]:
         raise ProviderUnavailableError("Stripe Connect webhooks are not configured")
     # The same test-mode guard as every Stripe call: a live key refuses (503) here too.
     StripeProvider()
-    verify_signature(
-        headers.get("stripe-signature"),
+    return verify_event(
+        headers,
         body,
         secret,
         tolerance_seconds=payments_settings.WEBHOOK_TOLERANCE_SECONDS,
         now=time.time(),
     )
-    try:
-        event = json.loads(body)
-    except ValueError:
-        raise InvalidCallbackError() from None
-    if not isinstance(event, dict):
-        raise InvalidCallbackError()
-    return event
 
 
 async def process_connect_webhook(

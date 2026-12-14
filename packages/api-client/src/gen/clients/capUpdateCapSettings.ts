@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapUpdateCapSettingsOptions,
-  CapUpdateCapSettingsResponses,
-} from "../models/CapUpdateCapSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapSettingsPublic } from "../models/CapSettingsPublic.js";
+import type { CapSettingsUpdate } from "../models/CapSettingsUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapUpdateCapSettingsResponses = {
+  "200": CapSettingsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/cap/settings`
  * @description Updates CAP publication and workflow settings for the current user's organisation.
  * @summary Update CAP settings
- * {@link /api/v1/cap/settings}
  */
 export function capUpdateCapSettings<ThrowOnError extends boolean = true>(
-  options: Options<CapUpdateCapSettingsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapSettingsUpdate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapUpdateCapSettingsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapUpdateCapSettingsResponses, ThrowOnError>>(
+    apiClient<CapUpdateCapSettingsResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/cap/settings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapUpdateCapSettingsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

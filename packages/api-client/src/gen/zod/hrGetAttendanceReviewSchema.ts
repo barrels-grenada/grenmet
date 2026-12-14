@@ -8,41 +8,62 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { attendanceReviewPublicSchema } from "./attendanceReviewPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Attendance Id
+ */
 export const hrGetAttendanceReviewQueryAttendanceIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Correction Id
+ */
 export const hrGetAttendanceReviewQueryCorrectionIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * AttendanceReviewPublic
+ */
 export const hrGetAttendanceReviewStatus200Schema =
   attendanceReviewPublicSchema;
 
-export const hrGetAttendanceReviewStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceReviewStatus400Schema = apiErrorSchema;
 
-export const hrGetAttendanceReviewStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceReviewStatus401Schema = apiErrorSchema;
 
-export const hrGetAttendanceReviewStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceReviewStatus403Schema = apiErrorSchema;
 
-export const hrGetAttendanceReviewStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceReviewStatus404Schema = apiErrorSchema;
 
-export const hrGetAttendanceReviewStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceReviewStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetAttendanceReviewStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetAttendanceReviewResponseSchema =
   hrGetAttendanceReviewStatus200Schema;
@@ -57,6 +78,6 @@ export const hrGetAttendanceReviewErrorSchema = z.union([
 ]);
 
 export const hrGetAttendanceReviewQuerySchema = z.object({
-  attendance_id: z.union([z.uuid(), z.null()]).optional(),
-  correction_id: z.union([z.uuid(), z.null()]).optional(),
+  attendance_id: hrGetAttendanceReviewQueryAttendanceIdSchema,
+  correction_id: hrGetAttendanceReviewQueryCorrectionIdSchema,
 });

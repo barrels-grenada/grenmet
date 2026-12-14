@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetAttendanceReviewOptions,
-  HrGetAttendanceReviewResponses,
-} from "../models/HrGetAttendanceReview.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceReviewPublic } from "../models/AttendanceReviewPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetAttendanceReviewResponses = {
+  "200": AttendanceReviewPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/attendance/review`
  * @description Owner, scoped timesheet reader/approver or named approver can inspect actual times and retained correction proposals. Supply attendance_id or correction_id.
  * @summary Read attendance and correction history for review
- * {@link /api/v1/hr/attendance/review}
  */
 export function hrGetAttendanceReview<ThrowOnError extends boolean = true>(
-  options: Options<HrGetAttendanceReviewOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        attendance_id?: string | null;
+        correction_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetAttendanceReviewResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetAttendanceReviewResponses, ThrowOnError>
+  >(
+    apiClient<HrGetAttendanceReviewResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/attendance/review",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetAttendanceReviewResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,13 +6,40 @@
 import * as z from "zod";
 import { personnelStatusSchema } from "./personnelStatusSchema.js";
 
+/**
+ * StatusReportEntryPublic
+ */
 export const statusReportEntryPublicSchema = z.object({
-  employee_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Employee Name
+   */
+  employee_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Status Report Id
+   */
   status_report_id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * PersonnelStatus
+   */
   personnel_status: personnelStatusSchema,
-  arrival_time: z.union([z.string(), z.null()]).optional(),
-  departure_time: z.union([z.string(), z.null()]).optional(),
-  notes: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Arrival Time
+   */
+  arrival_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Departure Time
+   */
+  departure_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string(), z.null().nullable()]).optional(),
 });

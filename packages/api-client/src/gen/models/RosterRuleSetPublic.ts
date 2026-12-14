@@ -11,13 +11,11 @@ export type RosterRuleSetPublic = {
   /**
    * @description ROTATION: consecutive-shift and days-off rules; WEEKDAYS: Monday to Friday.
    * @default 'ROTATION'
-   * @type string | undefined
    */
   work_pattern?: WorkPattern;
   /**
    * @description Which hour limits apply: shift workers or non-shift (Monday to Friday) staff.
    * @default 'SHIFT'
-   * @type string | undefined
    */
   worker_type?: WorkerType;
   max_consecutive_shifts?: number | null;
@@ -30,71 +28,58 @@ export type RosterRuleSetPublic = {
   notice_days?: number | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   overtime_bands_enabled?: boolean;
   /**
    * @default '4'
-   * @type string | undefined
    */
   weekday_first_hours?: string;
   /**
    * @default '1.5'
-   * @type string | undefined
    */
   weekday_first_rate?: string;
   /**
    * @default '2'
-   * @type string | undefined
    */
   weekday_after_rate?: string;
   /**
    * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
    * @default '08:00'
-   * @type string | undefined
    */
   saturday_window_start?: string;
   /**
    * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
    * @default '12:00'
-   * @type string | undefined
    */
   saturday_window_end?: string;
   /**
    * @default '1.5'
-   * @type string | undefined
    */
   saturday_window_rate?: string;
   /**
    * @default '2'
-   * @type string | undefined
    */
   saturday_after_rate?: string;
   /**
    * @default '8'
-   * @type string | undefined
    */
   rest_day_first_hours?: string;
   /**
    * @default '2'
-   * @type string | undefined
    */
   rest_day_first_rate?: string;
   /**
    * @default '3'
-   * @type string | undefined
    */
   rest_day_after_rate?: string;
   /**
    * @default '2'
-   * @type string | undefined
    */
   after_midnight_rate?: string;
   organisation_id: string;
   department_id?: string | null;
   /**
    * @description Where an effective rule set comes from.
-   * @type string
    */
   source: RuleSetSource;
   updated_by_user_id?: string | null;

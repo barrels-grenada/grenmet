@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrActionShiftSwapOptions,
-  HrActionShiftSwapResponses,
-} from "../models/HrActionShiftSwap.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ShiftSwapAction } from "../models/ShiftSwapAction.js";
+import type { ShiftSwapRequestPublic } from "../models/ShiftSwapRequestPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrActionShiftSwapResponses = {
+  "200": ShiftSwapRequestPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/shift-swaps/{shift_swap_id}/action`
  * @description Approve or reject a shift swap request. Requires shift_swap.request.action and scope over the requesting user.
  * @summary Action shift swap request
- * {@link /api/v1/hr/shift-swaps/:shift_swap_id/action}
  */
 export function hrActionShiftSwap<ThrowOnError extends boolean = true>(
-  options: Options<HrActionShiftSwapOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ShiftSwapAction;
+      path: {
+        shift_swap_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrActionShiftSwapResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrActionShiftSwapResponses, ThrowOnError>>(
+    apiClient<HrActionShiftSwapResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/shift-swaps/{shift_swap_id}/action",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrActionShiftSwapResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

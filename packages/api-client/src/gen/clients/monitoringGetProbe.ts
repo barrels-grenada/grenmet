@@ -4,28 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  MonitoringGetProbeOptions,
-  MonitoringGetProbeResponses,
-} from "../models/MonitoringGetProbe.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProbeReport } from "../models/ProbeReport.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type MonitoringGetProbeResponses = {
+  "200": ProbeReport;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError;
+  "503": ProbeReport;
+};
 
 /**
+ * `GET /api/v1/monitoring/admin/freshness/probe`
  * @description For Better Stack and other plain HTTP monitors. Send the probe secret as `Authorization: Bearer <MONITORING_PROBE_TOKEN>` (a header, never the URL). 200 with `healthy: true` when every check passes; 503 with `healthy: false` and the names of the failing checks otherwise. Returns verdict, check names and a time only: no counts, recipients, payloads or error text. Not user authenticated; the secret is the one grant, equal to monitoring.freshness.read. Answers 404 when the secret is not configured and 429 when called too often.
  * @summary Uptime probe: is ingest fresh and the email outbox clear
- * {@link /api/v1/monitoring/admin/freshness/probe}
  */
 export function monitoringGetProbe<ThrowOnError extends boolean = true>(
-  options: Options<MonitoringGetProbeOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        authorization?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<MonitoringGetProbeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<MonitoringGetProbeResponses, ThrowOnError>>(
+    apiClient<MonitoringGetProbeResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/monitoring/admin/freshness/probe",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<MonitoringGetProbeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

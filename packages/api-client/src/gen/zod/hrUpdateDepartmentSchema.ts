@@ -9,30 +9,45 @@ import { departmentPublicSchema } from "./departmentPublicSchema.js";
 import { departmentUpdateSchema } from "./departmentUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrUpdateDepartmentPathDepartmentIdSchema = z.string();
 
+/**
+ * DepartmentPublic
+ */
 export const hrUpdateDepartmentStatus200Schema = departmentPublicSchema;
 
-export const hrUpdateDepartmentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateDepartmentStatus400Schema = apiErrorSchema;
 
-export const hrUpdateDepartmentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateDepartmentStatus401Schema = apiErrorSchema;
 
-export const hrUpdateDepartmentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateDepartmentStatus403Schema = apiErrorSchema;
 
-export const hrUpdateDepartmentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateDepartmentStatus404Schema = apiErrorSchema;
 
-export const hrUpdateDepartmentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrUpdateDepartmentStatus422Schema = validationErrorResponseSchema;
 
 export const hrUpdateDepartmentResponseSchema =
   hrUpdateDepartmentStatus200Schema;
@@ -45,8 +60,11 @@ export const hrUpdateDepartmentErrorSchema = z.union([
   hrUpdateDepartmentStatus422Schema,
 ]);
 
+/**
+ * DepartmentUpdate
+ */
 export const hrUpdateDepartmentBodySchema = departmentUpdateSchema;
 
 export const hrUpdateDepartmentPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrUpdateDepartmentPathDepartmentIdSchema,
 });

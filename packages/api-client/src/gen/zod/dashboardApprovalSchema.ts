@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * DashboardApproval
+ */
 export const dashboardApprovalSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Kind
+   */
   kind: z.string(),
-  submitted_at: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.string(), z.null().nullable()]).optional(),
 });

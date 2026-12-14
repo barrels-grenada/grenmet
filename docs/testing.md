@@ -53,7 +53,7 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Docker build | Check actual runtime imports, entrypoints, assets, migration dependencies and image vulnerabilities |
 | Staging | Deployed readiness and representative authenticated workflows using owned synthetic data; verify PDF generation, storage and cross-app authentication |
 | Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect, the public weather pages and the gate scanner (`apps/pwa/printix/e2e`, built with the API address and served by `vite preview`: pair, type a ticket number, admitted once, then refused as already admitted; the event, ticket and pairing come from `src/ticketing/e2e_seed.py`, run by `e2e-api.sh prepare`). Also `apps/pwa/salesbus/e2e` has a spec that no workflow runs yet (ADR-0081, step 5). Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
-| Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow on the commit staging deployed (not the default branch's copy). The run reads the deployed release from the API ready response (`release`), stops untested when it is not that commit, and fails as "staging changed" if a deploy lands mid-run (#3063, the end-to-end testing decision (#3077)): a read-only smoke of the maintained sites (`sites.spec.ts`, hosts in `sites.ts`: barrels.gd, Commit, Babydoll and Elections on Cloudflare Pages are read in production, GET only, tagged `@production-site` and run only by the non-gating `production-sites` job (`SITE_SMOKE=production`; the release gate skips them, #3306), matching the page title and main landmark rather than copy, with analytics requests blocked so the run sends no analytics and is not counted as a visitor; docs, CMS, MBIA and Signal on staging; #2903), public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in, and (#2904) light and dark axe checks of the public pages of cap, gmsdash, admin, docs, Signal and MBIA, failing on serious and critical findings only. Read-only signed-out permission checks of the cap desk and gmsdash on staging (`cap-desk-signed-out.spec.ts`, `gmsdash-signed-out.spec.ts`: a signed-out visit goes to sign-in and shows no staff page; #2902). Signed-in staff pages need the throwaway journeys stack, not staging: the cap desk board and new warning (`apps/web/cap/e2e/`, `@journey-cap-desk-board`, `@journey-cap-desk-new-warning`, #2902) and the GMS portal (gaa-admin). The gmsdash signed-in journeys (dashboard, meteogram) are held until gmsdash joins `e2e.yml` (owner-merge, #2902). Admin is not covered yet. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
+| Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow on the commit staging deployed (not the default branch's copy). The run reads the deployed release from the API ready response (`release`), stops untested when it is not that commit, and fails as "staging changed" if a deploy lands mid-run (#3063, the end-to-end testing decision (#3077)): a read-only smoke of the maintained sites (`sites.spec.ts`, hosts in `sites.ts`: barrels.gd, Commit, Babydoll and Elections on Cloudflare Pages are read in production, GET only, tagged `@production-site` and run only by the non-gating `production-sites` job (`SITE_SMOKE=production`; the release gate skips them, #3306), matching the page title and main landmark rather than copy, with analytics requests blocked so the run sends no analytics and is not counted as a visitor; docs, CMS, MBIA and Signal on staging; #2903), public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in, and (#2904) light and dark axe checks of the public pages of cap, gmsdash, admin, docs, Signal and MBIA, failing on serious and critical findings only. A read-only auth journey (`auth-sign-out.spec.ts`, `@journey-auth-sign-out`, #3748): password sign-in, sign out, and a protected page asks for sign-in again (it ends this browser's session only, so it cannot sign out the other journeys sharing the test account; email-code sign-in stays on the journeys stack, no staging mailbox). Two phone-app journeys (#2697, `pwa-app.ts`): Shop Keeper signs in through auth, records a one-dollar cash sale and voids it (`shopkeeper-sale.spec.ts`, `@journey-shopkeeper-sale`; a write to the test account's own business), and Salesbus signs in and opens Today, read-only (`salesbus-today.spec.ts`, `@journey-salesbus-today`); both need the test account to belong to a business with that app on, and skip or (release gate) fail without the account. Read-only signed-out permission checks of the cap desk and gmsdash on staging (`cap-desk-signed-out.spec.ts`, `gmsdash-signed-out.spec.ts`: a signed-out visit goes to sign-in and shows no staff page; #2902). Signed-in staff pages need the throwaway journeys stack, not staging: the cap desk board and new warning (`apps/web/cap/e2e/`, `@journey-cap-desk-board`, `@journey-cap-desk-new-warning`, #2902) and the GMS portal (gaa-admin). The gmsdash signed-in journeys (dashboard, meteogram) are held until gmsdash joins `e2e.yml` (owner-merge, #2902). Admin is not covered yet. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
 
@@ -209,8 +209,8 @@ pushes and deployment runs always run every suite. The gate jobs (`CI Success`,
 `Run Tests`, `Build Web Apps`) accept a skip only when the selection says the
 suite was not needed.
 
-- **API (`ci-api.yml`).** `test-shard` is a matrix of five jobs, each with its own
-  Postgres service: `shard 1/4` to `4/4` and `fuzz`. Shards use
+- **API (`ci-api.yml`).** `test-shard` is a matrix of nine jobs, each with its own
+  Postgres service: `shard 1/8` to `8/8` and `fuzz`. Shards use
   `pytest --shard i/n` (`tests/conftest.py`, `tests/sharding.py`), which keeps
   whole files together and balances by measured seconds per file
   (`tests/shard_durations.json`; refresh it from a green dev run's JUnit reports
@@ -219,19 +219,32 @@ suite was not needed.
   `addopts = "-m 'not fuzz'"` in `pyproject.toml`; the fuzz job passes `-m fuzz`
   and the shards pass `-m 'not fuzz'`. The migration smoke steps (database
   isolation contract, `alembic upgrade head`, CMS rollback) run in the fuzz job only, the lightest, so no slice waits on them.
+  A pull request into dev that touches only API domain sources and tests runs just
+  the affected tests (`scripts/ci/select-api-tests.mjs`: the changed domains, every
+  domain that imports them, and the tests that import those, plus the flat guard
+  tests) in one job (`shard 1/8 (selected)`), and the fuzz entry only when routes,
+  schemas or migrations changed. The job matrix comes from the `api_matrix` output of
+  `image-selection`; only the `pull_request` event narrows it, in the workflow itself,
+  so the merge queue and pushes always run all nine legs. The coverage floor and
+  endpoint ledger need the whole suite, so they skip on a narrowed pull request and run
+  in the queue. `Run Tests` accepts that skip only for a `pull_request` event with
+  selected targets and a successful `test-shard`; any other skip fails. Shared modules,
+  `conftest`, migrations, non-API code or a `ci:full` label run the whole suite on the
+  pull request too. Adding the `ci:full` label does not re-trigger CI: re-run the
+  workflow (or push) afterwards for the label to take effect.
 - **gaa-admin (`ci-web.yml`).** `gaa-admin-tests` runs
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other
   package (`--filter='!@barrelsgd/web-gaa-admin'`).
 - **Required checks.** The names `Run Tests` (an aggregate job with id `test`),
   `TypeScript Tests`, `Build Web Apps` and `CI Success` are unchanged. `Run Tests`
-  now only passes when all five `test-shard` jobs and `coverage` pass, so
+  now only passes when all nine `test-shard` jobs and `coverage` pass, so
   `ci-success` and any branch-protection rule that names `Run Tests` keep
-  resolving. The new per-shard names (`API Tests (shard 1/4)` ..., `API Tests (fuzz)`,
+  resolving. The new per-shard names (`API Tests (shard 1/8)` ..., `API Tests (fuzz)`,
   `API Coverage Floor`, `gaa-admin Tests (shard i/3)`) are aggregated by those jobs and
   need not be added to branch protection; `build` lists `gaa-admin-tests` in its
   `needs`.
-- **Locally.** `pytest --shard 2/4` reproduces a CI slice. The fuzz suite is skipped
+- **Locally.** `pytest --shard 2/8` reproduces a CI slice. The fuzz suite is skipped
   by default: run it with `pytest -m fuzz`, or run everything with
   `pnpm verify:changed --full`. `pnpm verify:backend -m fuzz` runs only fuzz.
 

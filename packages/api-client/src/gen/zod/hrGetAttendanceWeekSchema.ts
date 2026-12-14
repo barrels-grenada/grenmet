@@ -8,38 +8,58 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { attendanceWeekPublicSchema } from "./attendanceWeekPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Day
+ */
 export const hrGetAttendanceWeekQueryDaySchema = z.iso.date();
 
+/**
+ * Department Id
+ */
 export const hrGetAttendanceWeekQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * AttendanceWeekPublic
+ */
 export const hrGetAttendanceWeekStatus200Schema = attendanceWeekPublicSchema;
 
-export const hrGetAttendanceWeekStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekStatus400Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekStatus401Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekStatus403Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekStatus404Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekStatus409Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetAttendanceWeekStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetAttendanceWeekResponseSchema =
   hrGetAttendanceWeekStatus200Schema;
@@ -54,6 +74,6 @@ export const hrGetAttendanceWeekErrorSchema = z.union([
 ]);
 
 export const hrGetAttendanceWeekQuerySchema = z.object({
-  day: z.iso.date(),
-  department_id: z.union([z.string(), z.null()]).optional(),
+  day: hrGetAttendanceWeekQueryDaySchema,
+  department_id: hrGetAttendanceWeekQueryDepartmentIdSchema,
 });

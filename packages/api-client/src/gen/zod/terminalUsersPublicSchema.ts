@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { terminalUserPublicSchema } from "./terminalUserPublicSchema.js";
 
+/**
+ * TerminalUsersPublic
+ */
 export const terminalUsersPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(terminalUserPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

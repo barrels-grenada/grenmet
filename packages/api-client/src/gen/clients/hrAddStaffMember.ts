@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrAddStaffMemberOptions,
-  HrAddStaffMemberResponses,
-} from "../models/HrAddStaffMember.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StaffAddInput } from "../models/StaffAddInput.js";
+import type { StaffAddResult } from "../models/StaffAddResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrAddStaffMemberResponses = {
+  "200": StaffAddResult;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/org/staff`
  * @description Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.
  * @summary Add a staff member in one step
- * {@link /api/v1/hr/org/staff}
  */
 export function hrAddStaffMember<ThrowOnError extends boolean = true>(
-  options: Options<HrAddStaffMemberOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StaffAddInput;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrAddStaffMemberResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrAddStaffMemberResponses, ThrowOnError>>(
+    apiClient<HrAddStaffMemberResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/org/staff",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrAddStaffMemberResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

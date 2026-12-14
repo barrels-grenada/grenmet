@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * CapReferencePublic
+ */
 export const capReferencePublicSchema = z.object({
+  /**
+   * Sender
+   */
   sender: z.string().min(1).max(255),
+  /**
+   * Identifier
+   */
   identifier: z.string().min(1).max(255),
+  /**
+   * Sent
+   */
   sent: z.iso.datetime(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Sequence
+   */
   sequence: z.int(),
 });

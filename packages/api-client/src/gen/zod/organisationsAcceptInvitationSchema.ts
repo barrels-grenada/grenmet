@@ -9,22 +9,36 @@ import { invitationAcceptSchema } from "./invitationAcceptSchema.js";
 import { myMembershipPublicSchema } from "./myMembershipPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * MyMembershipPublic
+ */
 export const organisationsAcceptInvitationStatus200Schema =
   myMembershipPublicSchema;
 
-export const organisationsAcceptInvitationStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsAcceptInvitationStatus400Schema = apiErrorSchema;
 
-export const organisationsAcceptInvitationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsAcceptInvitationStatus401Schema = apiErrorSchema;
 
-export const organisationsAcceptInvitationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsAcceptInvitationStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsAcceptInvitationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsAcceptInvitationResponseSchema =
   organisationsAcceptInvitationStatus200Schema;
@@ -36,4 +50,7 @@ export const organisationsAcceptInvitationErrorSchema = z.union([
   organisationsAcceptInvitationStatus422Schema,
 ]);
 
+/**
+ * InvitationAccept
+ */
 export const organisationsAcceptInvitationBodySchema = invitationAcceptSchema;

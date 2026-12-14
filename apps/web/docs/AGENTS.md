@@ -1,6 +1,6 @@
 # docs (`@barrelsgd/web-docs`) — agent context
 
-Port **3002**. Hurricane preparedness plan — a static MDX documentation site for airport meteorological operations.
+Port **3002**. Barrels documentation: a static MDX site. It carries Barrels documentation only (#2908): the GAA and GMS documents (hurricane plan, department checklists, staff guides; `Owner: GAA/GMS`) are in `apps/web/gaa-admin/src/content/docs` and served at `gms.barrels.gd/docs` behind sign-in. Do not add GAA/GMS content here. `public/_redirects` sends each old path to `gms.barrels.gd/docs/<path>` (301); `scripts/redirects.test.mjs` checks it against the portal content. The collection is still named `hurricanepages` and the GMS logo and palette remain until the Barrels look is designed.
 
 ## Static export (Cloudflare Pages)
 
@@ -49,7 +49,7 @@ Syntax highlighting via Shiki (`shiki@0.14`, old API — matches what `Code.tsx`
 
 Global MDX components (available on every page): `Button`, `Note`, `CodeGroup`, `code`, `pre`, `h2`, `a`, `wrapper`, `Row`, `Col`, `Properties`, `Property`
 
-Page-specific components (also wired in globally): `Guides`, `HeroPattern`, `Resources`, `Libraries`
+Page-specific component (also wired in globally): `HeroPattern`
 
 ## Search index
 
@@ -85,7 +85,7 @@ node scripts/generate-sections.mjs
    description: 'Optional description.'
    ---
    ```
-2. Add the route to `src/components/Navigation.tsx` if it should appear in the sidebar.
+2. Add the route to `navigation` in `src/components/Navigation.tsx` if it should appear in the sidebar.
 3. Re-run `node scripts/generate-sections.mjs` if dev server is already running.
 
 <!-- BEGIN:nextjs-agent-rules -->

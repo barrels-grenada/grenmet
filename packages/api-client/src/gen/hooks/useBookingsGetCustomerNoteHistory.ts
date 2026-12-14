@@ -11,21 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetCustomerNoteHistory } from "../clients/bookingsGetCustomerNoteHistory.js";
-import type {
-  BookingsGetCustomerNoteHistoryOptions,
-  BookingsGetCustomerNoteHistoryStatus200,
-  BookingsGetCustomerNoteHistoryStatus400,
-  BookingsGetCustomerNoteHistoryStatus401,
-  BookingsGetCustomerNoteHistoryStatus403,
-  BookingsGetCustomerNoteHistoryStatus404,
-  BookingsGetCustomerNoteHistoryStatus422,
-  BookingsGetCustomerNoteHistoryStatus429,
-} from "../models/BookingsGetCustomerNoteHistory.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCustomerNoteHistory } from "../models/BookingCustomerNoteHistory.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetCustomerNoteHistoryOptions = {
+  body?: never;
+  path: {
+    customer_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type BookingsGetCustomerNoteHistoryStatus429 = ApiError | ErrorMessage;
 
 export const bookingsGetCustomerNoteHistoryQueryKey = ({
   path,
-}: Omit<BookingsGetCustomerNoteHistoryOptions, "headers">) =>
+  headers,
+}: Omit<BookingsGetCustomerNoteHistoryOptions, "headers"> & {
+  headers?: BookingsGetCustomerNoteHistoryOptions["headers"];
+}) =>
   [
     {
       url: "/api/v1/bookings/org/customers/:customer_id/notes/history",
@@ -33,28 +44,31 @@ export const bookingsGetCustomerNoteHistoryQueryKey = ({
     },
   ] as const;
 
-type BookingsGetCustomerNoteHistoryQueryKey = ReturnType<
+export type BookingsGetCustomerNoteHistoryQueryKey = ReturnType<
   typeof bookingsGetCustomerNoteHistoryQueryKey
 >;
 
 export function bookingsGetCustomerNoteHistoryQueryOptions(
   { path, headers }: BookingsGetCustomerNoteHistoryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetCustomerNoteHistoryQueryKey({ path });
+  const queryKey = bookingsGetCustomerNoteHistoryQueryKey({ path, headers });
   return queryOptions<
-    BookingsGetCustomerNoteHistoryStatus200,
+    BookingCustomerNoteHistory,
     ResponseErrorConfig<
-      | BookingsGetCustomerNoteHistoryStatus400
-      | BookingsGetCustomerNoteHistoryStatus401
-      | BookingsGetCustomerNoteHistoryStatus403
-      | BookingsGetCustomerNoteHistoryStatus404
-      | BookingsGetCustomerNoteHistoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsGetCustomerNoteHistoryStatus429
     >,
-    BookingsGetCustomerNoteHistoryStatus200,
+    BookingCustomerNoteHistory,
     typeof queryKey
   >({
     queryKey,
@@ -71,13 +85,13 @@ export function bookingsGetCustomerNoteHistoryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/customers/{customer_id}/notes/history`
  * @description Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).
  * @summary Every saved version of a customer's private notes
- * {@link /api/v1/bookings/org/customers/:customer_id/notes/history}
  */
 export function useBookingsGetCustomerNoteHistory<
-  TData = BookingsGetCustomerNoteHistoryStatus200,
-  TQueryData = BookingsGetCustomerNoteHistoryStatus200,
+  TData = BookingCustomerNoteHistory,
+  TQueryData = BookingCustomerNoteHistory,
   TQueryKey extends QueryKey = BookingsGetCustomerNoteHistoryQueryKey,
 >(
   {
@@ -94,13 +108,13 @@ export function useBookingsGetCustomerNoteHistory<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetCustomerNoteHistoryStatus200,
+        BookingCustomerNoteHistory,
         ResponseErrorConfig<
-          | BookingsGetCustomerNoteHistoryStatus400
-          | BookingsGetCustomerNoteHistoryStatus401
-          | BookingsGetCustomerNoteHistoryStatus403
-          | BookingsGetCustomerNoteHistoryStatus404
-          | BookingsGetCustomerNoteHistoryStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | BookingsGetCustomerNoteHistoryStatus429
         >,
         TData,
@@ -109,7 +123,16 @@ export function useBookingsGetCustomerNoteHistory<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -133,16 +156,14 @@ export function useBookingsGetCustomerNoteHistory<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetCustomerNoteHistoryStatus400
-      | BookingsGetCustomerNoteHistoryStatus401
-      | BookingsGetCustomerNoteHistoryStatus403
-      | BookingsGetCustomerNoteHistoryStatus404
-      | BookingsGetCustomerNoteHistoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsGetCustomerNoteHistoryStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

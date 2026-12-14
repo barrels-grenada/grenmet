@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListMyBookingsOptions,
-  BookingsListMyBookingsResponses,
-} from "../models/BookingsListMyBookings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingMyBookingList } from "../models/BookingMyBookingList.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListMyBookingsResponses = {
+  "200": BookingMyBookingList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/bookings/me/bookings`
  * @description The signed-in person's bookings with every business. `upcoming=true` lists soonest first; `upcoming=false` and no filter list newest first. A booking is listed when its business contact is linked to the account (a signed-in booking with a verified matching email, ADR-0058). Accepts a full account token or the account app's session; other apps' tokens get 401. Page with `page` and `size`.
  * @summary My bookings across businesses
- * {@link /api/v1/bookings/me/bookings}
  */
 export function bookingsListMyBookings<ThrowOnError extends boolean = true>(
-  options: Options<BookingsListMyBookingsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        upcoming?: boolean | null;
+        cancelled?: boolean | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<BookingsListMyBookingsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsListMyBookingsResponses, ThrowOnError>
+  >(
+    apiClient<BookingsListMyBookingsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/me/bookings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsListMyBookingsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

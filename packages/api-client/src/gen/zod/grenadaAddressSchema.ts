@@ -6,18 +6,31 @@
 import * as z from "zod";
 import { addressParishSchema } from "./addressParishSchema.js";
 
-export const grenadaAddressSchema = z
-  .strictObject({
-    line_1: z.string().min(1).max(255).describe("Street and number"),
-    line_2: z
-      .union([z.string().max(255), z.null()])
-      .optional()
-      .describe("Optional: apartment, building"),
-    town: z.string().min(1).max(100).describe("Town or village"),
-    parish: addressParishSchema.describe(
-      "Grenada's six parishes plus its two island dependencies, for the person's own\npostal address (#3427). Same values as the HR address parish; auth is a platform\nmodule and does not import HR."
-    ),
-  })
-  .describe(
-    "A postal address in Grenada. The country is always Grenada and is not sent."
-  );
+/**
+ * GrenadaAddress
+ * A postal address in Grenada. The country is always Grenada and is not sent.
+ */
+export const grenadaAddressSchema = z.strictObject({
+  /**
+   * Line 1
+   * Street and number
+   */
+  line_1: z.string().min(1).max(255),
+  /**
+   * Line 2
+   * Optional: apartment, building
+   */
+  line_2: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Town
+   * Town or village
+   */
+  town: z.string().min(1).max(100),
+  /**
+   * AddressParish
+   * Grenada's six parishes plus its two island dependencies, for the person's own
+   * postal address (#3427). Same values as the HR address parish; auth is a platform
+   * module and does not import HR.
+   */
+  parish: addressParishSchema,
+});

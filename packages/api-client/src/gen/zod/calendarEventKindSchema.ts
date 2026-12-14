@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CalendarEventKind
+ */
 export const calendarEventKindSchema = z.enum([
   "MEETING",
   "TRAINING",

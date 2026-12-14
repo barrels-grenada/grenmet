@@ -7,6 +7,5 @@ import type { NotificationPreferenceUpdate } from "./NotificationPreferenceUpdat
 
 /**
  * @description The bare JSON array of preference changes (the wire format is unchanged).
- * @type array
  */
 export type NotificationPreferenceUpdateList = NotificationPreferenceUpdate[];

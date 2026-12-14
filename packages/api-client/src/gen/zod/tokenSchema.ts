@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * Token
+ */
 export const tokenSchema = z.object({
+  /**
+   * Access Token
+   */
   access_token: z.string(),
+  /**
+   * Token Type
+   */
   token_type: z.string().optional().default("bearer"),
 });

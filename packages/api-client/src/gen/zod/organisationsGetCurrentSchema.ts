@@ -8,38 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { currentOrganisationPublicSchema } from "./currentOrganisationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsGetCurrentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * CurrentOrganisationPublic
+ * The organisation resolved from ``X-Barrels-Organisation`` and the caller's role.
+ */
 export const organisationsGetCurrentStatus200Schema =
-  currentOrganisationPublicSchema.describe(
-    "The organisation resolved from ``X-Barrels-Organisation`` and the caller's role."
-  );
+  currentOrganisationPublicSchema;
 
-export const organisationsGetCurrentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGetCurrentStatus400Schema = apiErrorSchema;
 
-export const organisationsGetCurrentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGetCurrentStatus401Schema = apiErrorSchema;
 
-export const organisationsGetCurrentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGetCurrentStatus403Schema = apiErrorSchema;
 
-export const organisationsGetCurrentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGetCurrentStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsGetCurrentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsGetCurrentResponseSchema =
   organisationsGetCurrentStatus200Schema;
@@ -53,10 +66,6 @@ export const organisationsGetCurrentErrorSchema = z.union([
 ]);
 
 export const organisationsGetCurrentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsGetCurrentHeaderXBarrelsOrganisationSchema,
 });

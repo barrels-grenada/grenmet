@@ -1,7 +1,8 @@
 """Every wxproducts write route stamps the signed-in user on the history (#2906).
 
-The revision trails store the user id only, never a name or an email; the history
-routes look the name up when it is shown.
+The revision trails and aviation drafts store the user id only, never a name or an
+email; the history routes look the name up when it is shown. (Product revision
+content still carries the forecaster byline the sheet prints: #3423.)
 """
 
 import httpx
@@ -87,6 +88,13 @@ async def test_write_routes_stamp_the_actor_and_refuse_a_forged_one(
     assert [tuple(row) for row in product_rows] == [(me_id, None)]
     assert [tuple(row) for row in aviation_rows] == [(str(actor.id), None)]
     assert [tuple(row) for row in change_rows] == [(me_id, None)]
+    async with weather_sessions() as session:
+        drafts = (
+            await session.execute(
+                text("SELECT actor_id, actor_name FROM aviation_drafts")
+            )
+        ).all()
+    assert [tuple(row) for row in drafts] == [(str(actor.id), None)]
 
     history = await async_client.get(
         f"{BASE}/products/{product['id']}/history", headers=headers

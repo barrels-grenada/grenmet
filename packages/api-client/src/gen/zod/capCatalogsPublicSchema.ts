@@ -5,14 +5,44 @@
 
 import * as z from "zod";
 
+/**
+ * CapCatalogsPublic
+ */
 export const capCatalogsPublicSchema = z.object({
+  /**
+   * Categories
+   */
   categories: z.array(z.string()),
+  /**
+   * Response Types
+   */
   response_types: z.array(z.string()),
+  /**
+   * Urgencies
+   */
   urgencies: z.array(z.string()),
+  /**
+   * Severities
+   */
   severities: z.array(z.string()),
+  /**
+   * Certainties
+   */
   certainties: z.array(z.string()),
+  /**
+   * Statuses
+   */
   statuses: z.array(z.string()),
+  /**
+   * Message Types
+   */
   message_types: z.array(z.string()),
+  /**
+   * Scopes
+   */
   scopes: z.array(z.string()),
+  /**
+   * Languages
+   */
   languages: z.array(z.string()),
 });

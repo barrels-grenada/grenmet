@@ -8,18 +8,15 @@ import type { MerchantEnvironment } from "./MerchantEnvironment.js";
 /**
  * @description Set the business's WiPay account. A blank (omitted) secret keeps the stored one;
  * a new account needs its ``api_key``. Secrets are never returned.
- * @type object
  */
 export type MerchantAccountUpsert = {
   /**
    * @description `sandbox` for test payments; `live` only after the owner approves it.
-   * @type string
    */
   environment: MerchantEnvironment;
   /**
    * @description Off: no checkout is started.
    * @default false
-   * @type boolean | undefined
    */
   enabled?: boolean;
   /**

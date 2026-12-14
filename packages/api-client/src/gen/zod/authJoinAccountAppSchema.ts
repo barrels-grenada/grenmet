@@ -9,28 +9,41 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { appJoinResultSchema } from "./appJoinResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authJoinAccountAppPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * AppJoinResult
+ */
 export const authJoinAccountAppStatus200Schema = appJoinResultSchema;
 
-export const authJoinAccountAppStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authJoinAccountAppStatus401Schema = apiErrorSchema;
 
-export const authJoinAccountAppStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authJoinAccountAppStatus403Schema = apiErrorSchema;
 
-export const authJoinAccountAppStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authJoinAccountAppStatus404Schema = apiErrorSchema;
 
-export const authJoinAccountAppStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authJoinAccountAppStatus422Schema = validationErrorResponseSchema;
 
 export const authJoinAccountAppResponseSchema =
   authJoinAccountAppStatus200Schema;
@@ -42,8 +55,11 @@ export const authJoinAccountAppErrorSchema = z.union([
   authJoinAccountAppStatus422Schema,
 ]);
 
+/**
+ * AccountSessionRequest
+ */
 export const authJoinAccountAppBodySchema = accountSessionRequestSchema;
 
 export const authJoinAccountAppPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authJoinAccountAppPathAppSchema,
 });

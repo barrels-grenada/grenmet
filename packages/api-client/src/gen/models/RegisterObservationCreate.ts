@@ -9,16 +9,13 @@ export type RegisterObservationCreate = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   station_id: string;
   station_name?: string | null;
   aerodrome_icao?: string | null;
   kind: ObservationRecordPropertiesKindEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   observed_at: string;
   issued_at?: string | null;
@@ -39,9 +36,7 @@ export type RegisterObservationCreate = {
     [key: string]: unknown;
   } | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string | undefined
    */
   id?: string;
 };

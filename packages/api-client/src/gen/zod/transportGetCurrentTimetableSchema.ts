@@ -8,22 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timetableVersionDetailSchema } from "./timetableVersionDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TimetableVersionDetail
+ */
 export const transportGetCurrentTimetableStatus200Schema =
   timetableVersionDetailSchema;
 
-export const transportGetCurrentTimetableStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetCurrentTimetableStatus401Schema = apiErrorSchema;
 
-export const transportGetCurrentTimetableStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetCurrentTimetableStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const transportGetCurrentTimetableStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const transportGetCurrentTimetableStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetCurrentTimetableStatus503Schema = apiErrorSchema;
 
 export const transportGetCurrentTimetableResponseSchema =
   transportGetCurrentTimetableStatus200Schema;

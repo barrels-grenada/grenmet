@@ -11,29 +11,25 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRequestStaffAccess } from "../clients/authRequestStaffAccess.js";
-import type {
-  AuthRequestStaffAccessStatus200,
-  AuthRequestStaffAccessStatus401,
-  AuthRequestStaffAccessStatus403,
-  AuthRequestStaffAccessStatus422,
-} from "../models/AuthRequestStaffAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authRequestStaffAccessMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/staff-access-request" }] as const;
 
 export function authRequestStaffAccessMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRequestStaffAccessMutationKey();
   return mutationOptions<
-    AuthRequestStaffAccessStatus200,
-    ResponseErrorConfig<
-      | AuthRequestStaffAccessStatus401
-      | AuthRequestStaffAccessStatus403
-      | AuthRequestStaffAccessStatus422
-    >,
+    UserPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     undefined,
     TContext
   >({
@@ -45,24 +41,29 @@ export function authRequestStaffAccessMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/staff-access-request`
  * @description Ask administrators for GAA/GMS staff access. Adds the account to staff setup and the approval queue; repeating the request keeps the first date.
  * @summary Request staff access
- * {@link /api/v1/auth/users/me/staff-access-request}
  */
 export function useAuthRequestStaffAccess<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRequestStaffAccessStatus200,
-      ResponseErrorConfig<
-        | AuthRequestStaffAccessStatus401
-        | AuthRequestStaffAccessStatus403
-        | AuthRequestStaffAccessStatus422
-      >,
+      UserPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,23 +75,15 @@ export function useAuthRequestStaffAccess<TContext>(
   const baseOptions = authRequestStaffAccessMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRequestStaffAccessStatus200,
-    ResponseErrorConfig<
-      | AuthRequestStaffAccessStatus401
-      | AuthRequestStaffAccessStatus403
-      | AuthRequestStaffAccessStatus422
-    >,
+    UserPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     undefined,
     TContext
   >;
 
   return useMutation<
-    AuthRequestStaffAccessStatus200,
-    ResponseErrorConfig<
-      | AuthRequestStaffAccessStatus401
-      | AuthRequestStaffAccessStatus403
-      | AuthRequestStaffAccessStatus422
-    >,
+    UserPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     undefined,
     TContext
   >(
@@ -101,12 +94,8 @@ export function useAuthRequestStaffAccess<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRequestStaffAccessStatus200,
-    ResponseErrorConfig<
-      | AuthRequestStaffAccessStatus401
-      | AuthRequestStaffAccessStatus403
-      | AuthRequestStaffAccessStatus422
-    >,
+    UserPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     undefined,
     TContext
   >;

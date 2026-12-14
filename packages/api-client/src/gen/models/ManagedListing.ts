@@ -22,9 +22,7 @@ import type { TierPublic } from "./TierPublic.js";
 
 export type ManagedListing = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   slug: string;
@@ -34,15 +32,11 @@ export type ManagedListing = {
   parish: GroupDetailPropertiesParishEnum;
   venue: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   admission: ListingCardPropertiesAdmissionEnum;
@@ -60,17 +54,14 @@ export type ManagedListing = {
   listing_type?: EventCategoryNodePropertiesAppliesToItemsEnum;
   /**
    * @default 'public'
-   * @type string | undefined
    */
   access_type?: ListingCardPropertiesAccessTypeEnum;
   /**
    * @default 'free'
-   * @type string | undefined
    */
   pricing_type?: ListingCardPropertiesPricingTypeEnum;
   /**
    * @default 'none'
-   * @type string | undefined
    */
   booking_mode?: ListingCardPropertiesBookingModeEnum;
   category_slug?: string | null;
@@ -88,12 +79,10 @@ export type ManagedListing = {
   cancellation_fee_value: number;
   /**
    * @default 'draft'
-   * @type string
    */
   status: ListingUpsertPropertiesStatusEnum;
   /**
    * @default 'public'
-   * @type string
    */
   visibility: ListingUpsertPropertiesVisibilityEnum;
 };

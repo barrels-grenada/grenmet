@@ -9,26 +9,43 @@ import { publicSiteAdminSchema } from "./publicSiteAdminSchema.js";
 import { publicSiteUpdateSchema } from "./publicSiteUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site Id
+ */
 export const organisationsUpdateAdminSitePathSiteIdSchema = z.string();
 
+/**
+ * PublicSiteAdmin
+ * A public site's settings for organisation admins and the control plane.
+ * The Turnstile secret is write-only: only whether it is set is returned.
+ */
 export const organisationsUpdateAdminSiteStatus200Schema =
-  publicSiteAdminSchema.describe(
-    "A public site's settings for organisation admins and the control plane.\n\nThe Turnstile secret is write-only: only whether it is set is returned."
-  );
+  publicSiteAdminSchema;
 
-export const organisationsUpdateAdminSiteStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateAdminSiteStatus401Schema = apiErrorSchema;
 
-export const organisationsUpdateAdminSiteStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateAdminSiteStatus403Schema = apiErrorSchema;
 
-export const organisationsUpdateAdminSiteStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateAdminSiteStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsUpdateAdminSiteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsUpdateAdminSiteResponseSchema =
   organisationsUpdateAdminSiteStatus200Schema;
@@ -40,11 +57,13 @@ export const organisationsUpdateAdminSiteErrorSchema = z.union([
   organisationsUpdateAdminSiteStatus422Schema,
 ]);
 
-export const organisationsUpdateAdminSiteBodySchema =
-  publicSiteUpdateSchema.describe(
-    "Only the fields sent change. Send ``null`` to clear a nullable setting,\nincluding ``turnstile_secret``. The key and owner never change."
-  );
+/**
+ * PublicSiteUpdate
+ * Only the fields sent change. Send ``null`` to clear a nullable setting,
+ * including ``turnstile_secret``. The key and owner never change.
+ */
+export const organisationsUpdateAdminSiteBodySchema = publicSiteUpdateSchema;
 
 export const organisationsUpdateAdminSitePathSchema = z.object({
-  site_id: z.string(),
+  site_id: organisationsUpdateAdminSitePathSiteIdSchema,
 });

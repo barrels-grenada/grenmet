@@ -6,15 +6,45 @@
 import * as z from "zod";
 import { accountAppPublicPropertiesSourceAnyOfEnumSchema } from "./accountAppPublicPropertiesSourceAnyOfEnumSchema.js";
 
+/**
+ * AccountAppPublic
+ */
 export const accountAppPublicSchema = z.object({
+  /**
+   * Key
+   */
   key: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Joined
+   */
   joined: z.boolean(),
+  /**
+   * Can Join
+   */
   can_join: z.boolean(),
+  /**
+   * Pending
+   */
   pending: z.boolean().optional().default(false),
+  /**
+   * Can Leave
+   */
   can_leave: z.boolean(),
-  connected_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Connected At
+   */
+  connected_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Source
+   */
   source: z
-    .union([accountAppPublicPropertiesSourceAnyOfEnumSchema, z.null()])
+    .union([
+      accountAppPublicPropertiesSourceAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
 });

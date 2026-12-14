@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { deliveryOutcomeSchema } from "./deliveryOutcomeSchema.js";
 
+/**
+ * PostAccepted
+ */
 export const postAcceptedSchema = z.object({
+  /**
+   * Ok
+   */
   ok: z.boolean().optional().default(true),
+  /**
+   * Deliveries
+   */
   deliveries: z.array(deliveryOutcomeSchema),
 });

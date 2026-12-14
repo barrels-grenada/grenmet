@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsListCategoriesOptions,
-  IncidentsListCategoriesResponses,
-} from "../models/IncidentsListCategories.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCategoryList } from "../models/IncidentCategoryList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsListCategoriesResponses = {
+  "200": IncidentCategoryList;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/incidents/org/categories`
  * @description Each with its checklist. Archived ones only with `include_archived`.
  * @summary List incident categories
- * {@link /api/v1/incidents/org/categories}
  */
 export function incidentsListCategories<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsListCategoriesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        include_archived?: boolean;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<IncidentsListCategoriesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsListCategoriesResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsListCategoriesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/incidents/org/categories",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsListCategoriesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

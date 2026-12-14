@@ -8,40 +8,63 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { memberListPublicSchema } from "./memberListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsListMembersAdminPathOrganisationIdSchema = z.string();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const organisationsListMembersAdminQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const organisationsListMembersAdminQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * MemberListPublic
+ */
 export const organisationsListMembersAdminStatus200Schema =
   memberListPublicSchema;
 
-export const organisationsListMembersAdminStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListMembersAdminStatus401Schema = apiErrorSchema;
 
-export const organisationsListMembersAdminStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListMembersAdminStatus403Schema = apiErrorSchema;
 
-export const organisationsListMembersAdminStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListMembersAdminStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsListMembersAdminStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsListMembersAdminResponseSchema =
   organisationsListMembersAdminStatus200Schema;
@@ -54,22 +77,10 @@ export const organisationsListMembersAdminErrorSchema = z.union([
 ]);
 
 export const organisationsListMembersAdminPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: organisationsListMembersAdminPathOrganisationIdSchema,
 });
 
 export const organisationsListMembersAdminQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: organisationsListMembersAdminQueryPageSchema,
+  size: organisationsListMembersAdminQuerySizeSchema,
 });

@@ -6,16 +6,52 @@
 import * as z from "zod";
 import { payBasisSchema } from "./payBasisSchema.js";
 
+/**
+ * EmployeeBasicPayPublic
+ */
 export const employeeBasicPayPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * PayBasis
+   */
   pay_basis: payBasisSchema,
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
+  /**
+   * Standard Monthly Hours
+   */
   standard_monthly_hours: z.string(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  reason: z.union([z.string(), z.null()]),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
 });

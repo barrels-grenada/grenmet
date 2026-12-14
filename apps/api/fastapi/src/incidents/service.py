@@ -644,6 +644,7 @@ async def reopen_incident(
     if incident.status != IncidentStatus.CLOSED.value:
         raise IncidentConflictError("Only a closed incident can be reopened")
     transitions.move_incident(incident, IncidentStatus.OPEN, actor_id=actor.id)
+    reopened_at = utc_now()
     entry = await _timeline(
         session,
         incident,
@@ -664,6 +665,7 @@ async def reopen_incident(
         event_key=incident_notifications.REOPENED,
         context={"reference": incident.reference},
     )
+    await incident_events.publish_reopened(session, incident, reopened_at)
     await session.flush()
     return incident
 

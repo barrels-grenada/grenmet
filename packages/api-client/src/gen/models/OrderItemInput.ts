@@ -5,15 +5,12 @@
 
 export type OrderItemInput = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   tier_id: string;
   /**
    * @minimum 1
    * @maximum 50
-   * @type integer
    */
   quantity: number;
 };

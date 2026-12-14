@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authDeleteUserMe } from "../clients/authDeleteUserMe.js";
-import type {
-  AuthDeleteUserMeOptions,
-  AuthDeleteUserMeStatus200,
-  AuthDeleteUserMeStatus401,
-  AuthDeleteUserMeStatus403,
-  AuthDeleteUserMeStatus422,
-} from "../models/AuthDeleteUserMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { UserDeleteMe } from "../models/UserDeleteMe.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthDeleteUserMeOptions = {
+  body?: UserDeleteMe;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authDeleteUserMeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me" }] as const;
 
 export function authDeleteUserMeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authDeleteUserMeMutationKey();
   return mutationOptions<
-    AuthDeleteUserMeStatus200,
-    ResponseErrorConfig<
-      | AuthDeleteUserMeStatus401
-      | AuthDeleteUserMeStatus403
-      | AuthDeleteUserMeStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthDeleteUserMeOptions,
     TContext
   >({
@@ -46,24 +49,29 @@ export function authDeleteUserMeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/users/me`
  * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.
  * @summary Delete current user
- * {@link /api/v1/auth/users/me}
  */
 export function useAuthDeleteUserMe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthDeleteUserMeStatus200,
-      ResponseErrorConfig<
-        | AuthDeleteUserMeStatus401
-        | AuthDeleteUserMeStatus403
-        | AuthDeleteUserMeStatus422
-      >,
+      Message,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthDeleteUserMeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +83,15 @@ export function useAuthDeleteUserMe<TContext>(
   const baseOptions = authDeleteUserMeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthDeleteUserMeStatus200,
-    ResponseErrorConfig<
-      | AuthDeleteUserMeStatus401
-      | AuthDeleteUserMeStatus403
-      | AuthDeleteUserMeStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthDeleteUserMeOptions,
     TContext
   >;
 
   return useMutation<
-    AuthDeleteUserMeStatus200,
-    ResponseErrorConfig<
-      | AuthDeleteUserMeStatus401
-      | AuthDeleteUserMeStatus403
-      | AuthDeleteUserMeStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthDeleteUserMeOptions,
     TContext
   >(
@@ -102,12 +102,8 @@ export function useAuthDeleteUserMe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthDeleteUserMeStatus200,
-    ResponseErrorConfig<
-      | AuthDeleteUserMeStatus401
-      | AuthDeleteUserMeStatus403
-      | AuthDeleteUserMeStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthDeleteUserMeOptions,
     TContext
   >;

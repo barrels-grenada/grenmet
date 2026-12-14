@@ -8,53 +8,76 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingScanPageSchema } from "./ticketingScanPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingListOrgScansPathEventIdSchema = z.uuid();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const ticketingListOrgScansQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Scans per page
+ */
 export const ticketingListOrgScansQuerySizeSchema = z
   .int()
   .min(1)
   .max(100)
   .optional()
-  .default(20)
-  .describe("Scans per page");
+  .default(20);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.
+ */
 export const ticketingListOrgScansHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * TicketingScanPage
+ */
 export const ticketingListOrgScansStatus200Schema = ticketingScanPageSchema;
 
-export const ticketingListOrgScansStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListOrgScansStatus400Schema = apiErrorSchema;
 
-export const ticketingListOrgScansStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListOrgScansStatus401Schema = apiErrorSchema;
 
-export const ticketingListOrgScansStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListOrgScansStatus403Schema = apiErrorSchema;
 
-export const ticketingListOrgScansStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListOrgScansStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingListOrgScansStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingListOrgScansResponseSchema =
   ticketingListOrgScansStatus200Schema;
@@ -68,31 +91,15 @@ export const ticketingListOrgScansErrorSchema = z.union([
 ]);
 
 export const ticketingListOrgScansPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingListOrgScansPathEventIdSchema,
 });
 
 export const ticketingListOrgScansQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(100)
-    .optional()
-    .default(20)
-    .describe("Scans per page"),
+  page: ticketingListOrgScansQueryPageSchema,
+  size: ticketingListOrgScansQuerySizeSchema,
 });
 
 export const ticketingListOrgScansHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-    ),
+  "X-Barrels-Organisation":
+    ticketingListOrgScansHeaderXBarrelsOrganisationSchema,
 });

@@ -6,12 +6,17 @@
 import * as z from "zod";
 import { approvalLineSchema } from "./approvalLineSchema.js";
 
+/**
+ * RequisitionApprove
+ */
 export const requisitionApproveSchema = z.object({
-  lines: z
-    .union([z.array(approvalLineSchema), z.null()])
-    .optional()
-    .describe(
-      "Per-line approved quantities; omitted lines are approved as requested"
-    ),
-  note: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Lines
+   * Per-line approved quantities; omitted lines are approved as requested
+   */
+  lines: z.union([z.array(approvalLineSchema), z.null().nullable()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

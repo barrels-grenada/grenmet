@@ -4,29 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthEmailRequestOptions,
-  AuthEmailRequestResponses,
-} from "../models/AuthEmailRequest.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmailRequest } from "../models/EmailRequest.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthEmailRequestResponses = {
+  "200": Message;
+  "400": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/password/setup`
  * @description Request verified password setup. Intentionally public; proof of account ownership is required to establish a session.
  * @summary Request verified password setup
- * {@link /api/v1/auth/password/setup}
  */
 export function authEmailRequest<ThrowOnError extends boolean = true>(
-  options: Options<AuthEmailRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmailRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthEmailRequestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthEmailRequestResponses, ThrowOnError>>(
+    apiClient<AuthEmailRequestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/password/setup",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthEmailRequestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

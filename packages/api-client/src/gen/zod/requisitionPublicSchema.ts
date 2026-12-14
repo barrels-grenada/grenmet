@@ -7,28 +7,100 @@ import * as z from "zod";
 import { requisitionLinePublicSchema } from "./requisitionLinePublicSchema.js";
 import { requisitionStatusSchema } from "./requisitionStatusSchema.js";
 
+/**
+ * RequisitionPublic
+ */
 export const requisitionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Number
+   */
   number: z.int(),
+  /**
+   * Reference
+   */
   reference: z.string(),
+  /**
+   * RequisitionStatus
+   */
   status: requisitionStatusSchema,
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Department Name
+   */
   department_name: z.string(),
+  /**
+   * Requester User Id
+   */
   requester_user_id: z.uuid(),
+  /**
+   * Requester Name
+   */
   requester_name: z.string(),
-  purpose: z.union([z.string(), z.null()]),
-  needed_by: z.union([z.iso.date(), z.null()]),
+  /**
+   * Purpose
+   */
+  purpose: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Needed By
+   */
+  needed_by: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Lines
+   */
   lines: z.array(requisitionLinePublicSchema),
-  submitted_at: z.union([z.iso.datetime(), z.null()]),
-  decided_at: z.union([z.iso.datetime(), z.null()]),
-  decided_by_user_id: z.union([z.uuid(), z.null()]),
-  decision_note: z.union([z.string(), z.null()]),
-  delivered_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Decided At
+   */
+  decided_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Decided By User Id
+   */
+  decided_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Decision Note
+   */
+  decision_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Delivered At
+   */
+  delivered_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
+  /**
+   * Can Edit
+   */
   can_edit: z.boolean(),
+  /**
+   * Can Cancel
+   */
   can_cancel: z.boolean(),
+  /**
+   * Can Approve
+   */
   can_approve: z.boolean(),
+  /**
+   * Can Deliver
+   */
   can_deliver: z.boolean(),
 });

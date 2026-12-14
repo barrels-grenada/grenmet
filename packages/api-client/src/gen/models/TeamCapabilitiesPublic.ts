@@ -7,7 +7,6 @@ import type { MembershipRole } from "./MembershipRole.js";
 
 /**
  * @description What the caller may do on the Team screen.
- * @type object
  */
 export type TeamCapabilitiesPublic = {
   role: MembershipRole;

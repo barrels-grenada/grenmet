@@ -10,24 +10,49 @@ import { registerObservationCorrectionSchema } from "./registerObservationCorrec
 import { registerObservationReadSchema } from "./registerObservationReadSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Observation Id
+ */
 export const eregisterCorrectRegisterObservationPathObservationIdSchema =
   z.uuid();
 
+/**
+ * RegisterObservationRead
+ */
 export const eregisterCorrectRegisterObservationStatus201Schema =
   registerObservationReadSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterCorrectRegisterObservationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterCorrectRegisterObservationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterCorrectRegisterObservationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterCorrectRegisterObservationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * Response 422 Eregistercorrectregisterobservation
+ */
 export const eregisterCorrectRegisterObservationStatus422Schema = z.union([
   eregisterValidationErrorSchema,
   validationErrorResponseSchema,
@@ -44,11 +69,13 @@ export const eregisterCorrectRegisterObservationErrorSchema = z.union([
   eregisterCorrectRegisterObservationStatus422Schema,
 ]);
 
+/**
+ * RegisterObservationCorrection
+ * The replacement for an observation; station, kind and time are kept.
+ */
 export const eregisterCorrectRegisterObservationBodySchema =
-  registerObservationCorrectionSchema.describe(
-    "The replacement for an observation; station, kind and time are kept."
-  );
+  registerObservationCorrectionSchema;
 
 export const eregisterCorrectRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterCorrectRegisterObservationPathObservationIdSchema,
 });

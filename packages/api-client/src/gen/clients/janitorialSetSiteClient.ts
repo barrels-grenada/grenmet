@@ -4,33 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialSetSiteClientOptions,
-  JanitorialSetSiteClientResponses,
-} from "../models/JanitorialSetSiteClient.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
+import type { SiteClientSet } from "../models/SiteClientSet.js";
+
+type JanitorialSetSiteClientResponses = {
+  "200": JanitorialSiteLinks;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PUT /api/v1/janitorial/sites/{site_id}/client`
  * @description Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422.
  * @summary Set a site's client organisation
- * {@link /api/v1/janitorial/sites/:site_id/client}
  */
 export function janitorialSetSiteClient<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialSetSiteClientOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SiteClientSet;
+      path: {
+        site_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialSetSiteClientResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialSetSiteClientResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialSetSiteClientResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/janitorial/sites/{site_id}/client",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialSetSiteClientResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

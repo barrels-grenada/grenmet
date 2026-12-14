@@ -6,10 +6,15 @@
 import * as z from "zod";
 import { publicProductDetailSchema } from "./publicProductDetailSchema.js";
 
-export const issuedProductsSchema = z
-  .object({
-    products: z.array(publicProductDetailSchema),
-  })
-  .describe(
-    "Recently published products, newest first, current or expired (#1197).\n\nThe public archive and RSS feed read this; each item has a permanent page and\nPDF. Withdrawn products are not listed."
-  );
+/**
+ * IssuedProducts
+ * Recently published products, newest first, current or expired (#1197).
+ * The public archive and RSS feed read this; each item has a permanent page and
+ * PDF. Withdrawn products are not listed.
+ */
+export const issuedProductsSchema = z.object({
+  /**
+   * Products
+   */
+  products: z.array(publicProductDetailSchema),
+});

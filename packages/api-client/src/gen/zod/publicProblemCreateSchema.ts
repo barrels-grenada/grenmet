@@ -6,9 +6,23 @@
 import * as z from "zod";
 import { cleanerProblemPropertiesCategoryEnumSchema } from "./cleanerProblemPropertiesCategoryEnumSchema.js";
 
+/**
+ * PublicProblemCreate
+ */
 export const publicProblemCreateSchema = z.object({
+  /**
+   * Qrtoken
+   */
   qrToken: z.string().max(100),
   category: cleanerProblemPropertiesCategoryEnumSchema,
+  /**
+   * Description
+   */
   description: z.string().min(1).max(1000),
-  turnstileToken: z.union([z.string().max(2048), z.null()]).optional(),
+  /**
+   * Turnstiletoken
+   */
+  turnstileToken: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
 });

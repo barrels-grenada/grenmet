@@ -11,35 +11,43 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetUsers } from "../clients/authGetUsers.js";
-import type {
-  AuthGetUsersOptions,
-  AuthGetUsersStatus200,
-  AuthGetUsersStatus401,
-  AuthGetUsersStatus403,
-  AuthGetUsersStatus422,
-} from "../models/AuthGetUsers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseUserPublic } from "../models/PaginatedResponseUserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetUsersOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const authGetUsersQueryKey = ({
   query,
 }: Omit<AuthGetUsersOptions, "headers"> = {}) =>
   [{ url: "/api/v1/auth/users" }, ...(query ? [query] : [])] as const;
 
-type AuthGetUsersQueryKey = ReturnType<typeof authGetUsersQueryKey>;
+export type AuthGetUsersQueryKey = ReturnType<typeof authGetUsersQueryKey>;
 
 export function authGetUsersQueryOptions(
   { query }: AuthGetUsersOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetUsersQueryKey({ query });
   return queryOptions<
-    AuthGetUsersStatus200,
-    ResponseErrorConfig<
-      AuthGetUsersStatus401 | AuthGetUsersStatus403 | AuthGetUsersStatus422
-    >,
-    AuthGetUsersStatus200,
+    PaginatedResponseUserPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaginatedResponseUserPublic,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +63,13 @@ export function authGetUsersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/users`
  * @description Return users and counts within active employer/department user.manage scope. Superusers see all accounts. Uses standard pagination.
  * @summary List users
- * {@link /api/v1/auth/users}
  */
 export function useAuthGetUsers<
-  TData = AuthGetUsersStatus200,
-  TQueryData = AuthGetUsersStatus200,
+  TData = PaginatedResponseUserPublic,
+  TQueryData = PaginatedResponseUserPublic,
   TQueryKey extends QueryKey = AuthGetUsersQueryKey,
 >(
   {
@@ -72,17 +80,24 @@ export function useAuthGetUsers<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetUsersStatus200,
-        ResponseErrorConfig<
-          AuthGetUsersStatus401 | AuthGetUsersStatus403 | AuthGetUsersStatus422
-        >,
+        PaginatedResponseUserPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,12 +118,8 @@ export function useAuthGetUsers<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      AuthGetUsersStatus401 | AuthGetUsersStatus403 | AuthGetUsersStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

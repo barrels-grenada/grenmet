@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { modelsCreateAccessRequest } from "../clients/modelsCreateAccessRequest.js";
-import type {
-  ModelsCreateAccessRequestOptions,
-  ModelsCreateAccessRequestStatus201,
-  ModelsCreateAccessRequestStatus400,
-  ModelsCreateAccessRequestStatus401,
-  ModelsCreateAccessRequestStatus403,
-  ModelsCreateAccessRequestStatus404,
-  ModelsCreateAccessRequestStatus409,
-  ModelsCreateAccessRequestStatus422,
-} from "../models/ModelsCreateAccessRequest.js";
+import type { AccessRequestCreate } from "../models/AccessRequestCreate.js";
+import type { AccessRequestPublic } from "../models/AccessRequestPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsCreateAccessRequestOptions = {
+  body: AccessRequestCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const modelsCreateAccessRequestMutationKey = () =>
   [{ url: "/api/v1/models/access-requests" }] as const;
 
 export function modelsCreateAccessRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = modelsCreateAccessRequestMutationKey();
   return mutationOptions<
-    ModelsCreateAccessRequestStatus201,
+    AccessRequestPublic,
     ResponseErrorConfig<
-      | ModelsCreateAccessRequestStatus400
-      | ModelsCreateAccessRequestStatus401
-      | ModelsCreateAccessRequestStatus403
-      | ModelsCreateAccessRequestStatus404
-      | ModelsCreateAccessRequestStatus409
-      | ModelsCreateAccessRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ModelsCreateAccessRequestOptions,
     TContext
@@ -57,27 +63,36 @@ export function modelsCreateAccessRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/models/access-requests`
  * @description Admins and owners of the organisation named in `X-Barrels-Organisation`. Staff with `gmsdash.access.review` decide the request.
  * @summary Ask GMS to enable the GMS Dashboard for the organisation
- * {@link /api/v1/models/access-requests}
  */
 export function useModelsCreateAccessRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ModelsCreateAccessRequestStatus201,
+      AccessRequestPublic,
       ResponseErrorConfig<
-        | ModelsCreateAccessRequestStatus400
-        | ModelsCreateAccessRequestStatus401
-        | ModelsCreateAccessRequestStatus403
-        | ModelsCreateAccessRequestStatus404
-        | ModelsCreateAccessRequestStatus409
-        | ModelsCreateAccessRequestStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       ModelsCreateAccessRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useModelsCreateAccessRequest<TContext>(
   const baseOptions = modelsCreateAccessRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    ModelsCreateAccessRequestStatus201,
+    AccessRequestPublic,
     ResponseErrorConfig<
-      | ModelsCreateAccessRequestStatus400
-      | ModelsCreateAccessRequestStatus401
-      | ModelsCreateAccessRequestStatus403
-      | ModelsCreateAccessRequestStatus404
-      | ModelsCreateAccessRequestStatus409
-      | ModelsCreateAccessRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ModelsCreateAccessRequestOptions,
     TContext
   >;
 
   return useMutation<
-    ModelsCreateAccessRequestStatus201,
+    AccessRequestPublic,
     ResponseErrorConfig<
-      | ModelsCreateAccessRequestStatus400
-      | ModelsCreateAccessRequestStatus401
-      | ModelsCreateAccessRequestStatus403
-      | ModelsCreateAccessRequestStatus404
-      | ModelsCreateAccessRequestStatus409
-      | ModelsCreateAccessRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ModelsCreateAccessRequestOptions,
     TContext
@@ -122,14 +137,14 @@ export function useModelsCreateAccessRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ModelsCreateAccessRequestStatus201,
+    AccessRequestPublic,
     ResponseErrorConfig<
-      | ModelsCreateAccessRequestStatus400
-      | ModelsCreateAccessRequestStatus401
-      | ModelsCreateAccessRequestStatus403
-      | ModelsCreateAccessRequestStatus404
-      | ModelsCreateAccessRequestStatus409
-      | ModelsCreateAccessRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ModelsCreateAccessRequestOptions,
     TContext

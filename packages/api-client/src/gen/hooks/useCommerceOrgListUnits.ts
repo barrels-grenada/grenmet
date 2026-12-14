@@ -11,47 +11,58 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgListUnits } from "../clients/commerceOrgListUnits.js";
-import type {
-  CommerceOrgListUnitsOptions,
-  CommerceOrgListUnitsStatus200,
-  CommerceOrgListUnitsStatus400,
-  CommerceOrgListUnitsStatus401,
-  CommerceOrgListUnitsStatus403,
-  CommerceOrgListUnitsStatus404,
-  CommerceOrgListUnitsStatus422,
-} from "../models/CommerceOrgListUnits.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseProductUnitPublic } from "../models/PaginatedResponseProductUnitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgListUnitsOptions = {
+  body?: never;
+  path: {
+    product_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgListUnitsQueryKey = ({
   path,
   query,
-}: Omit<CommerceOrgListUnitsOptions, "headers">) =>
+  headers,
+}: Omit<CommerceOrgListUnitsOptions, "headers"> & {
+  headers?: CommerceOrgListUnitsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/commerce/org/products/:product_id/units", params: path },
     ...(query ? [query] : []),
   ] as const;
 
-type CommerceOrgListUnitsQueryKey = ReturnType<
+export type CommerceOrgListUnitsQueryKey = ReturnType<
   typeof commerceOrgListUnitsQueryKey
 >;
 
 export function commerceOrgListUnitsQueryOptions(
   { path, query, headers }: CommerceOrgListUnitsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgListUnitsQueryKey({ path, query });
+  const queryKey = commerceOrgListUnitsQueryKey({ path, query, headers });
   return queryOptions<
-    CommerceOrgListUnitsStatus200,
+    PaginatedResponseProductUnitPublic,
     ResponseErrorConfig<
-      | CommerceOrgListUnitsStatus400
-      | CommerceOrgListUnitsStatus401
-      | CommerceOrgListUnitsStatus403
-      | CommerceOrgListUnitsStatus404
-      | CommerceOrgListUnitsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgListUnitsStatus200,
+    PaginatedResponseProductUnitPublic,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +80,13 @@ export function commerceOrgListUnitsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/products/{product_id}/units`
  * @description A product's units, smallest first.
  * @summary List units
- * {@link /api/v1/commerce/org/products/:product_id/units}
  */
 export function useCommerceOrgListUnits<
-  TData = CommerceOrgListUnitsStatus200,
-  TQueryData = CommerceOrgListUnitsStatus200,
+  TData = PaginatedResponseProductUnitPublic,
+  TQueryData = PaginatedResponseProductUnitPublic,
   TQueryKey extends QueryKey = CommerceOrgListUnitsQueryKey,
 >(
   {
@@ -96,13 +107,9 @@ export function useCommerceOrgListUnits<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgListUnitsStatus200,
+        PaginatedResponseProductUnitPublic,
         ResponseErrorConfig<
-          | CommerceOrgListUnitsStatus400
-          | CommerceOrgListUnitsStatus401
-          | CommerceOrgListUnitsStatus403
-          | CommerceOrgListUnitsStatus404
-          | CommerceOrgListUnitsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -110,7 +117,16 @@ export function useCommerceOrgListUnits<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,15 +150,9 @@ export function useCommerceOrgListUnits<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgListUnitsStatus400
-      | CommerceOrgListUnitsStatus401
-      | CommerceOrgListUnitsStatus403
-      | CommerceOrgListUnitsStatus404
-      | CommerceOrgListUnitsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

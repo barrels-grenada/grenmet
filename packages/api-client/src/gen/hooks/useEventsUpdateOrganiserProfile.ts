@@ -11,34 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsUpdateOrganiserProfile } from "../clients/eventsUpdateOrganiserProfile.js";
-import type {
-  EventsUpdateOrganiserProfileOptions,
-  EventsUpdateOrganiserProfileStatus200,
-  EventsUpdateOrganiserProfileStatus401,
-  EventsUpdateOrganiserProfileStatus403,
-  EventsUpdateOrganiserProfileStatus404,
-  EventsUpdateOrganiserProfileStatus409,
-  EventsUpdateOrganiserProfileStatus422,
-  EventsUpdateOrganiserProfileStatus429,
-} from "../models/EventsUpdateOrganiserProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserProfileUpdate } from "../models/OrganiserProfileUpdate.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+
+type EventsUpdateOrganiserProfileStatus429 = ApiError | ErrorMessage;
+
+type EventsUpdateOrganiserProfileOptions = {
+  body: OrganiserProfileUpdate;
+  path?: never;
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsUpdateOrganiserProfileMutationKey = () =>
   [{ url: "/api/v1/events/manage/organiser" }] as const;
 
 export function eventsUpdateOrganiserProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsUpdateOrganiserProfileMutationKey();
   return mutationOptions<
-    EventsUpdateOrganiserProfileStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsUpdateOrganiserProfileStatus401
-      | EventsUpdateOrganiserProfileStatus403
-      | EventsUpdateOrganiserProfileStatus404
-      | EventsUpdateOrganiserProfileStatus409
-      | EventsUpdateOrganiserProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EventsUpdateOrganiserProfileStatus429
     >,
     EventsUpdateOrganiserProfileOptions,
@@ -57,27 +65,36 @@ export function eventsUpdateOrganiserProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/events/manage/organiser`
  * @description Owners and admins of an approved organiser change its public name, bio, brand colour and public links (website, email, phone, WhatsApp, Instagram, Facebook, TikTok); null or blank clears a colour or link. Links are validated and stored normalised (https website, E.164 phone, handles). Send only the fields to change; the slug is fixed and the approval stays. Each real change is logged. Pass ?organiser=<slug> when you manage several.
  * @summary Edit my approved organiser's profile
- * {@link /api/v1/events/manage/organiser}
  */
 export function useEventsUpdateOrganiserProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsUpdateOrganiserProfileStatus200,
+      OrganiserPublic,
       ResponseErrorConfig<
-        | EventsUpdateOrganiserProfileStatus401
-        | EventsUpdateOrganiserProfileStatus403
-        | EventsUpdateOrganiserProfileStatus404
-        | EventsUpdateOrganiserProfileStatus409
-        | EventsUpdateOrganiserProfileStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EventsUpdateOrganiserProfileStatus429
       >,
       EventsUpdateOrganiserProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,13 +106,13 @@ export function useEventsUpdateOrganiserProfile<TContext>(
   const baseOptions = eventsUpdateOrganiserProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsUpdateOrganiserProfileStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsUpdateOrganiserProfileStatus401
-      | EventsUpdateOrganiserProfileStatus403
-      | EventsUpdateOrganiserProfileStatus404
-      | EventsUpdateOrganiserProfileStatus409
-      | EventsUpdateOrganiserProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EventsUpdateOrganiserProfileStatus429
     >,
     EventsUpdateOrganiserProfileOptions,
@@ -103,13 +120,13 @@ export function useEventsUpdateOrganiserProfile<TContext>(
   >;
 
   return useMutation<
-    EventsUpdateOrganiserProfileStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsUpdateOrganiserProfileStatus401
-      | EventsUpdateOrganiserProfileStatus403
-      | EventsUpdateOrganiserProfileStatus404
-      | EventsUpdateOrganiserProfileStatus409
-      | EventsUpdateOrganiserProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EventsUpdateOrganiserProfileStatus429
     >,
     EventsUpdateOrganiserProfileOptions,
@@ -122,13 +139,13 @@ export function useEventsUpdateOrganiserProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsUpdateOrganiserProfileStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsUpdateOrganiserProfileStatus401
-      | EventsUpdateOrganiserProfileStatus403
-      | EventsUpdateOrganiserProfileStatus404
-      | EventsUpdateOrganiserProfileStatus409
-      | EventsUpdateOrganiserProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EventsUpdateOrganiserProfileStatus429
     >,
     EventsUpdateOrganiserProfileOptions,

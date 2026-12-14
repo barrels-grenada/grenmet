@@ -4,32 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesUpdateInvestigationOptions,
-  CasesUpdateInvestigationResponses,
-} from "../models/CasesUpdateInvestigation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvestigationPublic } from "../models/InvestigationPublic.js";
+import type { InvestigationUpdate } from "../models/InvestigationUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesUpdateInvestigationResponses = {
+  "200": InvestigationPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/cases/org/{programme}/cases/{case_id}/investigation`
  * @description Creates it on first use and changes only the fields sent. The case must be investigating; the investigation must be a draft. `why_steps` (up to five) and `contributing_factor_ids` (factors of this programme; a factor already chosen stays valid if since retired) replace their lists. The first write seeds the starting factor list.
  * @summary Write the investigation of a case
- * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation}
  */
 export function casesUpdateInvestigation<ThrowOnError extends boolean = true>(
-  options: Options<CasesUpdateInvestigationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: InvestigationUpdate;
+      path: {
+        case_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesUpdateInvestigationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CasesUpdateInvestigationResponses, ThrowOnError>
+  >(
+    apiClient<CasesUpdateInvestigationResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/investigation",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CasesUpdateInvestigationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

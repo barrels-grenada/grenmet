@@ -10,7 +10,6 @@ export type OutletSaleCreate = {
   /**
    * @minimum 0
    * @maximum 100000000
-   * @type integer
    */
   amount_collected_minor: number;
   buyer_name?: string | null;

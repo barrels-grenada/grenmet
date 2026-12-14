@@ -5,8 +5,13 @@
 
 import * as z from "zod";
 
-export const ticketingScanExportFailureSchema = z
-  .enum(["incomplete", "storage", "interrupted", "unexpected"])
-  .describe(
-    "Why an export failed. Codes only: no text from an exception is kept."
-  );
+/**
+ * TicketingScanExportFailure
+ * Why an export failed. Codes only: no text from an exception is kept.
+ */
+export const ticketingScanExportFailureSchema = z.enum([
+  "incomplete",
+  "storage",
+  "interrupted",
+  "unexpected",
+]);

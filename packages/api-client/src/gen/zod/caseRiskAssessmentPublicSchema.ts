@@ -7,27 +7,69 @@ import * as z from "zod";
 import { caseRiskBandSchema } from "./caseRiskBandSchema.js";
 import { caseRiskKindSchema } from "./caseRiskKindSchema.js";
 
-export const caseRiskAssessmentPublicSchema = z
-  .object({
-    id: z.string(),
-    kind: caseRiskKindSchema.describe(
-      "``initial`` is before controls; ``residual`` is after them."
-    ),
-    likelihood: z.int(),
-    likelihood_label: z.string(),
-    severity: z.string(),
-    severity_label: z.string(),
-    index: z.string(),
-    band: caseRiskBandSchema.describe(
-      "What a cell of the grid means (ICAO Doc 9859). The order is fixed; an\norganisation chooses which cells fall in which band, never what a band means."
-    ),
-    rationale: z.union([z.string(), z.null()]),
-    assessed_by: z.uuid(),
-    accepted_by: z.union([z.uuid(), z.null()]),
-    accepted_at: z.union([z.iso.datetime(), z.null()]),
-    acceptance_note: z.union([z.string(), z.null()]),
-    created_at: z.iso.datetime(),
-  })
-  .describe(
-    "``index`` is the grid index, such as ``4B``. The labels and band are as\nthey were when the assessment was made."
-  );
+/**
+ * CaseRiskAssessmentPublic
+ * ``index`` is the grid index, such as ``4B``. The labels and band are as
+ * they were when the assessment was made.
+ */
+export const caseRiskAssessmentPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * CaseRiskKind
+   * ``initial`` is before controls; ``residual`` is after them.
+   */
+  kind: caseRiskKindSchema,
+  /**
+   * Likelihood
+   */
+  likelihood: z.int(),
+  /**
+   * Likelihood Label
+   */
+  likelihood_label: z.string(),
+  /**
+   * Severity
+   */
+  severity: z.string(),
+  /**
+   * Severity Label
+   */
+  severity_label: z.string(),
+  /**
+   * Index
+   */
+  index: z.string(),
+  /**
+   * CaseRiskBand
+   * What a cell of the grid means (ICAO Doc 9859). The order is fixed; an
+   * organisation chooses which cells fall in which band, never what a band means.
+   */
+  band: caseRiskBandSchema,
+  /**
+   * Rationale
+   */
+  rationale: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Assessed By
+   */
+  assessed_by: z.uuid(),
+  /**
+   * Accepted By
+   */
+  accepted_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Accepted At
+   */
+  accepted_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Acceptance Note
+   */
+  acceptance_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+});

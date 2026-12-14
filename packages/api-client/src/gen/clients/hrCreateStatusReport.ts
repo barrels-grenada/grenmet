@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateStatusReportOptions,
-  HrCreateStatusReportResponses,
-} from "../models/HrCreateStatusReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportCreate } from "../models/StatusReportCreate.js";
+import type { StatusReportDetails } from "../models/StatusReportDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateStatusReportResponses = {
+  "201": StatusReportDetails;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/status-reports`
  * @description Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission.
  * @summary Create status report
- * {@link /api/v1/hr/status-reports}
  */
 export function hrCreateStatusReport<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateStatusReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StatusReportCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateStatusReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateStatusReportResponses, ThrowOnError>>(
+    apiClient<HrCreateStatusReportResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/status-reports",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateStatusReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

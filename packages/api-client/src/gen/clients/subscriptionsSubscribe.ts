@@ -4,30 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsSubscribeOptions,
-  SubscriptionsSubscribeResponses,
-} from "../models/SubscriptionsSubscribe.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SubscribeAccepted } from "../models/SubscribeAccepted.js";
+import type { SubscribeRequest } from "../models/SubscribeRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsSubscribeResponses = {
+  "202": SubscribeAccepted;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/subscriptions`
  * @description Deprecated: use `POST /subscriptions/public/{site_key}`. Starts a double opt-in subscription and emails a confirmation link. The reply is identical whether or not the address is already known or suppressed. Notify-me lists (`app-open-*`) are refused as an unknown list: use `POST /subscriptions/public/apps/{app_id}/notify`.
  * @summary Subscribe to a mailing list
- * {@link /api/v1/subscriptions}
  * @deprecated
  */
 export function subscriptionsSubscribe<ThrowOnError extends boolean = true>(
-  options: Options<SubscriptionsSubscribeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SubscribeRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<SubscriptionsSubscribeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsSubscribeResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsSubscribeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/subscriptions",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<SubscriptionsSubscribeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

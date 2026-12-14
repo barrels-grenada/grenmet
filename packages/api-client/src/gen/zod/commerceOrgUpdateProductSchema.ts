@@ -9,37 +9,54 @@ import { productPublicSchema } from "./productPublicSchema.js";
 import { productUpdateSchema } from "./productUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const commerceOrgUpdateProductPathProductIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgUpdateProductHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ProductPublic
+ */
 export const commerceOrgUpdateProductStatus200Schema = productPublicSchema;
 
-export const commerceOrgUpdateProductStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgUpdateProductStatus400Schema = apiErrorSchema;
 
-export const commerceOrgUpdateProductStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgUpdateProductStatus401Schema = apiErrorSchema;
 
-export const commerceOrgUpdateProductStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgUpdateProductStatus403Schema = apiErrorSchema;
 
-export const commerceOrgUpdateProductStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgUpdateProductStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgUpdateProductStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgUpdateProductResponseSchema =
   commerceOrgUpdateProductStatus200Schema;
@@ -52,17 +69,16 @@ export const commerceOrgUpdateProductErrorSchema = z.union([
   commerceOrgUpdateProductStatus422Schema,
 ]);
 
+/**
+ * ProductUpdate
+ */
 export const commerceOrgUpdateProductBodySchema = productUpdateSchema;
 
 export const commerceOrgUpdateProductPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: commerceOrgUpdateProductPathProductIdSchema,
 });
 
 export const commerceOrgUpdateProductHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgUpdateProductHeaderXBarrelsOrganisationSchema,
 });

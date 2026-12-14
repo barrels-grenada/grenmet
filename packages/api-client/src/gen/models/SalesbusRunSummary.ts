@@ -8,20 +8,15 @@ import type { SalesbusProductTotal } from "./SalesbusProductTotal.js";
 
 export type SalesbusRunSummary = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   run_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   run_date: string;
   /**
    * @description ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3).
-   * @type string
    */
   currency: Currency;
   stops_total: number;

@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesUpdateItem } from "../clients/storesUpdateItem.js";
-import type {
-  StoresUpdateItemOptions,
-  StoresUpdateItemStatus200,
-  StoresUpdateItemStatus400,
-  StoresUpdateItemStatus401,
-  StoresUpdateItemStatus403,
-  StoresUpdateItemStatus404,
-  StoresUpdateItemStatus409,
-  StoresUpdateItemStatus422,
-} from "../models/StoresUpdateItem.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ItemPublic } from "../models/ItemPublic.js";
+import type { ItemUpdate } from "../models/ItemUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresUpdateItemOptions = {
+  body: ItemUpdate;
+  path: {
+    item_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const storesUpdateItemMutationKey = () =>
   [{ url: "/api/v1/stores/items/:item_id" }] as const;
 
 export function storesUpdateItemMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storesUpdateItemMutationKey();
   return mutationOptions<
-    StoresUpdateItemStatus200,
+    ItemPublic,
     ResponseErrorConfig<
-      | StoresUpdateItemStatus400
-      | StoresUpdateItemStatus401
-      | StoresUpdateItemStatus403
-      | StoresUpdateItemStatus404
-      | StoresUpdateItemStatus409
-      | StoresUpdateItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateItemOptions,
     TContext
@@ -57,27 +63,36 @@ export function storesUpdateItemMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/stores/items/{item_id}`
  * @description Requires an organisation-wide stores.manage grant. Items are deactivated, never deleted.
  * @summary Edit or retire a stock item
- * {@link /api/v1/stores/items/:item_id}
  */
 export function useStoresUpdateItem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StoresUpdateItemStatus200,
+      ItemPublic,
       ResponseErrorConfig<
-        | StoresUpdateItemStatus400
-        | StoresUpdateItemStatus401
-        | StoresUpdateItemStatus403
-        | StoresUpdateItemStatus404
-        | StoresUpdateItemStatus409
-        | StoresUpdateItemStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       StoresUpdateItemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useStoresUpdateItem<TContext>(
   const baseOptions = storesUpdateItemMutationOptions(
     config
   ) as UseMutationOptions<
-    StoresUpdateItemStatus200,
+    ItemPublic,
     ResponseErrorConfig<
-      | StoresUpdateItemStatus400
-      | StoresUpdateItemStatus401
-      | StoresUpdateItemStatus403
-      | StoresUpdateItemStatus404
-      | StoresUpdateItemStatus409
-      | StoresUpdateItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateItemOptions,
     TContext
   >;
 
   return useMutation<
-    StoresUpdateItemStatus200,
+    ItemPublic,
     ResponseErrorConfig<
-      | StoresUpdateItemStatus400
-      | StoresUpdateItemStatus401
-      | StoresUpdateItemStatus403
-      | StoresUpdateItemStatus404
-      | StoresUpdateItemStatus409
-      | StoresUpdateItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateItemOptions,
     TContext
@@ -122,14 +137,14 @@ export function useStoresUpdateItem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StoresUpdateItemStatus200,
+    ItemPublic,
     ResponseErrorConfig<
-      | StoresUpdateItemStatus400
-      | StoresUpdateItemStatus401
-      | StoresUpdateItemStatus403
-      | StoresUpdateItemStatus404
-      | StoresUpdateItemStatus409
-      | StoresUpdateItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateItemOptions,
     TContext

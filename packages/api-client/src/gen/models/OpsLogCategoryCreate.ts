@@ -7,7 +7,6 @@ export type OpsLogCategoryCreate = {
   /**
    * @minLength 1
    * @maxLength 80
-   * @type string
    */
   name: string;
   parent_id?: string | null;

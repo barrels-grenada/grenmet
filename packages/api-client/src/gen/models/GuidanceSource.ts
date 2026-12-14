@@ -5,9 +5,7 @@
 
 export type GuidanceSource = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   edition_id: string;
   product_key: string;

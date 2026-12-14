@@ -6,12 +6,10 @@
 export type LocationCreate = {
   /**
    * @maxLength 40
-   * @type string
    */
   code: string;
   /**
    * @maxLength 150
-   * @type string
    */
   name: string;
 };

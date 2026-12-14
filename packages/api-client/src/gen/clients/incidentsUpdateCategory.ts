@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsUpdateCategoryOptions,
-  IncidentsUpdateCategoryResponses,
-} from "../models/IncidentsUpdateCategory.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCategoryPublic } from "../models/IncidentCategoryPublic.js";
+import type { IncidentCategoryUpdate } from "../models/IncidentCategoryUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsUpdateCategoryResponses = {
+  "200": IncidentCategoryPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/incidents/org/categories/{category_id}`
  * @description Only the fields sent change. `archived: true` stops new use.
  * @summary Change an incident category
- * {@link /api/v1/incidents/org/categories/:category_id}
  */
 export function incidentsUpdateCategory<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsUpdateCategoryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentCategoryUpdate;
+      path: {
+        category_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsUpdateCategoryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsUpdateCategoryResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsUpdateCategoryResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/incidents/org/categories/{category_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsUpdateCategoryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

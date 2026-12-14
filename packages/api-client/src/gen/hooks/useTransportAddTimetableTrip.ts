@@ -11,35 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportAddTimetableTrip } from "../clients/transportAddTimetableTrip.js";
-import type {
-  TransportAddTimetableTripOptions,
-  TransportAddTimetableTripStatus201,
-  TransportAddTimetableTripStatus401,
-  TransportAddTimetableTripStatus403,
-  TransportAddTimetableTripStatus404,
-  TransportAddTimetableTripStatus409,
-  TransportAddTimetableTripStatus422,
-  TransportAddTimetableTripStatus503,
-} from "../models/TransportAddTimetableTrip.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableTripInput } from "../models/TimetableTripInput.js";
+import type { TimetableTripView } from "../models/TimetableTripView.js";
+
+type TransportAddTimetableTripOptions = {
+  body: TimetableTripInput;
+  path: {
+    version_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const transportAddTimetableTripMutationKey = () =>
   [{ url: "/api/v1/transport/timetable/versions/:version_id/trips" }] as const;
 
 export function transportAddTimetableTripMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportAddTimetableTripMutationKey();
   return mutationOptions<
-    TransportAddTimetableTripStatus201,
+    TimetableTripView,
     ResponseErrorConfig<
-      | TransportAddTimetableTripStatus401
-      | TransportAddTimetableTripStatus403
-      | TransportAddTimetableTripStatus404
-      | TransportAddTimetableTripStatus409
-      | TransportAddTimetableTripStatus422
-      | TransportAddTimetableTripStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportAddTimetableTripOptions,
     TContext
@@ -57,27 +57,31 @@ export function transportAddTimetableTripMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/transport/timetable/versions/{version_id}/trips`
  * @description Adds a trip with its ordered stop times to the draft.
  * @summary Add a trip to a draft
- * {@link /api/v1/transport/timetable/versions/:version_id/trips}
  */
 export function useTransportAddTimetableTrip<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportAddTimetableTripStatus201,
+      TimetableTripView,
       ResponseErrorConfig<
-        | TransportAddTimetableTripStatus401
-        | TransportAddTimetableTripStatus403
-        | TransportAddTimetableTripStatus404
-        | TransportAddTimetableTripStatus409
-        | TransportAddTimetableTripStatus422
-        | TransportAddTimetableTripStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       TransportAddTimetableTripOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +93,18 @@ export function useTransportAddTimetableTrip<TContext>(
   const baseOptions = transportAddTimetableTripMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportAddTimetableTripStatus201,
+    TimetableTripView,
     ResponseErrorConfig<
-      | TransportAddTimetableTripStatus401
-      | TransportAddTimetableTripStatus403
-      | TransportAddTimetableTripStatus404
-      | TransportAddTimetableTripStatus409
-      | TransportAddTimetableTripStatus422
-      | TransportAddTimetableTripStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportAddTimetableTripOptions,
     TContext
   >;
 
   return useMutation<
-    TransportAddTimetableTripStatus201,
+    TimetableTripView,
     ResponseErrorConfig<
-      | TransportAddTimetableTripStatus401
-      | TransportAddTimetableTripStatus403
-      | TransportAddTimetableTripStatus404
-      | TransportAddTimetableTripStatus409
-      | TransportAddTimetableTripStatus422
-      | TransportAddTimetableTripStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportAddTimetableTripOptions,
     TContext
@@ -122,14 +116,9 @@ export function useTransportAddTimetableTrip<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportAddTimetableTripStatus201,
+    TimetableTripView,
     ResponseErrorConfig<
-      | TransportAddTimetableTripStatus401
-      | TransportAddTimetableTripStatus403
-      | TransportAddTimetableTripStatus404
-      | TransportAddTimetableTripStatus409
-      | TransportAddTimetableTripStatus422
-      | TransportAddTimetableTripStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportAddTimetableTripOptions,
     TContext

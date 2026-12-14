@@ -9,32 +9,46 @@ import { payPeriodCreateSchema } from "./payPeriodCreateSchema.js";
 import { payPeriodPublicSchema } from "./payPeriodPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PayPeriodPublic
+ */
 export const hrCreatePayPeriodStatus201Schema = payPeriodPublicSchema;
 
-export const hrCreatePayPeriodStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayPeriodStatus400Schema = apiErrorSchema;
 
-export const hrCreatePayPeriodStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayPeriodStatus401Schema = apiErrorSchema;
 
-export const hrCreatePayPeriodStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayPeriodStatus403Schema = apiErrorSchema;
 
-export const hrCreatePayPeriodStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayPeriodStatus404Schema = apiErrorSchema;
 
-export const hrCreatePayPeriodStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayPeriodStatus409Schema = apiErrorSchema;
 
-export const hrCreatePayPeriodStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreatePayPeriodStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreatePayPeriodResponseSchema = hrCreatePayPeriodStatus201Schema;
 
@@ -47,4 +61,7 @@ export const hrCreatePayPeriodErrorSchema = z.union([
   hrCreatePayPeriodStatus422Schema,
 ]);
 
+/**
+ * PayPeriodCreate
+ */
 export const hrCreatePayPeriodBodySchema = payPeriodCreateSchema;

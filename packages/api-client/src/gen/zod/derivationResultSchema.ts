@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * DerivationResult
+ */
 export const derivationResultSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
 });

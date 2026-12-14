@@ -9,31 +9,47 @@ import { ticketingPairingCreatedSchema } from "./ticketingPairingCreatedSchema.j
 import { ticketingPairingCreateSchema } from "./ticketingPairingCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingCreatePairingPathEventIdSchema = z.uuid();
 
+/**
+ * TicketingPairingCreated
+ */
 export const ticketingCreatePairingStatus201Schema =
   ticketingPairingCreatedSchema;
 
-export const ticketingCreatePairingStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCreatePairingStatus401Schema = apiErrorSchema;
 
-export const ticketingCreatePairingStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCreatePairingStatus403Schema = apiErrorSchema;
 
-export const ticketingCreatePairingStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCreatePairingStatus404Schema = apiErrorSchema;
 
-export const ticketingCreatePairingStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCreatePairingStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingCreatePairingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingCreatePairingResponseSchema =
   ticketingCreatePairingStatus201Schema;
@@ -46,8 +62,11 @@ export const ticketingCreatePairingErrorSchema = z.union([
   ticketingCreatePairingStatus422Schema,
 ]);
 
+/**
+ * TicketingPairingCreate
+ */
 export const ticketingCreatePairingBodySchema = ticketingPairingCreateSchema;
 
 export const ticketingCreatePairingPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingCreatePairingPathEventIdSchema,
 });

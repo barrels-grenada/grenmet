@@ -8,20 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketSummarySchema } from "./ticketSummarySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Rewardslistmytickets
+ */
 export const rewardsListMyTicketsStatus200Schema = z.array(ticketSummarySchema);
 
-export const rewardsListMyTicketsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListMyTicketsStatus401Schema = apiErrorSchema;
 
-export const rewardsListMyTicketsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListMyTicketsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsListMyTicketsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsListMyTicketsResponseSchema =
   rewardsListMyTicketsStatus200Schema;

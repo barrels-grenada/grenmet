@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
-export const errorMessageSchema = z
-  .object({
-    error: z.string(),
-  })
-  .describe(
-    "Error envelope keyed ``error`` rather than ``detail``; the rate limiter answers 429 with it."
-  );
+/**
+ * ErrorMessage
+ * Error envelope keyed ``error`` rather than ``detail``; the rate limiter answers 429 with it.
+ */
+export const errorMessageSchema = z.object({
+  /**
+   * Error
+   */
+  error: z.string(),
+});

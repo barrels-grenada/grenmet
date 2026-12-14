@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { adminListSubscriberSchema } from "./adminListSubscriberSchema.js";
 
+/**
+ * PaginatedResponse[AdminListSubscriber]
+ */
 export const paginatedResponseAdminListSubscriberSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(adminListSubscriberSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
+  /**
+   * Total Pages
+   */
   total_pages: z.int().optional().default(1),
 });

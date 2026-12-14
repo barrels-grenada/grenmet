@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgSaveSettings } from "../clients/commerceOrgSaveSettings.js";
-import type {
-  CommerceOrgSaveSettingsOptions,
-  CommerceOrgSaveSettingsStatus200,
-  CommerceOrgSaveSettingsStatus400,
-  CommerceOrgSaveSettingsStatus401,
-  CommerceOrgSaveSettingsStatus403,
-  CommerceOrgSaveSettingsStatus422,
-} from "../models/CommerceOrgSaveSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VatSettingsPublic } from "../models/VatSettingsPublic.js";
+import type { VatSettingsUpdate } from "../models/VatSettingsUpdate.js";
+
+type CommerceOrgSaveSettingsOptions = {
+  body: VatSettingsUpdate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgSaveSettingsMutationKey = () =>
   [{ url: "/api/v1/commerce/org/settings" }] as const;
 
 export function commerceOrgSaveSettingsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgSaveSettingsMutationKey();
   return mutationOptions<
-    CommerceOrgSaveSettingsStatus200,
+    VatSettingsPublic,
     ResponseErrorConfig<
-      | CommerceOrgSaveSettingsStatus400
-      | CommerceOrgSaveSettingsStatus401
-      | CommerceOrgSaveSettingsStatus403
-      | CommerceOrgSaveSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgSaveSettingsOptions,
     TContext
@@ -53,25 +58,31 @@ export function commerceOrgSaveSettingsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/commerce/org/settings`
  * @description Replaces the whole settings record: VAT registration, the standard rate (basis points) and the registration number. A full replacement, not a patch: an omitted standard rate resets to 1500 (15%), and an omitted registration number clears it. Receipts show VAT only while registered.
  * @summary Save commerce settings
- * {@link /api/v1/commerce/org/settings}
  */
 export function useCommerceOrgSaveSettings<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgSaveSettingsStatus200,
+      VatSettingsPublic,
       ResponseErrorConfig<
-        | CommerceOrgSaveSettingsStatus400
-        | CommerceOrgSaveSettingsStatus401
-        | CommerceOrgSaveSettingsStatus403
-        | CommerceOrgSaveSettingsStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CommerceOrgSaveSettingsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useCommerceOrgSaveSettings<TContext>(
   const baseOptions = commerceOrgSaveSettingsMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgSaveSettingsStatus200,
+    VatSettingsPublic,
     ResponseErrorConfig<
-      | CommerceOrgSaveSettingsStatus400
-      | CommerceOrgSaveSettingsStatus401
-      | CommerceOrgSaveSettingsStatus403
-      | CommerceOrgSaveSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgSaveSettingsOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgSaveSettingsStatus200,
+    VatSettingsPublic,
     ResponseErrorConfig<
-      | CommerceOrgSaveSettingsStatus400
-      | CommerceOrgSaveSettingsStatus401
-      | CommerceOrgSaveSettingsStatus403
-      | CommerceOrgSaveSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgSaveSettingsOptions,
     TContext
@@ -112,12 +117,9 @@ export function useCommerceOrgSaveSettings<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgSaveSettingsStatus200,
+    VatSettingsPublic,
     ResponseErrorConfig<
-      | CommerceOrgSaveSettingsStatus400
-      | CommerceOrgSaveSettingsStatus401
-      | CommerceOrgSaveSettingsStatus403
-      | CommerceOrgSaveSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgSaveSettingsOptions,
     TContext

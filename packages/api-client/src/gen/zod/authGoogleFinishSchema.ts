@@ -9,20 +9,28 @@ import { googleFinishSchema } from "./googleFinishSchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SessionLoginResponse
+ */
 export const authGoogleFinishStatus200Schema = sessionLoginResponseSchema;
 
-export const authGoogleFinishStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGoogleFinishStatus400Schema = apiErrorSchema;
 
-export const authGoogleFinishStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGoogleFinishStatus403Schema = apiErrorSchema;
 
-export const authGoogleFinishStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGoogleFinishStatus422Schema = validationErrorResponseSchema;
 
 export const authGoogleFinishResponseSchema = authGoogleFinishStatus200Schema;
 
@@ -32,4 +40,7 @@ export const authGoogleFinishErrorSchema = z.union([
   authGoogleFinishStatus422Schema,
 ]);
 
+/**
+ * GoogleFinish
+ */
 export const authGoogleFinishBodySchema = googleFinishSchema;

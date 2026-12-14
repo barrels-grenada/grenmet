@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppPhoneCodeVerify } from "../clients/authAppPhoneCodeVerify.js";
-import type {
-  AuthAppPhoneCodeVerifyOptions,
-  AuthAppPhoneCodeVerifyStatus200,
-  AuthAppPhoneCodeVerifyStatus400,
-  AuthAppPhoneCodeVerifyStatus403,
-  AuthAppPhoneCodeVerifyStatus404,
-  AuthAppPhoneCodeVerifyStatus422,
-  AuthAppPhoneCodeVerifyStatus429,
-  AuthAppPhoneCodeVerifyStatus503,
-} from "../models/AuthAppPhoneCodeVerify.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPhoneCodeVerify } from "../models/AppPhoneCodeVerify.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPhoneCodeVerifyStatus429 = ApiError | ErrorMessage;
+
+type AuthAppPhoneCodeVerifyOptions = {
+  body: AppPhoneCodeVerify;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppPhoneCodeVerifyMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/phone-code/verify" }] as const;
 
 export function authAppPhoneCodeVerifyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppPhoneCodeVerifyMutationKey();
   return mutationOptions<
-    AuthAppPhoneCodeVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppPhoneCodeVerifyStatus400
-      | AuthAppPhoneCodeVerifyStatus403
-      | AuthAppPhoneCodeVerifyStatus404
-      | AuthAppPhoneCodeVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneCodeVerifyStatus429
-      | AuthAppPhoneCodeVerifyStatus503
+      | unknown
     >,
     AuthAppPhoneCodeVerifyOptions,
     TContext
@@ -57,27 +66,36 @@ export function authAppPhoneCodeVerifyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/phone-code/verify`
  * @description Verify a phone code and create an app-scoped session.
  * @summary Sign in with a phone or WhatsApp code
- * {@link /api/v1/auth/apps/:app/phone-code/verify}
  */
 export function useAuthAppPhoneCodeVerify<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppPhoneCodeVerifyStatus200,
+      SessionLoginResponse,
       ResponseErrorConfig<
-        | AuthAppPhoneCodeVerifyStatus400
-        | AuthAppPhoneCodeVerifyStatus403
-        | AuthAppPhoneCodeVerifyStatus404
-        | AuthAppPhoneCodeVerifyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppPhoneCodeVerifyStatus429
-        | AuthAppPhoneCodeVerifyStatus503
+        | unknown
       >,
       AuthAppPhoneCodeVerifyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +107,28 @@ export function useAuthAppPhoneCodeVerify<TContext>(
   const baseOptions = authAppPhoneCodeVerifyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppPhoneCodeVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppPhoneCodeVerifyStatus400
-      | AuthAppPhoneCodeVerifyStatus403
-      | AuthAppPhoneCodeVerifyStatus404
-      | AuthAppPhoneCodeVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneCodeVerifyStatus429
-      | AuthAppPhoneCodeVerifyStatus503
+      | unknown
     >,
     AuthAppPhoneCodeVerifyOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppPhoneCodeVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppPhoneCodeVerifyStatus400
-      | AuthAppPhoneCodeVerifyStatus403
-      | AuthAppPhoneCodeVerifyStatus404
-      | AuthAppPhoneCodeVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneCodeVerifyStatus429
-      | AuthAppPhoneCodeVerifyStatus503
+      | unknown
     >,
     AuthAppPhoneCodeVerifyOptions,
     TContext
@@ -122,14 +140,14 @@ export function useAuthAppPhoneCodeVerify<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppPhoneCodeVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppPhoneCodeVerifyStatus400
-      | AuthAppPhoneCodeVerifyStatus403
-      | AuthAppPhoneCodeVerifyStatus404
-      | AuthAppPhoneCodeVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneCodeVerifyStatus429
-      | AuthAppPhoneCodeVerifyStatus503
+      | unknown
     >,
     AuthAppPhoneCodeVerifyOptions,
     TContext

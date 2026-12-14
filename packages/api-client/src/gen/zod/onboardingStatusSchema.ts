@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { appAccessStatusSchema } from "./appAccessStatusSchema.js";
 
+/**
+ * OnboardingStatus
+ */
 export const onboardingStatusSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Email Verified
+   */
   email_verified: z.boolean(),
+  /**
+   * Password Setup Pending
+   */
   password_setup_pending: z.boolean(),
+  /**
+   * Activation Pending
+   */
   activation_pending: z.boolean(),
+  /**
+   * Can Issue Activation
+   */
   can_issue_activation: z.boolean(),
+  /**
+   * Admin Activated
+   */
   admin_activated: z.boolean().optional().default(false),
+  /**
+   * Apps
+   */
   apps: z.array(appAccessStatusSchema),
 });

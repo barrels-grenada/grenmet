@@ -11,41 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authAdminReadPerson } from "../clients/authAdminReadPerson.js";
-import type {
-  AuthAdminReadPersonOptions,
-  AuthAdminReadPersonStatus200,
-  AuthAdminReadPersonStatus401,
-  AuthAdminReadPersonStatus403,
-  AuthAdminReadPersonStatus404,
-  AuthAdminReadPersonStatus422,
-} from "../models/AuthAdminReadPerson.js";
+import type { AdminPersonDetail } from "../models/AdminPersonDetail.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminReadPersonOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminReadPersonQueryKey = ({
   path,
 }: Omit<AuthAdminReadPersonOptions, "headers">) =>
   [{ url: "/api/v1/auth/admin/people/:user_id", params: path }] as const;
 
-type AuthAdminReadPersonQueryKey = ReturnType<
+export type AuthAdminReadPersonQueryKey = ReturnType<
   typeof authAdminReadPersonQueryKey
 >;
 
 export function authAdminReadPersonQueryOptions(
   { path }: AuthAdminReadPersonOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authAdminReadPersonQueryKey({ path });
   return queryOptions<
-    AuthAdminReadPersonStatus200,
+    AdminPersonDetail,
     ResponseErrorConfig<
-      | AuthAdminReadPersonStatus401
-      | AuthAdminReadPersonStatus403
-      | AuthAdminReadPersonStatus404
-      | AuthAdminReadPersonStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthAdminReadPersonStatus200,
+    AdminPersonDetail,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function authAdminReadPersonQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/admin/people/{user_id}`
  * @description The people-list fields plus plain role links and live assignments. Same admission as the list. Returns no secrets. Every read is audited as people_read.
  * @summary Get one person
- * {@link /api/v1/auth/admin/people/:user_id}
  */
 export function useAuthAdminReadPerson<
-  TData = AuthAdminReadPersonStatus200,
-  TQueryData = AuthAdminReadPersonStatus200,
+  TData = AdminPersonDetail,
+  TQueryData = AdminPersonDetail,
   TQueryKey extends QueryKey = AuthAdminReadPersonQueryKey,
 >(
   {
@@ -80,12 +85,9 @@ export function useAuthAdminReadPerson<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthAdminReadPersonStatus200,
+        AdminPersonDetail,
         ResponseErrorConfig<
-          | AuthAdminReadPersonStatus401
-          | AuthAdminReadPersonStatus403
-          | AuthAdminReadPersonStatus404
-          | AuthAdminReadPersonStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +95,16 @@ export function useAuthAdminReadPerson<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,14 +124,9 @@ export function useAuthAdminReadPerson<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthAdminReadPersonStatus401
-      | AuthAdminReadPersonStatus403
-      | AuthAdminReadPersonStatus404
-      | AuthAdminReadPersonStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

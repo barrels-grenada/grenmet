@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsOrgCancelOrderOptions,
-  EventsOrgCancelOrderResponses,
-} from "../models/EventsOrgCancelOrder.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgOrderCancel } from "../models/OrgOrderCancel.js";
+import type { OrgOrderCancelResult } from "../models/OrgOrderCancelResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgCancelOrderResponses = {
+  "200": OrgOrderCancelResult;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/events/org/orders/{order_id}/cancel`
  * @description Cancels one order: its tickets stop working and the seats go back on sale. `refund` is `full`, `none` or `follow_policy` (default: refunded when the event starts at least the policy cutoff away). A refund that fails aborts the cancel. Outlet cash orders can only be cancelled with `none`.
  * @summary Cancel an order
- * {@link /api/v1/events/org/orders/:order_id/cancel}
  */
 export function eventsOrgCancelOrder<ThrowOnError extends boolean = true>(
-  options: Options<EventsOrgCancelOrderOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrgOrderCancel;
+      path: {
+        order_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsOrgCancelOrderResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsOrgCancelOrderResponses, ThrowOnError>>(
+    apiClient<EventsOrgCancelOrderResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/org/orders/{order_id}/cancel",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsOrgCancelOrderResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

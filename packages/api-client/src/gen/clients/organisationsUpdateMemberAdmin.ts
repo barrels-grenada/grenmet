@@ -4,36 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsUpdateMemberAdminOptions,
-  OrganisationsUpdateMemberAdminResponses,
-} from "../models/OrganisationsUpdateMemberAdmin.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MemberPublic } from "../models/MemberPublic.js";
+import type { PlatformMemberRoleUpdate } from "../models/PlatformMemberRoleUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsUpdateMemberAdminResponses = {
+  "200": MemberPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/organisations/{organisation_id}/admin/members/{membership_id}`
  * @description Superuser with an enrolled authenticator changes a member's role. A reason is required. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.
  * @summary Change any member's role (audited)
- * {@link /api/v1/organisations/:organisation_id/admin/members/:membership_id}
  */
 export function organisationsUpdateMemberAdmin<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsUpdateMemberAdminOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PlatformMemberRoleUpdate;
+      path: {
+        organisation_id: string;
+        membership_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsUpdateMemberAdminResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsUpdateMemberAdminResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsUpdateMemberAdminResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/organisations/{organisation_id}/admin/members/{membership_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsUpdateMemberAdminResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

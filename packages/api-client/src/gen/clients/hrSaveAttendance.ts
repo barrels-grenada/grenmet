@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSaveAttendanceOptions,
-  HrSaveAttendanceResponses,
-} from "../models/HrSaveAttendance.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceSave } from "../models/AttendanceSave.js";
+import type { AttendanceShiftPublic } from "../models/AttendanceShiftPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSaveAttendanceResponses = {
+  "200": AttendanceShiftPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/attendance`
  * @description Records actual attendance against a published work shift. Uses existing self/proxy timesheet permissions. Identical retries are idempotent; changed records require their latest revision.
  * @summary Save employee arrival and departure
- * {@link /api/v1/hr/attendance}
  */
 export function hrSaveAttendance<ThrowOnError extends boolean = true>(
-  options: Options<HrSaveAttendanceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AttendanceSave;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSaveAttendanceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrSaveAttendanceResponses, ThrowOnError>>(
+    apiClient<HrSaveAttendanceResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/attendance",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSaveAttendanceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

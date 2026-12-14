@@ -11,48 +11,64 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListCustomers } from "../clients/bookingsListCustomers.js";
-import type {
-  BookingsListCustomersOptions,
-  BookingsListCustomersStatus200,
-  BookingsListCustomersStatus400,
-  BookingsListCustomersStatus401,
-  BookingsListCustomersStatus403,
-  BookingsListCustomersStatus404,
-  BookingsListCustomersStatus422,
-  BookingsListCustomersStatus429,
-} from "../models/BookingsListCustomers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCustomerList } from "../models/BookingCustomerList.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListCustomersOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string | null;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type BookingsListCustomersStatus429 = ApiError | ErrorMessage;
 
 export const bookingsListCustomersQueryKey = ({
   query,
-}: Omit<BookingsListCustomersOptions, "headers"> = {}) =>
+  headers,
+}: Omit<BookingsListCustomersOptions, "headers"> & {
+  headers?: BookingsListCustomersOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/bookings/org/customers" },
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsListCustomersQueryKey = ReturnType<
+export type BookingsListCustomersQueryKey = ReturnType<
   typeof bookingsListCustomersQueryKey
 >;
 
 export function bookingsListCustomersQueryOptions(
   { query, headers }: BookingsListCustomersOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListCustomersQueryKey({ query });
+  const queryKey = bookingsListCustomersQueryKey({ query, headers });
   return queryOptions<
-    BookingsListCustomersStatus200,
+    BookingCustomerList,
     ResponseErrorConfig<
-      | BookingsListCustomersStatus400
-      | BookingsListCustomersStatus401
-      | BookingsListCustomersStatus403
-      | BookingsListCustomersStatus404
-      | BookingsListCustomersStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsListCustomersStatus429
     >,
-    BookingsListCustomersStatus200,
+    BookingCustomerList,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +85,13 @@ export function bookingsListCustomersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/customers`
  * @description One row per customer with a booking that was not cancelled: name, email, phone, how many bookings, the last visit and the next booking. `q` matches name, email or phone, any case. Whoever has a booking coming up is first (soonest first), then the most recent visit. Page with `limit` and `offset`. For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.
  * @summary List the business's customers
- * {@link /api/v1/bookings/org/customers}
  */
 export function useBookingsListCustomers<
-  TData = BookingsListCustomersStatus200,
-  TQueryData = BookingsListCustomersStatus200,
+  TData = BookingCustomerList,
+  TQueryData = BookingCustomerList,
   TQueryKey extends QueryKey = BookingsListCustomersQueryKey,
 >(
   {
@@ -92,13 +108,13 @@ export function useBookingsListCustomers<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsListCustomersStatus200,
+        BookingCustomerList,
         ResponseErrorConfig<
-          | BookingsListCustomersStatus400
-          | BookingsListCustomersStatus401
-          | BookingsListCustomersStatus403
-          | BookingsListCustomersStatus404
-          | BookingsListCustomersStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | BookingsListCustomersStatus429
         >,
         TData,
@@ -107,7 +123,16 @@ export function useBookingsListCustomers<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -130,16 +155,14 @@ export function useBookingsListCustomers<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListCustomersStatus400
-      | BookingsListCustomersStatus401
-      | BookingsListCustomersStatus403
-      | BookingsListCustomersStatus404
-      | BookingsListCustomersStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsListCustomersStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

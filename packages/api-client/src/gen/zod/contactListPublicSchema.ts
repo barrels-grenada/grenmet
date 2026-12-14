@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { contactPublicSchema } from "./contactPublicSchema.js";
 
+/**
+ * ContactListPublic
+ */
 export const contactListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(contactPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
+  /**
+   * Total Pages
+   */
   total_pages: z.int(),
 });

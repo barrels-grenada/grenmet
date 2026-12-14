@@ -12,9 +12,7 @@ export type MyMembershipPublic = {
   role: MembershipRole;
   status: MembershipStatus;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   joined_at: string;
   organisation: OrganisationSummary;

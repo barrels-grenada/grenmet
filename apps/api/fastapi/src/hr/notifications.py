@@ -6,7 +6,7 @@ approver comments and restricted document titles stay behind the login.
 
 import logging
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -75,6 +75,10 @@ HR_RECEIVERS = events.Audience(
     employees=True, permissions=("workflow.instance.action",)
 )
 RETURNED_VARIABLES = (*REQUEST_VARIABLES, "reason")
+
+
+# A person hears of changes to one roster period at most this often.
+ROSTER_CHANGED_QUIET = timedelta(minutes=30)
 
 
 def _day(value: date | datetime | None) -> str:
@@ -200,6 +204,16 @@ def register() -> None:
             audience="Staff with shifts on the roster",
             title="{{ department }} roster published",
             body="Your shifts for {{ period }} are available.",
+            variables=("department", "period"),
+            receivers=HR_RECEIVERS,
+        ),
+        EventDef(
+            key="roster.changed",
+            label="Roster changed",
+            description="Your shifts on a published duty roster were changed.",
+            audience="Staff whose shifts were changed on a published roster",
+            title="{{ department }} roster changed",
+            body="Your shifts for {{ period }} were changed. Check them.",
             variables=("department", "period"),
             receivers=HR_RECEIVERS,
         ),
@@ -570,6 +584,34 @@ async def roster_published(
         entity_type="roster_period",
         entity_id=str(period.id),
         exclude=(actor_id,),
+    )
+
+
+async def roster_changed(
+    session: AsyncSession,
+    *,
+    period: RosterPeriod,
+    recipients: set[uuid.UUID],
+    actor_id: uuid.UUID,
+) -> None:
+    """Tell staff whose shifts changed on a published roster (#3869). The body
+    names no shifts or dates: the roster screen is behind the login."""
+    department = await session.get(Department, period.department_id)
+    await notification_service.notify(
+        session,
+        event_key="roster.changed",
+        organisation_id=department.organisation_id if department else None,
+        recipients=recipients,
+        context={
+            "department": department.name if department else period.department_id,
+            "period": f"{_day(period.period_start)} to {_day(period.period_end)}",
+        },
+        link_path="/roster",
+        entity_type="roster_period",
+        entity_id=str(period.id),
+        exclude=(actor_id,),
+        # Several saves in a row tell each person once (and email once).
+        suppress_within=ROSTER_CHANGED_QUIET,
     )
 
 

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * DeductionCategory
+ */
 export const deductionCategorySchema = z.enum([
   "INCOME_TAX",
   "SOCIAL_INSURANCE",

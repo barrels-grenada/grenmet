@@ -5,13 +5,11 @@
 
 /**
  * @description Optional choices when deleting your own account (#2007).
- * @type object
  */
 export type UserDeleteMe = {
   /**
    * @description Also erase your details from the contact list of every business you booked or bought from on Barrels. Without it they keep their own record, unlinked from your account.
    * @default false
-   * @type boolean | undefined
    */
   erase_business_contacts?: boolean;
 };

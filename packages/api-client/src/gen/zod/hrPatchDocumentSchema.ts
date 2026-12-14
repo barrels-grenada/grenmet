@@ -9,30 +9,45 @@ import { employeeDocumentPublicSchema } from "./employeeDocumentPublicSchema.js"
 import { employeeDocumentUpdateSchema } from "./employeeDocumentUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Document Id
+ */
 export const hrPatchDocumentPathDocumentIdSchema = z.uuid();
 
+/**
+ * EmployeeDocumentPublic
+ */
 export const hrPatchDocumentStatus200Schema = employeeDocumentPublicSchema;
 
-export const hrPatchDocumentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPatchDocumentStatus400Schema = apiErrorSchema;
 
-export const hrPatchDocumentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPatchDocumentStatus401Schema = apiErrorSchema;
 
-export const hrPatchDocumentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPatchDocumentStatus403Schema = apiErrorSchema;
 
-export const hrPatchDocumentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPatchDocumentStatus404Schema = apiErrorSchema;
 
-export const hrPatchDocumentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrPatchDocumentStatus422Schema = validationErrorResponseSchema;
 
 export const hrPatchDocumentResponseSchema = hrPatchDocumentStatus200Schema;
 
@@ -44,10 +59,15 @@ export const hrPatchDocumentErrorSchema = z.union([
   hrPatchDocumentStatus422Schema,
 ]);
 
-export const hrPatchDocumentBodySchema = employeeDocumentUpdateSchema.describe(
-  "Correctable metadata only.\n\nCategory is not updatable: moving a MEDICAL document to OTHER would widen who\ncan read it after the fact. Re-file it instead, so the audit trail shows two\nrows rather than one silently reclassified one."
-);
+/**
+ * EmployeeDocumentUpdate
+ * Correctable metadata only.
+ * Category is not updatable: moving a MEDICAL document to OTHER would widen who
+ * can read it after the fact. Re-file it instead, so the audit trail shows two
+ * rows rather than one silently reclassified one.
+ */
+export const hrPatchDocumentBodySchema = employeeDocumentUpdateSchema;
 
 export const hrPatchDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrPatchDocumentPathDocumentIdSchema,
 });

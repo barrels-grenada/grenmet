@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * CaseActionStatus
+ */
 export const caseActionStatusSchema = z.enum(["open", "done", "verified"]);

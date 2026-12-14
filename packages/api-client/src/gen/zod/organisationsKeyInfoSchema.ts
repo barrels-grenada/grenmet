@@ -8,20 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { apiKeyInfoPublicSchema } from "./apiKeyInfoPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ApiKeyInfoPublic
+ */
 export const organisationsKeyInfoStatus200Schema = apiKeyInfoPublicSchema;
 
-export const organisationsKeyInfoStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsKeyInfoStatus401Schema = apiErrorSchema;
 
-export const organisationsKeyInfoStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsKeyInfoStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsKeyInfoStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsKeyInfoResponseSchema =
   organisationsKeyInfoStatus200Schema;

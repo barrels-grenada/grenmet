@@ -9,20 +9,17 @@ import type { NhcMarinePeriod } from "./NhcMarinePeriod.js";
 
 /**
  * @description Latest imported Offshore Waters Forecast zone block, read-only for marine authors.
- * @type object
  */
 export type NhcMarineGuidance = {
   status: NhcMarineGuidancePropertiesStatusEnum;
   /**
    * @maxLength 10
-   * @type string
    */
   zone_id: string;
   zone_name?: string | null;
   product?: GuidanceSource | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   stale?: boolean;
   periods?: NhcMarinePeriod[];

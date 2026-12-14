@@ -5,13 +5,11 @@
 
 /**
  * @description Consent to appear on one board. Names stay hidden unless ``show_name``.
- * @type object
  */
 export type RewardsLeaderboardOptInCreate = {
   display_alias?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   show_name?: boolean;
 };

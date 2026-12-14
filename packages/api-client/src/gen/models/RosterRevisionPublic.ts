@@ -7,23 +7,17 @@ import type { RosterRevisionAction } from "./RosterRevisionAction.js";
 
 export type RosterRevisionPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   roster_period_id: string;
   revision_number: number;
   action: RosterRevisionAction;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   changed_by_user_id: string;
   summary?: string | null;
@@ -31,9 +25,7 @@ export type RosterRevisionPublic = {
     [key: string]: unknown;
   };
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

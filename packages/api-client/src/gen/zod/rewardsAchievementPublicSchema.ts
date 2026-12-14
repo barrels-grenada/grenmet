@@ -5,12 +5,29 @@
 
 import * as z from "zod";
 
-export const rewardsAchievementPublicSchema = z
-  .object({
-    key: z.string(),
-    name: z.string(),
-    description: z.string(),
-    earned: z.boolean(),
-    awarded_at: z.union([z.iso.datetime(), z.null()]),
-  })
-  .describe("An achievement as the account sees it; derived from records.");
+/**
+ * RewardsAchievementPublic
+ * An achievement as the account sees it; derived from records.
+ */
+export const rewardsAchievementPublicSchema = z.object({
+  /**
+   * Key
+   */
+  key: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Description
+   */
+  description: z.string(),
+  /**
+   * Earned
+   */
+  earned: z.boolean(),
+  /**
+   * Awarded At
+   */
+  awarded_at: z.union([z.iso.datetime(), z.null().nullable()]),
+});

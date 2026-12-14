@@ -4,39 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  NotificationsUpdateNotificationSettingOptions,
-  NotificationsUpdateNotificationSettingResponses,
-} from "../models/NotificationsUpdateNotificationSetting.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationSettingPublic } from "../models/NotificationSettingPublic.js";
+import type { NotificationSettingUpdate } from "../models/NotificationSettingUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsUpdateNotificationSettingResponses = {
+  "200": NotificationSettingPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/notifications/settings/{event_key}`
  * @description Turn a notification on or off, choose extra recipient roles, edit its wording and timings. Requires notifications.manage.
  * @summary Update an organisation notification setting
- * {@link /api/v1/notifications/settings/:event_key}
  */
 export function notificationsUpdateNotificationSetting<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<NotificationsUpdateNotificationSettingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: NotificationSettingUpdate;
+      path: {
+        event_key: string;
+      };
+      query?: {
+        organisation_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<NotificationsUpdateNotificationSettingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<NotificationsUpdateNotificationSettingResponses, ThrowOnError>
+  >(
+    apiClient<NotificationsUpdateNotificationSettingResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/notifications/settings/{event_key}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        NotificationsUpdateNotificationSettingResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

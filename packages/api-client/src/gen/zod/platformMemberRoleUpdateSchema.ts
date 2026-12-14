@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
+/**
+ * PlatformMemberRoleUpdate
+ */
 export const platformMemberRoleUpdateSchema = z.object({
+  /**
+   * MembershipRole
+   */
   role: membershipRoleSchema,
+  /**
+   * Reason
+   */
   reason: z.string().min(10).max(500),
 });

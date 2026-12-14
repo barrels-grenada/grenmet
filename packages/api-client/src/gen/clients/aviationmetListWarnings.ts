@@ -4,29 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AviationmetListWarningsOptions,
-  AviationmetListWarningsResponses,
-} from "../models/AviationmetListWarnings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningKind } from "../models/WarningKind.js";
+import type { WarningPage } from "../models/WarningPage.js";
+import type { WarningStatus } from "../models/WarningStatus.js";
+
+type AviationmetListWarningsResponses = {
+  "200": WarningPage;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/aviationmet/org/warnings`
  * @description Newest first. `active=true` lists only issued warnings valid now and ignores `status`.
  * @summary List warnings
- * {@link /api/v1/aviationmet/org/warnings}
  */
 export function aviationmetListWarnings<ThrowOnError extends boolean = true>(
-  options: Options<AviationmetListWarningsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        status?: WarningStatus | null;
+        kind?: WarningKind | null;
+        aerodrome?: string | null;
+        active?: boolean;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AviationmetListWarningsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AviationmetListWarningsResponses, ThrowOnError>
+  >(
+    apiClient<AviationmetListWarningsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/aviationmet/org/warnings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AviationmetListWarningsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

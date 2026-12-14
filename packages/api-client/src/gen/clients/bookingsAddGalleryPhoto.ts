@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsAddGalleryPhotoOptions,
-  BookingsAddGalleryPhotoResponses,
-} from "../models/BookingsAddGalleryPhoto.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingGalleryPhotoCreate } from "../models/BookingGalleryPhotoCreate.js";
+import type { BookingGalleryPhotoPublic } from "../models/BookingGalleryPhotoPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsAddGalleryPhotoResponses = {
+  "201": BookingGalleryPhotoPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/gallery`
  * @description Add a completed `booking-gallery` upload of this business to the end of its gallery. At most 12 photographs; a further one, or a file that is not a finished upload of this business, is refused with 409. Adding a file that is already there answers the photograph that is there. A member needs `bookings.gallery.add` (owners and admins hold it).
  * @summary Add a gallery photograph
- * {@link /api/v1/bookings/org/gallery}
  */
 export function bookingsAddGalleryPhoto<ThrowOnError extends boolean = true>(
-  options: Options<BookingsAddGalleryPhotoOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingGalleryPhotoCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsAddGalleryPhotoResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsAddGalleryPhotoResponses, ThrowOnError>
+  >(
+    apiClient<BookingsAddGalleryPhotoResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/gallery",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsAddGalleryPhotoResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

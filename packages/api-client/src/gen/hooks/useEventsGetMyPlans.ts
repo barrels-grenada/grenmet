@@ -11,35 +11,37 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetMyPlans } from "../clients/eventsGetMyPlans.js";
-import type {
-  EventsGetMyPlansStatus200,
-  EventsGetMyPlansStatus401,
-  EventsGetMyPlansStatus404,
-  EventsGetMyPlansStatus422,
-  EventsGetMyPlansStatus429,
-} from "../models/EventsGetMyPlans.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PlansPublic } from "../models/PlansPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetMyPlansStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetMyPlansQueryKey = () =>
   [{ url: "/api/v1/events/me/plans" }] as const;
 
-type EventsGetMyPlansQueryKey = ReturnType<typeof eventsGetMyPlansQueryKey>;
+export type EventsGetMyPlansQueryKey = ReturnType<
+  typeof eventsGetMyPlansQueryKey
+>;
 
 export function eventsGetMyPlansQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetMyPlansQueryKey();
   return queryOptions<
-    EventsGetMyPlansStatus200,
+    PlansPublic,
     ResponseErrorConfig<
-      | EventsGetMyPlansStatus401
-      | EventsGetMyPlansStatus404
-      | EventsGetMyPlansStatus422
-      | EventsGetMyPlansStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsGetMyPlansStatus429
     >,
-    EventsGetMyPlansStatus200,
+    PlansPublic,
     typeof queryKey
   >({
     queryKey,
@@ -54,23 +56,23 @@ export function eventsGetMyPlansQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/me/plans`
  * @description Upcoming events I'm going to or saved, my groups and organisers I follow.
  * @summary Get my plans
- * {@link /api/v1/events/me/plans}
  */
 export function useEventsGetMyPlans<
-  TData = EventsGetMyPlansStatus200,
-  TQueryData = EventsGetMyPlansStatus200,
+  TData = PlansPublic,
+  TQueryData = PlansPublic,
   TQueryKey extends QueryKey = EventsGetMyPlansQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetMyPlansStatus200,
+        PlansPublic,
         ResponseErrorConfig<
-          | EventsGetMyPlansStatus401
-          | EventsGetMyPlansStatus404
-          | EventsGetMyPlansStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetMyPlansStatus429
         >,
         TData,
@@ -79,7 +81,16 @@ export function useEventsGetMyPlans<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,14 +108,9 @@ export function useEventsGetMyPlans<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetMyPlansStatus401
-      | EventsGetMyPlansStatus404
-      | EventsGetMyPlansStatus422
-      | EventsGetMyPlansStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsGetMyPlansStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

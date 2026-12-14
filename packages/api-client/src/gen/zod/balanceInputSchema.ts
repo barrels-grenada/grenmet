@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { leaveTypeSchema } from "./leaveTypeSchema.js";
 
+/**
+ * BalanceInput
+ */
 export const balanceInputSchema = z.object({
+  /**
+   * LeaveType
+   */
   leave_type: leaveTypeSchema,
+  /**
+   * Balance
+   */
   balance: z.union([z.number().min(0).max(9999), z.string()]),
+  /**
+   * Reason
+   */
   reason: z.string().min(5).max(200),
 });

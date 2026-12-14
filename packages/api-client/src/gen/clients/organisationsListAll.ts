@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListAllOptions,
-  OrganisationsListAllResponses,
-} from "../models/OrganisationsListAll.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminListPublic } from "../models/OrganisationAdminListPublic.js";
+import type { OrganisationKind } from "../models/OrganisationKind.js";
+import type { OrganisationStatus } from "../models/OrganisationStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListAllResponses = {
+  "200": OrganisationAdminListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations`
  * @description Control-plane list for superusers: all organisations ordered by name, with active member counts. Filter by `q` (name or slug), `status` and `kind`.
  * @summary List every organisation
- * {@link /api/v1/organisations}
  */
 export function organisationsListAll<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsListAllOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        q?: string | null;
+        status?: OrganisationStatus | null;
+        kind?: OrganisationKind | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<OrganisationsListAllResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OrganisationsListAllResponses, ThrowOnError>>(
+    apiClient<OrganisationsListAllResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OrganisationsListAllResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

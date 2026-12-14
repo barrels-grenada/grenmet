@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateTrainingRecordOptions,
-  HrCreateTrainingRecordResponses,
-} from "../models/HrCreateTrainingRecord.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TrainingRecordInput } from "../models/TrainingRecordInput.js";
+import type { TrainingRecordPublic } from "../models/TrainingRecordPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateTrainingRecordResponses = {
+  "201": TrainingRecordPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/training-records`
  * @description Requires an active hr.training.manage grant for the employee's department. A completion record does not certify competency.
  * @summary Record an employee training outcome
- * {@link /api/v1/hr/training-records}
  */
 export function hrCreateTrainingRecord<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateTrainingRecordOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TrainingRecordInput;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateTrainingRecordResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrCreateTrainingRecordResponses, ThrowOnError>
+  >(
+    apiClient<HrCreateTrainingRecordResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/training-records",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateTrainingRecordResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

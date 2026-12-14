@@ -11,15 +11,23 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterEmailRegisterObservation } from "../clients/eregisterEmailRegisterObservation.js";
-import type {
-  EregisterEmailRegisterObservationOptions,
-  EregisterEmailRegisterObservationStatus202,
-  EregisterEmailRegisterObservationStatus401,
-  EregisterEmailRegisterObservationStatus403,
-  EregisterEmailRegisterObservationStatus404,
-  EregisterEmailRegisterObservationStatus409,
-  EregisterEmailRegisterObservationStatus422,
-} from "../models/EregisterEmailRegisterObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ObservationSend } from "../models/ObservationSend.js";
+import type { SendObservationBody } from "../models/SendObservationBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterEmailRegisterObservationStatus422 =
+  | ApiError
+  | ValidationErrorResponse;
+
+type EregisterEmailRegisterObservationOptions = {
+  body?: SendObservationBody;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterEmailRegisterObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/:observation_id/email" }] as const;
@@ -28,17 +36,20 @@ export function eregisterEmailRegisterObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterEmailRegisterObservationMutationKey();
   return mutationOptions<
-    EregisterEmailRegisterObservationStatus202,
+    ObservationSend,
     ResponseErrorConfig<
-      | EregisterEmailRegisterObservationStatus401
-      | EregisterEmailRegisterObservationStatus403
-      | EregisterEmailRegisterObservationStatus404
-      | EregisterEmailRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterEmailRegisterObservationStatus422
     >,
     EregisterEmailRegisterObservationOptions,
@@ -57,26 +68,35 @@ export function eregisterEmailRegisterObservationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/eregister/observations/{observation_id}/email`
  * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).
  * @summary Email a register observation
- * {@link /api/v1/eregister/observations/:observation_id/email}
  */
 export function useEregisterEmailRegisterObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterEmailRegisterObservationStatus202,
+      ObservationSend,
       ResponseErrorConfig<
-        | EregisterEmailRegisterObservationStatus401
-        | EregisterEmailRegisterObservationStatus403
-        | EregisterEmailRegisterObservationStatus404
-        | EregisterEmailRegisterObservationStatus409
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterEmailRegisterObservationStatus422
       >,
       EregisterEmailRegisterObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,12 +109,12 @@ export function useEregisterEmailRegisterObservation<TContext>(
   const baseOptions = eregisterEmailRegisterObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterEmailRegisterObservationStatus202,
+    ObservationSend,
     ResponseErrorConfig<
-      | EregisterEmailRegisterObservationStatus401
-      | EregisterEmailRegisterObservationStatus403
-      | EregisterEmailRegisterObservationStatus404
-      | EregisterEmailRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterEmailRegisterObservationStatus422
     >,
     EregisterEmailRegisterObservationOptions,
@@ -102,12 +122,12 @@ export function useEregisterEmailRegisterObservation<TContext>(
   >;
 
   return useMutation<
-    EregisterEmailRegisterObservationStatus202,
+    ObservationSend,
     ResponseErrorConfig<
-      | EregisterEmailRegisterObservationStatus401
-      | EregisterEmailRegisterObservationStatus403
-      | EregisterEmailRegisterObservationStatus404
-      | EregisterEmailRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterEmailRegisterObservationStatus422
     >,
     EregisterEmailRegisterObservationOptions,
@@ -120,12 +140,12 @@ export function useEregisterEmailRegisterObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterEmailRegisterObservationStatus202,
+    ObservationSend,
     ResponseErrorConfig<
-      | EregisterEmailRegisterObservationStatus401
-      | EregisterEmailRegisterObservationStatus403
-      | EregisterEmailRegisterObservationStatus404
-      | EregisterEmailRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterEmailRegisterObservationStatus422
     >,
     EregisterEmailRegisterObservationOptions,

@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * TransportRoute
+ */
 export const transportRouteSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Number
+   */
   number: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
-  description: z.union([z.string(), z.null()]),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Active
+   */
   active: z.boolean(),
 });

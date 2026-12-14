@@ -4,33 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrApproveStaffRegistrationOptions,
-  HrApproveStaffRegistrationResponses,
-} from "../models/HrApproveStaffRegistration.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrApproveStaffRegistrationResponses = {
+  "200": Message;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/setup/staff/{user_id}/approve-registration`
  * @description Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.staff.approve_registration for the organisation; superusers may act for any organisation.
  * @summary Approve a verified staff registration
- * {@link /api/v1/hr/setup/staff/:user_id/approve-registration}
  */
 export function hrApproveStaffRegistration<ThrowOnError extends boolean = true>(
-  options: Options<HrApproveStaffRegistrationOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrApproveStaffRegistrationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrApproveStaffRegistrationResponses, ThrowOnError>
+  >(
+    apiClient<HrApproveStaffRegistrationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/setup/staff/{user_id}/approve-registration",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrApproveStaffRegistrationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

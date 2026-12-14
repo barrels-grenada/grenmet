@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * EmailOutboxBacklog
+ */
 export const emailOutboxBacklogSchema = z.object({
+  /**
+   * Pending
+   */
   pending: z.int(),
+  /**
+   * Stale Pending
+   */
   stale_pending: z.int(),
+  /**
+   * Dead Last Window
+   */
   dead_last_window: z.int(),
+  /**
+   * Dead Window Hours
+   */
   dead_window_hours: z.int(),
+  /**
+   * Stale After Minutes
+   */
   stale_after_minutes: z.int(),
 });

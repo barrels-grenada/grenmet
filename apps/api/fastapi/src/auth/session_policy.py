@@ -8,7 +8,8 @@ idle timeout, counted from its last activity:
   ``SESSION_PRIVILEGED_IDLE_MINUTES`` (30).
 - **Ordinary** sessions (account, self-service apps): ``SESSION_EXPIRE_DAYS`` (30)
   and ``SESSION_IDLE_DAYS`` (14).
-- An app's own ``max_session_hours`` (ADR-0061) replaces the absolute lifetime.
+- An app's own ``max_session_hours`` (ADR-0061) and ``max_idle_minutes`` (#3630) can
+  only shorten the absolute lifetime and the idle timeout.
 
 ``rotate_session`` carries ``signed_in_at`` through each refresh, so refreshing
 never extends the absolute lifetime. The idle clock is ``last_used_at``, set by
@@ -71,6 +72,8 @@ def session_policy(app_name: str | None, privileged: bool = False) -> SessionPol
         idle = timedelta(days=auth_settings.SESSION_IDLE_DAYS)
     if app is not None and app.max_session_hours is not None:
         absolute = min(absolute, timedelta(hours=app.max_session_hours))
+    if app is not None and app.max_idle_minutes is not None:
+        idle = min(idle, timedelta(minutes=app.max_idle_minutes))
     return SessionPolicy(absolute=absolute, idle=idle)
 
 

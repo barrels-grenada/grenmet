@@ -6,9 +6,17 @@
 import * as z from "zod";
 import { accessRequestPublicSchema } from "./accessRequestPublicSchema.js";
 
+/**
+ * AccessStatusPublic
+ */
 export const accessStatusPublicSchema = z.object({
-  entitled: z.boolean().describe("Whether the organisation holds gmsdash."),
-  request: z
-    .union([accessRequestPublicSchema, z.null()])
-    .describe("The organisation's most recent request, if any."),
+  /**
+   * Entitled
+   * Whether the organisation holds gmsdash.
+   */
+  entitled: z.boolean(),
+  /**
+   * The organisation's most recent request, if any.
+   */
+  request: z.union([accessRequestPublicSchema, z.null().nullable()]),
 });

@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.service import stage_setup_entry
 from src.auth.models import User
 from src.baseline import service, setup_hooks
 from src.baseline.models import ApprovalPolicy
@@ -16,6 +16,13 @@ from src.staff.departments import is_gms_department
 from src.staff.models import Department, Grade
 
 GRADE_SPECS = json.loads(Path(__file__).with_name("gms-grades.json").read_text())
+
+
+async def _department_organisation_id(
+    session: AsyncSession, department_id: str
+) -> str | None:
+    department = await session.get(Department, department_id)
+    return department.organisation_id if department else None
 
 
 async def _require_department_scope(
@@ -131,12 +138,12 @@ async def apply(
         or before.missing_policy_keys
         or before.missing_workflow_types
     ):
-        session.add(
-            SetupAudit(
-                actor_id=actor.id,
-                action="catalogue.import",
-                details=before.model_dump(),
-            )
+        stage_setup_entry(
+            session,
+            actor_id=actor.id,
+            organisation_id=await _department_organisation_id(session, department_id),
+            action="catalogue.import",
+            details=before.model_dump(),
         )
     await session.commit()
     return await preview(session, actor, department_id, service.HR_CATALOGUE_APPLY_KEY)

@@ -6,16 +6,52 @@
 import * as z from "zod";
 import { deliveryStatusSchema } from "./deliveryStatusSchema.js";
 
+/**
+ * WebhookDeliveryPublic
+ */
 export const webhookDeliveryPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Endpoint Id
+   */
   endpoint_id: z.string(),
+  /**
+   * Event Id
+   */
   event_id: z.string(),
+  /**
+   * Event Type
+   */
   event_type: z.string(),
+  /**
+   * Attempts
+   */
   attempts: z.int(),
+  /**
+   * DeliveryStatus
+   */
   status: deliveryStatusSchema,
-  response_status: z.union([z.int(), z.null()]).optional(),
-  last_error: z.union([z.string(), z.null()]).optional(),
-  next_attempt_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Response Status
+   */
+  response_status: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Last Error
+   */
+  last_error: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Next Attempt At
+   */
+  next_attempt_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

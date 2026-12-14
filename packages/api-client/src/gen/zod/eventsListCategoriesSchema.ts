@@ -6,12 +6,17 @@
 import { eventCategoryTreeSchema } from "./eventCategoryTreeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * EventCategoryTree
+ */
 export const eventsListCategoriesStatus200Schema = eventCategoryTreeSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsListCategoriesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eventsListCategoriesResponseSchema =
   eventsListCategoriesStatus200Schema;

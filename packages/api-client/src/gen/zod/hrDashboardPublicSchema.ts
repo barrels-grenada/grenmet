@@ -8,18 +8,60 @@ import { dashboardApprovalSchema } from "./dashboardApprovalSchema.js";
 import { dashboardPersonSchema } from "./dashboardPersonSchema.js";
 import { dashboardRequestSchema } from "./dashboardRequestSchema.js";
 
+/**
+ * HrDashboardPublic
+ */
 export const hrDashboardPublicSchema = z.object({
+  /**
+   * Date
+   */
   date: z.iso.date(),
+  /**
+   * Scope
+   */
   scope: z.string(),
+  /**
+   * Can Approve
+   */
   can_approve: z.boolean(),
-  vacation_balance: z.union([z.string(), z.null()]).optional(),
-  next_shift: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Vacation Balance
+   */
+  vacation_balance: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Next Shift
+   */
+  next_shift: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Open Requests
+   */
   open_requests: z.int(),
+  /**
+   * Active Staff
+   */
   active_staff: z.int(),
+  /**
+   * Departments
+   */
   departments: z.int(),
+  /**
+   * Shift Types
+   */
   shift_types: z.int(),
+  /**
+   * Requests
+   */
   requests: z.array(dashboardRequestSchema).optional(),
+  /**
+   * On Duty
+   */
   on_duty: z.array(dashboardPersonSchema).optional(),
+  /**
+   * Away
+   */
   away: z.array(dashboardPersonSchema).optional(),
+  /**
+   * Approvals
+   */
   approvals: z.array(dashboardApprovalSchema).optional(),
 });

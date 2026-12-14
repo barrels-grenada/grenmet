@@ -2,11 +2,11 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-30
+**Last updated:** 2026-12-12
 
 The auditor helps Claude find errors. It never merges, synchronizes pull request
 branches, changes rulesets, repairs applications, or makes its results required.
-Only the six required automated checks govern development merges. The separate
+Only the required automated checks in `infra/github/rulesets.json` govern development merges. The separate
 review worker posts comments at the exact reviewed commit, even when checks are
 red or a branch is behind. Slow reviews do not hold merges.
 

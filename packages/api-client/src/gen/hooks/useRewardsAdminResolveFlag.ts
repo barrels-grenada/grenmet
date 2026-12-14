@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsAdminResolveFlag } from "../clients/rewardsAdminResolveFlag.js";
-import type {
-  RewardsAdminResolveFlagOptions,
-  RewardsAdminResolveFlagStatus200,
-  RewardsAdminResolveFlagStatus400,
-  RewardsAdminResolveFlagStatus401,
-  RewardsAdminResolveFlagStatus403,
-  RewardsAdminResolveFlagStatus404,
-  RewardsAdminResolveFlagStatus409,
-  RewardsAdminResolveFlagStatus422,
-} from "../models/RewardsAdminResolveFlag.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FlagPublic } from "../models/FlagPublic.js";
+import type { FlagResolve } from "../models/FlagResolve.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsAdminResolveFlagOptions = {
+  body: FlagResolve;
+  path: {
+    flag_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const rewardsAdminResolveFlagMutationKey = () =>
   [{ url: "/api/v1/rewards/admin/flags/:flag_id/resolve" }] as const;
 
 export function rewardsAdminResolveFlagMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsAdminResolveFlagMutationKey();
   return mutationOptions<
-    RewardsAdminResolveFlagStatus200,
+    FlagPublic,
     ResponseErrorConfig<
-      | RewardsAdminResolveFlagStatus400
-      | RewardsAdminResolveFlagStatus401
-      | RewardsAdminResolveFlagStatus403
-      | RewardsAdminResolveFlagStatus404
-      | RewardsAdminResolveFlagStatus409
-      | RewardsAdminResolveFlagStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsAdminResolveFlagOptions,
     TContext
@@ -57,27 +63,36 @@ export function rewardsAdminResolveFlagMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/admin/flags/{flag_id}/resolve`
  * @description Record the outcome of a review. A note is required.
  * @summary Resolve a review flag
- * {@link /api/v1/rewards/admin/flags/:flag_id/resolve}
  */
 export function useRewardsAdminResolveFlag<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsAdminResolveFlagStatus200,
+      FlagPublic,
       ResponseErrorConfig<
-        | RewardsAdminResolveFlagStatus400
-        | RewardsAdminResolveFlagStatus401
-        | RewardsAdminResolveFlagStatus403
-        | RewardsAdminResolveFlagStatus404
-        | RewardsAdminResolveFlagStatus409
-        | RewardsAdminResolveFlagStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsAdminResolveFlagOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useRewardsAdminResolveFlag<TContext>(
   const baseOptions = rewardsAdminResolveFlagMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsAdminResolveFlagStatus200,
+    FlagPublic,
     ResponseErrorConfig<
-      | RewardsAdminResolveFlagStatus400
-      | RewardsAdminResolveFlagStatus401
-      | RewardsAdminResolveFlagStatus403
-      | RewardsAdminResolveFlagStatus404
-      | RewardsAdminResolveFlagStatus409
-      | RewardsAdminResolveFlagStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsAdminResolveFlagOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsAdminResolveFlagStatus200,
+    FlagPublic,
     ResponseErrorConfig<
-      | RewardsAdminResolveFlagStatus400
-      | RewardsAdminResolveFlagStatus401
-      | RewardsAdminResolveFlagStatus403
-      | RewardsAdminResolveFlagStatus404
-      | RewardsAdminResolveFlagStatus409
-      | RewardsAdminResolveFlagStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsAdminResolveFlagOptions,
     TContext
@@ -122,14 +137,14 @@ export function useRewardsAdminResolveFlag<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsAdminResolveFlagStatus200,
+    FlagPublic,
     ResponseErrorConfig<
-      | RewardsAdminResolveFlagStatus400
-      | RewardsAdminResolveFlagStatus401
-      | RewardsAdminResolveFlagStatus403
-      | RewardsAdminResolveFlagStatus404
-      | RewardsAdminResolveFlagStatus409
-      | RewardsAdminResolveFlagStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsAdminResolveFlagOptions,
     TContext

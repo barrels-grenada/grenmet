@@ -110,6 +110,7 @@ async def get_bookings_pricing(
         premium_monthly_minor=bookings_pricing.PREMIUM_MONTHLY_MINOR,
         premium_messages_included=bookings_pricing.PREMIUM_MESSAGES_INCLUDED,
         premium_features=list(bookings_pricing.PREMIUM_FEATURES),
+        premium_features_available=list(bookings_pricing.PREMIUM_FEATURES_AVAILABLE),
         quote=quote,
     )
 

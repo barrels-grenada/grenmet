@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * FavouriteSet
+ */
 export const favouriteSetSchema = z.object({
+  /**
+   * Position
+   */
   position: z.int().min(1).max(999),
 });

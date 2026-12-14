@@ -4,29 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthLeaveAccountAppOptions,
-  AuthLeaveAccountAppResponses,
-} from "../models/AuthLeaveAccountApp.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AccountSessionRequest } from "../models/AccountSessionRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppLeaveResult } from "../models/AppLeaveResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthLeaveAccountAppResponses = {
+  "200": AppLeaveResult;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/account/apps/{app}/leave`
  * @description Remove the app's default role and end this account's sessions in that app only. The account and other apps are unaffected.
  * @summary Leave an app
- * {@link /api/v1/auth/account/apps/:app/leave}
  */
 export function authLeaveAccountApp<ThrowOnError extends boolean = true>(
-  options: Options<AuthLeaveAccountAppOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AccountSessionRequest;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthLeaveAccountAppResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthLeaveAccountAppResponses, ThrowOnError>>(
+    apiClient<AuthLeaveAccountAppResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/account/apps/{app}/leave",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthLeaveAccountAppResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

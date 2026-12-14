@@ -10,41 +10,62 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppHandoffRedeemPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * SessionLoginResponse
+ */
 export const authAppHandoffRedeemStatus200Schema = sessionLoginResponseSchema;
 
-export const authAppHandoffRedeemStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppHandoffRedeemStatus400Schema = apiErrorSchema;
 
-export const authAppHandoffRedeemStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppHandoffRedeemStatus401Schema = apiErrorSchema;
 
-export const authAppHandoffRedeemStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppHandoffRedeemStatus403Schema = apiErrorSchema;
 
-export const authAppHandoffRedeemStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppHandoffRedeemStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAppHandoffRedeemStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authapphandoffredeem
+ */
 export const authAppHandoffRedeemStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
 ]);
 
-export const authAppHandoffRedeemStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppHandoffRedeemStatus503Schema = apiErrorSchema;
 
 export const authAppHandoffRedeemResponseSchema =
   authAppHandoffRedeemStatus200Schema;
@@ -59,8 +80,11 @@ export const authAppHandoffRedeemErrorSchema = z.union([
   authAppHandoffRedeemStatus503Schema,
 ]);
 
+/**
+ * AppHandoffRedeem
+ */
 export const authAppHandoffRedeemBodySchema = appHandoffRedeemSchema;
 
 export const authAppHandoffRedeemPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppHandoffRedeemPathAppSchema,
 });

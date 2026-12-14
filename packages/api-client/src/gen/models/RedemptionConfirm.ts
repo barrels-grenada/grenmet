@@ -7,7 +7,6 @@ export type RedemptionConfirm = {
   /**
    * @minLength 4
    * @maxLength 12
-   * @type string
    */
   code: string;
 };

@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
+/**
+ * MemberRoleUpdate
+ */
 export const memberRoleUpdateSchema = z.object({
+  /**
+   * MembershipRole
+   */
   role: membershipRoleSchema,
 });

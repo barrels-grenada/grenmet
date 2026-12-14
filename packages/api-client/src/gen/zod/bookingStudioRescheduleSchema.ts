@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * BookingStudioReschedule
+ */
 export const bookingStudioRescheduleSchema = z.object({
-  starts_at: z.iso
-    .datetime()
-    .describe(
-      "The new start time. Staff are not held to opening hours, lead time or the booking horizon (as when entering a booking by hand); the time must be in the future and free for the booking's provider."
-    ),
+  /**
+   * Starts At
+   * The new start time. Staff are not held to opening hours, lead time or the booking horizon (as when entering a booking by hand); the time must be in the future and free for the booking's provider.
+   */
+  starts_at: z.iso.datetime(),
 });

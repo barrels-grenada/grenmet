@@ -5,14 +5,16 @@
 
 import * as z from "zod";
 
-export const ruleOverrideContextSchema = z
-  .enum([
-    "PUBLISH",
-    "ROSTER_CHANGE",
-    "SHIFT_SWAP",
-    "LEAVE",
-    "ABSENCE",
-    "TIMESHEET",
-    "ATTENDANCE",
-  ])
-  .describe("Where a supervisor saved a change despite roster rule warnings.");
+/**
+ * RuleOverrideContext
+ * Where a supervisor saved a change despite roster rule warnings.
+ */
+export const ruleOverrideContextSchema = z.enum([
+  "PUBLISH",
+  "ROSTER_CHANGE",
+  "SHIFT_SWAP",
+  "LEAVE",
+  "ABSENCE",
+  "TIMESHEET",
+  "ATTENDANCE",
+]);

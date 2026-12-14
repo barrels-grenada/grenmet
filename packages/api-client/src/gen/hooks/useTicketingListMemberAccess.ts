@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListMemberAccess } from "../clients/ticketingListMemberAccess.js";
-import type {
-  TicketingListMemberAccessOptions,
-  TicketingListMemberAccessStatus200,
-  TicketingListMemberAccessStatus401,
-  TicketingListMemberAccessStatus403,
-  TicketingListMemberAccessStatus404,
-  TicketingListMemberAccessStatus422,
-} from "../models/TicketingListMemberAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingMemberAccessPage } from "../models/TicketingMemberAccessPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListMemberAccessOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const ticketingListMemberAccessQueryKey = ({
   path,
@@ -33,26 +41,26 @@ export const ticketingListMemberAccessQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type TicketingListMemberAccessQueryKey = ReturnType<
+export type TicketingListMemberAccessQueryKey = ReturnType<
   typeof ticketingListMemberAccessQueryKey
 >;
 
 export function ticketingListMemberAccessQueryOptions(
   { path, query }: TicketingListMemberAccessOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = ticketingListMemberAccessQueryKey({ path, query });
   return queryOptions<
-    TicketingListMemberAccessStatus200,
+    TicketingMemberAccessPage,
     ResponseErrorConfig<
-      | TicketingListMemberAccessStatus401
-      | TicketingListMemberAccessStatus403
-      | TicketingListMemberAccessStatus404
-      | TicketingListMemberAccessStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TicketingListMemberAccessStatus200,
+    TicketingMemberAccessPage,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +77,13 @@ export function ticketingListMemberAccessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/admin/organisations/{organisation_id}/members`
  * @description Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.
  * @summary List an organisation's members with their Printix access
- * {@link /api/v1/ticketing/admin/organisations/:organisation_id/members}
  */
 export function useTicketingListMemberAccess<
-  TData = TicketingListMemberAccessStatus200,
-  TQueryData = TicketingListMemberAccessStatus200,
+  TData = TicketingMemberAccessPage,
+  TQueryData = TicketingMemberAccessPage,
   TQueryKey extends QueryKey = TicketingListMemberAccessQueryKey,
 >(
   {
@@ -92,12 +100,9 @@ export function useTicketingListMemberAccess<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingListMemberAccessStatus200,
+        TicketingMemberAccessPage,
         ResponseErrorConfig<
-          | TicketingListMemberAccessStatus401
-          | TicketingListMemberAccessStatus403
-          | TicketingListMemberAccessStatus404
-          | TicketingListMemberAccessStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -105,7 +110,16 @@ export function useTicketingListMemberAccess<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -129,14 +143,9 @@ export function useTicketingListMemberAccess<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingListMemberAccessStatus401
-      | TicketingListMemberAccessStatus403
-      | TicketingListMemberAccessStatus404
-      | TicketingListMemberAccessStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogGetEntryOptions,
-  OpslogGetEntryResponses,
-} from "../models/OpslogGetEntry.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogEntryDetail } from "../models/OpsLogEntryDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogGetEntryResponses = {
+  "200": OpsLogEntryDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/opslog/org/entries/{entry_id}`
  * @description Comments oldest first.
  * @summary Read a log entry and its comments
- * {@link /api/v1/opslog/org/entries/:entry_id}
  */
 export function opslogGetEntry<ThrowOnError extends boolean = true>(
-  options: Options<OpslogGetEntryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        entry_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogGetEntryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogGetEntryResponses, ThrowOnError>>(
+    apiClient<OpslogGetEntryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/opslog/org/entries/{entry_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogGetEntryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

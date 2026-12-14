@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingCreateInvoice } from "../clients/billingCreateInvoice.js";
-import type {
-  BillingCreateInvoiceOptions,
-  BillingCreateInvoiceStatus201,
-  BillingCreateInvoiceStatus401,
-  BillingCreateInvoiceStatus403,
-  BillingCreateInvoiceStatus404,
-  BillingCreateInvoiceStatus422,
-} from "../models/BillingCreateInvoice.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { InvoiceDraftWrite } from "../models/InvoiceDraftWrite.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingCreateInvoiceOptions = {
+  body: InvoiceDraftWrite;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const billingCreateInvoiceMutationKey = () =>
   [{ url: "/api/v1/billing/invoices" }] as const;
 
 export function billingCreateInvoiceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingCreateInvoiceMutationKey();
   return mutationOptions<
-    BillingCreateInvoiceStatus201,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingCreateInvoiceStatus401
-      | BillingCreateInvoiceStatus403
-      | BillingCreateInvoiceStatus404
-      | BillingCreateInvoiceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingCreateInvoiceOptions,
     TContext
@@ -52,25 +55,31 @@ export function billingCreateInvoiceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/billing/invoices`
  * @description Create a draft with its lines. Totals are computed on the server in minor units, rounding half-up per line; omitted tax rates use the configured default.
  * @summary Create a draft invoice
- * {@link /api/v1/billing/invoices}
  */
 export function useBillingCreateInvoice<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingCreateInvoiceStatus201,
+      InvoiceDetailPublic,
       ResponseErrorConfig<
-        | BillingCreateInvoiceStatus401
-        | BillingCreateInvoiceStatus403
-        | BillingCreateInvoiceStatus404
-        | BillingCreateInvoiceStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       BillingCreateInvoiceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useBillingCreateInvoice<TContext>(
   const baseOptions = billingCreateInvoiceMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingCreateInvoiceStatus201,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingCreateInvoiceStatus401
-      | BillingCreateInvoiceStatus403
-      | BillingCreateInvoiceStatus404
-      | BillingCreateInvoiceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingCreateInvoiceOptions,
     TContext
   >;
 
   return useMutation<
-    BillingCreateInvoiceStatus201,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingCreateInvoiceStatus401
-      | BillingCreateInvoiceStatus403
-      | BillingCreateInvoiceStatus404
-      | BillingCreateInvoiceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingCreateInvoiceOptions,
     TContext
@@ -111,12 +114,9 @@ export function useBillingCreateInvoice<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingCreateInvoiceStatus201,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingCreateInvoiceStatus401
-      | BillingCreateInvoiceStatus403
-      | BillingCreateInvoiceStatus404
-      | BillingCreateInvoiceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingCreateInvoiceOptions,
     TContext

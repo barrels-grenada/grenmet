@@ -11,41 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsGetOne } from "../clients/organisationsGetOne.js";
-import type {
-  OrganisationsGetOneOptions,
-  OrganisationsGetOneStatus200,
-  OrganisationsGetOneStatus401,
-  OrganisationsGetOneStatus403,
-  OrganisationsGetOneStatus404,
-  OrganisationsGetOneStatus422,
-} from "../models/OrganisationsGetOne.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsGetOneOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsGetOneQueryKey = ({
   path,
 }: Omit<OrganisationsGetOneOptions, "headers">) =>
   [{ url: "/api/v1/organisations/:organisation_id", params: path }] as const;
 
-type OrganisationsGetOneQueryKey = ReturnType<
+export type OrganisationsGetOneQueryKey = ReturnType<
   typeof organisationsGetOneQueryKey
 >;
 
 export function organisationsGetOneQueryOptions(
   { path }: OrganisationsGetOneOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = organisationsGetOneQueryKey({ path });
   return queryOptions<
-    OrganisationsGetOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsGetOneStatus401
-      | OrganisationsGetOneStatus403
-      | OrganisationsGetOneStatus404
-      | OrganisationsGetOneStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OrganisationsGetOneStatus200,
+    OrganisationAdminDetail,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function organisationsGetOneQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/{organisation_id}`
  * @description Control-plane detail for superusers: the organisation, its active member count and app entitlements.
  * @summary Read any organisation
- * {@link /api/v1/organisations/:organisation_id}
  */
 export function useOrganisationsGetOne<
-  TData = OrganisationsGetOneStatus200,
-  TQueryData = OrganisationsGetOneStatus200,
+  TData = OrganisationAdminDetail,
+  TQueryData = OrganisationAdminDetail,
   TQueryKey extends QueryKey = OrganisationsGetOneQueryKey,
 >(
   {
@@ -80,12 +85,9 @@ export function useOrganisationsGetOne<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsGetOneStatus200,
+        OrganisationAdminDetail,
         ResponseErrorConfig<
-          | OrganisationsGetOneStatus401
-          | OrganisationsGetOneStatus403
-          | OrganisationsGetOneStatus404
-          | OrganisationsGetOneStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +95,16 @@ export function useOrganisationsGetOne<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,14 +124,9 @@ export function useOrganisationsGetOne<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsGetOneStatus401
-      | OrganisationsGetOneStatus403
-      | OrganisationsGetOneStatus404
-      | OrganisationsGetOneStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

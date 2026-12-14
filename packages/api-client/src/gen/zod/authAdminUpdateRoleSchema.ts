@@ -9,29 +9,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { roleUpdateSchema } from "./roleUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Role Id
+ */
 export const authAdminUpdateRolePathRoleIdSchema = z.uuid();
 
-export const authAdminUpdateRoleStatus200Schema =
-  adminRolePublicSchema.describe(
-    "A role definition with what the roles screen shows beside it."
-  );
+/**
+ * AdminRolePublic
+ * A role definition with what the roles screen shows beside it.
+ */
+export const authAdminUpdateRoleStatus200Schema = adminRolePublicSchema;
 
-export const authAdminUpdateRoleStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminUpdateRoleStatus401Schema = apiErrorSchema;
 
-export const authAdminUpdateRoleStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminUpdateRoleStatus403Schema = apiErrorSchema;
 
-export const authAdminUpdateRoleStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminUpdateRoleStatus404Schema = apiErrorSchema;
 
-export const authAdminUpdateRoleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAdminUpdateRoleStatus422Schema = validationErrorResponseSchema;
 
 export const authAdminUpdateRoleResponseSchema =
   authAdminUpdateRoleStatus200Schema;
@@ -43,8 +54,11 @@ export const authAdminUpdateRoleErrorSchema = z.union([
   authAdminUpdateRoleStatus422Schema,
 ]);
 
+/**
+ * RoleUpdate
+ */
 export const authAdminUpdateRoleBodySchema = roleUpdateSchema;
 
 export const authAdminUpdateRolePathSchema = z.object({
-  role_id: z.uuid(),
+  role_id: authAdminUpdateRolePathRoleIdSchema,
 });

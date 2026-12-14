@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AviationmetGetWarningOptions,
-  AviationmetGetWarningResponses,
-} from "../models/AviationmetGetWarning.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningDetail } from "../models/WarningDetail.js";
+
+type AviationmetGetWarningResponses = {
+  "200": WarningDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/aviationmet/org/warnings/{warning_id}`
  * @description The warning with its rendered text and transmission log.
  * @summary Read a warning
- * {@link /api/v1/aviationmet/org/warnings/:warning_id}
  */
 export function aviationmetGetWarning<ThrowOnError extends boolean = true>(
-  options: Options<AviationmetGetWarningOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        warning_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AviationmetGetWarningResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AviationmetGetWarningResponses, ThrowOnError>
+  >(
+    apiClient<AviationmetGetWarningResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/aviationmet/org/warnings/{warning_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AviationmetGetWarningResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -7,8 +7,8 @@ export const env = createEnv({
     AUTH_API_URL: z.string().url().optional().default("http://localhost:8000"),
     AUTH_API_V1_STR: z.string().optional().default("/api/v1"),
     AUTH_APP_URL: z.string().url().optional().default("http://localhost:3000"),
-    // Redeems single sign-on codes from auth.barrels.gd (ADR-0017). Unset
-    // hides "Continue with your Barrels account".
+    // Redeems single sign-on codes from auth.barrels.gd (ADR-0017). Events has
+    // no other way to sign in: unset, nobody can.
     EVENTS_SSO_CLIENT_SECRET: z.string().min(32).optional(),
     // Proxies in front of this server that append to x-forwarded-for. 1: a
     // Traefik that does not trust its peer; 2: Cloudflare plus a Traefik that

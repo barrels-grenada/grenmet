@@ -11,30 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCancelPublicBooking } from "../clients/bookingsCancelPublicBooking.js";
-import type {
-  BookingsCancelPublicBookingOptions,
-  BookingsCancelPublicBookingStatus200,
-  BookingsCancelPublicBookingStatus404,
-  BookingsCancelPublicBookingStatus409,
-  BookingsCancelPublicBookingStatus422,
-} from "../models/BookingsCancelPublicBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingPublicCancelBody } from "../models/BookingPublicCancelBody.js";
+import type { BookingPublicDetail } from "../models/BookingPublicDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCancelPublicBookingOptions = {
+  body?: BookingPublicCancelBody;
+  path: {
+    token: string;
+  };
+  query?: {
+    business?: string | null;
+  };
+  headers?: never;
+};
 
 export const bookingsCancelPublicBookingMutationKey = () =>
   [{ url: "/api/v1/bookings/public/bookings/:token/cancel" }] as const;
 
 export function bookingsCancelPublicBookingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCancelPublicBookingMutationKey();
   return mutationOptions<
-    BookingsCancelPublicBookingStatus200,
-    ResponseErrorConfig<
-      | BookingsCancelPublicBookingStatus404
-      | BookingsCancelPublicBookingStatus409
-      | BookingsCancelPublicBookingStatus422
-    >,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsCancelPublicBookingOptions,
     TContext
   >({
@@ -52,24 +59,29 @@ export function bookingsCancelPublicBookingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/public/bookings/{token}/cancel`
  * @description Cancels the booking and frees the slot. 409 inside the business's cancellation cutoff (`cancel_cutoff_hours`) or when the booking is already finished. Cancelling twice is harmless.
  * @summary Cancel a booking
- * {@link /api/v1/bookings/public/bookings/:token/cancel}
  */
 export function useBookingsCancelPublicBooking<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCancelPublicBookingStatus200,
-      ResponseErrorConfig<
-        | BookingsCancelPublicBookingStatus404
-        | BookingsCancelPublicBookingStatus409
-        | BookingsCancelPublicBookingStatus422
-      >,
+      BookingPublicDetail,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       BookingsCancelPublicBookingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,23 +93,15 @@ export function useBookingsCancelPublicBooking<TContext>(
   const baseOptions = bookingsCancelPublicBookingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCancelPublicBookingStatus200,
-    ResponseErrorConfig<
-      | BookingsCancelPublicBookingStatus404
-      | BookingsCancelPublicBookingStatus409
-      | BookingsCancelPublicBookingStatus422
-    >,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsCancelPublicBookingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsCancelPublicBookingStatus200,
-    ResponseErrorConfig<
-      | BookingsCancelPublicBookingStatus404
-      | BookingsCancelPublicBookingStatus409
-      | BookingsCancelPublicBookingStatus422
-    >,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsCancelPublicBookingOptions,
     TContext
   >(
@@ -108,12 +112,8 @@ export function useBookingsCancelPublicBooking<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCancelPublicBookingStatus200,
-    ResponseErrorConfig<
-      | BookingsCancelPublicBookingStatus404
-      | BookingsCancelPublicBookingStatus409
-      | BookingsCancelPublicBookingStatus422
-    >,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsCancelPublicBookingOptions,
     TContext
   >;

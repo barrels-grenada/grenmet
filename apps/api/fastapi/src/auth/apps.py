@@ -36,6 +36,17 @@ SignInMethod = Literal["email_code", "password", "google", "phone"]
 Scope = Literal["app", "staff"]
 
 
+#: Staff tools and the scanner: a handoff needs a sign-in this recent (10 minutes).
+FRESH_LOGIN_SECONDS = 600
+FRESH_LOGIN_REQUIRED_CODE = "fresh_login_required"
+
+#: Janitor and Shop Keeper phones (#3630, ADR-0086): at most 24 hours from sign-in
+#: (the owner's ceiling) and 4 hours unused. The Events Scanner stays
+#: at 12 hours with the privileged 30-minute idle timeout.
+SHARED_PHONE_SESSION_HOURS = 24
+SHARED_PHONE_IDLE_MINUTES = 240
+
+
 @dataclass(frozen=True)
 class AppDefinition:
     key: str
@@ -65,6 +76,15 @@ class AppDefinition:
     #: Longest a session of this app may last, counted from the original sign-in and
     #: carried through every refresh (ADR-0061). None keeps the normal session length.
     max_session_hours: int | None = None
+    #: Step-up (ADR-0086 amendment, item 2, OIDC ``max_age``): the account session that hands
+    #: off to this app must have been signed in with a credential this recently
+    #: (``auth_time``). None keeps the "Continue as" convenience. Staff-scope apps
+    #: default to ``FRESH_LOGIN_SECONDS``, see ``fresh_login_seconds``.
+    fresh_login_max_age_seconds: int | None = None
+
+    #: Longest a session of this app may sit unused before it ends. Only ever
+    #: shortens the idle timeout the session policy gives it (ADR-0086, #3630).
+    max_idle_minutes: int | None = None
     #: Sign-in refuses a person with no enrolled authenticator (ADR-0061). A person
     #: with one still passes the authenticator check and gets ``mfa_verified_at``.
     require_authenticator: bool = False
@@ -76,6 +96,11 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: Whether this app's sign-in form shows the agreement line and sends the
+    #: terms and privacy versions (#3695). Any other app ignores versions sent to
+    #: its email-code start, so a request cannot write a consent record for a
+    #: form that never asked.
+    shows_agreement: bool = False
     #: A public client has no server to keep a secret (a phone app, ADR-0086). It
     #: takes part in single sign-on with PKCE (S256) instead of ``client_secret``,
     #: and only returns to one of ``redirect_uris``, compared exactly.
@@ -152,6 +177,18 @@ class AppDefinition:
         )
 
     @property
+    def fresh_login_seconds(self) -> int | None:
+        """How recent the credential check behind a handoff must be, or None.
+
+        Staff tools and any app that sets ``fresh_login_max_age_seconds`` (the Events
+        Scanner) never open on a long-lived account session: the person signs in
+        again first. This is the app side of the check; the sign-in page only makes
+        it convenient."""
+        if self.fresh_login_max_age_seconds is not None:
+            return self.fresh_login_max_age_seconds
+        return FRESH_LOGIN_SECONDS if self.scope == "staff" else None
+
+    @property
     def access_permission(self) -> str:
         return f"app.{self.key}.access"
 
@@ -186,14 +223,36 @@ def _lookup(key: str | None) -> AppDefinition | None:
     return _apps().get(RETIRED_APP_KEYS.get(key, key))
 
 
-def _salesbus_redirect_uris() -> tuple[str, ...]:
-    """Salesbus's exact return addresses: its own address (``SALESBUS_APP_URL``, so
-    staging's API names the staging app) and, only when the API runs locally, the
-    dev server. The app has one page, so the path is ``/``."""
-    uris = [f"{auth_settings.SALESBUS_APP_URL.rstrip('/')}/"]
+def _public_redirect_uris(app_url: str, dev_port: int) -> tuple[str, ...]:
+    """A phone app's exact return addresses: its own address (so staging's API names
+    the staging app) and, only when the API runs locally, the dev server. These apps
+    have one page, so the path is ``/``."""
+    uris = [f"{app_url.rstrip('/')}/"]
     if auth_settings.ENVIRONMENT == "local":
-        uris.append("http://localhost:3030/")
+        uris.append(f"http://localhost:{dev_port}/")
     return tuple(uris)
+
+
+def _ticketing_redirect_uris() -> tuple[str, ...]:
+    """The Events Scanner's exact return addresses: the organiser screens at
+    ``/organiser`` (the gate's ``/`` has no sign-in), on its own address
+    (``TICKETING_APP_URL``) and, only when the API runs locally, the dev server."""
+    uris = [f"{auth_settings.TICKETING_APP_URL.rstrip('/')}/organiser"]
+    if auth_settings.ENVIRONMENT == "local":
+        uris.append("http://localhost:3064/organiser")
+    return tuple(uris)
+
+
+def _salesbus_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.SALESBUS_APP_URL, 3030)
+
+
+def _shopkeeper_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.SHOPKEEPER_APP_URL, 3043)
+
+
+def _janitor_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.JANITOR_APP_URL, 3061)
 
 
 def _apps() -> dict[str, AppDefinition]:
@@ -211,6 +270,7 @@ def _apps() -> dict[str, AppDefinition]:
         google_redirect_uri=auth_settings.EVENTS_GOOGLE_REDIRECT_URI,
         methods=frozenset(methods),
         client_secret=auth_settings.EVENTS_SSO_CLIENT_SECRET.get_secret_value(),
+        shows_agreement=True,
     )
     # Staff apps: no sign-in methods of their own; access is staff approval.
     gaa_admin = AppDefinition(
@@ -278,9 +338,12 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret=auth_settings.HR_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
-    # Printix (ADR-0060 organiser amendment, ADR-0061): browser-only, no client
-    # secret. Sign-in is by emailed code, and the enrolled authenticator is the
-    # second factor. No self sign-up: a Barrels admin gives the ticketing-member role.
+    # Events Scanner organiser (ADR-0060 organiser amendment, ADR-0061, ADR-0086): a
+    # public client (PKCE, no secret, exact return addresses) since #3753. Sign-in is at
+    # auth.barrels.gd, and the enrolled authenticator is the second factor, checked
+    # there. It stays privileged: 12-hour sessions, an authenticator required, app
+    # scope (a public client can never be staff scope). No self sign-up: a Barrels
+    # admin gives the ticketing-member role.
     ticketing = AppDefinition(
         key="ticketing",
         label="Printix",
@@ -292,12 +355,15 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret="",
         scope="app",
         max_session_hours=12,
+        fresh_login_max_age_seconds=FRESH_LOGIN_SECONDS,
         require_authenticator=True,
         privileged_members=True,
+        public_client=True,
+        redirect_uris=_ticketing_redirect_uris(),
     )
     # Shop Keeper (ADR-0063 section 5): browser-only, no client secret. Sign-in is by
-    # emailed code, sessions last at most 12 hours, and a Barrels admin gives the
-    # shopkeeper-member role (no self sign-up).
+    # emailed code (and, since #3750, the PKCE handoff), sessions last at most 24
+    # hours (4 hours idle, #3630), and a Barrels admin gives the shopkeeper-member role (no self sign-up).
     shopkeeper = AppDefinition(
         key="shopkeeper",
         label="Shop Keeper",
@@ -308,7 +374,13 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
+        # Owner decision 14 Dec 2026 (#3630): the 12-hour cap is lifted to at most
+        # 24 hours absolute (the owner's ceiling) with a 4-hour idle timeout.
+        max_session_hours=SHARED_PHONE_SESSION_HOURS,
+        max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
+        # ADR-0086 step 2 (#3749): a public client for the PKCE handoff.
+        public_client=True,
+        redirect_uris=_shopkeeper_redirect_uris(),
     )
     # Salesbus (ADR-0063, #2670): the van driver's app. Since ADR-0086 step 2 (#3611) it
     # signs in at auth.barrels.gd as a public client (PKCE, no secret, exact return
@@ -326,8 +398,10 @@ def _apps() -> dict[str, AppDefinition]:
         public_client=True,
         redirect_uris=_salesbus_redirect_uris(),
     )
-    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only with
-    # an emailed code and a 12-hour cap (Salesbus left these rules in ADR-0086 step 2).
+    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only. Since
+    # ADR-0086 step 2 (#3751) it signs in at auth.barrels.gd as a public client (PKCE, no
+    # secret, exact return addresses). Sessions last at most 24 hours with a 4-hour
+    # idle timeout (#3630), as for Shop Keeper.
     # A contractor admin or a Barrels admin gives the janitor-member role.
     janitor = AppDefinition(
         key="janitor",
@@ -339,7 +413,10 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
+        max_session_hours=SHARED_PHONE_SESSION_HOURS,
+        max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
+        public_client=True,
+        redirect_uris=_janitor_redirect_uris(),
     )
     sites = [
         AppDefinition(
@@ -460,6 +537,27 @@ def find_app(key: str | None) -> AppDefinition | None:
 AUTHENTICATOR_REQUIRED_CODE = "authenticator_required"
 
 
+def fresh_login_required_error(app: AppDefinition) -> AppException:
+    """403 when the account session's sign-in is older than the app allows. The stable
+    ``code`` lets auth.barrels.gd send the person to sign in again."""
+    error = AppException(
+        f"Sign in again to open {app.label}: it asks for a fresh sign-in.", 403
+    )
+    error.extra = {"code": FRESH_LOGIN_REQUIRED_CODE}
+    return error
+
+
+def staff_fresh_login_error() -> AppException:
+    """403 when an account session's sign-in is too old for a staff route (#3842).
+
+    The same stable ``code`` as the handoff refusal, so a client signs in again."""
+    error = AppException(
+        "Sign in again to use staff tools: they ask for a fresh sign-in.", 403
+    )
+    error.extra = {"code": FRESH_LOGIN_REQUIRED_CODE}
+    return error
+
+
 def authenticator_required_error(
     app: AppDefinition, *, verify_again: bool = False
 ) -> AppException:
@@ -476,7 +574,7 @@ def authenticator_required_error(
         )
     else:
         message = (
-            f"Add an authenticator at auth.barrels.gd/security to sign in to "
+            f"Add an authenticator at account.barrels.gd/security to sign in to "
             f"{app.label}."
         )
     error = AppException(message, 403)

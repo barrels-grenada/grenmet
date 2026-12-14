@@ -9,28 +9,40 @@ import { stepUpPublicSchema } from "./stepUpPublicSchema.js";
 import { stepUpRequestSchema } from "./stepUpRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * StepUpPublic
+ */
 export const authStepUpSessionStatus200Schema = stepUpPublicSchema;
 
-export const authStepUpSessionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpSessionStatus400Schema = apiErrorSchema;
 
-export const authStepUpSessionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpSessionStatus401Schema = apiErrorSchema;
 
-export const authStepUpSessionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpSessionStatus403Schema = apiErrorSchema;
 
-export const authStepUpSessionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authStepUpSessionStatus422Schema = validationErrorResponseSchema;
 
-export const authStepUpSessionStatus429Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpSessionStatus429Schema = apiErrorSchema;
 
 export const authStepUpSessionResponseSchema = authStepUpSessionStatus200Schema;
 
@@ -42,6 +54,8 @@ export const authStepUpSessionErrorSchema = z.union([
   authStepUpSessionStatus429Schema,
 ]);
 
-export const authStepUpSessionBodySchema = stepUpRequestSchema.describe(
-  "An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070)."
-);
+/**
+ * StepUpRequest
+ * An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070).
+ */
+export const authStepUpSessionBodySchema = stepUpRequestSchema;

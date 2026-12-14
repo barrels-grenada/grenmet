@@ -5,7 +5,6 @@
 
 /**
  * @description Parallel arrays aligned with ``valid_times``; null where the model has no value.
- * @type object
  */
 export type MeteogramSeries = {
   valid_times: string[];
@@ -15,7 +14,6 @@ export type MeteogramSeries = {
   wind_gust_ms: (number | null)[];
   /**
    * @description Precipitation accumulated over the interval ending at each time.
-   * @type array
    */
   precipitation_mm: (number | null)[];
   mslp_hpa: (number | null)[];

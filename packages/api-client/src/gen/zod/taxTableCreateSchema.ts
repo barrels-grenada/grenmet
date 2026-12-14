@@ -7,15 +7,48 @@ import * as z from "zod";
 import { taxBandCreateSchema } from "./taxBandCreateSchema.js";
 import { taxMethodSchema } from "./taxMethodSchema.js";
 
+/**
+ * TaxTableCreate
+ */
 export const taxTableCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Code
+   */
   code: z.string().min(1).max(40),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * TaxMethod
+   */
   method: taxMethodSchema.optional().default("ANNUALISED"),
+  /**
+   * Annual Allowance Minor
+   */
   annual_allowance_minor: z.int().min(0).max(10000000000),
+  /**
+   * Deduct Social Insurance
+   */
   deduct_social_insurance: z.boolean().optional().default(false),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_note: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Source Note
+   */
+  source_note: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Bands
+   */
   bands: z.array(taxBandCreateSchema).min(1).max(20),
 });

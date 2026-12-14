@@ -9,15 +9,21 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { termsVersionsSchema } from "./termsVersionsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authCurrentTermsStatus200Schema = termsVersionsSchema.describe(
-  "The Terms and Privacy Notice versions in force; public, the same for everyone."
-);
+/**
+ * TermsVersions
+ * The Terms and Privacy Notice versions in force; public, the same for everyone.
+ */
+export const authCurrentTermsStatus200Schema = termsVersionsSchema;
 
-export const authCurrentTermsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authCurrentTermsStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authcurrentterms
+ */
 export const authCurrentTermsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

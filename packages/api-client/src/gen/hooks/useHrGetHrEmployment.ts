@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetHrEmployment } from "../clients/hrGetHrEmployment.js";
-import type {
-  HrGetHrEmploymentOptions,
-  HrGetHrEmploymentStatus200,
-  HrGetHrEmploymentStatus401,
-  HrGetHrEmploymentStatus403,
-  HrGetHrEmploymentStatus404,
-  HrGetHrEmploymentStatus422,
-} from "../models/HrGetHrEmployment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmploymentRecordPublic } from "../models/EmploymentRecordPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetHrEmploymentOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetHrEmploymentQueryKey = ({
   path,
 }: Omit<HrGetHrEmploymentOptions, "headers">) =>
   [{ url: "/api/v1/hr/employment/:user_id", params: path }] as const;
 
-type HrGetHrEmploymentQueryKey = ReturnType<typeof hrGetHrEmploymentQueryKey>;
+export type HrGetHrEmploymentQueryKey = ReturnType<
+  typeof hrGetHrEmploymentQueryKey
+>;
 
 export function hrGetHrEmploymentQueryOptions(
   { path }: HrGetHrEmploymentOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetHrEmploymentQueryKey({ path });
   return queryOptions<
-    HrGetHrEmploymentStatus200,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
-      | HrGetHrEmploymentStatus401
-      | HrGetHrEmploymentStatus403
-      | HrGetHrEmploymentStatus404
-      | HrGetHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetHrEmploymentStatus200,
+    EmploymentRecordPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +66,13 @@ export function hrGetHrEmploymentQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/employment/{user_id}`
  * @description Return a user's employment record (department, status, position) so an admin can review or edit it. Supervisor or admin only.
  * @summary Get employment record (admin)
- * {@link /api/v1/hr/employment/:user_id}
  */
 export function useHrGetHrEmployment<
-  TData = HrGetHrEmploymentStatus200,
-  TQueryData = HrGetHrEmploymentStatus200,
+  TData = EmploymentRecordPublic,
+  TQueryData = EmploymentRecordPublic,
   TQueryKey extends QueryKey = HrGetHrEmploymentQueryKey,
 >(
   {
@@ -78,12 +85,9 @@ export function useHrGetHrEmployment<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetHrEmploymentStatus200,
+        EmploymentRecordPublic,
         ResponseErrorConfig<
-          | HrGetHrEmploymentStatus401
-          | HrGetHrEmploymentStatus403
-          | HrGetHrEmploymentStatus404
-          | HrGetHrEmploymentStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +95,16 @@ export function useHrGetHrEmployment<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +124,9 @@ export function useHrGetHrEmployment<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetHrEmploymentStatus401
-      | HrGetHrEmploymentStatus403
-      | HrGetHrEmploymentStatus404
-      | HrGetHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { shiftViewSchema } from "./shiftViewSchema.js";
 
+/**
+ * RouteView
+ */
 export const routeViewSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Number
+   */
   number: z.int(),
+  /**
+   * Shifts
+   */
   shifts: z.array(shiftViewSchema),
 });

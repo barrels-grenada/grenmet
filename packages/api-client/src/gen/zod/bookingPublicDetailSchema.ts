@@ -10,139 +10,171 @@ import { bookingLateFeeSchema } from "./bookingLateFeeSchema.js";
 import { bookingPaymentSummarySchema } from "./bookingPaymentSummarySchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
-export const bookingPublicDetailSchema = z
-  .object({
-    id: z.uuid(),
-    reference: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "The short reference, such as BBB-1001, to quote to the business. It does not open the booking."
-      ),
-    status: bookingStatusSchema,
-    business_name: z
-      .string()
-      .optional()
-      .default("")
-      .describe(
-        "The business's display name, as its public booking page shows it."
-      ),
-    service_id: z.uuid(),
-    service_name: z.string(),
-    provider_id: z.uuid(),
-    provider_name: z.string(),
-    starts_at: z.iso.datetime(),
-    ends_at: z.iso.datetime(),
-    timezone: z.string(),
-    customer_name: z.string(),
-    price_minor: z.int(),
-    price_varies: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
-      ),
-    deposit_minor: z.int(),
-    currency: z.string(),
-    cancel_cutoff_hours: z.int(),
-    deposit_non_refundable: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "This booking's terms: true when a deposit paid on a confirmed booking is kept on cancellation. Set when the booking was made."
-      ),
-    booking_policy: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "The business's plain-text booking policy, or null when it has none."
-      ),
-    deposit_to_business_minor: z
-      .int()
-      .optional()
-      .default(0)
-      .describe(
-        "The deposit the customer pays the business by hand, outside Barrels (0 = none). Set when the booking was made."
-      ),
-    deposit_instructions: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "How to pay that deposit (plain text); only set while `deposit_to_business_minor` is above 0 and it is not yet received."
-      ),
-    deposit_received: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "The business has confirmed the deposit paid to it by hand (`deposit_to_business_minor`) arrived. Show it as paid; no method or reference is shown to the customer."
-      ),
-    late_fee: z
-      .union([bookingLateFeeSchema, z.null()])
-      .optional()
-      .describe("The late-arrival fee rule, or null when none."),
-    can_cancel: z
-      .boolean()
-      .describe(
-        "True while the booking is active and before the cancellation cutoff."
-      ),
-    contact: bookingBusinessContactSchema.describe(
-      "How to reach the business when the booking cannot be changed online."
-    ),
-    payment: z
-      .union([bookingPaymentSummarySchema, z.null()])
-      .optional()
-      .describe("Null when nothing was due at booking (pay at the business)."),
-    account_invite_url: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "Where a guest can create a free account or sign in, so this booking is listed under My bookings. Null once the booking's contact is linked to an account."
-      ),
-    new_clients_only: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe("The service is for first-time clients only."),
-    first_visit_lead_days: z
-      .union([z.int(), z.null()])
-      .optional()
-      .describe(
-        "Only for a new-clients-only service: it is meant to be booked at least this many days before the first appointment in `first_visit_categories`."
-      ),
-    first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
-    rebook_reminder_days: z
-      .union([z.int(), z.null()])
-      .optional()
-      .describe(
-        "The customer asked for a reminder to book again: it is emailed about this many days after the visit. Null when not asked, or the business has switched the offer off."
-      ),
-    hold_ends_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe(
-        "While `status` is `pending_payment`: when the unpaid hold is released if the payment has not arrived. Null otherwise."
-      ),
-    hold_minutes: z
-      .union([z.int(), z.null()])
-      .optional()
-      .describe(
-        "While `status` is `pending_payment`: the length of the hold in minutes (the business's setting, capped at 120 for an online card checkout made at booking). Show it as 'Your time is held for N hours until your deposit is received'. Null otherwise."
-      ),
-    pay_after_acceptance: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "A request paid by card only after the business accepts it. While `status` is `pending`: nothing to pay yet, `payment` is null and `deposit_minor` is what becomes due on acceptance. While `status` is `pending_payment`: the business accepted, and the customer pays by `hold_ends_at`."
-      ),
-    add_ons: z
-      .array(bookingAddOnLineSchema)
-      .optional()
-      .describe(
-        "The add-ons booked with the service. `starts_at`..`ends_at` include them."
-      ),
-  })
-  .describe("A booking as its customer sees it.");
+/**
+ * BookingPublicDetail
+ * A booking as its customer sees it.
+ */
+export const bookingPublicDetailSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Reference
+   * The short reference, such as BBB-1001, to quote to the business. It does not open the booking.
+   */
+  reference: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * BookingStatus
+   */
+  status: bookingStatusSchema,
+  /**
+   * Business Name
+   * The business's display name, as its public booking page shows it.
+   */
+  business_name: z.string().optional().default(""),
+  /**
+   * Service Id
+   */
+  service_id: z.uuid(),
+  /**
+   * Service Name
+   */
+  service_name: z.string(),
+  /**
+   * Provider Id
+   */
+  provider_id: z.uuid(),
+  /**
+   * Provider Name
+   */
+  provider_name: z.string(),
+  /**
+   * Starts At
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
+  ends_at: z.iso.datetime(),
+  /**
+   * Timezone
+   */
+  timezone: z.string(),
+  /**
+   * Customer Name
+   */
+  customer_name: z.string(),
+  /**
+   * Price Minor
+   */
+  price_minor: z.int(),
+  /**
+   * Price Varies
+   * The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   */
+  price_varies: z.boolean().optional().default(false),
+  /**
+   * Deposit Minor
+   */
+  deposit_minor: z.int(),
+  /**
+   * Currency
+   */
+  currency: z.string(),
+  /**
+   * Cancel Cutoff Hours
+   */
+  cancel_cutoff_hours: z.int(),
+  /**
+   * Deposit Non Refundable
+   * This booking's terms: true when a deposit paid on a confirmed booking is kept on cancellation. Set when the booking was made.
+   */
+  deposit_non_refundable: z.boolean().optional().default(false),
+  /**
+   * Booking Policy
+   * The business's plain-text booking policy, or null when it has none.
+   */
+  booking_policy: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Deposit To Business Minor
+   * The deposit the customer pays the business by hand, outside Barrels (0 = none). Set when the booking was made.
+   */
+  deposit_to_business_minor: z.int().optional().default(0),
+  /**
+   * Deposit Instructions
+   * How to pay that deposit (plain text); only set while `deposit_to_business_minor` is above 0 and it is not yet received.
+   */
+  deposit_instructions: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Deposit Received
+   * The business has confirmed the deposit paid to it by hand (`deposit_to_business_minor`) arrived. Show it as paid; no method or reference is shown to the customer.
+   */
+  deposit_received: z.boolean().optional().default(false),
+  /**
+   * The late-arrival fee rule, or null when none.
+   */
+  late_fee: z.union([bookingLateFeeSchema, z.null().nullable()]).optional(),
+  /**
+   * Can Cancel
+   * True while the booking is active and before the cancellation cutoff.
+   */
+  can_cancel: z.boolean(),
+  /**
+   * BookingBusinessContact
+   * How to reach the business when the booking cannot be changed online.
+   */
+  contact: bookingBusinessContactSchema,
+  /**
+   * Null when nothing was due at booking (pay at the business).
+   */
+  payment: z
+    .union([bookingPaymentSummarySchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Account Invite Url
+   * Where a guest can create a free account or sign in, so this booking is listed under My bookings. Null once the booking's contact is linked to an account.
+   */
+  account_invite_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * New Clients Only
+   * The service is for first-time clients only.
+   */
+  new_clients_only: z.boolean().optional().default(false),
+  /**
+   * First Visit Lead Days
+   * Only for a new-clients-only service: it is meant to be booked at least this many days before the first appointment in `first_visit_categories`.
+   */
+  first_visit_lead_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * First Visit Categories
+   */
+  first_visit_categories: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
+  /**
+   * Rebook Reminder Days
+   * The customer asked for a reminder to book again: it is emailed about this many days after the visit. Null when not asked, or the business has switched the offer off.
+   */
+  rebook_reminder_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Hold Ends At
+   * While `status` is `pending_payment`: when the unpaid hold is released if the payment has not arrived. Null otherwise.
+   */
+  hold_ends_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Hold Minutes
+   * While `status` is `pending_payment`: the length of the hold in minutes (the business's setting, capped at 120 for an online card checkout made at booking). Show it as 'Your time is held for N hours until your deposit is received'. Null otherwise.
+   */
+  hold_minutes: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Pay After Acceptance
+   * A request paid by card only after the business accepts it. While `status` is `pending`: nothing to pay yet, `payment` is null and `deposit_minor` is what becomes due on acceptance. While `status` is `pending_payment`: the business accepted, and the customer pays by `hold_ends_at`.
+   */
+  pay_after_acceptance: z.boolean().optional().default(false),
+  /**
+   * Add Ons
+   * The add-ons booked with the service. `starts_at`..`ends_at` include them.
+   */
+  add_ons: z.array(bookingAddOnLineSchema).optional(),
+});

@@ -11,34 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capIssueAlertUpdate } from "../clients/capIssueAlertUpdate.js";
-import type {
-  CapIssueAlertUpdateOptions,
-  CapIssueAlertUpdateStatus201,
-  CapIssueAlertUpdateStatus401,
-  CapIssueAlertUpdateStatus403,
-  CapIssueAlertUpdateStatus404,
-  CapIssueAlertUpdateStatus409,
-  CapIssueAlertUpdateStatus422,
-} from "../models/CapIssueAlertUpdate.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+
+type CapIssueAlertUpdateOptions = {
+  body?: never;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capIssueAlertUpdateMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/updates" }] as const;
 
 export function capIssueAlertUpdateMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capIssueAlertUpdateMutationKey();
   return mutationOptions<
-    CapIssueAlertUpdateStatus201,
-    ResponseErrorConfig<
-      | CapIssueAlertUpdateStatus401
-      | CapIssueAlertUpdateStatus403
-      | CapIssueAlertUpdateStatus404
-      | CapIssueAlertUpdateStatus409
-      | CapIssueAlertUpdateStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     CapIssueAlertUpdateOptions,
     TContext
   >({
@@ -54,26 +53,29 @@ export function capIssueAlertUpdateMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/updates`
  * @description Creates a draft Update that copies the published Alert or Update and references it (same status, sender and scope). It follows the normal approval; publishing it supersedes the original. Returns 200 with the existing draft when an Update of this alert is already being prepared. Imported alerts and alerts that do not follow the CAP 1.2 schema cannot be updated. Needs cap.alert.create.
  * @summary Start an Update of a published CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/updates}
  */
 export function useCapIssueAlertUpdate<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapIssueAlertUpdateStatus201,
-      ResponseErrorConfig<
-        | CapIssueAlertUpdateStatus401
-        | CapIssueAlertUpdateStatus403
-        | CapIssueAlertUpdateStatus404
-        | CapIssueAlertUpdateStatus409
-        | CapIssueAlertUpdateStatus422
-      >,
+      CapAlertPublic,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       CapIssueAlertUpdateOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,27 +87,15 @@ export function useCapIssueAlertUpdate<TContext>(
   const baseOptions = capIssueAlertUpdateMutationOptions(
     config
   ) as UseMutationOptions<
-    CapIssueAlertUpdateStatus201,
-    ResponseErrorConfig<
-      | CapIssueAlertUpdateStatus401
-      | CapIssueAlertUpdateStatus403
-      | CapIssueAlertUpdateStatus404
-      | CapIssueAlertUpdateStatus409
-      | CapIssueAlertUpdateStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     CapIssueAlertUpdateOptions,
     TContext
   >;
 
   return useMutation<
-    CapIssueAlertUpdateStatus201,
-    ResponseErrorConfig<
-      | CapIssueAlertUpdateStatus401
-      | CapIssueAlertUpdateStatus403
-      | CapIssueAlertUpdateStatus404
-      | CapIssueAlertUpdateStatus409
-      | CapIssueAlertUpdateStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     CapIssueAlertUpdateOptions,
     TContext
   >(
@@ -116,14 +106,8 @@ export function useCapIssueAlertUpdate<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapIssueAlertUpdateStatus201,
-    ResponseErrorConfig<
-      | CapIssueAlertUpdateStatus401
-      | CapIssueAlertUpdateStatus403
-      | CapIssueAlertUpdateStatus404
-      | CapIssueAlertUpdateStatus409
-      | CapIssueAlertUpdateStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     CapIssueAlertUpdateOptions,
     TContext
   >;

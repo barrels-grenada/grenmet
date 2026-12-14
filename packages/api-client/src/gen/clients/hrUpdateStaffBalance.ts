@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateStaffBalanceOptions,
-  HrUpdateStaffBalanceResponses,
-} from "../models/HrUpdateStaffBalance.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BalanceInput } from "../models/BalanceInput.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateStaffBalanceResponses = {
+  "200": Message;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/setup/staff/{user_id}/balance`
  * @description Record an audited leave balance adjustment. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Record an audited leave balance adjustment
- * {@link /api/v1/hr/setup/staff/:user_id/balance}
  */
 export function hrUpdateStaffBalance<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateStaffBalanceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BalanceInput;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateStaffBalanceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateStaffBalanceResponses, ThrowOnError>>(
+    apiClient<HrUpdateStaffBalanceResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/setup/staff/{user_id}/balance",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateStaffBalanceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

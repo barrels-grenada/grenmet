@@ -4,38 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsCreateConnectOnboardingLinkOptions,
-  PaymentsCreateConnectOnboardingLinkResponses,
-} from "../models/PaymentsCreateConnectOnboardingLink.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConnectOnboardingLinkPublic } from "../models/ConnectOnboardingLinkPublic.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsCreateConnectOnboardingLinkResponses = {
+  "200": ConnectOnboardingLinkPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "502": unknown;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/payments/org/connect/onboarding-links`
  * @description Creates the business's connected Stripe account on first use (New Zealand, the business as seller, full Stripe Dashboard) and returns a hosted onboarding link. Test mode only.
  * @summary Start or resume Stripe onboarding
- * {@link /api/v1/payments/org/connect/onboarding-links}
  */
 export function paymentsCreateConnectOnboardingLink<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    PaymentsCreateConnectOnboardingLinkOptions,
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
     ThrowOnError
   > = {}
 ): Unwrappable<
   RequestResult<PaymentsCreateConnectOnboardingLinkResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsCreateConnectOnboardingLinkResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsCreateConnectOnboardingLinkResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/org/connect/onboarding-links",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsCreateConnectOnboardingLinkResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

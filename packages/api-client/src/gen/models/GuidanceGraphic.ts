@@ -5,20 +5,15 @@
 
 export type GuidanceGraphic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   edition_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   asset_id: string;
   /**
    * @maxLength 1000
-   * @type string
    */
   caption: string;
 };

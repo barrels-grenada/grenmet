@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * AccessBlocker
+ */
 export const accessBlockerSchema = z.enum([
   "inactive",
   "password_setup",

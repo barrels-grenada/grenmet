@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsRevokeOrgApiKeyOptions,
-  OrganisationsRevokeOrgApiKeyResponses,
-} from "../models/OrganisationsRevokeOrgApiKey.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyPublic } from "../models/ApiKeyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsRevokeOrgApiKeyResponses = {
+  "200": ApiKeyPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/organisations/org/api-keys/{key_id}/revoke`
  * @description Admins and owners only. Takes effect immediately; idempotent.
  * @summary Revoke an API key
- * {@link /api/v1/organisations/org/api-keys/:key_id/revoke}
  */
 export function organisationsRevokeOrgApiKey<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsRevokeOrgApiKeyOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        key_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsRevokeOrgApiKeyResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsRevokeOrgApiKeyResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsRevokeOrgApiKeyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations/org/api-keys/{key_id}/revoke",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsRevokeOrgApiKeyResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

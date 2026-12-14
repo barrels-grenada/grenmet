@@ -4,28 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetAppSignInOptionsOptions,
-  AuthGetAppSignInOptionsResponses,
-} from "../models/AuthGetAppSignInOptions.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPublic } from "../models/AppPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetAppSignInOptionsResponses = {
+  "200": AppPublic;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/apps/{app}`
  * @description Public: which sign-in methods the app offers and whether anyone may sign up.
  * @summary Describe an app's sign-in options
- * {@link /api/v1/auth/apps/:app}
  */
 export function authGetAppSignInOptions<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetAppSignInOptionsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGetAppSignInOptionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthGetAppSignInOptionsResponses, ThrowOnError>
+  >(
+    apiClient<AuthGetAppSignInOptionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/apps/{app}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetAppSignInOptionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

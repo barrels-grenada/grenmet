@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ActivationLink
+ */
 export const activationLinkSchema = z.object({
+  /**
+   * Activation Url
+   */
   activation_url: z.string(),
+  /**
+   * Expires At
+   */
   expires_at: z.iso.datetime(),
 });

@@ -4,33 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetPayrollExportSettingsOptions,
-  HrGetPayrollExportSettingsResponses,
-} from "../models/HrGetPayrollExportSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayrollExportSettingsPublic } from "../models/PayrollExportSettingsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPayrollExportSettingsResponses = {
+  "200": PayrollExportSettingsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/export-settings`
  * @description Needs organisation-wide hr.payroll.export.
  * @summary Read bank and GL export settings
- * {@link /api/v1/hr/payroll/export-settings}
  */
 export function hrGetPayrollExportSettings<ThrowOnError extends boolean = true>(
-  options: Options<HrGetPayrollExportSettingsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        organisation_id: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrGetPayrollExportSettingsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetPayrollExportSettingsResponses, ThrowOnError>
+  >(
+    apiClient<HrGetPayrollExportSettingsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/export-settings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrGetPayrollExportSettingsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

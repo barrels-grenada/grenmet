@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { aviationIssueSchema } from "./aviationIssueSchema.js";
 
+/**
+ * AviationValidationResponse
+ */
 export const aviationValidationResponseSchema = z.object({
+  /**
+   * Valid
+   */
   valid: z.boolean(),
+  /**
+   * Issues
+   */
   issues: z.array(aviationIssueSchema).optional(),
 });

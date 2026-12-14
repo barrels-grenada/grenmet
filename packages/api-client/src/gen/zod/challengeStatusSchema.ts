@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ChallengeStatus
+ */
 export const challengeStatusSchema = z.enum(["active", "paused"]);

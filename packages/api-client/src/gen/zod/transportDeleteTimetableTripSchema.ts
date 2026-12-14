@@ -7,31 +7,54 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Version Id
+ */
 export const transportDeleteTimetableTripPathVersionIdSchema = z.int();
 
+/**
+ * Trip Id
+ */
 export const transportDeleteTimetableTripPathTripIdSchema = z.int();
 
 export const transportDeleteTimetableTripStatus204Schema = z.unknown();
 
-export const transportDeleteTimetableTripStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportDeleteTimetableTripStatus401Schema = apiErrorSchema;
 
-export const transportDeleteTimetableTripStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportDeleteTimetableTripStatus403Schema = apiErrorSchema;
 
-export const transportDeleteTimetableTripStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportDeleteTimetableTripStatus404Schema = apiErrorSchema;
 
-export const transportDeleteTimetableTripStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportDeleteTimetableTripStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const transportDeleteTimetableTripStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const transportDeleteTimetableTripStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportDeleteTimetableTripStatus503Schema = apiErrorSchema;
 
 export const transportDeleteTimetableTripResponseSchema =
   transportDeleteTimetableTripStatus204Schema;
@@ -46,6 +69,6 @@ export const transportDeleteTimetableTripErrorSchema = z.union([
 ]);
 
 export const transportDeleteTimetableTripPathSchema = z.object({
-  version_id: z.int(),
-  trip_id: z.int(),
+  version_id: transportDeleteTimetableTripPathVersionIdSchema,
+  trip_id: transportDeleteTimetableTripPathTripIdSchema,
 });

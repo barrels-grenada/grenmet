@@ -8,35 +8,56 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingCalendarFeedLinkSchema } from "./bookingCalendarFeedLinkSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsRotateCalendarFeedHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingCalendarFeedLink
+ */
 export const bookingsRotateCalendarFeedStatus200Schema =
   bookingCalendarFeedLinkSchema;
 
-export const bookingsRotateCalendarFeedStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRotateCalendarFeedStatus400Schema = apiErrorSchema;
 
-export const bookingsRotateCalendarFeedStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRotateCalendarFeedStatus401Schema = apiErrorSchema;
 
-export const bookingsRotateCalendarFeedStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRotateCalendarFeedStatus403Schema = apiErrorSchema;
 
-export const bookingsRotateCalendarFeedStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRotateCalendarFeedStatus404Schema = apiErrorSchema;
 
-export const bookingsRotateCalendarFeedStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRotateCalendarFeedStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsRotateCalendarFeedStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsRotateCalendarFeedResponseSchema =
   bookingsRotateCalendarFeedStatus200Schema;
@@ -51,10 +72,6 @@ export const bookingsRotateCalendarFeedErrorSchema = z.union([
 ]);
 
 export const bookingsRotateCalendarFeedHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsRotateCalendarFeedHeaderXBarrelsOrganisationSchema,
 });

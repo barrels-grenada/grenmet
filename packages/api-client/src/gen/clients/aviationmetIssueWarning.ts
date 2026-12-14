@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AviationmetIssueWarningOptions,
-  AviationmetIssueWarningResponses,
-} from "../models/AviationmetIssueWarning.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningDetail } from "../models/WarningDetail.js";
+
+type AviationmetIssueWarningResponses = {
+  "200": WarningDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/aviationmet/org/warnings/{warning_id}/issue`
  * @description Needs a check by a different person (403 when the issuer is the checker). Writes one transmission-log row and one outbox event.
  * @summary Issue a checked warning
- * {@link /api/v1/aviationmet/org/warnings/:warning_id/issue}
  */
 export function aviationmetIssueWarning<ThrowOnError extends boolean = true>(
-  options: Options<AviationmetIssueWarningOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        warning_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AviationmetIssueWarningResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AviationmetIssueWarningResponses, ThrowOnError>
+  >(
+    apiClient<AviationmetIssueWarningResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/aviationmet/org/warnings/{warning_id}/issue",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AviationmetIssueWarningResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

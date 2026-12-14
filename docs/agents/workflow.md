@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12
 
 The one home of the merge procedure, the review records, the file groups, the
 blast-radius gate and the hooks. Other docs link here and do not restate it.
@@ -53,7 +53,8 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   a tool without symlinks: create worktrees inside WSL.
 - A clean worktree may back another live session. Removal rules:
   [worktree-cleanup.md](worktree-cleanup.md) (`land.mjs --merge` removes the
-  merged PR's worktree when safe; `worktree-clean.mjs --merged` sweeps older ones).
+  merged PR's worktree when safe; nothing else is automatic, so merged worktrees
+  pile up until someone runs the `worktree-clean.mjs --merged` sweep).
 
 ## Before you push
 
@@ -95,7 +96,7 @@ with the commit trailer `API-Contract: unchanged` (CI still regenerates).
 | A FastAPI route or schema | `api-change` skill: regen `openapi.json` → `pnpm generate:api-client` → `pnpm check:drift` → `pnpm generate:api-routes`; `docs/api/contracts.md` only when the check names a reason; every web consumer |
 | A SQLAlchemy model | Alembic revision for the right database (main or `src/<domain>/alembic.ini`); seeds; `openapi.json` if it surfaces in a schema |
 | A permission key | `src/auth/permissions.py` catalogue; UI gating in gaa-admin |
-| Auth behaviour (`packages/auth`) | every app using it plus delegating apps (docs, gms via `AUTH_API_URL`) |
+| Auth behaviour (`packages/auth`) | every app that depends on `@barrelsgd/auth` (`grep -l '"@barrelsgd/auth"' apps/*/*/package.json`) |
 | `src/<domain>/migrations/drizzle-history.json` | never edit it; new schema work is a new Alembic revision |
 | A consolidated admin route | the other folded modules in gaa-admin |
 | A `@barrelsgd/ui` primitive | every app importing it |
@@ -167,6 +168,10 @@ capped at two rounds; a third failed head prints "stop and report", exit 7);
 `attest.mjs` writes the `Security review:` line. A PR that changes a covered web
 app also needs the CI bot's UI smoke comment to say `passed` for that head
 (`--no-ui-check "<reason>"` overrides it).
+Merge only through `land.mjs --merge`: before the merge command it waits for the
+check run a body edit (such as `attest.mjs`) re-triggers, and re-reads GitHub's
+live required checks; a raw `gh pr merge` has no such wait. The hook allows
+`--disable-auto` only on a PR into dev.
 
 **Landing checklist** (lessons from the Sprint 2 framework review):
 
@@ -193,9 +198,20 @@ app also needs the CI bot's UI smoke comment to say `passed` for that head
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 
+**Merge queue on dev (#3268).** Once the owner applies the `merge_queue` rule from `infra/github/rulesets.json`, the pinned `gh pr merge <num> --merge --match-head-commit <sha>` of step 3 enqueues the PR instead of merging it (`gh` needs no `--auto` or `--admin`, and the hook already allows exactly that shape). GitHub then tests the queued PRs together on a `gh-readonly-queue/dev/...` branch: `ci-web`, `ci-api` and `ci-api-client` run on the `merge_group` event (image and suite selection in the same `affected` mode as a dev push, from the group's `base_sha..head_sha`, with whole-repo type check and tests rather than `--affected`; the PR-only guardrail steps are replaced by one range check; merge groups read the Turbo cache but never write it), and the PR merges only when that group is green. `land.mjs --merge` waits up to 9 minutes for `MERGED`; if the PR is still queued it prints `QUEUED ...` and exits 4 (`land-flow.mjs` stops there: no run record or dev wait). Run `land.mjs <num> --head <reviewed sha>` without `--merge` later: it prints `MERGED <time>` or `QUEUED`, and `--merge` on a queued PR never issues the merge command again, and a PR that was armed for auto-merge but is not in the queue is refused (exit 1) by `--merge`, which disables the auto-merge (a plain run changes nothing and prints `ARMED`), because a later push would merge unreviewed. If the queued checks failed and the PR left the queue, the `--merge` run that watched prints `NOT MERGED ...` (exit 5); a later plain run prints `READY` again: read the queue run, fix, and enqueue again. When a queue merges several PRs as one push, only the newest merge commit has a dev run: `land-flow` uses the first later dev commit with runs for the earlier ones. `land.mjs --merge` refuses to report MERGED when the merged or queued head is not the pinned head (`NOT CONFIRMED`), and `land.mjs <num> --head <sha>` does the same for a later run. The required check `Apply risk tier` runs on the PR-target event, so `.github/workflows/risk-merge-group.yml` reports it as a success for merge groups. To watch a queued PR's group, run `gh run list --event merge_group --limit 6`; `gh pr view <num> --json autoMergeRequest` stays `null` while it waits. The cloud REST form (`PUT .../merge`) may be refused by a required queue; use `gh pr merge` there until the hook and tool-usage.md say otherwise.
+
 ### Staging and production
 
-`promote-staging.yml` cuts `dev → staging` hourly at :17, 08:17 to 17:17 Grenada, Monday to Friday
+`promote-staging.yml` cuts `dev → staging` on a schedule. This section is the
+one home for that schedule. Scheduled workflows run from the default branch,
+`main`, so the times that run are those in `main`'s copy of the file:
+
+| Copy | Schedule (Grenada, UTC-4) | Runs today? |
+| --- | --- | --- |
+| `main` | 09:17 cut, 09:47 and 10:17 backups, 17:17 cut; every day | Yes |
+| `dev` | Hourly at :17, 08:17 to 17:17, Monday to Friday | From the next production release |
+
+Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
 auto-merge; only when the owner has turned it off or held it and asks for a
@@ -236,7 +252,8 @@ proof; the backstop is the rulesets, which agents cannot edit.
 
 **Rulesets.** `infra/github/rulesets.json` is the committed copy of the branch
 rulesets (`dev`, `staging`, `main` each require a PR and the same required
-checks). `pnpm guardrails:rulesets` and `rulesets-drift.yml` compare it with
+checks, and `dev` also requires `Apply risk tier`; the file is the list).
+`pnpm guardrails:rulesets` and `rulesets-drift.yml` compare it with
 GitHub; after a ruleset change run `node scripts/guardrails/github-rulesets.mjs
 --snapshot` and commit. The review worker's statuses are advisory
 ([review-worker.md](review-worker.md)).
@@ -314,8 +331,10 @@ environments do not, so there the author posts the block `pnpm agents:handoff`
 prints as a PR comment ([roles.md](roles.md)). `SESSION_LOG.md` (main checkout
 root, gitignored, shared by every worktree) is large: read the newest entries,
 which the `SessionStart` hook shows, never the whole file. After meaningful work
-append one entry (timestamp, tool, summary, files, friction issues, next step,
-newest at the top, as the `session-log` skill says). A read-only reviewer appends nothing; the author records
+append one entry at the top of the file: a line starting
+`- YYYY-MM-DD ~HH:MM UTC (tool, role).`, then summary, files, friction issues and
+next step. The hook orders entries by that date and time, so an entry without
+them sorts as midnight of its day. A read-only reviewer appends nothing; the author records
 the review outcome. If you worked around anything, run the `file-friction`
 skill. Tool switches: [tool-usage.md](tool-usage.md).
 

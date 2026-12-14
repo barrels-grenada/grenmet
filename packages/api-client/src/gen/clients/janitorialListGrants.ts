@@ -4,32 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialListGrantsOptions,
-  JanitorialListGrantsResponses,
-} from "../models/JanitorialListGrants.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialGrant } from "../models/JanitorialGrant.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialListGrantsResponses = {
+  "200": JanitorialGrant[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/grants`
  * @description Active building grants that scope what GAA supervisors and managers may see and manage.
  * @summary List building grants
- * {@link /api/v1/janitorial/grants}
  */
 export function janitorialListGrants<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialListGrantsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<JanitorialListGrantsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialListGrantsResponses, ThrowOnError>>(
+    apiClient<JanitorialListGrantsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/grants",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialListGrantsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

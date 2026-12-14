@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentReopen
+ */
 export const incidentReopenSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z.string().min(1).max(1000),
 });

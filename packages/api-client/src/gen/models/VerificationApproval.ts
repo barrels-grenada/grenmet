@@ -8,7 +8,6 @@ export type VerificationApproval = {
    * @minLength 3
    * @maxLength 500
    * @default 'Approved by moderation'
-   * @type string | undefined
    */
   reason?: string;
 };

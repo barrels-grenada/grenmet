@@ -5,15 +5,40 @@
 
 import * as z from "zod";
 
-export const employeeDocumentUpdateSchema = z
-  .object({
-    title: z.union([z.string().min(1).max(255), z.null()]).optional(),
-    description: z.union([z.string().max(2000), z.null()]).optional(),
-    issued_date: z.union([z.iso.date(), z.null()]).optional(),
-    expiry_date: z.union([z.iso.date(), z.null()]).optional(),
-    issuing_authority: z.union([z.string().max(255), z.null()]).optional(),
-    reference_number: z.union([z.string().max(120), z.null()]).optional(),
-  })
-  .describe(
-    "Correctable metadata only.\n\nCategory is not updatable: moving a MEDICAL document to OTHER would widen who\ncan read it after the fact. Re-file it instead, so the audit trail shows two\nrows rather than one silently reclassified one."
-  );
+/**
+ * EmployeeDocumentUpdate
+ * Correctable metadata only.
+ * Category is not updatable: moving a MEDICAL document to OTHER would widen who
+ * can read it after the fact. Re-file it instead, so the audit trail shows two
+ * rows rather than one silently reclassified one.
+ */
+export const employeeDocumentUpdateSchema = z.object({
+  /**
+   * Title
+   */
+  title: z.union([z.string().min(1).max(255), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Issued Date
+   */
+  issued_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Expiry Date
+   */
+  expiry_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Issuing Authority
+   */
+  issuing_authority: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  /**
+   * Reference Number
+   */
+  reference_number: z
+    .union([z.string().max(120), z.null().nullable()])
+    .optional(),
+});

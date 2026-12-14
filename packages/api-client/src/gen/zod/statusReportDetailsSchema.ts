@@ -7,7 +7,16 @@ import * as z from "zod";
 import { statusReportEntryPublicSchema } from "./statusReportEntryPublicSchema.js";
 import { statusReportPublicSchema } from "./statusReportPublicSchema.js";
 
+/**
+ * StatusReportDetails
+ */
 export const statusReportDetailsSchema = z.object({
+  /**
+   * StatusReportPublic
+   */
   report: statusReportPublicSchema,
+  /**
+   * Entries
+   */
   entries: z.array(statusReportEntryPublicSchema),
 });

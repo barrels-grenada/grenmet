@@ -7,9 +7,7 @@ import type { RosterAvailability } from "./RosterAvailability.js";
 
 export type TimesheetPrefillEntry = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   entry_date: string;
   shift_code: string;
@@ -18,20 +16,16 @@ export type TimesheetPrefillEntry = {
   end_time?: string | null;
   roster_hours: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   roster_assignment_id: string;
   /**
    * @default 'SCHEDULED'
-   * @type string | undefined
    */
   availability?: RosterAvailability;
   holiday_name?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   holiday_provisional?: boolean;
 };

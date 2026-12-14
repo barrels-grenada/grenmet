@@ -7,13 +7,10 @@ import type { BookingCustomerNoteVersion } from "./BookingCustomerNoteVersion.js
 
 /**
  * @description Every saved version of a customer's notes, newest first (at most 50).
- * @type object
  */
 export type BookingCustomerNoteHistory = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   versions: BookingCustomerNoteVersion[];

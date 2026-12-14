@@ -11,15 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsWithdrawListing } from "../clients/bookingsWithdrawListing.js";
-import type {
-  BookingsWithdrawListingOptions,
-  BookingsWithdrawListingStatus200,
-  BookingsWithdrawListingStatus401,
-  BookingsWithdrawListingStatus403,
-  BookingsWithdrawListingStatus404,
-  BookingsWithdrawListingStatus409,
-  BookingsWithdrawListingStatus422,
-} from "../models/BookingsWithdrawListing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingListingReview } from "../models/BookingListingReview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsWithdrawListingOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsWithdrawListingMutationKey = () =>
   [
@@ -30,18 +33,17 @@ export const bookingsWithdrawListingMutationKey = () =>
 
 export function bookingsWithdrawListingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsWithdrawListingMutationKey();
   return mutationOptions<
-    BookingsWithdrawListingStatus200,
+    BookingListingReview,
     ResponseErrorConfig<
-      | BookingsWithdrawListingStatus401
-      | BookingsWithdrawListingStatus403
-      | BookingsWithdrawListingStatus404
-      | BookingsWithdrawListingStatus409
-      | BookingsWithdrawListingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsWithdrawListingOptions,
     TContext
@@ -58,26 +60,31 @@ export function bookingsWithdrawListingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/admin/businesses/{organisation_id}/listing/withdraw`
  * @description Takes a business off the home page. Its booking page still works by its link. Audited. 409 when it is not approved.
  * @summary Withdraw a business's home page listing approval (Barrels staff)
- * {@link /api/v1/bookings/admin/businesses/:organisation_id/listing/withdraw}
  */
 export function useBookingsWithdrawListing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsWithdrawListingStatus200,
+      BookingListingReview,
       ResponseErrorConfig<
-        | BookingsWithdrawListingStatus401
-        | BookingsWithdrawListingStatus403
-        | BookingsWithdrawListingStatus404
-        | BookingsWithdrawListingStatus409
-        | BookingsWithdrawListingStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       BookingsWithdrawListingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,26 +96,18 @@ export function useBookingsWithdrawListing<TContext>(
   const baseOptions = bookingsWithdrawListingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsWithdrawListingStatus200,
+    BookingListingReview,
     ResponseErrorConfig<
-      | BookingsWithdrawListingStatus401
-      | BookingsWithdrawListingStatus403
-      | BookingsWithdrawListingStatus404
-      | BookingsWithdrawListingStatus409
-      | BookingsWithdrawListingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsWithdrawListingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsWithdrawListingStatus200,
+    BookingListingReview,
     ResponseErrorConfig<
-      | BookingsWithdrawListingStatus401
-      | BookingsWithdrawListingStatus403
-      | BookingsWithdrawListingStatus404
-      | BookingsWithdrawListingStatus409
-      | BookingsWithdrawListingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsWithdrawListingOptions,
     TContext
@@ -120,13 +119,9 @@ export function useBookingsWithdrawListing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsWithdrawListingStatus200,
+    BookingListingReview,
     ResponseErrorConfig<
-      | BookingsWithdrawListingStatus401
-      | BookingsWithdrawListingStatus403
-      | BookingsWithdrawListingStatus404
-      | BookingsWithdrawListingStatus409
-      | BookingsWithdrawListingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsWithdrawListingOptions,
     TContext

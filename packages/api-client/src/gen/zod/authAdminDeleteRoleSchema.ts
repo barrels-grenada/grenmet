@@ -7,30 +7,42 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Role Id
+ */
 export const authAdminDeleteRolePathRoleIdSchema = z.uuid();
 
 export const authAdminDeleteRoleStatus204Schema = z.unknown();
 
-export const authAdminDeleteRoleStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminDeleteRoleStatus400Schema = apiErrorSchema;
 
-export const authAdminDeleteRoleStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminDeleteRoleStatus401Schema = apiErrorSchema;
 
-export const authAdminDeleteRoleStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminDeleteRoleStatus403Schema = apiErrorSchema;
 
-export const authAdminDeleteRoleStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminDeleteRoleStatus404Schema = apiErrorSchema;
 
-export const authAdminDeleteRoleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAdminDeleteRoleStatus422Schema = validationErrorResponseSchema;
 
 export const authAdminDeleteRoleResponseSchema =
   authAdminDeleteRoleStatus204Schema;
@@ -44,5 +56,5 @@ export const authAdminDeleteRoleErrorSchema = z.union([
 ]);
 
 export const authAdminDeleteRolePathSchema = z.object({
-  role_id: z.uuid(),
+  role_id: authAdminDeleteRolePathRoleIdSchema,
 });

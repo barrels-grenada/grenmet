@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminGrantRoleAssignment } from "../clients/authAdminGrantRoleAssignment.js";
-import type {
-  AuthAdminGrantRoleAssignmentOptions,
-  AuthAdminGrantRoleAssignmentStatus201,
-  AuthAdminGrantRoleAssignmentStatus401,
-  AuthAdminGrantRoleAssignmentStatus403,
-  AuthAdminGrantRoleAssignmentStatus422,
-} from "../models/AuthAdminGrantRoleAssignment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentCreate } from "../models/UserRoleAssignmentCreate.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminGrantRoleAssignmentOptions = {
+  body: UserRoleAssignmentCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminGrantRoleAssignmentMutationKey = () =>
   [{ url: "/api/v1/auth/admin/role-assignments" }] as const;
 
 export function authAdminGrantRoleAssignmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminGrantRoleAssignmentMutationKey();
   return mutationOptions<
-    AuthAdminGrantRoleAssignmentStatus201,
-    ResponseErrorConfig<
-      | AuthAdminGrantRoleAssignmentStatus401
-      | AuthAdminGrantRoleAssignmentStatus403
-      | AuthAdminGrantRoleAssignmentStatus422
-    >,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthAdminGrantRoleAssignmentOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function authAdminGrantRoleAssignmentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/admin/role-assignments`
  * @description Grant a role in any organisation. Superuser with an authenticator only. Audited as role_grant.
  * @summary Grant an organisation role assignment
- * {@link /api/v1/auth/admin/role-assignments}
  */
 export function useAuthAdminGrantRoleAssignment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminGrantRoleAssignmentStatus201,
-      ResponseErrorConfig<
-        | AuthAdminGrantRoleAssignmentStatus401
-        | AuthAdminGrantRoleAssignmentStatus403
-        | AuthAdminGrantRoleAssignmentStatus422
-      >,
+      UserRoleAssignmentPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthAdminGrantRoleAssignmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useAuthAdminGrantRoleAssignment<TContext>(
   const baseOptions = authAdminGrantRoleAssignmentMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminGrantRoleAssignmentStatus201,
-    ResponseErrorConfig<
-      | AuthAdminGrantRoleAssignmentStatus401
-      | AuthAdminGrantRoleAssignmentStatus403
-      | AuthAdminGrantRoleAssignmentStatus422
-    >,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthAdminGrantRoleAssignmentOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminGrantRoleAssignmentStatus201,
-    ResponseErrorConfig<
-      | AuthAdminGrantRoleAssignmentStatus401
-      | AuthAdminGrantRoleAssignmentStatus403
-      | AuthAdminGrantRoleAssignmentStatus422
-    >,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthAdminGrantRoleAssignmentOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useAuthAdminGrantRoleAssignment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminGrantRoleAssignmentStatus201,
-    ResponseErrorConfig<
-      | AuthAdminGrantRoleAssignmentStatus401
-      | AuthAdminGrantRoleAssignmentStatus403
-      | AuthAdminGrantRoleAssignmentStatus422
-    >,
+    UserRoleAssignmentPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthAdminGrantRoleAssignmentOptions,
     TContext
   >;

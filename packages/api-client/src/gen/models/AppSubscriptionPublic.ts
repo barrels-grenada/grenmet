@@ -8,9 +8,7 @@ import type { AppSubscriptionStatus } from "./AppSubscriptionStatus.js";
 
 export type AppSubscriptionPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   app_key: string;
@@ -24,14 +22,11 @@ export type AppSubscriptionPublic = {
   trial_end: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   premium?: boolean;
   bought_logins?: number | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

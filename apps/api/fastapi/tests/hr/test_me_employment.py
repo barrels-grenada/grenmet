@@ -63,6 +63,8 @@ async def test_returns_own_live_employment_and_leave_balance(
         "start_date": employment.start_date.isoformat(),
         "end_date": None,
         "leave_balances": [{"leave_type": "VACATION", "balance_days": "12.50"}],
+        # The reason rule the staff form reads instead of copying (#3725).
+        "leave_note_required_types": ["JURY_DUTY", "OTHER"],
     }
 
 

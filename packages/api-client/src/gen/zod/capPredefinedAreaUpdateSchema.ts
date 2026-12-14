@@ -6,23 +6,54 @@
 import * as z from "zod";
 import { capNameValueSchema } from "./capNameValueSchema.js";
 
-export const capPredefinedAreaUpdateSchema = z
-  .object({
-    name: z.union([z.string().min(1).max(255), z.null()]).optional(),
-    area_desc: z.union([z.string().min(1).max(1000), z.null()]).optional(),
-    geometry: z.union([z.looseObject({}), z.null()]).optional(),
-    polygons: z
-      .union([z.array(z.array(z.array(z.number()))), z.null()])
-      .optional(),
-    multipolygons: z
-      .union([z.array(z.array(z.array(z.array(z.number())))), z.null()])
-      .optional(),
-    circles: z
-      .union([z.array(z.record(z.string(), z.number())), z.null()])
-      .optional(),
-    geocodes: z.union([z.array(capNameValueSchema), z.null()]).optional(),
-    is_active: z.union([z.boolean(), z.null()]).optional(),
-  })
-  .describe(
-    "Partial edit. Only the fields sent change; explicit nulls on the non-clearable fields are refused."
-  );
+/**
+ * CapPredefinedAreaUpdate
+ * Partial edit. Only the fields sent change; explicit nulls on the non-clearable fields are refused.
+ */
+export const capPredefinedAreaUpdateSchema = z.object({
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(255), z.null().nullable()]).optional(),
+  /**
+   * Area Desc
+   */
+  area_desc: z
+    .union([z.string().min(1).max(1000), z.null().nullable()])
+    .optional(),
+  /**
+   * Geometry
+   */
+  geometry: z.union([z.looseObject({}), z.null().nullable()]).optional(),
+  /**
+   * Polygons
+   */
+  polygons: z
+    .union([z.array(z.array(z.array(z.number()))), z.null().nullable()])
+    .optional(),
+  /**
+   * Multipolygons
+   */
+  multipolygons: z
+    .union([
+      z.array(z.array(z.array(z.array(z.number())))),
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Circles
+   */
+  circles: z
+    .union([z.array(z.record(z.string(), z.number())), z.null().nullable()])
+    .optional(),
+  /**
+   * Geocodes
+   */
+  geocodes: z
+    .union([z.array(capNameValueSchema), z.null().nullable()])
+    .optional(),
+  /**
+   * Is Active
+   */
+  is_active: z.union([z.boolean(), z.null().nullable()]).optional(),
+});

@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
-from src.cap.ibf import IMPACTS, LIKELIHOODS, WMO_MATRIX
 from src.nhc.schemas import ProductGuidance
+from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, WMO_MATRIX
 
 from . import advisories, climate, units
 from .exceptions import UnsupportedSheetKind
@@ -76,7 +76,7 @@ WARNING_TOKENS = {
 }
 COLOUR_NAMES = {"green": "Green", "yellow": "Yellow", "orange": "Amber", "red": "Red"}
 
-# The standard IBF risk matrix, defined once in src/cap/ibf.py. Rows run from
+# The standard IBF risk matrix, defined once in src/utils/risk_matrix.py. Rows run from
 # "Very low" to "High" likelihood.
 MATRIX = [list(row) for row in WMO_MATRIX]
 

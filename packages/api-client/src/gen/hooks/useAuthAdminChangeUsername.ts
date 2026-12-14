@@ -11,34 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminChangeUsername } from "../clients/authAdminChangeUsername.js";
-import type {
-  AuthAdminChangeUsernameOptions,
-  AuthAdminChangeUsernameStatus200,
-  AuthAdminChangeUsernameStatus401,
-  AuthAdminChangeUsernameStatus403,
-  AuthAdminChangeUsernameStatus404,
-  AuthAdminChangeUsernameStatus409,
-  AuthAdminChangeUsernameStatus422,
-  AuthAdminChangeUsernameStatus429,
-} from "../models/AuthAdminChangeUsername.js";
+import type { AdminUsernameChange } from "../models/AdminUsernameChange.js";
+import type { AdminUsernameResult } from "../models/AdminUsernameResult.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+
+type AuthAdminChangeUsernameStatus429 = ApiError | ErrorMessage;
+
+type AuthAdminChangeUsernameOptions = {
+  body: AdminUsernameChange;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminChangeUsernameMutationKey = () =>
   [{ url: "/api/v1/auth/admin/people/:user_id/username" }] as const;
 
 export function authAdminChangeUsernameMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminChangeUsernameMutationKey();
   return mutationOptions<
-    AuthAdminChangeUsernameStatus200,
+    AdminUsernameResult,
     ResponseErrorConfig<
-      | AuthAdminChangeUsernameStatus401
-      | AuthAdminChangeUsernameStatus403
-      | AuthAdminChangeUsernameStatus404
-      | AuthAdminChangeUsernameStatus409
-      | AuthAdminChangeUsernameStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | AuthAdminChangeUsernameStatus429
     >,
     AuthAdminChangeUsernameOptions,
@@ -57,27 +65,36 @@ export function authAdminChangeUsernameMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/auth/admin/people/{user_id}/username`
  * @description Barrels support changes a username once the person's own window has passed (or any time they need it). Needs the `user.username.change` permission and a fresh step-up sign-in. The new name follows the same rules as a self-serve choice and is unique ignoring case; the old name is held for 90 days. A reason (3 to 500 characters) is required and goes in the audit entry only.
  * @summary Change a person's username (support)
- * {@link /api/v1/auth/admin/people/:user_id/username}
  */
 export function useAuthAdminChangeUsername<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminChangeUsernameStatus200,
+      AdminUsernameResult,
       ResponseErrorConfig<
-        | AuthAdminChangeUsernameStatus401
-        | AuthAdminChangeUsernameStatus403
-        | AuthAdminChangeUsernameStatus404
-        | AuthAdminChangeUsernameStatus409
-        | AuthAdminChangeUsernameStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | AuthAdminChangeUsernameStatus429
       >,
       AuthAdminChangeUsernameOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,13 +106,13 @@ export function useAuthAdminChangeUsername<TContext>(
   const baseOptions = authAdminChangeUsernameMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminChangeUsernameStatus200,
+    AdminUsernameResult,
     ResponseErrorConfig<
-      | AuthAdminChangeUsernameStatus401
-      | AuthAdminChangeUsernameStatus403
-      | AuthAdminChangeUsernameStatus404
-      | AuthAdminChangeUsernameStatus409
-      | AuthAdminChangeUsernameStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | AuthAdminChangeUsernameStatus429
     >,
     AuthAdminChangeUsernameOptions,
@@ -103,13 +120,13 @@ export function useAuthAdminChangeUsername<TContext>(
   >;
 
   return useMutation<
-    AuthAdminChangeUsernameStatus200,
+    AdminUsernameResult,
     ResponseErrorConfig<
-      | AuthAdminChangeUsernameStatus401
-      | AuthAdminChangeUsernameStatus403
-      | AuthAdminChangeUsernameStatus404
-      | AuthAdminChangeUsernameStatus409
-      | AuthAdminChangeUsernameStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | AuthAdminChangeUsernameStatus429
     >,
     AuthAdminChangeUsernameOptions,
@@ -122,13 +139,13 @@ export function useAuthAdminChangeUsername<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminChangeUsernameStatus200,
+    AdminUsernameResult,
     ResponseErrorConfig<
-      | AuthAdminChangeUsernameStatus401
-      | AuthAdminChangeUsernameStatus403
-      | AuthAdminChangeUsernameStatus404
-      | AuthAdminChangeUsernameStatus409
-      | AuthAdminChangeUsernameStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | AuthAdminChangeUsernameStatus429
     >,
     AuthAdminChangeUsernameOptions,

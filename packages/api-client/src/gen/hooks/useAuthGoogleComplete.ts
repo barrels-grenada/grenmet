@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authGoogleComplete } from "../clients/authGoogleComplete.js";
-import type {
-  AuthGoogleCompleteOptions,
-  AuthGoogleCompleteStatus200,
-  AuthGoogleCompleteStatus400,
-  AuthGoogleCompleteStatus403,
-  AuthGoogleCompleteStatus422,
-} from "../models/AuthGoogleComplete.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GoogleChallengePublic } from "../models/GoogleChallengePublic.js";
+import type { GoogleComplete } from "../models/GoogleComplete.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGoogleCompleteOptions = {
+  body: GoogleComplete;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authGoogleCompleteMutationKey = () =>
   [{ url: "/api/v1/auth/google/complete" }] as const;
 
 export function authGoogleCompleteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authGoogleCompleteMutationKey();
   return mutationOptions<
-    AuthGoogleCompleteStatus200,
-    ResponseErrorConfig<
-      | AuthGoogleCompleteStatus400
-      | AuthGoogleCompleteStatus403
-      | AuthGoogleCompleteStatus422
-    >,
+    GoogleChallengePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthGoogleCompleteOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function authGoogleCompleteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/google/complete`
  * @description Verify Google callback. Intentionally public; proof of account ownership is required to establish a session.
  * @summary Verify Google callback
- * {@link /api/v1/auth/google/complete}
  */
 export function useAuthGoogleComplete<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthGoogleCompleteStatus200,
-      ResponseErrorConfig<
-        | AuthGoogleCompleteStatus400
-        | AuthGoogleCompleteStatus403
-        | AuthGoogleCompleteStatus422
-      >,
+      GoogleChallengePublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthGoogleCompleteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useAuthGoogleComplete<TContext>(
   const baseOptions = authGoogleCompleteMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthGoogleCompleteStatus200,
-    ResponseErrorConfig<
-      | AuthGoogleCompleteStatus400
-      | AuthGoogleCompleteStatus403
-      | AuthGoogleCompleteStatus422
-    >,
+    GoogleChallengePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthGoogleCompleteOptions,
     TContext
   >;
 
   return useMutation<
-    AuthGoogleCompleteStatus200,
-    ResponseErrorConfig<
-      | AuthGoogleCompleteStatus400
-      | AuthGoogleCompleteStatus403
-      | AuthGoogleCompleteStatus422
-    >,
+    GoogleChallengePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthGoogleCompleteOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useAuthGoogleComplete<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthGoogleCompleteStatus200,
-    ResponseErrorConfig<
-      | AuthGoogleCompleteStatus400
-      | AuthGoogleCompleteStatus403
-      | AuthGoogleCompleteStatus422
-    >,
+    GoogleChallengePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthGoogleCompleteOptions,
     TContext
   >;

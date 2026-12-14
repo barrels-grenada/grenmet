@@ -9,32 +9,46 @@ import { taxTableCreateSchema } from "./taxTableCreateSchema.js";
 import { taxTablePublicSchema } from "./taxTablePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TaxTablePublic
+ */
 export const hrCreateTaxTableStatus201Schema = taxTablePublicSchema;
 
-export const hrCreateTaxTableStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTaxTableStatus400Schema = apiErrorSchema;
 
-export const hrCreateTaxTableStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTaxTableStatus401Schema = apiErrorSchema;
 
-export const hrCreateTaxTableStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTaxTableStatus403Schema = apiErrorSchema;
 
-export const hrCreateTaxTableStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTaxTableStatus404Schema = apiErrorSchema;
 
-export const hrCreateTaxTableStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTaxTableStatus409Schema = apiErrorSchema;
 
-export const hrCreateTaxTableStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreateTaxTableStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreateTaxTableResponseSchema = hrCreateTaxTableStatus201Schema;
 
@@ -47,4 +61,7 @@ export const hrCreateTaxTableErrorSchema = z.union([
   hrCreateTaxTableStatus422Schema,
 ]);
 
+/**
+ * TaxTableCreate
+ */
 export const hrCreateTaxTableBodySchema = taxTableCreateSchema;

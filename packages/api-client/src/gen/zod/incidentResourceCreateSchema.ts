@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentResourceCreate
+ */
 export const incidentResourceCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(200),
+  /**
+   * Quantity
+   */
   quantity: z.int().min(1).max(10000).optional().default(1),
-  started_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  ended_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  notes: z.union([z.string().max(1000), z.null()]).optional(),
+  /**
+   * Started At
+   */
+  started_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Ended At
+   */
+  ended_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
 });

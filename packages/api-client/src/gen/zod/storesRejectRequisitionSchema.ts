@@ -9,34 +9,52 @@ import { requisitionPublicSchema } from "./requisitionPublicSchema.js";
 import { requisitionRejectSchema } from "./requisitionRejectSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Requisition Id
+ */
 export const storesRejectRequisitionPathRequisitionIdSchema = z.uuid();
 
+/**
+ * RequisitionPublic
+ */
 export const storesRejectRequisitionStatus200Schema = requisitionPublicSchema;
 
-export const storesRejectRequisitionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesRejectRequisitionStatus400Schema = apiErrorSchema;
 
-export const storesRejectRequisitionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesRejectRequisitionStatus401Schema = apiErrorSchema;
 
-export const storesRejectRequisitionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesRejectRequisitionStatus403Schema = apiErrorSchema;
 
-export const storesRejectRequisitionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesRejectRequisitionStatus404Schema = apiErrorSchema;
 
-export const storesRejectRequisitionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesRejectRequisitionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const storesRejectRequisitionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const storesRejectRequisitionResponseSchema =
   storesRejectRequisitionStatus200Schema;
@@ -50,8 +68,11 @@ export const storesRejectRequisitionErrorSchema = z.union([
   storesRejectRequisitionStatus422Schema,
 ]);
 
+/**
+ * RequisitionReject
+ */
 export const storesRejectRequisitionBodySchema = requisitionRejectSchema;
 
 export const storesRejectRequisitionPathSchema = z.object({
-  requisition_id: z.uuid(),
+  requisition_id: storesRejectRequisitionPathRequisitionIdSchema,
 });

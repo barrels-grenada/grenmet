@@ -136,8 +136,11 @@ function setup() {
   return { photos, queue, session };
 }
 
+// Not hex, so it cannot appear inside a random UUID key.
+const PHOTO_BYTES = "photo-bytes-xyz";
+
 function pick(label: string) {
-  const file = new File(["abc"], "p.jpg", { type: "image/jpeg" });
+  const file = new File([PHOTO_BYTES], "p.jpg", { type: "image/jpeg" });
   fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
 }
 
@@ -177,7 +180,7 @@ describe("photo proof", () => {
     expect((await photos.all()).length).toBe(1);
     // The bytes are in the photo store, not in localStorage.
     expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).not.toContain(
-      "abc"
+      PHOTO_BYTES
     );
     expect(countCalls(spy, CREATE)).toBe(0);
 

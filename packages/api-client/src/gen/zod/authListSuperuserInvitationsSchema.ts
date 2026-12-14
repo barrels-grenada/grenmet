@@ -8,20 +8,31 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { superuserInvitationPublicSchema } from "./superuserInvitationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Authlistsuperuserinvitations
+ */
 export const authListSuperuserInvitationsStatus200Schema = z.array(
   superuserInvitationPublicSchema
 );
 
-export const authListSuperuserInvitationsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authListSuperuserInvitationsStatus401Schema = apiErrorSchema;
 
-export const authListSuperuserInvitationsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authListSuperuserInvitationsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authListSuperuserInvitationsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authListSuperuserInvitationsResponseSchema =
   authListSuperuserInvitationsStatus200Schema;

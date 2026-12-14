@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * RedemptionRequest
+ */
 export const redemptionRequestSchema = z.object({
+  /**
+   * Program Id
+   */
   program_id: z.uuid(),
 });

@@ -7,12 +7,30 @@ import * as z from "zod";
 import { outlookValuesDraftSchema } from "./outlookValuesDraftSchema.js";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
+/**
+ * OutlookStoredProduct
+ */
 export const outlookStoredProductSchema = z.object({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * OutlookValuesDraft
+   */
   values: outlookValuesDraftSchema,
+  /**
+   * Revision
+   */
   revision: z.int(),
-  publishedRevision: z.union([z.int(), z.null()]),
+  /**
+   * Publishedrevision
+   */
+  publishedRevision: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Updatedat
+   */
   updatedAt: z.iso.datetime(),
   kind: z.enum(["outlook"]),
 });

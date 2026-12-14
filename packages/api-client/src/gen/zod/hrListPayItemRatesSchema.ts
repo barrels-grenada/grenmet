@@ -8,34 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payItemRatesPublicSchema } from "./payItemRatesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListPayItemRatesQueryOrganisationIdSchema = z.string().max(100);
 
+/**
+ * PayItemRatesPublic
+ */
 export const hrListPayItemRatesStatus200Schema = payItemRatesPublicSchema;
 
-export const hrListPayItemRatesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemRatesStatus400Schema = apiErrorSchema;
 
-export const hrListPayItemRatesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemRatesStatus401Schema = apiErrorSchema;
 
-export const hrListPayItemRatesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemRatesStatus403Schema = apiErrorSchema;
 
-export const hrListPayItemRatesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemRatesStatus404Schema = apiErrorSchema;
 
-export const hrListPayItemRatesStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemRatesStatus409Schema = apiErrorSchema;
 
-export const hrListPayItemRatesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListPayItemRatesStatus422Schema = validationErrorResponseSchema;
 
 export const hrListPayItemRatesResponseSchema =
   hrListPayItemRatesStatus200Schema;
@@ -50,5 +67,5 @@ export const hrListPayItemRatesErrorSchema = z.union([
 ]);
 
 export const hrListPayItemRatesQuerySchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: hrListPayItemRatesQueryOrganisationIdSchema,
 });

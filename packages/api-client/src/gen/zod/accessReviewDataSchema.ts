@@ -7,8 +7,20 @@ import * as z from "zod";
 import { reviewAssignmentSchema } from "./reviewAssignmentSchema.js";
 import { reviewPublicSchema } from "./reviewPublicSchema.js";
 
+/**
+ * AccessReviewData
+ */
 export const accessReviewDataSchema = z.object({
+  /**
+   * Assignments
+   */
   assignments: z.array(reviewAssignmentSchema),
+  /**
+   * Reviews
+   */
   reviews: z.array(reviewPublicSchema),
+  /**
+   * Superusers
+   */
   superusers: z.array(z.string()),
 });

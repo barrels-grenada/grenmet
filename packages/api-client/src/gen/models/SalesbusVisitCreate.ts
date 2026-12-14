@@ -8,27 +8,20 @@ import type { VisitOutcome } from "./VisitOutcome.js";
 
 export type SalesbusVisitCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   stop_id: string;
   outcome: VisitOutcome;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   arrived_at: string;
   /**
    * @default []
-   * @type array | undefined
    */
   lines?: SalesbusVisitLineCreate[];
   cash_collected_minor?: number | null;

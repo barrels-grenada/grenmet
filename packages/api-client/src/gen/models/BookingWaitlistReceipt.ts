@@ -7,26 +7,19 @@ import type { BookingWaitlistWindow } from "./BookingWaitlistWindow.js";
 
 export type BookingWaitlistReceipt = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   wanted_on: string;
   /**
    * @description The part of the day a waitlist customer will take (local time).
-   * @type string
    */
   window: BookingWaitlistWindow;
   provider_id: string | null;

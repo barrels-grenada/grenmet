@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * IntentStatus
+ */
 export const intentStatusSchema = z.enum([
   "requires_payment",
   "processing",

@@ -8,7 +8,6 @@ export type TicketingOfflineAdmission = {
    * @description The phone's reference for this queued admission. A retry with the same reference gets the first answer back and is not scanned again.
    *
    * Format: `uuid`
-   * @type string
    */
   client_ref: string;
   /**
@@ -16,14 +15,12 @@ export type TicketingOfflineAdmission = {
    * @minLength 1
    * @maxLength 256
    * @pattern ^[^\x00-\x1f\x7f]*$
-   * @type string
    */
   value: string;
   /**
    * @description When the phone admitted the ticket offline, between 2020-01-01 UTC and a day after the server's time (else 422). Kept between the pairing's creation and the time of the sync.
    *
    * Format: `date-time`
-   * @type string
    */
   scanned_at: string;
 };

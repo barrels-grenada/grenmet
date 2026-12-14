@@ -7,6 +7,9 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Document Id
+ */
 export const hrDownloadSignedDocumentPathDocumentIdSchema = z.uuid();
 
 export const hrDownloadSignedDocumentStatus200SchemaJson = z.unknown();
@@ -18,22 +21,37 @@ export const hrDownloadSignedDocumentStatus200Schema = z.union([
   hrDownloadSignedDocumentStatus200SchemaPdf,
 ]);
 
-export const hrDownloadSignedDocumentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDownloadSignedDocumentStatus401Schema = apiErrorSchema;
 
-export const hrDownloadSignedDocumentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDownloadSignedDocumentStatus403Schema = apiErrorSchema;
 
-export const hrDownloadSignedDocumentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDownloadSignedDocumentStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrDownloadSignedDocumentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
+
+export const hrDownloadSignedDocumentStatus200HeadersSchema = z.object({
+  /**
+   * Attachment with a human, dated file name (ASCII filename plus RFC 6266 filename*).
+   */
+  "Content-Disposition": z.string().optional(),
+});
 
 export const hrDownloadSignedDocumentResponseSchema =
   hrDownloadSignedDocumentStatus200Schema;
@@ -46,5 +64,5 @@ export const hrDownloadSignedDocumentErrorSchema = z.union([
 ]);
 
 export const hrDownloadSignedDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrDownloadSignedDocumentPathDocumentIdSchema,
 });

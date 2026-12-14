@@ -5,9 +5,7 @@
 
 export type CapSettingsPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   sender: string;
@@ -19,15 +17,11 @@ export type CapSettingsPublic = {
   signing_enabled: boolean;
   signing_certificate_ref?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

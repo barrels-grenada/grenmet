@@ -4,36 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsAdminSetPlatformFeeOptions,
-  PaymentsAdminSetPlatformFeeResponses,
-} from "../models/PaymentsAdminSetPlatformFee.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConnectFeePublic } from "../models/ConnectFeePublic.js";
+import type { ConnectPlatformFeeUpdate } from "../models/ConnectPlatformFeeUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminSetPlatformFeeResponses = {
+  "200": ConnectFeePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/payments/admin/connect/accounts/{organisation_id}/platform-fee`
  * @description The fee taken from each card payment, in basis points, at most the platform cap. New Zealand businesses only. The business keeps the rest and Stripe's own fees.
  * @summary Set the Barrels platform fee for a business
- * {@link /api/v1/payments/admin/connect/accounts/:organisation_id/platform-fee}
  */
 export function paymentsAdminSetPlatformFee<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<PaymentsAdminSetPlatformFeeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ConnectPlatformFeeUpdate;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<PaymentsAdminSetPlatformFeeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsAdminSetPlatformFeeResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsAdminSetPlatformFeeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/admin/connect/accounts/{organisation_id}/platform-fee",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsAdminSetPlatformFeeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

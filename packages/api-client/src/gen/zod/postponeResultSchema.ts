@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * PostponeResult
+ */
 export const postponeResultSchema = z.object({
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
 });

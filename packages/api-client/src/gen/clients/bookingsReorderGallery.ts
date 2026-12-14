@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsReorderGalleryOptions,
-  BookingsReorderGalleryResponses,
-} from "../models/BookingsReorderGallery.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingGalleryPhotoPublic } from "../models/BookingGalleryPhotoPublic.js";
+import type { BookingOrder } from "../models/BookingOrder.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsReorderGalleryResponses = {
+  "200": BookingGalleryPhotoPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/bookings/org/gallery/order`
  * @description Set the gallery order: each photograph's `sort_order` becomes its position. Every id must be one of this business's photographs, else 404. A member needs `bookings.gallery.reorder` (owners and admins hold it).
  * @summary Reorder gallery photographs
- * {@link /api/v1/bookings/org/gallery/order}
  */
 export function bookingsReorderGallery<ThrowOnError extends boolean = true>(
-  options: Options<BookingsReorderGalleryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingOrder;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsReorderGalleryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsReorderGalleryResponses, ThrowOnError>
+  >(
+    apiClient<BookingsReorderGalleryResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/bookings/org/gallery/order",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsReorderGalleryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -60,7 +60,11 @@ import {
   payLaterLine,
   payNowLine,
 } from "../lib/booking-payment";
-import { cancellationPolicyLine, holdEndsLine } from "../lib/booking-policy";
+import {
+  type BookingRulesInput,
+  cancellationPolicyLine,
+  holdEndsLine,
+} from "../lib/booking-policy";
 import type {
   Booked,
   BookingFlowActions,
@@ -715,6 +719,43 @@ function requestInput(
   return proof ? { ...base, emailProof: proof } : base;
 }
 
+interface BookingRequestFields {
+  addOnIds: string[];
+  askRebook: boolean;
+  email: string;
+  idempotencyKey: string;
+  marketing: boolean;
+  name: string;
+  notes: string;
+  phone: string;
+  proof: string | null;
+  serviceId: string;
+  startsAt: string;
+  token: string | null;
+  website: string;
+}
+
+/** The booking request body for the typed details. */
+function bookingRequest(fields: BookingRequestFields): BookingInput {
+  return requestInput(
+    {
+      idempotencyKey: fields.idempotencyKey,
+      serviceId: fields.serviceId,
+      startsAt: fields.startsAt,
+      name: fields.name,
+      email: fields.email,
+      phone: fields.phone,
+      notes: fields.notes,
+      marketingConsent: fields.marketing,
+      ...rebookRequest(fields.askRebook),
+      ...(fields.addOnIds.length > 0 ? { addOnIds: fields.addOnIds } : {}),
+      website: fields.website,
+      turnstileToken: fields.token ?? "",
+    },
+    fields.proof
+  );
+}
+
 /** The error summary above the form: links to the fields, the form message and contact links. */
 function ErrorSummary({
   contact,
@@ -1018,6 +1059,116 @@ function depositRuleFields(
   };
 }
 
+interface MoneyInput {
+  addOns: ReturnType<typeof useAddOns>;
+  codeForced: string | null;
+  email: string;
+  quote: Quote | null;
+  service: BookingPublicService | null;
+  serviceId: string | null;
+  signedInEmail: string | undefined;
+  storefront: BookingStorefront;
+}
+
+/** What the form knows about money and the email code for the current selection. */
+function bookingMoney(input: MoneyInput) {
+  const { addOns, service, serviceId, storefront } = input;
+  const totals = service
+    ? addOnTotals(service, addOns.offered, addOns.ids)
+    : null;
+  // A signed-in visitor who types their own account email needs no code: the
+  // API takes the verified account as the proof (ADR-0018). A refusal from the
+  // API still forces the code step (`codeForced`).
+  const ownAccountEmail =
+    input.signedInEmail !== undefined &&
+    sameEmail(input.email, input.signedInEmail);
+  const selection = service
+    ? amountDueForSelection({
+        addOnCount: addOns.ids.length,
+        fromApi: quoteFor(input.quote, selectionKey(serviceId, addOns.ids)),
+        service,
+      })
+    : null;
+  const knownDue = selection?.dueMinor ?? null;
+  const needsCode =
+    ((selection?.emailCodeRequired ?? false) && !ownAccountEmail) ||
+    (serviceId !== null && input.codeForced === serviceId);
+  // A request (the business accepts by hand): nothing is paid when it is made.
+  const payLater = service?.pay_after_acceptance === true;
+  const payNow =
+    service && knownDue !== null && totals
+      ? moneyLine(payLater, knownDue, totals.priceMinor, storefront)
+      : null;
+  const businessDeposit = businessDepositFor(
+    storefront,
+    service,
+    addOns.ids.length
+  );
+  return {
+    businessDeposit,
+    knownDue,
+    needsCode,
+    payLater,
+    payNow,
+    ruleMoney: depositRuleFields(businessDeposit, knownDue),
+    totals,
+  };
+}
+
+/** The facts the rules line states, from the current selection. */
+function rulesFor(input: {
+  businessDeposit: { amountNote?: string; minor: number } | null;
+  knownDue: number | null;
+  payLater: boolean;
+  priceMinor: number | undefined;
+  ruleMoney: { businessDepositMinor?: number; dueMinor?: number };
+  service: BookingPublicService | null;
+  storefront: BookingStorefront;
+  timesBusy: boolean;
+}): BookingRulesInput {
+  const { service, storefront } = input;
+  const unpriced = service !== null && input.knownDue === null;
+  return {
+    businessDepositMinor: input.ruleMoney.businessDepositMinor,
+    businessName: storefront.display_name,
+    currency: storefront.currency,
+    cutoffHours: storefront.cancel_cutoff_hours,
+    amountLoading: unpriced && input.timesBusy,
+    depositOnTotal: unpriced && !input.timesBusy && !input.businessDeposit,
+    dueMinor: input.ruleMoney.dueMinor,
+    nonRefundable: storefront.deposit_non_refundable,
+    ownDepositMinor: service?.deposit_minor,
+    payAfterAcceptance: input.payLater,
+    priceMinor: input.priceMinor,
+  };
+}
+
+/** The add-on choice, shown only for a service that has add-ons on offer. */
+function AddOnPart({
+  addOns,
+  currency,
+  onToggle,
+  service,
+}: {
+  addOns: ReturnType<typeof useAddOns>;
+  currency: string;
+  onToggle: (id: string) => void;
+  service: BookingPublicService | null;
+}) {
+  if (!service || addOns.offered.length === 0) {
+    return null;
+  }
+  return (
+    <AddOnStep
+      chosen={addOns.ids}
+      currency={currency}
+      offered={addOns.offered}
+      onToggle={onToggle}
+      service={service}
+    />
+  );
+}
+
 /** What the form says about money online: paid now, or after the business accepts. */
 function moneyLine(
   payLater: boolean,
@@ -1172,6 +1323,324 @@ function startStep(
   return onTimes && serviceId !== null && day !== null ? 2 : 1;
 }
 
+interface DetailsFieldsetProps {
+  errors: FieldErrors;
+  marketing: boolean;
+  onEmail: (value: string) => void;
+  onMarketing: (checked: boolean) => void;
+  onName: (value: string) => void;
+  onNotes: (value: string) => void;
+  onPhone: (value: string) => void;
+  onRebook: (value: boolean) => void;
+  onWebsite: (value: string) => void;
+  rebook: boolean;
+  rebookDays: ReturnType<typeof rebookDaysOf>;
+  studioName: string;
+  values: { email: string; name: string; notes: string; phone: string };
+  website: string;
+}
+
+/** Step 3: the visitor's details, the marketing opt-in and the honeypot. */
+function DetailsFieldset({
+  errors,
+  marketing,
+  onEmail,
+  onMarketing,
+  onName,
+  onNotes,
+  onPhone,
+  onRebook,
+  onWebsite,
+  rebook,
+  rebookDays,
+  studioName,
+  values,
+  website,
+}: DetailsFieldsetProps) {
+  return (
+    <fieldset className="step">
+      <legend>3. Your details</legend>
+      <TextField
+        autoComplete="name"
+        error={errors.name}
+        id={FIELD_IDS.name}
+        label="Name"
+        maxLength={120}
+        name="name"
+        onChange={onName}
+        required
+        value={values.name}
+      />
+      <TextField
+        autoComplete="email"
+        error={errors.email}
+        id={FIELD_IDS.email}
+        inputMode="email"
+        label="Email"
+        maxLength={254}
+        name="email"
+        onChange={onEmail}
+        required
+        type="email"
+        value={values.email}
+      />
+      <TextField
+        autoComplete="tel"
+        error={errors.phone}
+        id={FIELD_IDS.phone}
+        inputMode="tel"
+        label="Phone (optional)"
+        maxLength={40}
+        name="phone"
+        onChange={onPhone}
+        type="tel"
+        value={values.phone}
+      />
+      <TextField
+        error={errors.notes}
+        id={FIELD_IDS.notes}
+        label="Anything we should know? (optional)"
+        maxLength={1000}
+        multiline
+        name="notes"
+        onChange={onNotes}
+        value={values.notes}
+      />
+      <label className="check">
+        <input
+          checked={marketing}
+          name="marketing"
+          onChange={(e) => onMarketing(e.target.checked)}
+          type="checkbox"
+        />
+        <span>
+          Send me news and offers from {studioName}. (Optional. We will always
+          email you about this booking.)
+        </span>
+      </label>
+      <RebookCheck checked={rebook} days={rebookDays} onChange={onRebook} />
+
+      {/* Honeypot: people never see or fill it; a bot that does is dropped. */}
+      {/* inert: no pointer, keyboard or assistive-tech access at all. */}
+      <div aria-hidden="true" className="hp" data-honeypot="" inert>
+        <label>
+          Leave this field empty
+          <input
+            autoComplete="off"
+            name="website"
+            onChange={(e) => onWebsite(e.target.value)}
+            tabIndex={-1}
+            type="text"
+            value={website}
+          />
+        </label>
+      </div>
+    </fieldset>
+  );
+}
+
+function SubmitButton({
+  disabled,
+  label,
+}: {
+  disabled: boolean;
+  label: string;
+}) {
+  return (
+    <button
+      aria-disabled={disabled}
+      className="btn btn-solid"
+      disabled={disabled}
+      type="submit"
+    >
+      {label}
+    </button>
+  );
+}
+
+/** The email-code panel, the verified note or the ask for a code, whichever applies. */
+function CodeStatus({
+  changeEmail,
+  email,
+  emailCode,
+  needsCode,
+  tokenMissing,
+}: {
+  changeEmail: () => void;
+  email: string;
+  emailCode: ReturnType<typeof useEmailCode>;
+  needsCode: boolean;
+  tokenMissing: boolean;
+}) {
+  const { isVerified, stepOpen } = emailCode;
+  if (stepOpen) {
+    return (
+      <CodePanel
+        busy={emailCode.busy}
+        code={emailCode.code}
+        cooldown={emailCode.cooldown}
+        email={email}
+        error={emailCode.error}
+        notice={emailCode.notice}
+        onChangeEmail={changeEmail}
+        onCode={emailCode.setCode}
+        onResend={emailCode.resend}
+        resendBlocked={codeResendBlocked(
+          emailCode.cooldown,
+          emailCode.busy,
+          tokenMissing
+        )}
+      />
+    );
+  }
+  if (!needsCode) {
+    return null;
+  }
+  return isVerified ? (
+    <VerifiedNotice proof={emailCode.proof} />
+  ) : (
+    <CodeAsk email={email} />
+  );
+}
+
+/** With a Turnstile widget, a token other than the one the refused booking spent. */
+function tokenFresh(
+  siteKey: string,
+  token: string | null,
+  spent: string | null
+): boolean {
+  return siteKey ? token !== null && token !== spent : true;
+}
+
+interface DetailSetters {
+  setEmail: (update: (value: string) => string) => void;
+  setMarketing: (update: (value: boolean) => boolean) => void;
+  setName: (update: (value: string) => string) => void;
+  setNotes: (update: (value: string) => string) => void;
+  setPhone: (update: (value: string) => string) => void;
+}
+
+/**
+ * What was typed comes back after a reload or a trip to sign in (this tab only).
+ * Filled fields are left alone. A signed-in visitor only gets details saved for
+ * their own account: on a shared tab, anyone else's are cleared, not shown.
+ */
+function useRestoredDetails(
+  slug: string,
+  signedInEmail: string | undefined,
+  set: DetailSetters
+) {
+  const { setEmail, setMarketing, setName, setNotes, setPhone } = set;
+  useEffect(() => {
+    const saved = readBookingDetails(slug);
+    if (!saved) {
+      return;
+    }
+    if (signedInEmail !== undefined && !sameEmail(saved.email, signedInEmail)) {
+      clearBookingDetails(slug);
+      return;
+    }
+    setName((value) => value || saved.name);
+    setEmail((value) => value || saved.email);
+    setPhone((value) => value || saved.phone);
+    setNotes((value) => value || saved.notes);
+    setMarketing((value) => value || saved.marketing);
+  }, [
+    slug,
+    signedInEmail,
+    setEmail,
+    setMarketing,
+    setName,
+    setNotes,
+    setPhone,
+  ]);
+}
+
+/** The linked service id, only while the business still offers it. */
+function offeredServiceId(
+  services: readonly { id: string }[],
+  id: string | undefined | null
+): string | null {
+  return id && services.some((s) => s.id === id) ? id : null;
+}
+
+/** The day a link names, else the day of its remembered time. */
+function initialDayFor(
+  day: string | undefined | null,
+  startsAt: string | undefined | null,
+  timeZone: string
+): string | null {
+  if (day) {
+    return day;
+  }
+  return startsAt ? localDay(startsAt, timeZone) : null;
+}
+
+/** The API's figures for this selection, or null when they are stale or partial. */
+function quoteFor(
+  quote: Quote | null,
+  key: string
+): { dueMinor: number; emailCodeRequired: boolean } | null {
+  if (
+    quote?.key === key &&
+    quote.dueMinor !== undefined &&
+    quote.emailCodeRequired !== undefined
+  ) {
+    return {
+      dueMinor: quote.dueMinor,
+      emailCodeRequired: quote.emailCodeRequired,
+    };
+  }
+  return null;
+}
+
+/** On a phone, Enter in step 1 or 2 means "next step"; null when it cannot advance. */
+function nextPhoneStep(
+  step: BookingStep,
+  hasService: boolean,
+  hasTime: boolean
+): BookingStep | null {
+  if (step === 1 && hasService) {
+    return 2;
+  }
+  if (step === 2 && hasTime) {
+    return 3;
+  }
+  return null;
+}
+
+/** Whether Continue is open on a phone step: step 1 needs a service, step 2 a time. */
+function canContinueFrom(
+  step: BookingStep,
+  hasService: boolean,
+  hasTime: boolean
+): boolean {
+  return step === 1 ? hasService : hasTime;
+}
+
+/** Whether the submit button is held back while it works or times refresh. */
+function submitHeld(
+  submitting: boolean,
+  codeBusy: unknown,
+  timesBusy: boolean,
+  startsAt: string | null
+): boolean {
+  return submitting || codeBusy !== null || (timesBusy && !!startsAt);
+}
+
+/** The note under the times: the add-ons one wins over a time gone. */
+function timeNoteFor(addOnsNote: string | null, timeGone: boolean) {
+  return addOnsNote ?? (timeGone ? TIME_GONE_MESSAGE : null);
+}
+
+/** The earliest step holding a validation error, so a phone can show it. */
+function stepWithError(found: FieldErrors): BookingStep | null {
+  if (found.service) {
+    return 1;
+  }
+  return found.time ? 2 : null;
+}
+
 function BookingFlowBody({
   accountInvite,
   actions,
@@ -1190,25 +1659,16 @@ function BookingFlowBody({
   waitlist,
 }: BookingFlowProps) {
   const [serviceId, setServiceId] = useState<string | null>(() =>
-    initialServiceId &&
-    storefront.services.some((s) => s.id === initialServiceId)
-      ? initialServiceId
-      : null
+    offeredServiceId(storefront.services, initialServiceId)
   );
   // The day and time come from the page's link only with a service that is
   // still offered; the picker then checks the time against the live list.
   // A remembered time without a day names its own day, so the picker opens there.
-  const [day, setDay] = useState<string | null>(() => {
-    if (!serviceId) {
-      return null;
-    }
-    if (initialDay) {
-      return initialDay;
-    }
-    return initialStartsAt
-      ? localDay(initialStartsAt, storefront.timezone)
-      : null;
-  });
+  const [day, setDay] = useState<string | null>(() =>
+    serviceId
+      ? initialDayFor(initialDay, initialStartsAt, storefront.timezone)
+      : null
+  );
   const [startsAt, setStartsAt] = useState<string | null>(() =>
     serviceId ? (initialStartsAt ?? null) : null
   );
@@ -1265,22 +1725,13 @@ function BookingFlowBody({
   // Filled fields are left alone, so a signed-in visitor keeps their own details.
   // A signed-in visitor only gets details saved for their own account: on a
   // shared tab, anyone else's are cleared, not shown.
-  const signedInEmail = signedIn?.email;
-  useEffect(() => {
-    const saved = readBookingDetails(storefront.slug);
-    if (!saved) {
-      return;
-    }
-    if (signedInEmail !== undefined && !sameEmail(saved.email, signedInEmail)) {
-      clearBookingDetails(storefront.slug);
-      return;
-    }
-    setName((value) => value || saved.name);
-    setEmail((value) => value || saved.email);
-    setPhone((value) => value || saved.phone);
-    setNotes((value) => value || saved.notes);
-    setMarketing((value) => value || saved.marketing);
-  }, [storefront.slug, signedInEmail]);
+  useRestoredDetails(storefront.slug, signedIn?.email, {
+    setEmail,
+    setMarketing,
+    setName,
+    setNotes,
+    setPhone,
+  });
   const [website, setWebsite] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
@@ -1354,13 +1805,16 @@ function BookingFlowBody({
     // Clearing a time the business no longer offers keeps the note saying so;
     // only a time actually chosen (or a new day) takes it away.
     if (value) {
-      setTimeGone(false);
-      addOns.clearNote();
-      // The day of a time is the day it was picked from, even when the
-      // visitor never pressed a day (the first day with times is the default).
-      setDay(localDay(value, storefront.timezone));
+      takeTime(value);
     }
     reviseErrors({ startsAt: value });
+  };
+  const takeTime = (value: string) => {
+    setTimeGone(false);
+    addOns.clearNote();
+    // The day of a time is the day it was picked from, even when the
+    // visitor never pressed a day (the first day with times is the default).
+    setDay(localDay(value, storefront.timezone));
   };
   const editName = (value: string) => {
     setName(value);
@@ -1383,9 +1837,6 @@ function BookingFlowBody({
     reviseErrors({ notes: value });
   };
 
-  const totals = service
-    ? addOnTotals(service, addOns.offered, addOns.ids)
-    : null;
   const errorList = (Object.keys(errors) as FieldKey[]).filter(
     (key) => errors[key]
   );
@@ -1393,44 +1844,28 @@ function BookingFlowBody({
 
   useFocusWhen(summaryRef, showSummary);
 
-  // A signed-in visitor who types their own account email needs no code: the
-  // API takes the verified account as the proof (ADR-0018). A refusal from the
-  // API still forces the code step (`codeForced`).
-  const ownAccountEmail =
-    signedIn !== undefined && sameEmail(email, signedIn.email);
   // With add-ons ticked the API may charge on the combined price, which this
   // form cannot work out: then no figure is shown, and a code the API demands
   // anyway is asked for through `codeForced` with the typed details kept.
   keyRef.current = selectionKey(serviceId, addOns.ids);
-  const quoted =
-    quote?.key === selectionKey(serviceId, addOns.ids) &&
-    quote.dueMinor !== undefined &&
-    quote.emailCodeRequired !== undefined
-      ? { dueMinor: quote.dueMinor, emailCodeRequired: quote.emailCodeRequired }
-      : null;
-  const selection = service
-    ? amountDueForSelection({
-        addOnCount: addOns.ids.length,
-        fromApi: quoted,
-        service,
-      })
-    : null;
-  const knownDue = selection?.dueMinor ?? null;
-  const needsCode =
-    ((selection?.emailCodeRequired ?? false) && !ownAccountEmail) ||
-    (serviceId !== null && codeForced === serviceId);
-  // A request (the business accepts by hand): nothing is paid when it is made.
-  const payLater = service?.pay_after_acceptance === true;
-  const payNow =
-    service && knownDue !== null && totals
-      ? moneyLine(payLater, knownDue, totals.priceMinor, storefront)
-      : null;
-  const businessDeposit = businessDepositFor(
-    storefront,
+  const {
+    businessDeposit,
+    knownDue,
+    needsCode,
+    payLater,
+    payNow,
+    ruleMoney,
+    totals,
+  } = bookingMoney({
+    addOns,
+    codeForced,
+    email,
+    quote,
     service,
-    addOns.ids.length
-  );
-  const ruleMoney = depositRuleFields(businessDeposit, knownDue);
+    serviceId,
+    signedInEmail: signedIn?.email,
+    storefront,
+  });
   const tokenMissing = Boolean(turnstileSiteKey) && !token;
   const emailCode = useEmailCode({
     addOnIds: addOns.ids,
@@ -1480,75 +1915,27 @@ function BookingFlowBody({
     if (!codeAfterRefusal || submitting || emailCode.busy) {
       return;
     }
-    const fresh = turnstileSiteKey
-      ? token !== null && token !== codeAfterRefusal.spent
-      : true;
-    if (!fresh) {
+    if (!tokenFresh(turnstileSiteKey, token, codeAfterRefusal.spent)) {
       return;
     }
     setCodeAfterRefusal(null);
     emailCode.start().catch(() => undefined);
   });
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (submitting || emailCode.busy) {
-      return;
+  // Enter on a radio or checkbox in step 1 or 2 submits the form: on a phone
+  // that means "next step", never a validation of fields that are not shown.
+  const advancedOnPhone = () => {
+    if (!(steps.enhanced && step !== 3 && onPhone())) {
+      return false;
     }
-    // Enter on a radio or checkbox in step 1 or 2 submits the form: on a phone
-    // that means "next step", never a validation of fields that are not shown.
-    if (steps.enhanced && step !== 3 && onPhone()) {
-      if (step === 1 && service) {
-        steps.goTo(2);
-      } else if (step === 2 && startsAt) {
-        steps.goTo(3);
-      }
-      return;
+    const next = nextPhoneStep(step, service !== null, startsAt !== null);
+    if (next !== null) {
+      steps.goTo(next);
     }
-    if (timesBusy && startsAt) {
-      setFormError(TIMES_UPDATING);
-      return;
-    }
-    if (stepOpen) {
-      await emailCode.verify();
-      return;
-    }
-    const found = validateBooking({
-      serviceId,
-      startsAt,
-      name,
-      email,
-      phone,
-      notes,
-    });
-    setErrors(found);
-    setFormError(null);
-    // A problem in a part that is not on screen: take the person to it.
-    if (steps.enhanced && onPhone()) {
-      if (found.service) {
-        steps.goTo(1);
-      } else if (found.time) {
-        steps.goTo(2);
-      }
-    }
-    const gate = submitGate({
-      found,
-      serviceId,
-      startsAt,
-      needsCode,
-      isVerified,
-      tokenMissing,
-    });
-    if (gate.kind !== "send") {
-      if (gate.kind === "code") {
-        await emailCode.start();
-      } else if (gate.kind === "token") {
-        setFormError(TOKEN_LOADING_MESSAGE);
-      }
-      return;
-    }
-    const chosenId = gate.serviceId;
-    const chosenStart = gate.startsAt;
+    return true;
+  };
+
+  const sendBooking = async (chosenId: string, chosenStart: string) => {
     const print = fingerprint({
       serviceId: chosenId,
       startsAt: chosenStart,
@@ -1565,23 +1952,21 @@ function BookingFlowBody({
     track?.("booking_submitted", { service_id: chosenId });
     try {
       const outcome = await actions.submitBooking(
-        requestInput(
-          {
-            idempotencyKey: attempt.current.key,
-            serviceId: chosenId,
-            startsAt: chosenStart,
-            name,
-            email,
-            phone,
-            notes,
-            marketingConsent: marketing,
-            ...rebookRequest(askRebook),
-            ...(addOns.ids.length > 0 ? { addOnIds: addOns.ids } : {}),
-            website,
-            turnstileToken: token ?? "",
-          },
-          emailCode.proof
-        )
+        bookingRequest({
+          addOnIds: addOns.ids,
+          askRebook,
+          email,
+          idempotencyKey: attempt.current.key,
+          marketing,
+          name,
+          notes,
+          phone,
+          proof: emailCode.proof,
+          serviceId: chosenId,
+          startsAt: chosenStart,
+          token,
+          website,
+        })
       );
       if (outcome.ok) {
         attempt.current = null;
@@ -1599,6 +1984,64 @@ function BookingFlowBody({
       // Turnstile tokens are single-use.
       setResetKey((n) => n + 1);
     }
+  };
+
+  const validateAndShow = () => {
+    const found = validateBooking({
+      serviceId,
+      startsAt,
+      name,
+      email,
+      phone,
+      notes,
+    });
+    setErrors(found);
+    setFormError(null);
+    // A problem in a part that is not on screen: take the person to it.
+    const errorStep = steps.enhanced && onPhone() ? stepWithError(found) : null;
+    if (errorStep !== null) {
+      steps.goTo(errorStep);
+    }
+    return found;
+  };
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting || emailCode.busy) {
+      return;
+    }
+    if (advancedOnPhone()) {
+      return;
+    }
+    if (timesBusy && startsAt) {
+      setFormError(TIMES_UPDATING);
+      return;
+    }
+    if (stepOpen) {
+      await emailCode.verify();
+      return;
+    }
+    const found = validateAndShow();
+    const gate = submitGate({
+      found,
+      serviceId,
+      startsAt,
+      needsCode,
+      isVerified,
+      tokenMissing,
+    });
+    if (gate.kind === "code") {
+      await emailCode.start();
+      return;
+    }
+    if (gate.kind === "token") {
+      setFormError(TOKEN_LOADING_MESSAGE);
+      return;
+    }
+    if (gate.kind !== "send") {
+      return;
+    }
+    await sendBooking(gate.serviceId, gate.startsAt);
   };
 
   if (booked) {
@@ -1665,18 +2108,15 @@ function BookingFlowBody({
             storefront={storefront}
           />
 
-          {service && addOns.offered.length > 0 ? (
-            <AddOnStep
-              chosen={addOns.ids}
-              currency={storefront.currency}
-              offered={addOns.offered}
-              onToggle={(id) => {
-                setTimesBusy(true);
-                addOns.choose(id);
-              }}
-              service={service}
-            />
-          ) : null}
+          <AddOnPart
+            addOns={addOns}
+            currency={storefront.currency}
+            onToggle={(id) => {
+              setTimesBusy(true);
+              addOns.choose(id);
+            }}
+            service={service}
+          />
         </StepPane>
 
         <StepPane active={step === 2} step={2}>
@@ -1712,7 +2152,7 @@ function BookingFlowBody({
             service={service}
             startsAt={startsAt}
             storefront={storefront}
-            timeNote={addOns.note ?? (timeGone ? TIME_GONE_MESSAGE : null)}
+            timeNote={timeNoteFor(addOns.note, timeGone)}
             turnstileSiteKey={turnstileSiteKey}
             waitlist={waitlist}
           />
@@ -1726,91 +2166,25 @@ function BookingFlowBody({
               text={trail}
             />
           )}
-          <fieldset className="step">
-            <legend>3. Your details</legend>
-            <TextField
-              autoComplete="name"
-              error={errors.name}
-              id={FIELD_IDS.name}
-              label="Name"
-              maxLength={120}
-              name="name"
-              onChange={editName}
-              required
-              value={name}
-            />
-            <TextField
-              autoComplete="email"
-              error={errors.email}
-              id={FIELD_IDS.email}
-              inputMode="email"
-              label="Email"
-              maxLength={254}
-              name="email"
-              onChange={editEmail}
-              required
-              type="email"
-              value={email}
-            />
-            <TextField
-              autoComplete="tel"
-              error={errors.phone}
-              id={FIELD_IDS.phone}
-              inputMode="tel"
-              label="Phone (optional)"
-              maxLength={40}
-              name="phone"
-              onChange={editPhone}
-              type="tel"
-              value={phone}
-            />
-            <TextField
-              error={errors.notes}
-              id={FIELD_IDS.notes}
-              label="Anything we should know? (optional)"
-              maxLength={1000}
-              multiline
-              name="notes"
-              onChange={editNotes}
-              value={notes}
-            />
-            <label className="check">
-              <input
-                checked={marketing}
-                name="marketing"
-                onChange={(e) => {
-                  setMarketing(e.target.checked);
-                  keepDetails({ marketing: e.target.checked });
-                }}
-                type="checkbox"
-              />
-              <span>
-                Send me news and offers from {studioName}. (Optional. We will
-                always email you about this booking.)
-              </span>
-            </label>
-            <RebookCheck
-              checked={rebook}
-              days={rebookDays}
-              onChange={setRebook}
-            />
-
-            {/* Honeypot: people never see or fill it; a bot that does is dropped. */}
-            {/* inert: no pointer, keyboard or assistive-tech access at all. */}
-            <div aria-hidden="true" className="hp" data-honeypot="" inert>
-              <label>
-                Leave this field empty
-                <input
-                  autoComplete="off"
-                  name="website"
-                  onChange={(e) => setWebsite(e.target.value)}
-                  tabIndex={-1}
-                  type="text"
-                  value={website}
-                />
-              </label>
-            </div>
-          </fieldset>
+          <DetailsFieldset
+            errors={errors}
+            marketing={marketing}
+            onEmail={editEmail}
+            onMarketing={(checked) => {
+              setMarketing(checked);
+              keepDetails({ marketing: checked });
+            }}
+            onName={editName}
+            onNotes={editNotes}
+            onPhone={editPhone}
+            onRebook={setRebook}
+            onWebsite={setWebsite}
+            rebook={rebook}
+            rebookDays={rebookDays}
+            studioName={studioName}
+            values={{ email, name, notes, phone }}
+            website={website}
+          />
         </StepPane>
 
         {/* Outside the panes on purpose: Cloudflare cannot be trusted to solve
@@ -1829,28 +2203,13 @@ function BookingFlowBody({
         </div>
 
         <StepPane active={step === 3} step={3}>
-          {stepOpen && (
-            <CodePanel
-              busy={emailCode.busy}
-              code={emailCode.code}
-              cooldown={emailCode.cooldown}
-              email={email}
-              error={emailCode.error}
-              notice={emailCode.notice}
-              onChangeEmail={changeEmail}
-              onCode={emailCode.setCode}
-              onResend={emailCode.resend}
-              resendBlocked={codeResendBlocked(
-                emailCode.cooldown,
-                emailCode.busy,
-                tokenMissing
-              )}
-            />
-          )}
-          {isVerified && needsCode && (
-            <VerifiedNotice proof={emailCode.proof} />
-          )}
-          {needsCode && !isVerified && !stepOpen && <CodeAsk email={email} />}
+          <CodeStatus
+            changeEmail={changeEmail}
+            email={email}
+            emailCode={emailCode}
+            needsCode={needsCode}
+            tokenMissing={tokenMissing}
+          />
 
           <ServiceNotes
             businessDeposit={businessDeposit}
@@ -1862,51 +2221,41 @@ function BookingFlowBody({
           <BookingRules
             lateFee={storefront.late_fee}
             policy={storefront.booking_policy}
-            rules={{
-              businessDepositMinor: ruleMoney.businessDepositMinor,
-              businessName: storefront.display_name,
-              currency: storefront.currency,
-              cutoffHours: storefront.cancel_cutoff_hours,
-              amountLoading: service !== null && knownDue === null && timesBusy,
-              depositOnTotal:
-                service !== null &&
-                knownDue === null &&
-                !timesBusy &&
-                !businessDeposit,
-              dueMinor: ruleMoney.dueMinor,
-              nonRefundable: storefront.deposit_non_refundable,
-              ownDepositMinor: service?.deposit_minor,
-              payAfterAcceptance: payLater,
+            rules={rulesFor({
+              businessDeposit,
+              knownDue,
+              payLater,
               priceMinor: totals?.priceMinor,
-            }}
+              ruleMoney,
+              service,
+              storefront,
+              timesBusy,
+            })}
           />
           {!stepOpen && (
-            <button
-              aria-disabled={
-                submitting ||
-                emailCode.busy !== null ||
-                (timesBusy && !!startsAt)
-              }
-              className="btn btn-solid"
-              disabled={
-                submitting ||
-                emailCode.busy !== null ||
-                (timesBusy && !!startsAt)
-              }
-              type="submit"
-            >
-              {buttonLabel(
+            <SubmitButton
+              disabled={submitHeld(
+                submitting,
+                emailCode.busy,
+                timesBusy,
+                startsAt
+              )}
+              label={buttonLabel(
                 submitting,
                 emailCode.busy,
                 needsCode && !isVerified
               )}
-            </button>
+            />
           )}
         </StepPane>
 
         {steps.enhanced && step !== 3 && (
           <StepBar
-            canContinue={step === 1 ? service !== null : startsAt !== null}
+            canContinue={canContinueFrom(
+              step,
+              service !== null,
+              startsAt !== null
+            )}
             onContinue={() => steps.goTo(step === 1 ? 2 : 3)}
             step={step}
             summary={summary}

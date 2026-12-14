@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingAccess
+ */
 export const ticketingAccessSchema = z.enum(["none", "gate_lead", "organiser"]);

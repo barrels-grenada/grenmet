@@ -5,10 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * SiteContractorSet
+ */
 export const siteContractorSetSchema = z.object({
+  /**
+   * Startson
+   */
   startsOn: z.iso.date(),
-  endsOn: z.union([z.iso.date(), z.null()]).optional(),
+  /**
+   * Endson
+   */
+  endsOn: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z
-    .union([z.int().min(1).max(2147483647), z.null()])
+    .union([z.int().min(1).max(2147483647), z.null().nullable()])
     .optional(),
 });

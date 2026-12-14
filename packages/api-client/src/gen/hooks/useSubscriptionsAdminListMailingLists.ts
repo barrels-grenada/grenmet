@@ -11,35 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { subscriptionsAdminListMailingLists } from "../clients/subscriptionsAdminListMailingLists.js";
-import type {
-  SubscriptionsAdminListMailingListsStatus200,
-  SubscriptionsAdminListMailingListsStatus401,
-  SubscriptionsAdminListMailingListsStatus403,
-  SubscriptionsAdminListMailingListsStatus422,
-} from "../models/SubscriptionsAdminListMailingLists.js";
+import type { AdminMailingLists } from "../models/AdminMailingLists.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const subscriptionsAdminListMailingListsQueryKey = () =>
   [{ url: "/api/v1/subscriptions/admin/lists" }] as const;
 
-type SubscriptionsAdminListMailingListsQueryKey = ReturnType<
+export type SubscriptionsAdminListMailingListsQueryKey = ReturnType<
   typeof subscriptionsAdminListMailingListsQueryKey
 >;
 
 export function subscriptionsAdminListMailingListsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = subscriptionsAdminListMailingListsQueryKey();
   return queryOptions<
-    SubscriptionsAdminListMailingListsStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsAdminListMailingListsStatus401
-      | SubscriptionsAdminListMailingListsStatus403
-      | SubscriptionsAdminListMailingListsStatus422
-    >,
-    SubscriptionsAdminListMailingListsStatus200,
+    AdminMailingLists,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    AdminMailingLists,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function subscriptionsAdminListMailingListsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/subscriptions/admin/lists`
  * @description Every mailing list (newsletter, Notify me per app, GMS alerts, site lists), empty ones included, with how many addresses are pending, confirmed and unsubscribed. Counts only, no addresses. Needs `subscriptions.read`.
  * @summary List mailing lists with sign-up counts
- * {@link /api/v1/subscriptions/admin/lists}
  */
 export function useSubscriptionsAdminListMailingLists<
-  TData = SubscriptionsAdminListMailingListsStatus200,
-  TQueryData = SubscriptionsAdminListMailingListsStatus200,
+  TData = AdminMailingLists,
+  TQueryData = AdminMailingLists,
   TQueryKey extends QueryKey = SubscriptionsAdminListMailingListsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        SubscriptionsAdminListMailingListsStatus200,
-        ResponseErrorConfig<
-          | SubscriptionsAdminListMailingListsStatus401
-          | SubscriptionsAdminListMailingListsStatus403
-          | SubscriptionsAdminListMailingListsStatus422
-        >,
+        AdminMailingLists,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +98,8 @@ export function useSubscriptionsAdminListMailingLists<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | SubscriptionsAdminListMailingListsStatus401
-      | SubscriptionsAdminListMailingListsStatus403
-      | SubscriptionsAdminListMailingListsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

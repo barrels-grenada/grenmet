@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOrgPauseChallenge } from "../clients/rewardsOrgPauseChallenge.js";
-import type {
-  RewardsOrgPauseChallengeOptions,
-  RewardsOrgPauseChallengeStatus200,
-  RewardsOrgPauseChallengeStatus400,
-  RewardsOrgPauseChallengeStatus401,
-  RewardsOrgPauseChallengeStatus403,
-  RewardsOrgPauseChallengeStatus404,
-  RewardsOrgPauseChallengeStatus409,
-  RewardsOrgPauseChallengeStatus422,
-} from "../models/RewardsOrgPauseChallenge.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsChallengePublic } from "../models/RewardsChallengePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgPauseChallengeOptions = {
+  body?: never;
+  path: {
+    challenge_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgPauseChallengeMutationKey = () =>
   [{ url: "/api/v1/rewards/org/challenges/:challenge_id/pause" }] as const;
 
 export function rewardsOrgPauseChallengeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOrgPauseChallengeMutationKey();
   return mutationOptions<
-    RewardsOrgPauseChallengeStatus200,
+    RewardsChallengePublic,
     ResponseErrorConfig<
-      | RewardsOrgPauseChallengeStatus400
-      | RewardsOrgPauseChallengeStatus401
-      | RewardsOrgPauseChallengeStatus403
-      | RewardsOrgPauseChallengeStatus404
-      | RewardsOrgPauseChallengeStatus409
-      | RewardsOrgPauseChallengeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgPauseChallengeOptions,
     TContext
@@ -57,27 +64,36 @@ export function rewardsOrgPauseChallengeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/org/challenges/{challenge_id}/pause`
  * @description Paused challenges are hidden from members. Idempotent. Answers 404 while its feature flag is off.
  * @summary Pause a challenge
- * {@link /api/v1/rewards/org/challenges/:challenge_id/pause}
  */
 export function useRewardsOrgPauseChallenge<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOrgPauseChallengeStatus200,
+      RewardsChallengePublic,
       ResponseErrorConfig<
-        | RewardsOrgPauseChallengeStatus400
-        | RewardsOrgPauseChallengeStatus401
-        | RewardsOrgPauseChallengeStatus403
-        | RewardsOrgPauseChallengeStatus404
-        | RewardsOrgPauseChallengeStatus409
-        | RewardsOrgPauseChallengeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsOrgPauseChallengeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useRewardsOrgPauseChallenge<TContext>(
   const baseOptions = rewardsOrgPauseChallengeMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOrgPauseChallengeStatus200,
+    RewardsChallengePublic,
     ResponseErrorConfig<
-      | RewardsOrgPauseChallengeStatus400
-      | RewardsOrgPauseChallengeStatus401
-      | RewardsOrgPauseChallengeStatus403
-      | RewardsOrgPauseChallengeStatus404
-      | RewardsOrgPauseChallengeStatus409
-      | RewardsOrgPauseChallengeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgPauseChallengeOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOrgPauseChallengeStatus200,
+    RewardsChallengePublic,
     ResponseErrorConfig<
-      | RewardsOrgPauseChallengeStatus400
-      | RewardsOrgPauseChallengeStatus401
-      | RewardsOrgPauseChallengeStatus403
-      | RewardsOrgPauseChallengeStatus404
-      | RewardsOrgPauseChallengeStatus409
-      | RewardsOrgPauseChallengeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgPauseChallengeOptions,
     TContext
@@ -122,14 +138,14 @@ export function useRewardsOrgPauseChallenge<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOrgPauseChallengeStatus200,
+    RewardsChallengePublic,
     ResponseErrorConfig<
-      | RewardsOrgPauseChallengeStatus400
-      | RewardsOrgPauseChallengeStatus401
-      | RewardsOrgPauseChallengeStatus403
-      | RewardsOrgPauseChallengeStatus404
-      | RewardsOrgPauseChallengeStatus409
-      | RewardsOrgPauseChallengeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgPauseChallengeOptions,
     TContext

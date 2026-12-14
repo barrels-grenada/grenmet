@@ -4,36 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialPhotoUploadSetupOptions,
-  JanitorialPhotoUploadSetupResponses,
-} from "../models/JanitorialPhotoUploadSetup.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PhotoUploadSetup } from "../models/PhotoUploadSetup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialPhotoUploadSetupResponses = {
+  "200": PhotoUploadSetup;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/me/photo-upload`
  * @description Returns whether the cleaner's contractor has an organisation to own uploads and its id, to send as X-Organisation when uploading with purpose janitorial-photo. When not ready, attaching a photo is refused (409).
  * @summary Check that I can upload photo proof
- * {@link /api/v1/janitorial/me/photo-upload}
  */
 export function janitorialPhotoUploadSetup<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialPhotoUploadSetupOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<JanitorialPhotoUploadSetupResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialPhotoUploadSetupResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialPhotoUploadSetupResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/me/photo-upload",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialPhotoUploadSetupResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

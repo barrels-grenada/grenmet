@@ -11,12 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { almanacGetAstronomy } from "../clients/almanacGetAstronomy.js";
-import type {
-  AlmanacGetAstronomyOptions,
-  AlmanacGetAstronomyStatus200,
-  AlmanacGetAstronomyStatus422,
-} from "../models/AlmanacGetAstronomy.js";
+import type { AlmanacGetAstronomyParametersSchemaEnum } from "../models/AlmanacGetAstronomyParametersSchemaEnum.js";
+import type { AstronomyResponse } from "../models/AstronomyResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AlmanacGetAstronomyOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    location: AlmanacGetAstronomyParametersSchemaEnum;
+    from: string;
+    to: string;
+  };
+  headers?: never;
+};
 
 export const almanacGetAstronomyQueryKey = ({
   query,
@@ -26,21 +36,24 @@ export const almanacGetAstronomyQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type AlmanacGetAstronomyQueryKey = ReturnType<
+export type AlmanacGetAstronomyQueryKey = ReturnType<
   typeof almanacGetAstronomyQueryKey
 >;
 
 export function almanacGetAstronomyQueryOptions(
   { query }: AlmanacGetAstronomyOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = almanacGetAstronomyQueryKey({ query });
   return queryOptions<
-    AlmanacGetAstronomyStatus200,
-    ResponseErrorConfig<AlmanacGetAstronomyStatus422>,
-    AlmanacGetAstronomyStatus200,
+    AstronomyResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    AstronomyResponse,
     typeof queryKey
   >({
     queryKey,
@@ -56,13 +69,13 @@ export function almanacGetAstronomyQueryOptions(
 }
 
 /**
+ * `GET /api/v1/almanac/public/astronomy`
  * @description Public. Sunrise, sunset, civil dawn and dusk, moonrise and moonset in UTC with Grenada local times, and the moon phase name for each day, from the yearly almanac table. Also returns the principal phases (new, first quarter, full, last quarter) inside the range plus the nearest one either side. Maximum range 366 days. Days with no stored row are missing from `days`.
  * @summary Sun, twilight and moon times for a Grenada location
- * {@link /api/v1/almanac/public/astronomy}
  */
 export function useAlmanacGetAstronomy<
-  TData = AlmanacGetAstronomyStatus200,
-  TQueryData = AlmanacGetAstronomyStatus200,
+  TData = AstronomyResponse,
+  TQueryData = AstronomyResponse,
   TQueryKey extends QueryKey = AlmanacGetAstronomyQueryKey,
 >(
   {
@@ -75,15 +88,24 @@ export function useAlmanacGetAstronomy<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AlmanacGetAstronomyStatus200,
-        ResponseErrorConfig<AlmanacGetAstronomyStatus422>,
+        AstronomyResponse,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -102,12 +124,9 @@ export function useAlmanacGetAstronomy<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<AlmanacGetAstronomyStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

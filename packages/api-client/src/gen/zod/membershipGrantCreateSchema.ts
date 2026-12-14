@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * MembershipGrantCreate
+ */
 export const membershipGrantCreateSchema = z.object({
+  /**
+   * Role Key
+   */
   role_key: z.string().min(1).max(60),
-  expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetSetupGrades } from "../clients/hrGetSetupGrades.js";
-import type {
-  HrGetSetupGradesOptions,
-  HrGetSetupGradesStatus200,
-  HrGetSetupGradesStatus401,
-  HrGetSetupGradesStatus403,
-  HrGetSetupGradesStatus404,
-  HrGetSetupGradesStatus409,
-  HrGetSetupGradesStatus422,
-} from "../models/HrGetSetupGrades.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GradeSetup } from "../models/GradeSetup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetSetupGradesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
+
+type HrGetSetupGradesStatus200 = GradeSetup[];
 
 export const hrGetSetupGradesQueryKey = ({
   query,
 }: Omit<HrGetSetupGradesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/setup/grades" }, ...(query ? [query] : [])] as const;
 
-type HrGetSetupGradesQueryKey = ReturnType<typeof hrGetSetupGradesQueryKey>;
+export type HrGetSetupGradesQueryKey = ReturnType<
+  typeof hrGetSetupGradesQueryKey
+>;
 
 export function hrGetSetupGradesQueryOptions(
   { query }: HrGetSetupGradesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetSetupGradesQueryKey({ query });
   return queryOptions<
     HrGetSetupGradesStatus200,
     ResponseErrorConfig<
-      | HrGetSetupGradesStatus401
-      | HrGetSetupGradesStatus403
-      | HrGetSetupGradesStatus404
-      | HrGetSetupGradesStatus409
-      | HrGetSetupGradesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrGetSetupGradesStatus200,
     typeof queryKey
@@ -61,9 +68,9 @@ export function hrGetSetupGradesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/grades`
  * @description List editable grade definitions, optionally filtered by the employer organisation owning their departments. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary List editable grade definitions
- * {@link /api/v1/hr/setup/grades}
  */
 export function useHrGetSetupGrades<
   TData = HrGetSetupGradesStatus200,
@@ -82,11 +89,7 @@ export function useHrGetSetupGrades<
       QueryObserverOptions<
         HrGetSetupGradesStatus200,
         ResponseErrorConfig<
-          | HrGetSetupGradesStatus401
-          | HrGetSetupGradesStatus403
-          | HrGetSetupGradesStatus404
-          | HrGetSetupGradesStatus409
-          | HrGetSetupGradesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +97,16 @@ export function useHrGetSetupGrades<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,15 +128,9 @@ export function useHrGetSetupGrades<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetSetupGradesStatus401
-      | HrGetSetupGradesStatus403
-      | HrGetSetupGradesStatus404
-      | HrGetSetupGradesStatus409
-      | HrGetSetupGradesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

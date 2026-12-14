@@ -11,13 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { contactSendSiteContactMessage } from "../clients/contactSendSiteContactMessage.js";
-import type {
-  ContactSendSiteContactMessageOptions,
-  ContactSendSiteContactMessageStatus202,
-  ContactSendSiteContactMessageStatus400,
-  ContactSendSiteContactMessageStatus404,
-  ContactSendSiteContactMessageStatus422,
-} from "../models/ContactSendSiteContactMessage.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactMessageAccepted } from "../models/ContactMessageAccepted.js";
+import type { ContactMessageBody } from "../models/ContactMessageBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactSendSiteContactMessageOptions = {
+  body: ContactMessageBody;
+  path: {
+    site_key: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const contactSendSiteContactMessageMutationKey = () =>
   [{ url: "/api/v1/contact/public/:site_key/messages" }] as const;
@@ -26,17 +32,16 @@ export function contactSendSiteContactMessageMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = contactSendSiteContactMessageMutationKey();
   return mutationOptions<
-    ContactSendSiteContactMessageStatus202,
-    ResponseErrorConfig<
-      | ContactSendSiteContactMessageStatus400
-      | ContactSendSiteContactMessageStatus404
-      | ContactSendSiteContactMessageStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     ContactSendSiteContactMessageOptions,
     TContext
   >({
@@ -53,24 +58,29 @@ export function contactSendSiteContactMessageMutationOptions<
 }
 
 /**
+ * `POST /api/v1/contact/public/{site_key}/messages`
  * @description Public contact form of the site named by `site_key` (an organisation's public site). Stores the message and emails it to the site's inbox. Applies the site's Turnstile policy. 404 when the site is unknown, its organisation is suspended or it does not accept contact messages.
  * @summary Send a contact message to a site
- * {@link /api/v1/contact/public/:site_key/messages}
  */
 export function useContactSendSiteContactMessage<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ContactSendSiteContactMessageStatus202,
-      ResponseErrorConfig<
-        | ContactSendSiteContactMessageStatus400
-        | ContactSendSiteContactMessageStatus404
-        | ContactSendSiteContactMessageStatus422
-      >,
+      ContactMessageAccepted,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       ContactSendSiteContactMessageOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,23 +92,15 @@ export function useContactSendSiteContactMessage<TContext>(
   const baseOptions = contactSendSiteContactMessageMutationOptions(
     config
   ) as UseMutationOptions<
-    ContactSendSiteContactMessageStatus202,
-    ResponseErrorConfig<
-      | ContactSendSiteContactMessageStatus400
-      | ContactSendSiteContactMessageStatus404
-      | ContactSendSiteContactMessageStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     ContactSendSiteContactMessageOptions,
     TContext
   >;
 
   return useMutation<
-    ContactSendSiteContactMessageStatus202,
-    ResponseErrorConfig<
-      | ContactSendSiteContactMessageStatus400
-      | ContactSendSiteContactMessageStatus404
-      | ContactSendSiteContactMessageStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     ContactSendSiteContactMessageOptions,
     TContext
   >(
@@ -109,12 +111,8 @@ export function useContactSendSiteContactMessage<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ContactSendSiteContactMessageStatus202,
-    ResponseErrorConfig<
-      | ContactSendSiteContactMessageStatus400
-      | ContactSendSiteContactMessageStatus404
-      | ContactSendSiteContactMessageStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     ContactSendSiteContactMessageOptions,
     TContext
   >;

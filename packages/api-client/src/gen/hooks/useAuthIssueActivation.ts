@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authIssueActivation } from "../clients/authIssueActivation.js";
-import type {
-  AuthIssueActivationOptions,
-  AuthIssueActivationStatus201,
-  AuthIssueActivationStatus400,
-  AuthIssueActivationStatus401,
-  AuthIssueActivationStatus403,
-  AuthIssueActivationStatus404,
-  AuthIssueActivationStatus409,
-  AuthIssueActivationStatus422,
-} from "../models/AuthIssueActivation.js";
+import type { ActivationIssue } from "../models/ActivationIssue.js";
+import type { ActivationLink } from "../models/ActivationLink.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthIssueActivationOptions = {
+  body: ActivationIssue;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authIssueActivationMutationKey = () =>
   [{ url: "/api/v1/auth/onboarding/:user_id/activation" }] as const;
 
 export function authIssueActivationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authIssueActivationMutationKey();
   return mutationOptions<
-    AuthIssueActivationStatus201,
+    ActivationLink,
     ResponseErrorConfig<
-      | AuthIssueActivationStatus400
-      | AuthIssueActivationStatus401
-      | AuthIssueActivationStatus403
-      | AuthIssueActivationStatus404
-      | AuthIssueActivationStatus409
-      | AuthIssueActivationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AuthIssueActivationOptions,
     TContext
@@ -57,27 +63,36 @@ export function authIssueActivationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/onboarding/{user_id}/activation`
  * @description Superuser confirms identity and delivers a 30-minute link directly. Replaces previous activation links. Never verifies email or grants roles.
  * @summary Issue a one-use activation link
- * {@link /api/v1/auth/onboarding/:user_id/activation}
  */
 export function useAuthIssueActivation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthIssueActivationStatus201,
+      ActivationLink,
       ResponseErrorConfig<
-        | AuthIssueActivationStatus400
-        | AuthIssueActivationStatus401
-        | AuthIssueActivationStatus403
-        | AuthIssueActivationStatus404
-        | AuthIssueActivationStatus409
-        | AuthIssueActivationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       AuthIssueActivationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useAuthIssueActivation<TContext>(
   const baseOptions = authIssueActivationMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthIssueActivationStatus201,
+    ActivationLink,
     ResponseErrorConfig<
-      | AuthIssueActivationStatus400
-      | AuthIssueActivationStatus401
-      | AuthIssueActivationStatus403
-      | AuthIssueActivationStatus404
-      | AuthIssueActivationStatus409
-      | AuthIssueActivationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AuthIssueActivationOptions,
     TContext
   >;
 
   return useMutation<
-    AuthIssueActivationStatus201,
+    ActivationLink,
     ResponseErrorConfig<
-      | AuthIssueActivationStatus400
-      | AuthIssueActivationStatus401
-      | AuthIssueActivationStatus403
-      | AuthIssueActivationStatus404
-      | AuthIssueActivationStatus409
-      | AuthIssueActivationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AuthIssueActivationOptions,
     TContext
@@ -122,14 +137,14 @@ export function useAuthIssueActivation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthIssueActivationStatus201,
+    ActivationLink,
     ResponseErrorConfig<
-      | AuthIssueActivationStatus400
-      | AuthIssueActivationStatus401
-      | AuthIssueActivationStatus403
-      | AuthIssueActivationStatus404
-      | AuthIssueActivationStatus409
-      | AuthIssueActivationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AuthIssueActivationOptions,
     TContext

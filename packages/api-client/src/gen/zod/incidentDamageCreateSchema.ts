@@ -5,10 +5,27 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentDamageCreate
+ */
 export const incidentDamageCreateSchema = z.object({
-  item: z.union([z.string().max(200), z.null()]).optional(),
+  /**
+   * Item
+   */
+  item: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
   description: z.string().min(1).max(2000),
-  estimated_cost_minor: z.union([z.int().min(0), z.null()]).optional(),
+  /**
+   * Estimated Cost Minor
+   */
+  estimated_cost_minor: z
+    .union([z.int().min(0), z.null().nullable()])
+    .optional(),
+  /**
+   * Currency
+   */
   currency: z
     .string()
     .regex(/^[A-Z]{3}$/)

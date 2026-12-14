@@ -6,16 +6,58 @@
 import * as z from "zod";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 
+/**
+ * EmploymentCreate
+ */
 export const employmentCreateSchema = z.object({
+  /**
+   * Employee Number
+   */
   employee_number: z.string().max(50),
+  /**
+   * Department Id
+   */
   department_id: z.string().max(100),
-  position: z.union([z.string().max(150), z.null()]).optional(),
+  /**
+   * Position
+   */
+  position: z.union([z.string().max(150), z.null().nullable()]).optional(),
+  /**
+   * EmploymentType
+   */
   employment_type: employmentTypeSchema.optional().default("FULL_TIME"),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
-  work_location: z.union([z.string().max(255), z.null()]).optional(),
+  /**
+   * Start Date
+   */
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Continuous Service Date
+   */
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Probation End Date
+   */
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Probation Completed Date
+   */
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Service Details Source
+   */
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  /**
+   * Supervisor Id
+   */
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Work Location
+   */
+  work_location: z.union([z.string().max(255), z.null().nullable()]).optional(),
 });

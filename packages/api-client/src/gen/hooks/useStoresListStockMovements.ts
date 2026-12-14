@@ -11,14 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storesListStockMovements } from "../clients/storesListStockMovements.js";
-import type {
-  StoresListStockMovementsOptions,
-  StoresListStockMovementsStatus200,
-  StoresListStockMovementsStatus401,
-  StoresListStockMovementsStatus403,
-  StoresListStockMovementsStatus422,
-} from "../models/StoresListStockMovements.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StockMovementListPublic } from "../models/StockMovementListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresListStockMovementsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    item_id?: string | null;
+    location_id?: string | null;
+    requisition_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const storesListStockMovementsQueryKey = ({
   query,
@@ -28,25 +38,24 @@ export const storesListStockMovementsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type StoresListStockMovementsQueryKey = ReturnType<
+export type StoresListStockMovementsQueryKey = ReturnType<
   typeof storesListStockMovementsQueryKey
 >;
 
 export function storesListStockMovementsQueryOptions(
   { query }: StoresListStockMovementsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = storesListStockMovementsQueryKey({ query });
   return queryOptions<
-    StoresListStockMovementsStatus200,
-    ResponseErrorConfig<
-      | StoresListStockMovementsStatus401
-      | StoresListStockMovementsStatus403
-      | StoresListStockMovementsStatus422
-    >,
-    StoresListStockMovementsStatus200,
+    StockMovementListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    StockMovementListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +71,13 @@ export function storesListStockMovementsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/stores/stock-movements`
  * @description Newest first; includes deliveries against requisitions. Requires stores.view.
  * @summary List stock movements
- * {@link /api/v1/stores/stock-movements}
  */
 export function useStoresListStockMovements<
-  TData = StoresListStockMovementsStatus200,
-  TQueryData = StoresListStockMovementsStatus200,
+  TData = StockMovementListPublic,
+  TQueryData = StockMovementListPublic,
   TQueryKey extends QueryKey = StoresListStockMovementsQueryKey,
 >(
   {
@@ -81,19 +90,24 @@ export function useStoresListStockMovements<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        StoresListStockMovementsStatus200,
-        ResponseErrorConfig<
-          | StoresListStockMovementsStatus401
-          | StoresListStockMovementsStatus403
-          | StoresListStockMovementsStatus422
-        >,
+        StockMovementListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +129,8 @@ export function useStoresListStockMovements<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | StoresListStockMovementsStatus401
-      | StoresListStockMovementsStatus403
-      | StoresListStockMovementsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

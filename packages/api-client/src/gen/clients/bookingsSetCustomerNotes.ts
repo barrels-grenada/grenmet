@@ -4,32 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsSetCustomerNotesOptions,
-  BookingsSetCustomerNotesResponses,
-} from "../models/BookingsSetCustomerNotes.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCustomerNotes } from "../models/BookingCustomerNotes.js";
+import type { BookingCustomerNotesUpdate } from "../models/BookingCustomerNotesUpdate.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsSetCustomerNotesResponses = {
+  "200": BookingCustomerNotes;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PUT /api/v1/bookings/org/customers/{customer_id}/notes`
  * @description Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute. Needs `bookings.notes.write` (owners, admins and members given the Customer notes role).
  * @summary Replace the business's private notes about a customer
- * {@link /api/v1/bookings/org/customers/:customer_id/notes}
  */
 export function bookingsSetCustomerNotes<ThrowOnError extends boolean = true>(
-  options: Options<BookingsSetCustomerNotesOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingCustomerNotesUpdate;
+      path: {
+        customer_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsSetCustomerNotesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsSetCustomerNotesResponses, ThrowOnError>
+  >(
+    apiClient<BookingsSetCustomerNotesResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/bookings/org/customers/{customer_id}/notes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsSetCustomerNotesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

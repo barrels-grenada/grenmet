@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetCalendarFeedStatus } from "../clients/bookingsGetCalendarFeedStatus.js";
-import type {
-  BookingsGetCalendarFeedStatusOptions,
-  BookingsGetCalendarFeedStatusStatus200,
-  BookingsGetCalendarFeedStatusStatus400,
-  BookingsGetCalendarFeedStatusStatus401,
-  BookingsGetCalendarFeedStatusStatus403,
-  BookingsGetCalendarFeedStatusStatus404,
-  BookingsGetCalendarFeedStatusStatus422,
-} from "../models/BookingsGetCalendarFeedStatus.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCalendarFeedStatus } from "../models/BookingCalendarFeedStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const bookingsGetCalendarFeedStatusQueryKey = () =>
-  [{ url: "/api/v1/bookings/org/calendar-feed" }] as const;
+type BookingsGetCalendarFeedStatusOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type BookingsGetCalendarFeedStatusQueryKey = ReturnType<
+export const bookingsGetCalendarFeedStatusQueryKey = ({
+  headers,
+}: Omit<BookingsGetCalendarFeedStatusOptions, "headers"> & {
+  headers?: BookingsGetCalendarFeedStatusOptions["headers"];
+} = {}) => [{ url: "/api/v1/bookings/org/calendar-feed" }] as const;
+
+export type BookingsGetCalendarFeedStatusQueryKey = ReturnType<
   typeof bookingsGetCalendarFeedStatusQueryKey
 >;
 
 export function bookingsGetCalendarFeedStatusQueryOptions(
   { headers }: BookingsGetCalendarFeedStatusOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetCalendarFeedStatusQueryKey();
+  const queryKey = bookingsGetCalendarFeedStatusQueryKey({ headers });
   return queryOptions<
-    BookingsGetCalendarFeedStatusStatus200,
+    BookingCalendarFeedStatus,
     ResponseErrorConfig<
-      | BookingsGetCalendarFeedStatusStatus400
-      | BookingsGetCalendarFeedStatusStatus401
-      | BookingsGetCalendarFeedStatusStatus403
-      | BookingsGetCalendarFeedStatusStatus404
-      | BookingsGetCalendarFeedStatusStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BookingsGetCalendarFeedStatusStatus200,
+    BookingCalendarFeedStatus,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function bookingsGetCalendarFeedStatusQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/calendar-feed`
  * @description Whether the business has a calendar feed, and when it was made or last rotated. The address is never shown again after it is created; rotate for a new one. A member needs `bookings.calendar.read` (owners and admins hold it).
  * @summary Show my calendar feed status
- * {@link /api/v1/bookings/org/calendar-feed}
  */
 export function useBookingsGetCalendarFeedStatus<
-  TData = BookingsGetCalendarFeedStatusStatus200,
-  TQueryData = BookingsGetCalendarFeedStatusStatus200,
+  TData = BookingCalendarFeedStatus,
+  TQueryData = BookingCalendarFeedStatus,
   TQueryKey extends QueryKey = BookingsGetCalendarFeedStatusQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useBookingsGetCalendarFeedStatus<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetCalendarFeedStatusStatus200,
+        BookingCalendarFeedStatus,
         ResponseErrorConfig<
-          | BookingsGetCalendarFeedStatusStatus400
-          | BookingsGetCalendarFeedStatusStatus401
-          | BookingsGetCalendarFeedStatusStatus403
-          | BookingsGetCalendarFeedStatusStatus404
-          | BookingsGetCalendarFeedStatusStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useBookingsGetCalendarFeedStatus<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useBookingsGetCalendarFeedStatus<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? bookingsGetCalendarFeedStatusQueryKey();
+    resolvedOptions?.queryKey ??
+    bookingsGetCalendarFeedStatusQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useBookingsGetCalendarFeedStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetCalendarFeedStatusStatus400
-      | BookingsGetCalendarFeedStatusStatus401
-      | BookingsGetCalendarFeedStatusStatus403
-      | BookingsGetCalendarFeedStatusStatus404
-      | BookingsGetCalendarFeedStatusStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

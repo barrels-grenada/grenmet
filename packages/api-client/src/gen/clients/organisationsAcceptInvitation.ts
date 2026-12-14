@@ -4,36 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsAcceptInvitationOptions,
-  OrganisationsAcceptInvitationResponses,
-} from "../models/OrganisationsAcceptInvitation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvitationAccept } from "../models/InvitationAccept.js";
+import type { MyMembershipPublic } from "../models/MyMembershipPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsAcceptInvitationResponses = {
+  "200": MyMembershipPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/organisations/invitations/accept`
  * @description Redeems the emailed token (sent in the body, never the path) for the signed-in person. 400 when the token is unknown, expired, used or revoked; 403 when it was sent to a different email address.
  * @summary Accept an organisation invitation
- * {@link /api/v1/organisations/invitations/accept}
  */
 export function organisationsAcceptInvitation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsAcceptInvitationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: InvitationAccept;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsAcceptInvitationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsAcceptInvitationResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsAcceptInvitationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations/invitations/accept",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsAcceptInvitationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

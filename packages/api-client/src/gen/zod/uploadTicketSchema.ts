@@ -5,15 +5,33 @@
 
 import * as z from "zod";
 
-export const uploadTicketSchema = z
-  .object({
-    id: z.uuid(),
-    method: z.enum(["PUT"]).optional().default("PUT"),
-    url: z.string(),
-    headers: z.record(z.string(), z.string()),
-    expires_at: z.iso.datetime(),
-    max_bytes: z.int(),
-  })
-  .describe(
-    "A short-lived presigned PUT. Send the file bytes with exactly these headers."
-  );
+/**
+ * UploadTicket
+ * A short-lived presigned PUT. Send the file bytes with exactly these headers.
+ */
+export const uploadTicketSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Method
+   */
+  method: z.enum(["PUT"]).optional().default("PUT"),
+  /**
+   * Url
+   */
+  url: z.string(),
+  /**
+   * Headers
+   */
+  headers: z.record(z.string(), z.string()),
+  /**
+   * Expires At
+   */
+  expires_at: z.iso.datetime(),
+  /**
+   * Max Bytes
+   */
+  max_bytes: z.int(),
+});

@@ -5,18 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * ApiKeyCreate
+ */
 export const apiKeyCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
-  scopes: z
-    .array(z.string())
-    .min(1)
-    .max(20)
-    .describe("Scopes such as `bookings.read`; see the scope catalogue."),
-  expires_in_days: z
-    .int()
-    .min(1)
-    .max(365)
-    .optional()
-    .default(90)
-    .describe("Lifetime in days (at most one year)."),
+  /**
+   * Scopes
+   * Scopes such as `bookings.read`; see the scope catalogue.
+   */
+  scopes: z.array(z.string()).min(1).max(20),
+  /**
+   * Expires In Days
+   * Lifetime in days (at most one year).
+   */
+  expires_in_days: z.int().min(1).max(365).optional().default(90),
 });

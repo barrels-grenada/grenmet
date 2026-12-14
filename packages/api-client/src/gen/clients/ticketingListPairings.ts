@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingListPairingsOptions,
-  TicketingListPairingsResponses,
-} from "../models/TicketingListPairings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingPairingPublic } from "../models/TicketingPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListPairingsResponses = {
+  "200": TicketingPairingPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/admin/events/{event_id}/pairings`
  * @description Every pairing of one event, newest first. Secrets are never returned here.
  * @summary List gate pairings
- * {@link /api/v1/ticketing/admin/events/:event_id/pairings}
  */
 export function ticketingListPairings<ThrowOnError extends boolean = true>(
-  options: Options<TicketingListPairingsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingListPairingsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingListPairingsResponses, ThrowOnError>
+  >(
+    apiClient<TicketingListPairingsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/admin/events/{event_id}/pairings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingListPairingsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

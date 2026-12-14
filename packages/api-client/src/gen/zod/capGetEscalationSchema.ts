@@ -8,25 +8,34 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capEscalationLookupSchema } from "./capEscalationLookupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const capGetEscalationQueryProductIdSchema = z.uuid();
 
-export const capGetEscalationStatus200Schema =
-  capEscalationLookupSchema.describe(
-    "The CAP warning raised from a GMS alert, if one is open or published."
-  );
+/**
+ * CapEscalationLookup
+ * The CAP warning raised from a GMS alert, if one is open or published.
+ */
+export const capGetEscalationStatus200Schema = capEscalationLookupSchema;
 
-export const capGetEscalationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetEscalationStatus401Schema = apiErrorSchema;
 
-export const capGetEscalationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetEscalationStatus403Schema = apiErrorSchema;
 
-export const capGetEscalationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetEscalationStatus422Schema = validationErrorResponseSchema;
 
 export const capGetEscalationResponseSchema = capGetEscalationStatus200Schema;
 
@@ -37,5 +46,5 @@ export const capGetEscalationErrorSchema = z.union([
 ]);
 
 export const capGetEscalationQuerySchema = z.object({
-  product_id: z.uuid(),
+  product_id: capGetEscalationQueryProductIdSchema,
 });

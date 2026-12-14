@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminCreateRoleOptions,
-  AuthAdminCreateRoleResponses,
-} from "../models/AuthAdminCreateRole.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminRolePublic } from "../models/AdminRolePublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleCreate } from "../models/RoleCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminCreateRoleResponses = {
+  "201": AdminRolePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Superuser with an authenticator only. Audited as role_create.
+ * `POST /api/v1/auth/admin/roles`
+ * @description Needs auth.roles.create and a recent step-up (a superuser holds it). Audited as role_create.
  * @summary Create a role definition
- * {@link /api/v1/auth/admin/roles}
  */
 export function authAdminCreateRole<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminCreateRoleOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RoleCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminCreateRoleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAdminCreateRoleResponses, ThrowOnError>>(
+    apiClient<AuthAdminCreateRoleResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/admin/roles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminCreateRoleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

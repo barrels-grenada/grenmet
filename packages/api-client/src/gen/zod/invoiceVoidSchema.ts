@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * InvoiceVoid
+ */
 export const invoiceVoidSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z.string().min(3).max(500),
 });

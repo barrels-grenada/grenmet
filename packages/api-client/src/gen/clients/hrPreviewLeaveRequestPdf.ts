@@ -3,39 +3,91 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  HrPreviewLeaveRequestPdfOptions,
-  HrPreviewLeaveRequestPdfResponses,
-} from "../models/HrPreviewLeaveRequestPdf.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestCreate } from "../models/LeaveRequestCreate.js";
+
+type HrPreviewLeaveRequestPdfResponses = {
+  "200":
+    | {
+        contentType: "application/json";
+        data: unknown;
+      }
+    | {
+        contentType: "application/pdf";
+        data: Blob;
+      };
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": unknown;
+};
+
+type HrPreviewLeaveRequestPdfResponseHeaders = {
+  "200": {
+    "Cache-Control"?: string;
+    "Content-Disposition"?: string;
+    "X-Content-Type-Options"?: string;
+  };
+};
 
 /**
+ * `POST /api/v1/hr/leave-requests/preview-pdf`
  * @description Render an unsaved leave application using the same Python renderer as the signed PDF. No request or signature is stored.
  * @summary Preview a leave request PDF
- * {@link /api/v1/hr/leave-requests/preview-pdf}
  */
 export function hrPreviewLeaveRequestPdf<ThrowOnError extends boolean = true>(
-  options: Options<HrPreviewLeaveRequestPdfOptions, ThrowOnError>
-): Unwrappable<RequestResult<HrPreviewLeaveRequestPdfResponses, ThrowOnError>> {
-  const { client: request = client, contentType, ...config } = options;
+  options: Options<
+    {
+      body: LeaveRequestCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
+): Unwrappable<
+  RequestResultWithHeaders<
+    HrPreviewLeaveRequestPdfResponses,
+    HrPreviewLeaveRequestPdfResponseHeaders,
+    ThrowOnError
+  >
+> {
+  const { client: apiClient = client, contentType, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      HrPreviewLeaveRequestPdfResponses,
+      HrPreviewLeaveRequestPdfResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      HrPreviewLeaveRequestPdfResponses,
+      ThrowOnError,
+      HrPreviewLeaveRequestPdfResponseHeaders
+    >({
       method: "POST",
       url: "/api/v1/hr/leave-requests/preview-pdf",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: {
         request: "application/json",
         ...(typeof contentType === "string"
           ? { request: contentType }
           : contentType),
       },
-      responseType: { "application/json": "json", "application/pdf": "blob" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrPreviewLeaveRequestPdfResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

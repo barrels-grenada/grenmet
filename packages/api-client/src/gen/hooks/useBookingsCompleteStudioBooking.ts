@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCompleteStudioBooking } from "../clients/bookingsCompleteStudioBooking.js";
-import type {
-  BookingsCompleteStudioBookingOptions,
-  BookingsCompleteStudioBookingStatus200,
-  BookingsCompleteStudioBookingStatus400,
-  BookingsCompleteStudioBookingStatus401,
-  BookingsCompleteStudioBookingStatus403,
-  BookingsCompleteStudioBookingStatus404,
-  BookingsCompleteStudioBookingStatus409,
-  BookingsCompleteStudioBookingStatus422,
-} from "../models/BookingsCompleteStudioBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCompleteStudioBookingOptions = {
+  body?: never;
+  path: {
+    booking_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsCompleteStudioBookingMutationKey = () =>
   [{ url: "/api/v1/bookings/org/bookings/:booking_id/complete" }] as const;
@@ -29,19 +33,22 @@ export function bookingsCompleteStudioBookingMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCompleteStudioBookingMutationKey();
   return mutationOptions<
-    BookingsCompleteStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsCompleteStudioBookingStatus400
-      | BookingsCompleteStudioBookingStatus401
-      | BookingsCompleteStudioBookingStatus403
-      | BookingsCompleteStudioBookingStatus404
-      | BookingsCompleteStudioBookingStatus409
-      | BookingsCompleteStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCompleteStudioBookingOptions,
     TContext
@@ -59,27 +66,36 @@ export function bookingsCompleteStudioBookingMutationOptions<
 }
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/complete`
  * @description Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status. A member needs `bookings.bookings.complete` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Mark a booking as completed
- * {@link /api/v1/bookings/org/bookings/:booking_id/complete}
  */
 export function useBookingsCompleteStudioBooking<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCompleteStudioBookingStatus200,
+      BookingStudioDetail,
       ResponseErrorConfig<
-        | BookingsCompleteStudioBookingStatus400
-        | BookingsCompleteStudioBookingStatus401
-        | BookingsCompleteStudioBookingStatus403
-        | BookingsCompleteStudioBookingStatus404
-        | BookingsCompleteStudioBookingStatus409
-        | BookingsCompleteStudioBookingStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsCompleteStudioBookingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +107,28 @@ export function useBookingsCompleteStudioBooking<TContext>(
   const baseOptions = bookingsCompleteStudioBookingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCompleteStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsCompleteStudioBookingStatus400
-      | BookingsCompleteStudioBookingStatus401
-      | BookingsCompleteStudioBookingStatus403
-      | BookingsCompleteStudioBookingStatus404
-      | BookingsCompleteStudioBookingStatus409
-      | BookingsCompleteStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCompleteStudioBookingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsCompleteStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsCompleteStudioBookingStatus400
-      | BookingsCompleteStudioBookingStatus401
-      | BookingsCompleteStudioBookingStatus403
-      | BookingsCompleteStudioBookingStatus404
-      | BookingsCompleteStudioBookingStatus409
-      | BookingsCompleteStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCompleteStudioBookingOptions,
     TContext
@@ -124,14 +140,14 @@ export function useBookingsCompleteStudioBooking<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCompleteStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsCompleteStudioBookingStatus400
-      | BookingsCompleteStudioBookingStatus401
-      | BookingsCompleteStudioBookingStatus403
-      | BookingsCompleteStudioBookingStatus404
-      | BookingsCompleteStudioBookingStatus409
-      | BookingsCompleteStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCompleteStudioBookingOptions,
     TContext

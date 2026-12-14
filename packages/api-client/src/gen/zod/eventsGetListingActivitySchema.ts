@@ -9,13 +9,22 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Listing Id
+ */
 export const eventsGetListingActivityPathListingIdSchema = z.uuid();
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsGetListingActivityQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * Limit
+ */
 export const eventsGetListingActivityQueryLimitSchema = z
   .int()
   .min(1)
@@ -23,30 +32,46 @@ export const eventsGetListingActivityQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * Response Eventsgetlistingactivity
+ */
 export const eventsGetListingActivityStatus200Schema =
   z.array(activityEntrySchema);
 
-export const eventsGetListingActivityStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetListingActivityStatus401Schema = apiErrorSchema;
 
-export const eventsGetListingActivityStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetListingActivityStatus403Schema = apiErrorSchema;
 
-export const eventsGetListingActivityStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetListingActivityStatus404Schema = apiErrorSchema;
 
-export const eventsGetListingActivityStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetListingActivityStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsGetListingActivityStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetlistingactivity
+ */
 export const eventsGetListingActivityStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -65,13 +90,10 @@ export const eventsGetListingActivityErrorSchema = z.union([
 ]);
 
 export const eventsGetListingActivityPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsGetListingActivityPathListingIdSchema,
 });
 
 export const eventsGetListingActivityQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
-  limit: z.int().min(1).max(200).optional().default(50),
+  organiser: eventsGetListingActivityQueryOrganiserSchema,
+  limit: eventsGetListingActivityQueryLimitSchema,
 });

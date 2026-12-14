@@ -21,7 +21,7 @@ services:
   postgres:
     # PostgreSQL 17 + TimescaleDB + PostGIS (Django 5.2 needs PostgreSQL 14+).
     # Runs as uid 1000; the data directory must be owned by 1000:1000.
-    image: timescale/timescaledb-ha:pg17.11-ts2.31.0@sha256:3f0b3f6bdf4912878444a36e6113a18346309583c4d1a61d81a0c511342a1afd
+    image: timescale/timescaledb-ha:pg17.11-ts2.31.0@sha256:13da447e61af81b7c37eefcd320a0146c86f3f0e363994258bfdc18dafa35d09
     env_file: ["${SURFACE_ENV_FILE:?}"]
     restart: unless-stopped
     shm_size: 4g

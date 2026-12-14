@@ -11,33 +11,37 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetBusinessSignupStatus } from "../clients/bookingsGetBusinessSignupStatus.js";
-import type {
-  BookingsGetBusinessSignupStatusStatus200,
-  BookingsGetBusinessSignupStatusStatus422,
-  BookingsGetBusinessSignupStatusStatus429,
-} from "../models/BookingsGetBusinessSignupStatus.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingBusinessSignupStatus } from "../models/BookingBusinessSignupStatus.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetBusinessSignupStatusStatus429 = ApiError | ErrorMessage;
 
 export const bookingsGetBusinessSignupStatusQueryKey = () =>
   [{ url: "/api/v1/bookings/public/businesses/sign-up" }] as const;
 
-type BookingsGetBusinessSignupStatusQueryKey = ReturnType<
+export type BookingsGetBusinessSignupStatusQueryKey = ReturnType<
   typeof bookingsGetBusinessSignupStatusQueryKey
 >;
 
 export function bookingsGetBusinessSignupStatusQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsGetBusinessSignupStatusQueryKey();
   return queryOptions<
-    BookingsGetBusinessSignupStatusStatus200,
+    BookingBusinessSignupStatus,
     ResponseErrorConfig<
-      | BookingsGetBusinessSignupStatusStatus422
-      | BookingsGetBusinessSignupStatusStatus429
+      ValidationErrorResponse | BookingsGetBusinessSignupStatusStatus429
     >,
-    BookingsGetBusinessSignupStatusStatus200,
+    BookingBusinessSignupStatus,
     typeof queryKey
   >({
     queryKey,
@@ -52,22 +56,21 @@ export function bookingsGetBusinessSignupStatusQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/public/businesses/sign-up`
  * @description Says whether self sign-up (`POST /bookings/me/organisations`) is switched on, and the free trial's length, so a page offers sign-up only while it works. Needs no sign-in.
  * @summary Whether businesses can sign themselves up
- * {@link /api/v1/bookings/public/businesses/sign-up}
  */
 export function useBookingsGetBusinessSignupStatus<
-  TData = BookingsGetBusinessSignupStatusStatus200,
-  TQueryData = BookingsGetBusinessSignupStatusStatus200,
+  TData = BookingBusinessSignupStatus,
+  TQueryData = BookingBusinessSignupStatus,
   TQueryKey extends QueryKey = BookingsGetBusinessSignupStatusQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetBusinessSignupStatusStatus200,
+        BookingBusinessSignupStatus,
         ResponseErrorConfig<
-          | BookingsGetBusinessSignupStatusStatus422
-          | BookingsGetBusinessSignupStatusStatus429
+          ValidationErrorResponse | BookingsGetBusinessSignupStatusStatus429
         >,
         TData,
         TQueryData,
@@ -75,7 +78,16 @@ export function useBookingsGetBusinessSignupStatus<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -94,12 +106,9 @@ export function useBookingsGetBusinessSignupStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetBusinessSignupStatusStatus422
-      | BookingsGetBusinessSignupStatusStatus429
+      ValidationErrorResponse | BookingsGetBusinessSignupStatusStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

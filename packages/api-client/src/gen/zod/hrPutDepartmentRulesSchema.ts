@@ -9,22 +9,34 @@ import { rosterRulesPublicSchema } from "./rosterRulesPublicSchema.js";
 import { rosterRulesUpdateSchema } from "./rosterRulesUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrPutDepartmentRulesPathDepartmentIdSchema = z.string();
 
+/**
+ * RosterRulesPublic
+ */
 export const hrPutDepartmentRulesStatus200Schema = rosterRulesPublicSchema;
 
-export const hrPutDepartmentRulesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutDepartmentRulesStatus401Schema = apiErrorSchema;
 
-export const hrPutDepartmentRulesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutDepartmentRulesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrPutDepartmentRulesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrPutDepartmentRulesResponseSchema =
   hrPutDepartmentRulesStatus200Schema;
@@ -35,10 +47,12 @@ export const hrPutDepartmentRulesErrorSchema = z.union([
   hrPutDepartmentRulesStatus422Schema,
 ]);
 
-export const hrPutDepartmentRulesBodySchema = rosterRulesUpdateSchema.describe(
-  "Replace all limits for a department; null disables a rule."
-);
+/**
+ * RosterRulesUpdate
+ * Replace all limits for a department; null disables a rule.
+ */
+export const hrPutDepartmentRulesBodySchema = rosterRulesUpdateSchema;
 
 export const hrPutDepartmentRulesPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrPutDepartmentRulesPathDepartmentIdSchema,
 });

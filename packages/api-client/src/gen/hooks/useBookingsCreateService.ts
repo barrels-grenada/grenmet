@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCreateService } from "../clients/bookingsCreateService.js";
-import type {
-  BookingsCreateServiceOptions,
-  BookingsCreateServiceStatus201,
-  BookingsCreateServiceStatus400,
-  BookingsCreateServiceStatus401,
-  BookingsCreateServiceStatus403,
-  BookingsCreateServiceStatus404,
-  BookingsCreateServiceStatus409,
-  BookingsCreateServiceStatus422,
-} from "../models/BookingsCreateService.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingServiceCreate } from "../models/BookingServiceCreate.js";
+import type { BookingServicePublic } from "../models/BookingServicePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateServiceOptions = {
+  body: BookingServiceCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsCreateServiceMutationKey = () =>
   [{ url: "/api/v1/bookings/org/services" }] as const;
 
 export function bookingsCreateServiceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCreateServiceMutationKey();
   return mutationOptions<
-    BookingsCreateServiceStatus201,
+    BookingServicePublic,
     ResponseErrorConfig<
-      | BookingsCreateServiceStatus400
-      | BookingsCreateServiceStatus401
-      | BookingsCreateServiceStatus403
-      | BookingsCreateServiceStatus404
-      | BookingsCreateServiceStatus409
-      | BookingsCreateServiceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateServiceOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsCreateServiceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/services`
  * @description A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request. Such a change also needs a fresh "Confirm it's you" on the session (403 `recent_sign_in_required` otherwise).
  * @summary Add a service
- * {@link /api/v1/bookings/org/services}
  */
 export function useBookingsCreateService<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCreateServiceStatus201,
+      BookingServicePublic,
       ResponseErrorConfig<
-        | BookingsCreateServiceStatus400
-        | BookingsCreateServiceStatus401
-        | BookingsCreateServiceStatus403
-        | BookingsCreateServiceStatus404
-        | BookingsCreateServiceStatus409
-        | BookingsCreateServiceStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsCreateServiceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsCreateService<TContext>(
   const baseOptions = bookingsCreateServiceMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCreateServiceStatus201,
+    BookingServicePublic,
     ResponseErrorConfig<
-      | BookingsCreateServiceStatus400
-      | BookingsCreateServiceStatus401
-      | BookingsCreateServiceStatus403
-      | BookingsCreateServiceStatus404
-      | BookingsCreateServiceStatus409
-      | BookingsCreateServiceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateServiceOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsCreateServiceStatus201,
+    BookingServicePublic,
     ResponseErrorConfig<
-      | BookingsCreateServiceStatus400
-      | BookingsCreateServiceStatus401
-      | BookingsCreateServiceStatus403
-      | BookingsCreateServiceStatus404
-      | BookingsCreateServiceStatus409
-      | BookingsCreateServiceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateServiceOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsCreateService<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCreateServiceStatus201,
+    BookingServicePublic,
     ResponseErrorConfig<
-      | BookingsCreateServiceStatus400
-      | BookingsCreateServiceStatus401
-      | BookingsCreateServiceStatus403
-      | BookingsCreateServiceStatus404
-      | BookingsCreateServiceStatus409
-      | BookingsCreateServiceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateServiceOptions,
     TContext

@@ -48,6 +48,8 @@ const CONFIRMS_PAYMENT = /once Stripe confirms the payment/u;
 const NOTHING_CHARGED = /Nothing was charged/u;
 const SOON_TITLE = "Paid plans open soon";
 const PREMIUM_PRICE = /Premium: XCD 30 a month/u;
+const LOCATIONS = /More than one location \(coming soon\)/u;
+const COMING_SOON = /\(coming soon\)/u;
 const PREMIUM_ADDS = /Premium adds/u;
 const TEXT_REMINDERS = /Text and WhatsApp reminders: 200 messages a month/u;
 const FULL_BRANDING = /Full branding/u;
@@ -118,6 +120,7 @@ function pricing(staffLogins = 1, premium = false) {
     extra_login_monthly_minor: 1000,
     premium_monthly_minor: 3000,
     premium_messages_included: 200,
+    premium_features_available: [],
     premium_features: [
       "text_whatsapp_reminders",
       "full_branding",
@@ -394,10 +397,25 @@ describe("/studio/[orgSlug]/plan", () => {
     const adds = within(screen.getByRole("region", { name: PREMIUM_ADDS }));
     expect(adds.getByText(TEXT_REMINDERS)).toBeInTheDocument();
     expect(adds.getByText(FULL_BRANDING)).toBeInTheDocument();
-    expect(adds.getByText("More than one location")).toBeInTheDocument();
+    expect(adds.getByText(LOCATIONS)).toBeInTheDocument();
     expect(adds.getByText(MARKETING)).toBeInTheDocument();
     // Nothing that exists today is sold as Premium.
     expect(adds.queryByText(WAITLIST)).not.toBeInTheDocument();
+    // None of the four is built yet, so none is offered as working.
+    expect(adds.getAllByText(COMING_SOON)).toHaveLength(4);
+  });
+
+  it("drops the coming-soon note from a Premium feature the API lists as built", async () => {
+    vi.mocked(getBookingsPricing).mockImplementation((choice) =>
+      Promise.resolve({
+        ...pricing(choice.staffLogins, choice.premium),
+        premium_features_available: ["locations"],
+      })
+    );
+    await renderPage();
+    const adds = within(screen.getByRole("region", { name: PREMIUM_ADDS }));
+    expect(adds.getByText("More than one location")).toBeInTheDocument();
+    expect(adds.getAllByText(COMING_SOON)).toHaveLength(3);
   });
 
   it("quotes the chosen logins and Premium, and keeps them in the form", async () => {

@@ -6,14 +6,37 @@
 import * as z from "zod";
 import { badgeKeySchema } from "./badgeKeySchema.js";
 
-export const badgePublicSchema = z
-  .object({
-    key: badgeKeySchema,
-    label: z.string(),
-    description: z.string(),
-    earned: z.boolean(),
-    available: z.boolean(),
-    count: z.int(),
-    since: z.union([z.iso.datetime(), z.null()]),
-  })
-  .describe("A derived trust signal. Computed from records on every read.");
+/**
+ * BadgePublic
+ * A derived trust signal. Computed from records on every read.
+ */
+export const badgePublicSchema = z.object({
+  /**
+   * BadgeKey
+   */
+  key: badgeKeySchema,
+  /**
+   * Label
+   */
+  label: z.string(),
+  /**
+   * Description
+   */
+  description: z.string(),
+  /**
+   * Earned
+   */
+  earned: z.boolean(),
+  /**
+   * Available
+   */
+  available: z.boolean(),
+  /**
+   * Count
+   */
+  count: z.int(),
+  /**
+   * Since
+   */
+  since: z.union([z.iso.datetime(), z.null().nullable()]),
+});

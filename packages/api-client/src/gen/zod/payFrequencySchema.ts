@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * PayFrequency
+ */
 export const payFrequencySchema = z.enum(["MONTHLY", "FORTNIGHTLY"]);

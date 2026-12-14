@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { documentEmployeePublicSchema } from "./documentEmployeePublicSchema.js";
 
+/**
+ * DocumentEmployeeListPublic
+ */
 export const documentEmployeeListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(documentEmployeePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

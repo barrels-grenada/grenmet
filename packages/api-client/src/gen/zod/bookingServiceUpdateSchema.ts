@@ -5,36 +5,103 @@
 
 import * as z from "zod";
 
+/**
+ * BookingServiceUpdate
+ */
 export const bookingServiceUpdateSchema = z.object({
-  name: z.union([z.string().min(1).max(120), z.null()]).optional(),
-  category: z.union([z.string().max(80), z.null()]).optional(),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
-  duration_min: z.union([z.int().min(5).max(720), z.null()]).optional(),
-  buffer_before_min: z.union([z.int().min(0).max(240), z.null()]).optional(),
-  buffer_after_min: z.union([z.int().min(0).max(240), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),
+  /**
+   * Category
+   */
+  category: z.union([z.string().max(80), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Duration Min
+   */
+  duration_min: z
+    .union([z.int().min(5).max(720), z.null().nullable()])
+    .optional(),
+  /**
+   * Buffer Before Min
+   */
+  buffer_before_min: z
+    .union([z.int().min(0).max(240), z.null().nullable()])
+    .optional(),
+  /**
+   * Buffer After Min
+   */
+  buffer_after_min: z
+    .union([z.int().min(0).max(240), z.null().nullable()])
+    .optional(),
+  /**
+   * Price Minor
+   * Leave it out to keep it; null is refused (422).
+   */
   price_minor: z
-    .union([z.int().min(0).max(100000000), z.null()])
-    .optional()
-    .describe("Leave it out to keep it; null is refused (422)."),
-  price_varies: z.union([z.boolean(), z.null()]).optional(),
+    .union([z.int().min(0).max(100000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Price Varies
+   */
+  price_varies: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Deposit Minor
+   * Leave it out to keep it; null is refused (422).
+   */
   deposit_minor: z
-    .union([z.int().min(0).max(100000000), z.null()])
-    .optional()
-    .describe("Leave it out to keep it; null is refused (422)."),
-  active: z.union([z.boolean(), z.null()]).optional(),
-  sort_order: z.union([z.int().min(0).max(10000), z.null()]).optional(),
-  is_add_on: z.union([z.boolean(), z.null()]).optional(),
-  also_add_on: z.union([z.boolean(), z.null()]).optional(),
+    .union([z.int().min(0).max(100000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Active
+   */
+  active: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Sort Order
+   */
+  sort_order: z
+    .union([z.int().min(0).max(10000), z.null().nullable()])
+    .optional(),
+  /**
+   * Is Add On
+   */
+  is_add_on: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Also Add On
+   */
+  also_add_on: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Add On Categories
+   */
   add_on_categories: z
-    .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
+    .union([z.array(z.string().min(1).max(80)).max(20), z.null().nullable()])
     .optional(),
-  new_clients_only: z.union([z.boolean(), z.null()]).optional(),
-  first_visit_lead_days: z.union([z.int().min(0).max(60), z.null()]).optional(),
+  /**
+   * New Clients Only
+   */
+  new_clients_only: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * First Visit Lead Days
+   */
+  first_visit_lead_days: z
+    .union([z.int().min(0).max(60), z.null().nullable()])
+    .optional(),
+  /**
+   * First Visit Categories
+   */
   first_visit_categories: z
-    .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
+    .union([z.array(z.string().min(1).max(80)).max(20), z.null().nullable()])
     .optional(),
+  /**
+   * Rebook After Days
+   * Null switches the offer off; leave it out to keep it.
+   */
   rebook_after_days: z
-    .union([z.int().min(1).max(365), z.null()])
-    .optional()
-    .describe("Null switches the offer off; leave it out to keep it."),
+    .union([z.int().min(1).max(365), z.null().nullable()])
+    .optional(),
 });

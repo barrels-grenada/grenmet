@@ -5,19 +5,53 @@
 
 import * as z from "zod";
 
-export const nhcMarinePeriodSchema = z
-  .object({
-    label: z.string().max(40),
-    text: z.string().max(2000),
-    wind_direction_from: z.union([z.string().max(10), z.null()]).optional(),
-    wind_direction_to: z.union([z.string().max(10), z.null()]).optional(),
-    wind_min_kt: z.union([z.number(), z.null()]).optional(),
-    wind_max_kt: z.union([z.number(), z.null()]).optional(),
-    gust_kt: z.union([z.number(), z.null()]).optional(),
-    sea_min_ft: z.union([z.number(), z.null()]).optional(),
-    sea_max_ft: z.union([z.number(), z.null()]).optional(),
-    weather: z.array(z.string().max(60)).max(10).optional(),
-  })
-  .describe(
-    "One forecast period of an Offshore Waters zone; speeds in knots, seas in feet as NHC states them."
-  );
+/**
+ * NhcMarinePeriod
+ * One forecast period of an Offshore Waters zone; speeds in knots, seas in feet as NHC states them.
+ */
+export const nhcMarinePeriodSchema = z.object({
+  /**
+   * Label
+   */
+  label: z.string().max(40),
+  /**
+   * Text
+   */
+  text: z.string().max(2000),
+  /**
+   * Wind Direction From
+   */
+  wind_direction_from: z
+    .union([z.string().max(10), z.null().nullable()])
+    .optional(),
+  /**
+   * Wind Direction To
+   */
+  wind_direction_to: z
+    .union([z.string().max(10), z.null().nullable()])
+    .optional(),
+  /**
+   * Wind Min Kt
+   */
+  wind_min_kt: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Wind Max Kt
+   */
+  wind_max_kt: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Gust Kt
+   */
+  gust_kt: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Sea Min Ft
+   */
+  sea_min_ft: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Sea Max Ft
+   */
+  sea_max_ft: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Weather
+   */
+  weather: z.array(z.string().max(60)).max(10).optional(),
+});

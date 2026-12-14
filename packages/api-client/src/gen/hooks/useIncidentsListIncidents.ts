@@ -11,46 +11,60 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { incidentsListIncidents } from "../clients/incidentsListIncidents.js";
-import type {
-  IncidentsListIncidentsOptions,
-  IncidentsListIncidentsStatus200,
-  IncidentsListIncidentsStatus400,
-  IncidentsListIncidentsStatus401,
-  IncidentsListIncidentsStatus403,
-  IncidentsListIncidentsStatus404,
-  IncidentsListIncidentsStatus422,
-} from "../models/IncidentsListIncidents.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentPage } from "../models/IncidentPage.js";
+import type { IncidentStatus } from "../models/IncidentStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsListIncidentsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    status?: IncidentStatus | null;
+    category_id?: string | null;
+    exercise?: boolean | null;
+    q?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsListIncidentsQueryKey = ({
   query,
-}: Omit<IncidentsListIncidentsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<IncidentsListIncidentsOptions, "headers"> & {
+  headers?: IncidentsListIncidentsOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/incidents/org/incidents" },
     ...(query ? [query] : []),
   ] as const;
 
-type IncidentsListIncidentsQueryKey = ReturnType<
+export type IncidentsListIncidentsQueryKey = ReturnType<
   typeof incidentsListIncidentsQueryKey
 >;
 
 export function incidentsListIncidentsQueryOptions(
   { query, headers }: IncidentsListIncidentsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = incidentsListIncidentsQueryKey({ query });
+  const queryKey = incidentsListIncidentsQueryKey({ query, headers });
   return queryOptions<
-    IncidentsListIncidentsStatus200,
+    IncidentPage,
     ResponseErrorConfig<
-      | IncidentsListIncidentsStatus400
-      | IncidentsListIncidentsStatus401
-      | IncidentsListIncidentsStatus403
-      | IncidentsListIncidentsStatus404
-      | IncidentsListIncidentsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    IncidentsListIncidentsStatus200,
+    IncidentPage,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +81,13 @@ export function incidentsListIncidentsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/incidents/org/incidents`
  * @description Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out.
  * @summary List incidents
- * {@link /api/v1/incidents/org/incidents}
  */
 export function useIncidentsListIncidents<
-  TData = IncidentsListIncidentsStatus200,
-  TQueryData = IncidentsListIncidentsStatus200,
+  TData = IncidentPage,
+  TQueryData = IncidentPage,
   TQueryKey extends QueryKey = IncidentsListIncidentsQueryKey,
 >(
   {
@@ -90,13 +104,9 @@ export function useIncidentsListIncidents<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        IncidentsListIncidentsStatus200,
+        IncidentPage,
         ResponseErrorConfig<
-          | IncidentsListIncidentsStatus400
-          | IncidentsListIncidentsStatus401
-          | IncidentsListIncidentsStatus403
-          | IncidentsListIncidentsStatus404
-          | IncidentsListIncidentsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +114,16 @@ export function useIncidentsListIncidents<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +146,9 @@ export function useIncidentsListIncidents<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | IncidentsListIncidentsStatus400
-      | IncidentsListIncidentsStatus401
-      | IncidentsListIncidentsStatus403
-      | IncidentsListIncidentsStatus404
-      | IncidentsListIncidentsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

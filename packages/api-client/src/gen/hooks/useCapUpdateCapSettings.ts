@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capUpdateCapSettings } from "../clients/capUpdateCapSettings.js";
-import type {
-  CapUpdateCapSettingsOptions,
-  CapUpdateCapSettingsStatus200,
-  CapUpdateCapSettingsStatus401,
-  CapUpdateCapSettingsStatus403,
-  CapUpdateCapSettingsStatus422,
-} from "../models/CapUpdateCapSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapSettingsPublic } from "../models/CapSettingsPublic.js";
+import type { CapSettingsUpdate } from "../models/CapSettingsUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapUpdateCapSettingsOptions = {
+  body: CapSettingsUpdate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const capUpdateCapSettingsMutationKey = () =>
   [{ url: "/api/v1/cap/settings" }] as const;
 
 export function capUpdateCapSettingsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capUpdateCapSettingsMutationKey();
   return mutationOptions<
-    CapUpdateCapSettingsStatus200,
-    ResponseErrorConfig<
-      | CapUpdateCapSettingsStatus401
-      | CapUpdateCapSettingsStatus403
-      | CapUpdateCapSettingsStatus422
-    >,
+    CapSettingsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapUpdateCapSettingsOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function capUpdateCapSettingsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/cap/settings`
  * @description Updates CAP publication and workflow settings for the current user's organisation.
  * @summary Update CAP settings
- * {@link /api/v1/cap/settings}
  */
 export function useCapUpdateCapSettings<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapUpdateCapSettingsStatus200,
-      ResponseErrorConfig<
-        | CapUpdateCapSettingsStatus401
-        | CapUpdateCapSettingsStatus403
-        | CapUpdateCapSettingsStatus422
-      >,
+      CapSettingsPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       CapUpdateCapSettingsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useCapUpdateCapSettings<TContext>(
   const baseOptions = capUpdateCapSettingsMutationOptions(
     config
   ) as UseMutationOptions<
-    CapUpdateCapSettingsStatus200,
-    ResponseErrorConfig<
-      | CapUpdateCapSettingsStatus401
-      | CapUpdateCapSettingsStatus403
-      | CapUpdateCapSettingsStatus422
-    >,
+    CapSettingsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapUpdateCapSettingsOptions,
     TContext
   >;
 
   return useMutation<
-    CapUpdateCapSettingsStatus200,
-    ResponseErrorConfig<
-      | CapUpdateCapSettingsStatus401
-      | CapUpdateCapSettingsStatus403
-      | CapUpdateCapSettingsStatus422
-    >,
+    CapSettingsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapUpdateCapSettingsOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useCapUpdateCapSettings<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapUpdateCapSettingsStatus200,
-    ResponseErrorConfig<
-      | CapUpdateCapSettingsStatus401
-      | CapUpdateCapSettingsStatus403
-      | CapUpdateCapSettingsStatus422
-    >,
+    CapSettingsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapUpdateCapSettingsOptions,
     TContext
   >;

@@ -8,36 +8,54 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { statutoryTablesPublicSchema } from "./statutoryTablesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListStatutoryTablesQueryOrganisationIdSchema = z
   .string()
   .max(100);
 
+/**
+ * StatutoryTablesPublic
+ */
 export const hrListStatutoryTablesStatus200Schema = statutoryTablesPublicSchema;
 
-export const hrListStatutoryTablesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListStatutoryTablesStatus400Schema = apiErrorSchema;
 
-export const hrListStatutoryTablesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListStatutoryTablesStatus401Schema = apiErrorSchema;
 
-export const hrListStatutoryTablesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListStatutoryTablesStatus403Schema = apiErrorSchema;
 
-export const hrListStatutoryTablesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListStatutoryTablesStatus404Schema = apiErrorSchema;
 
-export const hrListStatutoryTablesStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListStatutoryTablesStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListStatutoryTablesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListStatutoryTablesResponseSchema =
   hrListStatutoryTablesStatus200Schema;
@@ -52,5 +70,5 @@ export const hrListStatutoryTablesErrorSchema = z.union([
 ]);
 
 export const hrListStatutoryTablesQuerySchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: hrListStatutoryTablesQueryOrganisationIdSchema,
 });

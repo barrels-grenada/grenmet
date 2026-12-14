@@ -5,19 +5,57 @@
 
 import * as z from "zod";
 
-export const rewardCardPublicSchema = z
-  .object({
-    program_id: z.uuid(),
-    program_name: z.string(),
-    organisation_id: z.string(),
-    organisation_name: z.string(),
-    reward_description: z.string(),
-    stamps_required: z.int(),
-    balance: z.int(),
-    pending: z.int(),
-    available: z.int(),
-    redemptions: z.int(),
-    open_redemption_code: z.union([z.string(), z.null()]),
-    can_redeem: z.boolean(),
-  })
-  .describe("One stamp card as the account holder sees it.");
+/**
+ * RewardCardPublic
+ * One stamp card as the account holder sees it.
+ */
+export const rewardCardPublicSchema = z.object({
+  /**
+   * Program Id
+   */
+  program_id: z.uuid(),
+  /**
+   * Program Name
+   */
+  program_name: z.string(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+  /**
+   * Organisation Name
+   */
+  organisation_name: z.string(),
+  /**
+   * Reward Description
+   */
+  reward_description: z.string(),
+  /**
+   * Stamps Required
+   */
+  stamps_required: z.int(),
+  /**
+   * Balance
+   */
+  balance: z.int(),
+  /**
+   * Pending
+   */
+  pending: z.int(),
+  /**
+   * Available
+   */
+  available: z.int(),
+  /**
+   * Redemptions
+   */
+  redemptions: z.int(),
+  /**
+   * Open Redemption Code
+   */
+  open_redemption_code: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Can Redeem
+   */
+  can_redeem: z.boolean(),
+});

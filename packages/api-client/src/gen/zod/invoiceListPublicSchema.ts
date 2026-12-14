@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { invoiceSummaryPublicSchema } from "./invoiceSummaryPublicSchema.js";
 
+/**
+ * InvoiceListPublic
+ */
 export const invoiceListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(invoiceSummaryPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

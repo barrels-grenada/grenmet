@@ -6,12 +6,19 @@
 import * as z from "zod";
 import { factorCategorySchema } from "./factorCategorySchema.js";
 
-export const contributingFactorUpdateSchema = z
-  .object({
-    category: z.union([factorCategorySchema, z.null()]).optional(),
-    name: z.union([z.string().min(1).max(120), z.null()]).optional(),
-    is_active: z.union([z.boolean(), z.null()]).optional(),
-  })
-  .describe(
-    "Only the fields sent change. A retired factor (``is_active`` false) stays on\nthe investigations that chose it but cannot be chosen again."
-  );
+/**
+ * ContributingFactorUpdate
+ * Only the fields sent change. A retired factor (``is_active`` false) stays on
+ * the investigations that chose it but cannot be chosen again.
+ */
+export const contributingFactorUpdateSchema = z.object({
+  category: z.union([factorCategorySchema, z.null().nullable()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),
+  /**
+   * Is Active
+   */
+  is_active: z.union([z.boolean(), z.null().nullable()]).optional(),
+});

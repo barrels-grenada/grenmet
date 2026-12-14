@@ -9,34 +9,51 @@ import { messageSchema } from "./messageSchema.js";
 import { staffInputSchema } from "./staffInputSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const hrUpdateStaffSetupPathUserIdSchema = z.uuid();
 
+/**
+ * Message
+ */
 export const hrUpdateStaffSetupStatus200Schema = messageSchema;
 
-export const hrUpdateStaffSetupStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffSetupStatus400Schema = apiErrorSchema;
 
-export const hrUpdateStaffSetupStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffSetupStatus401Schema = apiErrorSchema;
 
-export const hrUpdateStaffSetupStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffSetupStatus403Schema = apiErrorSchema;
 
-export const hrUpdateStaffSetupStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffSetupStatus404Schema = apiErrorSchema;
 
-export const hrUpdateStaffSetupStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffSetupStatus409Schema = apiErrorSchema;
 
-export const hrUpdateStaffSetupStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrUpdateStaffSetupStatus422Schema = validationErrorResponseSchema;
 
 export const hrUpdateStaffSetupResponseSchema =
   hrUpdateStaffSetupStatus200Schema;
@@ -50,8 +67,11 @@ export const hrUpdateStaffSetupErrorSchema = z.union([
   hrUpdateStaffSetupStatus422Schema,
 ]);
 
+/**
+ * StaffInput
+ */
 export const hrUpdateStaffSetupBodySchema = staffInputSchema;
 
 export const hrUpdateStaffSetupPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrUpdateStaffSetupPathUserIdSchema,
 });

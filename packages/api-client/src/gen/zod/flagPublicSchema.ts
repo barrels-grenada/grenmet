@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { flagReasonSchema } from "./flagReasonSchema.js";
 
+/**
+ * FlagPublic
+ */
 export const flagPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Account Id
+   */
   account_id: z.uuid(),
+  /**
+   * FlagReason
+   */
   reason: flagReasonSchema,
+  /**
+   * Detail
+   */
   detail: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  resolved_at: z.union([z.iso.datetime(), z.null()]),
-  resolution_note: z.union([z.string(), z.null()]),
+  /**
+   * Resolved At
+   */
+  resolved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Resolution Note
+   */
+  resolution_note: z.union([z.string(), z.null().nullable()]),
 });

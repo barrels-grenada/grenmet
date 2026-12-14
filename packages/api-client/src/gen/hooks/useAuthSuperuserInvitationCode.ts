@@ -11,27 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSuperuserInvitationCode } from "../clients/authSuperuserInvitationCode.js";
-import type {
-  AuthSuperuserInvitationCodeOptions,
-  AuthSuperuserInvitationCodeStatus200,
-  AuthSuperuserInvitationCodeStatus422,
-  AuthSuperuserInvitationCodeStatus429,
-} from "../models/AuthSuperuserInvitationCode.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { SuperuserInvitationAccept } from "../models/SuperuserInvitationAccept.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSuperuserInvitationCodeStatus429 = ApiError | ErrorMessage;
+
+type AuthSuperuserInvitationCodeOptions = {
+  body: SuperuserInvitationAccept;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authSuperuserInvitationCodeMutationKey = () =>
   [{ url: "/api/v1/auth/superuser-invitations/code" }] as const;
 
 export function authSuperuserInvitationCodeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSuperuserInvitationCodeMutationKey();
   return mutationOptions<
-    AuthSuperuserInvitationCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSuperuserInvitationCodeStatus422
-      | AuthSuperuserInvitationCodeStatus429
+      ValidationErrorResponse | AuthSuperuserInvitationCodeStatus429
     >,
     AuthSuperuserInvitationCodeOptions,
     TContext
@@ -48,23 +58,31 @@ export function authSuperuserInvitationCodeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/superuser-invitations/code`
  * @description Intentionally public: the token proves the invitation. Emails a six-digit code to the invited address, subject to the same limits as sign-in. The reply is the same whether or not the token is valid.
  * @summary Email the invitee a sign-in code
- * {@link /api/v1/auth/superuser-invitations/code}
  */
 export function useAuthSuperuserInvitationCode<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSuperuserInvitationCodeStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthSuperuserInvitationCodeStatus422
-        | AuthSuperuserInvitationCodeStatus429
+        ValidationErrorResponse | AuthSuperuserInvitationCodeStatus429
       >,
       AuthSuperuserInvitationCodeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -76,20 +94,18 @@ export function useAuthSuperuserInvitationCode<TContext>(
   const baseOptions = authSuperuserInvitationCodeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSuperuserInvitationCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSuperuserInvitationCodeStatus422
-      | AuthSuperuserInvitationCodeStatus429
+      ValidationErrorResponse | AuthSuperuserInvitationCodeStatus429
     >,
     AuthSuperuserInvitationCodeOptions,
     TContext
   >;
 
   return useMutation<
-    AuthSuperuserInvitationCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSuperuserInvitationCodeStatus422
-      | AuthSuperuserInvitationCodeStatus429
+      ValidationErrorResponse | AuthSuperuserInvitationCodeStatus429
     >,
     AuthSuperuserInvitationCodeOptions,
     TContext
@@ -101,10 +117,9 @@ export function useAuthSuperuserInvitationCode<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSuperuserInvitationCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSuperuserInvitationCodeStatus422
-      | AuthSuperuserInvitationCodeStatus429
+      ValidationErrorResponse | AuthSuperuserInvitationCodeStatus429
     >,
     AuthSuperuserInvitationCodeOptions,
     TContext

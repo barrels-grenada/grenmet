@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsRevokeMemberGrant } from "../clients/organisationsRevokeMemberGrant.js";
-import type {
-  OrganisationsRevokeMemberGrantOptions,
-  OrganisationsRevokeMemberGrantStatus200,
-  OrganisationsRevokeMemberGrantStatus400,
-  OrganisationsRevokeMemberGrantStatus401,
-  OrganisationsRevokeMemberGrantStatus403,
-  OrganisationsRevokeMemberGrantStatus404,
-  OrganisationsRevokeMemberGrantStatus409,
-  OrganisationsRevokeMemberGrantStatus422,
-} from "../models/OrganisationsRevokeMemberGrant.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GrantRevokePublic } from "../models/GrantRevokePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsRevokeMemberGrantOptions = {
+  body?: never;
+  path: {
+    grant_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsRevokeMemberGrantMutationKey = () =>
   [{ url: "/api/v1/organisations/org/grants/:grant_id/revoke" }] as const;
@@ -29,19 +33,22 @@ export function organisationsRevokeMemberGrantMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsRevokeMemberGrantMutationKey();
   return mutationOptions<
-    OrganisationsRevokeMemberGrantStatus200,
+    GrantRevokePublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeMemberGrantStatus400
-      | OrganisationsRevokeMemberGrantStatus401
-      | OrganisationsRevokeMemberGrantStatus403
-      | OrganisationsRevokeMemberGrantStatus404
-      | OrganisationsRevokeMemberGrantStatus409
-      | OrganisationsRevokeMemberGrantStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRevokeMemberGrantOptions,
     TContext
@@ -59,27 +66,36 @@ export function organisationsRevokeMemberGrantMutationOptions<
 }
 
 /**
+ * `POST /api/v1/organisations/org/grants/{grant_id}/revoke`
  * @description Needs the bundle's permissions and its product's team-manage permission. Nobody can revoke their own grant (403). Revoking an already revoked grant returns it unchanged. Grants that depended on it, through the members it was granted to, are revoked too; ``cascaded_revocations`` counts them. Revoking a team grant can end the grants its holder issued. 409 when the cascade would end more than 200 roles.
  * @summary Revoke a role grant
- * {@link /api/v1/organisations/org/grants/:grant_id/revoke}
  */
 export function useOrganisationsRevokeMemberGrant<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsRevokeMemberGrantStatus200,
+      GrantRevokePublic,
       ResponseErrorConfig<
-        | OrganisationsRevokeMemberGrantStatus400
-        | OrganisationsRevokeMemberGrantStatus401
-        | OrganisationsRevokeMemberGrantStatus403
-        | OrganisationsRevokeMemberGrantStatus404
-        | OrganisationsRevokeMemberGrantStatus409
-        | OrganisationsRevokeMemberGrantStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OrganisationsRevokeMemberGrantOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +107,28 @@ export function useOrganisationsRevokeMemberGrant<TContext>(
   const baseOptions = organisationsRevokeMemberGrantMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsRevokeMemberGrantStatus200,
+    GrantRevokePublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeMemberGrantStatus400
-      | OrganisationsRevokeMemberGrantStatus401
-      | OrganisationsRevokeMemberGrantStatus403
-      | OrganisationsRevokeMemberGrantStatus404
-      | OrganisationsRevokeMemberGrantStatus409
-      | OrganisationsRevokeMemberGrantStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRevokeMemberGrantOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsRevokeMemberGrantStatus200,
+    GrantRevokePublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeMemberGrantStatus400
-      | OrganisationsRevokeMemberGrantStatus401
-      | OrganisationsRevokeMemberGrantStatus403
-      | OrganisationsRevokeMemberGrantStatus404
-      | OrganisationsRevokeMemberGrantStatus409
-      | OrganisationsRevokeMemberGrantStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRevokeMemberGrantOptions,
     TContext
@@ -124,14 +140,14 @@ export function useOrganisationsRevokeMemberGrant<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsRevokeMemberGrantStatus200,
+    GrantRevokePublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeMemberGrantStatus400
-      | OrganisationsRevokeMemberGrantStatus401
-      | OrganisationsRevokeMemberGrantStatus403
-      | OrganisationsRevokeMemberGrantStatus404
-      | OrganisationsRevokeMemberGrantStatus409
-      | OrganisationsRevokeMemberGrantStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRevokeMemberGrantOptions,
     TContext

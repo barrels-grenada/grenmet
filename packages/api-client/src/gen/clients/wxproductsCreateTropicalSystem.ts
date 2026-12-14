@@ -4,39 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsCreateTropicalSystemOptions,
-  WxproductsCreateTropicalSystemResponses,
-} from "../models/WxproductsCreateTropicalSystem.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemCreate } from "../models/TropicalSystemCreate.js";
+import type { TropicalSystemRead } from "../models/TropicalSystemRead.js";
+
+type WxproductsCreateTropicalSystemResponses = {
+  "201": TropicalSystemRead;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "409": AuthoringError;
+  "422": AuthoringError;
+  "503": AuthoringError;
+};
 
 /**
+ * `POST /api/v1/wxproducts/tropical-systems`
  * @description Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.
  * @summary Start tracking a tropical system
- * {@link /api/v1/wxproducts/tropical-systems}
  */
 export function wxproductsCreateTropicalSystem<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsCreateTropicalSystemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TropicalSystemCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsCreateTropicalSystemResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsCreateTropicalSystemResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsCreateTropicalSystemResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxproducts/tropical-systems",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsCreateTropicalSystemResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

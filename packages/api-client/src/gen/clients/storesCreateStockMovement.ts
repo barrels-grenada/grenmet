@@ -4,34 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresCreateStockMovementOptions,
-  StoresCreateStockMovementResponses,
-} from "../models/StoresCreateStockMovement.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StockMovementCreate } from "../models/StockMovementCreate.js";
+import type { StockMovementPublic } from "../models/StockMovementPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCreateStockMovementResponses = {
+  "201": StockMovementPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/stock-movements`
  * @description Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant.
  * @summary Record a receipt, issue or stock-count adjustment
- * {@link /api/v1/stores/stock-movements}
  */
 export function storesCreateStockMovement<ThrowOnError extends boolean = true>(
-  options: Options<StoresCreateStockMovementOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StockMovementCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<StoresCreateStockMovementResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresCreateStockMovementResponses, ThrowOnError>
+  >(
+    apiClient<StoresCreateStockMovementResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/stock-movements",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<StoresCreateStockMovementResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

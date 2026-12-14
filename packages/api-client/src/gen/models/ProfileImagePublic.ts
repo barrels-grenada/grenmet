@@ -5,16 +5,12 @@
 
 export type ProfileImagePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   version: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   sizes: number[];

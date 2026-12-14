@@ -1,6 +1,6 @@
 # Barrels Admin on Cloudflare Workers: runbook
 
-**Status:** Built, additive and off; the deploy workflow is a separate owner-merge change (`deploy-admin-workers.yml`); Docker `web-admin` serves admin.barrels.gd until the owner cuts over  
+**Status:** Built, additive and off; `deploy-admin-workers.yml` deploys the staging Worker when `staging` moves; Docker `web-admin` serves admin.barrels.gd until the owner cuts over  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
 **Last updated:** 2026-12-11  
 **Issue:** #2654 (ADR-0073 phase 4)
@@ -23,7 +23,7 @@ app is superuser-only and shows personal data.
 
 ## Owner steps
 
-1. GitHub environments `staging` and `production` (when the workflow exists): secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID`, optional variable `SENTRY_DSN_ADMIN`.
+1. GitHub environments `staging` and `production` : secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID`, optional variable `SENTRY_DSN_ADMIN`.
 2. Create the buckets:
    ```bash
    pnpm --dir apps/web/admin exec wrangler r2 bucket create admin-web-opennext-cache

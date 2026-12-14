@@ -12,22 +12,66 @@ import { groupDetailPropertiesViewerStatusAnyOfEnumSchema } from "./groupDetailP
 import { groupMemberPublicSchema } from "./groupMemberPublicSchema.js";
 import { listingCardSchema } from "./listingCardSchema.js";
 
+/**
+ * GroupDetail
+ */
 export const groupDetailSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Tagline
+   */
   tagline: z.string(),
   category: groupDetailPropertiesCategoryEnumSchema,
   parish: groupDetailPropertiesParishEnumSchema,
   join_policy: groupDetailPropertiesJoinPolicyEnumSchema,
+  /**
+   * Member Count
+   */
   member_count: z.int(),
-  next_listing_starts_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  viewer_status: z
-    .union([groupDetailPropertiesViewerStatusAnyOfEnumSchema, z.null()])
+  /**
+   * Next Listing Starts At
+   */
+  next_listing_starts_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
     .optional(),
+  /**
+   * Viewer Status
+   */
+  viewer_status: z
+    .union([
+      groupDetailPropertiesViewerStatusAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * About
+   */
   about: z.string(),
+  /**
+   * Announcements
+   */
   announcements: z.array(announcementPublicSchema),
+  /**
+   * Members
+   */
   members: z.array(groupMemberPublicSchema),
+  /**
+   * Upcoming
+   */
   upcoming: z.array(listingCardSchema),
-  chat_thread_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Chat Thread Id
+   */
+  chat_thread_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

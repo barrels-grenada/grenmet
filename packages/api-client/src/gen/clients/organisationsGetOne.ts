@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsGetOneOptions,
-  OrganisationsGetOneResponses,
-} from "../models/OrganisationsGetOne.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsGetOneResponses = {
+  "200": OrganisationAdminDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/{organisation_id}`
  * @description Control-plane detail for superusers: the organisation, its active member count and app entitlements.
  * @summary Read any organisation
- * {@link /api/v1/organisations/:organisation_id}
  */
 export function organisationsGetOne<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsGetOneOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OrganisationsGetOneResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OrganisationsGetOneResponses, ThrowOnError>>(
+    apiClient<OrganisationsGetOneResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/{organisation_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OrganisationsGetOneResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

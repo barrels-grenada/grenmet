@@ -4,32 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsSendAppOpenOptions,
-  SubscriptionsSendAppOpenResponses,
-} from "../models/SubscriptionsSendAppOpen.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppOpenRequest } from "../models/AppOpenRequest.js";
+import type { AppOpenResult } from "../models/AppOpenResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsSendAppOpenResponses = {
+  "200": AppOpenResult;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/subscriptions/admin/app-open/{app_id}`
  * @description Needs `app_waitlists.app_open.send` (superusers hold it) and a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.
  * @summary Send the now-open mail for a launched app
- * {@link /api/v1/subscriptions/admin/app-open/:app_id}
  */
 export function subscriptionsSendAppOpen<ThrowOnError extends boolean = true>(
-  options: Options<SubscriptionsSendAppOpenOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppOpenRequest;
+      path: {
+        app_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<SubscriptionsSendAppOpenResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsSendAppOpenResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsSendAppOpenResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/subscriptions/admin/app-open/{app_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsSendAppOpenResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

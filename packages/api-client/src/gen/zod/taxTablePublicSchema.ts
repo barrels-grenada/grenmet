@@ -8,25 +8,81 @@ import { tableStateSchema } from "./tableStateSchema.js";
 import { taxBandPublicSchema } from "./taxBandPublicSchema.js";
 import { taxMethodSchema } from "./taxMethodSchema.js";
 
+/**
+ * TaxTablePublic
+ */
 export const taxTablePublicSchema = z.object({
-  rule_state: tableStateSchema.describe(
-    "PROVISIONAL tables can be previewed but never approved for issue."
-  ),
-  created_by_user_id: z.union([z.uuid(), z.null()]),
-  created_by_name: z.union([z.string(), z.null()]),
-  confirmed_by_user_id: z.union([z.uuid(), z.null()]),
-  confirmed_by_name: z.union([z.string(), z.null()]),
-  confirmed_at: z.union([z.iso.datetime(), z.null()]),
-  confirmation_note: z.union([z.string(), z.null()]),
+  /**
+   * TableState
+   * PROVISIONAL tables can be previewed but never approved for issue.
+   */
+  rule_state: tableStateSchema,
+  /**
+   * Created By User Id
+   */
+  created_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created By Name
+   */
+  created_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Confirmed By User Id
+   */
+  confirmed_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Confirmed By Name
+   */
+  confirmed_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Confirmed At
+   */
+  confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Confirmation Note
+   */
+  confirmation_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * TaxMethod
+   */
   method: taxMethodSchema,
+  /**
+   * Annual Allowance Minor
+   */
   annual_allowance_minor: z.int(),
+  /**
+   * Deduct Social Insurance
+   */
   deduct_social_insurance: z.boolean(),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  source_note: z.union([z.string(), z.null()]),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Source Note
+   */
+  source_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Bands
+   */
   bands: z.array(taxBandPublicSchema).optional().default([]),
 });

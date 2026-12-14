@@ -7,7 +7,16 @@ import * as z from "zod";
 import { rosterAssignmentPublicSchema } from "./rosterAssignmentPublicSchema.js";
 import { rosterPeriodPublicSchema } from "./rosterPeriodPublicSchema.js";
 
+/**
+ * RosterPeriodDetails
+ */
 export const rosterPeriodDetailsSchema = z.object({
+  /**
+   * RosterPeriodPublic
+   */
   period: rosterPeriodPublicSchema,
+  /**
+   * Assignments
+   */
   assignments: z.array(rosterAssignmentPublicSchema),
 });

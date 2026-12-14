@@ -9,7 +9,6 @@ import type { BookingSetupItemKey } from "./BookingSetupItemKey.js";
  * @description One checklist item. ``services``: at least one active service. ``hours``: an
  * active provider with working hours who offers an active service. ``contact``: a
  * phone, WhatsApp, Instagram or email. ``branding``: a logo or colour (optional).
- * @type object
  */
 export type BookingSetupItem = {
   key: BookingSetupItemKey;

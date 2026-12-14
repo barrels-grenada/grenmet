@@ -8,44 +8,64 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { leaveRequestListPublicSchema } from "./leaveRequestListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrGetMyLeaveRequestsQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetMyLeaveRequestsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetMyLeaveRequestsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * LeaveRequestListPublic
+ */
 export const hrGetMyLeaveRequestsStatus200Schema = leaveRequestListPublicSchema;
 
-export const hrGetMyLeaveRequestsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMyLeaveRequestsStatus401Schema = apiErrorSchema;
 
-export const hrGetMyLeaveRequestsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMyLeaveRequestsStatus403Schema = apiErrorSchema;
 
-export const hrGetMyLeaveRequestsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMyLeaveRequestsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetMyLeaveRequestsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetMyLeaveRequestsResponseSchema =
   hrGetMyLeaveRequestsStatus200Schema;
@@ -58,19 +78,7 @@ export const hrGetMyLeaveRequestsErrorSchema = z.union([
 ]);
 
 export const hrGetMyLeaveRequestsQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: hrGetMyLeaveRequestsQueryOrganisationIdSchema,
+  page: hrGetMyLeaveRequestsQueryPageSchema,
+  size: hrGetMyLeaveRequestsQuerySizeSchema,
 });

@@ -7,18 +7,15 @@ export type AppHandoffStart = {
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   session_token: string;
   /**
    * @minLength 16
    * @maxLength 200
-   * @type string
    */
   state: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   join?: boolean;
   code_challenge?: string | null;

@@ -15,63 +15,117 @@ import { listingCardPropertiesBookingModeEnumSchema } from "./listingCardPropert
 import { listingCardPropertiesPricingTypeEnumSchema } from "./listingCardPropertiesPricingTypeEnumSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * When
+ */
 export const eventsListListingsQueryWhenSchema = z
-  .union([eventsListListingsParametersSchemaAnyOfEnumSchema, z.null()])
+  .union([
+    eventsListListingsParametersSchemaAnyOfEnumSchema,
+    z.null().nullable(),
+  ])
   .optional();
 
+/**
+ * Category
+ */
 export const eventsListListingsQueryCategorySchema = z
-  .union([groupDetailPropertiesCategoryEnumSchema, z.null()])
+  .union([groupDetailPropertiesCategoryEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Parish
+ */
 export const eventsListListingsQueryParishSchema = z
-  .union([groupDetailPropertiesParishEnumSchema, z.null()])
+  .union([groupDetailPropertiesParishEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Price
+ */
 export const eventsListListingsQueryPriceSchema = z
-  .union([eventsListListingsParametersSchemaAnyOfEnum2Schema, z.null()])
+  .union([
+    eventsListListingsParametersSchemaAnyOfEnum2Schema,
+    z.null().nullable(),
+  ])
   .optional();
 
+/**
+ * Type
+ */
 export const eventsListListingsQueryTypeSchema = z
-  .union([eventCategoryNodePropertiesAppliesToItemsEnumSchema, z.null()])
+  .union([
+    eventCategoryNodePropertiesAppliesToItemsEnumSchema,
+    z.null().nullable(),
+  ])
   .optional();
 
+/**
+ * Category Slug
+ */
 export const eventsListListingsQueryCategorySlugSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional();
 
+/**
+ * Subcategory Slug
+ */
 export const eventsListListingsQuerySubcategorySlugSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional();
 
+/**
+ * Pricing
+ */
 export const eventsListListingsQueryPricingSchema = z
-  .union([listingCardPropertiesPricingTypeEnumSchema, z.null()])
+  .union([listingCardPropertiesPricingTypeEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Access
+ */
 export const eventsListListingsQueryAccessSchema = z
-  .union([z.enum(["public"]), z.null()])
+  .union([z.enum(["public"]), z.null().nullable()])
   .optional();
 
+/**
+ * Booking Mode
+ */
 export const eventsListListingsQueryBookingModeSchema = z
-  .union([listingCardPropertiesBookingModeEnumSchema, z.null()])
+  .union([listingCardPropertiesBookingModeEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Tag
+ */
 export const eventsListListingsQueryTagSchema = z
-  .union([z.string().max(30), z.null()])
+  .union([z.string().max(30), z.null().nullable()])
   .optional();
 
+/**
+ * Q
+ */
 export const eventsListListingsQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Organiser
+ */
 export const eventsListListingsQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
   .optional();
 
+/**
+ * Include Past
+ */
 export const eventsListListingsQueryIncludePastSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * Limit
+ */
 export const eventsListListingsQueryLimitSchema = z
   .int()
   .min(1)
@@ -79,6 +133,9 @@ export const eventsListListingsQueryLimitSchema = z
   .optional()
   .default(100);
 
+/**
+ * Offset
+ */
 export const eventsListListingsQueryOffsetSchema = z
   .int()
   .min(0)
@@ -86,16 +143,22 @@ export const eventsListListingsQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * ListingCardList
+ */
 export const eventsListListingsStatus200Schema = listingCardListSchema;
 
-export const eventsListListingsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListListingsStatus401Schema = apiErrorSchema;
 
-export const eventsListListingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsListListingsStatus422Schema = validationErrorResponseSchema;
 
 export const eventsListListingsResponseSchema =
   eventsListListingsStatus200Schema;
@@ -106,38 +169,20 @@ export const eventsListListingsErrorSchema = z.union([
 ]);
 
 export const eventsListListingsQuerySchema = z.object({
-  when: z
-    .union([eventsListListingsParametersSchemaAnyOfEnumSchema, z.null()])
-    .optional(),
-  category: z
-    .union([groupDetailPropertiesCategoryEnumSchema, z.null()])
-    .optional(),
-  parish: z.union([groupDetailPropertiesParishEnumSchema, z.null()]).optional(),
-  price: z
-    .union([eventsListListingsParametersSchemaAnyOfEnum2Schema, z.null()])
-    .optional(),
-  type: z
-    .union([eventCategoryNodePropertiesAppliesToItemsEnumSchema, z.null()])
-    .optional(),
-  category_slug: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional(),
-  subcategory_slug: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional(),
-  pricing: z
-    .union([listingCardPropertiesPricingTypeEnumSchema, z.null()])
-    .optional(),
-  access: z.union([z.enum(["public"]), z.null()]).optional(),
-  booking_mode: z
-    .union([listingCardPropertiesBookingModeEnumSchema, z.null()])
-    .optional(),
-  tag: z.union([z.string().max(30), z.null()]).optional(),
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional(),
-  include_past: z.boolean().optional().default(false),
-  limit: z.int().min(1).max(200).optional().default(100),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  when: eventsListListingsQueryWhenSchema,
+  category: eventsListListingsQueryCategorySchema,
+  parish: eventsListListingsQueryParishSchema,
+  price: eventsListListingsQueryPriceSchema,
+  type: eventsListListingsQueryTypeSchema,
+  category_slug: eventsListListingsQueryCategorySlugSchema,
+  subcategory_slug: eventsListListingsQuerySubcategorySlugSchema,
+  pricing: eventsListListingsQueryPricingSchema,
+  access: eventsListListingsQueryAccessSchema,
+  booking_mode: eventsListListingsQueryBookingModeSchema,
+  tag: eventsListListingsQueryTagSchema,
+  q: eventsListListingsQueryQSchema,
+  organiser: eventsListListingsQueryOrganiserSchema,
+  include_past: eventsListListingsQueryIncludePastSchema,
+  limit: eventsListListingsQueryLimitSchema,
+  offset: eventsListListingsQueryOffsetSchema,
 });

@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * CapValidationResult
+ */
 export const capValidationResultSchema = z.object({
+  /**
+   * Is Valid
+   */
   is_valid: z.boolean(),
+  /**
+   * Errors
+   */
   errors: z.array(z.string()).optional(),
+  /**
+   * Warnings
+   */
   warnings: z.array(z.string()).optional(),
 });

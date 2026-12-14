@@ -5,13 +5,17 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingScanRequest
+ */
 export const ticketingScanRequestSchema = z.object({
+  /**
+   * Value
+   * The barcode value, or a typed printed number. Control characters are refused.
+   */
   value: z
     .string()
     .min(1)
     .max(256)
-    .regex(/^[^\x00-\x1f\x7f]*$/)
-    .describe(
-      "The barcode value, or a typed printed number. Control characters are refused."
-    ),
+    .regex(/^[^\x00-\x1f\x7f]*$/),
 });

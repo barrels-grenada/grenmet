@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthCreateRoleOptions,
-  AuthCreateRoleResponses,
-} from "../models/AuthCreateRole.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleCreate } from "../models/RoleCreate.js";
+import type { RolePublic } from "../models/RolePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreateRoleResponses = {
+  "201": RolePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/roles`
  * @description Create a role (superuser only; the admin console also needs a recent step-up).
  * @summary Create role
- * {@link /api/v1/auth/roles}
  */
 export function authCreateRole<ThrowOnError extends boolean = true>(
-  options: Options<AuthCreateRoleOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RoleCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthCreateRoleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthCreateRoleResponses, ThrowOnError>>(
+    apiClient<AuthCreateRoleResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/roles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthCreateRoleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

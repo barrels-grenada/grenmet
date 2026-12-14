@@ -9,39 +9,62 @@ import { membershipGrantCreateSchema } from "./membershipGrantCreateSchema.js";
 import { membershipGrantPublicSchema } from "./membershipGrantPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Membership Id
+ */
 export const organisationsGrantMemberRolePathMembershipIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsGrantMemberRoleHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * MembershipGrantPublic
+ * A role a member holds. Display names only; never email addresses.
+ */
 export const organisationsGrantMemberRoleStatus201Schema =
-  membershipGrantPublicSchema.describe(
-    "A role a member holds. Display names only; never email addresses."
-  );
+  membershipGrantPublicSchema;
 
-export const organisationsGrantMemberRoleStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGrantMemberRoleStatus400Schema = apiErrorSchema;
 
-export const organisationsGrantMemberRoleStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGrantMemberRoleStatus401Schema = apiErrorSchema;
 
-export const organisationsGrantMemberRoleStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGrantMemberRoleStatus403Schema = apiErrorSchema;
 
-export const organisationsGrantMemberRoleStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGrantMemberRoleStatus404Schema = apiErrorSchema;
 
-export const organisationsGrantMemberRoleStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGrantMemberRoleStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsGrantMemberRoleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsGrantMemberRoleResponseSchema =
   organisationsGrantMemberRoleStatus201Schema;
@@ -55,18 +78,17 @@ export const organisationsGrantMemberRoleErrorSchema = z.union([
   organisationsGrantMemberRoleStatus422Schema,
 ]);
 
+/**
+ * MembershipGrantCreate
+ */
 export const organisationsGrantMemberRoleBodySchema =
   membershipGrantCreateSchema;
 
 export const organisationsGrantMemberRolePathSchema = z.object({
-  membership_id: z.string(),
+  membership_id: organisationsGrantMemberRolePathMembershipIdSchema,
 });
 
 export const organisationsGrantMemberRoleHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsGrantMemberRoleHeaderXBarrelsOrganisationSchema,
 });

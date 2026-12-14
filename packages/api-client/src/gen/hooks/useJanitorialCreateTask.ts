@@ -11,35 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateTask } from "../clients/janitorialCreateTask.js";
-import type {
-  JanitorialCreateTaskOptions,
-  JanitorialCreateTaskStatus201,
-  JanitorialCreateTaskStatus401,
-  JanitorialCreateTaskStatus403,
-  JanitorialCreateTaskStatus404,
-  JanitorialCreateTaskStatus409,
-  JanitorialCreateTaskStatus422,
-  JanitorialCreateTaskStatus503,
-} from "../models/JanitorialCreateTask.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialTask } from "../models/JanitorialTask.js";
+import type { TaskCreate } from "../models/TaskCreate.js";
+
+type JanitorialCreateTaskOptions = {
+  body: TaskCreate;
+  path: {
+    area_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateTaskMutationKey = () =>
   [{ url: "/api/v1/janitorial/areas/:area_id/tasks" }] as const;
 
 export function janitorialCreateTaskMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateTaskMutationKey();
   return mutationOptions<
-    JanitorialCreateTaskStatus201,
+    JanitorialTask,
     ResponseErrorConfig<
-      | JanitorialCreateTaskStatus401
-      | JanitorialCreateTaskStatus403
-      | JanitorialCreateTaskStatus404
-      | JanitorialCreateTaskStatus409
-      | JanitorialCreateTaskStatus422
-      | JanitorialCreateTaskStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateTaskOptions,
     TContext
@@ -57,27 +57,31 @@ export function janitorialCreateTaskMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/areas/{area_id}/tasks`
  * @description Adds a cleaning activity and frequency to an area. Activity names are matched to existing activities.
  * @summary Add a task to an area
- * {@link /api/v1/janitorial/areas/:area_id/tasks}
  */
 export function useJanitorialCreateTask<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateTaskStatus201,
+      JanitorialTask,
       ResponseErrorConfig<
-        | JanitorialCreateTaskStatus401
-        | JanitorialCreateTaskStatus403
-        | JanitorialCreateTaskStatus404
-        | JanitorialCreateTaskStatus409
-        | JanitorialCreateTaskStatus422
-        | JanitorialCreateTaskStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialCreateTaskOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +93,18 @@ export function useJanitorialCreateTask<TContext>(
   const baseOptions = janitorialCreateTaskMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateTaskStatus201,
+    JanitorialTask,
     ResponseErrorConfig<
-      | JanitorialCreateTaskStatus401
-      | JanitorialCreateTaskStatus403
-      | JanitorialCreateTaskStatus404
-      | JanitorialCreateTaskStatus409
-      | JanitorialCreateTaskStatus422
-      | JanitorialCreateTaskStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateTaskOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateTaskStatus201,
+    JanitorialTask,
     ResponseErrorConfig<
-      | JanitorialCreateTaskStatus401
-      | JanitorialCreateTaskStatus403
-      | JanitorialCreateTaskStatus404
-      | JanitorialCreateTaskStatus409
-      | JanitorialCreateTaskStatus422
-      | JanitorialCreateTaskStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateTaskOptions,
     TContext
@@ -122,14 +116,9 @@ export function useJanitorialCreateTask<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateTaskStatus201,
+    JanitorialTask,
     ResponseErrorConfig<
-      | JanitorialCreateTaskStatus401
-      | JanitorialCreateTaskStatus403
-      | JanitorialCreateTaskStatus404
-      | JanitorialCreateTaskStatus409
-      | JanitorialCreateTaskStatus422
-      | JanitorialCreateTaskStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateTaskOptions,
     TContext

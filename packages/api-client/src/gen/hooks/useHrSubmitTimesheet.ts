@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSubmitTimesheet } from "../clients/hrSubmitTimesheet.js";
-import type {
-  HrSubmitTimesheetOptions,
-  HrSubmitTimesheetStatus200,
-  HrSubmitTimesheetStatus400,
-  HrSubmitTimesheetStatus401,
-  HrSubmitTimesheetStatus403,
-  HrSubmitTimesheetStatus404,
-  HrSubmitTimesheetStatus409,
-  HrSubmitTimesheetStatus422,
-} from "../models/HrSubmitTimesheet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { TimesheetPublic } from "../models/TimesheetPublic.js";
+import type { TimesheetSubmitRequest } from "../models/TimesheetSubmitRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitTimesheetOptions = {
+  body: TimesheetSubmitRequest;
+  path: {
+    timesheet_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSubmitTimesheetMutationKey = () =>
   [{ url: "/api/v1/hr/timesheets/:timesheet_id/submit" }] as const;
 
 export function hrSubmitTimesheetMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSubmitTimesheetMutationKey();
   return mutationOptions<
-    HrSubmitTimesheetStatus200,
+    TimesheetPublic,
     ResponseErrorConfig<
-      | HrSubmitTimesheetStatus400
-      | HrSubmitTimesheetStatus401
-      | HrSubmitTimesheetStatus403
-      | HrSubmitTimesheetStatus404
-      | HrSubmitTimesheetStatus409
-      | HrSubmitTimesheetStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrSubmitTimesheetOptions,
     TContext
@@ -57,27 +64,36 @@ export function hrSubmitTimesheetMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/timesheets/{timesheet_id}/submit`
  * @description Submit a draft timesheet (self or proxy). Requires timesheet.submit.self or timesheet.submit.proxy.
  * @summary Submit timesheet
- * {@link /api/v1/hr/timesheets/:timesheet_id/submit}
  */
 export function useHrSubmitTimesheet<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSubmitTimesheetStatus200,
+      TimesheetPublic,
       ResponseErrorConfig<
-        | HrSubmitTimesheetStatus400
-        | HrSubmitTimesheetStatus401
-        | HrSubmitTimesheetStatus403
-        | HrSubmitTimesheetStatus404
-        | HrSubmitTimesheetStatus409
-        | HrSubmitTimesheetStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrSubmitTimesheetOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useHrSubmitTimesheet<TContext>(
   const baseOptions = hrSubmitTimesheetMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSubmitTimesheetStatus200,
+    TimesheetPublic,
     ResponseErrorConfig<
-      | HrSubmitTimesheetStatus400
-      | HrSubmitTimesheetStatus401
-      | HrSubmitTimesheetStatus403
-      | HrSubmitTimesheetStatus404
-      | HrSubmitTimesheetStatus409
-      | HrSubmitTimesheetStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrSubmitTimesheetOptions,
     TContext
   >;
 
   return useMutation<
-    HrSubmitTimesheetStatus200,
+    TimesheetPublic,
     ResponseErrorConfig<
-      | HrSubmitTimesheetStatus400
-      | HrSubmitTimesheetStatus401
-      | HrSubmitTimesheetStatus403
-      | HrSubmitTimesheetStatus404
-      | HrSubmitTimesheetStatus409
-      | HrSubmitTimesheetStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrSubmitTimesheetOptions,
     TContext
@@ -122,14 +138,14 @@ export function useHrSubmitTimesheet<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSubmitTimesheetStatus200,
+    TimesheetPublic,
     ResponseErrorConfig<
-      | HrSubmitTimesheetStatus400
-      | HrSubmitTimesheetStatus401
-      | HrSubmitTimesheetStatus403
-      | HrSubmitTimesheetStatus404
-      | HrSubmitTimesheetStatus409
-      | HrSubmitTimesheetStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrSubmitTimesheetOptions,
     TContext

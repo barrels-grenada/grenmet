@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrDeleteDepartmentRuleSet } from "../clients/hrDeleteDepartmentRuleSet.js";
-import type {
-  HrDeleteDepartmentRuleSetOptions,
-  HrDeleteDepartmentRuleSetStatus204,
-  HrDeleteDepartmentRuleSetStatus401,
-  HrDeleteDepartmentRuleSetStatus403,
-  HrDeleteDepartmentRuleSetStatus422,
-} from "../models/HrDeleteDepartmentRuleSet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteDepartmentRuleSetOptions = {
+  body?: never;
+  path: {
+    department_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrDeleteDepartmentRuleSetMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/departments/:department_id/rule-set" }] as const;
 
 export function hrDeleteDepartmentRuleSetMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrDeleteDepartmentRuleSetMutationKey();
   return mutationOptions<
-    HrDeleteDepartmentRuleSetStatus204,
-    ResponseErrorConfig<
-      | HrDeleteDepartmentRuleSetStatus401
-      | HrDeleteDepartmentRuleSetStatus403
-      | HrDeleteDepartmentRuleSetStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrDeleteDepartmentRuleSetOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function hrDeleteDepartmentRuleSetMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/rosters/departments/{department_id}/rule-set`
  * @description Remove the department's own rule set so the organisation default applies again. Requires roster.rules.manage within the department scope.
  * @summary Return a department to the organisation's roster rules
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-set}
  */
 export function useHrDeleteDepartmentRuleSet<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrDeleteDepartmentRuleSetStatus204,
-      ResponseErrorConfig<
-        | HrDeleteDepartmentRuleSetStatus401
-        | HrDeleteDepartmentRuleSetStatus403
-        | HrDeleteDepartmentRuleSetStatus422
-      >,
+      unknown,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrDeleteDepartmentRuleSetOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useHrDeleteDepartmentRuleSet<TContext>(
   const baseOptions = hrDeleteDepartmentRuleSetMutationOptions(
     config
   ) as UseMutationOptions<
-    HrDeleteDepartmentRuleSetStatus204,
-    ResponseErrorConfig<
-      | HrDeleteDepartmentRuleSetStatus401
-      | HrDeleteDepartmentRuleSetStatus403
-      | HrDeleteDepartmentRuleSetStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrDeleteDepartmentRuleSetOptions,
     TContext
   >;
 
   return useMutation<
-    HrDeleteDepartmentRuleSetStatus204,
-    ResponseErrorConfig<
-      | HrDeleteDepartmentRuleSetStatus401
-      | HrDeleteDepartmentRuleSetStatus403
-      | HrDeleteDepartmentRuleSetStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrDeleteDepartmentRuleSetOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useHrDeleteDepartmentRuleSet<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrDeleteDepartmentRuleSetStatus204,
-    ResponseErrorConfig<
-      | HrDeleteDepartmentRuleSetStatus401
-      | HrDeleteDepartmentRuleSetStatus403
-      | HrDeleteDepartmentRuleSetStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrDeleteDepartmentRuleSetOptions,
     TContext
   >;

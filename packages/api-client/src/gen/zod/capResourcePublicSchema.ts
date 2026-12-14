@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * CapResourcePublic
+ */
 export const capResourcePublicSchema = z.object({
+  /**
+   * Resource Desc
+   */
   resource_desc: z.string().min(1).max(255),
+  /**
+   * Mime Type
+   */
   mime_type: z.string().min(1).max(120),
-  size: z.union([z.int().min(0), z.null()]).optional(),
-  uri: z.union([z.string().max(1000), z.null()]).optional(),
-  deref_uri: z.union([z.string(), z.null()]).optional(),
-  digest: z.union([z.string().max(255), z.null()]).optional(),
+  /**
+   * Size
+   */
+  size: z.union([z.int().min(0), z.null().nullable()]).optional(),
+  /**
+   * Uri
+   */
+  uri: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Deref Uri
+   */
+  deref_uri: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Digest
+   */
+  digest: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Sequence
+   */
   sequence: z.int(),
 });

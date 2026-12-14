@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesCreateStockMovement } from "../clients/storesCreateStockMovement.js";
-import type {
-  StoresCreateStockMovementOptions,
-  StoresCreateStockMovementStatus201,
-  StoresCreateStockMovementStatus400,
-  StoresCreateStockMovementStatus401,
-  StoresCreateStockMovementStatus403,
-  StoresCreateStockMovementStatus404,
-  StoresCreateStockMovementStatus409,
-  StoresCreateStockMovementStatus422,
-} from "../models/StoresCreateStockMovement.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StockMovementCreate } from "../models/StockMovementCreate.js";
+import type { StockMovementPublic } from "../models/StockMovementPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCreateStockMovementOptions = {
+  body: StockMovementCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const storesCreateStockMovementMutationKey = () =>
   [{ url: "/api/v1/stores/stock-movements" }] as const;
 
 export function storesCreateStockMovementMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storesCreateStockMovementMutationKey();
   return mutationOptions<
-    StoresCreateStockMovementStatus201,
+    StockMovementPublic,
     ResponseErrorConfig<
-      | StoresCreateStockMovementStatus400
-      | StoresCreateStockMovementStatus401
-      | StoresCreateStockMovementStatus403
-      | StoresCreateStockMovementStatus404
-      | StoresCreateStockMovementStatus409
-      | StoresCreateStockMovementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateStockMovementOptions,
     TContext
@@ -56,27 +60,36 @@ export function storesCreateStockMovementMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/stores/stock-movements`
  * @description Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant.
  * @summary Record a receipt, issue or stock-count adjustment
- * {@link /api/v1/stores/stock-movements}
  */
 export function useStoresCreateStockMovement<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StoresCreateStockMovementStatus201,
+      StockMovementPublic,
       ResponseErrorConfig<
-        | StoresCreateStockMovementStatus400
-        | StoresCreateStockMovementStatus401
-        | StoresCreateStockMovementStatus403
-        | StoresCreateStockMovementStatus404
-        | StoresCreateStockMovementStatus409
-        | StoresCreateStockMovementStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       StoresCreateStockMovementOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useStoresCreateStockMovement<TContext>(
   const baseOptions = storesCreateStockMovementMutationOptions(
     config
   ) as UseMutationOptions<
-    StoresCreateStockMovementStatus201,
+    StockMovementPublic,
     ResponseErrorConfig<
-      | StoresCreateStockMovementStatus400
-      | StoresCreateStockMovementStatus401
-      | StoresCreateStockMovementStatus403
-      | StoresCreateStockMovementStatus404
-      | StoresCreateStockMovementStatus409
-      | StoresCreateStockMovementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateStockMovementOptions,
     TContext
   >;
 
   return useMutation<
-    StoresCreateStockMovementStatus201,
+    StockMovementPublic,
     ResponseErrorConfig<
-      | StoresCreateStockMovementStatus400
-      | StoresCreateStockMovementStatus401
-      | StoresCreateStockMovementStatus403
-      | StoresCreateStockMovementStatus404
-      | StoresCreateStockMovementStatus409
-      | StoresCreateStockMovementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateStockMovementOptions,
     TContext
@@ -121,14 +134,14 @@ export function useStoresCreateStockMovement<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StoresCreateStockMovementStatus201,
+    StockMovementPublic,
     ResponseErrorConfig<
-      | StoresCreateStockMovementStatus400
-      | StoresCreateStockMovementStatus401
-      | StoresCreateStockMovementStatus403
-      | StoresCreateStockMovementStatus404
-      | StoresCreateStockMovementStatus409
-      | StoresCreateStockMovementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateStockMovementOptions,
     TContext

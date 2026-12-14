@@ -11,43 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListOrgPairings } from "../clients/ticketingListOrgPairings.js";
-import type {
-  TicketingListOrgPairingsOptions,
-  TicketingListOrgPairingsStatus200,
-  TicketingListOrgPairingsStatus400,
-  TicketingListOrgPairingsStatus401,
-  TicketingListOrgPairingsStatus403,
-  TicketingListOrgPairingsStatus404,
-  TicketingListOrgPairingsStatus422,
-} from "../models/TicketingListOrgPairings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingPairingPublic } from "../models/TicketingPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListOrgPairingsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type TicketingListOrgPairingsStatus200 = TicketingPairingPublic[];
 
 export const ticketingListOrgPairingsQueryKey = ({
   path,
-}: Omit<TicketingListOrgPairingsOptions, "headers">) =>
+  headers,
+}: Omit<TicketingListOrgPairingsOptions, "headers"> & {
+  headers?: TicketingListOrgPairingsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/ticketing/org/events/:event_id/pairings", params: path },
   ] as const;
 
-type TicketingListOrgPairingsQueryKey = ReturnType<
+export type TicketingListOrgPairingsQueryKey = ReturnType<
   typeof ticketingListOrgPairingsQueryKey
 >;
 
 export function ticketingListOrgPairingsQueryOptions(
   { path, headers }: TicketingListOrgPairingsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = ticketingListOrgPairingsQueryKey({ path });
+  const queryKey = ticketingListOrgPairingsQueryKey({ path, headers });
   return queryOptions<
     TicketingListOrgPairingsStatus200,
     ResponseErrorConfig<
-      | TicketingListOrgPairingsStatus400
-      | TicketingListOrgPairingsStatus401
-      | TicketingListOrgPairingsStatus403
-      | TicketingListOrgPairingsStatus404
-      | TicketingListOrgPairingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingListOrgPairingsStatus200,
     typeof queryKey
@@ -66,9 +76,9 @@ export function ticketingListOrgPairingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/pairings`
  * @description Every gate pairing of one event, newest first. Secrets are never returned here; the secret is shown once, when the code is made. Needs ticketing.gates.manage.
  * @summary List gate QR codes of my organisation's event
- * {@link /api/v1/ticketing/org/events/:event_id/pairings}
  */
 export function useTicketingListOrgPairings<
   TData = TicketingListOrgPairingsStatus200,
@@ -91,11 +101,7 @@ export function useTicketingListOrgPairings<
       QueryObserverOptions<
         TicketingListOrgPairingsStatus200,
         ResponseErrorConfig<
-          | TicketingListOrgPairingsStatus400
-          | TicketingListOrgPairingsStatus401
-          | TicketingListOrgPairingsStatus403
-          | TicketingListOrgPairingsStatus404
-          | TicketingListOrgPairingsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +109,16 @@ export function useTicketingListOrgPairings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +142,9 @@ export function useTicketingListOrgPairings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingListOrgPairingsStatus400
-      | TicketingListOrgPairingsStatus401
-      | TicketingListOrgPairingsStatus403
-      | TicketingListOrgPairingsStatus404
-      | TicketingListOrgPairingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

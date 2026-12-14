@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storesGetRequisition } from "../clients/storesGetRequisition.js";
-import type {
-  StoresGetRequisitionOptions,
-  StoresGetRequisitionStatus200,
-  StoresGetRequisitionStatus401,
-  StoresGetRequisitionStatus403,
-  StoresGetRequisitionStatus404,
-  StoresGetRequisitionStatus422,
-} from "../models/StoresGetRequisition.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresGetRequisitionOptions = {
+  body?: never;
+  path: {
+    requisition_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const storesGetRequisitionQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const storesGetRequisitionQueryKey = ({
     { url: "/api/v1/stores/requisitions/:requisition_id", params: path },
   ] as const;
 
-type StoresGetRequisitionQueryKey = ReturnType<
+export type StoresGetRequisitionQueryKey = ReturnType<
   typeof storesGetRequisitionQueryKey
 >;
 
 export function storesGetRequisitionQueryOptions(
   { path }: StoresGetRequisitionOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = storesGetRequisitionQueryKey({ path });
   return queryOptions<
-    StoresGetRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresGetRequisitionStatus401
-      | StoresGetRequisitionStatus403
-      | StoresGetRequisitionStatus404
-      | StoresGetRequisitionStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    StoresGetRequisitionStatus200,
+    RequisitionPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function storesGetRequisitionQueryOptions(
 }
 
 /**
+ * `GET /api/v1/stores/requisitions/{requisition_id}`
  * @description Visible to the requester and department approvers or managers; anyone else gets 404.
  * @summary Get a requisition
- * {@link /api/v1/stores/requisitions/:requisition_id}
  */
 export function useStoresGetRequisition<
-  TData = StoresGetRequisitionStatus200,
-  TQueryData = StoresGetRequisitionStatus200,
+  TData = RequisitionPublic,
+  TQueryData = RequisitionPublic,
   TQueryKey extends QueryKey = StoresGetRequisitionQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useStoresGetRequisition<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        StoresGetRequisitionStatus200,
+        RequisitionPublic,
         ResponseErrorConfig<
-          | StoresGetRequisitionStatus401
-          | StoresGetRequisitionStatus403
-          | StoresGetRequisitionStatus404
-          | StoresGetRequisitionStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useStoresGetRequisition<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,9 @@ export function useStoresGetRequisition<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | StoresGetRequisitionStatus401
-      | StoresGetRequisitionStatus403
-      | StoresGetRequisitionStatus404
-      | StoresGetRequisitionStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

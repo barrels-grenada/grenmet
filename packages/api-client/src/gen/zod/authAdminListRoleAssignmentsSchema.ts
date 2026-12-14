@@ -8,21 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { userRoleAssignmentsPublicSchema } from "./userRoleAssignmentsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminListRoleAssignmentsQueryUserIdSchema = z.uuid();
 
+/**
+ * UserRoleAssignmentsPublic
+ */
 export const authAdminListRoleAssignmentsStatus200Schema =
   userRoleAssignmentsPublicSchema;
 
-export const authAdminListRoleAssignmentsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListRoleAssignmentsStatus401Schema = apiErrorSchema;
 
-export const authAdminListRoleAssignmentsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListRoleAssignmentsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAdminListRoleAssignmentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authAdminListRoleAssignmentsResponseSchema =
   authAdminListRoleAssignmentsStatus200Schema;
@@ -34,5 +48,5 @@ export const authAdminListRoleAssignmentsErrorSchema = z.union([
 ]);
 
 export const authAdminListRoleAssignmentsQuerySchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminListRoleAssignmentsQueryUserIdSchema,
 });

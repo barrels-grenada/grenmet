@@ -9,19 +9,30 @@ import { synopValidationRequestSchema } from "./synopValidationRequestSchema.js"
 import { synopValidationResponseSchema } from "./synopValidationResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SynopValidationResponse
+ */
 export const eregisterValidateSynopObservationStatus200Schema =
   synopValidationResponseSchema;
 
-export const eregisterValidateSynopObservationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterValidateSynopObservationStatus401Schema = apiErrorSchema;
 
-export const eregisterValidateSynopObservationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterValidateSynopObservationStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eregisterValidateSynopObservationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eregisterValidateSynopObservationResponseSchema =
   eregisterValidateSynopObservationStatus200Schema;
@@ -32,5 +43,8 @@ export const eregisterValidateSynopObservationErrorSchema = z.union([
   eregisterValidateSynopObservationStatus422Schema,
 ]);
 
+/**
+ * SynopValidationRequest
+ */
 export const eregisterValidateSynopObservationBodySchema =
   synopValidationRequestSchema;

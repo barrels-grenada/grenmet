@@ -5,22 +5,17 @@
 
 /**
  * @description Returned only when a site is created or its token rotated.
- * @type object
  */
 export type ClockSiteIssued = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
   name: string;
   is_active: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   token: string;

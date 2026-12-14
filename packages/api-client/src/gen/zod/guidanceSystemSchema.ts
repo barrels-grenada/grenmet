@@ -7,16 +7,51 @@ import * as z from "zod";
 import { guidanceFactSchema } from "./guidanceFactSchema.js";
 import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 
+/**
+ * GuidanceSystem
+ */
 export const guidanceSystemSchema = z.strictObject({
+  /**
+   * Id
+   */
   id: z.uuid(),
-  source_feature_key: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Source Feature Key
+   */
+  source_feature_key: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Name
+   */
   name: z.string().max(300),
   feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
-  tracked_system_id: z.union([z.uuid(), z.null()]).optional(),
-  parent_system_id: z.union([z.uuid(), z.null()]).optional(),
-  suggested_parent_system_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Tracked System Id
+   */
+  tracked_system_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Parent System Id
+   */
+  parent_system_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Suggested Parent System Id
+   */
+  suggested_parent_system_id: z
+    .union([z.uuid(), z.null().nullable()])
+    .optional(),
+  /**
+   * Relationship Confirmed
+   */
   relationship_confirmed: z.boolean().optional().default(false),
+  /**
+   * Narrative
+   */
   narrative: z.string().max(12000).optional().default(""),
+  /**
+   * Local Assessment
+   */
   local_assessment: z.string().max(12000).optional().default(""),
+  /**
+   * Facts
+   */
   facts: z.array(guidanceFactSchema).max(100).optional(),
 });

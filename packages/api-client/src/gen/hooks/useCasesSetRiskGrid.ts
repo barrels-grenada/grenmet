@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesSetRiskGrid } from "../clients/casesSetRiskGrid.js";
-import type {
-  CasesSetRiskGridOptions,
-  CasesSetRiskGridStatus200,
-  CasesSetRiskGridStatus400,
-  CasesSetRiskGridStatus401,
-  CasesSetRiskGridStatus403,
-  CasesSetRiskGridStatus404,
-  CasesSetRiskGridStatus409,
-  CasesSetRiskGridStatus422,
-} from "../models/CasesSetRiskGrid.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseRiskGridPublic } from "../models/CaseRiskGridPublic.js";
+import type { CaseRiskGridUpdate } from "../models/CaseRiskGridUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesSetRiskGridOptions = {
+  body: CaseRiskGridUpdate;
+  path: {
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesSetRiskGridMutationKey = () =>
   [{ url: "/api/v1/cases/org/:programme/risk-grid" }] as const;
 
 export function casesSetRiskGridMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesSetRiskGridMutationKey();
   return mutationOptions<
-    CasesSetRiskGridStatus200,
+    CaseRiskGridPublic,
     ResponseErrorConfig<
-      | CasesSetRiskGridStatus400
-      | CasesSetRiskGridStatus401
-      | CasesSetRiskGridStatus403
-      | CasesSetRiskGridStatus404
-      | CasesSetRiskGridStatus409
-      | CasesSetRiskGridStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesSetRiskGridOptions,
     TContext
@@ -58,27 +66,36 @@ export function casesSetRiskGridMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/cases/org/{programme}/risk-grid`
  * @description Two to seven levels each way and exactly one band (`acceptable`, `tolerable`, `intolerable`) per cell. Past assessments keep the labels and band they were made with.
  * @summary Set the organisation's own risk grid
- * {@link /api/v1/cases/org/:programme/risk-grid}
  */
 export function useCasesSetRiskGrid<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesSetRiskGridStatus200,
+      CaseRiskGridPublic,
       ResponseErrorConfig<
-        | CasesSetRiskGridStatus400
-        | CasesSetRiskGridStatus401
-        | CasesSetRiskGridStatus403
-        | CasesSetRiskGridStatus404
-        | CasesSetRiskGridStatus409
-        | CasesSetRiskGridStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesSetRiskGridOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useCasesSetRiskGrid<TContext>(
   const baseOptions = casesSetRiskGridMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesSetRiskGridStatus200,
+    CaseRiskGridPublic,
     ResponseErrorConfig<
-      | CasesSetRiskGridStatus400
-      | CasesSetRiskGridStatus401
-      | CasesSetRiskGridStatus403
-      | CasesSetRiskGridStatus404
-      | CasesSetRiskGridStatus409
-      | CasesSetRiskGridStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesSetRiskGridOptions,
     TContext
   >;
 
   return useMutation<
-    CasesSetRiskGridStatus200,
+    CaseRiskGridPublic,
     ResponseErrorConfig<
-      | CasesSetRiskGridStatus400
-      | CasesSetRiskGridStatus401
-      | CasesSetRiskGridStatus403
-      | CasesSetRiskGridStatus404
-      | CasesSetRiskGridStatus409
-      | CasesSetRiskGridStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesSetRiskGridOptions,
     TContext
@@ -123,14 +140,14 @@ export function useCasesSetRiskGrid<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesSetRiskGridStatus200,
+    CaseRiskGridPublic,
     ResponseErrorConfig<
-      | CasesSetRiskGridStatus400
-      | CasesSetRiskGridStatus401
-      | CasesSetRiskGridStatus403
-      | CasesSetRiskGridStatus404
-      | CasesSetRiskGridStatus409
-      | CasesSetRiskGridStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesSetRiskGridOptions,
     TContext

@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreatePeriodOptions,
-  HrCreatePeriodResponses,
-} from "../models/HrCreatePeriod.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodCreate } from "../models/RosterPeriodCreate.js";
+import type { RosterPeriodPublic } from "../models/RosterPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePeriodResponses = {
+  "201": RosterPeriodPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/rosters/periods`
  * @description Create a new roster period. Requires roster.manage permission.
  * @summary Create roster period
- * {@link /api/v1/hr/rosters/periods}
  */
 export function hrCreatePeriod<ThrowOnError extends boolean = true>(
-  options: Options<HrCreatePeriodOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterPeriodCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreatePeriodResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreatePeriodResponses, ThrowOnError>>(
+    apiClient<HrCreatePeriodResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/rosters/periods",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreatePeriodResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

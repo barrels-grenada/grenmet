@@ -7,20 +7,65 @@ import * as z from "zod";
 import { listingCardPropertiesCurrencyEnumSchema } from "./listingCardPropertiesCurrencyEnumSchema.js";
 import { outletTicketSchema } from "./outletTicketSchema.js";
 
+/**
+ * OutletSale
+ */
 export const outletSaleSchema = z.object({
+  /**
+   * Order Id
+   */
   order_id: z.uuid(),
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
+  /**
+   * Listing Title
+   */
   listing_title: z.string(),
+  /**
+   * Venue
+   */
   venue: z.string(),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
   currency: listingCardPropertiesCurrencyEnumSchema,
+  /**
+   * Total Minor
+   */
   total_minor: z.int(),
+  /**
+   * Collected Minor
+   */
   collected_minor: z.int(),
-  buyer_name: z.union([z.string(), z.null()]).optional(),
-  buyer_phone: z.union([z.string(), z.null()]).optional(),
-  sold_by_name: z.union([z.string(), z.null()]).optional(),
-  till_session_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Buyer Name
+   */
+  buyer_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Buyer Phone
+   */
+  buyer_phone: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Sold By Name
+   */
+  sold_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Till Session Id
+   */
+  till_session_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Repeat
+   */
   repeat: z.boolean().optional().default(false),
+  /**
+   * Tickets
+   */
   tickets: z.array(outletTicketSchema),
 });

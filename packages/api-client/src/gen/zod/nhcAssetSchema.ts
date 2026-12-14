@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * NhcAsset
+ */
 export const nhcAssetSchema = z.object({
+  /**
+   * Asset Id
+   */
   asset_id: z.uuid(),
+  /**
+   * Role
+   */
   role: z.string(),
+  /**
+   * Media Type
+   */
   media_type: z.string(),
+  /**
+   * Byte Size
+   */
   byte_size: z.int(),
 });

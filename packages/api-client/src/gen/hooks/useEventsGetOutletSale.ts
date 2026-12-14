@@ -11,17 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetOutletSale } from "../clients/eventsGetOutletSale.js";
-import type {
-  EventsGetOutletSaleOptions,
-  EventsGetOutletSaleStatus200,
-  EventsGetOutletSaleStatus401,
-  EventsGetOutletSaleStatus403,
-  EventsGetOutletSaleStatus404,
-  EventsGetOutletSaleStatus409,
-  EventsGetOutletSaleStatus422,
-  EventsGetOutletSaleStatus429,
-} from "../models/EventsGetOutletSale.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OutletSale } from "../models/OutletSale.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetOutletSaleOptions = {
+  body?: never;
+  path: {
+    listing_id: string;
+    order_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
+
+type EventsGetOutletSaleStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetOutletSaleQueryKey = ({
   path,
@@ -35,28 +44,31 @@ export const eventsGetOutletSaleQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EventsGetOutletSaleQueryKey = ReturnType<
+export type EventsGetOutletSaleQueryKey = ReturnType<
   typeof eventsGetOutletSaleQueryKey
 >;
 
 export function eventsGetOutletSaleQueryOptions(
   { path, query }: EventsGetOutletSaleOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetOutletSaleQueryKey({ path, query });
   return queryOptions<
-    EventsGetOutletSaleStatus200,
+    OutletSale,
     ResponseErrorConfig<
-      | EventsGetOutletSaleStatus401
-      | EventsGetOutletSaleStatus403
-      | EventsGetOutletSaleStatus404
-      | EventsGetOutletSaleStatus409
-      | EventsGetOutletSaleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetOutletSaleStatus429
     >,
-    EventsGetOutletSaleStatus200,
+    OutletSale,
     typeof queryKey
   >({
     queryKey,
@@ -73,13 +85,13 @@ export function eventsGetOutletSaleQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/outlet/sales/{order_id}`
  * @description One outlet sale with its tickets and QR tokens, for printing or reprinting.
  * @summary Get an outlet sale
- * {@link /api/v1/events/manage/:listing_id/outlet/sales/:order_id}
  */
 export function useEventsGetOutletSale<
-  TData = EventsGetOutletSaleStatus200,
-  TQueryData = EventsGetOutletSaleStatus200,
+  TData = OutletSale,
+  TQueryData = OutletSale,
   TQueryKey extends QueryKey = EventsGetOutletSaleQueryKey,
 >(
   {
@@ -96,13 +108,13 @@ export function useEventsGetOutletSale<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetOutletSaleStatus200,
+        OutletSale,
         ResponseErrorConfig<
-          | EventsGetOutletSaleStatus401
-          | EventsGetOutletSaleStatus403
-          | EventsGetOutletSaleStatus404
-          | EventsGetOutletSaleStatus409
-          | EventsGetOutletSaleStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetOutletSaleStatus429
         >,
         TData,
@@ -111,7 +123,16 @@ export function useEventsGetOutletSale<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,16 +155,14 @@ export function useEventsGetOutletSale<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetOutletSaleStatus401
-      | EventsGetOutletSaleStatus403
-      | EventsGetOutletSaleStatus404
-      | EventsGetOutletSaleStatus409
-      | EventsGetOutletSaleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetOutletSaleStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

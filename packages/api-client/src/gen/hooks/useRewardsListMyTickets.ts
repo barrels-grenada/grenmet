@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListMyTickets } from "../clients/rewardsListMyTickets.js";
-import type {
-  RewardsListMyTicketsStatus200,
-  RewardsListMyTicketsStatus401,
-  RewardsListMyTicketsStatus403,
-  RewardsListMyTicketsStatus422,
-} from "../models/RewardsListMyTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketSummary } from "../models/TicketSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMyTicketsStatus200 = TicketSummary[];
 
 export const rewardsListMyTicketsQueryKey = () =>
   [{ url: "/api/v1/rewards/me/tickets" }] as const;
 
-type RewardsListMyTicketsQueryKey = ReturnType<
+export type RewardsListMyTicketsQueryKey = ReturnType<
   typeof rewardsListMyTicketsQueryKey
 >;
 
 export function rewardsListMyTicketsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListMyTicketsQueryKey();
   return queryOptions<
     RewardsListMyTicketsStatus200,
-    ResponseErrorConfig<
-      | RewardsListMyTicketsStatus401
-      | RewardsListMyTicketsStatus403
-      | RewardsListMyTicketsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     RewardsListMyTicketsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function rewardsListMyTicketsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/tickets`
  * @description The account's Events tickets for the Barrels ID page, read-only. Manage tickets in Barrels Events.
  * @summary My tickets (account page)
- * {@link /api/v1/rewards/me/tickets}
  */
 export function useRewardsListMyTickets<
   TData = RewardsListMyTicketsStatus200,
@@ -67,18 +66,23 @@ export function useRewardsListMyTickets<
     query?: Partial<
       QueryObserverOptions<
         RewardsListMyTicketsStatus200,
-        ResponseErrorConfig<
-          | RewardsListMyTicketsStatus401
-          | RewardsListMyTicketsStatus403
-          | RewardsListMyTicketsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +99,8 @@ export function useRewardsListMyTickets<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsListMyTicketsStatus401
-      | RewardsListMyTicketsStatus403
-      | RewardsListMyTicketsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capValidateAlert } from "../clients/capValidateAlert.js";
-import type {
-  CapValidateAlertOptions,
-  CapValidateAlertStatus200,
-  CapValidateAlertStatus401,
-  CapValidateAlertStatus403,
-  CapValidateAlertStatus404,
-  CapValidateAlertStatus422,
-} from "../models/CapValidateAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapValidationResult } from "../models/CapValidationResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapValidateAlertOptions = {
+  body?: never;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capValidateAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/validate" }] as const;
 
 export function capValidateAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capValidateAlertMutationKey();
   return mutationOptions<
-    CapValidateAlertStatus200,
+    CapValidationResult,
     ResponseErrorConfig<
-      | CapValidateAlertStatus401
-      | CapValidateAlertStatus403
-      | CapValidateAlertStatus404
-      | CapValidateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapValidateAlertOptions,
     TContext
@@ -48,25 +52,31 @@ export function capValidateAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/validate`
  * @description Runs CAP and domain validation against the selected alert and returns field-level validation results.
  * @summary Validate a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/validate}
  */
 export function useCapValidateAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapValidateAlertStatus200,
+      CapValidationResult,
       ResponseErrorConfig<
-        | CapValidateAlertStatus401
-        | CapValidateAlertStatus403
-        | CapValidateAlertStatus404
-        | CapValidateAlertStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapValidateAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,24 +88,18 @@ export function useCapValidateAlert<TContext>(
   const baseOptions = capValidateAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapValidateAlertStatus200,
+    CapValidationResult,
     ResponseErrorConfig<
-      | CapValidateAlertStatus401
-      | CapValidateAlertStatus403
-      | CapValidateAlertStatus404
-      | CapValidateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapValidateAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapValidateAlertStatus200,
+    CapValidationResult,
     ResponseErrorConfig<
-      | CapValidateAlertStatus401
-      | CapValidateAlertStatus403
-      | CapValidateAlertStatus404
-      | CapValidateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapValidateAlertOptions,
     TContext
@@ -107,12 +111,9 @@ export function useCapValidateAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapValidateAlertStatus200,
+    CapValidationResult,
     ResponseErrorConfig<
-      | CapValidateAlertStatus401
-      | CapValidateAlertStatus403
-      | CapValidateAlertStatus404
-      | CapValidateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapValidateAlertOptions,
     TContext

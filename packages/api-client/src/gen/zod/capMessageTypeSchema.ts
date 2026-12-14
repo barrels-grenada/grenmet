@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapMessageType
+ */
 export const capMessageTypeSchema = z.enum([
   "Alert",
   "Update",

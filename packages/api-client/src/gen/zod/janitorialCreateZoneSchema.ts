@@ -8,31 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 import { zoneCreateSchema } from "./zoneCreateSchema.js";
 
+/**
+ * JanitorialZone
+ */
 export const janitorialCreateZoneStatus201Schema = janitorialZoneSchema;
 
-export const janitorialCreateZoneStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateZoneStatus401Schema = apiErrorSchema;
 
-export const janitorialCreateZoneStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateZoneStatus403Schema = apiErrorSchema;
 
-export const janitorialCreateZoneStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateZoneStatus404Schema = apiErrorSchema;
 
-export const janitorialCreateZoneStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateZoneStatus409Schema = apiErrorSchema;
 
-export const janitorialCreateZoneStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateZoneStatus422Schema = apiErrorSchema;
 
-export const janitorialCreateZoneStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateZoneStatus503Schema = apiErrorSchema;
 
 export const janitorialCreateZoneResponseSchema =
   janitorialCreateZoneStatus201Schema;
@@ -46,4 +61,7 @@ export const janitorialCreateZoneErrorSchema = z.union([
   janitorialCreateZoneStatus503Schema,
 ]);
 
+/**
+ * ZoneCreate
+ */
 export const janitorialCreateZoneBodySchema = zoneCreateSchema;

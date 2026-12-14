@@ -4,32 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchEditionsOptions,
-  WxwatchEditionsResponses,
-} from "../models/WxwatchEditions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcEditionPropertiesFamilyEnum } from "../models/NhcEditionPropertiesFamilyEnum.js";
+import type { NhcPage } from "../models/NhcPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchEditionsResponses = {
+  "200": NhcPage;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/wxwatch/nhc/editions`
  * @description Latest active products or collected edition history; meteorological and collection times remain separate.
  * @summary Browse NHC guidance
- * {@link /api/v1/wxwatch/nhc/editions}
  */
 export function wxwatchEditions<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchEditionsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        family?: NhcEditionPropertiesFamilyEnum | null;
+        product?: string | null;
+        storm?: string | null;
+        start?: string | null;
+        end?: string | null;
+        latest?: boolean;
+        offset?: number;
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<WxwatchEditionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchEditionsResponses, ThrowOnError>>(
+    apiClient<WxwatchEditionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/nhc/editions",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchEditionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

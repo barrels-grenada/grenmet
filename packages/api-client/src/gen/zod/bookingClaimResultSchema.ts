@@ -6,9 +6,18 @@
 import * as z from "zod";
 import { bookingClaimItemSchema } from "./bookingClaimItemSchema.js";
 
+/**
+ * BookingClaimResult
+ */
 export const bookingClaimResultSchema = z.object({
-  results: z
-    .array(bookingClaimItemSchema)
-    .describe("One entry per requested booking id, in request order."),
-  claimed: z.int().describe("How many requested bookings were linked now."),
+  /**
+   * Results
+   * One entry per requested booking id, in request order.
+   */
+  results: z.array(bookingClaimItemSchema),
+  /**
+   * Claimed
+   * How many requested bookings were linked now.
+   */
+  claimed: z.int(),
 });

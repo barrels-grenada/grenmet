@@ -8,47 +8,71 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { trainingRecordListSchema } from "./trainingRecordListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrGetTrainingRecordsQueryOrganisationIdSchema = z.string();
 
+/**
+ * User Id
+ */
 export const hrGetTrainingRecordsQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Include Archived
+ */
 export const hrGetTrainingRecordsQueryIncludeArchivedSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetTrainingRecordsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetTrainingRecordsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * TrainingRecordList
+ */
 export const hrGetTrainingRecordsStatus200Schema = trainingRecordListSchema;
 
-export const hrGetTrainingRecordsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTrainingRecordsStatus401Schema = apiErrorSchema;
 
-export const hrGetTrainingRecordsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTrainingRecordsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetTrainingRecordsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetTrainingRecordsResponseSchema =
   hrGetTrainingRecordsStatus200Schema;
@@ -60,21 +84,9 @@ export const hrGetTrainingRecordsErrorSchema = z.union([
 ]);
 
 export const hrGetTrainingRecordsQuerySchema = z.object({
-  organisation_id: z.string(),
-  user_id: z.union([z.uuid(), z.null()]).optional(),
-  include_archived: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: hrGetTrainingRecordsQueryOrganisationIdSchema,
+  user_id: hrGetTrainingRecordsQueryUserIdSchema,
+  include_archived: hrGetTrainingRecordsQueryIncludeArchivedSchema,
+  page: hrGetTrainingRecordsQueryPageSchema,
+  size: hrGetTrainingRecordsQuerySizeSchema,
 });

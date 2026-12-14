@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSetClockSiteActive } from "../clients/hrSetClockSiteActive.js";
-import type {
-  HrSetClockSiteActiveOptions,
-  HrSetClockSiteActiveStatus200,
-  HrSetClockSiteActiveStatus401,
-  HrSetClockSiteActiveStatus403,
-  HrSetClockSiteActiveStatus404,
-  HrSetClockSiteActiveStatus422,
-} from "../models/HrSetClockSiteActive.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockSiteActive } from "../models/ClockSiteActive.js";
+import type { ClockSitePublic } from "../models/ClockSitePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSetClockSiteActiveOptions = {
+  body: ClockSiteActive;
+  path: {
+    site_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSetClockSiteActiveMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/clock-sites/:site_id/active" }] as const;
 
 export function hrSetClockSiteActiveMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSetClockSiteActiveMutationKey();
   return mutationOptions<
-    HrSetClockSiteActiveStatus200,
+    ClockSitePublic,
     ResponseErrorConfig<
-      | HrSetClockSiteActiveStatus401
-      | HrSetClockSiteActiveStatus403
-      | HrSetClockSiteActiveStatus404
-      | HrSetClockSiteActiveStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSetClockSiteActiveOptions,
     TContext
@@ -53,25 +58,31 @@ export function hrSetClockSiteActiveMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active`
  * @description A deactivated site rejects every scan. Requires roster.manage in the department scope.
  * @summary Activate or deactivate a clock site
- * {@link /api/v1/hr/attendance/clock-sites/:site_id/active}
  */
 export function useHrSetClockSiteActive<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSetClockSiteActiveStatus200,
+      ClockSitePublic,
       ResponseErrorConfig<
-        | HrSetClockSiteActiveStatus401
-        | HrSetClockSiteActiveStatus403
-        | HrSetClockSiteActiveStatus404
-        | HrSetClockSiteActiveStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrSetClockSiteActiveOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useHrSetClockSiteActive<TContext>(
   const baseOptions = hrSetClockSiteActiveMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSetClockSiteActiveStatus200,
+    ClockSitePublic,
     ResponseErrorConfig<
-      | HrSetClockSiteActiveStatus401
-      | HrSetClockSiteActiveStatus403
-      | HrSetClockSiteActiveStatus404
-      | HrSetClockSiteActiveStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSetClockSiteActiveOptions,
     TContext
   >;
 
   return useMutation<
-    HrSetClockSiteActiveStatus200,
+    ClockSitePublic,
     ResponseErrorConfig<
-      | HrSetClockSiteActiveStatus401
-      | HrSetClockSiteActiveStatus403
-      | HrSetClockSiteActiveStatus404
-      | HrSetClockSiteActiveStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSetClockSiteActiveOptions,
     TContext
@@ -112,12 +117,9 @@ export function useHrSetClockSiteActive<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSetClockSiteActiveStatus200,
+    ClockSitePublic,
     ResponseErrorConfig<
-      | HrSetClockSiteActiveStatus401
-      | HrSetClockSiteActiveStatus403
-      | HrSetClockSiteActiveStatus404
-      | HrSetClockSiteActiveStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSetClockSiteActiveOptions,
     TContext

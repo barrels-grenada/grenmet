@@ -8,19 +8,23 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialAccessSchema } from "./janitorialAccessSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const janitorialGetAccessStatus200Schema =
-  janitorialAccessSchema.describe(
-    "What the signed-in user may do; the API still enforces every rule."
-  );
+/**
+ * JanitorialAccess
+ * What the signed-in user may do; the API still enforces every rule.
+ */
+export const janitorialGetAccessStatus200Schema = janitorialAccessSchema;
 
-export const janitorialGetAccessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetAccessStatus401Schema = apiErrorSchema;
 
-export const janitorialGetAccessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const janitorialGetAccessStatus422Schema = validationErrorResponseSchema;
 
 export const janitorialGetAccessResponseSchema =
   janitorialGetAccessStatus200Schema;

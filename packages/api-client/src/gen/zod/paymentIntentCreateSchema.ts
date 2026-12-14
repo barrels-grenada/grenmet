@@ -6,29 +6,58 @@
 import * as z from "zod";
 import { providerKeySchema } from "./providerKeySchema.js";
 
+/**
+ * PaymentIntentCreate
+ */
 export const paymentIntentCreateSchema = z.object({
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int().min(1).max(1000000000),
+  /**
+   * Currency
+   * @example 'XCD'
+   */
   currency: z
     .string()
     .regex(/^[A-Z]{3}$/)
     .optional()
-    .default("XCD")
-    .meta({ examples: ["XCD"] }),
+    .default("XCD"),
+  /**
+   * ProviderKey
+   */
   provider: providerKeySchema.optional().default("manual"),
+  /**
+   * Source Type
+   * @example 'bookings.deposit'
+   */
   source_type: z
     .string()
     .min(3)
     .max(60)
-    .regex(/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/)
-    .meta({ examples: ["bookings.deposit"] }),
-  source_id: z.union([z.string().min(1).max(120), z.null()]).optional(),
+    .regex(/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/),
+  /**
+   * Source Id
+   */
+  source_id: z
+    .union([z.string().min(1).max(120), z.null().nullable()])
+    .optional(),
+  /**
+   * Customer Email
+   * Hashed on receipt and never stored or sent to the provider.
+   */
   customer_email: z
-    .union([z.string().max(254), z.null()])
-    .optional()
-    .describe("Hashed on receipt and never stored or sent to the provider."),
+    .union([z.string().max(254), z.null().nullable()])
+    .optional(),
+  /**
+   * Metadata
+   * Small labels about the sale. Must not contain personal data.
+   */
   metadata: z
     .record(z.string(), z.union([z.string(), z.int(), z.boolean()]))
-    .optional()
-    .describe("Small labels about the sale. Must not contain personal data."),
+    .optional(),
+  /**
+   * Idempotency Key
+   */
   idempotency_key: z.string().min(8).max(120),
 });

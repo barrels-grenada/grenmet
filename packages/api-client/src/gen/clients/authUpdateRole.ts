@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthUpdateRoleOptions,
-  AuthUpdateRoleResponses,
-} from "../models/AuthUpdateRole.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RolePublic } from "../models/RolePublic.js";
+import type { RoleUpdate } from "../models/RoleUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateRoleResponses = {
+  "200": RolePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/auth/roles/{role_id}`
  * @description Update a role's name or description (superuser only; the admin console also needs a recent step-up).
  * @summary Update role
- * {@link /api/v1/auth/roles/:role_id}
  */
 export function authUpdateRole<ThrowOnError extends boolean = true>(
-  options: Options<AuthUpdateRoleOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RoleUpdate;
+      path: {
+        role_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthUpdateRoleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthUpdateRoleResponses, ThrowOnError>>(
+    apiClient<AuthUpdateRoleResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/auth/roles/{role_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthUpdateRoleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

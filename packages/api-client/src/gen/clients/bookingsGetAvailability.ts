@@ -4,28 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetAvailabilityOptions,
-  BookingsGetAvailabilityResponses,
-} from "../models/BookingsGetAvailability.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingAvailability } from "../models/BookingAvailability.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetAvailabilityResponses = {
+  "200": BookingAvailability;
+  "400": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/public/{slug}/availability`
  * @description Open start times for a service between two local dates (at most 14 days), optionally for one provider and with `add_on_ids`, which make the slot longer. Times are UTC; `timezone` is the business's local zone for display. `due_at_booking_minor` is what booking this service with those add-ons charges now, so the storefront can show the real amount.
  * @summary List open booking slots
- * {@link /api/v1/bookings/public/:slug/availability}
  */
 export function bookingsGetAvailability<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetAvailabilityOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        slug: string;
+      };
+      query: {
+        service_id: string;
+        first_day: string;
+        last_day: string;
+        provider_id?: string | null;
+        add_on_ids?: string[] | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsGetAvailabilityResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetAvailabilityResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetAvailabilityResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/public/{slug}/availability",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsGetAvailabilityResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

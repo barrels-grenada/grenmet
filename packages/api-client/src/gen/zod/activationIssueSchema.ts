@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ActivationIssue
+ */
 export const activationIssueSchema = z.object({
+  /**
+   * Identity Confirmed
+   */
   identity_confirmed: z.boolean(),
 });

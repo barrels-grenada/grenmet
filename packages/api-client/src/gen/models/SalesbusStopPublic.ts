@@ -5,9 +5,7 @@
 
 export type SalesbusStopPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   position: number;

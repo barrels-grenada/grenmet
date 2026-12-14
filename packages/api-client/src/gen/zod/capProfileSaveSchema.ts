@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { capProfileDefinitionSchema } from "./capProfileDefinitionSchema.js";
 
+/**
+ * CapProfileSave
+ */
 export const capProfileSaveSchema = z.object({
+  /**
+   * Base Version
+   */
   base_version: z.int().min(0).optional().default(0),
+  /**
+   * CapProfileDefinition
+   */
   definition: capProfileDefinitionSchema,
 });

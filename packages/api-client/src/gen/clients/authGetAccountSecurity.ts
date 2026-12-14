@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetAccountSecurityOptions,
-  AuthGetAccountSecurityResponses,
-} from "../models/AuthGetAccountSecurity.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AccountSecurityPublic } from "../models/AccountSecurityPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetAccountSecurityResponses = {
+  "200": AccountSecurityPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/users/me/security`
  * @description Show verified sign-in methods and active sessions for the current account, without exposing session secrets. A Bookings Studio session gets only whether the account has a password and two-step (the proof "Confirm it's you" asks for): no sessions, addresses or counts.
  * @summary Read account security
- * {@link /api/v1/auth/users/me/security}
  */
 export function authGetAccountSecurity<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetAccountSecurityOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthGetAccountSecurityResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthGetAccountSecurityResponses, ThrowOnError>
+  >(
+    apiClient<AuthGetAccountSecurityResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/users/me/security",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetAccountSecurityResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -8,12 +8,10 @@ import type { BookingClaimItem } from "./BookingClaimItem.js";
 export type BookingClaimResult = {
   /**
    * @description One entry per requested booking id, in request order.
-   * @type array
    */
   results: BookingClaimItem[];
   /**
    * @description How many requested bookings were linked now.
-   * @type integer
    */
   claimed: number;
 };

@@ -7,15 +7,39 @@ import * as z from "zod";
 import { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
 import { workflowStepInstancePublicPropertiesPurposeEnumSchema } from "./workflowStepInstancePublicPropertiesPurposeEnumSchema.js";
 
+/**
+ * WorkflowStepTemplateCreate
+ */
 export const workflowStepTemplateCreateSchema = z.object({
+  /**
+   * Step Order
+   */
   step_order: z.int().min(1),
-  required_role_id: z.union([z.uuid(), z.null()]).optional(),
-  required_user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Required Role Id
+   */
+  required_role_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Required User Id
+   */
+  required_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * RoleAssignmentScope
+   */
   required_scope: roleAssignmentScopeSchema.optional().default("SELF"),
+  /**
+   * Is Required
+   */
   is_required: z.boolean().optional().default(true),
+  /**
+   * Scope Enforced
+   */
   scope_enforced: z.boolean().optional().default(true),
   purpose: workflowStepInstancePublicPropertiesPurposeEnumSchema
     .optional()
     .default("APPROVAL"),
+  /**
+   * Label
+   */
   label: z.string().min(1).max(150).optional().default("Approval"),
 });

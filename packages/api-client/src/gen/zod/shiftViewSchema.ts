@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { tripViewSchema } from "./tripViewSchema.js";
 
+/**
+ * ShiftView
+ */
 export const shiftViewSchema = z.object({
+  /**
+   * Endtime
+   */
   endTime: z.string(),
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Starttime
+   */
   startTime: z.string(),
+  /**
+   * Trips
+   */
   trips: z.array(tripViewSchema),
 });

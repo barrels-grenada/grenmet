@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-08
+**Last updated:** 2026-12-12
 
 Preview registered Claude worktrees from a Grenmet checkout:
 
@@ -64,3 +64,30 @@ as local notes, exports, `.env*` files or tool output. Any of these blocks
 removal. Preserve each one somewhere appropriate, or confirm with the owner that
 it can be discarded, and then run the preview again. Never delete it just to
 make the checkout eligible.
+
+## Merged worktrees: what is automatic and what is not
+
+Only one cleanup runs by itself: `node scripts/agents/land.mjs <n> --merge`
+ends by judging that PR's own worktree and local branch, and prints
+`worktree cleanup: removed ...` or `worktree cleanup: kept ...: <reason>`. It
+does not run when a PR is merged any other way (a plain `gh pr merge`, the
+GitHub UI, the owner's merge of an owner-merge PR), and it only sees worktrees
+on the machine where `land.mjs` ran.
+
+Everything else waits for the sweep, which no timer, routine or workflow runs.
+It is started by hand, through the owner-invoked `worktree-cleanup` skill:
+
+```bash
+node scripts/agents/worktree-clean.mjs --merged          # preview, changes nothing
+node scripts/agents/worktree-clean.mjs --merged --apply  # remove what the preview marked
+```
+
+The sweep covers registered worktrees under `<main-checkout>/.claude/worktrees/`
+and `~/worktrees/grenmet/` (`--root` narrows it to one manual directory). It
+keeps any worktree that is detached, locked, dirty, has a stash or an open PR,
+has no merged PR for its exact tip, has a running process, or was touched in
+the last two hours. So merged worktrees accumulate between sweeps; in December
+2026 most of the ~280 under `~/worktrees/grenmet/` were merged and clean. Files
+and folders in that directory that are not registered worktrees (stray logs, a
+loose `node_modules`) are never touched by the helper; deal with them by hand,
+after checking with the owner.

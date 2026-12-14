@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingRevokePairing } from "../clients/ticketingRevokePairing.js";
-import type {
-  TicketingRevokePairingOptions,
-  TicketingRevokePairingStatus200,
-  TicketingRevokePairingStatus401,
-  TicketingRevokePairingStatus403,
-  TicketingRevokePairingStatus404,
-  TicketingRevokePairingStatus422,
-} from "../models/TicketingRevokePairing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingPairingPublic } from "../models/TicketingPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingRevokePairingOptions = {
+  body?: never;
+  path: {
+    pairing_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingRevokePairingMutationKey = () =>
   [{ url: "/api/v1/ticketing/admin/pairings/:pairing_id/revoke" }] as const;
 
 export function ticketingRevokePairingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingRevokePairingMutationKey();
   return mutationOptions<
-    TicketingRevokePairingStatus200,
+    TicketingPairingPublic,
     ResponseErrorConfig<
-      | TicketingRevokePairingStatus401
-      | TicketingRevokePairingStatus403
-      | TicketingRevokePairingStatus404
-      | TicketingRevokePairingStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingRevokePairingOptions,
     TContext
@@ -52,25 +56,31 @@ export function ticketingRevokePairingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/pairings/{pairing_id}/revoke`
  * @description Ends a pairing at once, for a lost or stolen phone. Its next scan is refused. Revoking a revoked pairing changes nothing.
  * @summary Revoke a gate pairing
- * {@link /api/v1/ticketing/admin/pairings/:pairing_id/revoke}
  */
 export function useTicketingRevokePairing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingRevokePairingStatus200,
+      TicketingPairingPublic,
       ResponseErrorConfig<
-        | TicketingRevokePairingStatus401
-        | TicketingRevokePairingStatus403
-        | TicketingRevokePairingStatus404
-        | TicketingRevokePairingStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingRevokePairingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function useTicketingRevokePairing<TContext>(
   const baseOptions = ticketingRevokePairingMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingRevokePairingStatus200,
+    TicketingPairingPublic,
     ResponseErrorConfig<
-      | TicketingRevokePairingStatus401
-      | TicketingRevokePairingStatus403
-      | TicketingRevokePairingStatus404
-      | TicketingRevokePairingStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingRevokePairingOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingRevokePairingStatus200,
+    TicketingPairingPublic,
     ResponseErrorConfig<
-      | TicketingRevokePairingStatus401
-      | TicketingRevokePairingStatus403
-      | TicketingRevokePairingStatus404
-      | TicketingRevokePairingStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingRevokePairingOptions,
     TContext
@@ -111,12 +115,9 @@ export function useTicketingRevokePairing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingRevokePairingStatus200,
+    TicketingPairingPublic,
     ResponseErrorConfig<
-      | TicketingRevokePairingStatus401
-      | TicketingRevokePairingStatus403
-      | TicketingRevokePairingStatus404
-      | TicketingRevokePairingStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingRevokePairingOptions,
     TContext

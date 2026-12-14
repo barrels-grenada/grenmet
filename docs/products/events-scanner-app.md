@@ -105,8 +105,8 @@ in `public/icons/` are placeholders until final Barrels Events Scanner artwork i
   (`docker-compose.deploy.yml`). Steps for a rebuild:
   1. Create Pages project `printix-scanner-staging` through the Cloudflare API (production
      branch `main`).
-  2. `VITE_API_URL=https://api.staging.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`,
-     then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`.
+  2. `STAGING_GATE=1 VITE_API_URL=https://api.staging.barrels.gd VITE_AUTH_URL=https://auth.staging.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`,
+     then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`, and that `out/_worker.js` exists (the staging password gate, see `docs/deployment.md`). Set secret `STAGING_BASIC_AUTH` on the project.
   3. From `apps/pwa/printix`: `wrangler pages deploy out --project-name printix-scanner-staging
      --branch main`. Add custom domain `scan.staging.barrels.gd` to the project.
   4. The DNS record (already in place): CNAME `scan.staging` to
@@ -188,15 +188,28 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
 (`session.ts`, `prepare` and `configureFor`).
 
 - **Routes** (`docs/api/ticketing-decisions.md`, "Organiser access"):
-  `POST /auth/apps/printix/email-code/start` and `/verify` (sign-in, `sign-in.ts`),
+  `POST /auth/apps/ticketing/handoff/redeem` (sign-in, `sign-in.ts`, ADR-0086),
   `POST /auth/sessions/refresh` and `/logout`, `GET /ticketing/me/organisations`,
   `GET /ticketing/org/events` and `GET /ticketing/org/events/{id}/summary` with
   `X-Barrels-Organisation` sent per call (`organiser-api.ts`). The write calls
   are in `write-api.ts` (see "Setup screens and gate codes").
-- **Sign-in** (ADR-0061): an email step, then one step with the emailed code and
-  the authenticator code together (`sign-in-screen.tsx`). Errors map to plain
-  words in `errors.ts` (`problemOf`, `problemMessage`): wrong authenticator code
-  (400 "Two-factor"), wrong or expired emailed code, not set up for Printix (403),
+- **Sign-in** (ADR-0086, #3753): one "Sign in with Barrels" button
+  (`sign-in-screen.tsx`) starts the PKCE round trip to `auth.barrels.gd`
+  (`startSignIn` from `packages/pwa-kit`), where the emailed code and the
+  authenticator code are asked for; the app comes back to `/organiser` (the one
+  registered return address) and redeems the one-use code with its verifier. The
+  return address is cleaned before any request; a return is redeemed only against
+  this tab's own attempt (a crafted or pasted code makes no request), and a return
+  while signed in is ignored (tests: "a crafted sign-in link"). The scanner stays
+  privileged: app scope, an authenticator checked at sign-in, 12-hour sessions
+  and `sessionStorage`. Sign out revokes the session, then (online) opens
+  `auth.barrels.gd/signed-out?app=ticketing&device=1`; `printix-organiser.fresh-sign-in`
+  (`localStorage`, not a secret, so a new tab sees it too) makes the next sign-in send `prompt=login`.
+  The build setting `VITE_AUTH_URL` is the sign-in site (default
+  `https://auth.barrels.gd`; staging builds set `https://auth.staging.barrels.gd`).
+  Errors map to plain
+  words in `errors.ts` (`problemOf`, `problemMessage`): a refused redeem (403,
+  or any other status as "did not finish"), not set up for Printix (403),
   no authenticator (403 with a structured `code` of `authenticator_required` or
   `mfa_enrolment_required`, or text ending with one of those codes; a structured
   code is preferred over text, and the code is never shown), rate limit (429,
@@ -225,8 +238,10 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
     signs out. Nothing coordinates the tabs; use one tab per person.
   - Sign-out revokes the session on the server, then clears memory and
     `sessionStorage` even if that call fails (the failure is reported).
-  - Nothing goes in `localStorage`, IndexedDB, the service worker cache or a URL.
-    `localStorage` is untouched by sign-in (a test checks this).
+  - Nothing goes in IndexedDB, the service worker cache or a URL, and nothing in
+    `localStorage` except the not-secret `printix-organiser.fresh-sign-in` flag
+    that Sign out sets and the next sign-in clears. Sign-in itself writes nothing
+    to `localStorage` (a test checks this).
   - The chosen organisation id is kept in `sessionStorage` under
     `printix-organiser.organisation`, per tab.
 - **Screens** (`organiser-app.tsx`): choose an organisation (none: "no Printix role

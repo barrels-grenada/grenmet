@@ -73,6 +73,11 @@ USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
     "user.sign_in_setup.issue",
     "hr.departments.manage",
 )
+# Single-action keys split from ``hr.employment.manage`` and ``roster.manage``
+# (#3424, D3/D4). Holders of the broad key hold them in every default role, and
+# migration hremploymentrostersplits20261217 copies them to existing roles.
+EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employment.end")
+ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
 # Account-administration keys whose holders always need an authenticator and are
 # never set up by another manager (sign-in setup ceiling, account security page).
 USER_ADMIN_KEYS: tuple[str, ...] = ("user.manage", *USER_MANAGE_SPLIT_KEYS)
@@ -122,6 +127,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         (
             "app.barrels-admin.access",
             "organisations.platform.manage",
+            "organisations.platform.read",
+            "organisations.sites.manage",
             "organisations.api_keys.read",
             "organisations.api_keys.revoke",
             "audit.entries.read",
@@ -204,9 +211,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             *USER_MANAGE_SPLIT_KEYS,
             "auth.roles.read",
             "hr.employment.manage",
+            *EMPLOYMENT_SPLIT_KEYS,
             "hr.setup.manage",
             "hr.staff.offboard",
             "hr.staff.approve_registration",
+            "hr.staff.read",
             "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",
@@ -219,6 +228,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "calendar.manage",
             "roster.view",
             "roster.manage",
+            *ROSTER_SPLIT_KEYS,
             "roster.import",
             "roster.rules.manage",
             "timesheet.approve",
@@ -536,7 +546,9 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *USER_MANAGE_SPLIT_KEYS,
             "auth.roles.read",
             "hr.employment.manage",
+            *EMPLOYMENT_SPLIT_KEYS,
             "roster.manage",
+            *ROSTER_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
         )

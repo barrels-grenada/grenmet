@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authEmailRequest } from "../clients/authEmailRequest.js";
-import type {
-  AuthEmailRequestOptions,
-  AuthEmailRequestStatus200,
-  AuthEmailRequestStatus400,
-  AuthEmailRequestStatus403,
-  AuthEmailRequestStatus422,
-} from "../models/AuthEmailRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmailRequest } from "../models/EmailRequest.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthEmailRequestOptions = {
+  body: EmailRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authEmailRequestMutationKey = () =>
   [{ url: "/api/v1/auth/password/setup" }] as const;
 
 export function authEmailRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authEmailRequestMutationKey();
   return mutationOptions<
-    AuthEmailRequestStatus200,
-    ResponseErrorConfig<
-      | AuthEmailRequestStatus400
-      | AuthEmailRequestStatus403
-      | AuthEmailRequestStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthEmailRequestOptions,
     TContext
   >({
@@ -46,24 +49,29 @@ export function authEmailRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/password/setup`
  * @description Request verified password setup. Intentionally public; proof of account ownership is required to establish a session.
  * @summary Request verified password setup
- * {@link /api/v1/auth/password/setup}
  */
 export function useAuthEmailRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthEmailRequestStatus200,
-      ResponseErrorConfig<
-        | AuthEmailRequestStatus400
-        | AuthEmailRequestStatus403
-        | AuthEmailRequestStatus422
-      >,
+      Message,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthEmailRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +83,15 @@ export function useAuthEmailRequest<TContext>(
   const baseOptions = authEmailRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthEmailRequestStatus200,
-    ResponseErrorConfig<
-      | AuthEmailRequestStatus400
-      | AuthEmailRequestStatus403
-      | AuthEmailRequestStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthEmailRequestOptions,
     TContext
   >;
 
   return useMutation<
-    AuthEmailRequestStatus200,
-    ResponseErrorConfig<
-      | AuthEmailRequestStatus400
-      | AuthEmailRequestStatus403
-      | AuthEmailRequestStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthEmailRequestOptions,
     TContext
   >(
@@ -102,12 +102,8 @@ export function useAuthEmailRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthEmailRequestStatus200,
-    ResponseErrorConfig<
-      | AuthEmailRequestStatus400
-      | AuthEmailRequestStatus403
-      | AuthEmailRequestStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthEmailRequestOptions,
     TContext
   >;

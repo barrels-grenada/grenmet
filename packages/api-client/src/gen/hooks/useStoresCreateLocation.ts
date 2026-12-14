@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesCreateLocation } from "../clients/storesCreateLocation.js";
-import type {
-  StoresCreateLocationOptions,
-  StoresCreateLocationStatus201,
-  StoresCreateLocationStatus400,
-  StoresCreateLocationStatus401,
-  StoresCreateLocationStatus403,
-  StoresCreateLocationStatus404,
-  StoresCreateLocationStatus409,
-  StoresCreateLocationStatus422,
-} from "../models/StoresCreateLocation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LocationCreate } from "../models/LocationCreate.js";
+import type { LocationPublic } from "../models/LocationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCreateLocationOptions = {
+  body: LocationCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const storesCreateLocationMutationKey = () =>
   [{ url: "/api/v1/stores/locations" }] as const;
 
 export function storesCreateLocationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storesCreateLocationMutationKey();
   return mutationOptions<
-    StoresCreateLocationStatus201,
+    LocationPublic,
     ResponseErrorConfig<
-      | StoresCreateLocationStatus400
-      | StoresCreateLocationStatus401
-      | StoresCreateLocationStatus403
-      | StoresCreateLocationStatus404
-      | StoresCreateLocationStatus409
-      | StoresCreateLocationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateLocationOptions,
     TContext
@@ -56,27 +60,36 @@ export function storesCreateLocationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/stores/locations`
  * @description Requires an organisation-wide stores.manage grant.
  * @summary Add a store location
- * {@link /api/v1/stores/locations}
  */
 export function useStoresCreateLocation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StoresCreateLocationStatus201,
+      LocationPublic,
       ResponseErrorConfig<
-        | StoresCreateLocationStatus400
-        | StoresCreateLocationStatus401
-        | StoresCreateLocationStatus403
-        | StoresCreateLocationStatus404
-        | StoresCreateLocationStatus409
-        | StoresCreateLocationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       StoresCreateLocationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useStoresCreateLocation<TContext>(
   const baseOptions = storesCreateLocationMutationOptions(
     config
   ) as UseMutationOptions<
-    StoresCreateLocationStatus201,
+    LocationPublic,
     ResponseErrorConfig<
-      | StoresCreateLocationStatus400
-      | StoresCreateLocationStatus401
-      | StoresCreateLocationStatus403
-      | StoresCreateLocationStatus404
-      | StoresCreateLocationStatus409
-      | StoresCreateLocationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateLocationOptions,
     TContext
   >;
 
   return useMutation<
-    StoresCreateLocationStatus201,
+    LocationPublic,
     ResponseErrorConfig<
-      | StoresCreateLocationStatus400
-      | StoresCreateLocationStatus401
-      | StoresCreateLocationStatus403
-      | StoresCreateLocationStatus404
-      | StoresCreateLocationStatus409
-      | StoresCreateLocationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateLocationOptions,
     TContext
@@ -121,14 +134,14 @@ export function useStoresCreateLocation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StoresCreateLocationStatus201,
+    LocationPublic,
     ResponseErrorConfig<
-      | StoresCreateLocationStatus400
-      | StoresCreateLocationStatus401
-      | StoresCreateLocationStatus403
-      | StoresCreateLocationStatus404
-      | StoresCreateLocationStatus409
-      | StoresCreateLocationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateLocationOptions,
     TContext

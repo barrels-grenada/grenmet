@@ -11,34 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialStartVisit } from "../clients/janitorialStartVisit.js";
-import type {
-  JanitorialStartVisitOptions,
-  JanitorialStartVisitStatus201,
-  JanitorialStartVisitStatus401,
-  JanitorialStartVisitStatus403,
-  JanitorialStartVisitStatus409,
-  JanitorialStartVisitStatus422,
-  JanitorialStartVisitStatus503,
-} from "../models/JanitorialStartVisit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerVisit } from "../models/CleanerVisit.js";
+import type { VisitStart } from "../models/VisitStart.js";
+
+type JanitorialStartVisitOptions = {
+  body: VisitStart;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialStartVisitMutationKey = () =>
   [{ url: "/api/v1/janitorial/me/visits" }] as const;
 
 export function janitorialStartVisitMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialStartVisitMutationKey();
   return mutationOptions<
-    JanitorialStartVisitStatus201,
-    ResponseErrorConfig<
-      | JanitorialStartVisitStatus401
-      | JanitorialStartVisitStatus403
-      | JanitorialStartVisitStatus409
-      | JanitorialStartVisitStatus422
-      | JanitorialStartVisitStatus503
-    >,
+    CleanerVisit,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialStartVisitOptions,
     TContext
   >({
@@ -54,26 +52,29 @@ export function janitorialStartVisitMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/me/visits`
  * @description Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409.
  * @summary Start an area visit
- * {@link /api/v1/janitorial/me/visits}
  */
 export function useJanitorialStartVisit<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialStartVisitStatus201,
-      ResponseErrorConfig<
-        | JanitorialStartVisitStatus401
-        | JanitorialStartVisitStatus403
-        | JanitorialStartVisitStatus409
-        | JanitorialStartVisitStatus422
-        | JanitorialStartVisitStatus503
-      >,
+      CleanerVisit,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       JanitorialStartVisitOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,27 +86,15 @@ export function useJanitorialStartVisit<TContext>(
   const baseOptions = janitorialStartVisitMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialStartVisitStatus201,
-    ResponseErrorConfig<
-      | JanitorialStartVisitStatus401
-      | JanitorialStartVisitStatus403
-      | JanitorialStartVisitStatus409
-      | JanitorialStartVisitStatus422
-      | JanitorialStartVisitStatus503
-    >,
+    CleanerVisit,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialStartVisitOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialStartVisitStatus201,
-    ResponseErrorConfig<
-      | JanitorialStartVisitStatus401
-      | JanitorialStartVisitStatus403
-      | JanitorialStartVisitStatus409
-      | JanitorialStartVisitStatus422
-      | JanitorialStartVisitStatus503
-    >,
+    CleanerVisit,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialStartVisitOptions,
     TContext
   >(
@@ -116,14 +105,8 @@ export function useJanitorialStartVisit<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialStartVisitStatus201,
-    ResponseErrorConfig<
-      | JanitorialStartVisitStatus401
-      | JanitorialStartVisitStatus403
-      | JanitorialStartVisitStatus409
-      | JanitorialStartVisitStatus422
-      | JanitorialStartVisitStatus503
-    >,
+    CleanerVisit,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     JanitorialStartVisitOptions,
     TContext
   >;

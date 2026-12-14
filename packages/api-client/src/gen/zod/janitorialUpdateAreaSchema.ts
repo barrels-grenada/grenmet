@@ -8,36 +8,54 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { areaUpdateSchema } from "./areaUpdateSchema.js";
 import { janitorialAreaSchema } from "./janitorialAreaSchema.js";
 
+/**
+ * Area Id
+ */
 export const janitorialUpdateAreaPathAreaIdSchema = z
   .int()
   .min(1)
   .max(2147483647);
 
+/**
+ * JanitorialArea
+ */
 export const janitorialUpdateAreaStatus200Schema = janitorialAreaSchema;
 
-export const janitorialUpdateAreaStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateAreaStatus401Schema = apiErrorSchema;
 
-export const janitorialUpdateAreaStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateAreaStatus403Schema = apiErrorSchema;
 
-export const janitorialUpdateAreaStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateAreaStatus404Schema = apiErrorSchema;
 
-export const janitorialUpdateAreaStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateAreaStatus409Schema = apiErrorSchema;
 
-export const janitorialUpdateAreaStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateAreaStatus422Schema = apiErrorSchema;
 
-export const janitorialUpdateAreaStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateAreaStatus503Schema = apiErrorSchema;
 
 export const janitorialUpdateAreaResponseSchema =
   janitorialUpdateAreaStatus200Schema;
@@ -51,8 +69,11 @@ export const janitorialUpdateAreaErrorSchema = z.union([
   janitorialUpdateAreaStatus503Schema,
 ]);
 
+/**
+ * AreaUpdate
+ */
 export const janitorialUpdateAreaBodySchema = areaUpdateSchema;
 
 export const janitorialUpdateAreaPathSchema = z.object({
-  area_id: z.int().min(1).max(2147483647),
+  area_id: janitorialUpdateAreaPathAreaIdSchema,
 });

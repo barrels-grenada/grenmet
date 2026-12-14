@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * TerminalImportErrorPublic
+ */
 export const terminalImportErrorPublicSchema = z.object({
+  /**
+   * Line
+   */
   line: z.int(),
+  /**
+   * Message
+   */
   message: z.string(),
 });

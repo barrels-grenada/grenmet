@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * BookingPublicProvider
+ */
 export const bookingPublicProviderSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Service Ids
+   */
   service_ids: z.array(z.uuid()),
 });

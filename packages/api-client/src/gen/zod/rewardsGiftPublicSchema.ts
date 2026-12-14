@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * RewardsGiftPublic
+ */
 export const rewardsGiftPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Kind
+   */
   kind: z.string(),
+  /**
+   * Venue Name
+   */
   venue_name: z.string(),
+  /**
+   * Counterpart Name
+   */
   counterpart_name: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  reversed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  reversible_until: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Reversed At
+   */
+  reversed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Reversible Until
+   */
+  reversible_until: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

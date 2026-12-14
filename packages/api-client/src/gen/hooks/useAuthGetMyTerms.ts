@@ -11,33 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetMyTerms } from "../clients/authGetMyTerms.js";
-import type {
-  AuthGetMyTermsStatus200,
-  AuthGetMyTermsStatus401,
-  AuthGetMyTermsStatus403,
-  AuthGetMyTermsStatus422,
-} from "../models/AuthGetMyTerms.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TermsStatus } from "../models/TermsStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authGetMyTermsQueryKey = () =>
   [{ url: "/api/v1/auth/users/me/terms" }] as const;
 
-type AuthGetMyTermsQueryKey = ReturnType<typeof authGetMyTermsQueryKey>;
+export type AuthGetMyTermsQueryKey = ReturnType<typeof authGetMyTermsQueryKey>;
 
 export function authGetMyTermsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetMyTermsQueryKey();
   return queryOptions<
-    AuthGetMyTermsStatus200,
-    ResponseErrorConfig<
-      | AuthGetMyTermsStatus401
-      | AuthGetMyTermsStatus403
-      | AuthGetMyTermsStatus422
-    >,
-    AuthGetMyTermsStatus200,
+    TermsStatus,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    TermsStatus,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +49,36 @@ export function authGetMyTermsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/users/me/terms`
  * @description The current Terms and Privacy Notice versions and the versions the signed-in person last agreed to. `needs_acceptance` is true when either version is newer than the agreement (or there is none): the sign-in page then shows one "Agree" screen (#3419). Needs an account sign-in; a registration awaiting staff approval is fine.
  * @summary Get the current Terms versions and whether I agreed to them
- * {@link /api/v1/auth/users/me/terms}
  */
 export function useAuthGetMyTerms<
-  TData = AuthGetMyTermsStatus200,
-  TQueryData = AuthGetMyTermsStatus200,
+  TData = TermsStatus,
+  TQueryData = TermsStatus,
   TQueryKey extends QueryKey = AuthGetMyTermsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetMyTermsStatus200,
-        ResponseErrorConfig<
-          | AuthGetMyTermsStatus401
-          | AuthGetMyTermsStatus403
-          | AuthGetMyTermsStatus422
-        >,
+        TermsStatus,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +95,8 @@ export function useAuthGetMyTerms<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthGetMyTermsStatus401
-      | AuthGetMyTermsStatus403
-      | AuthGetMyTermsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

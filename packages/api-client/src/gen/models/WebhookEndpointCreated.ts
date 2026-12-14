@@ -7,7 +7,6 @@ import type { EndpointStatus } from "./EndpointStatus.js";
 
 /**
  * @description The only response that holds the signing secret (create and rotate).
- * @type object
  */
 export type WebhookEndpointCreated = {
   id: string;
@@ -19,15 +18,11 @@ export type WebhookEndpointCreated = {
   consecutive_failures: number;
   disabled_reason?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   secret: string;

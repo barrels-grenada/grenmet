@@ -7,7 +7,6 @@ import type { CapProfileCellTextPropertiesImpactEnum } from "./CapProfileCellTex
 
 /**
  * @description What one impact level looks like for a hazard, and where it starts.
- * @type object
  */
 export type CapProfileImpactLevel = {
   impact: CapProfileCellTextPropertiesImpactEnum;

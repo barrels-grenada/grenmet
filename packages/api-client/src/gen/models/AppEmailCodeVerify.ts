@@ -5,14 +5,11 @@
 
 export type AppEmailCodeVerify = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**
    * @pattern ^\d{6}$
-   * @type string
    */
   code: string;
   totp_code?: string | null;

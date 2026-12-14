@@ -7,7 +7,6 @@ export type TrainingArchiveInput = {
   /**
    * @minLength 5
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

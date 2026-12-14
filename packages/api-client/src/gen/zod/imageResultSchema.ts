@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ImageResult
+ */
 export const imageResultSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Created
+   */
   created: z.boolean(),
 });

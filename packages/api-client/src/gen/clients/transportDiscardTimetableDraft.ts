@@ -4,38 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TransportDiscardTimetableDraftOptions,
-  TransportDiscardTimetableDraftResponses,
-} from "../models/TransportDiscardTimetableDraft.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableVersionSummary } from "../models/TimetableVersionSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportDiscardTimetableDraftResponses = {
+  "200": TimetableVersionSummary;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/transport/timetable/versions/{version_id}/discard`
  * @description Marks the draft discarded. It is kept for reference and a new draft can be started.
  * @summary Discard a timetable draft
- * {@link /api/v1/transport/timetable/versions/:version_id/discard}
  */
 export function transportDiscardTimetableDraft<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<TransportDiscardTimetableDraftOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        version_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TransportDiscardTimetableDraftResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TransportDiscardTimetableDraftResponses, ThrowOnError>
+  >(
+    apiClient<TransportDiscardTimetableDraftResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/transport/timetable/versions/{version_id}/discard",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TransportDiscardTimetableDraftResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

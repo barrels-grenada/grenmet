@@ -8,29 +8,44 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { hrMeEmploymentPublicSchema } from "./hrMeEmploymentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrGetMyEmploymentQueryOrganisationIdSchema = z.string();
 
-export const hrGetMyEmploymentStatus200Schema =
-  hrMeEmploymentPublicSchema.describe(
-    "The caller's own live employment in one organisation.\n\nLeave balances are held per person, not per organisation. A person has at\nmost one employment record, so the balances are those of this employment.\nThey are returned only while the caller has live employment in the\nrequested organisation."
-  );
+/**
+ * HrMeEmploymentPublic
+ * The caller's own live employment in one organisation.
+ * Leave balances are held per person, not per organisation. A person has at
+ * most one employment record, so the balances are those of this employment.
+ * They are returned only while the caller has live employment in the
+ * requested organisation.
+ */
+export const hrGetMyEmploymentStatus200Schema = hrMeEmploymentPublicSchema;
 
-export const hrGetMyEmploymentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMyEmploymentStatus401Schema = apiErrorSchema;
 
-export const hrGetMyEmploymentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMyEmploymentStatus403Schema = apiErrorSchema;
 
-export const hrGetMyEmploymentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMyEmploymentStatus404Schema = apiErrorSchema;
 
-export const hrGetMyEmploymentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetMyEmploymentStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetMyEmploymentResponseSchema = hrGetMyEmploymentStatus200Schema;
 
@@ -42,5 +57,5 @@ export const hrGetMyEmploymentErrorSchema = z.union([
 ]);
 
 export const hrGetMyEmploymentQuerySchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: hrGetMyEmploymentQueryOrganisationIdSchema,
 });

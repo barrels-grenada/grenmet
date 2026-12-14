@@ -91,6 +91,10 @@ Environment URLs:
 
 Deployment requires FastAPI liveness and the health checks for every routed web container (`/api/health`). External web-root checks are logged but non-fatal. FastAPI readiness (`/utils/ready/`) gates traffic: the API container's Compose healthcheck and Traefik's load-balancer check both use it, so a container that is not ready leaves rotation. It answers 503 when the database is unreachable or its schema is behind the release, and 200 when the schema is current or ahead (an older image during a deploy or a rollback, which additive migrations keep working).
 
+### Staging browser gate on the Pages hosts
+
+`janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Their staging builds carry a `_worker.js` that asks for basic auth (realm "GrenMet staging") using the Pages variable `STAGING_BASIC_AUTH`, and send `X-Robots-Tag: noindex, nofollow`. Production builds have neither. Unset variable: 503. Setup and secret name: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+
 ## Incident Triage
 
 Start with the smallest failing boundary:
@@ -132,8 +136,6 @@ Implemented backup behavior:
 - Keeps the local `.dump.age` files for `BACKUP_RETENTION_DAYS=30`.
 - Restore: download the `.age` object, decrypt it with the owner-held key (`age -d -i <key file> -o <name>.dump <name>.dump.age`) and restore as described in [the restore runbook](operations/restore-drill.md#encrypted-backups). Objects written before 2026-12-10 are plain `.dump` files until the 30-day lifecycle rule expires them.
 
-**Open gap (#3486 follow-up):** Elasticsearch snapshots and MinIO object copies in the weather backup are not age-encrypted yet. They hold weather data, not credentials. Follow-up issue text is in the #3675 hand-off.
-
 ### Hosts that need `age` (#2356)
 
 Every host that runs a backup needs the `age` binary, because each backup stops before any dump when it is missing and never uploads plaintext:
@@ -170,7 +172,7 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 | Daily dump files on the runner | 30 days (`BACKUP_RETENTION_DAYS`) in `/var/backups/grenmet` | None | Same |
 | Core backup sets (`backup-core.py`) | `production/core/<batch>/` with a `success.json` per set. The script refuses to run unless an enabled 30-day expiration rule covers the prefix, so 30 days. Runs only when started by hand (`core.sh backup`, or a manual monitoring-maintenance dispatch) | `staging/core/<batch>/`, 30 days, enforced the same way. Daily at 02:17 UTC by monitoring-maintenance, only once `MONITORING_MAINTENANCE_ENABLED=true` in `staging-backup` | Replaced by base backups |
 | Core set files on the host | 30 days under `/var/backups/grenmet/production/` | 30 days under `/var/backups/grenmet/staging/` | Same |
-| Object, Sutron and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/` and `production/weather/`; each script refuses to run without a 30-day expiration rule, so 30 days. Objects and Sutron with `core.sh backup` (by hand); weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). Gap: the weather batch's Elasticsearch snapshot and MinIO object copies are still uploaded unencrypted (weather data, no credentials); follow-up below. Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
+| Object, Sutron and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/` and `production/weather/`; each script refuses to run without a 30-day expiration rule, so 30 days. Objects and Sutron with `core.sh backup` (by hand); weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). The weather Elasticsearch snapshot and MinIO copies are archived and encrypted too (#3678). Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
 | Weekly full base backup (WAL-G) | Not built | Not built | Keep 5 weeks |
 | Continuous write-ahead logs | Not built | Not built | Keep from the oldest kept base backup to now |
 | Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |

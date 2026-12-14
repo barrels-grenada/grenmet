@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { trainingEmployeePublicSchema } from "./trainingEmployeePublicSchema.js";
 
+/**
+ * TrainingEmployeeList
+ */
 export const trainingEmployeeListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(trainingEmployeePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

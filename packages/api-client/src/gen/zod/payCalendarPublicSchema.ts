@@ -7,16 +7,45 @@ import * as z from "zod";
 import { payFrequencySchema } from "./payFrequencySchema.js";
 import { ruleStateSchema } from "./ruleStateSchema.js";
 
+/**
+ * PayCalendarPublic
+ */
 export const payCalendarPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * PayFrequency
+   */
   frequency: payFrequencySchema,
+  /**
+   * Approval Department Id
+   */
   approval_department_id: z.string(),
+  /**
+   * Is Default
+   */
   is_default: z.boolean(),
-  anchor_date: z.union([z.iso.date(), z.null()]),
-  rule_state: ruleStateSchema.describe(
-    "PROVISIONAL until the organisation confirms the rule in writing."
-  ),
+  /**
+   * Anchor Date
+   */
+  anchor_date: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * RuleState
+   * PROVISIONAL until the organisation confirms the rule in writing.
+   */
+  rule_state: ruleStateSchema,
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

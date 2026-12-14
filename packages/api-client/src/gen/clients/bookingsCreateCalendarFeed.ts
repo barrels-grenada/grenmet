@@ -4,33 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCreateCalendarFeedOptions,
-  BookingsCreateCalendarFeedResponses,
-} from "../models/BookingsCreateCalendarFeed.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCalendarFeedLink } from "../models/BookingCalendarFeedLink.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateCalendarFeedResponses = {
+  "201": BookingCalendarFeedLink;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/calendar-feed`
  * @description Creates the business's private calendar feed and returns its https address once. Subscribing to it shows every booking (first names only) in Apple Calendar or Google Calendar. One feed per business: 409 if it exists, rotate it instead. A member needs `bookings.calendar_feed.create` (owners and admins hold it).
  * @summary Create my calendar feed
- * {@link /api/v1/bookings/org/calendar-feed}
  */
 export function bookingsCreateCalendarFeed<ThrowOnError extends boolean = true>(
-  options: Options<BookingsCreateCalendarFeedOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsCreateCalendarFeedResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCreateCalendarFeedResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCreateCalendarFeedResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/calendar-feed",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsCreateCalendarFeedResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

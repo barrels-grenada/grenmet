@@ -8,35 +8,56 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { cleanerClockInSchema } from "./cleanerClockInSchema.js";
 import { clockInRequestSchema } from "./clockInRequestSchema.js";
 
+/**
+ * Assignment Id
+ */
 export const janitorialClockInPathAssignmentIdSchema = z.uuid();
 
+/**
+ * CleanerClockIn
+ */
 export const janitorialClockInStatus200Schema = cleanerClockInSchema;
 
+/**
+ * CleanerClockIn
+ */
 export const janitorialClockInStatus201Schema = cleanerClockInSchema;
 
-export const janitorialClockInStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialClockInStatus401Schema = apiErrorSchema;
 
-export const janitorialClockInStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialClockInStatus403Schema = apiErrorSchema;
 
-export const janitorialClockInStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialClockInStatus404Schema = apiErrorSchema;
 
-export const janitorialClockInStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialClockInStatus409Schema = apiErrorSchema;
 
-export const janitorialClockInStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialClockInStatus422Schema = apiErrorSchema;
 
-export const janitorialClockInStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialClockInStatus503Schema = apiErrorSchema;
 
 export const janitorialClockInResponseSchema = z.union([
   janitorialClockInStatus200Schema,
@@ -52,8 +73,11 @@ export const janitorialClockInErrorSchema = z.union([
   janitorialClockInStatus503Schema,
 ]);
 
+/**
+ * ClockInRequest
+ */
 export const janitorialClockInBodySchema = clockInRequestSchema;
 
 export const janitorialClockInPathSchema = z.object({
-  assignment_id: z.uuid(),
+  assignment_id: janitorialClockInPathAssignmentIdSchema,
 });

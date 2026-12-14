@@ -7,16 +7,46 @@ import * as z from "zod";
 import { marineRowSchema } from "./marineRowSchema.js";
 import { provenanceSchema } from "./provenanceSchema.js";
 
+/**
+ * MarineResponse
+ */
 export const marineResponseSchema = z.object({
+  /**
+   * Available
+   */
   available: z.boolean(),
+  /**
+   * Point
+   */
   point: z.string(),
+  /**
+   * Point Name
+   */
   point_name: z.string(),
+  /**
+   * Lat
+   */
   lat: z.number(),
+  /**
+   * Lon
+   */
   lon: z.number(),
-  provenance: z.union([provenanceSchema, z.null()]).optional(),
+  provenance: z.union([provenanceSchema, z.null().nullable()]).optional(),
+  /**
+   * Attribution
+   */
   attribution: z.string(),
+  /**
+   * Is Gms Product
+   */
   is_gms_product: z.literal(false).optional().default(false),
+  /**
+   * Stale
+   */
   stale: z.boolean().optional().default(false),
-  latest: z.union([marineRowSchema, z.null()]).optional(),
+  latest: z.union([marineRowSchema, z.null().nullable()]).optional(),
+  /**
+   * Series
+   */
   series: z.array(marineRowSchema).optional().default([]),
 });

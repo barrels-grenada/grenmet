@@ -11,35 +11,40 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetMyProfile } from "../clients/eventsGetMyProfile.js";
-import type {
-  EventsGetMyProfileStatus200,
-  EventsGetMyProfileStatus401,
-  EventsGetMyProfileStatus404,
-  EventsGetMyProfileStatus422,
-  EventsGetMyProfileStatus429,
-} from "../models/EventsGetMyProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { MyProfile } from "../models/MyProfile.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetMyProfileStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetMyProfileQueryKey = () =>
   [{ url: "/api/v1/events/me/profile" }] as const;
 
-type EventsGetMyProfileQueryKey = ReturnType<typeof eventsGetMyProfileQueryKey>;
+export type EventsGetMyProfileQueryKey = ReturnType<
+  typeof eventsGetMyProfileQueryKey
+>;
 
 export function eventsGetMyProfileQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetMyProfileQueryKey();
   return queryOptions<
-    EventsGetMyProfileStatus200,
+    MyProfile,
     ResponseErrorConfig<
-      | EventsGetMyProfileStatus401
-      | EventsGetMyProfileStatus404
-      | EventsGetMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetMyProfileStatus429
     >,
-    EventsGetMyProfileStatus200,
+    MyProfile,
     typeof queryKey
   >({
     queryKey,
@@ -54,23 +59,23 @@ export function eventsGetMyProfileQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/me/profile`
  * @description The signed-in member's editable profile, created on first use.
  * @summary Get my profile
- * {@link /api/v1/events/me/profile}
  */
 export function useEventsGetMyProfile<
-  TData = EventsGetMyProfileStatus200,
-  TQueryData = EventsGetMyProfileStatus200,
+  TData = MyProfile,
+  TQueryData = MyProfile,
   TQueryKey extends QueryKey = EventsGetMyProfileQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetMyProfileStatus200,
+        MyProfile,
         ResponseErrorConfig<
-          | EventsGetMyProfileStatus401
-          | EventsGetMyProfileStatus404
-          | EventsGetMyProfileStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetMyProfileStatus429
         >,
         TData,
@@ -79,7 +84,16 @@ export function useEventsGetMyProfile<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,14 +111,12 @@ export function useEventsGetMyProfile<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetMyProfileStatus401
-      | EventsGetMyProfileStatus404
-      | EventsGetMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetMyProfileStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

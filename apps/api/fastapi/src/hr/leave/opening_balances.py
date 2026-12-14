@@ -16,7 +16,7 @@ from io import StringIO
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.service import stage_setup_entry
 from src.auth.models import User
 from src.baseline import service
 from src.exceptions import AppException
@@ -71,9 +71,8 @@ def _balance(raw: str) -> Decimal:
 async def set_balance(
     session: AsyncSession, actor: User, user_id: uuid.UUID, body: BalanceInput
 ) -> None:
-    await service.require_setup_organisation(
-        session, actor, await service.staff_organisation_id(session, user_id)
-    )
+    organisation_id = await service.staff_organisation_id(session, user_id)
+    await service.require_setup_organisation(session, actor, organisation_id)
     user = (
         (
             await session.execute(
@@ -93,13 +92,13 @@ async def set_balance(
         reason=body.reason,
         actor_id=actor.id,
     )
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            subject_id=user_id,
-            action="leave.balance",
-            details=body.model_dump(mode="json"),
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        subject_id=user_id,
+        organisation_id=organisation_id,
+        action="leave.balance",
+        details=body.model_dump(mode="json"),
     )
     await session.commit()
 
@@ -177,18 +176,18 @@ async def import_opening_balances(
                 reason=reason,
                 actor_id=actor.id,
             )
-            session.add(
-                SetupAudit(
-                    actor_id=actor.id,
-                    subject_id=user_id,
-                    action="leave.balance.import",
-                    details={
-                        "leave_type": leave,
-                        "balance": str(balance),
-                        "source": body.source,
-                        "as_of": body.as_of.isoformat(),
-                    },
-                )
+            stage_setup_entry(
+                session,
+                actor_id=actor.id,
+                subject_id=user_id,
+                organisation_id=body.organisation_id,
+                action="leave.balance.import",
+                details={
+                    "leave_type": leave,
+                    "balance": str(balance),
+                    "source": body.source,
+                    "as_of": body.as_of.isoformat(),
+                },
             )
         await session.commit()
     return BalanceImportResult(

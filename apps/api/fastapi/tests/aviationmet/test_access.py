@@ -28,6 +28,7 @@ async def test_a_holder_of_the_issue_key_sees_it(
     forecaster = await _keys(async_client, world.h(world.forecaster))
     assert "aviationmet.warnings.issue" in forecaster
     assert "aviationmet.warnings.cancel" in forecaster
+    assert "aviationmet.warnings.amend" in forecaster
     assert all(k.startswith("aviationmet.") for k in forecaster)
     assert forecaster == sorted(forecaster)
     assert "aviationmet.warnings.issue" in await _keys(
@@ -43,6 +44,7 @@ async def test_a_non_holder_does_not_see_the_issue_key(
     assert "aviationmet.warnings.check" in checker
     assert "aviationmet.warnings.issue" not in checker
     assert "aviationmet.warnings.cancel" not in checker
+    assert "aviationmet.warnings.amend" not in checker
     # No aviationmet key at all: the read gate refuses.
     refused = await async_client.get(URL, headers=world.h(world.plain))
     assert refused.status_code == 403, refused.text

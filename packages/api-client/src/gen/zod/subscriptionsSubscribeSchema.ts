@@ -9,16 +9,23 @@ import { subscribeAcceptedSchema } from "./subscribeAcceptedSchema.js";
 import { subscribeRequestSchema } from "./subscribeRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SubscribeAccepted
+ */
 export const subscriptionsSubscribeStatus202Schema = subscribeAcceptedSchema;
 
-export const subscriptionsSubscribeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSubscribeStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsSubscribeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsSubscribeResponseSchema =
   subscriptionsSubscribeStatus202Schema;
@@ -28,4 +35,7 @@ export const subscriptionsSubscribeErrorSchema = z.union([
   subscriptionsSubscribeStatus422Schema,
 ]);
 
+/**
+ * SubscribeRequest
+ */
 export const subscriptionsSubscribeBodySchema = subscribeRequestSchema;

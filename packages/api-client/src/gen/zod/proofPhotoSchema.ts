@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * ProofPhoto
+ */
 export const proofPhotoSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Fileid
+   */
   fileId: z.uuid(),
+  /**
+   * Organisationid
+   */
   organisationId: z.string(),
+  /**
+   * Createdat
+   */
   createdAt: z.iso.datetime(),
 });

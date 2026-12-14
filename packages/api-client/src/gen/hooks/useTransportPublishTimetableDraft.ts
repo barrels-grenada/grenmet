@@ -11,16 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportPublishTimetableDraft } from "../clients/transportPublishTimetableDraft.js";
-import type {
-  TransportPublishTimetableDraftOptions,
-  TransportPublishTimetableDraftStatus200,
-  TransportPublishTimetableDraftStatus401,
-  TransportPublishTimetableDraftStatus403,
-  TransportPublishTimetableDraftStatus404,
-  TransportPublishTimetableDraftStatus409,
-  TransportPublishTimetableDraftStatus422,
-  TransportPublishTimetableDraftStatus503,
-} from "../models/TransportPublishTimetableDraft.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetablePublish } from "../models/TimetablePublish.js";
+import type { TimetableVersionDetail } from "../models/TimetableVersionDetail.js";
+
+type TransportPublishTimetableDraftOptions = {
+  body: TimetablePublish;
+  path: {
+    version_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const transportPublishTimetableDraftMutationKey = () =>
   [
@@ -31,19 +33,17 @@ export function transportPublishTimetableDraftMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportPublishTimetableDraftMutationKey();
   return mutationOptions<
-    TransportPublishTimetableDraftStatus200,
+    TimetableVersionDetail,
     ResponseErrorConfig<
-      | TransportPublishTimetableDraftStatus401
-      | TransportPublishTimetableDraftStatus403
-      | TransportPublishTimetableDraftStatus404
-      | TransportPublishTimetableDraftStatus409
-      | TransportPublishTimetableDraftStatus422
-      | TransportPublishTimetableDraftStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportPublishTimetableDraftOptions,
     TContext
@@ -61,27 +61,31 @@ export function transportPublishTimetableDraftMutationOptions<
 }
 
 /**
+ * `POST /api/v1/transport/timetable/versions/{version_id}/publish`
  * @description Validates the draft and publishes it from the effective date (today or later). Blocking issues return 422.
  * @summary Publish a timetable draft
- * {@link /api/v1/transport/timetable/versions/:version_id/publish}
  */
 export function useTransportPublishTimetableDraft<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportPublishTimetableDraftStatus200,
+      TimetableVersionDetail,
       ResponseErrorConfig<
-        | TransportPublishTimetableDraftStatus401
-        | TransportPublishTimetableDraftStatus403
-        | TransportPublishTimetableDraftStatus404
-        | TransportPublishTimetableDraftStatus409
-        | TransportPublishTimetableDraftStatus422
-        | TransportPublishTimetableDraftStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       TransportPublishTimetableDraftOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,28 +97,18 @@ export function useTransportPublishTimetableDraft<TContext>(
   const baseOptions = transportPublishTimetableDraftMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportPublishTimetableDraftStatus200,
+    TimetableVersionDetail,
     ResponseErrorConfig<
-      | TransportPublishTimetableDraftStatus401
-      | TransportPublishTimetableDraftStatus403
-      | TransportPublishTimetableDraftStatus404
-      | TransportPublishTimetableDraftStatus409
-      | TransportPublishTimetableDraftStatus422
-      | TransportPublishTimetableDraftStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportPublishTimetableDraftOptions,
     TContext
   >;
 
   return useMutation<
-    TransportPublishTimetableDraftStatus200,
+    TimetableVersionDetail,
     ResponseErrorConfig<
-      | TransportPublishTimetableDraftStatus401
-      | TransportPublishTimetableDraftStatus403
-      | TransportPublishTimetableDraftStatus404
-      | TransportPublishTimetableDraftStatus409
-      | TransportPublishTimetableDraftStatus422
-      | TransportPublishTimetableDraftStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportPublishTimetableDraftOptions,
     TContext
@@ -126,14 +120,9 @@ export function useTransportPublishTimetableDraft<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportPublishTimetableDraftStatus200,
+    TimetableVersionDetail,
     ResponseErrorConfig<
-      | TransportPublishTimetableDraftStatus401
-      | TransportPublishTimetableDraftStatus403
-      | TransportPublishTimetableDraftStatus404
-      | TransportPublishTimetableDraftStatus409
-      | TransportPublishTimetableDraftStatus422
-      | TransportPublishTimetableDraftStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportPublishTimetableDraftOptions,
     TContext

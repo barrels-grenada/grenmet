@@ -11,43 +11,51 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetStudioBooking } from "../clients/bookingsGetStudioBooking.js";
-import type {
-  BookingsGetStudioBookingOptions,
-  BookingsGetStudioBookingStatus200,
-  BookingsGetStudioBookingStatus400,
-  BookingsGetStudioBookingStatus401,
-  BookingsGetStudioBookingStatus403,
-  BookingsGetStudioBookingStatus404,
-  BookingsGetStudioBookingStatus422,
-} from "../models/BookingsGetStudioBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetStudioBookingOptions = {
+  body?: never;
+  path: {
+    booking_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsGetStudioBookingQueryKey = ({
   path,
-}: Omit<BookingsGetStudioBookingOptions, "headers">) =>
+  headers,
+}: Omit<BookingsGetStudioBookingOptions, "headers"> & {
+  headers?: BookingsGetStudioBookingOptions["headers"];
+}) =>
   [{ url: "/api/v1/bookings/org/bookings/:booking_id", params: path }] as const;
 
-type BookingsGetStudioBookingQueryKey = ReturnType<
+export type BookingsGetStudioBookingQueryKey = ReturnType<
   typeof bookingsGetStudioBookingQueryKey
 >;
 
 export function bookingsGetStudioBookingQueryOptions(
   { path, headers }: BookingsGetStudioBookingOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetStudioBookingQueryKey({ path });
+  const queryKey = bookingsGetStudioBookingQueryKey({ path, headers });
   return queryOptions<
-    BookingsGetStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsGetStudioBookingStatus400
-      | BookingsGetStudioBookingStatus401
-      | BookingsGetStudioBookingStatus403
-      | BookingsGetStudioBookingStatus404
-      | BookingsGetStudioBookingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BookingsGetStudioBookingStatus200,
+    BookingStudioDetail,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +72,13 @@ export function bookingsGetStudioBookingQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/bookings/{booking_id}`
  * @description The full studio view: customer name, phone and email, the deposit state and the booking's history.
  * @summary Get a booking
- * {@link /api/v1/bookings/org/bookings/:booking_id}
  */
 export function useBookingsGetStudioBooking<
-  TData = BookingsGetStudioBookingStatus200,
-  TQueryData = BookingsGetStudioBookingStatus200,
+  TData = BookingStudioDetail,
+  TQueryData = BookingStudioDetail,
   TQueryKey extends QueryKey = BookingsGetStudioBookingQueryKey,
 >(
   {
@@ -87,13 +95,9 @@ export function useBookingsGetStudioBooking<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetStudioBookingStatus200,
+        BookingStudioDetail,
         ResponseErrorConfig<
-          | BookingsGetStudioBookingStatus400
-          | BookingsGetStudioBookingStatus401
-          | BookingsGetStudioBookingStatus403
-          | BookingsGetStudioBookingStatus404
-          | BookingsGetStudioBookingStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -101,7 +105,16 @@ export function useBookingsGetStudioBooking<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,15 +138,9 @@ export function useBookingsGetStudioBooking<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetStudioBookingStatus400
-      | BookingsGetStudioBookingStatus401
-      | BookingsGetStudioBookingStatus403
-      | BookingsGetStudioBookingStatus404
-      | BookingsGetStudioBookingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

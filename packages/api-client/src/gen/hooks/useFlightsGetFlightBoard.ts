@@ -11,33 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { flightsGetFlightBoard } from "../clients/flightsGetFlightBoard.js";
-import type {
-  FlightsGetFlightBoardOptions,
-  FlightsGetFlightBoardStatus200,
-  FlightsGetFlightBoardStatus422,
-} from "../models/FlightsGetFlightBoard.js";
+import type { FlightBoardResponse } from "../models/FlightBoardResponse.js";
+import type { FlightBoardResponsePropertiesBoardEnum } from "../models/FlightBoardResponsePropertiesBoardEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FlightsGetFlightBoardOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    airport?: "TGPY";
+    board?: FlightBoardResponsePropertiesBoardEnum;
+  };
+  headers?: never;
+};
 
 export const flightsGetFlightBoardQueryKey = ({
   query,
 }: Omit<FlightsGetFlightBoardOptions, "headers"> = {}) =>
   [{ url: "/api/v1/flights/board" }, ...(query ? [query] : [])] as const;
 
-type FlightsGetFlightBoardQueryKey = ReturnType<
+export type FlightsGetFlightBoardQueryKey = ReturnType<
   typeof flightsGetFlightBoardQueryKey
 >;
 
 export function flightsGetFlightBoardQueryOptions(
   { query }: FlightsGetFlightBoardOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = flightsGetFlightBoardQueryKey({ query });
   return queryOptions<
-    FlightsGetFlightBoardStatus200,
-    ResponseErrorConfig<FlightsGetFlightBoardStatus422>,
-    FlightsGetFlightBoardStatus200,
+    FlightBoardResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    FlightBoardResponse,
     typeof queryKey
   >({
     queryKey,
@@ -53,13 +65,13 @@ export function flightsGetFlightBoardQueryOptions(
 }
 
 /**
+ * `GET /api/v1/flights/board`
  * @description Public. Returns cached OpenSky movements (research use). The provider's arrival/departure data is batch-processed, so rows are from the previous day or earlier, not live. `available` is false when the feature flag FLIGHTS_OPENSKY_ENABLED is off or nothing is cached; clients must then show their own labelled sample.
  * @summary Recent flight movements for an airport
- * {@link /api/v1/flights/board}
  */
 export function useFlightsGetFlightBoard<
-  TData = FlightsGetFlightBoardStatus200,
-  TQueryData = FlightsGetFlightBoardStatus200,
+  TData = FlightBoardResponse,
+  TQueryData = FlightBoardResponse,
   TQueryKey extends QueryKey = FlightsGetFlightBoardQueryKey,
 >(
   {
@@ -72,15 +84,24 @@ export function useFlightsGetFlightBoard<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        FlightsGetFlightBoardStatus200,
-        ResponseErrorConfig<FlightsGetFlightBoardStatus422>,
+        FlightBoardResponse,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,12 +120,9 @@ export function useFlightsGetFlightBoard<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<FlightsGetFlightBoardStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

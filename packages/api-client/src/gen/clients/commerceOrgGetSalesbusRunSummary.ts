@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgGetSalesbusRunSummaryOptions,
-  CommerceOrgGetSalesbusRunSummaryResponses,
-} from "../models/CommerceOrgGetSalesbusRunSummary.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusRunSummary } from "../models/SalesbusRunSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgGetSalesbusRunSummaryResponses = {
+  "200": SalesbusRunSummary;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/org/salesbus/runs/{run_id}/summary`
  * @description End-of-day totals of a run: stops visited and skipped, totals by product and cash collected. Every total is the sum of the run's visits.
  * @summary Get van run summary
- * {@link /api/v1/commerce/org/salesbus/runs/:run_id/summary}
  */
 export function commerceOrgGetSalesbusRunSummary<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CommerceOrgGetSalesbusRunSummaryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        run_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CommerceOrgGetSalesbusRunSummaryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgGetSalesbusRunSummaryResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgGetSalesbusRunSummaryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/org/salesbus/runs/{run_id}/summary",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgGetSalesbusRunSummaryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

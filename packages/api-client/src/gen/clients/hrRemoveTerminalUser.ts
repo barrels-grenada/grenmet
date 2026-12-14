@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrRemoveTerminalUserOptions,
-  HrRemoveTerminalUserResponses,
-} from "../models/HrRemoveTerminalUser.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRemoveTerminalUserResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/hr/attendance/terminal-users/{terminal_user_id}`
  * @description Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage in the department scope.
  * @summary Remove a terminal user mapping
- * {@link /api/v1/hr/attendance/terminal-users/:terminal_user_id}
  */
 export function hrRemoveTerminalUser<ThrowOnError extends boolean = true>(
-  options: Options<HrRemoveTerminalUserOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        terminal_user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrRemoveTerminalUserResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrRemoveTerminalUserResponses, ThrowOnError>>(
+    apiClient<HrRemoveTerminalUserResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/hr/attendance/terminal-users/{terminal_user_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrRemoveTerminalUserResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

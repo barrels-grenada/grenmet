@@ -11,39 +11,46 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsCreateRefund } from "../clients/paymentsCreateRefund.js";
-import type {
-  PaymentsCreateRefundOptions,
-  PaymentsCreateRefundStatus201,
-  PaymentsCreateRefundStatus400,
-  PaymentsCreateRefundStatus401,
-  PaymentsCreateRefundStatus403,
-  PaymentsCreateRefundStatus404,
-  PaymentsCreateRefundStatus409,
-  PaymentsCreateRefundStatus422,
-  PaymentsCreateRefundStatus502,
-  PaymentsCreateRefundStatus503,
-} from "../models/PaymentsCreateRefund.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentRefundCreate } from "../models/PaymentRefundCreate.js";
+import type { PaymentRefundPublic } from "../models/PaymentRefundPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsCreateRefundOptions = {
+  body: PaymentRefundCreate;
+  path: {
+    intent_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const paymentsCreateRefundMutationKey = () =>
   [{ url: "/api/v1/payments/org/intents/:intent_id/refunds" }] as const;
 
 export function paymentsCreateRefundMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsCreateRefundMutationKey();
   return mutationOptions<
-    PaymentsCreateRefundStatus201,
+    PaymentRefundPublic,
     ResponseErrorConfig<
-      | PaymentsCreateRefundStatus400
-      | PaymentsCreateRefundStatus401
-      | PaymentsCreateRefundStatus403
-      | PaymentsCreateRefundStatus404
-      | PaymentsCreateRefundStatus409
-      | PaymentsCreateRefundStatus422
-      | PaymentsCreateRefundStatus502
-      | PaymentsCreateRefundStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     PaymentsCreateRefundOptions,
     TContext
@@ -62,29 +69,38 @@ export function paymentsCreateRefundMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/payments/org/intents/{intent_id}/refunds`
  * @description Hand money back. The total refunded cannot exceed what was collected (422 when it would). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true`, the same key with another body is 409. The refund's id comes from the key, so a retry after a lost answer never refunds twice; after a provider refusal, refund again with a new key. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: refund it through that product.
  * @summary Refund a payment
- * {@link /api/v1/payments/org/intents/:intent_id/refunds}
  */
 export function usePaymentsCreateRefund<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsCreateRefundStatus201,
+      PaymentRefundPublic,
       ResponseErrorConfig<
-        | PaymentsCreateRefundStatus400
-        | PaymentsCreateRefundStatus401
-        | PaymentsCreateRefundStatus403
-        | PaymentsCreateRefundStatus404
-        | PaymentsCreateRefundStatus409
-        | PaymentsCreateRefundStatus422
-        | PaymentsCreateRefundStatus502
-        | PaymentsCreateRefundStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | unknown
+        | unknown
       >,
       PaymentsCreateRefundOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,32 +112,32 @@ export function usePaymentsCreateRefund<TContext>(
   const baseOptions = paymentsCreateRefundMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsCreateRefundStatus201,
+    PaymentRefundPublic,
     ResponseErrorConfig<
-      | PaymentsCreateRefundStatus400
-      | PaymentsCreateRefundStatus401
-      | PaymentsCreateRefundStatus403
-      | PaymentsCreateRefundStatus404
-      | PaymentsCreateRefundStatus409
-      | PaymentsCreateRefundStatus422
-      | PaymentsCreateRefundStatus502
-      | PaymentsCreateRefundStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     PaymentsCreateRefundOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsCreateRefundStatus201,
+    PaymentRefundPublic,
     ResponseErrorConfig<
-      | PaymentsCreateRefundStatus400
-      | PaymentsCreateRefundStatus401
-      | PaymentsCreateRefundStatus403
-      | PaymentsCreateRefundStatus404
-      | PaymentsCreateRefundStatus409
-      | PaymentsCreateRefundStatus422
-      | PaymentsCreateRefundStatus502
-      | PaymentsCreateRefundStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     PaymentsCreateRefundOptions,
     TContext
@@ -133,16 +149,16 @@ export function usePaymentsCreateRefund<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsCreateRefundStatus201,
+    PaymentRefundPublic,
     ResponseErrorConfig<
-      | PaymentsCreateRefundStatus400
-      | PaymentsCreateRefundStatus401
-      | PaymentsCreateRefundStatus403
-      | PaymentsCreateRefundStatus404
-      | PaymentsCreateRefundStatus409
-      | PaymentsCreateRefundStatus422
-      | PaymentsCreateRefundStatus502
-      | PaymentsCreateRefundStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     PaymentsCreateRefundOptions,
     TContext

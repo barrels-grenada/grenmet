@@ -8,34 +8,55 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { statusStaffingPublicSchema } from "./statusStaffingPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrGetStatusStaffingQueryDepartmentIdSchema = z.string();
 
+/**
+ * Report Date
+ */
 export const hrGetStatusStaffingQueryReportDateSchema = z.iso.date();
 
+/**
+ * Shift Code
+ */
 export const hrGetStatusStaffingQueryShiftCodeSchema = z.string();
 
+/**
+ * StatusStaffingPublic
+ */
 export const hrGetStatusStaffingStatus200Schema = statusStaffingPublicSchema;
 
-export const hrGetStatusStaffingStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStatusStaffingStatus400Schema = apiErrorSchema;
 
-export const hrGetStatusStaffingStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStatusStaffingStatus401Schema = apiErrorSchema;
 
-export const hrGetStatusStaffingStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStatusStaffingStatus403Schema = apiErrorSchema;
 
-export const hrGetStatusStaffingStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStatusStaffingStatus404Schema = apiErrorSchema;
 
-export const hrGetStatusStaffingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetStatusStaffingStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetStatusStaffingResponseSchema =
   hrGetStatusStaffingStatus200Schema;
@@ -49,7 +70,7 @@ export const hrGetStatusStaffingErrorSchema = z.union([
 ]);
 
 export const hrGetStatusStaffingQuerySchema = z.object({
-  department_id: z.string(),
-  report_date: z.iso.date(),
-  shift_code: z.string(),
+  department_id: hrGetStatusStaffingQueryDepartmentIdSchema,
+  report_date: hrGetStatusStaffingQueryReportDateSchema,
+  shift_code: hrGetStatusStaffingQueryShiftCodeSchema,
 });

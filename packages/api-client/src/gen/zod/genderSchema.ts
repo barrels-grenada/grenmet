@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * Gender
+ */
 export const genderSchema = z.enum(["MALE", "FEMALE", "OTHER", "UNSPECIFIED"]);

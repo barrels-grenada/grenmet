@@ -9,41 +9,60 @@ import { rewardsTrailPublicSchema } from "./rewardsTrailPublicSchema.js";
 import { rewardsTrailUpdateSchema } from "./rewardsTrailUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Trail Id
+ */
 export const rewardsOrgUpdateTrailPathTrailIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgUpdateTrailHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * RewardsTrailPublic
+ */
 export const rewardsOrgUpdateTrailStatus200Schema = rewardsTrailPublicSchema;
 
-export const rewardsOrgUpdateTrailStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgUpdateTrailStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgUpdateTrailStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgUpdateTrailStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgUpdateTrailStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgUpdateTrailStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgUpdateTrailStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgUpdateTrailStatus404Schema = apiErrorSchema;
 
-export const rewardsOrgUpdateTrailStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgUpdateTrailStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgUpdateTrailStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgUpdateTrailResponseSchema =
   rewardsOrgUpdateTrailStatus200Schema;
@@ -57,17 +76,16 @@ export const rewardsOrgUpdateTrailErrorSchema = z.union([
   rewardsOrgUpdateTrailStatus422Schema,
 ]);
 
+/**
+ * RewardsTrailUpdate
+ */
 export const rewardsOrgUpdateTrailBodySchema = rewardsTrailUpdateSchema;
 
 export const rewardsOrgUpdateTrailPathSchema = z.object({
-  trail_id: z.uuid(),
+  trail_id: rewardsOrgUpdateTrailPathTrailIdSchema,
 });
 
 export const rewardsOrgUpdateTrailHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgUpdateTrailHeaderXBarrelsOrganisationSchema,
 });

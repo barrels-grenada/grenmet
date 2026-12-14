@@ -6,8 +6,12 @@
 import * as z from "zod";
 import { stepUpRequestCreatePropertiesActionEnumSchema } from "./stepUpRequestCreatePropertiesActionEnumSchema.js";
 
+/**
+ * StepUpRequestCreate
+ */
 export const stepUpRequestCreateSchema = z.object({
-  action: stepUpRequestCreatePropertiesActionEnumSchema.describe(
-    "A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused."
-  ),
+  /**
+   * A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused.
+   */
+  action: stepUpRequestCreatePropertiesActionEnumSchema,
 });

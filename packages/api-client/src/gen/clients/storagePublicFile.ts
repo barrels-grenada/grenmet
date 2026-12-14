@@ -4,28 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoragePublicFileOptions,
-  StoragePublicFileResponses,
-} from "../models/StoragePublicFile.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoragePublicFileResponses = {
+  "307": unknown;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/storage/public/{file_id}`
  * @description Unauthenticated, cached redirect for completed files of public purposes (organiser logos, listing images). Other files are 404.
  * @summary Public image redirect
- * {@link /api/v1/storage/public/:file_id}
  */
 export function storagePublicFile<ThrowOnError extends boolean = true>(
-  options: Options<StoragePublicFileOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        file_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoragePublicFileResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StoragePublicFileResponses, ThrowOnError>>(
+    apiClient<StoragePublicFileResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/storage/public/{file_id}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoragePublicFileResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

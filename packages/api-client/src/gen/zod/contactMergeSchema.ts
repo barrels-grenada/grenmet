@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ContactMerge
+ */
 export const contactMergeSchema = z.object({
+  /**
+   * Drop Contact Id
+   */
   drop_contact_id: z.string().min(1).max(100),
 });

@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { rosterCsvRowValidationSchema } from "./rosterCsvRowValidationSchema.js";
 
+/**
+ * RosterCsvValidationResponse
+ */
 export const rosterCsvValidationResponseSchema = z.object({
+  /**
+   * Total Rows
+   */
   total_rows: z.int(),
+  /**
+   * Valid Rows
+   */
   valid_rows: z.int(),
+  /**
+   * Invalid Rows
+   */
   invalid_rows: z.int(),
+  /**
+   * Rows
+   */
   rows: z.array(rosterCsvRowValidationSchema),
 });

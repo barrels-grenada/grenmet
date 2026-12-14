@@ -7,15 +7,39 @@ import * as z from "zod";
 import { observationProvenancePropertiesPublicationStateEnumSchema } from "./observationProvenancePropertiesPublicationStateEnumSchema.js";
 import { observationProvenancePropertiesTimeBasisEnumSchema } from "./observationProvenancePropertiesTimeBasisEnumSchema.js";
 
+/**
+ * ObservationProvenance
+ */
 export const observationProvenanceSchema = z.object({
+  /**
+   * Source System
+   */
   source_system: z.string(),
   time_basis: observationProvenancePropertiesTimeBasisEnumSchema,
-  raw_tac: z.union([z.string(), z.null()]).optional(),
-  bufr: z.union([z.looseObject({}), z.null()]).optional(),
-  iwxxm: z.union([z.looseObject({}), z.null()]).optional(),
+  /**
+   * Raw Tac
+   */
+  raw_tac: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Bufr
+   */
+  bufr: z.union([z.looseObject({}), z.null().nullable()]).optional(),
+  /**
+   * Iwxxm
+   */
+  iwxxm: z.union([z.looseObject({}), z.null().nullable()]).optional(),
+  /**
+   * Quality Flags
+   */
   quality_flags: z.array(z.string()).optional(),
-  wis2_topic: z.union([z.string(), z.null()]).optional(),
-  wis2_message_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Wis2 Topic
+   */
+  wis2_topic: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Wis2 Message Id
+   */
+  wis2_message_id: z.union([z.string(), z.null().nullable()]).optional(),
   publication_state: observationProvenancePropertiesPublicationStateEnumSchema
     .optional()
     .default("unknown"),

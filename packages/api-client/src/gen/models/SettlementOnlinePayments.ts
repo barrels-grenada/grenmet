@@ -5,11 +5,9 @@
 
 /**
  * @description Online (paid tier) orders against the payments ledger (N4b).
- *
  * The Events side comes from the orders; the ledger side is the sum of the
  * ``events.order`` intents for this event in the payments ledger (charges and
  * refunds). Orders and the payments ledger are compared, not joined.
- * @type object
  */
 export type SettlementOnlinePayments = {
   orders_paid: number;
@@ -19,7 +17,6 @@ export type SettlementOnlinePayments = {
   refunded_minor: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   cancellation_fee_kept_minor?: number;
   ledger_collected_minor?: number | null;

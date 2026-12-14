@@ -7,7 +7,16 @@ import * as z from "zod";
 import { productPublicSchema } from "./productPublicSchema.js";
 import { productUnitPublicSchema } from "./productUnitPublicSchema.js";
 
+/**
+ * BarcodeLookupPublic
+ */
 export const barcodeLookupPublicSchema = z.object({
+  /**
+   * ProductPublic
+   */
   product: productPublicSchema,
+  /**
+   * ProductUnitPublic
+   */
   unit: productUnitPublicSchema,
 });

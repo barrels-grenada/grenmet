@@ -4,34 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsCreateAttachmentOptions,
-  IncidentsCreateAttachmentResponses,
-} from "../models/IncidentsCreateAttachment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentAttachmentCreate } from "../models/IncidentAttachmentCreate.js";
+import type { IncidentAttachmentPublic } from "../models/IncidentAttachmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateAttachmentResponses = {
+  "201": IncidentAttachmentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/attachments`
  * @description Upload first with `POST /storage/uploads` (app `incidents`, purpose `incident-photo`; private, metadata stripped), then attach its id. At most 50 per incident; never changed or removed. A closed incident refuses (409).
  * @summary Add a photo to an incident
- * {@link /api/v1/incidents/org/incidents/:incident_id/attachments}
  */
 export function incidentsCreateAttachment<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsCreateAttachmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentAttachmentCreate;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<IncidentsCreateAttachmentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsCreateAttachmentResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsCreateAttachmentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/incidents/{incident_id}/attachments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<IncidentsCreateAttachmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

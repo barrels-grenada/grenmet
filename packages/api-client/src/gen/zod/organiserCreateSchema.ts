@@ -5,16 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * OrganiserCreate
+ */
 export const organiserCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(2).max(80),
+  /**
+   * Slug
+   */
   slug: z
     .union([
       z
         .string()
         .max(60)
         .regex(/^[a-z0-9][a-z0-9-]{1,79}$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
+  /**
+   * Bio
+   */
   bio: z.string().max(500).optional().default(""),
 });

@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRemovePasskey } from "../clients/authRemovePasskey.js";
-import type {
-  AuthRemovePasskeyOptions,
-  AuthRemovePasskeyStatus200,
-  AuthRemovePasskeyStatus401,
-  AuthRemovePasskeyStatus403,
-  AuthRemovePasskeyStatus404,
-  AuthRemovePasskeyStatus409,
-  AuthRemovePasskeyStatus422,
-} from "../models/AuthRemovePasskey.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRemovePasskeyOptions = {
+  body?: never;
+  path: {
+    passkey_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authRemovePasskeyMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/:passkey_id" }] as const;
 
 export function authRemovePasskeyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRemovePasskeyMutationKey();
   return mutationOptions<
-    AuthRemovePasskeyStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRemovePasskeyStatus401
-      | AuthRemovePasskeyStatus403
-      | AuthRemovePasskeyStatus404
-      | AuthRemovePasskeyStatus409
-      | AuthRemovePasskeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRemovePasskeyOptions,
     TContext
@@ -54,26 +56,31 @@ export function authRemovePasskeyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/passkeys/{passkey_id}`
  * @description Needs a sign-in from the last 10 minutes (403 recent_sign_in_required), and where two-step is required a session that passed it. Takes back the two-step and step-up stamps the passkey gave to sessions, audits, and emails one notice. A privileged account cannot remove its last second factor (409). Someone else's passkey is 404.
  * @summary Remove a passkey
- * {@link /api/v1/auth/passkeys/:passkey_id}
  */
 export function useAuthRemovePasskey<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRemovePasskeyStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthRemovePasskeyStatus401
-        | AuthRemovePasskeyStatus403
-        | AuthRemovePasskeyStatus404
-        | AuthRemovePasskeyStatus409
-        | AuthRemovePasskeyStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthRemovePasskeyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +92,18 @@ export function useAuthRemovePasskey<TContext>(
   const baseOptions = authRemovePasskeyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRemovePasskeyStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRemovePasskeyStatus401
-      | AuthRemovePasskeyStatus403
-      | AuthRemovePasskeyStatus404
-      | AuthRemovePasskeyStatus409
-      | AuthRemovePasskeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRemovePasskeyOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRemovePasskeyStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRemovePasskeyStatus401
-      | AuthRemovePasskeyStatus403
-      | AuthRemovePasskeyStatus404
-      | AuthRemovePasskeyStatus409
-      | AuthRemovePasskeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRemovePasskeyOptions,
     TContext
@@ -116,13 +115,9 @@ export function useAuthRemovePasskey<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRemovePasskeyStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRemovePasskeyStatus401
-      | AuthRemovePasskeyStatus403
-      | AuthRemovePasskeyStatus404
-      | AuthRemovePasskeyStatus409
-      | AuthRemovePasskeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRemovePasskeyOptions,
     TContext

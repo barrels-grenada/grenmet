@@ -11,39 +11,46 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppPhoneLinkVerify } from "../clients/authAppPhoneLinkVerify.js";
-import type {
-  AuthAppPhoneLinkVerifyOptions,
-  AuthAppPhoneLinkVerifyStatus200,
-  AuthAppPhoneLinkVerifyStatus400,
-  AuthAppPhoneLinkVerifyStatus401,
-  AuthAppPhoneLinkVerifyStatus403,
-  AuthAppPhoneLinkVerifyStatus404,
-  AuthAppPhoneLinkVerifyStatus409,
-  AuthAppPhoneLinkVerifyStatus422,
-  AuthAppPhoneLinkVerifyStatus429,
-  AuthAppPhoneLinkVerifyStatus503,
-} from "../models/AuthAppPhoneLinkVerify.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPhoneCodeVerify } from "../models/AppPhoneCodeVerify.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPhoneLinkVerifyStatus429 = ApiError | ErrorMessage;
+
+type AuthAppPhoneLinkVerifyOptions = {
+  body: AppPhoneCodeVerify;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppPhoneLinkVerifyMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/phone/link/verify" }] as const;
 
 export function authAppPhoneLinkVerifyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppPhoneLinkVerifyMutationKey();
   return mutationOptions<
-    AuthAppPhoneLinkVerifyStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneLinkVerifyStatus400
-      | AuthAppPhoneLinkVerifyStatus401
-      | AuthAppPhoneLinkVerifyStatus403
-      | AuthAppPhoneLinkVerifyStatus404
-      | AuthAppPhoneLinkVerifyStatus409
-      | AuthAppPhoneLinkVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneLinkVerifyStatus429
-      | AuthAppPhoneLinkVerifyStatus503
+      | unknown
     >,
     AuthAppPhoneLinkVerifyOptions,
     TContext
@@ -61,29 +68,38 @@ export function authAppPhoneLinkVerifyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/phone/link/verify`
  * @description Verify the code and attach the phone number to the signed-in account.
  * @summary Confirm a phone number link
- * {@link /api/v1/auth/apps/:app/phone/link/verify}
  */
 export function useAuthAppPhoneLinkVerify<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppPhoneLinkVerifyStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthAppPhoneLinkVerifyStatus400
-        | AuthAppPhoneLinkVerifyStatus401
-        | AuthAppPhoneLinkVerifyStatus403
-        | AuthAppPhoneLinkVerifyStatus404
-        | AuthAppPhoneLinkVerifyStatus409
-        | AuthAppPhoneLinkVerifyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppPhoneLinkVerifyStatus429
-        | AuthAppPhoneLinkVerifyStatus503
+        | unknown
       >,
       AuthAppPhoneLinkVerifyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,32 +111,32 @@ export function useAuthAppPhoneLinkVerify<TContext>(
   const baseOptions = authAppPhoneLinkVerifyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppPhoneLinkVerifyStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneLinkVerifyStatus400
-      | AuthAppPhoneLinkVerifyStatus401
-      | AuthAppPhoneLinkVerifyStatus403
-      | AuthAppPhoneLinkVerifyStatus404
-      | AuthAppPhoneLinkVerifyStatus409
-      | AuthAppPhoneLinkVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneLinkVerifyStatus429
-      | AuthAppPhoneLinkVerifyStatus503
+      | unknown
     >,
     AuthAppPhoneLinkVerifyOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppPhoneLinkVerifyStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneLinkVerifyStatus400
-      | AuthAppPhoneLinkVerifyStatus401
-      | AuthAppPhoneLinkVerifyStatus403
-      | AuthAppPhoneLinkVerifyStatus404
-      | AuthAppPhoneLinkVerifyStatus409
-      | AuthAppPhoneLinkVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneLinkVerifyStatus429
-      | AuthAppPhoneLinkVerifyStatus503
+      | unknown
     >,
     AuthAppPhoneLinkVerifyOptions,
     TContext
@@ -132,16 +148,16 @@ export function useAuthAppPhoneLinkVerify<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppPhoneLinkVerifyStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneLinkVerifyStatus400
-      | AuthAppPhoneLinkVerifyStatus401
-      | AuthAppPhoneLinkVerifyStatus403
-      | AuthAppPhoneLinkVerifyStatus404
-      | AuthAppPhoneLinkVerifyStatus409
-      | AuthAppPhoneLinkVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneLinkVerifyStatus429
-      | AuthAppPhoneLinkVerifyStatus503
+      | unknown
     >,
     AuthAppPhoneLinkVerifyOptions,
     TContext

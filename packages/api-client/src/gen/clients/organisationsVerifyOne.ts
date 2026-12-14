@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsVerifyOneOptions,
-  OrganisationsVerifyOneResponses,
-} from "../models/OrganisationsVerifyOne.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VerificationDecision } from "../models/VerificationDecision.js";
+
+type OrganisationsVerifyOneResponses = {
+  "200": OrganisationAdminDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Superuser only. Sets verified_at and records the reason in the organisation's history. Events shows its organiser as verified and notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). 409 when already verified or suspended.
+ * `POST /api/v1/organisations/{organisation_id}/verify`
+ * @description Needs `organisations.platform.manage`. Sets verified_at and records the reason in the organisation's history. Events shows its organiser as verified and notifies its owners. Needs an MFA session and a fresh step-up (403 `step_up_required`). 409 when already verified or suspended.
  * @summary Verify an organisation
- * {@link /api/v1/organisations/:organisation_id/verify}
  */
 export function organisationsVerifyOne<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsVerifyOneOptions, ThrowOnError>
+  options: Options<
+    {
+      body: VerificationDecision;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OrganisationsVerifyOneResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsVerifyOneResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsVerifyOneResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations/{organisation_id}/verify",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OrganisationsVerifyOneResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

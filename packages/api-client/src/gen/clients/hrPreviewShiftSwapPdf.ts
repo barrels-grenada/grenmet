@@ -3,32 +3,80 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  HrPreviewShiftSwapPdfOptions,
-  HrPreviewShiftSwapPdfResponses,
-} from "../models/HrPreviewShiftSwapPdf.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRequestCreate } from "../models/ShiftSwapRequestCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPreviewShiftSwapPdfResponses = {
+  "200": Blob;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
+
+type HrPreviewShiftSwapPdfResponseHeaders = {
+  "200": {
+    "Cache-Control"?: string;
+    "Content-Disposition"?: string;
+    "X-Content-Type-Options"?: string;
+  };
+};
 
 /**
+ * `POST /api/v1/hr/shift-swaps/preview-pdf`
  * @description Render unsaved exchange values with resolved employee names without creating a request or signature.
  * @summary Preview a shift exchange PDF
- * {@link /api/v1/hr/shift-swaps/preview-pdf}
  */
 export function hrPreviewShiftSwapPdf<ThrowOnError extends boolean = true>(
-  options: Options<HrPreviewShiftSwapPdfOptions, ThrowOnError>
-): Unwrappable<RequestResult<HrPreviewShiftSwapPdfResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  options: Options<
+    {
+      body: ShiftSwapRequestCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
+): Unwrappable<
+  RequestResultWithHeaders<
+    HrPreviewShiftSwapPdfResponses,
+    HrPreviewShiftSwapPdfResponseHeaders,
+    ThrowOnError
+  >
+> {
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      HrPreviewShiftSwapPdfResponses,
+      HrPreviewShiftSwapPdfResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      HrPreviewShiftSwapPdfResponses,
+      ThrowOnError,
+      HrPreviewShiftSwapPdfResponseHeaders
+    >({
       method: "POST",
       url: "/api/v1/hr/shift-swaps/preview-pdf",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
-      responseType: "blob",
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrPreviewShiftSwapPdfResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

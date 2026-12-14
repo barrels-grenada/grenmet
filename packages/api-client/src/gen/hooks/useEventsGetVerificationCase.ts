@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetVerificationCase } from "../clients/eventsGetVerificationCase.js";
-import type {
-  EventsGetVerificationCaseOptions,
-  EventsGetVerificationCaseStatus200,
-  EventsGetVerificationCaseStatus401,
-  EventsGetVerificationCaseStatus403,
-  EventsGetVerificationCaseStatus404,
-  EventsGetVerificationCaseStatus422,
-} from "../models/EventsGetVerificationCase.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VerificationCaseDetail } from "../models/VerificationCaseDetail.js";
+
+type EventsGetVerificationCaseOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsGetVerificationCaseQueryKey = ({
   path,
@@ -31,26 +36,26 @@ export const eventsGetVerificationCaseQueryKey = ({
     },
   ] as const;
 
-type EventsGetVerificationCaseQueryKey = ReturnType<
+export type EventsGetVerificationCaseQueryKey = ReturnType<
   typeof eventsGetVerificationCaseQueryKey
 >;
 
 export function eventsGetVerificationCaseQueryOptions(
   { path }: EventsGetVerificationCaseOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetVerificationCaseQueryKey({ path });
   return queryOptions<
-    EventsGetVerificationCaseStatus200,
+    VerificationCaseDetail,
     ResponseErrorConfig<
-      | EventsGetVerificationCaseStatus401
-      | EventsGetVerificationCaseStatus403
-      | EventsGetVerificationCaseStatus404
-      | EventsGetVerificationCaseStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    EventsGetVerificationCaseStatus200,
+    VerificationCaseDetail,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +71,13 @@ export function eventsGetVerificationCaseQueryOptions(
 }
 
 /**
+ * `GET /api/v1/admin/moderation/organisers/{organisation_id}`
  * @description The organiser, its owners, listing counts and the verification history. Moderators and superusers.
  * @summary View an organiser verification case
- * {@link /api/v1/admin/moderation/organisers/:organisation_id}
  */
 export function useEventsGetVerificationCase<
-  TData = EventsGetVerificationCaseStatus200,
-  TQueryData = EventsGetVerificationCaseStatus200,
+  TData = VerificationCaseDetail,
+  TQueryData = VerificationCaseDetail,
   TQueryKey extends QueryKey = EventsGetVerificationCaseQueryKey,
 >(
   {
@@ -85,12 +90,9 @@ export function useEventsGetVerificationCase<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetVerificationCaseStatus200,
+        VerificationCaseDetail,
         ResponseErrorConfig<
-          | EventsGetVerificationCaseStatus401
-          | EventsGetVerificationCaseStatus403
-          | EventsGetVerificationCaseStatus404
-          | EventsGetVerificationCaseStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -98,7 +100,16 @@ export function useEventsGetVerificationCase<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,14 +130,9 @@ export function useEventsGetVerificationCase<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetVerificationCaseStatus401
-      | EventsGetVerificationCaseStatus403
-      | EventsGetVerificationCaseStatus404
-      | EventsGetVerificationCaseStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

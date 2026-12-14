@@ -8,18 +8,15 @@ import type { CapNameValue } from "./CapNameValue.js";
 
 /**
  * @description Save-time checks: a height and every coordinate must be a finite number.
- * @type object
  */
 export type CapAreaCreate = {
   /**
    * @default 'AREA'
-   * @type string | undefined
    */
   kind?: CapAreaKind;
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   area_desc: string;
   predefined_area_id?: string | null;

@@ -45,7 +45,6 @@ import {
   type BookingStatus,
   type BookingStudioCreate,
   type BookingStudioDetail,
-  type BookingsCreateExternalCalendarBody,
   type BookingsPricing,
   type BookingWaitlistEntry,
   type BookingWaitlistSettings,
@@ -110,6 +109,7 @@ import {
   bookingsUpdateService,
   bookingsUpsertProfile,
   createClient,
+  type ExternalCalendarFeedCreate,
   type ExternalCalendarFeedPublic,
   type ExternalCalendarFeedUpdate,
   type ManualMethod,
@@ -877,7 +877,7 @@ export function listExternalCalendars(
 export function createExternalCalendar(
   accessToken: string,
   organisationId: string,
-  body: BookingsCreateExternalCalendarBody
+  body: ExternalCalendarFeedCreate
 ): Promise<ExternalCalendarFeedPublic> {
   return bookingsCreateExternalCalendar({
     client: studioClient(accessToken, organisationId),

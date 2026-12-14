@@ -9,15 +9,11 @@ import type { EmploymentType } from "./EmploymentType.js";
 export type EmploymentRecordPublic = {
   organisation_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   employee_number?: string | null;

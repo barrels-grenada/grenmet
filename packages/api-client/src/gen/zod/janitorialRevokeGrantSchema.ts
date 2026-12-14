@@ -6,33 +6,48 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 
+/**
+ * Grant Id
+ */
 export const janitorialRevokeGrantPathGrantIdSchema = z.uuid();
 
 export const janitorialRevokeGrantStatus204Schema = z.unknown();
 
-export const janitorialRevokeGrantStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialRevokeGrantStatus401Schema = apiErrorSchema;
 
-export const janitorialRevokeGrantStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialRevokeGrantStatus403Schema = apiErrorSchema;
 
-export const janitorialRevokeGrantStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialRevokeGrantStatus404Schema = apiErrorSchema;
 
-export const janitorialRevokeGrantStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialRevokeGrantStatus409Schema = apiErrorSchema;
 
-export const janitorialRevokeGrantStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialRevokeGrantStatus422Schema = apiErrorSchema;
 
-export const janitorialRevokeGrantStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialRevokeGrantStatus503Schema = apiErrorSchema;
 
 export const janitorialRevokeGrantResponseSchema =
   janitorialRevokeGrantStatus204Schema;
@@ -47,5 +62,5 @@ export const janitorialRevokeGrantErrorSchema = z.union([
 ]);
 
 export const janitorialRevokeGrantPathSchema = z.object({
-  grant_id: z.uuid(),
+  grant_id: janitorialRevokeGrantPathGrantIdSchema,
 });

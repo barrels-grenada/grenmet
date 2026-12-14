@@ -7,12 +7,21 @@ import {
   problemOf,
 } from "@/organiser/errors";
 import { OrganiserSession, SESSION_STORAGE_KEY } from "@/organiser/session";
-import { requestEmailCode, verifySignIn } from "@/organiser/sign-in";
+import { redeemSignIn } from "@/organiser/sign-in";
 import { json, loginBody, ORIGIN, routeFetch } from "@/test/organiser-fetch";
 
-const START = "POST /api/v1/auth/apps/printix/email-code/start";
-const VERIFY = "POST /api/v1/auth/apps/printix/email-code/verify";
-const EMAIL = "organiser@example.test";
+const REDEEM = "POST /api/v1/auth/apps/ticketing/handoff/redeem";
+const AUTH = "https://auth.example.test";
+const RETURN = {
+  code: "one-use-code-0123456789",
+  state: "state-value-0123456789",
+  verifier: "v".repeat(43),
+};
+
+/** Swaps the one-use code and the verifier, as the page does after a return. */
+function redeem(session: OrganiserSession) {
+  return redeemSignIn(session, ORIGIN, AUTH, RETURN);
+}
 
 /** Codes and jargon the screens must never show a person. */
 const INTERNAL_WORDS = /mfa_|_|\bOTP\b|\bAPI\b/u;
@@ -161,67 +170,36 @@ describe("problemOf: sign-in answers", () => {
   });
 });
 
-describe("requestEmailCode", () => {
-  it("asks for a code for the printix app and the address typed", async () => {
-    const spy = routeFetch({
-      [START]: () => json(200, { message: "sent" }),
-    });
-
-    const outcome = await requestEmailCode(newSession(), EMAIL);
-
-    expect(outcome).toEqual({ ok: true, value: true });
-    const body = await spy.mock.calls[0]?.[0].json();
-    expect(body).toEqual({ email: EMAIL });
-  });
-
-  it("reports rate limiting as its own problem", async () => {
-    routeFetch({
-      [START]: () =>
-        apiError(429, { error: "too many" }, { "Retry-After": "30" }),
-    });
-
-    const outcome = await requestEmailCode(newSession(), EMAIL);
-
-    expect(outcome).toEqual({
-      ok: false,
-      problem: { kind: "rate-limited", retryAfterSeconds: 30 },
-    });
-  });
-});
-
-describe("verifySignIn", () => {
-  it("sends the emailed code and the authenticator code together", async () => {
+describe("redeemSignIn", () => {
+  it("sends the code, the verifier and the exact return address to the ticketing app", async () => {
     const session = newSession();
     const spy = routeFetch({
-      [VERIFY]: () => json(200, loginBody({ sessionToken: "s".repeat(43) })),
+      [REDEEM]: () => json(200, loginBody({ sessionToken: "s".repeat(43) })),
     });
 
-    const outcome = await verifySignIn(session, {
-      email: EMAIL,
-      code: "123456",
-      totpCode: "654321",
-    });
+    const outcome = await redeem(session);
 
     expect(outcome).toEqual({ ok: true, value: true });
     const body = await spy.mock.calls[0]?.[0].json();
-    expect(body).toEqual({ email: EMAIL, code: "123456", totp_code: "654321" });
+    expect(body).toEqual({
+      code: RETURN.code,
+      code_verifier: RETURN.verifier,
+      redirect_uri: `${window.location.origin}/organiser`,
+      state: RETURN.state,
+    });
   });
 
   it("stores the session token in sessionStorage on success, and nothing else", async () => {
     const session = newSession();
     routeFetch({
-      [VERIFY]: () =>
+      [REDEEM]: () =>
         json(
           200,
           loginBody({ sessionToken: "t".repeat(43), accessToken: "ACCESS-X" })
         ),
     });
 
-    await verifySignIn(session, {
-      email: EMAIL,
-      code: "123456",
-      totpCode: "654321",
-    });
+    await redeem(session);
 
     expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBe(
       "t".repeat(43)
@@ -233,46 +211,21 @@ describe("verifySignIn", () => {
     });
   });
 
-  it("maps each failure the screen must explain", async () => {
-    const cases: [unknown, Problem][] = [
-      [
-        {
-          status: 400,
-          body: {
-            detail: "Two-factor authentication code required or invalid",
-          },
-        },
-        { kind: "authenticator-wrong" },
-      ],
-      [
-        {
-          status: 400,
-          body: {
-            detail: "That code is wrong or has expired. Request a new one.",
-          },
-        },
-        { kind: "email-code-wrong" },
-      ],
-      [
-        {
-          status: 403,
-          body: { detail: "Ask the team to give you access to this app." },
-        },
-        { kind: "not-set-up" },
-      ],
-      [{ status: 422, body: { detail: [] } }, { kind: "rejected" }],
+  it("maps a refused redeem by its status alone", async () => {
+    const cases: [number, Problem][] = [
+      [400, { kind: "sign-in-expired" }],
+      [403, { kind: "forbidden" }],
+      [429, { kind: "rate-limited", retryAfterSeconds: 60 }],
     ];
-    for (const [answer, expected] of cases) {
-      const { status, body } = answer as { status: number; body: unknown };
-      routeFetch({ [VERIFY]: () => apiError(status, body) });
-      const outcome = await verifySignIn(newSession(), {
-        email: EMAIL,
-        code: "123456",
-        totpCode: "654321",
+    for (const [status, expected] of cases) {
+      routeFetch({ [REDEEM]: () => apiError(status, { detail: "x" }) });
+      expect(await redeem(newSession())).toEqual({
+        ok: false,
+        problem: expected,
       });
-      expect(outcome).toEqual({ ok: false, problem: expected });
       vi.unstubAllGlobals();
     }
+    expect(window.sessionStorage.length).toBe(0);
   });
 
   it("reports an unexpected answer as a failure, and does not store a session", async () => {
@@ -280,14 +233,10 @@ describe("verifySignIn", () => {
     const reported = vi.fn();
     window.addEventListener("pwa:error", reported);
     routeFetch({
-      [VERIFY]: () => json(200, { unexpected: true }),
+      [REDEEM]: () => json(200, { unexpected: true }),
     });
 
-    const outcome = await verifySignIn(session, {
-      email: EMAIL,
-      code: "123456",
-      totpCode: "654321",
-    });
+    const outcome = await redeem(session);
 
     expect(outcome).toEqual({ ok: false, problem: { kind: "failed" } });
     expect(window.sessionStorage.length).toBe(0);
@@ -299,7 +248,7 @@ describe("verifySignIn", () => {
 
 describe("the no-authenticator answer", () => {
   const MESSAGE =
-    "Add an authenticator at auth.barrels.gd/security first, then sign in here again.";
+    "Add an authenticator at account.barrels.gd/security first, then sign in here again.";
 
   it("prefers the structured code over the text", () => {
     expect(
@@ -328,25 +277,6 @@ describe("the no-authenticator answer", () => {
       "authenticator_required"
     );
   });
-
-  it("is shown on sign-in when the server refuses it, with the same message", async () => {
-    routeFetch({
-      [VERIFY]: () =>
-        json(403, {
-          code: "authenticator_required",
-          detail: "Add an authenticator first.",
-        }),
-    });
-    const outcome = await verifySignIn(newSession(), {
-      email: EMAIL,
-      code: "123456",
-      totpCode: "654321",
-    });
-    expect(outcome).toEqual({
-      ok: false,
-      problem: { kind: "no-authenticator" },
-    });
-  });
 });
 
 describe("rate-limit wording", () => {
@@ -365,14 +295,10 @@ describe("a sign-in answer with an unreadable expiry", () => {
     const session = newSession();
     const body = loginBody({ sessionToken: "t".repeat(43) });
     routeFetch({
-      [VERIFY]: () =>
+      [REDEEM]: () =>
         json(200, { ...body, access_token_expires_at: "not a time" }),
     });
-    const outcome = await verifySignIn(session, {
-      email: EMAIL,
-      code: "123456",
-      totpCode: "654321",
-    });
+    const outcome = await redeem(session);
     expect(outcome).toEqual({ ok: false, problem: { kind: "failed" } });
     expect(session.hasSession()).toBe(false);
     expect(window.sessionStorage.length).toBe(0);

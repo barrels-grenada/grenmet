@@ -8,8 +8,20 @@ import { paymentAttemptPublicSchema } from "./paymentAttemptPublicSchema.js";
 import { paymentIntentPublicSchema } from "./paymentIntentPublicSchema.js";
 import { paymentRefundPublicSchema } from "./paymentRefundPublicSchema.js";
 
+/**
+ * PaymentIntentDetailPublic
+ */
 export const paymentIntentDetailPublicSchema = z.object({
+  /**
+   * PaymentIntentPublic
+   */
   intent: paymentIntentPublicSchema,
+  /**
+   * Attempts
+   */
   attempts: z.array(paymentAttemptPublicSchema),
+  /**
+   * Refunds
+   */
   refunds: z.array(paymentRefundPublicSchema),
 });

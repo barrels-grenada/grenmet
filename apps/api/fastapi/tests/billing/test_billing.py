@@ -457,3 +457,13 @@ def test_billing_gateway_no_longer_uses_the_stripe_webhook_sdk() -> None:
     import inspect
 
     assert "stripe.Webhook" not in inspect.getsource(StripeSdkGateway)
+
+
+@pytest.mark.parametrize(
+    "header", ["t=1800000000,v1=éé", f"t={'9' * 400},v1={'a' * 64}"]
+)
+def test_construct_webhook_event_maps_malformed_headers_to_invalid(header: str) -> None:
+    with pytest.raises(InvalidStripeWebhookError):
+        _verify_gateway().construct_webhook_event(
+            payload=_VERIFY_BODY, signature=header
+        )

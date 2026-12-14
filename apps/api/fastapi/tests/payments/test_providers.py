@@ -493,3 +493,18 @@ async def test_an_unacceptable_global_fallback_is_refused(
     with pytest.raises(ProviderUnavailableError):
         await StripeProvider().create_payment(_intent())
     assert stripe_env.requests == []
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "t=1800000000,v1=éé",
+        f"t={'9' * 400},v1={'a' * 64}",
+        "t=1800000000,v1=",
+    ],
+)
+def test_malformed_signature_headers_are_refused_not_crashed(header: str) -> None:
+    with pytest.raises(InvalidCallbackError):
+        verify_signature(
+            header, b"{}", WEBHOOK_SIGNING_KEY, tolerance_seconds=300, now=1.8e9
+        )

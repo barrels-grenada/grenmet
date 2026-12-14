@@ -176,7 +176,9 @@ function parseCsv(text: string): Record<string, string>[] {
 
 test.describe.configure({ mode: "serial" });
 
-test("Barrels Scan printed-ticket flow on staging", async ({
+test("Barrels Scan printed-ticket flow on staging", {
+  tag: "@journey-scan-rehearsal",
+}, async ({
   page,
   browser,
   account,

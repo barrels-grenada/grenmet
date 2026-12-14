@@ -35,9 +35,6 @@
     "tests/staging/a11y.spec.ts": {
       "journey-tag": 1
     },
-    "tests/staging/scan-rehearsal.spec.ts": {
-      "journey-tag": 1
-    },
     "tests/staging/products.spec.ts": {
       "css-locator": 1,
       "journey-tag": 1

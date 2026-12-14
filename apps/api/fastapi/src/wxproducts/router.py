@@ -486,13 +486,13 @@ async def public_forecast(
     )
 
 
-def aviation_view(row: AviationDraft) -> AviationDraftRead:
+def aviation_view(row: AviationDraft, names: dict[str, str]) -> AviationDraftRead:
     return AviationDraftRead(
         **row.content,
         id=row.id,
         revision=row.revision,
         actor_id=row.actor_id,
-        actor_name=row.actor_name,
+        actor_name=names[row.actor_id],
         updated_at=row.updated_at,
     )
 
@@ -517,7 +517,8 @@ async def load_aviation_drafts(
     author.require_kind("aviation")
     try:
         rows = await service.list_aviation_drafts(session, kind, station)
-        return AviationDraftList(drafts=[aviation_view(row) for row in rows])
+        names = await service.aviation_draft_names(rows)
+        return AviationDraftList(drafts=[aviation_view(row, names) for row in rows])
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
 
@@ -544,9 +545,8 @@ async def save_aviation_draft(
     response.headers.update(NO_STORE)
     author.require_kind("aviation")
     try:
-        return aviation_view(
-            await service.save_aviation_draft(session, body, author.user)
-        )
+        row = await service.save_aviation_draft(session, body, author.user)
+        return aviation_view(row, await service.aviation_draft_names([row]))
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
 

@@ -82,7 +82,8 @@ class AviationDraft(WeatherModel):
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     revision: Mapped[int]
     actor_id: Mapped[str]
-    actor_name: Mapped[str]
+    # Legacy: drafts saved before 0008 keep a name; new saves store the id only.
+    actor_name: Mapped[str | None]
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )

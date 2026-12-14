@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-12-14 (operating model v3, based on Kenneth Rubin, *Essential Scrum*; owner decisions of 14 December 2026)
+**Last updated:** 2026-12-14 (operating model v3, based on Kenneth Rubin, *Essential Scrum*; owner decisions of 14 December 2026, late night)
 **Started:** Monday 30 November 2026
 
 This page is the one home of how the team plans, builds, reviews and releases.
@@ -23,17 +23,42 @@ repository.
 - **One product:** the Barrels platform. Every app (Events, HR, Bookings,
   Shop Keeper and the rest) is a feature area of that product, not its own
   product, so there is one Product Backlog and one priority order (Ch 2-3).
-- **Shared first:** no app releases until Release 1 is done. Live apps get bug
-  and safety fixes only, from the reserve.
-- **Proving app:** HR. Every shared story is proven in a live app in the same
-  sprint (Ch 12: feature teams over component teams), so platform work still
-  ships a vertical slice.
+- **Shared platform first** (owner decision, 14 December 2026; Ch 18): Release 1 is
+  the shared platform. Live apps get bug and safety fixes from the reserve, and
+  the live clients' apps (Shop Keeper, Salesbus) get a share right after the
+  sprint goal (Ch 9 and Ch 16: the Product Owner orders the backlog and the portfolio).
+- **Proving app: Bookings, with Babydoll Beauty Bar.** Each R1 sprint's shared
+  work goes live where Bookings uses it, in the same sprint (Ch 12: feature
+  teams over component teams), so platform work still ships a vertical slice.
+- **Babydoll relaunches on Barrels Bookings on Monday 11 January 2027**, the day
+  after R1 ends, and Bookings opens to businesses the same day (moved from
+  20 December 2026).
+
+### Replaces (Ch 16-17: one vision, one order)
+
+The 14 December 2026 decisions replace these earlier focus decisions:
+
+| Date | Earlier decision | Now |
+| --- | --- | --- |
+| 24 November 2026 | Bookings leads the roadmap | Shared platform first; Bookings is the proving app |
+| 10 December 2026 | Bookings first until 20 December; Bookings opens to businesses on 20 December | Bookings opens to businesses on 11 January 2027 |
+| 12 December 2026 | Harness (factory) work only | Factory track is a fixed 20% of every sprint |
+| 14 December 2026 (earlier the same day) | HR is the proving app | Bookings with Babydoll is the proving app; HR moves to R2 |
+
+### Contractor and live-client order
+
+- **Janitor contractor onboarding:** Sprint 4 (the owner step before it comes
+  first).
+- **Bus contractor:** later (`horizon:next`, R2).
+- **Shop Keeper and Salesbus** (live clients): their Ready bugs and slices get
+  priority right after the sprint goal, with a share of Sprints 4-6 alongside
+  Janitor.
 
 ## Releases (Ch 18): fixed date, flexible scope
 
 | Release | Sprints | Date | Scope |
 | --- | --- | --- | --- |
-| **R1 Shared platform** | 3-6 | ends Sunday 10 January 2027 | Must-haves: one sign-in front door; the access and people model; permission keys (one action each, step-up on console roles); monitoring and the Stripe adapter |
+| **R1 Shared platform** | 3-6 | ends Sunday 10 January 2027 | Must-haves: one sign-in front door; the access and people model; permission keys (one action each, step-up on console roles); monitoring and the Stripe adapter (first to slip) |
 | **R2 Apps on the platform** | from Sprint 7 | February-March 2027 | HR, Bookings, Events money, contractor apps, each built on R1 |
 | R3 | later | — | Operations Center, app store, Health and the rest |
 
@@ -67,6 +92,9 @@ and outside commitments (clients, money, servers).
   Sprint 6 4-10 January.
 - **Milestones are sprints** (`Sprint 3`, `Sprint 4`, ...), due on the
   sprint's Sunday. Each sprint has one tracking issue holding its goal.
+- **The sprint goal is a commitment** (Ch 19). When it is done early, agents
+  keep pulling the next Ready story from the top of the backlog; velocity is
+  measured, never used as a cap (Ch 7).
 - **The goal is fixed once the sprint starts.** Scope may be negotiated; the
   goal may not change. If it becomes worthless (for example a production
   incident), the owner ends the sprint early and we re-plan.
@@ -121,13 +149,16 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
   about 20. Adjust from the measured range at each review.
 - **Every sprint is split:**
   - **70% sprint goal** (shared work);
-  - **20% factory track** (debt, CI, tooling; `type:tech-debt`), never
-    skipped (Ch 8);
+  - **20% factory track** (debt, CI, tooling; `type:tech-debt`), every
+    sprint, never skipped (Ch 8; owner decision, 14 December 2026);
   - **10% reserve** for live-app bug and safety fixes.
 - Owner jobs (`ready-for-human`) and tracking issues carry no points and are
   reported apart.
-- **Work in progress:** at most 3 stories in progress at once; at most 3 heavy
-  jobs on the machine; at most 2 open pull requests per issue. Stop starting,
+- **Work in progress:** at most 3 stories in progress at once; at most 2 open
+  pull requests per issue. Heavy jobs (tests, builds, installs, Docker, e2e)
+  follow the machine-wide `heavy` wrapper limit in
+  [agents/tool-usage.md](agents/tool-usage.md) (one at a time on the shared
+  machine); this page does not set its own number. Stop starting,
   start finishing.
 
 ## Events (Ch 19-22, Grenada time)
@@ -160,8 +191,9 @@ broken, data is at risk, or the owner says so.
 
 ## Definition of Done
 
-An item is done when it is **merged into `dev` and on staging** (owner
-decision, 14 December 2026), and:
+An item is done when it is **merged into `dev`, CI is green and it is on
+staging** (owner decision, 14 December 2026; staging promotes hourly on
+weekdays), and:
 
 1. the acceptance check is met; a test failed before the change and passes
    after it (a docs-only or configuration change says what was checked);
@@ -176,7 +208,16 @@ decision, 14 December 2026), and:
    screenshot>`, checked in that session.
 
 "On staging" comes from the automatic `dev → staging` cut and the staging
-journeys (`staging-smoke.yml`). Acceptance happens at the Sunday review.
+journeys (`staging-smoke.yml`). Acceptance happens at the Sunday review (Ch 21).
+Production takes what passed the staging journeys. A story the owner rejects at
+the Sunday review becomes a `bug` issue in the Product Backlog (Ch 6, Ch 21).
+
+## Live Stripe (14 December 2026)
+
+The owner states that live Stripe is on in production. This is recorded in the
+14 December amendment to
+[ADR-0065](adr/0065-barrels-app-subscriptions.md); the repository cannot show
+the production flag or key, so a separate issue holds the owner check command.
 
 ## Release
 

@@ -205,7 +205,10 @@ describe("shift types", () => {
       })
     );
     const leave = { ...fields, category: "LEAVE" as const };
-    await updateShiftType("tok-1", "D1", { ...leave, previousCategory: "WORK" });
+    await updateShiftType("tok-1", "D1", {
+      ...leave,
+      previousCategory: "WORK",
+    });
     expect(bodies[0]).toMatchObject({
       category: "LEAVE",
       counts_as_work_hours: false,
@@ -302,10 +305,13 @@ describe("holidays", () => {
   it("sends the existing source on an edit so the API keeps it", async () => {
     let put: unknown;
     server.use(
-      http.put(url("rosters/public-holidays", HOLIDAY.id), async ({ request }) => {
-        put = await request.json();
-        return HttpResponse.json(HOLIDAY);
-      })
+      http.put(
+        url("rosters/public-holidays", HOLIDAY.id),
+        async ({ request }) => {
+          put = await request.json();
+          return HttpResponse.json(HOLIDAY);
+        }
+      )
     );
     await updateHoliday("tok-1", HOLIDAY.id, {
       ...fields,

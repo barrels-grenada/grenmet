@@ -35,9 +35,12 @@ ownership").
 - A failed read says "could not load" and calls
   `reportError(error, "hr-organisations")`.
 - `src/lib/organisation-access.ts` is the one slug check every organisation page
-  uses. Staff: `src/lib/hr-staff.ts` reads `GET /api/v1/hr/setup/staff?organisation_id=`
-  (`hr.setup.manage` in that organisation). A 403 is "HR administrators only", a
-  404 is the same no-access wording as a foreign slug; neither is reported. It never looks like an empty list.
+  uses. Staff: `src/lib/hr-staff.ts` reads the organisation zone,
+  `GET /api/v1/hr/org/staff?organisation_id=` (list) and `GET /api/v1/hr/org/staff/{userId}?organisation_id=`
+  (one record with department, grade and supervisor names resolved), both needing
+  `hr.staff.read` organisation-wide (#3790). A 403 is "HR administrators only"; a
+  404 on the list is the same no-access wording as a foreign slug, and on the record it is
+  "No staff record found" (foreign and unknown ids answer alike); neither is reported. It never looks like an empty list.
 - Scope wording lives in `src/lib/organisation-scope.ts` (SELF, DEPARTMENT, ALL).
 
 ## Rules
@@ -61,7 +64,7 @@ src/app/
   page.tsx                 ← organisation picker (server read)
   [orgSlug]/page.tsx       ← one organisation's home (server read, slug checked)
   [orgSlug]/staff/page.tsx ← staff list for HR admins; Add staff form (grades read first; API decides access)
-  [orgSlug]/staff/[userId]/page.tsx ← one staff record, read from that org's list (no per-person route)
+  [orgSlug]/staff/[userId]/page.tsx ← one staff record (`GET /hr/org/staff/{userId}`), read only; edits are #3846
   [orgSlug]/me/page.tsx    ← own employment and leave balances (slug checked first)
   [orgSlug]/me/leave/page.tsx ← own leave requests (`GET /hr/leave-requests/me`), links to the form
   [orgSlug]/me/leave/new/page.tsx ← request leave: department from `/hr/me/employment`, Server Action posts `POST /hr/leave-requests` (days blank = `/hr/leave/working-days`); signs with the saved signature version (`/hr/signature/me`, consent box; saving one is still in the portal) and optional co-approvers from the own department (`/hr/departments/{id}/members`, `roster.view`)

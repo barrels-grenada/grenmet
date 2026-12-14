@@ -10,13 +10,17 @@ import {
   it,
   vi,
 } from "vitest";
-import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
+import {
+  loadOrganisationGrades,
+  loadOrganisationStaff,
+  loadStaffRecord,
+} from "@/lib/hr-staff";
 import { reportError } from "@/lib/report-error";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
-const URL_STAFF = "http://localhost:8000/api/v1/hr/setup/staff";
+const URL_STAFF = "http://localhost:8000/api/v1/hr/org/staff";
 const ORGANISATION_ID = "11111111-1111-4111-8111-111111111111";
 const STAFF = {
   user_id: "22222222-2222-4222-8222-222222222222",
@@ -211,5 +215,82 @@ describe("loadOrganisationGrades", () => {
       reason: "unavailable",
     });
     expect(reportError).toHaveBeenCalledTimes(1);
+  });
+});
+
+const USER_ID = STAFF.user_id;
+const URL_RECORD = `http://localhost:8000/api/v1/hr/org/staff/${USER_ID}`;
+
+describe("loadStaffRecord", () => {
+  let recordReply: () => Response = () =>
+    HttpResponse.json({ ...STAFF, department_name: "Air Traffic Services" });
+  const recordSeen: Request[] = [];
+
+  beforeEach(() => {
+    recordSeen.length = 0;
+    server.use(
+      http.get(URL_RECORD, ({ request }) => {
+        recordSeen.push(request);
+        return recordReply();
+      })
+    );
+  });
+  afterEach(() => {
+    recordReply = () =>
+      HttpResponse.json({ ...STAFF, department_name: "Air Traffic Services" });
+  });
+
+  it("reads one record with the bearer token and the organisation id", async () => {
+    const load = await loadStaffRecord("tok-1", ORGANISATION_ID, USER_ID);
+
+    expect(recordSeen).toHaveLength(1);
+    const url = new URL(recordSeen[0]?.url ?? "");
+    expect(url.searchParams.get("organisation_id")).toBe(ORGANISATION_ID);
+    expect(recordSeen[0]?.headers.get("authorization")).toBe("Bearer tok-1");
+    expect(load).toMatchObject({
+      ok: true,
+      record: { user_id: USER_ID, department_name: "Air Traffic Services" },
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("says not-admin for a 403 without reporting it", async () => {
+    recordReply = () =>
+      HttpResponse.json(
+        { detail: "Permission denied", code: "forbidden", errors: [] },
+        { status: 403 }
+      );
+    expect(await loadStaffRecord("tok-1", ORGANISATION_ID, USER_ID)).toEqual({
+      ok: false,
+      reason: "not-admin",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("says not-found for a 404 without reporting it", async () => {
+    recordReply = () =>
+      HttpResponse.json(
+        { detail: "Staff record not found", code: "not_found", errors: [] },
+        { status: 404 }
+      );
+    expect(await loadStaffRecord("tok-1", ORGANISATION_ID, USER_ID)).toEqual({
+      ok: false,
+      reason: "not-found",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("reports a server failure and never presents it as an empty record", async () => {
+    recordReply = () =>
+      HttpResponse.json(
+        { detail: "boom", code: "internal", errors: [] },
+        { status: 500 }
+      );
+    expect(await loadStaffRecord("tok-1", ORGANISATION_ID, USER_ID)).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(reportError).mock.calls[0]?.[1]).toBe("hr-staff-record");
   });
 });

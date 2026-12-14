@@ -4,6 +4,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { PayrollNav } from "@/components/payroll-config";
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
 import { loadPayPeriods } from "@/lib/hr-payroll-periods";
@@ -58,6 +59,7 @@ export default async function PayrollPage({ params }: PayrollProps) {
         <p className="text-muted-foreground text-sm">
           Pay periods and where each one stands.
         </p>
+        <PayrollNav orgSlug={organisation.slug} />
       </MyScreenHeader>
       {load.ok ? (
         <Periods
@@ -73,9 +75,9 @@ export default async function PayrollPage({ params }: PayrollProps) {
           Prepare, approve and export
         </h2>
         <p className="text-muted-foreground text-sm">
-          Hours, pay rates, tables, deductions and exports are still in the
-          staff portal. They open there and check your access and two-step
-          verification again.
+          Hours, changes to pay rates and tables, deductions and exports are
+          still in the staff portal. They open there and check your access and
+          two-step verification again.
         </p>
         {portal ? (
           <a

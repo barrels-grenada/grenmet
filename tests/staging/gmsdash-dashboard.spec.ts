@@ -1,4 +1,3 @@
-import { GMSDASH_ACCESS_USE } from "./access-headers";
 import {
   expect,
   host,
@@ -6,10 +5,6 @@ import {
   test,
   watchPageErrors,
 } from "./staging";
-
-// gmsdash.staging sits behind Cloudflare Access (#3638): send the service token
-// to that host only, and record no trace, screenshot or video (access-headers.ts).
-test.use(GMSDASH_ACCESS_USE);
 
 /**
  * Read-only journey (#2902): a signed-in member of an organisation opens the

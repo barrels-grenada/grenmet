@@ -1,6 +1,6 @@
 /**
  * Cloudflare Access service-token headers for the staging sites behind Access:
- * Events and the GMS Dashboard (#3638). The rule matches scripts/production/smoke.mjs
+ * Events (the GMS Dashboard left Access for the staging password, #3638). The rule matches scripts/production/smoke.mjs
  * `withAccessToken`: the two headers go only on requests whose origin is exactly
  * https://<app>.<domain> for the one app a journey opts in to, never on the API,
  * the Barrels sign-in host or another app, and nothing is sent when either
@@ -27,18 +27,11 @@ export const EVENTS_ACCESS_USE = {
 } as const;
 
 /**
- * The options a GMS Dashboard journey uses. Same recording rule as Events: the
- * trace, screenshot and video would hold the token's request headers.
+ * The app label whose origin carries the token. Only Events is behind Access: the GMS Dashboard
+ * staging site uses the same browser password as every other staging host, not
+ * Access (#3638).
  */
-export const GMSDASH_ACCESS_USE = {
-  gmsdashAccess: true,
-  trace: "off",
-  screenshot: "off",
-  video: "off",
-} as const;
-
-/** The staging apps that sit behind Access. */
-export type AccessApp = "events" | "gmsdash";
+export type AccessApp = string;
 
 /** The headers for `url`, or null when this request must not carry them. */
 export function accessHeadersFor(

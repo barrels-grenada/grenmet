@@ -57,10 +57,6 @@ export interface StagingOptions {
    * EVENTS_ACCESS_USE). Off everywhere else, so no other journey carries the token.
    */
   eventsAccess: boolean;
-  /** True only in the journeys that reach the GMS Dashboard. */
-  gmsdashAccess: boolean;
-  /** The Access service token for the GMS Dashboard (#3638); never printed. */
-  gmsdashCloudflareAccess: CloudflareAccessCredentials | undefined;
   /**
    * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
@@ -156,25 +152,15 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],
   eventsAccess: [false, { option: true }],
-  gmsdashCloudflareAccess: [undefined, { option: true }],
-  gmsdashAccess: [false, { option: true }],
   // Adds the Access headers to requests for an Access-gated app's origin, and
-  // only in the journeys that opt in (eventsAccess, gmsdashAccess). The request
+  // only in the journeys that opt in (eventsAccess). The request
   // is made with Node's fetch, not a Playwright request, so no Playwright log can
   // hold the headers; see routeAccessRequest for the redirect and error rules.
   // The GMS Dashboard keeps its Set-Cookie values (the signed-in journey needs
   // its session); they are stored on the context, never printed.
   accessHeaders: [
     async (
-      {
-        context,
-        basicAuth,
-        cloudflareAccess,
-        eventsAccess,
-        gmsdashAccess,
-        gmsdashCloudflareAccess,
-        stagingDomain,
-      },
+      { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
       use
     ) => {
       const gated: {
@@ -183,11 +169,6 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
         enabled: boolean;
       }[] = [
         { app: "events", credentials: cloudflareAccess, enabled: eventsAccess },
-        {
-          app: "gmsdash",
-          credentials: gmsdashCloudflareAccess,
-          enabled: gmsdashAccess,
-        },
       ];
       for (const { app, credentials, enabled } of gated) {
         if (
@@ -219,8 +200,7 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
                 domain: stagingDomain,
                 credentials,
                 // The staging basic-auth gate is Traefik's; the Worker has none.
-                basicAuth: app === "events" ? basicAuth : undefined,
-                keepCookies: app === "gmsdash",
+                basicAuth,
               }
             );
             if (decision.kind === "fallback") {

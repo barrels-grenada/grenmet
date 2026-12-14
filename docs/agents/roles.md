@@ -59,7 +59,7 @@ Raise the tier, never lower it, by passing `model` or `effort` when the orchestr
 
 Record the model each run used in its run record ([run-records.md](run-records.md)) and the effort. Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
 
-**Measured rotation.** The Fable security review of every `risk:high` PR and the Fable second review of one PR in five are paused until Sprint 3 planning on 21 Dec 2026, when Fable is revisited with token figures; the approved token budget plan of 12 Dec has no Fable (owner, 12 Dec 2026). Until then every security review, `risk:high` included, runs on Opus at high effort, and code review stays on Sonnet. Review records do not yet carry findings (only `pr`, `accepted`, `review_minutes`), so write what each review caught, and which model, in that review's PR comment; compare from those comments after 20 samples or 2 weeks.
+**Measured rotation.** The Fable security review of every `risk:high` PR and the Fable second review of one PR in five are paused until Sprint 3 planning on 15 Dec 2026, when Fable is revisited with token figures; the approved token budget plan of 12 Dec has no Fable (owner, 12 Dec 2026). Until then every security review, `risk:high` included, runs on Opus at high effort, and code review stays on Sonnet. Review records do not yet carry findings (only `pr`, `accepted`, `review_minutes`), so write what each review caught, and which model, in that review's PR comment; compare from those comments after 20 samples or 2 weeks.
 
 ### Hand-back format
 

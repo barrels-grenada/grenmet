@@ -31,6 +31,10 @@ class WarningStatus(str, Enum):
     ISSUED = "issued"
     CANCELLED = "cancelled"
     EXPIRED = "expired"
+    #: Replaced by an amendment that was issued after it.
+    SUPERSEDED = "superseded"
+    #: A draft its drafter set aside before it was checked or issued.
+    DISCARDED = "discarded"
 
 
 class Phenomenon(str, Enum):
@@ -115,7 +119,17 @@ class AviationWarning(Base):
             "sequence",
             name="warning_sequence",
         ),
+        sa.CheckConstraint(
+            "supersedes_id IS NULL OR supersedes_id <> id", name="supersedes_other"
+        ),
         sa.Index("warning_organisation_status_idx", "organisation_id", "status"),
+        # One open amendment (a draft or checked warning) per issued warning.
+        sa.Index(
+            "warning_one_open_amendment",
+            "supersedes_id",
+            unique=True,
+            postgresql_where=sa.text("status IN ('draft', 'checked')"),
+        ),
         {"schema": SCHEMA},
     )
 
@@ -140,6 +154,10 @@ class AviationWarning(Base):
     valid_from: Mapped[datetime]
     valid_to: Mapped[datetime]
     status: Mapped[str] = mapped_column(String(20), default=WarningStatus.DRAFT.value)
+    #: The issued warning this one amends. Issuing this one supersedes that one.
+    supersedes_id: Mapped[str | None] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.warning.id", ondelete="RESTRICT")
+    )
     #: Counts the drafter's edits; a check names the revision it reviewed.
     revision: Mapped[int] = mapped_column(default=1)
     drafted_by: Mapped[uuid.UUID]

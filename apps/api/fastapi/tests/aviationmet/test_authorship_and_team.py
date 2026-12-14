@@ -156,3 +156,10 @@ def test_every_bundle_that_can_issue_can_cancel() -> None:
     assert holders
     for key in holders:
         assert "aviationmet.warnings.cancel" in ROLE_BUNDLES[key], key
+
+
+def test_every_bundle_that_can_issue_can_amend() -> None:
+    holders = [k for k, v in ROLE_BUNDLES.items() if "aviationmet.warnings.issue" in v]
+    assert holders
+    for key in holders:
+        assert "aviationmet.warnings.amend" in ROLE_BUNDLES[key], key

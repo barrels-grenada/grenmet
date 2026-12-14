@@ -160,6 +160,14 @@
       "audit_reads": false,
       "description": "Give organisation members aviation met roles you hold yourself"
     },
+    "aviationmet.warnings.amend": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: start an amendment of an issued warning (a new draft that supersedes it)"
+    },
     "aviationmet.warnings.cancel": {
       "binding": "organisation",
       "entitlement": "aviationmet",

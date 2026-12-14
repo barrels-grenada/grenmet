@@ -2198,9 +2198,11 @@ export { authUpdateRole } from "./clients/authUpdateRole.js";
 export { authUpdateRoleAssignment } from "./clients/authUpdateRoleAssignment.js";
 export { authUpdateUser } from "./clients/authUpdateUser.js";
 export { authUpdateUserMe } from "./clients/authUpdateUserMe.js";
+export { aviationmetAmendWarning } from "./clients/aviationmetAmendWarning.js";
 export { aviationmetCancelWarning } from "./clients/aviationmetCancelWarning.js";
 export { aviationmetCheckWarning } from "./clients/aviationmetCheckWarning.js";
 export { aviationmetCreateWarning } from "./clients/aviationmetCreateWarning.js";
+export { aviationmetDiscardWarning } from "./clients/aviationmetDiscardWarning.js";
 export { aviationmetGetMyAccess } from "./clients/aviationmetGetMyAccess.js";
 export { aviationmetGetWarning } from "./clients/aviationmetGetWarning.js";
 export { aviationmetIssueWarning } from "./clients/aviationmetIssueWarning.js";
@@ -3790,6 +3792,11 @@ export {
   useAuthUpdateUserMe,
 } from "./hooks/useAuthUpdateUserMe.js";
 export {
+  aviationmetAmendWarningMutationKey,
+  aviationmetAmendWarningMutationOptions,
+  useAviationmetAmendWarning,
+} from "./hooks/useAviationmetAmendWarning.js";
+export {
   aviationmetCancelWarningMutationKey,
   aviationmetCancelWarningMutationOptions,
   useAviationmetCancelWarning,
@@ -3804,6 +3811,11 @@ export {
   aviationmetCreateWarningMutationOptions,
   useAviationmetCreateWarning,
 } from "./hooks/useAviationmetCreateWarning.js";
+export {
+  aviationmetDiscardWarningMutationKey,
+  aviationmetDiscardWarningMutationOptions,
+  useAviationmetDiscardWarning,
+} from "./hooks/useAviationmetDiscardWarning.js";
 export {
   aviationmetGetMyAccessQueryKey,
   aviationmetGetMyAccessQueryOptions,
@@ -10228,6 +10240,21 @@ export { aviationRevisionReadSchema } from "./zod/aviationRevisionReadSchema.js"
 export { aviationValidationRequestSchema } from "./zod/aviationValidationRequestSchema.js";
 export { aviationValidationResponseSchema } from "./zod/aviationValidationResponseSchema.js";
 export {
+  aviationmetAmendWarningErrorSchema,
+  aviationmetAmendWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetAmendWarningHeadersSchema,
+  aviationmetAmendWarningPathSchema,
+  aviationmetAmendWarningPathWarningIdSchema,
+  aviationmetAmendWarningResponseSchema,
+  aviationmetAmendWarningStatus201Schema,
+  aviationmetAmendWarningStatus400Schema,
+  aviationmetAmendWarningStatus401Schema,
+  aviationmetAmendWarningStatus403Schema,
+  aviationmetAmendWarningStatus404Schema,
+  aviationmetAmendWarningStatus409Schema,
+  aviationmetAmendWarningStatus422Schema,
+} from "./zod/aviationmetAmendWarningSchema.js";
+export {
   aviationmetCancelWarningBodySchema,
   aviationmetCancelWarningErrorSchema,
   aviationmetCancelWarningHeaderXBarrelsOrganisationSchema,
@@ -10272,6 +10299,21 @@ export {
   aviationmetCreateWarningStatus404Schema,
   aviationmetCreateWarningStatus422Schema,
 } from "./zod/aviationmetCreateWarningSchema.js";
+export {
+  aviationmetDiscardWarningErrorSchema,
+  aviationmetDiscardWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetDiscardWarningHeadersSchema,
+  aviationmetDiscardWarningPathSchema,
+  aviationmetDiscardWarningPathWarningIdSchema,
+  aviationmetDiscardWarningResponseSchema,
+  aviationmetDiscardWarningStatus200Schema,
+  aviationmetDiscardWarningStatus400Schema,
+  aviationmetDiscardWarningStatus401Schema,
+  aviationmetDiscardWarningStatus403Schema,
+  aviationmetDiscardWarningStatus404Schema,
+  aviationmetDiscardWarningStatus409Schema,
+  aviationmetDiscardWarningStatus422Schema,
+} from "./zod/aviationmetDiscardWarningSchema.js";
 export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeaderXBarrelsOrganisationSchema,

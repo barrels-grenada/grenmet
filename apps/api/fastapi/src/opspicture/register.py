@@ -6,9 +6,7 @@ Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.p
 from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef, WorkerJob
 
 #: The aviationmet events the picture follows (``src.aviationmet.register``).
-#: ``.amended`` (#3492): add ``"amended"`` here once aviationmet declares it (the
-#: registry refuses a consumer of an undeclared event); the handler is ready.
-_STEPS = ("issued", "cancelled", "expired")
+_STEPS = ("issued", "cancelled", "expired", "amended")
 _WARNING_EVENTS = tuple(
     f"aviationmet.{noun}_{step}"
     for noun in ("aerodrome_warning", "wind_shear_warning")

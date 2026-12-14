@@ -279,6 +279,10 @@ export function statusLabel(warning: WarningPublic, now: Date): string {
       return "In force";
     case "cancelled":
       return "Cancelled";
+    case "superseded":
+      return "Superseded";
+    case "discarded":
+      return "Discarded";
     default:
       return "Expired";
   }

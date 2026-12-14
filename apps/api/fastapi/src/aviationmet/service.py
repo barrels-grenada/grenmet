@@ -1,6 +1,6 @@
 """Aviation met business logic (ADR-0079). Routers commit; these functions flush.
 
-Issue and cancel write, in the caller's transaction, the transmission-log row and
+Issue (or the issue of an amendment) and cancel write, in the caller's transaction, the transmission-log row and
 the integration event, so the record, its log and its event commit or roll back
 together.
 """
@@ -178,9 +178,28 @@ async def update_warning(
         # The check must be independent of whoever wrote the content, so a draft
         # is never rewritten by someone else; they draft their own.
         raise SecondPersonError("Only the person who drafted a warning can edit it")
+    if warning.supersedes_id and (
+        payload.kind.value != warning.kind or payload.aerodrome != warning.aerodrome
+    ):
+        raise AppValidationError(
+            "An amendment keeps the kind and aerodrome of the warning it amends"
+        )
     _apply(warning, payload)
     _require_window(warning)
     warning.revision += 1
+    await session.flush()
+    return warning
+
+
+async def discard_warning(
+    session: AsyncSession, *, organisation_id: str, warning_id: str, actor: User
+) -> AviationWarning:
+    """Set a draft aside (its row is kept). An abandoned amendment draft stops
+    blocking a new amendment of the same warning."""
+    warning = await get_warning(
+        session, organisation_id=organisation_id, warning_id=warning_id, lock=True
+    )
+    transitions.discard_warning(warning, actor_id=actor.id)
     await session.flush()
     return warning
 
@@ -239,7 +258,11 @@ async def _next_sequence(
 
 
 async def _transmit(
-    session: AsyncSession, warning: AviationWarning, action: TransmissionAction
+    session: AsyncSession,
+    warning: AviationWarning,
+    action: TransmissionAction,
+    *,
+    event_step: str | None = None,
 ) -> None:
     """One log row and one integration event, in the caller's transaction."""
     row = Transmission(
@@ -252,7 +275,9 @@ async def _transmit(
     )
     session.add(row)
     await session.flush()
-    await events.publish_warning(session, warning, action, transmission_id=row.id)
+    await events.publish_warning(
+        session, warning, event_step or action, transmission_id=row.id
+    )
 
 
 async def issue_warning(
@@ -261,14 +286,81 @@ async def issue_warning(
     warning = await get_warning(
         session, organisation_id=organisation_id, warning_id=warning_id, lock=True
     )
+    superseded: AviationWarning | None = None
     if warning.status == WarningStatus.CHECKED.value:
         _require_not_ended(warning)
+        if warning.supersedes_id:
+            # Lock order: the amendment first (above), then the warning it replaces.
+            superseded = await get_warning(
+                session,
+                organisation_id=organisation_id,
+                warning_id=warning.supersedes_id,
+                lock=True,
+            )
+            if superseded.status != WarningStatus.ISSUED.value:
+                raise WarningConflictError(
+                    "The warning this amends is no longer issued"
+                )
+            _require_not_ended(superseded)
     transitions.issue_warning(warning, actor_id=actor.id)
+    if superseded is not None:
+        transitions.supersede_warning(superseded)
     warning.issue_day = (warning.issued_at or utc_now()).date()
     warning.sequence = await _next_sequence(session, warning, warning.issue_day)
     warning.issued_text = rendering.render_warning(warning)
     await session.flush()
-    await _transmit(session, warning, TransmissionAction.ISSUE)
+    await _transmit(
+        session,
+        warning,
+        TransmissionAction.ISSUE,
+        event_step="amend" if superseded is not None else None,
+    )
+    return warning
+
+
+async def amend_warning(
+    session: AsyncSession, *, organisation_id: str, warning_id: str, actor: User
+) -> AviationWarning:
+    """Draft an amendment of an issued warning: a copy that supersedes it once issued.
+
+    The copy goes through the check and issue like any draft, so the two-person
+    rule is unchanged. One open amendment per issued warning."""
+    old = await get_warning(
+        session, organisation_id=organisation_id, warning_id=warning_id, lock=True
+    )
+    if old.status != WarningStatus.ISSUED.value:
+        raise WarningConflictError("Only an issued warning can be amended")
+    _require_not_ended(old)
+    open_one = await session.scalar(
+        select(AviationWarning.id).where(
+            AviationWarning.supersedes_id == old.id,
+            AviationWarning.status.in_(
+                (WarningStatus.DRAFT.value, WarningStatus.CHECKED.value)
+            ),
+        )
+    )
+    if open_one is not None:
+        raise WarningConflictError("This warning already has an amendment in progress")
+    warning = AviationWarning(
+        organisation_id=organisation_id,
+        status=WarningStatus.DRAFT.value,
+        drafted_by=actor.id,
+        supersedes_id=old.id,
+        kind=old.kind,
+        aerodrome=old.aerodrome,
+        phenomenon=old.phenomenon,
+        observed=old.observed,
+        trend=old.trend,
+        wind_speed_kt=old.wind_speed_kt,
+        gust_kt=old.gust_kt,
+        wind_direction_deg=old.wind_direction_deg,
+        runway=old.runway,
+        remarks=old.remarks,
+        valid_from=old.valid_from,
+        valid_to=old.valid_to,
+    )
+    session.add(warning)
+    await session.flush()
     return warning
 
 

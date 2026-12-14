@@ -1590,6 +1590,21 @@ export { aviationHistorySchema } from "./aviationHistorySchema.js";
 export { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 export { aviationIssueSchema } from "./aviationIssueSchema.js";
 export {
+  aviationmetAmendWarningErrorSchema,
+  aviationmetAmendWarningHeadersSchema,
+  aviationmetAmendWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetAmendWarningPathSchema,
+  aviationmetAmendWarningPathWarningIdSchema,
+  aviationmetAmendWarningResponseSchema,
+  aviationmetAmendWarningStatus201Schema,
+  aviationmetAmendWarningStatus400Schema,
+  aviationmetAmendWarningStatus401Schema,
+  aviationmetAmendWarningStatus403Schema,
+  aviationmetAmendWarningStatus404Schema,
+  aviationmetAmendWarningStatus409Schema,
+  aviationmetAmendWarningStatus422Schema,
+} from "./aviationmetAmendWarningSchema.js";
+export {
   aviationmetCancelWarningBodySchema,
   aviationmetCancelWarningErrorSchema,
   aviationmetCancelWarningHeadersSchema,
@@ -1634,6 +1649,21 @@ export {
   aviationmetCreateWarningStatus404Schema,
   aviationmetCreateWarningStatus422Schema,
 } from "./aviationmetCreateWarningSchema.js";
+export {
+  aviationmetDiscardWarningErrorSchema,
+  aviationmetDiscardWarningHeadersSchema,
+  aviationmetDiscardWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetDiscardWarningPathSchema,
+  aviationmetDiscardWarningPathWarningIdSchema,
+  aviationmetDiscardWarningResponseSchema,
+  aviationmetDiscardWarningStatus200Schema,
+  aviationmetDiscardWarningStatus400Schema,
+  aviationmetDiscardWarningStatus401Schema,
+  aviationmetDiscardWarningStatus403Schema,
+  aviationmetDiscardWarningStatus404Schema,
+  aviationmetDiscardWarningStatus409Schema,
+  aviationmetDiscardWarningStatus422Schema,
+} from "./aviationmetDiscardWarningSchema.js";
 export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeadersSchema,

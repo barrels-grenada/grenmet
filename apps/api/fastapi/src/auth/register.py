@@ -75,6 +75,23 @@ DOMAIN = Domain(
             "auth.roles.read",
             "List the roles you may assign in the organisation you administer (never roles above your own access)",
         ),
+        # Role definitions (#3424 B3): were superuser-only with step-up. A superuser holds
+        # every global key; granted to nobody by default.
+        PermissionDef(
+            "auth.roles.create",
+            "Create a role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.roles.update",
+            "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.roles.delete",
+            "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
         # Date of birth (ADR-0085 s5, #3425): global keys, one action each.
         PermissionDef(
             "user.date_of_birth.read",

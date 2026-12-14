@@ -3931,6 +3931,10 @@ is no longer checked by any route, bundles still hold it).
 
 ## Admin console reads (`/auth/admin`, ADR-0070, #2311)
 
+- `POST /auth/admin/roles`, `PATCH`/`DELETE /auth/admin/roles/{role_id}`: need
+  `auth.roles.create`, `.update`, `.delete` (elevated global keys; a superuser holds
+  them, no default role does) and a fresh step-up; a non-superuser holder also needs an
+  MFA session (#3424 B3).
 - `GET /auth/admin/roles/{role_id}/holders`: superuser only. Plain links plus
   organisation assignments inside their effective window, in one SQL union with
   paging. A plain link has no recorded date, so `since` is null for it.

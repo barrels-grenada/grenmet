@@ -144,6 +144,22 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
+    "auth.roles.create": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
+    "auth.roles.delete": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
     "auth.roles.read": {
       "binding": "global",
       "entitlement": "auth",
@@ -151,6 +167,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "List the roles you may assign in the organisation you administer (never roles above your own access)"
+    },
+    "auth.roles.update": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
     },
     "aviationmet.team.manage": {
       "binding": "organisation",

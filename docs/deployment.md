@@ -751,7 +751,7 @@ What changed from the container build, all accepted for Pages:
 browser-only apps that call the API across origins (ADR-0063, ADR-0073). They combine two
 patterns already in use. Cloudflare Pages builds them from the repository, like the docs
 site above. Each environment is its own Pages project with its own API address, like the
-Printix scanner (`printix-scanner` and `printix-scanner-staging`).
+Barrels Scan (`barrels-scan` and `barrels-scan-staging`).
 
 Nothing in the repository deploys them: there is no workflow and no compose service. A
 project builds only once the owner has created it (issue #2697).
@@ -994,7 +994,7 @@ Status is a live `curl -sS -o /dev/null -w '%{http_code}' https://<host>/` on
 unknown hosts were re-checked on 1 Dec 2026, after the edge redirect rule
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Every staging web
 host behind Traefik answers 401 (basic auth) by design; the Pages sites have no
-staging host, except the Printix scanner and, once launched, Shop Keeper and
+staging host, except the Barrels Scan and, once launched, Shop Keeper and
 Salesbus (each a second Pages project, with no basic auth). Re-run the loop at
 the end of this section after a host change.
 
@@ -1011,7 +1011,7 @@ the end of this section after a host change.
 | Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
-| Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |
+| Barrels Scan ticket scanner PWA (`apps/pwa/scan`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Barrels Scan collaboration, ADR-0064) | Cloudflare Pages (`barrels-scan`) | Live: 200; staging 200 from Pages |
 | GMS/GAA staff portal (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
 | Public weather site (`apps/web/gms`) | 3003 | https://weather.barrels.gd | https://weather.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |

@@ -69,7 +69,7 @@ catalog:
   babel-plugin-react-compiler: "^1.0.0"
   server-only: "0.0.1"
   # Barcode reading where the browser has no BarcodeDetector (iPhone Safari):
-  # apps/pwa/printix. Brings zxing-wasm; the .wasm file is served from the app.
+  # apps/pwa/scan. Brings zxing-wasm; the .wasm file is served from the app.
   barcode-detector: "3.2.5"
   # App-first phone apps (apps/pwa/*) build with Vite, not Next.js (owner, 16 Nov 2026).
   vite: "^8.3.3"

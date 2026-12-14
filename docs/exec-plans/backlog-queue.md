@@ -180,7 +180,7 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [ ] #1150 GMS homepage design pass. **(owner: first area; skill edits are owner-merge)**
 - [ ] #1197 GMS products review remainder (audit D/E/F, stale-data labels, permanent URLs, moon fields): M.
 - [ ] #1721 HR sign-in and CAP desk cutover deploy wiring. **(owner merge and HR secret)**
-- [x] #1703 Printix scanner error reporting. (Decided 29 Nov: our own FastAPI client-error intake.) Issue closed 1 Dec (as done).
+- [x] #1703 Barrels Scan error reporting. (Decided 29 Nov: our own FastAPI client-error intake.) Issue closed 1 Dec (as done).
 
 ## Wave 6: GMS, CAP and weather
 - [x] #909 edit and delete predefined areas: S (PR #2106).
@@ -270,7 +270,7 @@ Each answer is from the owner's 29 Nov 2026 decision comment on the issue (for #
 - #1661 levels: the level is platform-wide; points stay per business; no ranking by spend.
 - #1664 subscriptions (decided under #1651): 7-day grace period, first month free, one plan per app, no proration at first.
 - #1669 BK-23: a staff member works in their own diary only (sees and enters their own bookings); owners and admins confirm and cancel.
-- #1703 Printix scanner errors: our own rate-limited FastAPI error intake; no new dependency, no scanned values leave the phone, and offline reports older than a day are dropped.
+- #1703 Barrels Scan errors: our own rate-limited FastAPI error intake; no new dependency, no scanned values leave the phone, and offline reports older than a day are dropped.
 - #1856 Sentry cron seat: move the one seat to the outbox drain (done 29 Nov) and add a free Better Stack monitor on the freshness endpoint; no paid seats.
 - #1251 container logs: keep raw container logs on the servers and raise their retention; revisit a log service once monitoring is on.
 - #2051 booking shapes: write the decision record first, then build group capacity, at the customer's address, resources, stays and tables, then the queue (only when a client needs it).

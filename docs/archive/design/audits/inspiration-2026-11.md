@@ -45,7 +45,7 @@ Journeys: now and today at a glance, multi-day forecast, the units switch, the w
 - **Apple Weather, flow (saved earlier).** [Flow](https://mobbin.com/flows/6ea9debf-2115-4bbc-83a3-b2a38682db57). Not opened again for this document.
 - **Coming-soon and empty pages:** no good match found on Mobbin for a public service that says "not yet available" honestly. The audit says the site already does this well; nothing to add.
 
-## Printix scanner
+## Barrels Scan
 
 Journeys: pairing a device, scanning, success and refusal results, typed entry, offline, live count. Worst audit findings: the "yes" and "no" screens differ mostly by colour, and an iPhone Home Screen app cannot take a pairing code.
 

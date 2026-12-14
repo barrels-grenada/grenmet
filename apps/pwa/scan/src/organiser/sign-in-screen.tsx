@@ -1,0 +1,72 @@
+import { useState } from "react";
+import { type Problem, problemMessage } from "@/organiser/errors";
+import { ALERT, BUTTON_PRIMARY, NOTE, PAGE } from "@/organiser/styles";
+
+interface SignInScreenProps {
+  /** A line explaining why the person is here, for example a session that ended. */
+  readonly notice: string | null;
+  /** Starts the round trip to auth.barrels.gd (ADR-0086). */
+  readonly onStart: () => Promise<void>;
+  readonly problem?: Problem | null;
+}
+
+/**
+ * Sign-in for organisers: one button that goes to auth.barrels.gd, where the
+ * emailed code and the authenticator code are asked for. Sessions last while
+ * this tab is open (and at most 12 hours).
+ */
+export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function start() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onStart();
+    } catch {
+      // No Web Crypto or storage: say so rather than leave the button dead.
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className={PAGE}>
+      <header className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Barrels Scan organiser
+        </h1>
+        <p className="text-px-muted text-base">
+          Sign in with your Barrels account. You will come back here when you
+          are done. Organisers also need their authenticator app.
+        </p>
+      </header>
+
+      {notice ? (
+        <p className={NOTE} role="status">
+          {notice}
+        </p>
+      ) : null}
+
+      {problem || failed ? (
+        <p className={ALERT} role="alert">
+          {problem
+            ? problemMessage(problem)
+            : "This browser cannot start the sign-in. Update it and try again."}
+        </p>
+      ) : null}
+
+      <button
+        className={BUTTON_PRIMARY}
+        disabled={busy}
+        onClick={() => {
+          start();
+        }}
+        type="button"
+      >
+        {busy ? "Opening…" : "Sign in with Barrels"}
+      </button>
+    </main>
+  );
+}

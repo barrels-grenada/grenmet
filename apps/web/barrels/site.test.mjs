@@ -657,8 +657,8 @@ test("every live app is a row that opens its own address (Install for a phone ap
     );
   }
   assert.ok(
-    rows.get("printix").includes(">Install<"),
-    "Printix, a phone app, says Install"
+    rows.get("scan").includes(">Install<"),
+    "Barrels Scan, a phone app, says Install"
   );
   assert.ok(!rows.has(SELF_ID), "the store does not list itself");
 });
@@ -1092,14 +1092,10 @@ test("the empty-category line names every empty category and no filled one", () 
 
 test("tile colours are read from the launcher, not silently neutral", () => {
   const tiles = launcherTiles();
-  assert.equal(
-    tiles.printix,
-    "green",
-    "printix is the launcher's success tile"
-  );
+  assert.equal(tiles.scan, "green", "scan is the launcher's success tile");
   assert.equal(tiles.bookings, "blue", "bookings is the launcher's info tile");
   const html = read("index.html");
-  assert.ok(html.includes('data-app-id="printix"'));
+  assert.ok(html.includes('data-app-id="scan"'));
   assert.ok(html.includes("app-tile app-tile-green"), "green tile rendered");
   assert.ok(html.includes("app-tile app-tile-blue"), "blue tile rendered");
 });

@@ -56,10 +56,10 @@ export const LAUNCHER_APPS = {
     label: "Events",
     staff: false,
   },
-  printix: {
+  scan: {
     colour: "bg-success text-success-foreground",
     icon: ScanLine,
-    label: "Printix",
+    label: "Barrels Scan",
     staff: false,
   },
   weather: {

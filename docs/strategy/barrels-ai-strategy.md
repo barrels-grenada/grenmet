@@ -46,7 +46,7 @@ Existing domain services remain authoritative for transactions and rewards.
 
 ## Internal AI operations
 
-The [Printix operations brief pilot](../archive/printix-operations-brief-pilot.md)
+The [Barrels Scan operations brief pilot](../archive/scan-operations-brief-pilot.md)
 tests AI in event operations using operator-verified checklist results and
 aggregate counts. A Barrels operator reviews both a deterministic brief and an
 AI-assisted draft. The comparison measures time through correction, missed
@@ -61,7 +61,7 @@ drafting. Existing domain services own transaction state and permission checks.
 A person with the existing operational authority reviews consequential decisions.
 
 The [workflow register](../operations/barrels-ai-workflows.md) tracks the
-Printix operations and Events organiser pilots. It records who reviews each
+Barrels Scan operations and Events organiser pilots. It records who reviews each
 output and how to compare it with the fixed draft. Use the results to decide
 whether to extend the workflow and whether a shared service would solve a
 demonstrated need.

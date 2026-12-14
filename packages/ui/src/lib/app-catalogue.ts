@@ -94,13 +94,13 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     summary: "Listings, tickets, organiser console",
     url: "https://events.barrels.gd",
   },
-  printix: {
+  scan: {
     audiences: ["business"],
     install: "pwa",
     publisher: "barrels",
     category: "events",
     kind: "pwa",
-    name: "Printix Scanner",
+    name: "Barrels Scan",
     summary: "Scans tickets at the gate",
     url: "https://scan.barrels.gd",
   },

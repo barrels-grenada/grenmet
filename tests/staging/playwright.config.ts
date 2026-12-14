@@ -47,15 +47,13 @@ function adminAccount(): StagingOptions["adminAccount"] {
   return email && password ? { email, password, totpSecret } : undefined;
 }
 
-function printixRehearsal(): StagingOptions["printixRehearsal"] {
-  const totpFile = process.env.PRINTIX_TOTP_FILE;
-  if (process.env.PRINTIX_REHEARSAL !== "1" || !totpFile) {
+function scanRehearsal(): StagingOptions["scanRehearsal"] {
+  const totpFile = process.env.SCAN_TOTP_FILE;
+  if (process.env.SCAN_REHEARSAL !== "1" || !totpFile) {
     return undefined;
   }
   const secondGateBrowser =
-    process.env.PRINTIX_SECOND_GATE_BROWSER === "chromium"
-      ? "chromium"
-      : "webkit";
+    process.env.SCAN_SECOND_GATE_BROWSER === "chromium" ? "chromium" : "webkit";
   return { totpFile, secondGateBrowser };
 }
 
@@ -143,7 +141,7 @@ export default defineConfig<StagingOptions>({
     basicAuth: basicAuth(),
     cloudflareAccess: cloudflareAccess(),
     gmsdashCloudflareAccess: gmsdashCloudflareAccess(),
-    printixRehearsal: printixRehearsal(),
+    scanRehearsal: scanRehearsal(),
     // The privacy prompt (#2703) has its own tests. These journeys start with
     // the choice already made for every staging site (the staging cookie of
     // packages/ui/src/lib/consent.ts), so the prompt never sits over a control

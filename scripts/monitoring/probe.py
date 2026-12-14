@@ -125,8 +125,8 @@ def check(service, environment, opener=None):
     return result
 
 
-SCAN_API_APP = "printix-scan-api"
-SCAN_API_PATH = "/api/v1/printix/public/summary"
+SCAN_API_APP = "scan-api"
+SCAN_API_PATH = "/api/v1/ticketing/public/summary"
 # A fixed dummy secret that no pairing can hold. It is 43 characters in the
 # urlsafe alphabet, the length of a real secret, so the API passes its length
 # check and runs the token_hash lookup before answering 401. A 401 therefore
@@ -136,7 +136,7 @@ SCAN_API_PROBE_SECRET = "barrels-probe-never-issued-pairing-secret-00"
 
 
 def check_scan_api(api_service, environment, opener=None):
-    """The Printix scanner's read-only summary route must refuse an unknown pairing."""
+    """The Barrels Scan's read-only summary route must refuse an unknown pairing."""
     entry = api_service["environments"][environment]
     result = {
         "app": SCAN_API_APP,

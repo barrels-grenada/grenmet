@@ -264,22 +264,22 @@ export async function removeOrganisationMember(
   );
 }
 
-function printixPath(organisationId: string): string {
+function scanPath(organisationId: string): string {
   return `/ticketing/admin/organisations/${encodeURIComponent(organisationId)}/members`;
 }
 
-/** Superuser-only roster of any organisation with each member's Printix access. */
-export function listPrintixAccess(accessToken: string, organisationId: string) {
+/** Superuser-only roster of any organisation with each member's Scan access. */
+export function listScanAccess(accessToken: string, organisationId: string) {
   return authApiFetch(
     getAuthConfig(),
-    `${printixPath(organisationId)}?size=${MEMBERS_PAGE_SIZE}`,
+    `${scanPath(organisationId)}?size=${MEMBERS_PAGE_SIZE}`,
     ticketingMemberAccessPageSchema,
     { accessToken }
   );
 }
 
 /** Superuser-only, audited `PUT /ticketing/admin/organisations/{id}/members/{membership}/access`. */
-export function setPrintixAccess(
+export function setScanAccess(
   accessToken: string,
   organisationId: string,
   membershipId: string,
@@ -287,21 +287,21 @@ export function setPrintixAccess(
 ) {
   return authApiFetch(
     getAuthConfig(),
-    `${printixPath(organisationId)}/${encodeURIComponent(membershipId)}/access`,
+    `${scanPath(organisationId)}/${encodeURIComponent(membershipId)}/access`,
     ticketingMemberAccessSchema,
     { accessToken, method: "PUT", body }
   );
 }
 
 /** Superuser-only, audited `POST /ticketing/admin/organisations/{id}/members`. */
-export function addPrintixMember(
+export function addScanMember(
   accessToken: string,
   organisationId: string,
   body: TicketingMemberAdd
 ) {
   return authApiFetch(
     getAuthConfig(),
-    printixPath(organisationId),
+    scanPath(organisationId),
     ticketingMemberAccessSchema,
     { accessToken, method: "POST", body }
   );

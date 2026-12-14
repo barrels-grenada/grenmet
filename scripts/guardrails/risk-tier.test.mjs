@@ -88,7 +88,7 @@ test("security, data, delivery and dependency surfaces are high", () => {
     "package.json",
     "apps/web/gms/package.json",
     "packages/ui/package.json",
-    "apps/pwa/printix/package.json",
+    "apps/pwa/scan/package.json",
     "geonetcast/pyproject.toml",
     "uv.lock",
     "turbo.json",
@@ -189,7 +189,7 @@ test("every package.json and pyproject.toml is a dependency change", () => {
   for (const file of [
     "packages/auth/package.json",
     "packages/pwa-kit/package.json",
-    "apps/pwa/printix/package.json",
+    "apps/pwa/scan/package.json",
     "geonetcast/pyproject.toml",
     "notebooks/pyproject.toml",
   ])

@@ -50,7 +50,7 @@ describe("BarrelsAppsRow", () => {
       .getAllByRole("listitem")
       .map((item) => item.textContent);
     expect(names).toEqual(["Bookings", "Events", "Salesbus", "Janitor"]);
-    expect(names).not.toContain("Events Scanner");
+    expect(names).not.toContain("Barrels Scan");
   });
 
   it("lists no link: a signed-out page leads nowhere but the sign-in", () => {

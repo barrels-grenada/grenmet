@@ -37,7 +37,7 @@ barrelsgd/
 │   │   └── signal/             # Grenada Signal news and entertainment (MDX)
 │   └── pwa/                    # Installable phone apps on packages/pwa-kit
 │       ├── janitor/            # Janitor
-│       ├── printix/            # Ticket scanner (becoming the Barrels Events Scanner)
+│       ├── scan/               # Ticket scanner (Barrels Scan)
 │       ├── salesbus/           # Salesbus point of sale
 │       └── shopkeeper/         # Shop Keeper
 ├── packages/
@@ -134,7 +134,7 @@ See [docs/api/development.md](docs/api/development.md) for details.
 From repo root, `pnpm dev:web:<app>` starts one web app and
 `pnpm dev:pwa:<app>` one phone app: `account`, `admin`, `auth`, `babydoll`,
 `bookings`, `cap`, `cms`, `commit`, `docs`, `elections`, `events`, `gaa-admin`,
-`gms`, `gmsdash`, `mbia`, `signal`; phone apps `janitor`, `printix`,
+`gms`, `gmsdash`, `mbia`, `signal`; phone apps `janitor`, `scan`,
 `salesbus`, `shopkeeper`. Each app's rules and commands are in its
 `AGENTS.md` (for example [apps/web/gms/AGENTS.md](apps/web/gms/AGENTS.md)).
 `apps/web/hr` has no root script yet; run `pnpm --filter @barrelsgd/web-hr dev`.

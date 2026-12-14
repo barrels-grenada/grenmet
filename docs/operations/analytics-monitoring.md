@@ -362,7 +362,7 @@ changes the settings it declares, so it never sends or overwrites the header.
 monitor (the staff-portal monitor probes `gms.barrels.gd`); it is covered by the
 probe runner and reports to the shared Sentry projects (`SENTRY_DSN_ADMIN`, rendered
 from the environment's DSN secret). Babydoll (`babydoll.barrels.gd`), Commit
-(`commit.barrels.gd`) and the Printix scanner (`scan.barrels.gd`) are Cloudflare
+(`commit.barrels.gd`) and the Barrels Scan (`scan.barrels.gd`) are Cloudflare
 Pages sites without Sentry, in the service catalogue and covered by the probe runner only.
 Shop Keeper, Salesbus and Janitor are in the catalogue with their staging and production
 addresses and `deployment: pending`, so the probe runner skips them until each host

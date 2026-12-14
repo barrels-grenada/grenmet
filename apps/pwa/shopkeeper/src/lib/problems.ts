@@ -2,7 +2,7 @@ import { reportError } from "@/lib/report-error";
 
 // What a failed call means, in plain words. Pure, so every mapping is covered by
 // a test. Errors are recognised by name, not `instanceof`: the API client exports
-// ResponseError twice and the bundler drops that export (as the Printix app does).
+// ResponseError twice and the bundler drops that export (as the Barrels Scan app does).
 
 /** Used when the server gives no usable Retry-After. */
 const DEFAULT_RETRY_SECONDS = 60;

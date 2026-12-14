@@ -35,7 +35,7 @@
     "tests/staging/a11y.spec.ts": {
       "journey-tag": 1
     },
-    "tests/staging/printix-rehearsal.spec.ts": {
+    "tests/staging/scan-rehearsal.spec.ts": {
       "journey-tag": 1
     },
     "tests/staging/products.spec.ts": {

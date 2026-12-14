@@ -41,7 +41,7 @@ function install(
 ) {
   const dispose = installErrorIntake({
     endpoint: ENDPOINT,
-    app: "printix",
+    app: "events-scanner",
     flushDelayMs: 0,
     now: () => NOW,
     ...options,
@@ -100,7 +100,7 @@ describe("installErrorIntake: what is captured", () => {
     expect(sent).toHaveLength(1);
     expect(first().url).toBe(ENDPOINT);
     expect(first().body).toMatchObject({
-      app: "printix",
+      app: "events-scanner",
       area: "offline-sync",
       error_class: "TypeError",
       count: 1,
@@ -305,7 +305,7 @@ describe("installErrorIntake: offline queue", () => {
       JSON.stringify([
         {
           id: "old-1",
-          app: "printix",
+          app: "events-scanner",
           area: "offline-sync",
           error_class: "TypeError",
           occurred_at: old,
@@ -327,7 +327,7 @@ describe("installErrorIntake: offline queue", () => {
       JSON.stringify([
         {
           id: "recent-1",
-          app: "printix",
+          app: "events-scanner",
           area: "offline-sync",
           error_class: "TypeError",
           occurred_at: recent,
@@ -378,7 +378,7 @@ describe("installErrorIntake: the stored queue", () => {
   const fresh = () => new Date(NOW - 60_000).toISOString();
   const validRow = (id: string, count: number) => ({
     id,
-    app: "printix",
+    app: "events-scanner",
     area: "offline-sync",
     error_class: "TypeError",
     occurred_at: fresh(),
@@ -483,7 +483,7 @@ describe("installErrorIntake: retries without a browser event", () => {
   const fresh = () => new Date(Date.now() - 60_000).toISOString();
   const row = (count: number) => ({
     id: "retry-row",
-    app: "printix",
+    app: "events-scanner",
     area: "offline-sync",
     error_class: "TypeError",
     occurred_at: fresh(),
@@ -611,7 +611,7 @@ describe("installErrorIntake: the wait after a refusal", () => {
   const T0 = Date.UTC(2026, 11, 1, 12, 0, 0);
   const freshRow = (id: string, count = 1) => ({
     id,
-    app: "printix",
+    app: "events-scanner",
     area: "offline-sync",
     error_class: "TypeError",
     occurred_at: new Date(T0 - 60_000).toISOString(),
@@ -793,7 +793,7 @@ describe("installErrorIntake: a stalled connection", () => {
       JSON.stringify([
         {
           id: "stall",
-          app: "printix",
+          app: "events-scanner",
           area: "offline-sync",
           error_class: "TypeError",
           occurred_at: new Date(Date.now() - 60_000).toISOString(),

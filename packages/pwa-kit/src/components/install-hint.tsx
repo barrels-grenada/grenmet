@@ -104,7 +104,7 @@ interface InstallHintProps {
   /**
    * Show from the very first load, with no moment of value. Only for an app
    * whose one safe place to offer installing is before it is set up (the
-   * Printix scanner offers it on its pairing screen, because nothing may
+   * Barrels Scan offers it on its pairing screen, because nothing may
    * appear on its scanning screen at a live gate). "Not now" and its snooze
    * still apply. Every other app leaves this out.
    */

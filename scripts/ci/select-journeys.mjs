@@ -27,7 +27,7 @@ export const JOURNEYS = [
   { id: "cap", path: "apps/web/cap" },
   { id: "gaa-admin", path: "apps/web/gaa-admin" },
   { id: "gms", path: "apps/web/gms" },
-  { id: "printix", path: "apps/pwa/printix" },
+  { id: "scan", path: "apps/pwa/scan" },
   { id: "salesbus", path: "apps/pwa/salesbus" },
 ];
 

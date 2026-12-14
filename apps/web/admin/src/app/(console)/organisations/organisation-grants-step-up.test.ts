@@ -8,11 +8,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   addOrganisationMember: vi.fn(),
-  addPrintixMember: vi.fn(),
+  addScanMember: vi.fn(),
   decideVerification: vi.fn(),
   removeOrganisationMember: vi.fn(),
   setAppEntitlement: vi.fn(),
-  setPrintixAccess: vi.fn(),
+  setScanAccess: vi.fn(),
   updateOrganisation: vi.fn(),
   updateOrganisationMember: vi.fn(),
 }));
@@ -33,7 +33,7 @@ vi.mock("next/navigation", () => ({
 
 const organisation = await import("./actions");
 const members = await import("./member-actions");
-const printix = await import("./printix-actions");
+const scanActions = await import("./scan-actions");
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const MEMBERSHIP = "33333333-3333-4333-8333-333333333333";
@@ -118,24 +118,24 @@ const CASES: readonly [
     api.removeOrganisationMember,
   ],
   [
-    "printix add",
+    "scan add",
     () =>
-      printix.addPrintixMemberAction(
+      scanActions.addScanMemberAction(
         form({ user: "ann@example.gd", access: "organiser", reason: REASON })
       ),
-    api.addPrintixMember,
+    api.addScanMember,
   ],
   [
-    "printix access",
+    "scan access",
     () =>
-      printix.setPrintixAccessAction(
+      scanActions.setScanAccessAction(
         form({
           membership_id: MEMBERSHIP,
           access: "gate_lead",
           reason: REASON,
         })
       ),
-    api.setPrintixAccess,
+    api.setScanAccess,
   ],
 ];
 

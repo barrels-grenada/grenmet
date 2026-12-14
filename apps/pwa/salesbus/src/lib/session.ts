@@ -1,5 +1,5 @@
 // The person's sign-in state (docs/adr/0061-browser-only-app-sign-in.md, as the
-// Printix organiser does it: docs/adr/0060).
+// Barrels Scan organiser does it: docs/adr/0060).
 //
 // - The access token lives in memory only and is renewed before it ends.
 // - The session token lives in localStorage under one key (ADR-0086, owner

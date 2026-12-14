@@ -25,7 +25,7 @@ const START_URL_FIELD = /start_url: "([^"]+)"/u;
 const DISPLAY_FIELD = /display: "([^"]+)"/u;
 const ICON_SRC = /src: "([^"]+)"/gu;
 const URL_FIELD = /url: "([^"]+)"/u;
-const PRINTIX_INSTALL = /(printix: \{[^}]*?install: )"pwa"/su;
+const SCAN_INSTALL = /(scan: \{[^}]*?install: )"pwa"/su;
 const CONNECT_SRC = /connect-src 'self'((?: https:\/\/[^\s;]+)+);/u;
 // Janitor's photo upload goes to the object store (presigned PUT, #2893); no
 // other PWA may name an origin besides the API.
@@ -211,10 +211,9 @@ const FIXTURES = [
     name: "a PWA with a manifest but install open",
     edit: (s) => ({
       ...s,
-      catalogueTs: s.catalogueTs.replace(PRINTIX_INSTALL, '$1"open"'),
+      catalogueTs: s.catalogueTs.replace(SCAN_INSTALL, '$1"open"'),
     }),
-    expect:
-      /printix .*install is "open" but apps\/pwa\/printix has a web manifest/u,
+    expect: /scan .*install is "open" but apps\/pwa\/scan has a web manifest/u,
   },
   {
     name: "a renamed display name",
@@ -234,15 +233,15 @@ const FIXTURES = [
       ...s,
       catalogueTs: s.catalogueTs.replace(
         "https://scan.barrels.gd",
-        "https://printix.barrels.gd"
+        "https://scan.example.test"
       ),
     }),
-    expect: /printix .*catalogue url is https:\/\/printix\.barrels\.gd/u,
+    expect: /scan .*catalogue url is https:\/\/scan\.example\.test/u,
   },
   {
     name: "a manifest start_url off the root",
     edit: (s) => {
-      const path = "apps/pwa/printix/public/manifest.webmanifest";
+      const path = "apps/pwa/scan/public/manifest.webmanifest";
       return {
         ...s,
         files: {
@@ -254,7 +253,7 @@ const FIXTURES = [
         },
       };
     },
-    expect: /printix .*start_url is "\/app"/u,
+    expect: /scan .*start_url is "\/app"/u,
   },
   {
     name: "a missing icon file",

@@ -75,7 +75,7 @@ class MonitoringTests(unittest.TestCase):
             self.assertIn(job["heartbeatId"], declared[("production", "heartbeats")])
         # Live sites without a Better Stack slot stay covered by the probe runner.
         services = {s["id"]: s for s in catalogue["services"]}
-        for app in ("admin", "commit", "printix", "gmsdash", "mbia"):
+        for app in ("admin", "commit", "scan", "gmsdash", "mbia"):
             entry = services[app]["environments"]["production"]
             self.assertTrue(entry["origin"].startswith("https://"))
             self.assertNotEqual(entry["deployment"], "pending")
@@ -91,9 +91,9 @@ class MonitoringTests(unittest.TestCase):
             return check_scan_api(api, "production", opener), opener
 
         up, opener = answer(401)
-        self.assertEqual((up["status"], up["app"]), ("up", "printix-scan-api"))
+        self.assertEqual((up["status"], up["app"]), ("up", "scan-api"))
         sent = opener.open.call_args.args[0]
-        self.assertTrue(sent.full_url.endswith("/api/v1/printix/public/summary"))
+        self.assertTrue(sent.full_url.endswith("/api/v1/ticketing/public/summary"))
         self.assertTrue(sent.get_header("Authorization").startswith("Bearer "))
         # Long enough to pass the API's length check, so the database lookup runs.
         self.assertGreaterEqual(len(sent.get_header("Authorization")) - 7, 43)

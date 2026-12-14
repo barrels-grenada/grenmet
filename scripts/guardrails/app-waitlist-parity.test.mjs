@@ -190,8 +190,8 @@ export const UNLISTED_SELF_SERVICE = new Set(["cms", "gmsdash", "mbia"]);
 // (catalogue id -> registry key). Anything else is a swapped binding.
 export const AUTH_KEY_ALIASES = new Map([
   ["shop-keeper", "shopkeeper"],
-  // Catalogue id kept as printix; registry key renamed in ADR-0076 (#2851).
-  ["printix", "ticketing"],
+  // Catalogue id scan; registry key in ADR-0076 (#2851).
+  ["scan", "ticketing"],
 ]);
 
 const ENTRY_BODY = DETAILS_BLOCK;
@@ -416,7 +416,7 @@ const CATALOGUE_DOCS = /^ {2}docs: \{$/mu;
 const REGISTRY_HR = /key="hr",/u;
 const STATUS_DOCS_LINE = /^\s+docs: "docs",\n/mu;
 const WAITLIST_HR = /^\s+"hr": "HR",\n/mu;
-const PRINTIX_NO_MANIFEST = /printix is a live pwa with no web manifest/u;
+const SCAN_NO_MANIFEST = /scan is a live pwa with no web manifest/u;
 const EVENTS_UNLISTED = /events is unlisted but has a catalogue entry/u;
 
 const FIXTURES = [
@@ -639,7 +639,7 @@ test("fixture: a live pwa with no web manifest fails the parity check", () => {
     ...realSources(),
     hasPwaManifest: () => false,
   });
-  assert.ok(problems.some((p) => PRINTIX_NO_MANIFEST.test(p)));
+  assert.ok(problems.some((p) => SCAN_NO_MANIFEST.test(p)));
 });
 
 test("fixture: an unlisted self-service app that gains a catalogue entry fails", () => {

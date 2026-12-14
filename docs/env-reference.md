@@ -334,8 +334,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash | no | no | `1` |
-| `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
-| `VITE_AUTH_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
+| `VITE_API_URL` | pwa: scan | no | no | see `apps/pwa/scan/src/env.ts` |
+| `VITE_AUTH_URL` | pwa: scan | no | no | see `apps/pwa/scan/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |
 | `WEATHER_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `WEBPUSH_CONTACT` | api: push | no | no | unset |

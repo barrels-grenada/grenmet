@@ -65,7 +65,7 @@ const table = [
   ],
   [
     "phone app",
-    ["apps/pwa/printix/src/app/page.tsx"],
+    ["apps/pwa/scan/src/app/page.tsx"],
     ["webtests", "journeys"],
     ["javascript-typescript"],
   ],

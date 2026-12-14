@@ -1888,7 +1888,7 @@
       "expectedBody": null
     },
     {
-      "id": "printix",
+      "id": "scan",
       "owner": "barrels",
       "operationalOwner": "Barrels Grenada engineering",
       "repository": "barrels-grenada/grenmet",
@@ -1913,7 +1913,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "The Printix scanner (packages/pwa-kit) has no error reporting yet; the choice waits on an owner decision (issue #1703). Uptime is the probe runner only."
+            "reason": "The Barrels Scan (packages/pwa-kit) has no error reporting yet; the choice waits on an owner decision (issue #1703). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -1939,7 +1939,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "The Printix scanner (packages/pwa-kit) has no error reporting yet; the choice waits on an owner decision (issue #1703). Uptime is the probe runner only."
+            "reason": "The Barrels Scan (packages/pwa-kit) has no error reporting yet; the choice waits on an owner decision (issue #1703). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -1965,7 +1965,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "The Printix scanner (packages/pwa-kit) has no error reporting yet; the choice waits on an owner decision (issue #1703). Uptime is the probe runner only."
+            "reason": "The Barrels Scan (packages/pwa-kit) has no error reporting yet; the choice waits on an owner decision (issue #1703). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2003,7 +2003,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2029,7 +2029,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2056,7 +2056,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2095,7 +2095,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2121,7 +2121,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2148,7 +2148,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2187,7 +2187,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2213,7 +2213,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",
@@ -2240,7 +2240,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Barrels Scan alone). Uptime is the probe runner only."
           },
           "availability": {
             "status": "unconfigured",

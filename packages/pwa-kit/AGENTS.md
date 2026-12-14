@@ -3,7 +3,7 @@
 The shared base for every phone app in `apps/pwa/*` (owner decision, November
 2026: all mobile apps are installable React web apps, not native or React
 Native apps, and no app-store listing for now). Built on it today: the events
-scanner (`apps/pwa/printix`), Shop Keeper, Salesbus and Janitor; planned apps
+scanner (`apps/pwa/scan`), Shop Keeper, Salesbus and Janitor; planned apps
 include GMS Weather, Bus, Parking, Taxi and Traveler.
 
 ## What is here
@@ -53,7 +53,7 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   a Next.js app on Cloudflare Pages. It writes the build's `NEXT_PUBLIC_API_URL`
   into `connect-src` of `out/_headers`, and on Pages refuses a build with no API or
   with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
-  (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
+  (`node --test`, part of this package's `test`). Barrels Scan (Vite) keeps its own
   `src/headers/csp-headers.ts`.
 
 ## Install hint
@@ -67,7 +67,7 @@ of value, never on first load and never blocking.
   third visit" for an app with no such moment (openings within
   `INSTALL_VISIT_GAP_MINUTES`, 30, are one visit).
 - `fromFirstLoad` shows it with no moment of value. Only for an app whose
-  one safe place to offer installing is before it is set up (the Printix
+  one safe place to offer installing is before it is set up (the Barrels Scan
   scanner's pairing screen). Every other app leaves it out; the default
   never shows on a first load.
 - "Not now" snoozes: `INSTALL_FIRST_SNOOZE_DAYS` (14) the first time,
@@ -110,10 +110,10 @@ colour here. An app's stylesheet imports, in order: `tailwindcss`,
   `process.env`, no API client. Backend logic belongs in FastAPI.
 - Every change reaches every phone app. Run this package's tests and the tests
   of each app in `apps/pwa` (`pnpm exec turbo run test --filter="./apps/pwa/*"`).
-  The Printix scanner works a live gate on 26 December 2026: keep its
+  The Barrels Scan works a live gate on 26 December 2026: keep its
   behaviour unchanged unless that is the task.
 - New dependencies follow the root rules (catalog only). Owner-approved for
-  the offline work: Dexie (phone storage, used by apps/pwa/printix) and Serwist (service
+  the offline work: Dexie (phone storage, used by apps/pwa/scan) and Serwist (service
   worker, not yet added).
 - Never send a secret, a scanned value or an error message to `reportError`.
 - Tests: `pnpm --filter @barrelsgd/pwa-kit test` (Vitest, jsdom per file).

@@ -265,7 +265,7 @@ services:
       SIGNAL_SSO_CLIENT_SECRET: ${SIGNAL_SSO_CLIENT_SECRET:-}
       DOCS_APP_URL: https://docs.${BASE_DOMAIN}
       DOCS_SSO_CLIENT_SECRET: ${DOCS_SSO_CLIENT_SECRET:-}
-      # Barrels Events Scanner (browser-only, no secret): scan.barrels.gd
+      # Barrels Scan (browser-only, no secret): scan.barrels.gd
       # in production, scan.staging.barrels.gd on staging.
       TICKETING_APP_URL: https://scan.${BASE_DOMAIN}
       # Shop Keeper till app (ADR-0063, browser-only): shopkeeper.barrels.gd in

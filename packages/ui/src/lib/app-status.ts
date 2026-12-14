@@ -20,7 +20,7 @@ export type AppStatus = "live" | "soon" | "hidden";
 
 export const APP_STATUS = {
   events: "live",
-  printix: "live",
+  scan: "live",
   bookings: "live",
   babydoll: "live",
   automotive: "soon",
@@ -85,8 +85,8 @@ export function appStatus(id: string): AppStatus | undefined {
  */
 export const APP_AUTH_KEYS: Readonly<Partial<Record<PublicAppId, string>>> = {
   events: "events",
-  // Catalogue id stays "printix"; the registry key is "ticketing" (ADR-0076).
-  printix: "ticketing",
+  // Catalogue id is "scan"; the registry key is "ticketing" (ADR-0076).
+  scan: "ticketing",
   bookings: "bookings",
   "shop-keeper": "shopkeeper",
   salesbus: "salesbus",

@@ -16,7 +16,7 @@ const URLS: LauncherUrls = {
   cap: "https://cap.test",
   events: "https://events.test",
   mbia: "https://mbia.test",
-  printix: "https://printix.test",
+  scan: "https://scan.test",
 };
 
 function keys(groups: ReturnType<typeof buildLauncherGroups>, id: string) {
@@ -33,7 +33,7 @@ describe("buildLauncherGroups", () => {
       URLS
     );
     expect(keys(groups, "your-apps")).toEqual(["account", "events"]);
-    expect(keys(groups, "more-apps")).toEqual(["bookings", "printix"]);
+    expect(keys(groups, "more-apps")).toEqual(["bookings", "scan"]);
   });
 
   it("never shows staff apps to a customer", () => {
@@ -137,7 +137,7 @@ describe("AppLauncher", () => {
     expect(document.activeElement).toBe(account);
     fireEvent.keyDown(account, { key: "ArrowDown" });
     expect(document.activeElement).toBe(
-      screen.getByRole("link", { name: "Printix" })
+      screen.getByRole("link", { name: "Barrels Scan" })
     );
   });
 

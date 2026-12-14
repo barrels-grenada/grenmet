@@ -48,14 +48,14 @@ describe("scrubSentryEvent tags", () => {
   it("keeps the phone-app error tags when their values are codes", () => {
     const event = scrubSentryEvent({
       tags: {
-        app: "printix",
+        app: "events-scanner",
         error_class: "TypeError",
         release: "1.15.0",
         area: "offline-sync",
       },
     });
     expect(event.tags).toEqual({
-      app: "printix",
+      app: "events-scanner",
       error_class: "TypeError",
       release: "1.15.0",
       area: "offline-sync",
@@ -65,7 +65,7 @@ describe("scrubSentryEvent tags", () => {
   it("drops a phone-app tag whose value is not a code name", () => {
     const event = scrubSentryEvent({
       tags: {
-        app: "Printix Scanner for jane@example.test",
+        app: "Barrels Scan for jane@example.test",
         error_class: "Error: token 12345",
         release: "x".repeat(40),
       },
@@ -84,10 +84,14 @@ describe("scrubSentryEvent tags", () => {
 describe("scrubSentryEvent area and digest of a phone-app report", () => {
   it("keeps a schema-shaped area and digest on a phone-app report", () => {
     const event = scrubSentryEvent({
-      tags: { app: "printix", area: "offline-sync", digest: "9f2c4a7b1e0d" },
+      tags: {
+        app: "events-scanner",
+        area: "offline-sync",
+        digest: "9f2c4a7b1e0d",
+      },
     });
     expect(event.tags).toEqual({
-      app: "printix",
+      app: "events-scanner",
       area: "offline-sync",
       digest: "9f2c4a7b1e0d",
     });
@@ -95,9 +99,13 @@ describe("scrubSentryEvent area and digest of a phone-app report", () => {
 
   it("drops an area or digest that breaks the schema on a phone-app report", () => {
     const event = scrubSentryEvent({
-      tags: { app: "printix", area: "Scan Value 4711", digest: "NOT-HEX" },
+      tags: {
+        app: "events-scanner",
+        area: "Scan Value 4711",
+        digest: "NOT-HEX",
+      },
     });
-    expect(event.tags).toEqual({ app: "printix" });
+    expect(event.tags).toEqual({ app: "events-scanner" });
   });
 
   it("keeps a web event's own area and digest values", () => {

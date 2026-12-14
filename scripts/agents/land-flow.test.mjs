@@ -727,7 +727,7 @@ test("ui gate: missing, failed, unlisted app, bad bot, old head, bad run block",
 test("ui gate: uncovered apps and packages/ui do not block, they are recorded", () => {
   for (const [file, name] of [
     ["packages/ui/src/a.tsx", "packages/ui"],
-    ["apps/pwa/printix/src/a.ts", "printix"],
+    ["apps/pwa/scan/src/a.ts", "scan"],
     ["apps/web/account/src/app/page.tsx", "account"],
   ]) {
     const h = harness({ files: [file] });

@@ -10,7 +10,7 @@ portal (`apps/web/gaa-admin`, `gms.barrels.gd`). Code context: `apps/web/admin/A
 ## What it is
 
 `@barrelsgd/web-admin`. Barrels staff only: organisations (verify, suspend, entitlements,
-members), moderation, bookings listings, Printix access and similar. It proxies to FastAPI
+members), moderation, bookings listings, Scan access and similar. It proxies to FastAPI
 server-side with the session's access token. Sensitive writes need step-up
 (ADR-0070).
 

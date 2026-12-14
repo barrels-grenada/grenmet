@@ -335,7 +335,7 @@ shared part. Planned public address: \`__SITE__\`.
 - \`src/env.ts\` is the only place that reads \`process.env\`.
 - Errors: when a screen catches an error and shows a fallback, add
   \`src/lib/report-error.ts\` re-exporting \`reportError\` from
-  \`@barrelsgd/pwa-kit/lib/report-error\` (as \`apps/pwa/printix\` does).
+  \`@barrelsgd/pwa-kit/lib/report-error\` (as \`apps/pwa/scan\` does).
 - Colours: set the \`--color-pwa-*\` names in \`src/styles/app.css\`; never
   \`--gm-*\` tokens. When the look is decided, write the lane spec
   \`docs/design/__NAME__.md\` and map it in \`scripts/docs/design-md.test.mjs\`.

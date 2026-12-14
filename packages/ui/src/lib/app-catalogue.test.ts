@@ -153,7 +153,7 @@ describe("app catalogue", () => {
     );
     expect(appsInCategory("events").map((app) => app.id)).toEqual([
       "events",
-      "printix",
+      "scan",
     ]);
   });
 
@@ -167,9 +167,9 @@ describe("app catalogue", () => {
     }
   });
 
-  it("marks the Printix scanner as a phone app", () => {
-    expect(appById("printix")?.kind).toBe("pwa");
-    expect(appById("printix")?.url).toBe("https://scan.barrels.gd");
+  it("marks the Barrels Scan as a phone app", () => {
+    expect(appById("scan")?.kind).toBe("pwa");
+    expect(appById("scan")?.url).toBe("https://scan.barrels.gd");
   });
 
   it("never carries an empty name or summary", () => {

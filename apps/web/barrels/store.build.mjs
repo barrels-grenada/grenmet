@@ -89,7 +89,7 @@ const CATEGORY_GLYPH = {
   barrels: "bars",
   clients: "briefcase",
 };
-const APP_GLYPH = { printix: "scan", "alert-hub": "alert", docs: "book" };
+const APP_GLYPH = { scan: "scan", "alert-hub": "alert", docs: "book" };
 const glyphName = (app) =>
   APP_GLYPH[app.id] ?? CATEGORY_GLYPH[app.category] ?? "bars";
 

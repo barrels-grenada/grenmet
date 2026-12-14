@@ -15,7 +15,7 @@ evidence that supports taking each one further.
 
 | Workflow | Trigger and permitted inputs | Accountable owner and human decision | Current evidence and next check |
 | --- | --- | --- | --- |
-| [Printix operations briefs](../archive/printix-operations-brief-pilot.md) | An operator requests a readiness or closeout brief. The supplied packet contains verified checklist states and, at closeout, optional aggregate counts. | Barrels operations nominates a trial lead. The lead checks the brief and the organiser decides readiness and closure. | Synthetic checks cover missing evidence, blocked checks and exact counts. At rehearsal, compare time through correction with the fixed brief and record missed exceptions or unsupported claims. |
+| [Barrels Scan operations briefs](../archive/scan-operations-brief-pilot.md) | An operator requests a readiness or closeout brief. The supplied packet contains verified checklist states and, at closeout, optional aggregate counts. | Barrels operations nominates a trial lead. The lead checks the brief and the organiser decides readiness and closure. | Synthetic checks cover missing evidence, blocked checks and exact counts. At rehearsal, compare time through correction with the fixed brief and record missed exceptions or unsupported claims. |
 | [Events WhatsApp drafts](events-whatsapp-draft-pilot.md) | An authenticated organiser opts in from the editor of a qualifying saved public listing. The draft uses the title, Grenada date and start time, public venue and canonical link. | Barrels product and engineering own the trial. The organiser reviews and edits the opening line and decides whether to send the announcement. | Synthetic checks cover eligibility, local time, rescheduling and the fixed fact block. Complete the signed-in staging check, then compare review time and unsupported claims with an organiser. |
 
 Both pilots have a fixed draft. Use it whenever the assistant is unavailable,
@@ -23,7 +23,7 @@ changes a fact, misses an exception or takes more time through review. The
 pilot runbooks specify how the operator starts a run, checks the output and
 records a correction. The operator passes the prompt to an approved assistant.
 Start the comparison with synthetic inputs. For a real trial, use the tool
-and fields approved for that workflow. The Printix prompt carries checklist
+and fields approved for that workflow. The Barrels Scan prompt carries checklist
 states and optional aggregate counts. The Events prompt carries only the
 listing fields in the table. Sending, publishing and event decisions remain
 in the normal workflow.

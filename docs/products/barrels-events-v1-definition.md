@@ -116,8 +116,8 @@ real conflict-resolution work, currently justified by nothing.
 The log shape above makes offline **additive**: buffer the same events locally
 and replay them. No schema change, no rewrite.
 
-Offline admission was later built in the Barrels Events Scanner
-(`apps/pwa/printix`; see the [scanner app](events-scanner-app.md), offline
+Offline admission was later built in the Barrels Scan
+(`apps/pwa/scan`; see the [scanner app](scan-app.md), offline
 section, and ADR-0060's offline amendment).
 
 **Open action:** take one connectivity reading at Marian Playing Field during

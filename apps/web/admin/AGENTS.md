@@ -15,16 +15,16 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   toggles, members and change history; `/organisations/new` creates one. They are
   plain forms posting to server actions (`organisations/actions.ts`) that
   validate with `src/lib/organisation-form.ts`, proxy to FastAPI and redirect with
-  a fixed `?notice=` code. Entitlement, suspend, verify, member and Printix access
+  a fixed `?notice=` code. Entitlement, suspend, verify, member and Scan access
   writes and moderation approve need step-up (ADR-0070 access rule): a 403
   `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`, which offers the authenticator code and "Use your passkey" (a passkey step-up of non-superuser staff: `startPasskeyStepUpAction` asks the API for a request and sends the person to the auth site's `/step-up`; `PasskeyStepUpReturn` on Overview redeems it once on return, #3095). Disclosures are native `<details>`; no client state.
   Never fake data.
-- **Printix access (#1554).** When the organisation has `printix` on, the detail page shows
-  "Printix access" (`components/printix-access.tsx`): each member's level (none, gate lead,
-  organiser), sign-in state, a save form and "Add person to Printix". Server actions in
-  `organisations/printix-actions.ts` proxy `/printix/admin/organisations/...`
-  (`lib/printix-form.ts` for validation and notice codes). Guide:
-  `docs/operations/printix-onboarding.md`.
+- **Scan access (#1554).** When the organisation has `ticketing` on, the detail page shows
+  "Scan access" (`components/scan-access.tsx`): each member's level (none, gate lead,
+  organiser), sign-in state, a save form and "Add person to Barrels Scan". Server actions in
+  `organisations/scan-actions.ts` proxy `/ticketing/admin/organisations/...`
+  (`lib/scan-form.ts` for validation and notice codes). Guide:
+  `docs/operations/scan-onboarding.md`.
 - **Bookings listings (ADR-0066).** `/bookings/listings` (queues Waiting, Approved, Flagged, All; paginated) lists `GET /bookings/admin/listing-reviews`; each row says whether the business is on the home page now and, if not, why (`on_home_page`, `not_shown_reasons`). Approve and Withdraw are confirmed server actions (`bookings/listings/actions.ts`) that proxy `/bookings/admin/businesses/{id}/listing/*`; 409 and 403 show written notices. Needs `bookings.listing.approve`.
 - **Moderation (organiser verification).** `/moderation` (queue with
   Pending/Approved/Rejected tabs, paginated) and `/moderation/[id]` (case,

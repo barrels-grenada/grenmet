@@ -26,7 +26,7 @@ test("a shared web package runs the apps that depend on it", () => {
 
 test("the phone kit runs the phone apps that depend on it", () => {
   const apps = selectJourneys(["packages/pwa-kit/src/a.ts"]);
-  assert.ok(apps.includes("printix") && apps.includes("salesbus"), apps.join());
+  assert.ok(apps.includes("scan") && apps.includes("salesbus"), apps.join());
 });
 
 test("a phone app runs when any workspace package it depends on changes", () => {

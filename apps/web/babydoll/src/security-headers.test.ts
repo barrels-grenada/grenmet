@@ -32,7 +32,7 @@ describe("vercel.json security headers", () => {
 
 /**
  * The baseline every static Barrels site sends. Babydoll sent no
- * Strict-Transport-Security while commit, elections and printix all sent
+ * Strict-Transport-Security while commit, elections and the scan app all sent
  * max-age=31536000, so a first visit over http was not upgraded.
  *
  * Only `vercel.json` is checked here: it is the source of the header values

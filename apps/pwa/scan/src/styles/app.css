@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/pwa-kit/styles/base";
+
+/*
+ * Lane colours (docs/design/scan.md). One dark look: gate staff work at
+ * night and the result colours must carry at arm's length.
+ */
+@theme {
+  --color-px-ink: #0b0d0c;
+  --color-px-surface: #181b1a;
+  --color-px-rule: #2c312f;
+  --color-px-paper: #f4f6f3;
+  --color-px-muted: #9aa39d;
+  --color-px-green: #7ed321;
+  --color-px-valid: #2a9632;
+  /* Refusal red. Paper text on it is 5.95:1 (was 4.30:1); see palette.test.ts. */
+  --color-px-stop: #b91c1c;
+
+  --font-sans: "Inter", system-ui, sans-serif;
+
+  /* The shared phone-app colours (packages/pwa-kit), in Barrels Scan's look. */
+  --color-pwa-background: var(--color-px-ink);
+  --color-pwa-surface: var(--color-px-surface);
+  --color-pwa-rule: var(--color-px-rule);
+  --color-pwa-text: var(--color-px-paper);
+  --color-pwa-muted: var(--color-px-muted);
+  --color-pwa-accent: var(--color-px-green);
+  --color-pwa-on-accent: var(--color-px-ink);
+  --color-pwa-bad: var(--color-px-stop);
+  --color-pwa-on-bad: var(--color-px-paper);
+}
+
+/* Inter, shipped with the app (SIL Open Font License: public/fonts). */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin-wght.woff2") format("woff2");
+}
+
+html,
+body {
+  height: 100%;
+  color: var(--color-px-paper);
+  color-scheme: dark;
+  background: var(--color-px-ink);
+}

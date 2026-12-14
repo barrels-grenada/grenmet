@@ -218,3 +218,9 @@ every call; hook outputs carry no personal data; approvals are listed for slices
 and 6. Kept from the design on purpose: ticket ids are preserved (so `scan_log`
 references and audit history stay valid), imported voids use a `void` status, and
 Scanner-only doors get an unlisted listing.
+
+**Amendment, 14 Dec 2026 (owner):** the product name is now **Barrels Scan**, replacing
+"Barrels Events Scanner". The phone app lives in `apps/pwa/scan` (`@barrelsgd/pwa-scan`),
+the Pages projects are `barrels-scan` and `barrels-scan-staging`, and the API module stays
+`ticketing`. The old name leaves the repository except for the database schema, the hidden
+route aliases and migration history, which follow the release-night plan (#2851).

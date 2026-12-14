@@ -8,7 +8,7 @@
  *
  * then give the colours below the app's own values in an `@theme` block.
  * Shared parts style themselves only with these names, so each app keeps its
- * own look: Printix stays dark green, GAA apps use GAA colours.
+ * own look: Barrels Scan stays dark green, GAA apps use GAA colours.
  */
 
 /* Lets Tailwind see the class names used by the shared components. */

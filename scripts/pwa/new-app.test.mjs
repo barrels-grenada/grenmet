@@ -222,7 +222,7 @@ test("takes over a Reserved port row and refuses a port already built", () => {
     "| Port | App | Status |",
     "| --- | --- | --- |",
     "| 3061 | `@barrelsgd/web-janitor` (janitor PWA) | Reserved (client) |",
-    "| 3064 | `@barrelsgd/pwa-printix` (scanner) | Built, dev only; not deployed (client) |",
+    "| 3064 | `@barrelsgd/pwa-scan` (scanner) | Built, dev only; not deployed (client) |",
     "",
     "### Retired ports",
   ].join("\n");

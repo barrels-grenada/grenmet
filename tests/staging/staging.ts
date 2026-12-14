@@ -66,19 +66,19 @@ export interface StagingOptions {
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
    */
   networkProfile: NetworkProfileName;
+  /** True when STAGING_REQUIRE_ACCOUNT=1 (the release gate): a missing account fails instead of skipping. */
+  requireAccount: boolean;
   /**
-   * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The file
+   * The Barrels Scan rehearsal (#2802): set only when SCAN_REHEARSAL=1. The file
    * holds the authenticator secret; never printed.
    */
-  printixRehearsal:
+  scanRehearsal:
     | {
         totpFile: string;
-        /** PRINTIX_SECOND_GATE_BROWSER: "webkit" (default) or "chromium". */
+        /** SCAN_SECOND_GATE_BROWSER: "webkit" (default) or "chromium". */
         secondGateBrowser: "webkit" | "chromium";
       }
     | undefined;
-  /** True when STAGING_REQUIRE_ACCOUNT=1 (the release gate): a missing account fails instead of skipping. */
-  requireAccount: boolean;
   /** "staging.barrels.gd" unless a rehearsal overrides it. */
   stagingDomain: string;
 }
@@ -246,7 +246,7 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
     },
     { auto: true },
   ],
-  printixRehearsal: [undefined, { option: true }],
+  scanRehearsal: [undefined, { option: true }],
 });
 
 export { expect } from "@playwright/test";

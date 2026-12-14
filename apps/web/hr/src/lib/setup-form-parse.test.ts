@@ -85,3 +85,27 @@ describe("parseShiftForm", () => {
     ).toBe(true);
   });
 });
+
+describe("edit-only hidden fields", () => {
+  it("reads the holiday source and the previous shift category", () => {
+    const holiday = parseHolidayForm(
+      form({ name: "Carnival", date: "2027-08-09", source: "provisional" })
+    );
+    expect(holiday).toMatchObject({
+      ok: true,
+      value: { source: "provisional" },
+    });
+    const shift = parseShiftForm(
+      form({
+        code: "D1",
+        label: "Day",
+        category: "OFF",
+        previous_category: "WORK",
+      })
+    );
+    expect(shift).toMatchObject({
+      ok: true,
+      value: { previousCategory: "WORK" },
+    });
+  });
+});

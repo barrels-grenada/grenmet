@@ -193,6 +193,35 @@ describe("shift types", () => {
     });
     expect(patched).toMatchObject({ is_active: true });
     expect(patched).not.toHaveProperty("code");
+    // Unchanged category: no flags sent, so saved overrides stay.
+    expect(patched).not.toHaveProperty("counts_as_work_hours");
+  });
+  it("re-derives the category flags when an edit changes the category", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.patch(url("rosters/shifts/D1"), async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(SHIFT);
+      })
+    );
+    const leave = { ...fields, category: "LEAVE" as const };
+    await updateShiftType("tok-1", "D1", { ...leave, previousCategory: "WORK" });
+    expect(bodies[0]).toMatchObject({
+      category: "LEAVE",
+      counts_as_work_hours: false,
+      needs_reason: true,
+      needs_approval: true,
+    });
+    await updateShiftType("tok-1", "D1", {
+      ...fields,
+      previousCategory: "OFF",
+    });
+    expect(bodies[1]).toMatchObject({
+      category: "WORK",
+      counts_as_work_hours: true,
+      needs_reason: false,
+      needs_approval: false,
+    });
   });
   it("shows a 400 refusal and reports a 500", async () => {
     server.use(
@@ -269,6 +298,20 @@ describe("holidays", () => {
     expect(await updateHoliday("tok-1", HOLIDAY.id, fields)).toMatchObject({
       ok: true,
     });
+  });
+  it("sends the existing source on an edit so the API keeps it", async () => {
+    let put: unknown;
+    server.use(
+      http.put(url("rosters/public-holidays", HOLIDAY.id), async ({ request }) => {
+        put = await request.json();
+        return HttpResponse.json(HOLIDAY);
+      })
+    );
+    await updateHoliday("tok-1", HOLIDAY.id, {
+      ...fields,
+      source: "provisional - verify with GAA HR",
+    });
+    expect(put).toMatchObject({ source: "provisional - verify with GAA HR" });
   });
   it("shows a duplicate-date refusal without reporting", async () => {
     server.use(

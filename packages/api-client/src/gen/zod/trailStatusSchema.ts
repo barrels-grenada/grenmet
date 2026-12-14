@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TrailStatus
+ */
 export const trailStatusSchema = z.enum(["draft", "active", "archived"]);

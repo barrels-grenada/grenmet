@@ -5,9 +5,7 @@
 
 export type AppEmailCodeStart = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   first_name?: string | null;

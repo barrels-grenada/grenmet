@@ -4,32 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsRequestRedemptionOptions,
-  RewardsRequestRedemptionResponses,
-} from "../models/RewardsRequestRedemption.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RedemptionPublic } from "../models/RedemptionPublic.js";
+import type { RedemptionRequest } from "../models/RedemptionRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsRequestRedemptionResponses = {
+  "201": RedemptionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/me/redemptions`
  * @description Hold a full card of stamps behind a one-time code. Staff of the funding organisation confirm the code to hand over the reward.
  * @summary Start a redemption
- * {@link /api/v1/rewards/me/redemptions}
  */
 export function rewardsRequestRedemption<ThrowOnError extends boolean = true>(
-  options: Options<RewardsRequestRedemptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RedemptionRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsRequestRedemptionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsRequestRedemptionResponses, ThrowOnError>
+  >(
+    apiClient<RewardsRequestRedemptionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/me/redemptions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsRequestRedemptionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

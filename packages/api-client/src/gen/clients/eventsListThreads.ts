@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsListThreadsOptions,
-  EventsListThreadsResponses,
-} from "../models/EventsListThreads.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ThreadSummary } from "../models/ThreadSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListThreadsResponses = {
+  "200": ThreadSummary[];
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/threads`
  * @description Direct and group conversations, most recent first.
  * @summary List my conversations
- * {@link /api/v1/events/threads}
  */
 export function eventsListThreads<ThrowOnError extends boolean = true>(
-  options: Options<EventsListThreadsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EventsListThreadsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsListThreadsResponses, ThrowOnError>>(
+    apiClient<EventsListThreadsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/threads",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsListThreadsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

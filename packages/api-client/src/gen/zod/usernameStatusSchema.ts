@@ -6,14 +6,29 @@
 import * as z from "zod";
 import { usernameStatusPropertiesStateEnumSchema } from "./usernameStatusPropertiesStateEnumSchema.js";
 
-export const usernameStatusSchema = z
-  .object({
-    username: z.string(),
-    state: usernameStatusPropertiesStateEnumSchema,
-    can_change: z.boolean(),
-    change_allowed_until: z.union([z.iso.datetime(), z.null()]).optional(),
-    suggestions: z.array(z.string()),
-  })
-  .describe(
-    "Where the signed-in person stands with their username (#2680). The server\ndecides every field; the web app only mirrors it."
-  );
+/**
+ * UsernameStatus
+ * Where the signed-in person stands with their username (#2680). The server
+ * decides every field; the web app only mirrors it.
+ */
+export const usernameStatusSchema = z.object({
+  /**
+   * Username
+   */
+  username: z.string(),
+  state: usernameStatusPropertiesStateEnumSchema,
+  /**
+   * Can Change
+   */
+  can_change: z.boolean(),
+  /**
+   * Change Allowed Until
+   */
+  change_allowed_until: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Suggestions
+   */
+  suggestions: z.array(z.string()),
+});

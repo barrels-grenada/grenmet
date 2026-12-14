@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * OpsLogCategoryUpdate
+ */
 export const opsLogCategoryUpdateSchema = z.object({
-  name: z.union([z.string().min(1).max(80), z.null()]).optional(),
-  archived: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(80), z.null().nullable()]).optional(),
+  /**
+   * Archived
+   */
+  archived: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

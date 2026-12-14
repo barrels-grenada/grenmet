@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capUpdateFeed } from "../clients/capUpdateFeed.js";
-import type {
-  CapUpdateFeedOptions,
-  CapUpdateFeedStatus200,
-  CapUpdateFeedStatus401,
-  CapUpdateFeedStatus403,
-  CapUpdateFeedStatus404,
-  CapUpdateFeedStatus422,
-} from "../models/CapUpdateFeed.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapFeedImportPublic } from "../models/CapFeedImportPublic.js";
+import type { CapFeedImportUpdate } from "../models/CapFeedImportUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapUpdateFeedOptions = {
+  body: CapFeedImportUpdate;
+  path: {
+    feed_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capUpdateFeedMutationKey = () =>
   [{ url: "/api/v1/cap/feeds/:feed_id" }] as const;
 
 export function capUpdateFeedMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capUpdateFeedMutationKey();
   return mutationOptions<
-    CapUpdateFeedStatus200,
+    CapFeedImportPublic,
     ResponseErrorConfig<
-      | CapUpdateFeedStatus401
-      | CapUpdateFeedStatus403
-      | CapUpdateFeedStatus404
-      | CapUpdateFeedStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdateFeedOptions,
     TContext
@@ -53,25 +58,31 @@ export function capUpdateFeedMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/cap/feeds/{feed_id}`
  * @description Updates the configuration of an existing external CAP feed source.
  * @summary Update a CAP feed source
- * {@link /api/v1/cap/feeds/:feed_id}
  */
 export function useCapUpdateFeed<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapUpdateFeedStatus200,
+      CapFeedImportPublic,
       ResponseErrorConfig<
-        | CapUpdateFeedStatus401
-        | CapUpdateFeedStatus403
-        | CapUpdateFeedStatus404
-        | CapUpdateFeedStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapUpdateFeedOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +93,18 @@ export function useCapUpdateFeed<TContext>(
   const baseOptions = capUpdateFeedMutationOptions(
     config
   ) as UseMutationOptions<
-    CapUpdateFeedStatus200,
+    CapFeedImportPublic,
     ResponseErrorConfig<
-      | CapUpdateFeedStatus401
-      | CapUpdateFeedStatus403
-      | CapUpdateFeedStatus404
-      | CapUpdateFeedStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdateFeedOptions,
     TContext
   >;
 
   return useMutation<
-    CapUpdateFeedStatus200,
+    CapFeedImportPublic,
     ResponseErrorConfig<
-      | CapUpdateFeedStatus401
-      | CapUpdateFeedStatus403
-      | CapUpdateFeedStatus404
-      | CapUpdateFeedStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdateFeedOptions,
     TContext
@@ -111,12 +116,9 @@ export function useCapUpdateFeed<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapUpdateFeedStatus200,
+    CapFeedImportPublic,
     ResponseErrorConfig<
-      | CapUpdateFeedStatus401
-      | CapUpdateFeedStatus403
-      | CapUpdateFeedStatus404
-      | CapUpdateFeedStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdateFeedOptions,
     TContext

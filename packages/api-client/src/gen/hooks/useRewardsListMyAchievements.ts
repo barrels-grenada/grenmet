@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListMyAchievements } from "../clients/rewardsListMyAchievements.js";
-import type {
-  RewardsListMyAchievementsStatus200,
-  RewardsListMyAchievementsStatus401,
-  RewardsListMyAchievementsStatus403,
-  RewardsListMyAchievementsStatus422,
-} from "../models/RewardsListMyAchievements.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsAchievementPublic } from "../models/RewardsAchievementPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMyAchievementsStatus200 = RewardsAchievementPublic[];
 
 export const rewardsListMyAchievementsQueryKey = () =>
   [{ url: "/api/v1/rewards/me/achievements" }] as const;
 
-type RewardsListMyAchievementsQueryKey = ReturnType<
+export type RewardsListMyAchievementsQueryKey = ReturnType<
   typeof rewardsListMyAchievementsQueryKey
 >;
 
 export function rewardsListMyAchievementsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListMyAchievementsQueryKey();
   return queryOptions<
     RewardsListMyAchievementsStatus200,
-    ResponseErrorConfig<
-      | RewardsListMyAchievementsStatus401
-      | RewardsListMyAchievementsStatus403
-      | RewardsListMyAchievementsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     RewardsListMyAchievementsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function rewardsListMyAchievementsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/achievements`
  * @description Earned achievements and the platform ones still to earn.
  * @summary My achievements
- * {@link /api/v1/rewards/me/achievements}
  */
 export function useRewardsListMyAchievements<
   TData = RewardsListMyAchievementsStatus200,
@@ -67,18 +66,23 @@ export function useRewardsListMyAchievements<
     query?: Partial<
       QueryObserverOptions<
         RewardsListMyAchievementsStatus200,
-        ResponseErrorConfig<
-          | RewardsListMyAchievementsStatus401
-          | RewardsListMyAchievementsStatus403
-          | RewardsListMyAchievementsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +100,8 @@ export function useRewardsListMyAchievements<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsListMyAchievementsStatus401
-      | RewardsListMyAchievementsStatus403
-      | RewardsListMyAchievementsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

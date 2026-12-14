@@ -14,7 +14,6 @@ export type FeedFreshness = {
    *
    * Shared with ``JobFreshness``. A job is never ``disabled``: every tracked job is
    * scheduled, and whether it alerts is a separate field.
-   * @type string
    */
   status: FeedStatus;
   enabled: boolean;

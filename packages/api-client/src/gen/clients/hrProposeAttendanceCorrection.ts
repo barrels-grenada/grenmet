@@ -4,36 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrProposeAttendanceCorrectionOptions,
-  HrProposeAttendanceCorrectionResponses,
-} from "../models/HrProposeAttendanceCorrection.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceCorrectionCreate } from "../models/AttendanceCorrectionCreate.js";
+import type { AttendanceCorrectionPublic } from "../models/AttendanceCorrectionPublic.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrProposeAttendanceCorrectionResponses = {
+  "201": AttendanceCorrectionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/attendance/{attendance_id}/corrections`
  * @description Preserves original arrival/departure while a reasoned correction awaits the department TIMESHEET supervisor workflow. Approval atomically replaces actual time and advances the revision; rejected proposals do not change hours.
  * @summary Propose an attendance correction
- * {@link /api/v1/hr/attendance/:attendance_id/corrections}
  */
 export function hrProposeAttendanceCorrection<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<HrProposeAttendanceCorrectionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AttendanceCorrectionCreate;
+      path: {
+        attendance_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrProposeAttendanceCorrectionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrProposeAttendanceCorrectionResponses, ThrowOnError>
+  >(
+    apiClient<HrProposeAttendanceCorrectionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/attendance/{attendance_id}/corrections",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrProposeAttendanceCorrectionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

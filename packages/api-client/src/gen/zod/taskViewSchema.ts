@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { frequencySchema } from "./frequencySchema.js";
 
+/**
+ * TaskView
+ */
 export const taskViewSchema = z.object({
+  /**
+   * Activity
+   */
   activity: z.string(),
+  /**
+   * Frequency
+   */
   frequency: frequencySchema,
+  /**
+   * Id
+   */
   id: z.int(),
-  mode: z.union([z.string(), z.null()]),
+  /**
+   * Mode
+   */
+  mode: z.union([z.string(), z.null().nullable()]),
 });

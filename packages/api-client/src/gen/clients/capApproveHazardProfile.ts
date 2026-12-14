@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapApproveHazardProfileOptions,
-  CapApproveHazardProfileResponses,
-} from "../models/CapApproveHazardProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapProfilePublic } from "../models/CapProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapApproveHazardProfileResponses = {
+  "200": CapProfilePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/hazard-profiles/{profile_id}/approve`
  * @description Approves a reviewed CAP hazard profile version so it can be used to create alerts.
  * @summary Approve a CAP hazard profile
- * {@link /api/v1/cap/hazard-profiles/:profile_id/approve}
  */
 export function capApproveHazardProfile<ThrowOnError extends boolean = true>(
-  options: Options<CapApproveHazardProfileOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        profile_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapApproveHazardProfileResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapApproveHazardProfileResponses, ThrowOnError>
+  >(
+    apiClient<CapApproveHazardProfileResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/hazard-profiles/{profile_id}/approve",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapApproveHazardProfileResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

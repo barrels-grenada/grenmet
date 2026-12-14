@@ -5,8 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingBusyPeriod
+ */
 export const ticketingBusyPeriodSchema = z.object({
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
-  minutes: z.int().describe("Length of the period: 5 or 15."),
+  /**
+   * Minutes
+   * Length of the period: 5 or 15.
+   */
+  minutes: z.int(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
 });

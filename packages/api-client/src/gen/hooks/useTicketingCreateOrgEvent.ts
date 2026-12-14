@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingCreateOrgEvent } from "../clients/ticketingCreateOrgEvent.js";
-import type {
-  TicketingCreateOrgEventOptions,
-  TicketingCreateOrgEventStatus201,
-  TicketingCreateOrgEventStatus400,
-  TicketingCreateOrgEventStatus401,
-  TicketingCreateOrgEventStatus403,
-  TicketingCreateOrgEventStatus422,
-} from "../models/TicketingCreateOrgEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPublic } from "../models/TicketingEventPublic.js";
+import type { TicketingOrgEventCreate } from "../models/TicketingOrgEventCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCreateOrgEventOptions = {
+  body: TicketingOrgEventCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingCreateOrgEventMutationKey = () =>
   [{ url: "/api/v1/ticketing/org/events" }] as const;
 
 export function ticketingCreateOrgEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingCreateOrgEventMutationKey();
   return mutationOptions<
-    TicketingCreateOrgEventStatus201,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCreateOrgEventStatus400
-      | TicketingCreateOrgEventStatus401
-      | TicketingCreateOrgEventStatus403
-      | TicketingCreateOrgEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCreateOrgEventOptions,
     TContext
@@ -53,25 +58,31 @@ export function ticketingCreateOrgEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/org/events`
  * @description Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs ticketing.events.manage.
  * @summary Create a Printix event for my organisation
- * {@link /api/v1/ticketing/org/events}
  */
 export function useTicketingCreateOrgEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingCreateOrgEventStatus201,
+      TicketingEventPublic,
       ResponseErrorConfig<
-        | TicketingCreateOrgEventStatus400
-        | TicketingCreateOrgEventStatus401
-        | TicketingCreateOrgEventStatus403
-        | TicketingCreateOrgEventStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingCreateOrgEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useTicketingCreateOrgEvent<TContext>(
   const baseOptions = ticketingCreateOrgEventMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingCreateOrgEventStatus201,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCreateOrgEventStatus400
-      | TicketingCreateOrgEventStatus401
-      | TicketingCreateOrgEventStatus403
-      | TicketingCreateOrgEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCreateOrgEventOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingCreateOrgEventStatus201,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCreateOrgEventStatus400
-      | TicketingCreateOrgEventStatus401
-      | TicketingCreateOrgEventStatus403
-      | TicketingCreateOrgEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCreateOrgEventOptions,
     TContext
@@ -112,12 +117,9 @@ export function useTicketingCreateOrgEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingCreateOrgEventStatus201,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCreateOrgEventStatus400
-      | TicketingCreateOrgEventStatus401
-      | TicketingCreateOrgEventStatus403
-      | TicketingCreateOrgEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCreateOrgEventOptions,
     TContext

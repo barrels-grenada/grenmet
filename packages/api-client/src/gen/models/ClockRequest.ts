@@ -7,7 +7,6 @@ export type ClockRequest = {
   /**
    * @minLength 8
    * @maxLength 200
-   * @type string
    */
   token: string;
   idempotency_key?: string | null;

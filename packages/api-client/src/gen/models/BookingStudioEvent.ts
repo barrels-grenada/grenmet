@@ -19,9 +19,7 @@ export type BookingStudioEvent = {
    */
   reason?: BookingEventReason | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

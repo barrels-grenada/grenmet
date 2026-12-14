@@ -9,60 +9,86 @@ import { entryKindSchema } from "./entryKindSchema.js";
 import { rewardsOrgEntryListPublicSchema } from "./rewardsOrgEntryListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Program Id
+ */
 export const rewardsOrgListEntriesQueryProgramIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Kind
+ */
 export const rewardsOrgListEntriesQueryKindSchema = z
-  .union([entryKindSchema, z.null()])
+  .union([entryKindSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const rewardsOrgListEntriesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const rewardsOrgListEntriesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgListEntriesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * RewardsOrgEntryListPublic
+ */
 export const rewardsOrgListEntriesStatus200Schema =
   rewardsOrgEntryListPublicSchema;
 
-export const rewardsOrgListEntriesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListEntriesStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgListEntriesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListEntriesStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgListEntriesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListEntriesStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgListEntriesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListEntriesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgListEntriesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgListEntriesResponseSchema =
   rewardsOrgListEntriesStatus200Schema;
@@ -76,29 +102,13 @@ export const rewardsOrgListEntriesErrorSchema = z.union([
 ]);
 
 export const rewardsOrgListEntriesQuerySchema = z.object({
-  program_id: z.union([z.uuid(), z.null()]).optional(),
-  kind: z.union([entryKindSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  program_id: rewardsOrgListEntriesQueryProgramIdSchema,
+  kind: rewardsOrgListEntriesQueryKindSchema,
+  page: rewardsOrgListEntriesQueryPageSchema,
+  size: rewardsOrgListEntriesQuerySizeSchema,
 });
 
 export const rewardsOrgListEntriesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgListEntriesHeaderXBarrelsOrganisationSchema,
 });

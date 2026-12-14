@@ -4,33 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsAdminListBalancesOptions,
-  PaymentsAdminListBalancesResponses,
-} from "../models/PaymentsAdminListBalances.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentBalanceListPublic } from "../models/PaymentBalanceListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminListBalancesResponses = {
+  "200": PaymentBalanceListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/payments/admin/balances`
  * @description Needs `payments.admin.read` (superusers hold it). Ledger balances per organisation and currency.
  * @summary What Barrels holds for each organisation
- * {@link /api/v1/payments/admin/balances}
  */
 export function paymentsAdminListBalances<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsAdminListBalancesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<PaymentsAdminListBalancesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsAdminListBalancesResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsAdminListBalancesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/admin/balances",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsAdminListBalancesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

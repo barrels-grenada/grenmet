@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * MerchantLiveApproval
+ */
 export const merchantLiveApprovalSchema = z.object({
+  /**
+   * Approved
+   */
   approved: z.boolean(),
 });

@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * CapReferenceCreate
+ */
 export const capReferenceCreateSchema = z.object({
+  /**
+   * Sender
+   */
   sender: z.string().min(1).max(255),
+  /**
+   * Identifier
+   */
   identifier: z.string().min(1).max(255),
+  /**
+   * Sent
+   */
   sent: z.iso.datetime(),
 });

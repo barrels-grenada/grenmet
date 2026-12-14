@@ -8,43 +8,63 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingMemberAccessPageSchema } from "./ticketingMemberAccessPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const ticketingListMemberAccessPathOrganisationIdSchema = z.string();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const ticketingListMemberAccessQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const ticketingListMemberAccessQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * TicketingMemberAccessPage
+ */
 export const ticketingListMemberAccessStatus200Schema =
   ticketingMemberAccessPageSchema;
 
-export const ticketingListMemberAccessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListMemberAccessStatus401Schema = apiErrorSchema;
 
-export const ticketingListMemberAccessStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListMemberAccessStatus403Schema = apiErrorSchema;
 
-export const ticketingListMemberAccessStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListMemberAccessStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingListMemberAccessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingListMemberAccessResponseSchema =
   ticketingListMemberAccessStatus200Schema;
@@ -57,22 +77,10 @@ export const ticketingListMemberAccessErrorSchema = z.union([
 ]);
 
 export const ticketingListMemberAccessPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: ticketingListMemberAccessPathOrganisationIdSchema,
 });
 
 export const ticketingListMemberAccessQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: ticketingListMemberAccessQueryPageSchema,
+  size: ticketingListMemberAccessQuerySizeSchema,
 });

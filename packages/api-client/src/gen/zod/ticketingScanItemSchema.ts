@@ -6,27 +6,44 @@
 import * as z from "zod";
 import { ticketingScanOutcomeSchema } from "./ticketingScanOutcomeSchema.js";
 
+/**
+ * TicketingScanItem
+ */
 export const ticketingScanItemSchema = z.object({
-  id: z.uuid().describe("The scan's own id, for listing. Not the barcode."),
-  scanned_at: z.iso
-    .datetime()
-    .describe(
-      "When the scan happened at the gate (the phone's time for an offline scan)."
-    ),
+  /**
+   * Id
+   * The scan's own id, for listing. Not the barcode.
+   */
+  id: z.uuid(),
+  /**
+   * Scanned At
+   * When the scan happened at the gate (the phone's time for an offline scan).
+   */
+  scanned_at: z.iso.datetime(),
+  /**
+   * Gate
+   */
   gate: z.string(),
-  printed_number: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Empty when the value matched no ticket. The scanned barcode is never returned."
-    ),
-  outcome: ticketingScanOutcomeSchema.describe(
-    "Stable machine codes returned to the scanner. ``unknown`` covers both a\nvalue that is not on the event and one that is on another event, so a\npairing never learns whether another event's ticket exists."
-  ),
-  typed: z
-    .boolean()
-    .describe("True when a printed number was typed, not scanned."),
-  offline: z
-    .boolean()
-    .describe("True when the scan was made offline and synced later."),
+  /**
+   * Printed Number
+   * Empty when the value matched no ticket. The scanned barcode is never returned.
+   */
+  printed_number: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * TicketingScanOutcome
+   * Stable machine codes returned to the scanner. ``unknown`` covers both a
+   * value that is not on the event and one that is on another event, so a
+   * pairing never learns whether another event's ticket exists.
+   */
+  outcome: ticketingScanOutcomeSchema,
+  /**
+   * Typed
+   * True when a printed number was typed, not scanned.
+   */
+  typed: z.boolean(),
+  /**
+   * Offline
+   * True when the scan was made offline and synced later.
+   */
+  offline: z.boolean(),
 });

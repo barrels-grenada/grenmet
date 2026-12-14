@@ -5,7 +5,6 @@
 
 /**
  * @description An achievement as the account sees it; derived from records.
- * @type object
  */
 export type RewardsAchievementPublic = {
   key: string;

@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { employeePayProfilePublicSchema } from "./employeePayProfilePublicSchema.js";
 
+/**
+ * EmployeePayProfilesPublic
+ */
 export const employeePayProfilesPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(employeePayProfilePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Calendar Override Reason Visible
+   */
   calendar_override_reason_visible: z.boolean(),
 });

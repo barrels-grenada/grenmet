@@ -4,33 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgListAchievementsOptions,
-  RewardsOrgListAchievementsResponses,
-} from "../models/RewardsOrgListAchievements.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsAchievementDefinitionPublic } from "../models/RewardsAchievementDefinitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgListAchievementsResponses = {
+  "200": RewardsAchievementDefinitionPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/org/achievements`
  * @description Rules that award achievements for activity at this organisation.
  * @summary List my organisation's achievement definitions
- * {@link /api/v1/rewards/org/achievements}
  */
 export function rewardsOrgListAchievements<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgListAchievementsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<RewardsOrgListAchievementsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgListAchievementsResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgListAchievementsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/org/achievements",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOrgListAchievementsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

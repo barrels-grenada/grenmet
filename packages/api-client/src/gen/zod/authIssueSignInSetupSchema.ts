@@ -8,37 +8,57 @@ import { activationLinkSchema } from "./activationLinkSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { signInSetupIssueSchema } from "./signInSetupIssueSchema.js";
 
+/**
+ * User Id
+ */
 export const authIssueSignInSetupPathUserIdSchema = z.uuid();
 
+/**
+ * ActivationLink
+ */
 export const authIssueSignInSetupStatus201Schema = activationLinkSchema;
 
-export const authIssueSignInSetupStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueSignInSetupStatus400Schema = apiErrorSchema;
 
-export const authIssueSignInSetupStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueSignInSetupStatus401Schema = apiErrorSchema;
 
-export const authIssueSignInSetupStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueSignInSetupStatus403Schema = apiErrorSchema;
 
-export const authIssueSignInSetupStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueSignInSetupStatus404Schema = apiErrorSchema;
 
-export const authIssueSignInSetupStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueSignInSetupStatus409Schema = apiErrorSchema;
 
-export const authIssueSignInSetupStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueSignInSetupStatus422Schema = apiErrorSchema;
 
-export const authIssueSignInSetupStatus429Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueSignInSetupStatus429Schema = apiErrorSchema;
 
 export const authIssueSignInSetupResponseSchema =
   authIssueSignInSetupStatus201Schema;
@@ -53,8 +73,11 @@ export const authIssueSignInSetupErrorSchema = z.union([
   authIssueSignInSetupStatus429Schema,
 ]);
 
+/**
+ * SignInSetupIssue
+ */
 export const authIssueSignInSetupBodySchema = signInSetupIssueSchema;
 
 export const authIssueSignInSetupPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authIssueSignInSetupPathUserIdSchema,
 });

@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capRecordAlertReview } from "../clients/capRecordAlertReview.js";
-import type {
-  CapRecordAlertReviewOptions,
-  CapRecordAlertReviewStatus200,
-  CapRecordAlertReviewStatus401,
-  CapRecordAlertReviewStatus403,
-  CapRecordAlertReviewStatus404,
-  CapRecordAlertReviewStatus409,
-  CapRecordAlertReviewStatus422,
-} from "../models/CapRecordAlertReview.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { CapReviewRecord } from "../models/CapReviewRecord.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapRecordAlertReviewOptions = {
+  body: CapReviewRecord;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capRecordAlertReviewMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/reviews" }] as const;
 
 export function capRecordAlertReviewMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capRecordAlertReviewMutationKey();
   return mutationOptions<
-    CapRecordAlertReviewStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapRecordAlertReviewStatus401
-      | CapRecordAlertReviewStatus403
-      | CapRecordAlertReviewStatus404
-      | CapRecordAlertReviewStatus409
-      | CapRecordAlertReviewStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapRecordAlertReviewOptions,
     TContext
@@ -55,26 +58,31 @@ export function capRecordAlertReviewMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/reviews`
  * @description Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.review`. Audited.
  * @summary Record a review of a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/reviews}
  */
 export function useCapRecordAlertReview<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapRecordAlertReviewStatus200,
+      CapAlertPublic,
       ResponseErrorConfig<
-        | CapRecordAlertReviewStatus401
-        | CapRecordAlertReviewStatus403
-        | CapRecordAlertReviewStatus404
-        | CapRecordAlertReviewStatus409
-        | CapRecordAlertReviewStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapRecordAlertReviewOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useCapRecordAlertReview<TContext>(
   const baseOptions = capRecordAlertReviewMutationOptions(
     config
   ) as UseMutationOptions<
-    CapRecordAlertReviewStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapRecordAlertReviewStatus401
-      | CapRecordAlertReviewStatus403
-      | CapRecordAlertReviewStatus404
-      | CapRecordAlertReviewStatus409
-      | CapRecordAlertReviewStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapRecordAlertReviewOptions,
     TContext
   >;
 
   return useMutation<
-    CapRecordAlertReviewStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapRecordAlertReviewStatus401
-      | CapRecordAlertReviewStatus403
-      | CapRecordAlertReviewStatus404
-      | CapRecordAlertReviewStatus409
-      | CapRecordAlertReviewStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapRecordAlertReviewOptions,
     TContext
@@ -117,13 +117,9 @@ export function useCapRecordAlertReview<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapRecordAlertReviewStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapRecordAlertReviewStatus401
-      | CapRecordAlertReviewStatus403
-      | CapRecordAlertReviewStatus404
-      | CapRecordAlertReviewStatus409
-      | CapRecordAlertReviewStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapRecordAlertReviewOptions,
     TContext

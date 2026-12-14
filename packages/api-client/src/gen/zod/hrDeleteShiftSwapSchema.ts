@@ -7,30 +7,42 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Shift Swap Id
+ */
 export const hrDeleteShiftSwapPathShiftSwapIdSchema = z.uuid();
 
 export const hrDeleteShiftSwapStatus204Schema = z.unknown();
 
-export const hrDeleteShiftSwapStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteShiftSwapStatus400Schema = apiErrorSchema;
 
-export const hrDeleteShiftSwapStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteShiftSwapStatus401Schema = apiErrorSchema;
 
-export const hrDeleteShiftSwapStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteShiftSwapStatus403Schema = apiErrorSchema;
 
-export const hrDeleteShiftSwapStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteShiftSwapStatus404Schema = apiErrorSchema;
 
-export const hrDeleteShiftSwapStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrDeleteShiftSwapStatus422Schema = validationErrorResponseSchema;
 
 export const hrDeleteShiftSwapResponseSchema = hrDeleteShiftSwapStatus204Schema;
 
@@ -43,5 +55,5 @@ export const hrDeleteShiftSwapErrorSchema = z.union([
 ]);
 
 export const hrDeleteShiftSwapPathSchema = z.object({
-  shift_swap_id: z.uuid(),
+  shift_swap_id: hrDeleteShiftSwapPathShiftSwapIdSchema,
 });

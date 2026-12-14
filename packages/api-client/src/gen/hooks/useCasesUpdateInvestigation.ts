@@ -11,16 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesUpdateInvestigation } from "../clients/casesUpdateInvestigation.js";
-import type {
-  CasesUpdateInvestigationOptions,
-  CasesUpdateInvestigationStatus200,
-  CasesUpdateInvestigationStatus400,
-  CasesUpdateInvestigationStatus401,
-  CasesUpdateInvestigationStatus403,
-  CasesUpdateInvestigationStatus404,
-  CasesUpdateInvestigationStatus409,
-  CasesUpdateInvestigationStatus422,
-} from "../models/CasesUpdateInvestigation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvestigationPublic } from "../models/InvestigationPublic.js";
+import type { InvestigationUpdate } from "../models/InvestigationUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesUpdateInvestigationOptions = {
+  body: InvestigationUpdate;
+  path: {
+    case_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesUpdateInvestigationMutationKey = () =>
   [
@@ -29,19 +35,22 @@ export const casesUpdateInvestigationMutationKey = () =>
 
 export function casesUpdateInvestigationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesUpdateInvestigationMutationKey();
   return mutationOptions<
-    CasesUpdateInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesUpdateInvestigationStatus400
-      | CasesUpdateInvestigationStatus401
-      | CasesUpdateInvestigationStatus403
-      | CasesUpdateInvestigationStatus404
-      | CasesUpdateInvestigationStatus409
-      | CasesUpdateInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesUpdateInvestigationOptions,
     TContext
@@ -60,27 +69,36 @@ export function casesUpdateInvestigationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/cases/org/{programme}/cases/{case_id}/investigation`
  * @description Creates it on first use and changes only the fields sent. The case must be investigating; the investigation must be a draft. `why_steps` (up to five) and `contributing_factor_ids` (factors of this programme; a factor already chosen stays valid if since retired) replace their lists. The first write seeds the starting factor list.
  * @summary Write the investigation of a case
- * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation}
  */
 export function useCasesUpdateInvestigation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesUpdateInvestigationStatus200,
+      InvestigationPublic,
       ResponseErrorConfig<
-        | CasesUpdateInvestigationStatus400
-        | CasesUpdateInvestigationStatus401
-        | CasesUpdateInvestigationStatus403
-        | CasesUpdateInvestigationStatus404
-        | CasesUpdateInvestigationStatus409
-        | CasesUpdateInvestigationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesUpdateInvestigationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +110,28 @@ export function useCasesUpdateInvestigation<TContext>(
   const baseOptions = casesUpdateInvestigationMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesUpdateInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesUpdateInvestigationStatus400
-      | CasesUpdateInvestigationStatus401
-      | CasesUpdateInvestigationStatus403
-      | CasesUpdateInvestigationStatus404
-      | CasesUpdateInvestigationStatus409
-      | CasesUpdateInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesUpdateInvestigationOptions,
     TContext
   >;
 
   return useMutation<
-    CasesUpdateInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesUpdateInvestigationStatus400
-      | CasesUpdateInvestigationStatus401
-      | CasesUpdateInvestigationStatus403
-      | CasesUpdateInvestigationStatus404
-      | CasesUpdateInvestigationStatus409
-      | CasesUpdateInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesUpdateInvestigationOptions,
     TContext
@@ -125,14 +143,14 @@ export function useCasesUpdateInvestigation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesUpdateInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesUpdateInvestigationStatus400
-      | CasesUpdateInvestigationStatus401
-      | CasesUpdateInvestigationStatus403
-      | CasesUpdateInvestigationStatus404
-      | CasesUpdateInvestigationStatus409
-      | CasesUpdateInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesUpdateInvestigationOptions,
     TContext

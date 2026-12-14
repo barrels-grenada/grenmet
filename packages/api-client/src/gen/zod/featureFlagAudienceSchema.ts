@@ -6,14 +6,32 @@
 import * as z from "zod";
 import { environmentSchema } from "./environmentSchema.js";
 
-export const featureFlagAudienceSchema = z
-  .object({
-    everyone: z.boolean().optional().default(false),
-    organisation_ids: z.array(z.string().min(1).max(100)).max(200).optional(),
-    user_ids: z.array(z.uuid()).max(500).optional(),
-    percentage: z.union([z.int().min(0).max(100), z.null()]).optional(),
-    environments: z.array(environmentSchema).max(3).optional(),
-  })
-  .describe(
-    "Who a flag is on for. Any matching rule includes the subject; the\nenvironment allowlist (when not empty) gates all of them."
-  );
+/**
+ * FeatureFlagAudience
+ * Who a flag is on for. Any matching rule includes the subject; the
+ * environment allowlist (when not empty) gates all of them.
+ */
+export const featureFlagAudienceSchema = z.object({
+  /**
+   * Everyone
+   */
+  everyone: z.boolean().optional().default(false),
+  /**
+   * Organisation Ids
+   */
+  organisation_ids: z.array(z.string().min(1).max(100)).max(200).optional(),
+  /**
+   * User Ids
+   */
+  user_ids: z.array(z.uuid()).max(500).optional(),
+  /**
+   * Percentage
+   */
+  percentage: z
+    .union([z.int().min(0).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Environments
+   */
+  environments: z.array(environmentSchema).max(3).optional(),
+});

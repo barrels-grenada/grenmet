@@ -7,11 +7,7 @@
  * query string carries only dates, a format and an optional station.
  */
 
-import type {
-  EregisterExportRegisterObservationsQuery,
-  ExportFormat as ExportFormatModel,
-  WxproductsExportProductsQuery,
-} from "@barrelsgd/api-client";
+import type { ExportFormat as ExportFormatModel } from "@barrelsgd/api-client";
 
 export type ExportKind = "products" | "register";
 export type ExportFormat = ExportFormatModel;
@@ -75,10 +71,11 @@ export function exportUrl(
   range: { start: string; end: string },
   format: ExportFormat
 ): string {
-  const params: Pick<
-    WxproductsExportProductsQuery & EregisterExportRegisterObservationsQuery,
-    "start" | "end" | "format"
-  > = { start: range.start, end: range.end, format };
+  const params: { start: string; end: string; format: ExportFormatModel } = {
+    start: range.start,
+    end: range.end,
+    format,
+  };
   const query = new URLSearchParams(
     Object.entries(params).map(([key, value]) => [key, String(value)])
   );

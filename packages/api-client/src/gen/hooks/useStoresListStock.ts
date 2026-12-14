@@ -11,37 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storesListStock } from "../clients/storesListStock.js";
-import type {
-  StoresListStockOptions,
-  StoresListStockStatus200,
-  StoresListStockStatus401,
-  StoresListStockStatus403,
-  StoresListStockStatus422,
-} from "../models/StoresListStock.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StockLevelListPublic } from "../models/StockLevelListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresListStockOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    location_id?: string | null;
+    item_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const storesListStockQueryKey = ({
   query,
 }: Omit<StoresListStockOptions, "headers"> = {}) =>
   [{ url: "/api/v1/stores/stock" }, ...(query ? [query] : [])] as const;
 
-type StoresListStockQueryKey = ReturnType<typeof storesListStockQueryKey>;
+export type StoresListStockQueryKey = ReturnType<
+  typeof storesListStockQueryKey
+>;
 
 export function storesListStockQueryOptions(
   { query }: StoresListStockOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = storesListStockQueryKey({ query });
   return queryOptions<
-    StoresListStockStatus200,
-    ResponseErrorConfig<
-      | StoresListStockStatus401
-      | StoresListStockStatus403
-      | StoresListStockStatus422
-    >,
-    StoresListStockStatus200,
+    StockLevelListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    StockLevelListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +67,13 @@ export function storesListStockQueryOptions(
 }
 
 /**
+ * `GET /api/v1/stores/stock`
  * @description On-hand quantity per item and location. Requires stores.view.
  * @summary List stock levels
- * {@link /api/v1/stores/stock}
  */
 export function useStoresListStock<
-  TData = StoresListStockStatus200,
-  TQueryData = StoresListStockStatus200,
+  TData = StockLevelListPublic,
+  TQueryData = StockLevelListPublic,
   TQueryKey extends QueryKey = StoresListStockQueryKey,
 >(
   {
@@ -76,19 +86,24 @@ export function useStoresListStock<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        StoresListStockStatus200,
-        ResponseErrorConfig<
-          | StoresListStockStatus401
-          | StoresListStockStatus403
-          | StoresListStockStatus422
-        >,
+        StockLevelListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +124,8 @@ export function useStoresListStock<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | StoresListStockStatus401
-      | StoresListStockStatus403
-      | StoresListStockStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

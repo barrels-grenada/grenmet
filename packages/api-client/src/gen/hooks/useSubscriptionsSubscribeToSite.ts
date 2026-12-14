@@ -11,30 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { subscriptionsSubscribeToSite } from "../clients/subscriptionsSubscribeToSite.js";
-import type {
-  SubscriptionsSubscribeToSiteOptions,
-  SubscriptionsSubscribeToSiteStatus202,
-  SubscriptionsSubscribeToSiteStatus400,
-  SubscriptionsSubscribeToSiteStatus404,
-  SubscriptionsSubscribeToSiteStatus422,
-} from "../models/SubscriptionsSubscribeToSite.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SiteSubscribeRequest } from "../models/SiteSubscribeRequest.js";
+import type { SubscribeAccepted } from "../models/SubscribeAccepted.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsSubscribeToSiteOptions = {
+  body: SiteSubscribeRequest;
+  path: {
+    site_key: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const subscriptionsSubscribeToSiteMutationKey = () =>
   [{ url: "/api/v1/subscriptions/public/:site_key" }] as const;
 
 export function subscriptionsSubscribeToSiteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = subscriptionsSubscribeToSiteMutationKey();
   return mutationOptions<
-    SubscriptionsSubscribeToSiteStatus202,
-    ResponseErrorConfig<
-      | SubscriptionsSubscribeToSiteStatus400
-      | SubscriptionsSubscribeToSiteStatus404
-      | SubscriptionsSubscribeToSiteStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     SubscriptionsSubscribeToSiteOptions,
     TContext
   >({
@@ -51,24 +56,29 @@ export function subscriptionsSubscribeToSiteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/subscriptions/public/{site_key}`
  * @description Starts a double opt-in subscription to the list of the public site named by `site_key` and emails a confirmation link. Applies the site's Turnstile policy. The reply is identical whether or not the address is already known or suppressed. 404 when the site is unknown, its organisation is suspended or it has no mailing list.
  * @summary Subscribe to a site's mailing list
- * {@link /api/v1/subscriptions/public/:site_key}
  */
 export function useSubscriptionsSubscribeToSite<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      SubscriptionsSubscribeToSiteStatus202,
-      ResponseErrorConfig<
-        | SubscriptionsSubscribeToSiteStatus400
-        | SubscriptionsSubscribeToSiteStatus404
-        | SubscriptionsSubscribeToSiteStatus422
-      >,
+      SubscribeAccepted,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       SubscriptionsSubscribeToSiteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,23 +90,15 @@ export function useSubscriptionsSubscribeToSite<TContext>(
   const baseOptions = subscriptionsSubscribeToSiteMutationOptions(
     config
   ) as UseMutationOptions<
-    SubscriptionsSubscribeToSiteStatus202,
-    ResponseErrorConfig<
-      | SubscriptionsSubscribeToSiteStatus400
-      | SubscriptionsSubscribeToSiteStatus404
-      | SubscriptionsSubscribeToSiteStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     SubscriptionsSubscribeToSiteOptions,
     TContext
   >;
 
   return useMutation<
-    SubscriptionsSubscribeToSiteStatus202,
-    ResponseErrorConfig<
-      | SubscriptionsSubscribeToSiteStatus400
-      | SubscriptionsSubscribeToSiteStatus404
-      | SubscriptionsSubscribeToSiteStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     SubscriptionsSubscribeToSiteOptions,
     TContext
   >(
@@ -107,12 +109,8 @@ export function useSubscriptionsSubscribeToSite<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    SubscriptionsSubscribeToSiteStatus202,
-    ResponseErrorConfig<
-      | SubscriptionsSubscribeToSiteStatus400
-      | SubscriptionsSubscribeToSiteStatus404
-      | SubscriptionsSubscribeToSiteStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     SubscriptionsSubscribeToSiteOptions,
     TContext
   >;

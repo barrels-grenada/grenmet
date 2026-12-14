@@ -7,36 +7,57 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Photo Id
+ */
 export const bookingsRemoveGalleryPhotoPathPhotoIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsRemoveGalleryPhotoHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
 export const bookingsRemoveGalleryPhotoStatus204Schema = z.unknown();
 
-export const bookingsRemoveGalleryPhotoStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRemoveGalleryPhotoStatus400Schema = apiErrorSchema;
 
-export const bookingsRemoveGalleryPhotoStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRemoveGalleryPhotoStatus401Schema = apiErrorSchema;
 
-export const bookingsRemoveGalleryPhotoStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRemoveGalleryPhotoStatus403Schema = apiErrorSchema;
 
-export const bookingsRemoveGalleryPhotoStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRemoveGalleryPhotoStatus404Schema = apiErrorSchema;
 
-export const bookingsRemoveGalleryPhotoStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRemoveGalleryPhotoStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsRemoveGalleryPhotoStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsRemoveGalleryPhotoResponseSchema =
   bookingsRemoveGalleryPhotoStatus204Schema;
@@ -51,14 +72,10 @@ export const bookingsRemoveGalleryPhotoErrorSchema = z.union([
 ]);
 
 export const bookingsRemoveGalleryPhotoPathSchema = z.object({
-  photo_id: z.uuid(),
+  photo_id: bookingsRemoveGalleryPhotoPathPhotoIdSchema,
 });
 
 export const bookingsRemoveGalleryPhotoHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsRemoveGalleryPhotoHeaderXBarrelsOrganisationSchema,
 });

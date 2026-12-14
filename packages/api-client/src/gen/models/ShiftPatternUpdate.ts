@@ -7,24 +7,20 @@ export type ShiftPatternUpdate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   name: string;
   /**
    * @pattern ^([01]\d|2[0-3]):[0-5]\d$
-   * @type string
    */
   startsAt: string;
   /**
    * @pattern ^([01]\d|2[0-3]):[0-5]\d$
-   * @type string
    */
   endsAt: string;
   active: boolean;
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   expectedRevision: number;
 };

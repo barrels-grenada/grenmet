@@ -9,37 +9,54 @@ import { leaveTypeSchema } from "./leaveTypeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { workingDaysPublicSchema } from "./workingDaysPublicSchema.js";
 
-export const hrGetWorkingDaysQueryStartSchema = z.iso
-  .date()
-  .describe("First day of leave");
+/**
+ * Start
+ * First day of leave
+ */
+export const hrGetWorkingDaysQueryStartSchema = z.iso.date();
 
-export const hrGetWorkingDaysQueryEndSchema = z.iso
-  .date()
-  .describe("Last day of leave");
+/**
+ * End
+ * Last day of leave
+ */
+export const hrGetWorkingDaysQueryEndSchema = z.iso.date();
 
+/**
+ * Leave Type
+ * Leave type; VACATION adds the provisional extra-day hint
+ */
 export const hrGetWorkingDaysQueryLeaveTypeSchema = z
-  .union([leaveTypeSchema, z.null()])
-  .optional()
-  .describe("Leave type; VACATION adds the provisional extra-day hint");
+  .union([leaveTypeSchema, z.null().nullable()])
+  .optional();
 
+/**
+ * WorkingDaysPublic
+ */
 export const hrGetWorkingDaysStatus200Schema = workingDaysPublicSchema;
 
-export const hrGetWorkingDaysStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetWorkingDaysStatus400Schema = apiErrorSchema;
 
-export const hrGetWorkingDaysStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetWorkingDaysStatus401Schema = apiErrorSchema;
 
-export const hrGetWorkingDaysStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetWorkingDaysStatus403Schema = apiErrorSchema;
 
-export const hrGetWorkingDaysStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetWorkingDaysStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetWorkingDaysResponseSchema = hrGetWorkingDaysStatus200Schema;
 
@@ -51,10 +68,7 @@ export const hrGetWorkingDaysErrorSchema = z.union([
 ]);
 
 export const hrGetWorkingDaysQuerySchema = z.object({
-  start: z.iso.date().describe("First day of leave"),
-  end: z.iso.date().describe("Last day of leave"),
-  leave_type: z
-    .union([leaveTypeSchema, z.null()])
-    .optional()
-    .describe("Leave type; VACATION adds the provisional extra-day hint"),
+  start: hrGetWorkingDaysQueryStartSchema,
+  end: hrGetWorkingDaysQueryEndSchema,
+  leave_type: hrGetWorkingDaysQueryLeaveTypeSchema,
 });

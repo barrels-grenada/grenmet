@@ -4,34 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingOfflineAdmissionsOptions,
-  TicketingOfflineAdmissionsResponses,
-} from "../models/TicketingOfflineAdmissions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketingOfflineSyncRequest } from "../models/TicketingOfflineSyncRequest.js";
+import type { TicketingOfflineSyncResult } from "../models/TicketingOfflineSyncResult.js";
+import type { TicketingOfflineUnavailableBody } from "../models/TicketingOfflineUnavailableBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingOfflineAdmissionsResponses = {
+  "200": TicketingOfflineSyncResult;
+  "401": ApiError;
+  "403": ApiError;
+  "409": TicketingOfflineUnavailableBody;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/ticketing/public/offline-admissions`
  * @description Records up to 100 admissions a phone made while offline: the phone's reference, the scanned barcode value and the time. The server stays the source of truth: the first admission it records wins, and any other answer (already_admitted with the first time and gate, void, unknown, event_closed) is a conflict to show at the gate. Barcode only: a typed number is never looked up. A retried reference returns its first answer. Unknown values share the live cap of 20 a minute; past it, the rest of the batch is counted in deferred and must be sent again later. Other answers than admitted share a cap of 60 a minute; past it the rest is deferred. A scan synced more than 12 hours after the close is event_closed. scanned_at must be between 2020-01-01 UTC and a day ahead (else 422). Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters. Limited to 12 requests a minute per pairing.
  * @summary Sync admissions made offline
- * {@link /api/v1/ticketing/public/offline-admissions}
  */
 export function ticketingOfflineAdmissions<ThrowOnError extends boolean = true>(
-  options: Options<TicketingOfflineAdmissionsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TicketingOfflineSyncRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TicketingOfflineAdmissionsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingOfflineAdmissionsResponses, ThrowOnError>
+  >(
+    apiClient<TicketingOfflineAdmissionsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/public/offline-admissions",
-      security: [{ type: "apiKey", name: "Authorization", in: "header" }],
+      security: [securitySchemes.TicketingPairing],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingOfflineAdmissionsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

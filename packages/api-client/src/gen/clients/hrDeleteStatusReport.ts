@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrDeleteStatusReportOptions,
-  HrDeleteStatusReportResponses,
-} from "../models/HrDeleteStatusReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteStatusReportResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/hr/status-reports/{report_id}`
  * @description Delete an own DRAFT status report. Requires status.report.create permission and ownership.
  * @summary Delete a draft status report
- * {@link /api/v1/hr/status-reports/:report_id}
  */
 export function hrDeleteStatusReport<ThrowOnError extends boolean = true>(
-  options: Options<HrDeleteStatusReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        report_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrDeleteStatusReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrDeleteStatusReportResponses, ThrowOnError>>(
+    apiClient<HrDeleteStatusReportResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/hr/status-reports/{report_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrDeleteStatusReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

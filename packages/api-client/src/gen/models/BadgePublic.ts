@@ -7,7 +7,6 @@ import type { BadgeKey } from "./BadgeKey.js";
 
 /**
  * @description A derived trust signal. Computed from records on every read.
- * @type object
  */
 export type BadgePublic = {
   key: BadgeKey;

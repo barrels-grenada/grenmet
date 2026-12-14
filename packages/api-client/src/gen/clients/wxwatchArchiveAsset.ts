@@ -4,33 +4,71 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchArchiveAssetOptions,
-  WxwatchArchiveAssetResponses,
-} from "../models/WxwatchArchiveAsset.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchArchiveAssetResponses = {
+  "200":
+    | {
+        contentType: "image/png";
+        data: Blob;
+      }
+    | {
+        contentType: "image/jpeg";
+        data: Blob;
+      }
+    | {
+        contentType: "image/gif";
+        data: Blob;
+      }
+    | {
+        contentType: "image/webp";
+        data: Blob;
+      }
+    | {
+        contentType: "application/octet-stream";
+        data: Blob;
+      };
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/wxwatch/assets/{asset_id}`
  * @description Deliver verified bytes by stable asset ID; storage locations stay private.
  * @summary Archive Asset
- * {@link /api/v1/wxwatch/assets/:asset_id}
  */
 export function wxwatchArchiveAsset<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchArchiveAssetOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        asset_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchArchiveAssetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchArchiveAssetResponses, ThrowOnError>>(
+    apiClient<WxwatchArchiveAssetResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/assets/{asset_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
-      responseType: "blob",
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchArchiveAssetResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

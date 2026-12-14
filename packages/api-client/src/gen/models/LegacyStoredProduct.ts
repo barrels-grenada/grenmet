@@ -3,15 +3,12 @@
  * Do not edit manually.
  */
 
-import type { LegacyProductPreviewPropertiesKindEnum } from "./LegacyProductPreviewPropertiesKindEnum.js";
 import type { ProductGuidance } from "./ProductGuidance.js";
 
 export type LegacyStoredProduct = {
   guidance?: ProductGuidance | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   values: {
@@ -20,10 +17,22 @@ export type LegacyStoredProduct = {
   revision: number;
   publishedRevision: number | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updatedAt: string;
-  kind: LegacyProductPreviewPropertiesKindEnum;
+  kind:
+    | "climate-bulletin"
+    | "coastal"
+    | "cyclone"
+    | "dust"
+    | "evening"
+    | "flood"
+    | "heat"
+    | "marine"
+    | "marine-forecast"
+    | "midday"
+    | "morning"
+    | "thunderstorm"
+    | "tsunami"
+    | "wind";
 };

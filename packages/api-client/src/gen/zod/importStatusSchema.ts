@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * ImportStatus
+ */
 export const importStatusSchema = z.enum([
   "PENDING",
   "VALIDATED",

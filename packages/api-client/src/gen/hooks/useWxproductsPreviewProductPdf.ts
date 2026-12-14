@@ -11,30 +11,31 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxproductsPreviewProductPdf } from "../clients/wxproductsPreviewProductPdf.js";
-import type {
-  WxproductsPreviewProductPdfOptions,
-  WxproductsPreviewProductPdfStatus200,
-  WxproductsPreviewProductPdfStatus401,
-  WxproductsPreviewProductPdfStatus403,
-  WxproductsPreviewProductPdfStatus422,
-} from "../models/WxproductsPreviewProductPdf.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ProductPreviewBody } from "../models/ProductPreviewBody.js";
+
+type WxproductsPreviewProductPdfOptions = {
+  body: ProductPreviewBody;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsPreviewProductPdfMutationKey = () =>
   [{ url: "/api/v1/wxproducts/products/preview/pdf" }] as const;
 
 export function wxproductsPreviewProductPdfMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxproductsPreviewProductPdfMutationKey();
   return mutationOptions<
-    WxproductsPreviewProductPdfStatus200,
-    ResponseErrorConfig<
-      | WxproductsPreviewProductPdfStatus401
-      | WxproductsPreviewProductPdfStatus403
-      | WxproductsPreviewProductPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
     WxproductsPreviewProductPdfOptions,
     TContext
   >({
@@ -50,24 +51,29 @@ export function wxproductsPreviewProductPdfMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxproducts/products/preview/pdf`
  * @description Renders unsaved forecast (including the Marine Forecast), bulletin, outlook or Climate Bulletin content with the issued PDF layout, watermarked as a draft preview. Nothing is saved or published. A sheet designed for a fixed page count (the two-page Climate Bulletin) that runs longer is still rendered; `X-Sheet-Warning` says so in plain words.
  * @summary Render a draft product PDF preview
- * {@link /api/v1/wxproducts/products/preview/pdf}
  */
 export function useWxproductsPreviewProductPdf<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxproductsPreviewProductPdfStatus200,
-      ResponseErrorConfig<
-        | WxproductsPreviewProductPdfStatus401
-        | WxproductsPreviewProductPdfStatus403
-        | WxproductsPreviewProductPdfStatus422
-      >,
+      Blob,
+      ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
       WxproductsPreviewProductPdfOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +85,15 @@ export function useWxproductsPreviewProductPdf<TContext>(
   const baseOptions = wxproductsPreviewProductPdfMutationOptions(
     config
   ) as UseMutationOptions<
-    WxproductsPreviewProductPdfStatus200,
-    ResponseErrorConfig<
-      | WxproductsPreviewProductPdfStatus401
-      | WxproductsPreviewProductPdfStatus403
-      | WxproductsPreviewProductPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
     WxproductsPreviewProductPdfOptions,
     TContext
   >;
 
   return useMutation<
-    WxproductsPreviewProductPdfStatus200,
-    ResponseErrorConfig<
-      | WxproductsPreviewProductPdfStatus401
-      | WxproductsPreviewProductPdfStatus403
-      | WxproductsPreviewProductPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
     WxproductsPreviewProductPdfOptions,
     TContext
   >(
@@ -106,12 +104,8 @@ export function useWxproductsPreviewProductPdf<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxproductsPreviewProductPdfStatus200,
-    ResponseErrorConfig<
-      | WxproductsPreviewProductPdfStatus401
-      | WxproductsPreviewProductPdfStatus403
-      | WxproductsPreviewProductPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
     WxproductsPreviewProductPdfOptions,
     TContext
   >;

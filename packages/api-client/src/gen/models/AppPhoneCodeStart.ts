@@ -9,12 +9,10 @@ export type AppPhoneCodeStart = {
   /**
    * @description E.164, e.g. +14734401234
    * @pattern ^\+[1-9]\d{7,14}$
-   * @type string
    */
   phone: string;
   /**
    * @default 'sms'
-   * @type string | undefined
    */
   channel?: AppPhoneCodeStartPropertiesChannelEnum;
 };

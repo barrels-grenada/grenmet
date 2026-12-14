@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesGetRiskGridOptions,
-  CasesGetRiskGridResponses,
-} from "../models/CasesGetRiskGrid.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseRiskGridPublic } from "../models/CaseRiskGridPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesGetRiskGridResponses = {
+  "200": CaseRiskGridPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cases/org/{programme}/risk-grid`
  * @description Likelihood against severity, and the band of every cell. Until the organisation sets its own, this is the ICAO Doc 9859 example grid.
  * @summary Read the programme's risk grid
- * {@link /api/v1/cases/org/:programme/risk-grid}
  */
 export function casesGetRiskGrid<ThrowOnError extends boolean = true>(
-  options: Options<CasesGetRiskGridOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesGetRiskGridResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CasesGetRiskGridResponses, ThrowOnError>>(
+    apiClient<CasesGetRiskGridResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cases/org/{programme}/risk-grid",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CasesGetRiskGridResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

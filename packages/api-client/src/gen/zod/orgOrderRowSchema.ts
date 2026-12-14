@@ -8,19 +8,55 @@ import { manifestRowPropertiesChannelEnumSchema } from "./manifestRowPropertiesC
 import { orderPublicPropertiesStatusEnumSchema } from "./orderPublicPropertiesStatusEnumSchema.js";
 import { orgOrderDetailPropertiesPaymentMethodEnumSchema } from "./orgOrderDetailPropertiesPaymentMethodEnumSchema.js";
 
+/**
+ * OrgOrderRow
+ */
 export const orgOrderRowSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
   status: orderPublicPropertiesStatusEnumSchema.default("confirmed"),
   channel: manifestRowPropertiesChannelEnumSchema.default("online"),
   payment_method: orgOrderDetailPropertiesPaymentMethodEnumSchema,
-  buyer_name: z.union([z.string(), z.null()]),
+  /**
+   * Buyer Name
+   */
+  buyer_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Total Minor
+   */
   total_minor: z.int(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Collected Minor
+   */
   collected_minor: z.int(),
+  /**
+   * Refunded Minor
+   */
   refunded_minor: z.int(),
+  /**
+   * Ticket Count
+   */
   ticket_count: z.int(),
+  /**
+   * Active Ticket Count
+   */
   active_ticket_count: z.int(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  paid_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Paid At
+   */
+  paid_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

@@ -6,10 +6,25 @@
 import * as z from "zod";
 import { legacyProductWritePropertiesActionEnumSchema } from "./legacyProductWritePropertiesActionEnumSchema.js";
 
+/**
+ * ProductHistoryEntry
+ */
 export const productHistoryEntrySchema = z.object({
+  /**
+   * Revision
+   */
   revision: z.int(),
   action: legacyProductWritePropertiesActionEnumSchema,
+  /**
+   * Actorname
+   */
   actorName: z.string(),
+  /**
+   * Changesummary
+   */
   changeSummary: z.string(),
+  /**
+   * Createdat
+   */
   createdAt: z.iso.datetime(),
 });

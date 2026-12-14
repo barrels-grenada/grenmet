@@ -8,21 +8,15 @@ import type { PersonnelStatus } from "./PersonnelStatus.js";
 export type StatusReportEntryPublic = {
   employee_name?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   status_report_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   personnel_status: PersonnelStatus;

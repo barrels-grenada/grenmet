@@ -8,25 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { shiftCatalogsPublicSchema } from "./shiftCatalogsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Include Inactive
+ */
 export const hrListShiftCatalogQueryIncludeInactiveSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * ShiftCatalogsPublic
+ */
 export const hrListShiftCatalogStatus200Schema = shiftCatalogsPublicSchema;
 
-export const hrListShiftCatalogStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListShiftCatalogStatus401Schema = apiErrorSchema;
 
-export const hrListShiftCatalogStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListShiftCatalogStatus403Schema = apiErrorSchema;
 
-export const hrListShiftCatalogStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListShiftCatalogStatus422Schema = validationErrorResponseSchema;
 
 export const hrListShiftCatalogResponseSchema =
   hrListShiftCatalogStatus200Schema;
@@ -38,5 +49,5 @@ export const hrListShiftCatalogErrorSchema = z.union([
 ]);
 
 export const hrListShiftCatalogQuerySchema = z.object({
-  include_inactive: z.boolean().optional().default(false),
+  include_inactive: hrListShiftCatalogQueryIncludeInactiveSchema,
 });

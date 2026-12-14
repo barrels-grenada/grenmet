@@ -8,27 +8,41 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingPairingPublicSchema } from "./ticketingPairingPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Pairing Id
+ */
 export const ticketingRevokePairingPathPairingIdSchema = z.uuid();
 
+/**
+ * TicketingPairingPublic
+ */
 export const ticketingRevokePairingStatus200Schema =
   ticketingPairingPublicSchema;
 
-export const ticketingRevokePairingStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRevokePairingStatus401Schema = apiErrorSchema;
 
-export const ticketingRevokePairingStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRevokePairingStatus403Schema = apiErrorSchema;
 
-export const ticketingRevokePairingStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRevokePairingStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingRevokePairingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingRevokePairingResponseSchema =
   ticketingRevokePairingStatus200Schema;
@@ -41,5 +55,5 @@ export const ticketingRevokePairingErrorSchema = z.union([
 ]);
 
 export const ticketingRevokePairingPathSchema = z.object({
-  pairing_id: z.uuid(),
+  pairing_id: ticketingRevokePairingPathPairingIdSchema,
 });

@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * WorkingDayHoliday
+ */
 export const workingDayHolidaySchema = z.object({
+  /**
+   * Holiday Date
+   */
   holiday_date: z.iso.date(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Provisional
+   */
   provisional: z.boolean(),
 });

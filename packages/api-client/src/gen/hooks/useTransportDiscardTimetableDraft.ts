@@ -11,16 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportDiscardTimetableDraft } from "../clients/transportDiscardTimetableDraft.js";
-import type {
-  TransportDiscardTimetableDraftOptions,
-  TransportDiscardTimetableDraftStatus200,
-  TransportDiscardTimetableDraftStatus401,
-  TransportDiscardTimetableDraftStatus403,
-  TransportDiscardTimetableDraftStatus404,
-  TransportDiscardTimetableDraftStatus409,
-  TransportDiscardTimetableDraftStatus422,
-  TransportDiscardTimetableDraftStatus503,
-} from "../models/TransportDiscardTimetableDraft.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableVersionSummary } from "../models/TimetableVersionSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportDiscardTimetableDraftOptions = {
+  body?: never;
+  path: {
+    version_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const transportDiscardTimetableDraftMutationKey = () =>
   [
@@ -31,19 +33,22 @@ export function transportDiscardTimetableDraftMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportDiscardTimetableDraftMutationKey();
   return mutationOptions<
-    TransportDiscardTimetableDraftStatus200,
+    TimetableVersionSummary,
     ResponseErrorConfig<
-      | TransportDiscardTimetableDraftStatus401
-      | TransportDiscardTimetableDraftStatus403
-      | TransportDiscardTimetableDraftStatus404
-      | TransportDiscardTimetableDraftStatus409
-      | TransportDiscardTimetableDraftStatus422
-      | TransportDiscardTimetableDraftStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     TransportDiscardTimetableDraftOptions,
     TContext
@@ -60,27 +65,36 @@ export function transportDiscardTimetableDraftMutationOptions<
 }
 
 /**
+ * `POST /api/v1/transport/timetable/versions/{version_id}/discard`
  * @description Marks the draft discarded. It is kept for reference and a new draft can be started.
  * @summary Discard a timetable draft
- * {@link /api/v1/transport/timetable/versions/:version_id/discard}
  */
 export function useTransportDiscardTimetableDraft<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportDiscardTimetableDraftStatus200,
+      TimetableVersionSummary,
       ResponseErrorConfig<
-        | TransportDiscardTimetableDraftStatus401
-        | TransportDiscardTimetableDraftStatus403
-        | TransportDiscardTimetableDraftStatus404
-        | TransportDiscardTimetableDraftStatus409
-        | TransportDiscardTimetableDraftStatus422
-        | TransportDiscardTimetableDraftStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | ApiError
       >,
       TransportDiscardTimetableDraftOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +106,28 @@ export function useTransportDiscardTimetableDraft<TContext>(
   const baseOptions = transportDiscardTimetableDraftMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportDiscardTimetableDraftStatus200,
+    TimetableVersionSummary,
     ResponseErrorConfig<
-      | TransportDiscardTimetableDraftStatus401
-      | TransportDiscardTimetableDraftStatus403
-      | TransportDiscardTimetableDraftStatus404
-      | TransportDiscardTimetableDraftStatus409
-      | TransportDiscardTimetableDraftStatus422
-      | TransportDiscardTimetableDraftStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     TransportDiscardTimetableDraftOptions,
     TContext
   >;
 
   return useMutation<
-    TransportDiscardTimetableDraftStatus200,
+    TimetableVersionSummary,
     ResponseErrorConfig<
-      | TransportDiscardTimetableDraftStatus401
-      | TransportDiscardTimetableDraftStatus403
-      | TransportDiscardTimetableDraftStatus404
-      | TransportDiscardTimetableDraftStatus409
-      | TransportDiscardTimetableDraftStatus422
-      | TransportDiscardTimetableDraftStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     TransportDiscardTimetableDraftOptions,
     TContext
@@ -125,14 +139,14 @@ export function useTransportDiscardTimetableDraft<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportDiscardTimetableDraftStatus200,
+    TimetableVersionSummary,
     ResponseErrorConfig<
-      | TransportDiscardTimetableDraftStatus401
-      | TransportDiscardTimetableDraftStatus403
-      | TransportDiscardTimetableDraftStatus404
-      | TransportDiscardTimetableDraftStatus409
-      | TransportDiscardTimetableDraftStatus422
-      | TransportDiscardTimetableDraftStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     TransportDiscardTimetableDraftOptions,
     TContext

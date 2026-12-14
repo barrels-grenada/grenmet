@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrArchiveDocumentOptions,
-  HrArchiveDocumentResponses,
-} from "../models/HrArchiveDocument.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDocumentPublic } from "../models/EmployeeDocumentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrArchiveDocumentResponses = {
+  "200": EmployeeDocumentPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/documents/{document_id}/archive`
  * @description Archive a document. Requires scoped hr.document.manage, or being its subject and uploader. HR documents are never hard-deleted; the row and its file are retained.
  * @summary Archive an employee document
- * {@link /api/v1/hr/documents/:document_id/archive}
  */
 export function hrArchiveDocument<ThrowOnError extends boolean = true>(
-  options: Options<HrArchiveDocumentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        document_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrArchiveDocumentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrArchiveDocumentResponses, ThrowOnError>>(
+    apiClient<HrArchiveDocumentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/documents/{document_id}/archive",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrArchiveDocumentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

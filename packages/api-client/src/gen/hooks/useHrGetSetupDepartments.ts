@@ -11,41 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetSetupDepartments } from "../clients/hrGetSetupDepartments.js";
-import type {
-  HrGetSetupDepartmentsOptions,
-  HrGetSetupDepartmentsStatus200,
-  HrGetSetupDepartmentsStatus401,
-  HrGetSetupDepartmentsStatus403,
-  HrGetSetupDepartmentsStatus404,
-  HrGetSetupDepartmentsStatus409,
-  HrGetSetupDepartmentsStatus422,
-} from "../models/HrGetSetupDepartments.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentSetup } from "../models/DepartmentSetup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetSetupDepartmentsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
+
+type HrGetSetupDepartmentsStatus200 = DepartmentSetup[];
 
 export const hrGetSetupDepartmentsQueryKey = ({
   query,
 }: Omit<HrGetSetupDepartmentsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/setup/departments" }, ...(query ? [query] : [])] as const;
 
-type HrGetSetupDepartmentsQueryKey = ReturnType<
+export type HrGetSetupDepartmentsQueryKey = ReturnType<
   typeof hrGetSetupDepartmentsQueryKey
 >;
 
 export function hrGetSetupDepartmentsQueryOptions(
   { query }: HrGetSetupDepartmentsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetSetupDepartmentsQueryKey({ query });
   return queryOptions<
     HrGetSetupDepartmentsStatus200,
     ResponseErrorConfig<
-      | HrGetSetupDepartmentsStatus401
-      | HrGetSetupDepartmentsStatus403
-      | HrGetSetupDepartmentsStatus404
-      | HrGetSetupDepartmentsStatus409
-      | HrGetSetupDepartmentsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrGetSetupDepartmentsStatus200,
     typeof queryKey
@@ -63,9 +68,9 @@ export function hrGetSetupDepartmentsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/departments`
  * @description List departments, with their organisation, for HR setup. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary List department names for HR setup
- * {@link /api/v1/hr/setup/departments}
  */
 export function useHrGetSetupDepartments<
   TData = HrGetSetupDepartmentsStatus200,
@@ -84,11 +89,7 @@ export function useHrGetSetupDepartments<
       QueryObserverOptions<
         HrGetSetupDepartmentsStatus200,
         ResponseErrorConfig<
-          | HrGetSetupDepartmentsStatus401
-          | HrGetSetupDepartmentsStatus403
-          | HrGetSetupDepartmentsStatus404
-          | HrGetSetupDepartmentsStatus409
-          | HrGetSetupDepartmentsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +97,16 @@ export function useHrGetSetupDepartments<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,15 +128,9 @@ export function useHrGetSetupDepartments<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetSetupDepartmentsStatus401
-      | HrGetSetupDepartmentsStatus403
-      | HrGetSetupDepartmentsStatus404
-      | HrGetSetupDepartmentsStatus409
-      | HrGetSetupDepartmentsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

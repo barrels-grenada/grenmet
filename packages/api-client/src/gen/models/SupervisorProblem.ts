@@ -10,9 +10,7 @@ import type { SupervisorProblemPropertiesSourceEnum } from "./SupervisorProblemP
 
 export type SupervisorProblem = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   areaId: number;
@@ -22,9 +20,7 @@ export type SupervisorProblem = {
   description: string;
   status: CleanerProblemPropertiesStatusEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   reportedAt: string;
   resolvedAt: string | null;

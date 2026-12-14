@@ -11,14 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsAdminSetLiveApproval } from "../clients/paymentsAdminSetLiveApproval.js";
-import type {
-  PaymentsAdminSetLiveApprovalOptions,
-  PaymentsAdminSetLiveApprovalStatus200,
-  PaymentsAdminSetLiveApprovalStatus401,
-  PaymentsAdminSetLiveApprovalStatus403,
-  PaymentsAdminSetLiveApprovalStatus409,
-  PaymentsAdminSetLiveApprovalStatus422,
-} from "../models/PaymentsAdminSetLiveApproval.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MerchantAccountPublic } from "../models/MerchantAccountPublic.js";
+import type { MerchantLiveApproval } from "../models/MerchantLiveApproval.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminSetLiveApprovalOptions = {
+  body: MerchantLiveApproval;
+  path: {
+    organisation_id: string;
+    provider: "wipay";
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const paymentsAdminSetLiveApprovalMutationKey = () =>
   [
@@ -29,17 +35,17 @@ export const paymentsAdminSetLiveApprovalMutationKey = () =>
 
 export function paymentsAdminSetLiveApprovalMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsAdminSetLiveApprovalMutationKey();
   return mutationOptions<
-    PaymentsAdminSetLiveApprovalStatus200,
+    MerchantAccountPublic,
     ResponseErrorConfig<
-      | PaymentsAdminSetLiveApprovalStatus401
-      | PaymentsAdminSetLiveApprovalStatus403
-      | PaymentsAdminSetLiveApprovalStatus409
-      | PaymentsAdminSetLiveApprovalStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PaymentsAdminSetLiveApprovalOptions,
     TContext
@@ -57,25 +63,31 @@ export function paymentsAdminSetLiveApprovalMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/payments/admin/merchant-accounts/{organisation_id}/{provider}/live-approval`
  * @description The owner's switch. Approval needs a verified sandbox payment first (409 otherwise). Withdrawing it stops new live checkouts at once.
  * @summary Approve or withdraw live payments for a business
- * {@link /api/v1/payments/admin/merchant-accounts/:organisation_id/:provider/live-approval}
  */
 export function usePaymentsAdminSetLiveApproval<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsAdminSetLiveApprovalStatus200,
+      MerchantAccountPublic,
       ResponseErrorConfig<
-        | PaymentsAdminSetLiveApprovalStatus401
-        | PaymentsAdminSetLiveApprovalStatus403
-        | PaymentsAdminSetLiveApprovalStatus409
-        | PaymentsAdminSetLiveApprovalStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       PaymentsAdminSetLiveApprovalOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,24 +99,18 @@ export function usePaymentsAdminSetLiveApproval<TContext>(
   const baseOptions = paymentsAdminSetLiveApprovalMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsAdminSetLiveApprovalStatus200,
+    MerchantAccountPublic,
     ResponseErrorConfig<
-      | PaymentsAdminSetLiveApprovalStatus401
-      | PaymentsAdminSetLiveApprovalStatus403
-      | PaymentsAdminSetLiveApprovalStatus409
-      | PaymentsAdminSetLiveApprovalStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PaymentsAdminSetLiveApprovalOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsAdminSetLiveApprovalStatus200,
+    MerchantAccountPublic,
     ResponseErrorConfig<
-      | PaymentsAdminSetLiveApprovalStatus401
-      | PaymentsAdminSetLiveApprovalStatus403
-      | PaymentsAdminSetLiveApprovalStatus409
-      | PaymentsAdminSetLiveApprovalStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PaymentsAdminSetLiveApprovalOptions,
     TContext
@@ -116,12 +122,9 @@ export function usePaymentsAdminSetLiveApproval<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsAdminSetLiveApprovalStatus200,
+    MerchantAccountPublic,
     ResponseErrorConfig<
-      | PaymentsAdminSetLiveApprovalStatus401
-      | PaymentsAdminSetLiveApprovalStatus403
-      | PaymentsAdminSetLiveApprovalStatus409
-      | PaymentsAdminSetLiveApprovalStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     PaymentsAdminSetLiveApprovalOptions,
     TContext

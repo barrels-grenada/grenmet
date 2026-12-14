@@ -8,28 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { clockSiteIssuedSchema } from "./clockSiteIssuedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site Id
+ */
 export const hrRotateClockSitePathSiteIdSchema = z.uuid();
 
-export const hrRotateClockSiteStatus200Schema = clockSiteIssuedSchema.describe(
-  "Returned only when a site is created or its token rotated."
-);
+/**
+ * ClockSiteIssued
+ * Returned only when a site is created or its token rotated.
+ */
+export const hrRotateClockSiteStatus200Schema = clockSiteIssuedSchema;
 
-export const hrRotateClockSiteStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRotateClockSiteStatus401Schema = apiErrorSchema;
 
-export const hrRotateClockSiteStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRotateClockSiteStatus403Schema = apiErrorSchema;
 
-export const hrRotateClockSiteStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRotateClockSiteStatus404Schema = apiErrorSchema;
 
-export const hrRotateClockSiteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrRotateClockSiteStatus422Schema = validationErrorResponseSchema;
 
 export const hrRotateClockSiteResponseSchema = hrRotateClockSiteStatus200Schema;
 
@@ -41,5 +53,5 @@ export const hrRotateClockSiteErrorSchema = z.union([
 ]);
 
 export const hrRotateClockSitePathSchema = z.object({
-  site_id: z.uuid(),
+  site_id: hrRotateClockSitePathSiteIdSchema,
 });

@@ -4,32 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialCompleteVisitOptions,
-  JanitorialCompleteVisitResponses,
-} from "../models/JanitorialCompleteVisit.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerVisit } from "../models/CleanerVisit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialCompleteVisitResponses = {
+  "200": CleanerVisit;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/me/visits/{visit_id}/complete`
  * @description Marks the cleaner's own visit done at the server time. Repeating the call returns the same record. Another cleaner's visit is a 404.
  * @summary Mark an area visit done
- * {@link /api/v1/janitorial/me/visits/:visit_id/complete}
  */
 export function janitorialCompleteVisit<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialCompleteVisitOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        visit_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialCompleteVisitResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialCompleteVisitResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialCompleteVisitResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/me/visits/{visit_id}/complete",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialCompleteVisitResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

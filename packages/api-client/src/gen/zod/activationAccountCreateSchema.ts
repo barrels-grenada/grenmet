@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * ActivationAccountCreate
+ */
 export const activationAccountCreateSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Username
+   */
   username: z.string().min(3).max(255),
+  /**
+   * First Name
+   */
   first_name: z.string().min(1).max(100),
+  /**
+   * Last Name
+   */
   last_name: z.string().min(1).max(100),
 });

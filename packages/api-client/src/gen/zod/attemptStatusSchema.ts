@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * AttemptStatus
+ */
 export const attemptStatusSchema = z.enum(["started", "succeeded", "failed"]);

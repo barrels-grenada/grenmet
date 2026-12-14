@@ -8,18 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { subscriptionPreferencesSchema } from "./subscriptionPreferencesSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Token
+ */
 export const subscriptionsGetPreferencesQueryTokenSchema = z.string();
 
+/**
+ * SubscriptionPreferences
+ */
 export const subscriptionsGetPreferencesStatus200Schema =
   subscriptionPreferencesSchema;
 
-export const subscriptionsGetPreferencesStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsGetPreferencesStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsGetPreferencesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsGetPreferencesResponseSchema =
   subscriptionsGetPreferencesStatus200Schema;
@@ -30,5 +41,5 @@ export const subscriptionsGetPreferencesErrorSchema = z.union([
 ]);
 
 export const subscriptionsGetPreferencesQuerySchema = z.object({
-  token: z.string(),
+  token: subscriptionsGetPreferencesQueryTokenSchema,
 });

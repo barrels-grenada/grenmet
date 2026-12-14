@@ -4,22 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsAdminListMailingListSubscribersOptions,
-  SubscriptionsAdminListMailingListSubscribersResponses,
-} from "../models/SubscriptionsAdminListMailingListSubscribers.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminListSubscriberPropertiesStatusEnum } from "../models/AdminListSubscriberPropertiesStatusEnum.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminListSubscriber } from "../models/PaginatedResponseAdminListSubscriber.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsAdminListMailingListSubscribersResponses = {
+  "200": PaginatedResponseAdminListSubscriber;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/subscriptions/admin/lists/{list_key}/subscribers`
  * @description Sign-ups of one list, newest first, paged in SQL. Without `status` only pending and confirmed rows are returned. Unsubscribed rows never carry an email. Needs `subscriptions.read`; every read is audited as `mailing_list_read` (counts only). 404 for an unknown list.
  * @summary List the sign-ups of one mailing list
- * {@link /api/v1/subscriptions/admin/lists/:list_key/subscribers}
  */
 export function subscriptionsAdminListMailingListSubscribers<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    SubscriptionsAdminListMailingListSubscribersOptions,
+    {
+      body?: never;
+      path: {
+        list_key: string;
+      };
+      query?: {
+        status?: AdminListSubscriberPropertiesStatusEnum | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
     ThrowOnError
   >
 ): Unwrappable<
@@ -28,20 +52,23 @@ export function subscriptionsAdminListMailingListSubscribers<
     ThrowOnError
   >
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<
+      SubscriptionsAdminListMailingListSubscribersResponses,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      SubscriptionsAdminListMailingListSubscribersResponses,
+      ThrowOnError
+    >({
       method: "GET",
       url: "/api/v1/subscriptions/admin/lists/{list_key}/subscribers",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        SubscriptionsAdminListMailingListSubscribersResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

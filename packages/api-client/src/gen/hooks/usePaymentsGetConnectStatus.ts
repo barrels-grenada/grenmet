@@ -11,43 +11,55 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsGetConnectStatus } from "../clients/paymentsGetConnectStatus.js";
-import type {
-  PaymentsGetConnectStatusOptions,
-  PaymentsGetConnectStatusStatus200,
-  PaymentsGetConnectStatusStatus400,
-  PaymentsGetConnectStatusStatus401,
-  PaymentsGetConnectStatusStatus403,
-  PaymentsGetConnectStatusStatus422,
-  PaymentsGetConnectStatusStatus429,
-  PaymentsGetConnectStatusStatus503,
-} from "../models/PaymentsGetConnectStatus.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConnectStatusPublic } from "../models/ConnectStatusPublic.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const paymentsGetConnectStatusQueryKey = () =>
-  [{ url: "/api/v1/payments/org/connect" }] as const;
+type PaymentsGetConnectStatusOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type PaymentsGetConnectStatusQueryKey = ReturnType<
+type PaymentsGetConnectStatusStatus429 = ApiError | ErrorMessage;
+
+export const paymentsGetConnectStatusQueryKey = ({
+  headers,
+}: Omit<PaymentsGetConnectStatusOptions, "headers"> & {
+  headers?: PaymentsGetConnectStatusOptions["headers"];
+} = {}) => [{ url: "/api/v1/payments/org/connect" }] as const;
+
+export type PaymentsGetConnectStatusQueryKey = ReturnType<
   typeof paymentsGetConnectStatusQueryKey
 >;
 
 export function paymentsGetConnectStatusQueryOptions(
   { headers }: PaymentsGetConnectStatusOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = paymentsGetConnectStatusQueryKey();
+  const queryKey = paymentsGetConnectStatusQueryKey({ headers });
   return queryOptions<
-    PaymentsGetConnectStatusStatus200,
+    ConnectStatusPublic,
     ResponseErrorConfig<
-      | PaymentsGetConnectStatusStatus400
-      | PaymentsGetConnectStatusStatus401
-      | PaymentsGetConnectStatusStatus403
-      | PaymentsGetConnectStatusStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PaymentsGetConnectStatusStatus429
-      | PaymentsGetConnectStatusStatus503
+      | unknown
     >,
-    PaymentsGetConnectStatusStatus200,
+    ConnectStatusPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +75,13 @@ export function paymentsGetConnectStatusQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/org/connect`
  * @description Whether the business can take card payments, what Stripe still needs from it, and the platform fee. Reads Stripe when the business has an account; `synced` is false when Stripe could not be read and the last stored state is shown.
  * @summary Card payment set-up status
- * {@link /api/v1/payments/org/connect}
  */
 export function usePaymentsGetConnectStatus<
-  TData = PaymentsGetConnectStatusStatus200,
-  TQueryData = PaymentsGetConnectStatusStatus200,
+  TData = ConnectStatusPublic,
+  TQueryData = ConnectStatusPublic,
   TQueryKey extends QueryKey = PaymentsGetConnectStatusQueryKey,
 >(
   {
@@ -82,14 +94,14 @@ export function usePaymentsGetConnectStatus<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsGetConnectStatusStatus200,
+        ConnectStatusPublic,
         ResponseErrorConfig<
-          | PaymentsGetConnectStatusStatus400
-          | PaymentsGetConnectStatusStatus401
-          | PaymentsGetConnectStatusStatus403
-          | PaymentsGetConnectStatusStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | PaymentsGetConnectStatusStatus429
-          | PaymentsGetConnectStatusStatus503
+          | unknown
         >,
         TData,
         TQueryData,
@@ -97,7 +109,16 @@ export function usePaymentsGetConnectStatus<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,7 +128,8 @@ export function usePaymentsGetConnectStatus<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? paymentsGetConnectStatusQueryKey();
+    resolvedOptions?.queryKey ??
+    paymentsGetConnectStatusQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -119,16 +141,14 @@ export function usePaymentsGetConnectStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PaymentsGetConnectStatusStatus400
-      | PaymentsGetConnectStatusStatus401
-      | PaymentsGetConnectStatusStatus403
-      | PaymentsGetConnectStatusStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PaymentsGetConnectStatusStatus429
-      | PaymentsGetConnectStatusStatus503
+      | unknown
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

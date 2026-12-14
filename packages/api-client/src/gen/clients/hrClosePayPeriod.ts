@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrClosePayPeriodOptions,
-  HrClosePayPeriodResponses,
-} from "../models/HrClosePayPeriod.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrClosePayPeriodResponses = {
+  "200": PayPeriodDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/closure`
  * @description Needs organisation-wide hr.payroll.prepare.
  * @summary Close an exported pay period
- * {@link /api/v1/hr/payroll/periods/:period_id/closure}
  */
 export function hrClosePayPeriod<ThrowOnError extends boolean = true>(
-  options: Options<HrClosePayPeriodOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrClosePayPeriodResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrClosePayPeriodResponses, ThrowOnError>>(
+    apiClient<HrClosePayPeriodResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/periods/{period_id}/closure",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrClosePayPeriodResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

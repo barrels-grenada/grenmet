@@ -7,14 +7,37 @@ import * as z from "zod";
 import { deductionCategorySchema } from "./deductionCategorySchema.js";
 import { tableStateSchema } from "./tableStateSchema.js";
 
+/**
+ * DeductionLinePublic
+ */
 export const deductionLinePublicSchema = z.object({
+  /**
+   * DeductionCategory
+   */
   category: deductionCategorySchema,
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Base Minor
+   */
   base_minor: z.int(),
+  /**
+   * Employee Minor
+   */
   employee_minor: z.int(),
+  /**
+   * Employer Minor
+   */
   employer_minor: z.int(),
-  rule_state: tableStateSchema.describe(
-    "PROVISIONAL tables can be previewed but never approved for issue."
-  ),
+  /**
+   * TableState
+   * PROVISIONAL tables can be previewed but never approved for issue.
+   */
+  rule_state: tableStateSchema,
 });

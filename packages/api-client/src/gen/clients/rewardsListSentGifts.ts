@@ -4,29 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsListSentGiftsOptions,
-  RewardsListSentGiftsResponses,
-} from "../models/RewardsListSentGifts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsGiftPublic } from "../models/RewardsGiftPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListSentGiftsResponses = {
+  "200": RewardsGiftPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/gifts/sent`
  * @description Including reversed ones, newest first. Answers 404 while its feature flag is off.
  * @summary Gifts I sent
- * {@link /api/v1/rewards/me/gifts/sent}
  */
 export function rewardsListSentGifts<ThrowOnError extends boolean = true>(
-  options: Options<RewardsListSentGiftsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsListSentGiftsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsListSentGiftsResponses, ThrowOnError>>(
+    apiClient<RewardsListSentGiftsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/gifts/sent",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsListSentGiftsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

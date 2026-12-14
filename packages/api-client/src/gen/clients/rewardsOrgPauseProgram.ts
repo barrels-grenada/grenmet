@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgPauseProgramOptions,
-  RewardsOrgPauseProgramResponses,
-} from "../models/RewardsOrgPauseProgram.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProgramPublic } from "../models/ProgramPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgPauseProgramResponses = {
+  "200": ProgramPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/org/programs/{program_id}/pause`
  * @description A paused programme earns and redeems nothing. Idempotent.
  * @summary Pause a programme
- * {@link /api/v1/rewards/org/programs/:program_id/pause}
  */
 export function rewardsOrgPauseProgram<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgPauseProgramOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        program_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsOrgPauseProgramResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgPauseProgramResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgPauseProgramResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/org/programs/{program_id}/pause",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsOrgPauseProgramResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

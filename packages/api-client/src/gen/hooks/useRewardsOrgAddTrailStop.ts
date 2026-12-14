@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOrgAddTrailStop } from "../clients/rewardsOrgAddTrailStop.js";
-import type {
-  RewardsOrgAddTrailStopOptions,
-  RewardsOrgAddTrailStopStatus201,
-  RewardsOrgAddTrailStopStatus400,
-  RewardsOrgAddTrailStopStatus401,
-  RewardsOrgAddTrailStopStatus403,
-  RewardsOrgAddTrailStopStatus404,
-  RewardsOrgAddTrailStopStatus409,
-  RewardsOrgAddTrailStopStatus422,
-} from "../models/RewardsOrgAddTrailStop.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsTrailStopCreate } from "../models/RewardsTrailStopCreate.js";
+import type { RewardsTrailStopPublic } from "../models/RewardsTrailStopPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgAddTrailStopOptions = {
+  body: RewardsTrailStopCreate;
+  path: {
+    trail_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgAddTrailStopMutationKey = () =>
   [{ url: "/api/v1/rewards/org/trails/:trail_id/stops" }] as const;
 
 export function rewardsOrgAddTrailStopMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOrgAddTrailStopMutationKey();
   return mutationOptions<
-    RewardsOrgAddTrailStopStatus201,
+    RewardsTrailStopPublic,
     ResponseErrorConfig<
-      | RewardsOrgAddTrailStopStatus400
-      | RewardsOrgAddTrailStopStatus401
-      | RewardsOrgAddTrailStopStatus403
-      | RewardsOrgAddTrailStopStatus404
-      | RewardsOrgAddTrailStopStatus409
-      | RewardsOrgAddTrailStopStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgAddTrailStopOptions,
     TContext
@@ -58,27 +66,36 @@ export function rewardsOrgAddTrailStopMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/org/trails/{trail_id}/stops`
  * @description Appends a stop after the existing ones.
  * @summary Add a stop to a trail
- * {@link /api/v1/rewards/org/trails/:trail_id/stops}
  */
 export function useRewardsOrgAddTrailStop<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOrgAddTrailStopStatus201,
+      RewardsTrailStopPublic,
       ResponseErrorConfig<
-        | RewardsOrgAddTrailStopStatus400
-        | RewardsOrgAddTrailStopStatus401
-        | RewardsOrgAddTrailStopStatus403
-        | RewardsOrgAddTrailStopStatus404
-        | RewardsOrgAddTrailStopStatus409
-        | RewardsOrgAddTrailStopStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsOrgAddTrailStopOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useRewardsOrgAddTrailStop<TContext>(
   const baseOptions = rewardsOrgAddTrailStopMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOrgAddTrailStopStatus201,
+    RewardsTrailStopPublic,
     ResponseErrorConfig<
-      | RewardsOrgAddTrailStopStatus400
-      | RewardsOrgAddTrailStopStatus401
-      | RewardsOrgAddTrailStopStatus403
-      | RewardsOrgAddTrailStopStatus404
-      | RewardsOrgAddTrailStopStatus409
-      | RewardsOrgAddTrailStopStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgAddTrailStopOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOrgAddTrailStopStatus201,
+    RewardsTrailStopPublic,
     ResponseErrorConfig<
-      | RewardsOrgAddTrailStopStatus400
-      | RewardsOrgAddTrailStopStatus401
-      | RewardsOrgAddTrailStopStatus403
-      | RewardsOrgAddTrailStopStatus404
-      | RewardsOrgAddTrailStopStatus409
-      | RewardsOrgAddTrailStopStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgAddTrailStopOptions,
     TContext
@@ -123,14 +140,14 @@ export function useRewardsOrgAddTrailStop<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOrgAddTrailStopStatus201,
+    RewardsTrailStopPublic,
     ResponseErrorConfig<
-      | RewardsOrgAddTrailStopStatus400
-      | RewardsOrgAddTrailStopStatus401
-      | RewardsOrgAddTrailStopStatus403
-      | RewardsOrgAddTrailStopStatus404
-      | RewardsOrgAddTrailStopStatus409
-      | RewardsOrgAddTrailStopStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgAddTrailStopOptions,
     TContext

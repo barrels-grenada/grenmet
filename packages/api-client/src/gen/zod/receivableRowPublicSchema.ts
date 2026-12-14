@@ -6,13 +6,40 @@
 import * as z from "zod";
 import { ageingBucketSchema } from "./ageingBucketSchema.js";
 
+/**
+ * ReceivableRowPublic
+ */
 export const receivableRowPublicSchema = z.object({
+  /**
+   * Invoice Id
+   */
   invoice_id: z.uuid(),
+  /**
+   * Number
+   */
   number: z.string(),
+  /**
+   * Customer Name
+   */
   customer_name: z.string(),
+  /**
+   * Due Date
+   */
   due_date: z.iso.date(),
+  /**
+   * Days Overdue
+   */
   days_overdue: z.int(),
+  /**
+   * AgeingBucket
+   */
   bucket: ageingBucketSchema,
+  /**
+   * Total Minor
+   */
   total_minor: z.int(),
+  /**
+   * Outstanding Minor
+   */
   outstanding_minor: z.int(),
 });

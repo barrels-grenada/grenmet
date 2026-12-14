@@ -9,21 +9,32 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { networkPublicSchema } from "./networkPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * NetworkPublic
+ */
 export const eventsGetMyNetworkStatus200Schema = networkPublicSchema;
 
-export const eventsGetMyNetworkStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetMyNetworkStatus401Schema = apiErrorSchema;
 
-export const eventsGetMyNetworkStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetMyNetworkStatus404Schema = apiErrorSchema;
 
-export const eventsGetMyNetworkStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsGetMyNetworkStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetmynetwork
+ */
 export const eventsGetMyNetworkStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

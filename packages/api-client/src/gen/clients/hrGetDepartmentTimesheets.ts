@@ -4,33 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetDepartmentTimesheetsOptions,
-  HrGetDepartmentTimesheetsResponses,
-} from "../models/HrGetDepartmentTimesheets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetListPublic } from "../models/TimesheetListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDepartmentTimesheetsResponses = {
+  "200": TimesheetListPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/timesheets/department`
  * @description Return timesheets for a department. Requires timesheet.read.department permission.
  * @summary List department timesheets
- * {@link /api/v1/hr/timesheets/department}
  */
 export function hrGetDepartmentTimesheets<ThrowOnError extends boolean = true>(
-  options: Options<HrGetDepartmentTimesheetsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        department_id: string;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrGetDepartmentTimesheetsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetDepartmentTimesheetsResponses, ThrowOnError>
+  >(
+    apiClient<HrGetDepartmentTimesheetsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/timesheets/department",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrGetDepartmentTimesheetsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,34 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateEmployeeDeductionOptions,
-  HrCreateEmployeeDeductionResponses,
-} from "../models/HrCreateEmployeeDeduction.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDeductionCreate } from "../models/EmployeeDeductionCreate.js";
+import type { EmployeeDeductionPublic } from "../models/EmployeeDeductionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateEmployeeDeductionResponses = {
+  "201": EmployeeDeductionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/employee-deductions`
  * @description A deduction that requires authorisation is only taken once its authorisation reference is recorded. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Enrol an employee in a deduction
- * {@link /api/v1/hr/payroll/employee-deductions}
  */
 export function hrCreateEmployeeDeduction<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateEmployeeDeductionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmployeeDeductionCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrCreateEmployeeDeductionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrCreateEmployeeDeductionResponses, ThrowOnError>
+  >(
+    apiClient<HrCreateEmployeeDeductionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/employee-deductions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrCreateEmployeeDeductionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

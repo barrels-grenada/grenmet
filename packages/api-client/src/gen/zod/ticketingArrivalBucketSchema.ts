@@ -5,11 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingArrivalBucket
+ */
 export const ticketingArrivalBucketSchema = z.object({
-  starts_at: z.iso
-    .datetime()
-    .describe(
-      "Start of a five-minute period, on the Grenada clock (quarter-hour aligned)."
-    ),
-  admitted: z.int().describe("People let in during these five minutes."),
+  /**
+   * Starts At
+   * Start of a five-minute period, on the Grenada clock (quarter-hour aligned).
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Admitted
+   * People let in during these five minutes.
+   */
+  admitted: z.int(),
 });

@@ -9,7 +9,6 @@ import type { TableState } from "./TableState.js";
 export type DeductionTypePublic = {
   /**
    * @description PROVISIONAL tables can be previewed but never approved for issue.
-   * @type string
    */
   rule_state: TableState;
   created_by_user_id: string | null;
@@ -21,19 +20,16 @@ export type DeductionTypePublic = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minLength 1
    * @maxLength 40
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   kind: DeductionKind;
@@ -45,21 +41,16 @@ export type DeductionTypePublic = {
   employee_share?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_active?: boolean;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to?: string | null;
   source_note?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   requires_authorisation: boolean;

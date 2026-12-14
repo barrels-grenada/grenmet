@@ -6,16 +6,52 @@
 import * as z from "zod";
 import { capNameValueSchema } from "./capNameValueSchema.js";
 
+/**
+ * CapPredefinedAreaPublic
+ */
 export const capPredefinedAreaPublicSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(255),
+  /**
+   * Area Desc
+   */
   area_desc: z.string().min(1).max(1000),
-  geometry: z.union([z.looseObject({}), z.null()]).optional(),
+  /**
+   * Geometry
+   */
+  geometry: z.union([z.looseObject({}), z.null().nullable()]).optional(),
+  /**
+   * Polygons
+   */
   polygons: z.array(z.array(z.array(z.number()))).optional(),
+  /**
+   * Multipolygons
+   */
   multipolygons: z.array(z.array(z.array(z.array(z.number())))).optional(),
+  /**
+   * Circles
+   */
   circles: z.array(z.record(z.string(), z.number())).optional(),
+  /**
+   * Geocodes
+   */
   geocodes: z.array(capNameValueSchema).optional(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean().optional().default(true),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

@@ -4,38 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TransportGetCurrentTimetableOptions,
-  TransportGetCurrentTimetableResponses,
-} from "../models/TransportGetCurrentTimetable.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableVersionDetail } from "../models/TimetableVersionDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportGetCurrentTimetableResponses = {
+  "200": TimetableVersionDetail;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/transport/timetable/current`
  * @description Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it.
  * @summary Get the timetable in force
- * {@link /api/v1/transport/timetable/current}
  */
 export function transportGetCurrentTimetable<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<TransportGetCurrentTimetableOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<TransportGetCurrentTimetableResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TransportGetCurrentTimetableResponses, ThrowOnError>
+  >(
+    apiClient<TransportGetCurrentTimetableResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/transport/timetable/current",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TransportGetCurrentTimetableResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

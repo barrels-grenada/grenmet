@@ -4,36 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingSetEventOrganisationOptions,
-  TicketingSetEventOrganisationResponses,
-} from "../models/TicketingSetEventOrganisation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventOrganisationUpdate } from "../models/TicketingEventOrganisationUpdate.js";
+import type { TicketingEventPublic } from "../models/TicketingEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingSetEventOrganisationResponses = {
+  "200": TicketingEventPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/admin/events/{event_id}/organisation`
  * @description Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here. Needs a fresh step-up (403 `step_up_required`).
  * @summary Set the organisation that owns a Printix event
- * {@link /api/v1/ticketing/admin/events/:event_id/organisation}
  */
 export function ticketingSetEventOrganisation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<TicketingSetEventOrganisationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TicketingEventOrganisationUpdate;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TicketingSetEventOrganisationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingSetEventOrganisationResponses, ThrowOnError>
+  >(
+    apiClient<TicketingSetEventOrganisationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/admin/events/{event_id}/organisation",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingSetEventOrganisationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

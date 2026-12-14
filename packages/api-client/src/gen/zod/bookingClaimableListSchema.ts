@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { bookingClaimableSchema } from "./bookingClaimableSchema.js";
 
+/**
+ * BookingClaimableList
+ */
 export const bookingClaimableListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(bookingClaimableSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

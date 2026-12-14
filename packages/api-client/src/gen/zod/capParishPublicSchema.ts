@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * CapParishPublic
+ */
 export const capParishPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Iso Code
+   */
   iso_code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Short Name
+   */
   short_name: z.string(),
 });

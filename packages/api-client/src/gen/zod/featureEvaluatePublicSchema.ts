@@ -9,22 +9,31 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { featureFlagEvaluationSchema } from "./featureFlagEvaluationSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Keys
+ * Comma-separated kebab-case flag keys, at most 20.
+ */
 export const featureEvaluatePublicQueryKeysSchema = z
   .string()
   .max(1700)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(,[a-z0-9]+(?:-[a-z0-9]+)*){0,19}$/)
-  .describe("Comma-separated kebab-case flag keys, at most 20.");
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(,[a-z0-9]+(?:-[a-z0-9]+)*){0,19}$/);
 
-export const featureEvaluatePublicStatus200Schema =
-  featureFlagEvaluationSchema.describe(
-    "Flag key to on/off for the caller. Only flags marked exposed appear."
-  );
+/**
+ * FeatureFlagEvaluation
+ * Flag key to on/off for the caller. Only flags marked exposed appear.
+ */
+export const featureEvaluatePublicStatus200Schema = featureFlagEvaluationSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const featureEvaluatePublicStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Featureevaluatepublic
+ */
 export const featureEvaluatePublicStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -39,9 +48,5 @@ export const featureEvaluatePublicErrorSchema = z.union([
 ]);
 
 export const featureEvaluatePublicQuerySchema = z.object({
-  keys: z
-    .string()
-    .max(1700)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(,[a-z0-9]+(?:-[a-z0-9]+)*){0,19}$/)
-    .describe("Comma-separated kebab-case flag keys, at most 20."),
+  keys: featureEvaluatePublicQueryKeysSchema,
 });

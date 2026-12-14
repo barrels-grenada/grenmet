@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 
+/**
+ * ParkingPermitListPublic
+ */
 export const parkingPermitListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(parkingPermitPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
 });

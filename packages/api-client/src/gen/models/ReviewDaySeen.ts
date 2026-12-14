@@ -5,15 +5,11 @@
 
 export type ReviewDaySeen = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

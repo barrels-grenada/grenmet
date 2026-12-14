@@ -6,31 +6,76 @@
 import * as z from "zod";
 import { deductionKindSchema } from "./deductionKindSchema.js";
 
+/**
+ * DeductionTypeCreate
+ */
 export const deductionTypeCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Code
+   */
   code: z.string().min(1).max(40),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * DeductionKind
+   */
   kind: deductionKindSchema,
+  /**
+   * Employee Rate
+   */
   employee_rate: z
-    .union([z.number().min(0).max(1), z.string(), z.null()])
+    .union([z.number().min(0).max(1), z.string(), z.null().nullable()])
     .optional(),
+  /**
+   * Employer Rate
+   */
   employer_rate: z
-    .union([z.number().min(0).max(1), z.string(), z.null()])
+    .union([z.number().min(0).max(1), z.string(), z.null().nullable()])
     .optional(),
+  /**
+   * Employee Amount Minor
+   */
   employee_amount_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
+  /**
+   * Employer Amount Minor
+   */
   employer_amount_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
+  /**
+   * Premium Minor
+   */
   premium_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
+  /**
+   * Employee Share
+   */
   employee_share: z
-    .union([z.number().min(0).max(1), z.string(), z.null()])
+    .union([z.number().min(0).max(1), z.string(), z.null().nullable()])
     .optional(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean().optional().default(true),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_note: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Source Note
+   */
+  source_note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

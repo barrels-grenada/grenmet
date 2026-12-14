@@ -7,7 +7,6 @@ import type { OpsLogEditRule } from "./OpsLogEditRule.js";
 
 /**
  * @description Only the fields sent change. ``archived: true`` hides the log from writers.
- * @type object
  */
 export type OpsLogUpdate = {
   name?: string | null;

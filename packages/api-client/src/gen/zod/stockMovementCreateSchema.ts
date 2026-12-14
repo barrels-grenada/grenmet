@@ -6,14 +6,29 @@
 import * as z from "zod";
 import { movementKindSchema } from "./movementKindSchema.js";
 
-export const stockMovementCreateSchema = z
-  .object({
-    item_id: z.uuid(),
-    location_id: z.uuid(),
-    kind: movementKindSchema,
-    quantity: z.int().min(0).max(1000000),
-    reason: z.union([z.string().max(500), z.null()]).optional(),
-  })
-  .describe(
-    "RECEIPT adds ``quantity``; ISSUE removes it; ADJUSTMENT sets the counted level."
-  );
+/**
+ * StockMovementCreate
+ * RECEIPT adds ``quantity``; ISSUE removes it; ADJUSTMENT sets the counted level.
+ */
+export const stockMovementCreateSchema = z.object({
+  /**
+   * Item Id
+   */
+  item_id: z.uuid(),
+  /**
+   * Location Id
+   */
+  location_id: z.uuid(),
+  /**
+   * MovementKind
+   */
+  kind: movementKindSchema,
+  /**
+   * Quantity
+   */
+  quantity: z.int().min(0).max(1000000),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string().max(500), z.null().nullable()]).optional(),
+});

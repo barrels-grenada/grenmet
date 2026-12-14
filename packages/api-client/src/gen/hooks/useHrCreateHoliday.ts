@@ -11,32 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateHoliday } from "../clients/hrCreateHoliday.js";
-import type {
-  HrCreateHolidayOptions,
-  HrCreateHolidayStatus200,
-  HrCreateHolidayStatus201,
-  HrCreateHolidayStatus400,
-  HrCreateHolidayStatus401,
-  HrCreateHolidayStatus403,
-  HrCreateHolidayStatus422,
-} from "../models/HrCreateHoliday.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicHolidayCreate } from "../models/PublicHolidayCreate.js";
+import type { PublicHolidayPublic } from "../models/PublicHolidayPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateHolidayOptions = {
+  body: PublicHolidayCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateHolidayMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/public-holidays" }] as const;
 
 export function hrCreateHolidayMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateHolidayMutationKey();
   return mutationOptions<
-    HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
+    unknown | PublicHolidayPublic,
     ResponseErrorConfig<
-      | HrCreateHolidayStatus400
-      | HrCreateHolidayStatus401
-      | HrCreateHolidayStatus403
-      | HrCreateHolidayStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateHolidayOptions,
     TContext
@@ -49,25 +51,31 @@ export function hrCreateHolidayMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/public-holidays`
  * @description Add a public holiday. Requires roster.manage permission.
  * @summary Create public holiday
- * {@link /api/v1/hr/rosters/public-holidays}
  */
 export function useHrCreateHoliday<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
+      unknown | PublicHolidayPublic,
       ResponseErrorConfig<
-        | HrCreateHolidayStatus400
-        | HrCreateHolidayStatus401
-        | HrCreateHolidayStatus403
-        | HrCreateHolidayStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateHolidayOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,24 +87,18 @@ export function useHrCreateHoliday<TContext>(
   const baseOptions = hrCreateHolidayMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
+    unknown | PublicHolidayPublic,
     ResponseErrorConfig<
-      | HrCreateHolidayStatus400
-      | HrCreateHolidayStatus401
-      | HrCreateHolidayStatus403
-      | HrCreateHolidayStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateHolidayOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
+    unknown | PublicHolidayPublic,
     ResponseErrorConfig<
-      | HrCreateHolidayStatus400
-      | HrCreateHolidayStatus401
-      | HrCreateHolidayStatus403
-      | HrCreateHolidayStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateHolidayOptions,
     TContext
@@ -108,12 +110,9 @@ export function useHrCreateHoliday<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
+    unknown | PublicHolidayPublic,
     ResponseErrorConfig<
-      | HrCreateHolidayStatus400
-      | HrCreateHolidayStatus401
-      | HrCreateHolidayStatus403
-      | HrCreateHolidayStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateHolidayOptions,
     TContext

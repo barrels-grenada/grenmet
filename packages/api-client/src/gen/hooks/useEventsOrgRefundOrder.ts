@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsOrgRefundOrder } from "../clients/eventsOrgRefundOrder.js";
-import type {
-  EventsOrgRefundOrderOptions,
-  EventsOrgRefundOrderStatus201,
-  EventsOrgRefundOrderStatus400,
-  EventsOrgRefundOrderStatus401,
-  EventsOrgRefundOrderStatus403,
-  EventsOrgRefundOrderStatus404,
-  EventsOrgRefundOrderStatus409,
-  EventsOrgRefundOrderStatus422,
-} from "../models/EventsOrgRefundOrder.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgOrderDetail } from "../models/OrgOrderDetail.js";
+import type { OrgOrderRefundCreate } from "../models/OrgOrderRefundCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgRefundOrderOptions = {
+  body: OrgOrderRefundCreate;
+  path: {
+    order_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const eventsOrgRefundOrderMutationKey = () =>
   [{ url: "/api/v1/events/org/orders/:order_id/refunds" }] as const;
 
 export function eventsOrgRefundOrderMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsOrgRefundOrderMutationKey();
   return mutationOptions<
-    EventsOrgRefundOrderStatus201,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgRefundOrderStatus400
-      | EventsOrgRefundOrderStatus401
-      | EventsOrgRefundOrderStatus403
-      | EventsOrgRefundOrderStatus404
-      | EventsOrgRefundOrderStatus409
-      | EventsOrgRefundOrderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgRefundOrderOptions,
     TContext
@@ -58,27 +67,36 @@ export function eventsOrgRefundOrderMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/org/orders/{order_id}/refunds`
  * @description Hands back money for a paid online order: all of it, or `amount_minor`. A full refund cancels the tickets and marks the order `refunded`. A card refund is queued for the payment provider (see `refund_status`); a second refund for the same order is 409 while one is waiting. Requires an `Idempotency-Key` header (replays the first answer with `Idempotency-Replayed: true`).
  * @summary Refund an order
- * {@link /api/v1/events/org/orders/:order_id/refunds}
  */
 export function useEventsOrgRefundOrder<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsOrgRefundOrderStatus201,
+      OrgOrderDetail,
       ResponseErrorConfig<
-        | EventsOrgRefundOrderStatus400
-        | EventsOrgRefundOrderStatus401
-        | EventsOrgRefundOrderStatus403
-        | EventsOrgRefundOrderStatus404
-        | EventsOrgRefundOrderStatus409
-        | EventsOrgRefundOrderStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       EventsOrgRefundOrderOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +108,28 @@ export function useEventsOrgRefundOrder<TContext>(
   const baseOptions = eventsOrgRefundOrderMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsOrgRefundOrderStatus201,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgRefundOrderStatus400
-      | EventsOrgRefundOrderStatus401
-      | EventsOrgRefundOrderStatus403
-      | EventsOrgRefundOrderStatus404
-      | EventsOrgRefundOrderStatus409
-      | EventsOrgRefundOrderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgRefundOrderOptions,
     TContext
   >;
 
   return useMutation<
-    EventsOrgRefundOrderStatus201,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgRefundOrderStatus400
-      | EventsOrgRefundOrderStatus401
-      | EventsOrgRefundOrderStatus403
-      | EventsOrgRefundOrderStatus404
-      | EventsOrgRefundOrderStatus409
-      | EventsOrgRefundOrderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgRefundOrderOptions,
     TContext
@@ -123,14 +141,14 @@ export function useEventsOrgRefundOrder<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsOrgRefundOrderStatus201,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgRefundOrderStatus400
-      | EventsOrgRefundOrderStatus401
-      | EventsOrgRefundOrderStatus403
-      | EventsOrgRefundOrderStatus404
-      | EventsOrgRefundOrderStatus409
-      | EventsOrgRefundOrderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgRefundOrderOptions,
     TContext

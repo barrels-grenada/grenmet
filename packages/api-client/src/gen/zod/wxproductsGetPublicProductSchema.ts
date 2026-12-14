@@ -8,20 +8,35 @@ import { productFeedErrorSchema } from "./productFeedErrorSchema.js";
 import { publicProductDetailSchema } from "./publicProductDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const wxproductsGetPublicProductPathProductIdSchema = z.uuid();
 
+/**
+ * PublicProductDetail
+ * One published snapshot by id, for editorial links to a product.
+ * Unlike the feed it stays readable after its validity window; `current` says
+ * whether it is still in force. Withdrawn products are not returned.
+ */
 export const wxproductsGetPublicProductStatus200Schema =
-  publicProductDetailSchema.describe(
-    "One published snapshot by id, for editorial links to a product.\n\nUnlike the feed it stays readable after its validity window; `current` says\nwhether it is still in force. Withdrawn products are not returned."
-  );
+  publicProductDetailSchema;
 
+/**
+ * ProductFeedError
+ */
 export const wxproductsGetPublicProductStatus404Schema = productFeedErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsGetPublicProductStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * ProductFeedError
+ */
 export const wxproductsGetPublicProductStatus503Schema = productFeedErrorSchema;
 
 export const wxproductsGetPublicProductResponseSchema =
@@ -34,5 +49,5 @@ export const wxproductsGetPublicProductErrorSchema = z.union([
 ]);
 
 export const wxproductsGetPublicProductPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: wxproductsGetPublicProductPathProductIdSchema,
 });

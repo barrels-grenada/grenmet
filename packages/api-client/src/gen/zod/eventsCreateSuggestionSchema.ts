@@ -10,17 +10,27 @@ import { messageSchema } from "./messageSchema.js";
 import { suggestionCreateSchema } from "./suggestionCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const eventsCreateSuggestionStatus201Schema = messageSchema;
 
-export const eventsCreateSuggestionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCreateSuggestionStatus401Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsCreateSuggestionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventscreatesuggestion
+ */
 export const eventsCreateSuggestionStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -35,4 +45,7 @@ export const eventsCreateSuggestionErrorSchema = z.union([
   eventsCreateSuggestionStatus429Schema,
 ]);
 
+/**
+ * SuggestionCreate
+ */
 export const eventsCreateSuggestionBodySchema = suggestionCreateSchema;

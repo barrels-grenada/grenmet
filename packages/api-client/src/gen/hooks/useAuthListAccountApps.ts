@@ -11,27 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authListAccountApps } from "../clients/authListAccountApps.js";
-import type {
-  AuthListAccountAppsOptions,
-  AuthListAccountAppsStatus200,
-  AuthListAccountAppsStatus401,
-  AuthListAccountAppsStatus422,
-} from "../models/AuthListAccountApps.js";
+import type { AccountAppPublic } from "../models/AccountAppPublic.js";
+import type { AccountSessionRequest } from "../models/AccountSessionRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthListAccountAppsStatus200 = AccountAppPublic[];
+
+type AuthListAccountAppsOptions = {
+  body: AccountSessionRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authListAccountAppsMutationKey = () =>
   [{ url: "/api/v1/auth/account/apps" }] as const;
 
 export function authListAccountAppsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authListAccountAppsMutationKey();
   return mutationOptions<
     AuthListAccountAppsStatus200,
-    ResponseErrorConfig<
-      AuthListAccountAppsStatus401 | AuthListAccountAppsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthListAccountAppsOptions,
     TContext
   >({
@@ -47,22 +55,29 @@ export function authListAccountAppsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/account/apps`
  * @description The single sign-on apps this account uses, is waiting for, or can join by itself, and which it may leave. Staff and admin tools appear only once an administrator gives access or while an access request waits. Needs the auth.barrels.gd account session, not an app session.
  * @summary List the apps on this account
- * {@link /api/v1/auth/account/apps}
  */
 export function useAuthListAccountApps<TContext>(
   options: {
     mutation?: UseMutationOptions<
       AuthListAccountAppsStatus200,
-      ResponseErrorConfig<
-        AuthListAccountAppsStatus401 | AuthListAccountAppsStatus422
-      >,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       AuthListAccountAppsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,18 +90,14 @@ export function useAuthListAccountApps<TContext>(
     config
   ) as UseMutationOptions<
     AuthListAccountAppsStatus200,
-    ResponseErrorConfig<
-      AuthListAccountAppsStatus401 | AuthListAccountAppsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthListAccountAppsOptions,
     TContext
   >;
 
   return useMutation<
     AuthListAccountAppsStatus200,
-    ResponseErrorConfig<
-      AuthListAccountAppsStatus401 | AuthListAccountAppsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthListAccountAppsOptions,
     TContext
   >(
@@ -98,9 +109,7 @@ export function useAuthListAccountApps<TContext>(
     queryClient
   ) as UseMutationResult<
     AuthListAccountAppsStatus200,
-    ResponseErrorConfig<
-      AuthListAccountAppsStatus401 | AuthListAccountAppsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthListAccountAppsOptions,
     TContext
   >;

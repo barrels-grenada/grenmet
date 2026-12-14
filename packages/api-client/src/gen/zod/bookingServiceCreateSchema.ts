@@ -5,65 +5,96 @@
 
 import * as z from "zod";
 
+/**
+ * BookingServiceCreate
+ */
 export const bookingServiceCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
-  category: z.union([z.string().max(80), z.null()]).optional(),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
+  /**
+   * Category
+   */
+  category: z.union([z.string().max(80), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Duration Min
+   */
   duration_min: z.int().min(5).max(720),
+  /**
+   * Buffer Before Min
+   */
   buffer_before_min: z.int().min(0).max(240).optional().default(0),
+  /**
+   * Buffer After Min
+   */
   buffer_after_min: z.int().min(0).max(240).optional().default(0),
+  /**
+   * Price Minor
+   */
   price_minor: z.int().min(0).max(100000000).optional().default(0),
-  price_varies: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      'The price is a starting price ("From EC$150"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.'
-    ),
+  /**
+   * Price Varies
+   * The price is a starting price ("From EC$150"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.
+   */
+  price_varies: z.boolean().optional().default(false),
+  /**
+   * Deposit Minor
+   */
   deposit_minor: z.int().min(0).max(100000000).optional().default(0),
+  /**
+   * Active
+   */
   active: z.boolean().optional().default(true),
+  /**
+   * Sort Order
+   */
   sort_order: z.int().min(0).max(10000).optional().default(0),
-  is_add_on: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe("An add-on is booked with a main service, never alone."),
-  also_add_on: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "A main service that is also offered as an add-on: bookable alone, and attachable to other services (see `add_on_categories`). Ignored when `is_add_on` is true."
-    ),
+  /**
+   * Is Add On
+   * An add-on is booked with a main service, never alone.
+   */
+  is_add_on: z.boolean().optional().default(false),
+  /**
+   * Also Add On
+   * A main service that is also offered as an add-on: bookable alone, and attachable to other services (see `add_on_categories`). Ignored when `is_add_on` is true.
+   */
+  also_add_on: z.boolean().optional().default(false),
+  /**
+   * Add On Categories
+   * For an add-on or an `also_add_on` service: offer it only with main services in these categories. Null or empty means any main service. Ignored for any other main service.
+   */
   add_on_categories: z
-    .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
-    .optional()
-    .describe(
-      "For an add-on or an `also_add_on` service: offer it only with main services in these categories. Null or empty means any main service. Ignored for any other main service."
-    ),
-  new_clients_only: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Every public booking of this service is a request the business confirms (`pending`); one from a returning client (a confirmed or completed booking with the business) is flagged for staff only. Cannot be combined with `is_add_on` or `also_add_on`. Staff bookings are never held or flagged."
-    ),
+    .union([z.array(z.string().min(1).max(80)).max(20), z.null().nullable()])
+    .optional(),
+  /**
+   * New Clients Only
+   * Every public booking of this service is a request the business confirms (`pending`); one from a returning client (a confirmed or completed booking with the business) is flagged for staff only. Cannot be combined with `is_add_on` or `also_add_on`. Staff bookings are never held or flagged.
+   */
+  new_clients_only: z.boolean().optional().default(false),
+  /**
+   * First Visit Lead Days
+   * Only with `new_clients_only`: book at least this many days before the first appointment in `first_visit_categories` (0 to 60). Shown to customers; not enforced.
+   */
   first_visit_lead_days: z
-    .union([z.int().min(0).max(60), z.null()])
-    .optional()
-    .describe(
-      "Only with `new_clients_only`: book at least this many days before the first appointment in `first_visit_categories` (0 to 60). Shown to customers; not enforced."
-    ),
+    .union([z.int().min(0).max(60), z.null().nullable()])
+    .optional(),
+  /**
+   * First Visit Categories
+   * Categories the lead time refers to. Only with `new_clients_only`.
+   */
   first_visit_categories: z
-    .union([z.array(z.string().min(1).max(80)).max(20), z.null()])
-    .optional()
-    .describe(
-      "Categories the lead time refers to. Only with `new_clients_only`."
-    ),
+    .union([z.array(z.string().min(1).max(80)).max(20), z.null().nullable()])
+    .optional(),
+  /**
+   * Rebook After Days
+   * Offer customers who book this service one email reminder to book again this many days after the visit (1 to 365). Null: no offer. Ignored for an add-on.
+   */
   rebook_after_days: z
-    .union([z.int().min(1).max(365), z.null()])
-    .optional()
-    .describe(
-      "Offer customers who book this service one email reminder to book again this many days after the visit (1 to 365). Null: no offer. Ignored for an add-on."
-    ),
+    .union([z.int().min(1).max(365), z.null().nullable()])
+    .optional(),
 });

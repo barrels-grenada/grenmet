@@ -5,21 +5,17 @@
 
 export type ProductUnitCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   name: string;
   /**
    * @minimum 1
    * @maximum 1000000
-   * @type integer
    */
   units_per_unit: number;
   barcode?: string | null;

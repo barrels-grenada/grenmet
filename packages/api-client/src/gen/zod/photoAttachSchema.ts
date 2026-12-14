@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PhotoAttach
+ */
 export const photoAttachSchema = z.object({
+  /**
+   * Fileid
+   */
   fileId: z.uuid(),
 });

@@ -9,26 +9,20 @@ export type EmployeeBasicPayCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   pay_basis: PayBasis;
   /**
    * @maximum 100000000
-   * @type integer
    */
   amount_minor: number;
   standard_monthly_hours: number | string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to?: string | null;

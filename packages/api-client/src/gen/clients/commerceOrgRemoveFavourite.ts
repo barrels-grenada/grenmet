@@ -4,33 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgRemoveFavouriteOptions,
-  CommerceOrgRemoveFavouriteResponses,
-} from "../models/CommerceOrgRemoveFavourite.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgRemoveFavouriteResponses = {
+  "200": ProductPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/commerce/org/products/{product_id}/favourite`
  * @description Takes the product off the favourites grid. The product is kept.
  * @summary Remove favourite
- * {@link /api/v1/commerce/org/products/:product_id/favourite}
  */
 export function commerceOrgRemoveFavourite<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgRemoveFavouriteOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        product_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CommerceOrgRemoveFavouriteResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgRemoveFavouriteResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgRemoveFavouriteResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/commerce/org/products/{product_id}/favourite",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgRemoveFavouriteResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

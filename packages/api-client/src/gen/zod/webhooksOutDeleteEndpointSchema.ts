@@ -7,37 +7,51 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Endpoint Id
+ */
 export const webhooksOutDeleteEndpointPathEndpointIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutDeleteEndpointHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
 export const webhooksOutDeleteEndpointStatus204Schema = z.unknown();
 
-export const webhooksOutDeleteEndpointStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutDeleteEndpointStatus400Schema = apiErrorSchema;
 
-export const webhooksOutDeleteEndpointStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutDeleteEndpointStatus401Schema = apiErrorSchema;
 
-export const webhooksOutDeleteEndpointStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutDeleteEndpointStatus403Schema = apiErrorSchema;
 
-export const webhooksOutDeleteEndpointStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutDeleteEndpointStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const webhooksOutDeleteEndpointStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const webhooksOutDeleteEndpointResponseSchema =
   webhooksOutDeleteEndpointStatus204Schema;
@@ -51,14 +65,10 @@ export const webhooksOutDeleteEndpointErrorSchema = z.union([
 ]);
 
 export const webhooksOutDeleteEndpointPathSchema = z.object({
-  endpoint_id: z.string(),
+  endpoint_id: webhooksOutDeleteEndpointPathEndpointIdSchema,
 });
 
 export const webhooksOutDeleteEndpointHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutDeleteEndpointHeaderXBarrelsOrganisationSchema,
 });

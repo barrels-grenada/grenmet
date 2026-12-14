@@ -9,24 +9,49 @@ import { bufrOverrideRequestSchema } from "./bufrOverrideRequestSchema.js";
 import { registerObservationReadSchema } from "./registerObservationReadSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Observation Id
+ */
 export const eregisterOverrideRegisterObservationBufrPathObservationIdSchema =
   z.uuid();
 
+/**
+ * RegisterObservationRead
+ */
 export const eregisterOverrideRegisterObservationBufrStatus200Schema =
   registerObservationReadSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterOverrideRegisterObservationBufrStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterOverrideRegisterObservationBufrStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterOverrideRegisterObservationBufrStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterOverrideRegisterObservationBufrStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * Response 422 Eregisteroverrideregisterobservationbufr
+ */
 export const eregisterOverrideRegisterObservationBufrStatus422Schema = z.union([
   apiErrorSchema,
   validationErrorResponseSchema,
@@ -43,9 +68,13 @@ export const eregisterOverrideRegisterObservationBufrErrorSchema = z.union([
   eregisterOverrideRegisterObservationBufrStatus422Schema,
 ]);
 
+/**
+ * BufrOverrideRequest
+ */
 export const eregisterOverrideRegisterObservationBufrBodySchema =
   bufrOverrideRequestSchema;
 
 export const eregisterOverrideRegisterObservationBufrPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id:
+    eregisterOverrideRegisterObservationBufrPathObservationIdSchema,
 });

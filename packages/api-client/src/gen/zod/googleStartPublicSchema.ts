@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * GoogleStartPublic
+ */
 export const googleStartPublicSchema = z.object({
+  /**
+   * Authorization Url
+   */
   authorization_url: z.string(),
 });

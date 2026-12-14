@@ -5,9 +5,7 @@
 
 export type OrgOrderItem = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   tier_id: string;
   tier_name: string;

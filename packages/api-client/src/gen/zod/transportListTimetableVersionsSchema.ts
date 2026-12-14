@@ -8,23 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timetableVersionSummarySchema } from "./timetableVersionSummarySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Transportlisttimetableversions
+ */
 export const transportListTimetableVersionsStatus200Schema = z.array(
   timetableVersionSummarySchema
 );
 
-export const transportListTimetableVersionsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportListTimetableVersionsStatus401Schema = apiErrorSchema;
 
-export const transportListTimetableVersionsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportListTimetableVersionsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const transportListTimetableVersionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const transportListTimetableVersionsStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportListTimetableVersionsStatus503Schema = apiErrorSchema;
 
 export const transportListTimetableVersionsResponseSchema =
   transportListTimetableVersionsStatus200Schema;

@@ -7,22 +7,26 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const bookingsLeaveWaitlistPathTokenSchema = z
-  .string()
-  .min(16)
-  .max(400)
-  .describe("The leave link from a waitlist mail.");
+/**
+ * Token
+ * The leave link from a waitlist mail.
+ */
+export const bookingsLeaveWaitlistPathTokenSchema = z.string().min(16).max(400);
 
 export const bookingsLeaveWaitlistStatus204Schema = z.unknown();
 
-export const bookingsLeaveWaitlistStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsLeaveWaitlistStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsLeaveWaitlistStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsLeaveWaitlistResponseSchema =
   bookingsLeaveWaitlistStatus204Schema;
@@ -33,9 +37,5 @@ export const bookingsLeaveWaitlistErrorSchema = z.union([
 ]);
 
 export const bookingsLeaveWaitlistPathSchema = z.object({
-  token: z
-    .string()
-    .min(16)
-    .max(400)
-    .describe("The leave link from a waitlist mail."),
+  token: bookingsLeaveWaitlistPathTokenSchema,
 });

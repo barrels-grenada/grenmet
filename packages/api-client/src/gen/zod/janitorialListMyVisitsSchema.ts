@@ -8,25 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { cleanerVisitSchema } from "./cleanerVisitSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Janitoriallistmyvisits
+ */
 export const janitorialListMyVisitsStatus200Schema =
   z.array(cleanerVisitSchema);
 
-export const janitorialListMyVisitsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListMyVisitsStatus401Schema = apiErrorSchema;
 
-export const janitorialListMyVisitsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListMyVisitsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialListMyVisitsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialListMyVisitsStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListMyVisitsStatus503Schema = apiErrorSchema;
 
 export const janitorialListMyVisitsResponseSchema =
   janitorialListMyVisitsStatus200Schema;

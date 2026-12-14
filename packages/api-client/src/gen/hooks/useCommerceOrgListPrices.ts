@@ -11,47 +11,58 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgListPrices } from "../clients/commerceOrgListPrices.js";
-import type {
-  CommerceOrgListPricesOptions,
-  CommerceOrgListPricesStatus200,
-  CommerceOrgListPricesStatus400,
-  CommerceOrgListPricesStatus401,
-  CommerceOrgListPricesStatus403,
-  CommerceOrgListPricesStatus404,
-  CommerceOrgListPricesStatus422,
-} from "../models/CommerceOrgListPrices.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponsePricePublic } from "../models/PaginatedResponsePricePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgListPricesOptions = {
+  body?: never;
+  path: {
+    product_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgListPricesQueryKey = ({
   path,
   query,
-}: Omit<CommerceOrgListPricesOptions, "headers">) =>
+  headers,
+}: Omit<CommerceOrgListPricesOptions, "headers"> & {
+  headers?: CommerceOrgListPricesOptions["headers"];
+}) =>
   [
     { url: "/api/v1/commerce/org/products/:product_id/prices", params: path },
     ...(query ? [query] : []),
   ] as const;
 
-type CommerceOrgListPricesQueryKey = ReturnType<
+export type CommerceOrgListPricesQueryKey = ReturnType<
   typeof commerceOrgListPricesQueryKey
 >;
 
 export function commerceOrgListPricesQueryOptions(
   { path, query, headers }: CommerceOrgListPricesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgListPricesQueryKey({ path, query });
+  const queryKey = commerceOrgListPricesQueryKey({ path, query, headers });
   return queryOptions<
-    CommerceOrgListPricesStatus200,
+    PaginatedResponsePricePublic,
     ResponseErrorConfig<
-      | CommerceOrgListPricesStatus400
-      | CommerceOrgListPricesStatus401
-      | CommerceOrgListPricesStatus403
-      | CommerceOrgListPricesStatus404
-      | CommerceOrgListPricesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgListPricesStatus200,
+    PaginatedResponsePricePublic,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +80,13 @@ export function commerceOrgListPricesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/products/{product_id}/prices`
  * @description A product's price history, newest effective date first.
  * @summary List prices
- * {@link /api/v1/commerce/org/products/:product_id/prices}
  */
 export function useCommerceOrgListPrices<
-  TData = CommerceOrgListPricesStatus200,
-  TQueryData = CommerceOrgListPricesStatus200,
+  TData = PaginatedResponsePricePublic,
+  TQueryData = PaginatedResponsePricePublic,
   TQueryKey extends QueryKey = CommerceOrgListPricesQueryKey,
 >(
   {
@@ -96,13 +107,9 @@ export function useCommerceOrgListPrices<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgListPricesStatus200,
+        PaginatedResponsePricePublic,
         ResponseErrorConfig<
-          | CommerceOrgListPricesStatus400
-          | CommerceOrgListPricesStatus401
-          | CommerceOrgListPricesStatus403
-          | CommerceOrgListPricesStatus404
-          | CommerceOrgListPricesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -110,7 +117,16 @@ export function useCommerceOrgListPrices<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,15 +150,9 @@ export function useCommerceOrgListPrices<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgListPricesStatus400
-      | CommerceOrgListPricesStatus401
-      | CommerceOrgListPricesStatus403
-      | CommerceOrgListPricesStatus404
-      | CommerceOrgListPricesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

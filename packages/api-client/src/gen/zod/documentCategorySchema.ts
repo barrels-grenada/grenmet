@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * DocumentCategory
+ */
 export const documentCategorySchema = z.enum([
   "CONTRACT",
   "IDENTIFICATION",

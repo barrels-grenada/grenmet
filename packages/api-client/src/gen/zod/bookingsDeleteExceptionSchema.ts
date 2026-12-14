@@ -7,41 +7,57 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Exception Id
+ */
 export const bookingsDeleteExceptionPathExceptionIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsDeleteExceptionHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
 export const bookingsDeleteExceptionStatus204Schema = z.unknown();
 
-export const bookingsDeleteExceptionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsDeleteExceptionStatus400Schema = apiErrorSchema;
 
-export const bookingsDeleteExceptionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsDeleteExceptionStatus401Schema = apiErrorSchema;
 
-export const bookingsDeleteExceptionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsDeleteExceptionStatus403Schema = apiErrorSchema;
 
-export const bookingsDeleteExceptionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsDeleteExceptionStatus404Schema = apiErrorSchema;
 
-export const bookingsDeleteExceptionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsDeleteExceptionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsDeleteExceptionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsDeleteExceptionResponseSchema =
   bookingsDeleteExceptionStatus204Schema;
@@ -56,14 +72,10 @@ export const bookingsDeleteExceptionErrorSchema = z.union([
 ]);
 
 export const bookingsDeleteExceptionPathSchema = z.object({
-  exception_id: z.uuid(),
+  exception_id: bookingsDeleteExceptionPathExceptionIdSchema,
 });
 
 export const bookingsDeleteExceptionHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsDeleteExceptionHeaderXBarrelsOrganisationSchema,
 });

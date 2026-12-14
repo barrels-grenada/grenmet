@@ -6,23 +6,38 @@
 import * as z from "zod";
 import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 
-export const tropicalSystemCreateSchema = z
-  .strictObject({
-    name: z.string().min(1).max(300),
-    feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
-    season: z
-      .union([z.int().min(2000).max(2100), z.null()])
-      .optional()
-      .describe("Defaults to the current year in Grenada."),
-    nhc_storm_id: z
-      .union([z.string().regex(/^[A-Za-z]{2}(0[1-9]|[1-8]\d)\d{4}$/), z.null()])
-      .optional()
-      .describe("NHC storm identifier such as al072026."),
-    nhc_invest_id: z
-      .union([z.string().regex(/^[A-Za-z]{2}9\d\d{4}$/), z.null()])
-      .optional()
-      .describe("NHC invest identifier such as al902026."),
-  })
-  .describe(
-    "Start tracking a system by hand. The label (GMS season-sequence) is assigned."
-  );
+/**
+ * TropicalSystemCreate
+ * Start tracking a system by hand. The label (GMS season-sequence) is assigned.
+ */
+export const tropicalSystemCreateSchema = z.strictObject({
+  /**
+   * Name
+   */
+  name: z.string().min(1).max(300),
+  feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
+  /**
+   * Season
+   * Defaults to the current year in Grenada.
+   */
+  season: z
+    .union([z.int().min(2000).max(2100), z.null().nullable()])
+    .optional(),
+  /**
+   * Nhc Storm Id
+   * NHC storm identifier such as al072026.
+   */
+  nhc_storm_id: z
+    .union([
+      z.string().regex(/^[A-Za-z]{2}(0[1-9]|[1-8]\d)\d{4}$/),
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Nhc Invest Id
+   * NHC invest identifier such as al902026.
+   */
+  nhc_invest_id: z
+    .union([z.string().regex(/^[A-Za-z]{2}9\d\d{4}$/), z.null().nullable()])
+    .optional(),
+});

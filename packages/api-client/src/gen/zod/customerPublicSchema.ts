@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * CustomerPublic
+ */
 export const customerPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Organisation Name
+   */
   organisation_name: z.string(),
+  /**
+   * Billing Email
+   */
   billing_email: z.string(),
-  address: z.union([z.string(), z.null()]),
+  /**
+   * Address
+   */
+  address: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

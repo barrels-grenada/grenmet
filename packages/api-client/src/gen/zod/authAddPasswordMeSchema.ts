@@ -10,25 +10,38 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authAddPasswordMeStatus200Schema = messageSchema;
 
-export const authAddPasswordMeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAddPasswordMeStatus400Schema = apiErrorSchema;
 
-export const authAddPasswordMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAddPasswordMeStatus401Schema = apiErrorSchema;
 
-export const authAddPasswordMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAddPasswordMeStatus403Schema = apiErrorSchema;
 
-export const authAddPasswordMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAddPasswordMeStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authaddpasswordme
+ */
 export const authAddPasswordMeStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -44,6 +57,9 @@ export const authAddPasswordMeErrorSchema = z.union([
   authAddPasswordMeStatus429Schema,
 ]);
 
-export const authAddPasswordMeBodySchema = addPasswordSchema.describe(
-  "The first password of a code-only account (#3078).\n\n``email_code`` is needed only when the session did not prove the mailbox lately."
-);
+/**
+ * AddPassword
+ * The first password of a code-only account (#3078).
+ * ``email_code`` is needed only when the session did not prove the mailbox lately.
+ */
+export const authAddPasswordMeBodySchema = addPasswordSchema;

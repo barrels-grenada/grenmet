@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CaseStatus
+ */
 export const caseStatusSchema = z.enum([
   "reported",
   "assessing",

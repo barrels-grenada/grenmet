@@ -11,39 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchMarineGuidance } from "../clients/wxwatchMarineGuidance.js";
-import type {
-  WxwatchMarineGuidanceStatus200,
-  WxwatchMarineGuidanceStatus401,
-  WxwatchMarineGuidanceStatus403,
-  WxwatchMarineGuidanceStatus404,
-  WxwatchMarineGuidanceStatus422,
-  WxwatchMarineGuidanceStatus503,
-} from "../models/WxwatchMarineGuidance.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcMarineGuidance } from "../models/NhcMarineGuidance.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const wxwatchMarineGuidanceQueryKey = () =>
   [{ url: "/api/v1/wxwatch/nhc/marine-guidance" }] as const;
 
-type WxwatchMarineGuidanceQueryKey = ReturnType<
+export type WxwatchMarineGuidanceQueryKey = ReturnType<
   typeof wxwatchMarineGuidanceQueryKey
 >;
 
 export function wxwatchMarineGuidanceQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchMarineGuidanceQueryKey();
   return queryOptions<
-    WxwatchMarineGuidanceStatus200,
+    NhcMarineGuidance,
     ResponseErrorConfig<
-      | WxwatchMarineGuidanceStatus401
-      | WxwatchMarineGuidanceStatus403
-      | WxwatchMarineGuidanceStatus404
-      | WxwatchMarineGuidanceStatus422
-      | WxwatchMarineGuidanceStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
-    WxwatchMarineGuidanceStatus200,
+    NhcMarineGuidance,
     typeof queryKey
   >({
     queryKey,
@@ -58,25 +53,21 @@ export function wxwatchMarineGuidanceQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/nhc/marine-guidance`
  * @description Newest imported Offshore Waters Forecast, parsed into periods for the Windward Islands zone; read-only, never publishes.
  * @summary Read NHC marine guidance for AMZ058
- * {@link /api/v1/wxwatch/nhc/marine-guidance}
  */
 export function useWxwatchMarineGuidance<
-  TData = WxwatchMarineGuidanceStatus200,
-  TQueryData = WxwatchMarineGuidanceStatus200,
+  TData = NhcMarineGuidance,
+  TQueryData = NhcMarineGuidance,
   TQueryKey extends QueryKey = WxwatchMarineGuidanceQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchMarineGuidanceStatus200,
+        NhcMarineGuidance,
         ResponseErrorConfig<
-          | WxwatchMarineGuidanceStatus401
-          | WxwatchMarineGuidanceStatus403
-          | WxwatchMarineGuidanceStatus404
-          | WxwatchMarineGuidanceStatus422
-          | WxwatchMarineGuidanceStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
         >,
         TData,
         TQueryData,
@@ -84,7 +75,16 @@ export function useWxwatchMarineGuidance<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -102,15 +102,9 @@ export function useWxwatchMarineGuidance<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxwatchMarineGuidanceStatus401
-      | WxwatchMarineGuidanceStatus403
-      | WxwatchMarineGuidanceStatus404
-      | WxwatchMarineGuidanceStatus422
-      | WxwatchMarineGuidanceStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

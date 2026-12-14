@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListEmployeeBasicPayOptions,
-  HrListEmployeeBasicPayResponses,
-} from "../models/HrListEmployeeBasicPay.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeBasicPaysPublic } from "../models/EmployeeBasicPaysPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListEmployeeBasicPayResponses = {
+  "200": EmployeeBasicPaysPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/basic-pay`
  * @description Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
  * @summary List dated basic pay
- * {@link /api/v1/hr/payroll/basic-pay}
  */
 export function hrListEmployeeBasicPay<ThrowOnError extends boolean = true>(
-  options: Options<HrListEmployeeBasicPayOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        organisation_id: string;
+        user_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListEmployeeBasicPayResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrListEmployeeBasicPayResponses, ThrowOnError>
+  >(
+    apiClient<HrListEmployeeBasicPayResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/basic-pay",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListEmployeeBasicPayResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

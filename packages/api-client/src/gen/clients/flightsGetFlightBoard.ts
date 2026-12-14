@@ -4,28 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  FlightsGetFlightBoardOptions,
-  FlightsGetFlightBoardResponses,
-} from "../models/FlightsGetFlightBoard.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { FlightBoardResponse } from "../models/FlightBoardResponse.js";
+import type { FlightBoardResponsePropertiesBoardEnum } from "../models/FlightBoardResponsePropertiesBoardEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FlightsGetFlightBoardResponses = {
+  "200": FlightBoardResponse;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/flights/board`
  * @description Public. Returns cached OpenSky movements (research use). The provider's arrival/departure data is batch-processed, so rows are from the previous day or earlier, not live. `available` is false when the feature flag FLIGHTS_OPENSKY_ENABLED is off or nothing is cached; clients must then show their own labelled sample.
  * @summary Recent flight movements for an airport
- * {@link /api/v1/flights/board}
  */
 export function flightsGetFlightBoard<ThrowOnError extends boolean = true>(
-  options: Options<FlightsGetFlightBoardOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        airport?: "TGPY";
+        board?: FlightBoardResponsePropertiesBoardEnum;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<FlightsGetFlightBoardResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<FlightsGetFlightBoardResponses, ThrowOnError>
+  >(
+    apiClient<FlightsGetFlightBoardResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/flights/board",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<FlightsGetFlightBoardResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

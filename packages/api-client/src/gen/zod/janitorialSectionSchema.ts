@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * JanitorialSection
+ */
 export const janitorialSectionSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
-  note: z.union([z.string(), z.null()]),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Revision
+   */
   revision: z.int(),
 });

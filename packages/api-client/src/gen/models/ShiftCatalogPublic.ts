@@ -15,7 +15,6 @@ export type ShiftCatalogPublic = {
   /**
    * @description Unpaid break inside the shift, in minutes.
    * @default 0
-   * @type integer | undefined
    */
   break_minutes?: number;
   counts_as_work_hours: boolean;

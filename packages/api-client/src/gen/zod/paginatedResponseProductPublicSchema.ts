@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { productPublicSchema } from "./productPublicSchema.js";
 
+/**
+ * PaginatedResponse[ProductPublic]
+ */
 export const paginatedResponseProductPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(productPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
+  /**
+   * Total Pages
+   */
   total_pages: z.int().optional().default(1),
 });

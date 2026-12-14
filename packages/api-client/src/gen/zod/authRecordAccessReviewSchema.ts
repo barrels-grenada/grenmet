@@ -9,26 +9,40 @@ import { reviewInputSchema } from "./reviewInputSchema.js";
 import { reviewPublicSchema } from "./reviewPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Assignment Id
+ */
 export const authRecordAccessReviewPathAssignmentIdSchema = z.uuid();
 
+/**
+ * ReviewPublic
+ */
 export const authRecordAccessReviewStatus201Schema = reviewPublicSchema;
 
-export const authRecordAccessReviewStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRecordAccessReviewStatus401Schema = apiErrorSchema;
 
-export const authRecordAccessReviewStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRecordAccessReviewStatus403Schema = apiErrorSchema;
 
-export const authRecordAccessReviewStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRecordAccessReviewStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authRecordAccessReviewStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authRecordAccessReviewResponseSchema =
   authRecordAccessReviewStatus201Schema;
@@ -40,8 +54,11 @@ export const authRecordAccessReviewErrorSchema = z.union([
   authRecordAccessReviewStatus422Schema,
 ]);
 
+/**
+ * ReviewInput
+ */
 export const authRecordAccessReviewBodySchema = reviewInputSchema;
 
 export const authRecordAccessReviewPathSchema = z.object({
-  assignment_id: z.uuid(),
+  assignment_id: authRecordAccessReviewPathAssignmentIdSchema,
 });

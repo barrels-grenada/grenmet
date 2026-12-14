@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authLeaveAccountApp } from "../clients/authLeaveAccountApp.js";
-import type {
-  AuthLeaveAccountAppOptions,
-  AuthLeaveAccountAppStatus200,
-  AuthLeaveAccountAppStatus401,
-  AuthLeaveAccountAppStatus403,
-  AuthLeaveAccountAppStatus404,
-  AuthLeaveAccountAppStatus422,
-} from "../models/AuthLeaveAccountApp.js";
+import type { AccountSessionRequest } from "../models/AccountSessionRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppLeaveResult } from "../models/AppLeaveResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthLeaveAccountAppOptions = {
+  body: AccountSessionRequest;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authLeaveAccountAppMutationKey = () =>
   [{ url: "/api/v1/auth/account/apps/:app/leave" }] as const;
 
 export function authLeaveAccountAppMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authLeaveAccountAppMutationKey();
   return mutationOptions<
-    AuthLeaveAccountAppStatus200,
+    AppLeaveResult,
     ResponseErrorConfig<
-      | AuthLeaveAccountAppStatus401
-      | AuthLeaveAccountAppStatus403
-      | AuthLeaveAccountAppStatus404
-      | AuthLeaveAccountAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthLeaveAccountAppOptions,
     TContext
@@ -53,25 +58,31 @@ export function authLeaveAccountAppMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/account/apps/{app}/leave`
  * @description Remove the app's default role and end this account's sessions in that app only. The account and other apps are unaffected.
  * @summary Leave an app
- * {@link /api/v1/auth/account/apps/:app/leave}
  */
 export function useAuthLeaveAccountApp<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthLeaveAccountAppStatus200,
+      AppLeaveResult,
       ResponseErrorConfig<
-        | AuthLeaveAccountAppStatus401
-        | AuthLeaveAccountAppStatus403
-        | AuthLeaveAccountAppStatus404
-        | AuthLeaveAccountAppStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthLeaveAccountAppOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useAuthLeaveAccountApp<TContext>(
   const baseOptions = authLeaveAccountAppMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthLeaveAccountAppStatus200,
+    AppLeaveResult,
     ResponseErrorConfig<
-      | AuthLeaveAccountAppStatus401
-      | AuthLeaveAccountAppStatus403
-      | AuthLeaveAccountAppStatus404
-      | AuthLeaveAccountAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthLeaveAccountAppOptions,
     TContext
   >;
 
   return useMutation<
-    AuthLeaveAccountAppStatus200,
+    AppLeaveResult,
     ResponseErrorConfig<
-      | AuthLeaveAccountAppStatus401
-      | AuthLeaveAccountAppStatus403
-      | AuthLeaveAccountAppStatus404
-      | AuthLeaveAccountAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthLeaveAccountAppOptions,
     TContext
@@ -112,12 +117,9 @@ export function useAuthLeaveAccountApp<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthLeaveAccountAppStatus200,
+    AppLeaveResult,
     ResponseErrorConfig<
-      | AuthLeaveAccountAppStatus401
-      | AuthLeaveAccountAppStatus403
-      | AuthLeaveAccountAppStatus404
-      | AuthLeaveAccountAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthLeaveAccountAppOptions,
     TContext

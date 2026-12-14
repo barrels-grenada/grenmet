@@ -7,33 +7,53 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capStatisticsPublicSchema } from "./capStatisticsPublicSchema.js";
 
+/**
+ * Start
+ * First day (Grenada time). Defaults to twelve months back.
+ */
 export const capGetStatisticsQueryStartSchema = z
-  .union([z.iso.date(), z.null()])
-  .optional()
-  .describe("First day (Grenada time). Defaults to twelve months back.");
+  .union([z.iso.date(), z.null().nullable()])
+  .optional();
 
+/**
+ * End
+ * Last day (Grenada time). Defaults to today.
+ */
 export const capGetStatisticsQueryEndSchema = z
-  .union([z.iso.date(), z.null()])
-  .optional()
-  .describe("Last day (Grenada time). Defaults to today.");
+  .union([z.iso.date(), z.null().nullable()])
+  .optional();
 
+/**
+ * Hazard
+ * Only warnings whose CAP event is exactly this text.
+ */
 export const capGetStatisticsQueryHazardSchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe("Only warnings whose CAP event is exactly this text.");
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
-export const capGetStatisticsStatus200Schema =
-  capStatisticsPublicSchema.describe(
-    "Counts of published warnings by hazard, colour, parish and month.\n\nA warning counts once in ``total`` and once in ``by_colour``, at its highest\ncolour across its information blocks (red, orange, yellow, green, then\nunassigned), so the colour table adds up to ``total``. ``by_hazard`` counts a\nwarning once for each CAP event one of its information blocks has, and\n``by_parish`` once for each parish it covers, so those tables can add up to\nmore than ``total``."
-  );
+/**
+ * CapStatisticsPublic
+ * Counts of published warnings by hazard, colour, parish and month.
+ * A warning counts once in ``total`` and once in ``by_colour``, at its highest
+ * colour across its information blocks (red, orange, yellow, green, then
+ * unassigned), so the colour table adds up to ``total``. ``by_hazard`` counts a
+ * warning once for each CAP event one of its information blocks has, and
+ * ``by_parish`` once for each parish it covers, so those tables can add up to
+ * more than ``total``.
+ */
+export const capGetStatisticsStatus200Schema = capStatisticsPublicSchema;
 
-export const capGetStatisticsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetStatisticsStatus401Schema = apiErrorSchema;
 
-export const capGetStatisticsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetStatisticsStatus403Schema = apiErrorSchema;
 
 export const capGetStatisticsStatus422Schema = z.unknown();
 
@@ -46,16 +66,7 @@ export const capGetStatisticsErrorSchema = z.union([
 ]);
 
 export const capGetStatisticsQuerySchema = z.object({
-  start: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("First day (Grenada time). Defaults to twelve months back."),
-  end: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("Last day (Grenada time). Defaults to today."),
-  hazard: z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe("Only warnings whose CAP event is exactly this text."),
+  start: capGetStatisticsQueryStartSchema,
+  end: capGetStatisticsQueryEndSchema,
+  hazard: capGetStatisticsQueryHazardSchema,
 });

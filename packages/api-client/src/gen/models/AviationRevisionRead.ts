@@ -9,13 +9,11 @@ export type AviationRevisionRead = {
   kind: AviationDraftReadPropertiesKindEnum;
   /**
    * @pattern ^[A-Z]{4}$
-   * @type string
    */
   station: string;
   /**
    * @minLength 1
    * @maxLength 6000
-   * @type string
    */
   message: string;
   observed_at?: string | null;
@@ -26,9 +24,7 @@ export type AviationRevisionRead = {
   actor_id: string;
   actor_name: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   recorded_at: string;
 };

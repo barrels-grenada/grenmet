@@ -7,22 +7,30 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Image Id
+ */
 export const wxwatchImagePathImageIdSchema = z.int();
 
 export const wxwatchImageStatus307Schema = z.unknown();
 
-export const wxwatchImageStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchImageStatus400Schema = apiErrorSchema;
 
-export const wxwatchImageStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchImageStatus404Schema = apiErrorSchema;
 
-export const wxwatchImageStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchImageStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchImageResponseSchema = z.unknown();
 
@@ -34,5 +42,5 @@ export const wxwatchImageErrorSchema = z.union([
 ]);
 
 export const wxwatchImagePathSchema = z.object({
-  image_id: z.int(),
+  image_id: wxwatchImagePathImageIdSchema,
 });

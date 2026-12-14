@@ -8,41 +8,60 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { programPublicSchema } from "./programPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Program Id
+ */
 export const rewardsOrgResumeProgramPathProgramIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgResumeProgramHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ProgramPublic
+ */
 export const rewardsOrgResumeProgramStatus200Schema = programPublicSchema;
 
-export const rewardsOrgResumeProgramStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeProgramStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgResumeProgramStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeProgramStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgResumeProgramStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeProgramStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgResumeProgramStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeProgramStatus404Schema = apiErrorSchema;
 
-export const rewardsOrgResumeProgramStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeProgramStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgResumeProgramStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgResumeProgramResponseSchema =
   rewardsOrgResumeProgramStatus200Schema;
@@ -57,14 +76,10 @@ export const rewardsOrgResumeProgramErrorSchema = z.union([
 ]);
 
 export const rewardsOrgResumeProgramPathSchema = z.object({
-  program_id: z.uuid(),
+  program_id: rewardsOrgResumeProgramPathProgramIdSchema,
 });
 
 export const rewardsOrgResumeProgramHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgResumeProgramHeaderXBarrelsOrganisationSchema,
 });

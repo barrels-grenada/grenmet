@@ -11,32 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialGetAccess } from "../clients/janitorialGetAccess.js";
-import type {
-  JanitorialGetAccessStatus200,
-  JanitorialGetAccessStatus401,
-  JanitorialGetAccessStatus422,
-} from "../models/JanitorialGetAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialAccess } from "../models/JanitorialAccess.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const janitorialGetAccessQueryKey = () =>
   [{ url: "/api/v1/janitorial/access" }] as const;
 
-type JanitorialGetAccessQueryKey = ReturnType<
+export type JanitorialGetAccessQueryKey = ReturnType<
   typeof janitorialGetAccessQueryKey
 >;
 
 export function janitorialGetAccessQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialGetAccessQueryKey();
   return queryOptions<
-    JanitorialGetAccessStatus200,
-    ResponseErrorConfig<
-      JanitorialGetAccessStatus401 | JanitorialGetAccessStatus422
-    >,
-    JanitorialGetAccessStatus200,
+    JanitorialAccess,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    JanitorialAccess,
     typeof queryKey
   >({
     queryKey,
@@ -51,29 +51,36 @@ export function janitorialGetAccessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/access`
  * @description Returns which janitorial portal actions the signed-in user may take and the buildings they may act on, so clients can show or hide controls. The API still enforces every rule.
  * @summary Get my janitorial permissions
- * {@link /api/v1/janitorial/access}
  */
 export function useJanitorialGetAccess<
-  TData = JanitorialGetAccessStatus200,
-  TQueryData = JanitorialGetAccessStatus200,
+  TData = JanitorialAccess,
+  TQueryData = JanitorialAccess,
   TQueryKey extends QueryKey = JanitorialGetAccessQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        JanitorialGetAccessStatus200,
-        ResponseErrorConfig<
-          JanitorialGetAccessStatus401 | JanitorialGetAccessStatus422
-        >,
+        JanitorialAccess,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,12 +97,8 @@ export function useJanitorialGetAccess<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      JanitorialGetAccessStatus401 | JanitorialGetAccessStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

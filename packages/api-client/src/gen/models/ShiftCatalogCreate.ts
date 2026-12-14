@@ -8,12 +8,10 @@ import type { ShiftCategory } from "./ShiftCategory.js";
 export type ShiftCatalogCreate = {
   /**
    * @maxLength 10
-   * @type string
    */
   code: string;
   /**
    * @maxLength 120
-   * @type string
    */
   label: string;
   category: ShiftCategory;
@@ -21,7 +19,6 @@ export type ShiftCatalogCreate = {
   end_time?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   ends_next_day?: boolean;
   /**
@@ -29,7 +26,6 @@ export type ShiftCatalogCreate = {
    * @minimum 0
    * @maximum 240
    * @default 0
-   * @type integer | undefined
    */
   break_minutes?: number;
   counts_as_work_hours?: boolean | null;

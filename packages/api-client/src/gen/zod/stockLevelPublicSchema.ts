@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * StockLevelPublic
+ */
 export const stockLevelPublicSchema = z.object({
+  /**
+   * Item Id
+   */
   item_id: z.uuid(),
+  /**
+   * Sku
+   */
   sku: z.string(),
+  /**
+   * Item Name
+   */
   item_name: z.string(),
+  /**
+   * Category
+   */
   category: z.string(),
+  /**
+   * Unit
+   */
   unit: z.string(),
+  /**
+   * Location Id
+   */
   location_id: z.uuid(),
+  /**
+   * Location Name
+   */
   location_name: z.string(),
+  /**
+   * Quantity
+   */
   quantity: z.int(),
 });

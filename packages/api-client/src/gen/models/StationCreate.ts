@@ -7,12 +7,10 @@ import type { StationCreatePropertiesSourceKindEnum } from "./StationCreatePrope
 
 /**
  * @description Add a station. An automatic station never has observer hours.
- * @type object
  */
 export type StationCreate = {
   /**
    * @pattern ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$
-   * @type string
    */
   station_id: string;
   name?: string | null;
@@ -24,7 +22,6 @@ export type StationCreate = {
   manual_hours_utc?: number[] | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   active?: boolean;
 };

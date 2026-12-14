@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * DataFormat
+ */
 export const dataFormatSchema = z.enum(["csv", "excel", "pdf"]);

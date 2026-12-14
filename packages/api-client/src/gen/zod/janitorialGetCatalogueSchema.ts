@@ -8,33 +8,49 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialCatalogueSchema } from "./janitorialCatalogueSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site
+ * Site code, e.g. GND or CRU
+ */
 export const janitorialGetCatalogueQuerySiteSchema = z
-  .union([z.string().regex(/^[A-Za-z]{3}$/), z.null()])
-  .optional()
-  .describe("Site code, e.g. GND or CRU");
+  .union([z.string().regex(/^[A-Za-z]{3}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * JanitorialCatalogue
+ */
 export const janitorialGetCatalogueStatus200Schema = janitorialCatalogueSchema;
 
-export const janitorialGetCatalogueStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetCatalogueStatus401Schema = apiErrorSchema;
 
-export const janitorialGetCatalogueStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetCatalogueStatus403Schema = apiErrorSchema;
 
-export const janitorialGetCatalogueStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetCatalogueStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialGetCatalogueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialGetCatalogueStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetCatalogueStatus503Schema = apiErrorSchema;
 
 export const janitorialGetCatalogueResponseSchema =
   janitorialGetCatalogueStatus200Schema;
@@ -48,8 +64,5 @@ export const janitorialGetCatalogueErrorSchema = z.union([
 ]);
 
 export const janitorialGetCatalogueQuerySchema = z.object({
-  site: z
-    .union([z.string().regex(/^[A-Za-z]{3}$/), z.null()])
-    .optional()
-    .describe("Site code, e.g. GND or CRU"),
+  site: janitorialGetCatalogueQuerySiteSchema,
 });

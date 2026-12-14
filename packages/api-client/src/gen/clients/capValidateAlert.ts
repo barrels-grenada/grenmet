@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapValidateAlertOptions,
-  CapValidateAlertResponses,
-} from "../models/CapValidateAlert.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapValidationResult } from "../models/CapValidationResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapValidateAlertResponses = {
+  "200": CapValidationResult;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/validate`
  * @description Runs CAP and domain validation against the selected alert and returns field-level validation results.
  * @summary Validate a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/validate}
  */
 export function capValidateAlert<ThrowOnError extends boolean = true>(
-  options: Options<CapValidateAlertOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        alert_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapValidateAlertResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapValidateAlertResponses, ThrowOnError>>(
+    apiClient<CapValidateAlertResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts/{alert_id}/validate",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapValidateAlertResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

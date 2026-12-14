@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListMyBadges } from "../clients/rewardsListMyBadges.js";
-import type {
-  RewardsListMyBadgesStatus200,
-  RewardsListMyBadgesStatus401,
-  RewardsListMyBadgesStatus403,
-  RewardsListMyBadgesStatus422,
-} from "../models/RewardsListMyBadges.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BadgePublic } from "../models/BadgePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMyBadgesStatus200 = BadgePublic[];
 
 export const rewardsListMyBadgesQueryKey = () =>
   [{ url: "/api/v1/rewards/me/badges" }] as const;
 
-type RewardsListMyBadgesQueryKey = ReturnType<
+export type RewardsListMyBadgesQueryKey = ReturnType<
   typeof rewardsListMyBadgesQueryKey
 >;
 
 export function rewardsListMyBadgesQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListMyBadgesQueryKey();
   return queryOptions<
     RewardsListMyBadgesStatus200,
-    ResponseErrorConfig<
-      | RewardsListMyBadgesStatus401
-      | RewardsListMyBadgesStatus403
-      | RewardsListMyBadgesStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     RewardsListMyBadgesStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function rewardsListMyBadgesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/badges`
  * @description Verified organiser, attendee and purchaser, derived from records on every read. Badges cannot be bought, granted or transferred.
  * @summary My trust badges
- * {@link /api/v1/rewards/me/badges}
  */
 export function useRewardsListMyBadges<
   TData = RewardsListMyBadgesStatus200,
@@ -67,18 +66,23 @@ export function useRewardsListMyBadges<
     query?: Partial<
       QueryObserverOptions<
         RewardsListMyBadgesStatus200,
-        ResponseErrorConfig<
-          | RewardsListMyBadgesStatus401
-          | RewardsListMyBadgesStatus403
-          | RewardsListMyBadgesStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +99,8 @@ export function useRewardsListMyBadges<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsListMyBadgesStatus401
-      | RewardsListMyBadgesStatus403
-      | RewardsListMyBadgesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

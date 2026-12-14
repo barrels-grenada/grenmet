@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapCreateFeedOptions,
-  CapCreateFeedResponses,
-} from "../models/CapCreateFeed.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapFeedImportCreate } from "../models/CapFeedImportCreate.js";
+import type { CapFeedImportPublic } from "../models/CapFeedImportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCreateFeedResponses = {
+  "201": CapFeedImportPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/feeds`
  * @description Registers an external CAP feed source for scheduled ingestion.
  * @summary Register an external CAP feed source
- * {@link /api/v1/cap/feeds}
  */
 export function capCreateFeed<ThrowOnError extends boolean = true>(
-  options: Options<CapCreateFeedOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapFeedImportCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapCreateFeedResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapCreateFeedResponses, ThrowOnError>>(
+    apiClient<CapCreateFeedResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/feeds",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapCreateFeedResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

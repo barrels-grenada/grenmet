@@ -6,16 +6,52 @@
 import * as z from "zod";
 import { auditChangePublicSchema } from "./auditChangePublicSchema.js";
 
+/**
+ * AuditEntryPublic
+ */
 export const auditEntryPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Record Type
+   */
   record_type: z.string(),
+  /**
+   * Record Label
+   */
   record_label: z.string(),
+  /**
+   * Record Id
+   */
   record_id: z.string(),
+  /**
+   * Action
+   */
   action: z.string(),
-  actor_user_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Actor User Id
+   */
+  actor_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Actor Name
+   */
   actor_name: z.string(),
-  actor_session: z.union([z.string(), z.null()]).optional(),
-  actor_app: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Actor Session
+   */
+  actor_session: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Actor App
+   */
+  actor_app: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Changes
+   */
   changes: z.array(auditChangePublicSchema),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

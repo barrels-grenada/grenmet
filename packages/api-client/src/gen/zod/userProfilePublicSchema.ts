@@ -15,19 +15,58 @@ import { profileDetailsPublicSchema } from "./profileDetailsPublicSchema.js";
 import { profileIdentityPublicSchema } from "./profileIdentityPublicSchema.js";
 import { rosterPreferencesPublicSchema } from "./rosterPreferencesPublicSchema.js";
 
+/**
+ * UserProfilePublic
+ */
 export const userProfilePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * ProfileIdentityPublic
+   */
   identity: profileIdentityPublicSchema,
+  /**
+   * ProfileDetailsPublic
+   */
   profile: profileDetailsPublicSchema,
+  /**
+   * AddressPublic
+   */
   address: addressPublicSchema,
+  /**
+   * EmergencyContactPublic
+   */
   emergency_contact: emergencyContactPublicSchema,
+  /**
+   * EmploymentPublic
+   */
   employment: employmentPublicSchema,
+  /**
+   * Roles
+   */
   roles: z.array(hrRolePublicSchema).optional(),
+  /**
+   * Permissions
+   */
   permissions: z.array(z.string()).optional(),
+  /**
+   * RosterPreferencesPublic
+   */
   roster_preferences: rosterPreferencesPublicSchema,
+  /**
+   * LeavePublic
+   */
   leave: leavePublicSchema,
-  approval_authority: approvalAuthorityPublicSchema.describe(
-    "Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed."
-  ),
+  /**
+   * ApprovalAuthorityPublic
+   * Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed.
+   * @deprecated
+   */
+  approval_authority: approvalAuthorityPublicSchema,
+  /**
+   * ProfileAuditPublic
+   */
   audit: profileAuditPublicSchema,
 });

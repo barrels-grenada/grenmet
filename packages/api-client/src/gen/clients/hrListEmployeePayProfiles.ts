@@ -4,33 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListEmployeePayProfilesOptions,
-  HrListEmployeePayProfilesResponses,
-} from "../models/HrListEmployeePayProfiles.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeePayProfilesPublic } from "../models/EmployeePayProfilesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListEmployeePayProfilesResponses = {
+  "200": EmployeePayProfilesPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/profiles`
  * @description Shift-worker flag (own or department default), calendar and payroll reference for employees in the departments the caller may read. The calendar override reason is returned only to organisation-wide hr.payroll.read.amounts holders; calendar_override_reason_visible says whether this caller gets it.
  * @summary List employee pay profiles
- * {@link /api/v1/hr/payroll/profiles}
  */
 export function hrListEmployeePayProfiles<ThrowOnError extends boolean = true>(
-  options: Options<HrListEmployeePayProfilesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+        skip?: number;
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<HrListEmployeePayProfilesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrListEmployeePayProfilesResponses, ThrowOnError>
+  >(
+    apiClient<HrListEmployeePayProfilesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/profiles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrListEmployeePayProfilesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

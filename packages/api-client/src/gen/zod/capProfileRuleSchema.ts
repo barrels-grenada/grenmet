@@ -7,14 +7,38 @@ import * as z from "zod";
 import { capProfileDraftRequestPropertiesLevelEnumSchema } from "./capProfileDraftRequestPropertiesLevelEnumSchema.js";
 import { capProfileRulePropertiesOperatorEnumSchema } from "./capProfileRulePropertiesOperatorEnumSchema.js";
 
+/**
+ * CapProfileRule
+ */
 export const capProfileRuleSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid().optional(),
   level: capProfileDraftRequestPropertiesLevelEnumSchema.optional(),
+  /**
+   * Metric
+   */
   metric: z.string().max(200).optional().default(""),
   operator: capProfileRulePropertiesOperatorEnumSchema.optional().default(">="),
-  threshold: z.union([z.number(), z.null()]).optional(),
+  /**
+   * Threshold
+   */
+  threshold: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Unit
+   */
   unit: z.string().max(50).optional().default(""),
-  duration_minutes: z.union([z.int().min(1), z.null()]).optional(),
+  /**
+   * Duration Minutes
+   */
+  duration_minutes: z.union([z.int().min(1), z.null().nullable()]).optional(),
+  /**
+   * Area
+   */
   area: z.string().max(1000).optional().default(""),
+  /**
+   * Evidence
+   */
   evidence: z.string().max(2000).optional().default(""),
 });

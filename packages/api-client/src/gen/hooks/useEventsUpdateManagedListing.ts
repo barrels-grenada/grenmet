@@ -11,34 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsUpdateManagedListing } from "../clients/eventsUpdateManagedListing.js";
-import type {
-  EventsUpdateManagedListingOptions,
-  EventsUpdateManagedListingStatus200,
-  EventsUpdateManagedListingStatus401,
-  EventsUpdateManagedListingStatus403,
-  EventsUpdateManagedListingStatus404,
-  EventsUpdateManagedListingStatus409,
-  EventsUpdateManagedListingStatus422,
-  EventsUpdateManagedListingStatus429,
-} from "../models/EventsUpdateManagedListing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ListingUpsert } from "../models/ListingUpsert.js";
+import type { ManagedListing } from "../models/ManagedListing.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUpdateManagedListingStatus429 = ApiError | ErrorMessage;
+
+type EventsUpdateManagedListingOptions = {
+  body: ListingUpsert;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsUpdateManagedListingMutationKey = () =>
   [{ url: "/api/v1/events/manage/listings/:listing_id" }] as const;
 
 export function eventsUpdateManagedListingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsUpdateManagedListingMutationKey();
   return mutationOptions<
-    EventsUpdateManagedListingStatus200,
+    ManagedListing,
     ResponseErrorConfig<
-      | EventsUpdateManagedListingStatus401
-      | EventsUpdateManagedListingStatus403
-      | EventsUpdateManagedListingStatus404
-      | EventsUpdateManagedListingStatus409
-      | EventsUpdateManagedListingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateManagedListingStatus429
     >,
     EventsUpdateManagedListingOptions,
@@ -58,27 +69,36 @@ export function eventsUpdateManagedListingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/events/manage/listings/{listing_id}`
  * @description Replace a listing's details and tiers.
  * @summary Update an event listing
- * {@link /api/v1/events/manage/listings/:listing_id}
  */
 export function useEventsUpdateManagedListing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsUpdateManagedListingStatus200,
+      ManagedListing,
       ResponseErrorConfig<
-        | EventsUpdateManagedListingStatus401
-        | EventsUpdateManagedListingStatus403
-        | EventsUpdateManagedListingStatus404
-        | EventsUpdateManagedListingStatus409
-        | EventsUpdateManagedListingStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsUpdateManagedListingStatus429
       >,
       EventsUpdateManagedListingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,13 +110,13 @@ export function useEventsUpdateManagedListing<TContext>(
   const baseOptions = eventsUpdateManagedListingMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsUpdateManagedListingStatus200,
+    ManagedListing,
     ResponseErrorConfig<
-      | EventsUpdateManagedListingStatus401
-      | EventsUpdateManagedListingStatus403
-      | EventsUpdateManagedListingStatus404
-      | EventsUpdateManagedListingStatus409
-      | EventsUpdateManagedListingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateManagedListingStatus429
     >,
     EventsUpdateManagedListingOptions,
@@ -104,13 +124,13 @@ export function useEventsUpdateManagedListing<TContext>(
   >;
 
   return useMutation<
-    EventsUpdateManagedListingStatus200,
+    ManagedListing,
     ResponseErrorConfig<
-      | EventsUpdateManagedListingStatus401
-      | EventsUpdateManagedListingStatus403
-      | EventsUpdateManagedListingStatus404
-      | EventsUpdateManagedListingStatus409
-      | EventsUpdateManagedListingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateManagedListingStatus429
     >,
     EventsUpdateManagedListingOptions,
@@ -123,13 +143,13 @@ export function useEventsUpdateManagedListing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsUpdateManagedListingStatus200,
+    ManagedListing,
     ResponseErrorConfig<
-      | EventsUpdateManagedListingStatus401
-      | EventsUpdateManagedListingStatus403
-      | EventsUpdateManagedListingStatus404
-      | EventsUpdateManagedListingStatus409
-      | EventsUpdateManagedListingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateManagedListingStatus429
     >,
     EventsUpdateManagedListingOptions,

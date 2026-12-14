@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOrgCreateTrail } from "../clients/rewardsOrgCreateTrail.js";
-import type {
-  RewardsOrgCreateTrailOptions,
-  RewardsOrgCreateTrailStatus201,
-  RewardsOrgCreateTrailStatus400,
-  RewardsOrgCreateTrailStatus401,
-  RewardsOrgCreateTrailStatus403,
-  RewardsOrgCreateTrailStatus404,
-  RewardsOrgCreateTrailStatus409,
-  RewardsOrgCreateTrailStatus422,
-} from "../models/RewardsOrgCreateTrail.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsTrailCreate } from "../models/RewardsTrailCreate.js";
+import type { RewardsTrailPublic } from "../models/RewardsTrailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgCreateTrailOptions = {
+  body: RewardsTrailCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgCreateTrailMutationKey = () =>
   [{ url: "/api/v1/rewards/org/trails" }] as const;
 
 export function rewardsOrgCreateTrailMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOrgCreateTrailMutationKey();
   return mutationOptions<
-    RewardsOrgCreateTrailStatus201,
+    RewardsTrailPublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateTrailStatus400
-      | RewardsOrgCreateTrailStatus401
-      | RewardsOrgCreateTrailStatus403
-      | RewardsOrgCreateTrailStatus404
-      | RewardsOrgCreateTrailStatus409
-      | RewardsOrgCreateTrailStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateTrailOptions,
     TContext
@@ -57,27 +63,36 @@ export function rewardsOrgCreateTrailMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/org/trails`
  * @description A trail is an ordered list of venues to visit. Required stops need a venue of this organisation; progress comes from check-ins.
  * @summary Create a trail
- * {@link /api/v1/rewards/org/trails}
  */
 export function useRewardsOrgCreateTrail<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOrgCreateTrailStatus201,
+      RewardsTrailPublic,
       ResponseErrorConfig<
-        | RewardsOrgCreateTrailStatus400
-        | RewardsOrgCreateTrailStatus401
-        | RewardsOrgCreateTrailStatus403
-        | RewardsOrgCreateTrailStatus404
-        | RewardsOrgCreateTrailStatus409
-        | RewardsOrgCreateTrailStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsOrgCreateTrailOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useRewardsOrgCreateTrail<TContext>(
   const baseOptions = rewardsOrgCreateTrailMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOrgCreateTrailStatus201,
+    RewardsTrailPublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateTrailStatus400
-      | RewardsOrgCreateTrailStatus401
-      | RewardsOrgCreateTrailStatus403
-      | RewardsOrgCreateTrailStatus404
-      | RewardsOrgCreateTrailStatus409
-      | RewardsOrgCreateTrailStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateTrailOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOrgCreateTrailStatus201,
+    RewardsTrailPublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateTrailStatus400
-      | RewardsOrgCreateTrailStatus401
-      | RewardsOrgCreateTrailStatus403
-      | RewardsOrgCreateTrailStatus404
-      | RewardsOrgCreateTrailStatus409
-      | RewardsOrgCreateTrailStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateTrailOptions,
     TContext
@@ -122,14 +137,14 @@ export function useRewardsOrgCreateTrail<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOrgCreateTrailStatus201,
+    RewardsTrailPublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateTrailStatus400
-      | RewardsOrgCreateTrailStatus401
-      | RewardsOrgCreateTrailStatus403
-      | RewardsOrgCreateTrailStatus404
-      | RewardsOrgCreateTrailStatus409
-      | RewardsOrgCreateTrailStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateTrailOptions,
     TContext

@@ -11,47 +11,61 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListOrgTickets } from "../clients/ticketingListOrgTickets.js";
-import type {
-  TicketingListOrgTicketsOptions,
-  TicketingListOrgTicketsStatus200,
-  TicketingListOrgTicketsStatus400,
-  TicketingListOrgTicketsStatus401,
-  TicketingListOrgTicketsStatus403,
-  TicketingListOrgTicketsStatus404,
-  TicketingListOrgTicketsStatus422,
-} from "../models/TicketingListOrgTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPage } from "../models/TicketingTicketPage.js";
+import type { TicketingTicketStatus } from "../models/TicketingTicketStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListOrgTicketsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: {
+    status?: TicketingTicketStatus | null;
+    admitted?: boolean | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingListOrgTicketsQueryKey = ({
   path,
   query,
-}: Omit<TicketingListOrgTicketsOptions, "headers">) =>
+  headers,
+}: Omit<TicketingListOrgTicketsOptions, "headers"> & {
+  headers?: TicketingListOrgTicketsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/ticketing/org/events/:event_id/tickets", params: path },
     ...(query ? [query] : []),
   ] as const;
 
-type TicketingListOrgTicketsQueryKey = ReturnType<
+export type TicketingListOrgTicketsQueryKey = ReturnType<
   typeof ticketingListOrgTicketsQueryKey
 >;
 
 export function ticketingListOrgTicketsQueryOptions(
   { path, query, headers }: TicketingListOrgTicketsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = ticketingListOrgTicketsQueryKey({ path, query });
+  const queryKey = ticketingListOrgTicketsQueryKey({ path, query, headers });
   return queryOptions<
-    TicketingListOrgTicketsStatus200,
+    TicketingTicketPage,
     ResponseErrorConfig<
-      | TicketingListOrgTicketsStatus400
-      | TicketingListOrgTicketsStatus401
-      | TicketingListOrgTicketsStatus403
-      | TicketingListOrgTicketsStatus404
-      | TicketingListOrgTicketsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TicketingListOrgTicketsStatus200,
+    TicketingTicketPage,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +83,13 @@ export function ticketingListOrgTicketsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/tickets`
  * @description Tickets of one event in printed-number order, with the same filters as the administrator route. Barcode values are never returned. Needs ticketing.events.manage.
  * @summary List tickets of my organisation's event
- * {@link /api/v1/ticketing/org/events/:event_id/tickets}
  */
 export function useTicketingListOrgTickets<
-  TData = TicketingListOrgTicketsStatus200,
-  TQueryData = TicketingListOrgTicketsStatus200,
+  TData = TicketingTicketPage,
+  TQueryData = TicketingTicketPage,
   TQueryKey extends QueryKey = TicketingListOrgTicketsQueryKey,
 >(
   {
@@ -96,13 +110,9 @@ export function useTicketingListOrgTickets<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingListOrgTicketsStatus200,
+        TicketingTicketPage,
         ResponseErrorConfig<
-          | TicketingListOrgTicketsStatus400
-          | TicketingListOrgTicketsStatus401
-          | TicketingListOrgTicketsStatus403
-          | TicketingListOrgTicketsStatus404
-          | TicketingListOrgTicketsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -110,7 +120,16 @@ export function useTicketingListOrgTickets<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -135,15 +154,9 @@ export function useTicketingListOrgTickets<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingListOrgTicketsStatus400
-      | TicketingListOrgTicketsStatus401
-      | TicketingListOrgTicketsStatus403
-      | TicketingListOrgTicketsStatus404
-      | TicketingListOrgTicketsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

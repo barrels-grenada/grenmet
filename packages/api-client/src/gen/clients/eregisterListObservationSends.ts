@@ -4,38 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterListObservationSendsOptions,
-  EregisterListObservationSendsResponses,
-} from "../models/EregisterListObservationSends.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ObservationSendList } from "../models/ObservationSendList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterListObservationSendsResponses = {
+  "200": ObservationSendList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/eregister/observations/{observation_id}/sends`
  * @description Newest first: each email and WIS2 hand-off with its status. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary Send history of a register observation
- * {@link /api/v1/eregister/observations/:observation_id/sends}
  */
 export function eregisterListObservationSends<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterListObservationSendsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        observation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterListObservationSendsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterListObservationSendsResponses, ThrowOnError>
+  >(
+    apiClient<EregisterListObservationSendsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/observations/{observation_id}/sends",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterListObservationSendsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

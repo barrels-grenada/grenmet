@@ -8,18 +8,14 @@ import type { MembershipRole } from "./MembershipRole.js";
 export type MemberPublic = {
   membership_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   email: string;
   full_name: string;
   role: MembershipRole;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   joined_at: string;
 };

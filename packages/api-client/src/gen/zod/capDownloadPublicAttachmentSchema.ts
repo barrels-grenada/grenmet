@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capDownloadPublicAttachmentParametersSchemaEnumSchema } from "./capDownloadPublicAttachmentParametersSchemaEnumSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Identifier
+ */
 export const capDownloadPublicAttachmentPathIdentifierSchema = z.string();
 
 export const capDownloadPublicAttachmentPathKindSchema =
@@ -15,13 +18,18 @@ export const capDownloadPublicAttachmentPathKindSchema =
 
 export const capDownloadPublicAttachmentStatus307Schema = z.unknown();
 
-export const capDownloadPublicAttachmentStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capDownloadPublicAttachmentStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capDownloadPublicAttachmentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capDownloadPublicAttachmentResponseSchema = z.unknown();
 
@@ -32,6 +40,6 @@ export const capDownloadPublicAttachmentErrorSchema = z.union([
 ]);
 
 export const capDownloadPublicAttachmentPathSchema = z.object({
-  identifier: z.string(),
-  kind: capDownloadPublicAttachmentParametersSchemaEnumSchema,
+  identifier: capDownloadPublicAttachmentPathIdentifierSchema,
+  kind: capDownloadPublicAttachmentPathKindSchema,
 });

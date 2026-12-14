@@ -5,8 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * AccountGoogleStart
+ */
 export const accountGoogleStartSchema = z.object({
+  /**
+   * Browser Binding
+   */
   browser_binding: z.string().regex(/^[a-f0-9]{64}$/),
-  terms_version: z.union([z.string().max(20), z.null()]).optional(),
-  privacy_version: z.union([z.string().max(20), z.null()]).optional(),
+  /**
+   * Terms Version
+   */
+  terms_version: z.union([z.string().max(20), z.null().nullable()]).optional(),
+  /**
+   * Privacy Version
+   */
+  privacy_version: z
+    .union([z.string().max(20), z.null().nullable()])
+    .optional(),
 });

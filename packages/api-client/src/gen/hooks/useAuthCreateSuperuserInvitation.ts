@@ -11,15 +11,16 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authCreateSuperuserInvitation } from "../clients/authCreateSuperuserInvitation.js";
-import type {
-  AuthCreateSuperuserInvitationOptions,
-  AuthCreateSuperuserInvitationStatus201,
-  AuthCreateSuperuserInvitationStatus400,
-  AuthCreateSuperuserInvitationStatus401,
-  AuthCreateSuperuserInvitationStatus403,
-  AuthCreateSuperuserInvitationStatus422,
-  AuthCreateSuperuserInvitationStatus429,
-} from "../models/AuthCreateSuperuserInvitation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SuperuserInvitationCreate } from "../models/SuperuserInvitationCreate.js";
+import type { SuperuserInvitationPublic } from "../models/SuperuserInvitationPublic.js";
+
+type AuthCreateSuperuserInvitationOptions = {
+  body: SuperuserInvitationCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authCreateSuperuserInvitationMutationKey = () =>
   [{ url: "/api/v1/auth/superuser-invitations" }] as const;
@@ -28,19 +29,16 @@ export function authCreateSuperuserInvitationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authCreateSuperuserInvitationMutationKey();
   return mutationOptions<
-    AuthCreateSuperuserInvitationStatus201,
-    ResponseErrorConfig<
-      | AuthCreateSuperuserInvitationStatus400
-      | AuthCreateSuperuserInvitationStatus401
-      | AuthCreateSuperuserInvitationStatus403
-      | AuthCreateSuperuserInvitationStatus422
-      | AuthCreateSuperuserInvitationStatus429
-    >,
+    SuperuserInvitationPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     AuthCreateSuperuserInvitationOptions,
     TContext
   >({
@@ -56,26 +54,29 @@ export function authCreateSuperuserInvitationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/auth/superuser-invitations`
  * @description Superuser only, with an authenticator and a two-step sign-in. Emails a single-use link that works for 24 hours. The invitee must prove the address with an emailed code. The reason (10 to 500 characters) is written to the audit log. The token is never returned.
  * @summary Invite a Barrels superuser
- * {@link /api/v1/auth/superuser-invitations}
  */
 export function useAuthCreateSuperuserInvitation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthCreateSuperuserInvitationStatus201,
-      ResponseErrorConfig<
-        | AuthCreateSuperuserInvitationStatus400
-        | AuthCreateSuperuserInvitationStatus401
-        | AuthCreateSuperuserInvitationStatus403
-        | AuthCreateSuperuserInvitationStatus422
-        | AuthCreateSuperuserInvitationStatus429
-      >,
+      SuperuserInvitationPublic,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
       AuthCreateSuperuserInvitationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,27 +88,15 @@ export function useAuthCreateSuperuserInvitation<TContext>(
   const baseOptions = authCreateSuperuserInvitationMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthCreateSuperuserInvitationStatus201,
-    ResponseErrorConfig<
-      | AuthCreateSuperuserInvitationStatus400
-      | AuthCreateSuperuserInvitationStatus401
-      | AuthCreateSuperuserInvitationStatus403
-      | AuthCreateSuperuserInvitationStatus422
-      | AuthCreateSuperuserInvitationStatus429
-    >,
+    SuperuserInvitationPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     AuthCreateSuperuserInvitationOptions,
     TContext
   >;
 
   return useMutation<
-    AuthCreateSuperuserInvitationStatus201,
-    ResponseErrorConfig<
-      | AuthCreateSuperuserInvitationStatus400
-      | AuthCreateSuperuserInvitationStatus401
-      | AuthCreateSuperuserInvitationStatus403
-      | AuthCreateSuperuserInvitationStatus422
-      | AuthCreateSuperuserInvitationStatus429
-    >,
+    SuperuserInvitationPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     AuthCreateSuperuserInvitationOptions,
     TContext
   >(
@@ -118,14 +107,8 @@ export function useAuthCreateSuperuserInvitation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthCreateSuperuserInvitationStatus201,
-    ResponseErrorConfig<
-      | AuthCreateSuperuserInvitationStatus400
-      | AuthCreateSuperuserInvitationStatus401
-      | AuthCreateSuperuserInvitationStatus403
-      | AuthCreateSuperuserInvitationStatus422
-      | AuthCreateSuperuserInvitationStatus429
-    >,
+    SuperuserInvitationPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
     AuthCreateSuperuserInvitationOptions,
     TContext
   >;

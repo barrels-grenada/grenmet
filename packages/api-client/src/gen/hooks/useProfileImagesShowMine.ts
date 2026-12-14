@@ -11,16 +11,28 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { profileImagesShowMine } from "../clients/profileImagesShowMine.js";
-import type {
-  ProfileImagesShowMineOptions,
-  ProfileImagesShowMineResponse,
-  ProfileImagesShowMineStatus401,
-  ProfileImagesShowMineStatus403,
-  ProfileImagesShowMineStatus404,
-  ProfileImagesShowMineStatus422,
-  ProfileImagesShowMineStatus503,
-} from "../models/ProfileImagesShowMine.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProfileImageSize } from "../models/ProfileImageSize.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ProfileImagesShowMineOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    size?: ProfileImageSize;
+  };
+  headers?: never;
+};
+
+type ProfileImagesShowMineResponse =
+  | unknown
+  | ApiError
+  | ApiError
+  | ApiError
+  | ValidationErrorResponse
+  | ApiError;
 
 export const profileImagesShowMineQueryKey = ({
   query,
@@ -30,25 +42,24 @@ export const profileImagesShowMineQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type ProfileImagesShowMineQueryKey = ReturnType<
+export type ProfileImagesShowMineQueryKey = ReturnType<
   typeof profileImagesShowMineQueryKey
 >;
 
 export function profileImagesShowMineQueryOptions(
   { query }: ProfileImagesShowMineOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = profileImagesShowMineQueryKey({ query });
   return queryOptions<
     ProfileImagesShowMineResponse,
     ResponseErrorConfig<
-      | ProfileImagesShowMineStatus401
-      | ProfileImagesShowMineStatus403
-      | ProfileImagesShowMineStatus404
-      | ProfileImagesShowMineStatus422
-      | ProfileImagesShowMineStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     ProfileImagesShowMineResponse,
     typeof queryKey
@@ -66,9 +77,9 @@ export function profileImagesShowMineQueryOptions(
 }
 
 /**
+ * `GET /api/v1/profile-images/me/image`
  * @description Redirects to a short-lived link to your own image (for the account app, whose sessions cannot read other people's photos). 404 when you have none.
  * @summary Show your profile photo
- * {@link /api/v1/profile-images/me/image}
  */
 export function useProfileImagesShowMine<
   TData = ProfileImagesShowMineResponse,
@@ -87,11 +98,7 @@ export function useProfileImagesShowMine<
       QueryObserverOptions<
         ProfileImagesShowMineResponse,
         ResponseErrorConfig<
-          | ProfileImagesShowMineStatus401
-          | ProfileImagesShowMineStatus403
-          | ProfileImagesShowMineStatus404
-          | ProfileImagesShowMineStatus422
-          | ProfileImagesShowMineStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -99,7 +106,16 @@ export function useProfileImagesShowMine<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,15 +137,9 @@ export function useProfileImagesShowMine<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | ProfileImagesShowMineStatus401
-      | ProfileImagesShowMineStatus403
-      | ProfileImagesShowMineStatus404
-      | ProfileImagesShowMineStatus422
-      | ProfileImagesShowMineStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

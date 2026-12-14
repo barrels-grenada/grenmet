@@ -7,13 +7,38 @@ import * as z from "zod";
 import { genderSchema } from "./genderSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
+/**
+ * ProfileDetailsUpdate
+ */
 export const profileDetailsUpdateSchema = z.object({
-  title: z.union([titleSchema, z.null()]).optional(),
-  first_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  middle_name: z.union([z.string().max(100), z.null()]).optional(),
-  last_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  date_of_birth: z.union([z.iso.date(), z.null()]).optional(),
-  nationality: z.union([z.string().max(100), z.null()]).optional(),
-  gender: z.union([genderSchema, z.null()]).optional(),
-  phone: z.union([z.string().max(30), z.null()]).optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
+  /**
+   * First Name
+   */
+  first_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
+  last_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Date Of Birth
+   */
+  date_of_birth: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Nationality
+   */
+  nationality: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  gender: z.union([genderSchema, z.null().nullable()]).optional(),
+  /**
+   * Phone
+   */
+  phone: z.union([z.string().max(30), z.null().nullable()]).optional(),
 });

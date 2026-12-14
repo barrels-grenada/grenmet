@@ -4,29 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthJoinAccountAppOptions,
-  AuthJoinAccountAppResponses,
-} from "../models/AuthJoinAccountApp.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AccountSessionRequest } from "../models/AccountSessionRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppJoinResult } from "../models/AppJoinResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthJoinAccountAppResponses = {
+  "200": AppJoinResult;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/account/apps/{app}/join`
  * @description Grant the app's default role. Harmless if already a member.
  * @summary Join an app
- * {@link /api/v1/auth/account/apps/:app/join}
  */
 export function authJoinAccountApp<ThrowOnError extends boolean = true>(
-  options: Options<AuthJoinAccountAppOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AccountSessionRequest;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthJoinAccountAppResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthJoinAccountAppResponses, ThrowOnError>>(
+    apiClient<AuthJoinAccountAppResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/account/apps/{app}/join",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthJoinAccountAppResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

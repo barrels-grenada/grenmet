@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateTimesheet } from "../clients/hrCreateTimesheet.js";
-import type {
-  HrCreateTimesheetOptions,
-  HrCreateTimesheetStatus201,
-  HrCreateTimesheetStatus400,
-  HrCreateTimesheetStatus401,
-  HrCreateTimesheetStatus403,
-  HrCreateTimesheetStatus422,
-} from "../models/HrCreateTimesheet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetCreate } from "../models/TimesheetCreate.js";
+import type { TimesheetDetails } from "../models/TimesheetDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateTimesheetOptions = {
+  body: TimesheetCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateTimesheetMutationKey = () =>
   [{ url: "/api/v1/hr/timesheets" }] as const;
 
 export function hrCreateTimesheetMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateTimesheetMutationKey();
   return mutationOptions<
-    HrCreateTimesheetStatus201,
+    TimesheetDetails,
     ResponseErrorConfig<
-      | HrCreateTimesheetStatus400
-      | HrCreateTimesheetStatus401
-      | HrCreateTimesheetStatus403
-      | HrCreateTimesheetStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateTimesheetOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrCreateTimesheetMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/timesheets`
  * @description Create a timesheet atomically for active employment in the filing department. Validates dates and recorded hours; links only published or closed roster assignments. Policy controls self/proxy submission.
  * @summary Create timesheet
- * {@link /api/v1/hr/timesheets}
  */
 export function useHrCreateTimesheet<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateTimesheetStatus201,
+      TimesheetDetails,
       ResponseErrorConfig<
-        | HrCreateTimesheetStatus400
-        | HrCreateTimesheetStatus401
-        | HrCreateTimesheetStatus403
-        | HrCreateTimesheetStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateTimesheetOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrCreateTimesheet<TContext>(
   const baseOptions = hrCreateTimesheetMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateTimesheetStatus201,
+    TimesheetDetails,
     ResponseErrorConfig<
-      | HrCreateTimesheetStatus400
-      | HrCreateTimesheetStatus401
-      | HrCreateTimesheetStatus403
-      | HrCreateTimesheetStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateTimesheetOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateTimesheetStatus201,
+    TimesheetDetails,
     ResponseErrorConfig<
-      | HrCreateTimesheetStatus400
-      | HrCreateTimesheetStatus401
-      | HrCreateTimesheetStatus403
-      | HrCreateTimesheetStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateTimesheetOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrCreateTimesheet<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateTimesheetStatus201,
+    TimesheetDetails,
     ResponseErrorConfig<
-      | HrCreateTimesheetStatus400
-      | HrCreateTimesheetStatus401
-      | HrCreateTimesheetStatus403
-      | HrCreateTimesheetStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateTimesheetOptions,
     TContext

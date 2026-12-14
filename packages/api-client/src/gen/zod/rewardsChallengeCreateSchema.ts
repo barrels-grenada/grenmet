@@ -6,14 +6,37 @@
 import * as z from "zod";
 import { challengeMetricSchema } from "./challengeMetricSchema.js";
 
+/**
+ * RewardsChallengeCreate
+ */
 export const rewardsChallengeCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * Description
+   */
   description: z.string().max(500).optional().default(""),
-  metric: challengeMetricSchema.describe(
-    "Real-world action counts only. Never an amount of money."
-  ),
+  /**
+   * ChallengeMetric
+   * Real-world action counts only. Never an amount of money.
+   */
+  metric: challengeMetricSchema,
+  /**
+   * Target Total
+   */
   target_total: z.int().max(1000000).gt(0),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
+  /**
+   * Reward Description
+   */
   reward_description: z.string().max(500).optional().default(""),
 });

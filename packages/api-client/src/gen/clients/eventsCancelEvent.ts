@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsCancelEventOptions,
-  EventsCancelEventResponses,
-} from "../models/EventsCancelEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CancelEvent } from "../models/CancelEvent.js";
+import type { CancelResult } from "../models/CancelResult.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCancelEventResponses = {
+  "200": CancelResult;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/cancel`
  * @description Cancel a published event: every valid ticket is cancelled and going, saved and ticket-holding members are notified. Money already paid online is always refunded in full; `refund` is accepted for compatibility and ignored. Outlet cash tickets are refunded by hand.
  * @summary Cancel an event
- * {@link /api/v1/events/manage/:listing_id/cancel}
  */
 export function eventsCancelEvent<ThrowOnError extends boolean = true>(
-  options: Options<EventsCancelEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CancelEvent;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsCancelEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsCancelEventResponses, ThrowOnError>>(
+    apiClient<EventsCancelEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/{listing_id}/cancel",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsCancelEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

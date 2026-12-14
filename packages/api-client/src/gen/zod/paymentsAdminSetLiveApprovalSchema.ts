@@ -9,26 +9,46 @@ import { merchantAccountPublicSchema } from "./merchantAccountPublicSchema.js";
 import { merchantLiveApprovalSchema } from "./merchantLiveApprovalSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const paymentsAdminSetLiveApprovalPathOrganisationIdSchema = z.string();
 
+/**
+ * Provider
+ */
 export const paymentsAdminSetLiveApprovalPathProviderSchema = z.enum(["wipay"]);
 
+/**
+ * MerchantAccountPublic
+ */
 export const paymentsAdminSetLiveApprovalStatus200Schema =
   merchantAccountPublicSchema;
 
-export const paymentsAdminSetLiveApprovalStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminSetLiveApprovalStatus401Schema = apiErrorSchema;
 
-export const paymentsAdminSetLiveApprovalStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminSetLiveApprovalStatus403Schema = apiErrorSchema;
 
-export const paymentsAdminSetLiveApprovalStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminSetLiveApprovalStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsAdminSetLiveApprovalStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsAdminSetLiveApprovalResponseSchema =
   paymentsAdminSetLiveApprovalStatus200Schema;
@@ -40,10 +60,13 @@ export const paymentsAdminSetLiveApprovalErrorSchema = z.union([
   paymentsAdminSetLiveApprovalStatus422Schema,
 ]);
 
+/**
+ * MerchantLiveApproval
+ */
 export const paymentsAdminSetLiveApprovalBodySchema =
   merchantLiveApprovalSchema;
 
 export const paymentsAdminSetLiveApprovalPathSchema = z.object({
-  organisation_id: z.string(),
-  provider: z.enum(["wipay"]),
+  organisation_id: paymentsAdminSetLiveApprovalPathOrganisationIdSchema,
+  provider: paymentsAdminSetLiveApprovalPathProviderSchema,
 });

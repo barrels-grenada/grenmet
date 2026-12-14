@@ -5,16 +5,16 @@
 
 import * as z from "zod";
 
-export const payItemMethodSchema = z
-  .enum([
-    "ATTENDANCE_BASE",
-    "PUBLIC_HOLIDAY",
-    "TIME_WINDOW",
-    "THRESHOLD_EVENT",
-    "OVERTIME_BAND",
-    "MANUAL",
-    "BASIC_SALARY",
-  ])
-  .describe(
-    "How a pay item's quantity is found (``params`` holds the rule's numbers)."
-  );
+/**
+ * PayItemMethod
+ * How a pay item's quantity is found (``params`` holds the rule's numbers).
+ */
+export const payItemMethodSchema = z.enum([
+  "ATTENDANCE_BASE",
+  "PUBLIC_HOLIDAY",
+  "TIME_WINDOW",
+  "THRESHOLD_EVENT",
+  "OVERTIME_BAND",
+  "MANUAL",
+  "BASIC_SALARY",
+]);

@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { featureUpdateFlag } from "../clients/featureUpdateFlag.js";
-import type {
-  FeatureUpdateFlagOptions,
-  FeatureUpdateFlagStatus200,
-  FeatureUpdateFlagStatus401,
-  FeatureUpdateFlagStatus403,
-  FeatureUpdateFlagStatus404,
-  FeatureUpdateFlagStatus422,
-} from "../models/FeatureUpdateFlag.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagAdmin } from "../models/FeatureFlagAdmin.js";
+import type { FeatureFlagUpdate } from "../models/FeatureFlagUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureUpdateFlagOptions = {
+  body: FeatureFlagUpdate;
+  path: {
+    flag_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const featureUpdateFlagMutationKey = () =>
   [{ url: "/api/v1/feature-flags/admin/:flag_id" }] as const;
 
 export function featureUpdateFlagMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = featureUpdateFlagMutationKey();
   return mutationOptions<
-    FeatureUpdateFlagStatus200,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureUpdateFlagStatus401
-      | FeatureUpdateFlagStatus403
-      | FeatureUpdateFlagStatus404
-      | FeatureUpdateFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureUpdateFlagOptions,
     TContext
@@ -53,25 +58,31 @@ export function featureUpdateFlagMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/feature-flags/admin/{flag_id}`
  * @description Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser only.
  * @summary Update a feature flag
- * {@link /api/v1/feature-flags/admin/:flag_id}
  */
 export function useFeatureUpdateFlag<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      FeatureUpdateFlagStatus200,
+      FeatureFlagAdmin,
       ResponseErrorConfig<
-        | FeatureUpdateFlagStatus401
-        | FeatureUpdateFlagStatus403
-        | FeatureUpdateFlagStatus404
-        | FeatureUpdateFlagStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       FeatureUpdateFlagOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useFeatureUpdateFlag<TContext>(
   const baseOptions = featureUpdateFlagMutationOptions(
     config
   ) as UseMutationOptions<
-    FeatureUpdateFlagStatus200,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureUpdateFlagStatus401
-      | FeatureUpdateFlagStatus403
-      | FeatureUpdateFlagStatus404
-      | FeatureUpdateFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureUpdateFlagOptions,
     TContext
   >;
 
   return useMutation<
-    FeatureUpdateFlagStatus200,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureUpdateFlagStatus401
-      | FeatureUpdateFlagStatus403
-      | FeatureUpdateFlagStatus404
-      | FeatureUpdateFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureUpdateFlagOptions,
     TContext
@@ -112,12 +117,9 @@ export function useFeatureUpdateFlag<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    FeatureUpdateFlagStatus200,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureUpdateFlagStatus401
-      | FeatureUpdateFlagStatus403
-      | FeatureUpdateFlagStatus404
-      | FeatureUpdateFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureUpdateFlagOptions,
     TContext

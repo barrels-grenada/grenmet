@@ -7,17 +7,13 @@ import type { SalesbusStopPublic } from "./SalesbusStopPublic.js";
 
 export type SalesbusRoutePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   stops: SalesbusStopPublic[];
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

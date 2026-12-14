@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactsMergeOrgContactOptions,
-  ContactsMergeOrgContactResponses,
-} from "../models/ContactsMergeOrgContact.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ContactMerge } from "../models/ContactMerge.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsMergeOrgContactResponses = {
+  "200": ContactDetailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/contacts/org/contacts/{contact_id}/merge`
  * @description Explicit and audited. Moves the other contact's consent history here, keeps the earlier creation date and deletes the other contact.
  * @summary Merge another contact into this one
- * {@link /api/v1/contacts/org/contacts/:contact_id/merge}
  */
 export function contactsMergeOrgContact<ThrowOnError extends boolean = true>(
-  options: Options<ContactsMergeOrgContactOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContactMerge;
+      path: {
+        contact_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ContactsMergeOrgContactResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactsMergeOrgContactResponses, ThrowOnError>
+  >(
+    apiClient<ContactsMergeOrgContactResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/contacts/org/contacts/{contact_id}/merge",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ContactsMergeOrgContactResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

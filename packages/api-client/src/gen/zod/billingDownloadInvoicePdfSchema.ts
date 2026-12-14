@@ -7,26 +7,37 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Invoice Id
+ */
 export const billingDownloadInvoicePdfPathInvoiceIdSchema = z.uuid();
 
 export const billingDownloadInvoicePdfStatus200Schema = z.instanceof(Blob);
 
-export const billingDownloadInvoicePdfStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingDownloadInvoicePdfStatus401Schema = apiErrorSchema;
 
-export const billingDownloadInvoicePdfStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingDownloadInvoicePdfStatus403Schema = apiErrorSchema;
 
-export const billingDownloadInvoicePdfStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingDownloadInvoicePdfStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingDownloadInvoicePdfStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingDownloadInvoicePdfResponseSchema =
   billingDownloadInvoicePdfStatus200Schema;
@@ -39,5 +50,5 @@ export const billingDownloadInvoicePdfErrorSchema = z.union([
 ]);
 
 export const billingDownloadInvoicePdfPathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingDownloadInvoicePdfPathInvoiceIdSchema,
 });

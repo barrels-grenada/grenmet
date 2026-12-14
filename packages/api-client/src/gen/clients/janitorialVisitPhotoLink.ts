@@ -4,34 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialVisitPhotoLinkOptions,
-  JanitorialVisitPhotoLinkResponses,
-} from "../models/JanitorialVisitPhotoLink.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PhotoLink } from "../models/PhotoLink.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialVisitPhotoLinkResponses = {
+  "200": PhotoLink;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/visits/{visit_id}/photos/{photo_id}/link`
  * @description Returns a signed link (5 minutes) to one photo of an area visit. Needs janitorial.visit_photos.open (not janitorial.shifts.manage) and the area's building in scope; it does not need membership of the contractor's organisation. Without the key 403; an unknown photo or a building out of scope is a 404. At most 120 a minute per account.
  * @summary Get a short-lived link to a visit photo
- * {@link /api/v1/janitorial/visits/:visit_id/photos/:photo_id/link}
  */
 export function janitorialVisitPhotoLink<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialVisitPhotoLinkOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        visit_id: string;
+        photo_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialVisitPhotoLinkResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialVisitPhotoLinkResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialVisitPhotoLinkResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/visits/{visit_id}/photos/{photo_id}/link",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialVisitPhotoLinkResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

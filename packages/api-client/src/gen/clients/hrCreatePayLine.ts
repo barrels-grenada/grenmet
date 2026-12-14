@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreatePayLineOptions,
-  HrCreatePayLineResponses,
-} from "../models/HrCreatePayLine.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayLineManualCreate } from "../models/PayLineManualCreate.js";
+import type { PayLinePublic } from "../models/PayLinePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePayLineResponses = {
+  "201": PayLinePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/lines`
  * @description For manual pay items such as call-out, and overtime bands until the roster rules engine provides them. A reason is required. With adjusts_line_id the line corrects an approved period and may be negative.
  * @summary Add a pay line by hand
- * {@link /api/v1/hr/payroll/periods/:period_id/lines}
  */
 export function hrCreatePayLine<ThrowOnError extends boolean = true>(
-  options: Options<HrCreatePayLineOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PayLineManualCreate;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreatePayLineResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreatePayLineResponses, ThrowOnError>>(
+    apiClient<HrCreatePayLineResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/periods/{period_id}/lines",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreatePayLineResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

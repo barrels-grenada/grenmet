@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingAddMemberOptions,
-  TicketingAddMemberResponses,
-} from "../models/TicketingAddMember.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingMemberAccess } from "../models/TicketingMemberAccess.js";
+import type { TicketingMemberAdd } from "../models/TicketingMemberAdd.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingAddMemberResponses = {
+  "201": TicketingMemberAccess;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/admin/organisations/{organisation_id}/members`
  * @description Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).
  * @summary Add a person to a Printix organisation (audited)
- * {@link /api/v1/ticketing/admin/organisations/:organisation_id/members}
  */
 export function ticketingAddMember<ThrowOnError extends boolean = true>(
-  options: Options<TicketingAddMemberOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TicketingMemberAdd;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingAddMemberResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<TicketingAddMemberResponses, ThrowOnError>>(
+    apiClient<TicketingAddMemberResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/admin/organisations/{organisation_id}/members",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingAddMemberResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

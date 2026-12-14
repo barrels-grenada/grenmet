@@ -5,12 +5,14 @@
 
 import * as z from "zod";
 
-export const aviationAccessSchema = z
-  .object({
-    permission_keys: z
-      .array(z.string())
-      .describe("Effective aviationmet.* keys."),
-  })
-  .describe(
-    "The ``aviationmet.*`` keys the caller holds in the organisation (sorted)."
-  );
+/**
+ * AviationAccess
+ * The ``aviationmet.*`` keys the caller holds in the organisation (sorted).
+ */
+export const aviationAccessSchema = z.object({
+  /**
+   * Permission Keys
+   * Effective aviationmet.* keys.
+   */
+  permission_keys: z.array(z.string()),
+});

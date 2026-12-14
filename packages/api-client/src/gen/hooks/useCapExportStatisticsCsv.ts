@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capExportStatisticsCsv } from "../clients/capExportStatisticsCsv.js";
-import type {
-  CapExportStatisticsCsvOptions,
-  CapExportStatisticsCsvStatus200,
-  CapExportStatisticsCsvStatus401,
-  CapExportStatisticsCsvStatus403,
-  CapExportStatisticsCsvStatus422,
-} from "../models/CapExportStatisticsCsv.js";
+import type { ApiError } from "../models/ApiError.js";
+
+type CapExportStatisticsCsvOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    start?: string | null;
+    end?: string | null;
+    hazard?: string | null;
+  };
+  headers?: never;
+};
 
 export const capExportStatisticsCsvQueryKey = ({
   query,
@@ -28,25 +34,24 @@ export const capExportStatisticsCsvQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type CapExportStatisticsCsvQueryKey = ReturnType<
+export type CapExportStatisticsCsvQueryKey = ReturnType<
   typeof capExportStatisticsCsvQueryKey
 >;
 
 export function capExportStatisticsCsvQueryOptions(
   { query }: CapExportStatisticsCsvOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capExportStatisticsCsvQueryKey({ query });
   return queryOptions<
-    CapExportStatisticsCsvStatus200,
-    ResponseErrorConfig<
-      | CapExportStatisticsCsvStatus401
-      | CapExportStatisticsCsvStatus403
-      | CapExportStatisticsCsvStatus422
-    >,
-    CapExportStatisticsCsvStatus200,
+    string,
+    ResponseErrorConfig<ApiError | ApiError | unknown>,
+    string,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +67,13 @@ export function capExportStatisticsCsvQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/statistics/export.csv`
  * @description The same counts as the statistics endpoint, as a spreadsheet-ready download (text/csv, UTF-8, columns table, key, label, count; the first data row is the total). Needs cap.alert.read.
  * @summary Export the warning statistics as CSV
- * {@link /api/v1/cap/statistics/export.csv}
  */
 export function useCapExportStatisticsCsv<
-  TData = CapExportStatisticsCsvStatus200,
-  TQueryData = CapExportStatisticsCsvStatus200,
+  TData = string,
+  TQueryData = string,
   TQueryKey extends QueryKey = CapExportStatisticsCsvQueryKey,
 >(
   {
@@ -81,19 +86,24 @@ export function useCapExportStatisticsCsv<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapExportStatisticsCsvStatus200,
-        ResponseErrorConfig<
-          | CapExportStatisticsCsvStatus401
-          | CapExportStatisticsCsvStatus403
-          | CapExportStatisticsCsvStatus422
-        >,
+        string,
+        ResponseErrorConfig<ApiError | ApiError | unknown>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +124,8 @@ export function useCapExportStatisticsCsv<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapExportStatisticsCsvStatus401
-      | CapExportStatisticsCsvStatus403
-      | CapExportStatisticsCsvStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | unknown>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

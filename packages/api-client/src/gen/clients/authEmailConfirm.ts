@@ -4,29 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthEmailConfirmOptions,
-  AuthEmailConfirmResponses,
-} from "../models/AuthEmailConfirm.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmailConfirm } from "../models/EmailConfirm.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthEmailConfirmResponses = {
+  "200": Message;
+  "400": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/password/setup/confirm`
  * @description Verify email and establish password. Intentionally public; proof of account ownership is required to establish a session.
  * @summary Verify email and establish password
- * {@link /api/v1/auth/password/setup/confirm}
  */
 export function authEmailConfirm<ThrowOnError extends boolean = true>(
-  options: Options<AuthEmailConfirmOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmailConfirm;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthEmailConfirmResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthEmailConfirmResponses, ThrowOnError>>(
+    apiClient<AuthEmailConfirmResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/password/setup/confirm",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthEmailConfirmResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

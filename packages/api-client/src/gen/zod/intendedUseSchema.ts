@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * IntendedUse
+ */
 export const intendedUseSchema = z.enum([
   "student",
   "academic",

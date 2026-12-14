@@ -6,8 +6,17 @@
 import * as z from "zod";
 import { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
 
+/**
+ * ReportCreate
+ */
 export const reportCreateSchema = z.object({
   subject_type: reportCreatePropertiesSubjectTypeEnumSchema,
+  /**
+   * Subject Id
+   */
   subject_id: z.string().min(1).max(100),
+  /**
+   * Reason
+   */
   reason: z.string().min(3).max(1000),
 });

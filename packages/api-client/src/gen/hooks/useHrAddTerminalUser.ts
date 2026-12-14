@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrAddTerminalUser } from "../clients/hrAddTerminalUser.js";
-import type {
-  HrAddTerminalUserOptions,
-  HrAddTerminalUserStatus201,
-  HrAddTerminalUserStatus400,
-  HrAddTerminalUserStatus401,
-  HrAddTerminalUserStatus403,
-  HrAddTerminalUserStatus409,
-  HrAddTerminalUserStatus422,
-} from "../models/HrAddTerminalUser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TerminalUserCreate } from "../models/TerminalUserCreate.js";
+import type { TerminalUserPublic } from "../models/TerminalUserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrAddTerminalUserOptions = {
+  body: TerminalUserCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrAddTerminalUserMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/terminal-users" }] as const;
 
 export function hrAddTerminalUserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrAddTerminalUserMutationKey();
   return mutationOptions<
-    HrAddTerminalUserStatus201,
+    TerminalUserPublic,
     ResponseErrorConfig<
-      | HrAddTerminalUserStatus400
-      | HrAddTerminalUserStatus401
-      | HrAddTerminalUserStatus403
-      | HrAddTerminalUserStatus409
-      | HrAddTerminalUserStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrAddTerminalUserOptions,
     TContext
@@ -54,26 +55,31 @@ export function hrAddTerminalUserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/terminal-users`
  * @description One device ID per person and one person per device ID in the department. Only the device's user ID is stored, never biometric data. Requires roster.manage in the department scope.
  * @summary Map a terminal user ID to an employee
- * {@link /api/v1/hr/attendance/terminal-users}
  */
 export function useHrAddTerminalUser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrAddTerminalUserStatus201,
+      TerminalUserPublic,
       ResponseErrorConfig<
-        | HrAddTerminalUserStatus400
-        | HrAddTerminalUserStatus401
-        | HrAddTerminalUserStatus403
-        | HrAddTerminalUserStatus409
-        | HrAddTerminalUserStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrAddTerminalUserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useHrAddTerminalUser<TContext>(
   const baseOptions = hrAddTerminalUserMutationOptions(
     config
   ) as UseMutationOptions<
-    HrAddTerminalUserStatus201,
+    TerminalUserPublic,
     ResponseErrorConfig<
-      | HrAddTerminalUserStatus400
-      | HrAddTerminalUserStatus401
-      | HrAddTerminalUserStatus403
-      | HrAddTerminalUserStatus409
-      | HrAddTerminalUserStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrAddTerminalUserOptions,
     TContext
   >;
 
   return useMutation<
-    HrAddTerminalUserStatus201,
+    TerminalUserPublic,
     ResponseErrorConfig<
-      | HrAddTerminalUserStatus400
-      | HrAddTerminalUserStatus401
-      | HrAddTerminalUserStatus403
-      | HrAddTerminalUserStatus409
-      | HrAddTerminalUserStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrAddTerminalUserOptions,
     TContext
@@ -116,13 +114,9 @@ export function useHrAddTerminalUser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrAddTerminalUserStatus201,
+    TerminalUserPublic,
     ResponseErrorConfig<
-      | HrAddTerminalUserStatus400
-      | HrAddTerminalUserStatus401
-      | HrAddTerminalUserStatus403
-      | HrAddTerminalUserStatus409
-      | HrAddTerminalUserStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrAddTerminalUserOptions,
     TContext

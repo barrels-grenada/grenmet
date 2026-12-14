@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * RosterAvailability
+ */
 export const rosterAvailabilitySchema = z.enum([
   "SCHEDULED",
   "ABSENT",

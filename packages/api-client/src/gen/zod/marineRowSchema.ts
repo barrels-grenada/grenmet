@@ -5,23 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * MarineRow
+ */
 export const marineRowSchema = z.object({
+  /**
+   * Time
+   */
   time: z.iso.datetime(),
-  wave_height_m: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe("Significant wave height (VHM0)"),
-  swell_height_m: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe("Primary swell height"),
-  swell_period_s: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe("Primary swell mean period"),
-  swell_direction_deg: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe("Primary swell mean direction (coming from), degrees"),
-  sea_surface_temp_c: z.union([z.number(), z.null()]).optional(),
+  /**
+   * Wave Height M
+   * Significant wave height (VHM0)
+   */
+  wave_height_m: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Swell Height M
+   * Primary swell height
+   */
+  swell_height_m: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Swell Period S
+   * Primary swell mean period
+   */
+  swell_period_s: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Swell Direction Deg
+   * Primary swell mean direction (coming from), degrees
+   */
+  swell_direction_deg: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Sea Surface Temp C
+   */
+  sea_surface_temp_c: z.union([z.number(), z.null().nullable()]).optional(),
 });

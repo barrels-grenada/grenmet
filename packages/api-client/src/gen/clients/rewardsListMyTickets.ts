@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsListMyTicketsOptions,
-  RewardsListMyTicketsResponses,
-} from "../models/RewardsListMyTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketSummary } from "../models/TicketSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMyTicketsResponses = {
+  "200": TicketSummary[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/tickets`
  * @description The account's Events tickets for the Barrels ID page, read-only. Manage tickets in Barrels Events.
  * @summary My tickets (account page)
- * {@link /api/v1/rewards/me/tickets}
  */
 export function rewardsListMyTickets<ThrowOnError extends boolean = true>(
-  options: Options<RewardsListMyTicketsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsListMyTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsListMyTicketsResponses, ThrowOnError>>(
+    apiClient<RewardsListMyTicketsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/tickets",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsListMyTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

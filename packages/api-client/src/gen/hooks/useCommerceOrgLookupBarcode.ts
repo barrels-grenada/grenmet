@@ -11,43 +11,51 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgLookupBarcode } from "../clients/commerceOrgLookupBarcode.js";
-import type {
-  CommerceOrgLookupBarcodeOptions,
-  CommerceOrgLookupBarcodeStatus200,
-  CommerceOrgLookupBarcodeStatus400,
-  CommerceOrgLookupBarcodeStatus401,
-  CommerceOrgLookupBarcodeStatus403,
-  CommerceOrgLookupBarcodeStatus404,
-  CommerceOrgLookupBarcodeStatus422,
-} from "../models/CommerceOrgLookupBarcode.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BarcodeLookupPublic } from "../models/BarcodeLookupPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgLookupBarcodeOptions = {
+  body?: never;
+  path: {
+    barcode: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgLookupBarcodeQueryKey = ({
   path,
-}: Omit<CommerceOrgLookupBarcodeOptions, "headers">) =>
+  headers,
+}: Omit<CommerceOrgLookupBarcodeOptions, "headers"> & {
+  headers?: CommerceOrgLookupBarcodeOptions["headers"];
+}) =>
   [{ url: "/api/v1/commerce/org/barcodes/:barcode", params: path }] as const;
 
-type CommerceOrgLookupBarcodeQueryKey = ReturnType<
+export type CommerceOrgLookupBarcodeQueryKey = ReturnType<
   typeof commerceOrgLookupBarcodeQueryKey
 >;
 
 export function commerceOrgLookupBarcodeQueryOptions(
   { path, headers }: CommerceOrgLookupBarcodeOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgLookupBarcodeQueryKey({ path });
+  const queryKey = commerceOrgLookupBarcodeQueryKey({ path, headers });
   return queryOptions<
-    CommerceOrgLookupBarcodeStatus200,
+    BarcodeLookupPublic,
     ResponseErrorConfig<
-      | CommerceOrgLookupBarcodeStatus400
-      | CommerceOrgLookupBarcodeStatus401
-      | CommerceOrgLookupBarcodeStatus403
-      | CommerceOrgLookupBarcodeStatus404
-      | CommerceOrgLookupBarcodeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgLookupBarcodeStatus200,
+    BarcodeLookupPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +72,13 @@ export function commerceOrgLookupBarcodeQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/barcodes/{barcode}`
  * @description The product and unit that carry the barcode in this organisation.
  * @summary Look up barcode
- * {@link /api/v1/commerce/org/barcodes/:barcode}
  */
 export function useCommerceOrgLookupBarcode<
-  TData = CommerceOrgLookupBarcodeStatus200,
-  TQueryData = CommerceOrgLookupBarcodeStatus200,
+  TData = BarcodeLookupPublic,
+  TQueryData = BarcodeLookupPublic,
   TQueryKey extends QueryKey = CommerceOrgLookupBarcodeQueryKey,
 >(
   {
@@ -87,13 +95,9 @@ export function useCommerceOrgLookupBarcode<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgLookupBarcodeStatus200,
+        BarcodeLookupPublic,
         ResponseErrorConfig<
-          | CommerceOrgLookupBarcodeStatus400
-          | CommerceOrgLookupBarcodeStatus401
-          | CommerceOrgLookupBarcodeStatus403
-          | CommerceOrgLookupBarcodeStatus404
-          | CommerceOrgLookupBarcodeStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -101,7 +105,16 @@ export function useCommerceOrgLookupBarcode<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,15 +138,9 @@ export function useCommerceOrgLookupBarcode<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgLookupBarcodeStatus400
-      | CommerceOrgLookupBarcodeStatus401
-      | CommerceOrgLookupBarcodeStatus403
-      | CommerceOrgLookupBarcodeStatus404
-      | CommerceOrgLookupBarcodeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

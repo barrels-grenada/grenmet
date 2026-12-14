@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetHrDashboard } from "../clients/hrGetHrDashboard.js";
-import type {
-  HrGetHrDashboardStatus200,
-  HrGetHrDashboardStatus401,
-  HrGetHrDashboardStatus403,
-  HrGetHrDashboardStatus422,
-} from "../models/HrGetHrDashboard.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { HrDashboardPublic } from "../models/HrDashboardPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrGetHrDashboardQueryKey = () =>
   [{ url: "/api/v1/hr/dashboard" }] as const;
 
-type HrGetHrDashboardQueryKey = ReturnType<typeof hrGetHrDashboardQueryKey>;
+export type HrGetHrDashboardQueryKey = ReturnType<
+  typeof hrGetHrDashboardQueryKey
+>;
 
 export function hrGetHrDashboardQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetHrDashboardQueryKey();
   return queryOptions<
-    HrGetHrDashboardStatus200,
-    ResponseErrorConfig<
-      | HrGetHrDashboardStatus401
-      | HrGetHrDashboardStatus403
-      | HrGetHrDashboardStatus422
-    >,
-    HrGetHrDashboardStatus200,
+    HrDashboardPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    HrDashboardPublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function hrGetHrDashboardQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/dashboard`
  * @description Read personal requests and recorded vacation balance, published department roster and actionable approvals. Missing balances remain null.
  * @summary Read the live HR dashboard
- * {@link /api/v1/hr/dashboard}
  */
 export function useHrGetHrDashboard<
-  TData = HrGetHrDashboardStatus200,
-  TQueryData = HrGetHrDashboardStatus200,
+  TData = HrDashboardPublic,
+  TQueryData = HrDashboardPublic,
   TQueryKey extends QueryKey = HrGetHrDashboardQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetHrDashboardStatus200,
-        ResponseErrorConfig<
-          | HrGetHrDashboardStatus401
-          | HrGetHrDashboardStatus403
-          | HrGetHrDashboardStatus422
-        >,
+        HrDashboardPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useHrGetHrDashboard<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetHrDashboardStatus401
-      | HrGetHrDashboardStatus403
-      | HrGetHrDashboardStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

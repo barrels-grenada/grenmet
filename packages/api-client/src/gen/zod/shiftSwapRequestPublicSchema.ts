@@ -8,27 +8,97 @@ import { requestStatusSchema } from "./requestStatusSchema.js";
 import { swapTypeSchema } from "./swapTypeSchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
+/**
+ * ShiftSwapRequestPublic
+ */
 export const shiftSwapRequestPublicSchema = z.object({
-  signed_document_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  workflow_status: z.union([workflowStatusSchema, z.null()]).optional(),
-  returned_reason: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Signed Document Id
+   */
+  signed_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  workflow_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Returned Reason
+   */
+  returned_reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Requesting User Id
+   */
   requesting_user_id: z.uuid(),
+  /**
+   * Counterpart User Id
+   */
   counterpart_user_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * SwapType
+   */
   swap_type: swapTypeSchema,
+  /**
+   * Source Date
+   */
   source_date: z.iso.date(),
+  /**
+   * Source Shift Code
+   */
   source_shift_code: z.string(),
+  /**
+   * Target Date
+   */
   target_date: z.iso.date(),
+  /**
+   * Target Shift Code
+   */
   target_shift_code: z.string(),
-  effective_date: z.union([z.iso.date(), z.null()]).optional(),
-  restoration_date: z.union([z.iso.date(), z.null()]).optional(),
-  reason: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Effective Date
+   */
+  effective_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Restoration Date
+   */
+  restoration_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Counterpart Agreed
+   */
   counterpart_agreed: z.boolean(),
-  counterpart_agreed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Counterpart Agreed At
+   */
+  counterpart_agreed_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * RequestStatus
+   */
   status: requestStatusSchema,
-  workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Workflow Instance Id
+   */
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

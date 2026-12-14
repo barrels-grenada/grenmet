@@ -10,21 +10,32 @@ import { messageSchema } from "./messageSchema.js";
 import { reportCreateSchema } from "./reportCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const eventsCreateReportStatus201Schema = messageSchema;
 
-export const eventsCreateReportStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCreateReportStatus401Schema = apiErrorSchema;
 
-export const eventsCreateReportStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCreateReportStatus404Schema = apiErrorSchema;
 
-export const eventsCreateReportStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsCreateReportStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventscreatereport
+ */
 export const eventsCreateReportStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -40,4 +51,7 @@ export const eventsCreateReportErrorSchema = z.union([
   eventsCreateReportStatus429Schema,
 ]);
 
+/**
+ * ReportCreate
+ */
 export const eventsCreateReportBodySchema = reportCreateSchema;

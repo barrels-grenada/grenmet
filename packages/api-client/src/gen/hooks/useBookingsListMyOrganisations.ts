@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListMyOrganisations } from "../clients/bookingsListMyOrganisations.js";
-import type {
-  BookingsListMyOrganisationsStatus200,
-  BookingsListMyOrganisationsStatus401,
-  BookingsListMyOrganisationsStatus403,
-  BookingsListMyOrganisationsStatus422,
-} from "../models/BookingsListMyOrganisations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingMyOrganisation } from "../models/BookingMyOrganisation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListMyOrganisationsStatus200 = BookingMyOrganisation[];
 
 export const bookingsListMyOrganisationsQueryKey = () =>
   [{ url: "/api/v1/bookings/me/organisations" }] as const;
 
-type BookingsListMyOrganisationsQueryKey = ReturnType<
+export type BookingsListMyOrganisationsQueryKey = ReturnType<
   typeof bookingsListMyOrganisationsQueryKey
 >;
 
 export function bookingsListMyOrganisationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsListMyOrganisationsQueryKey();
   return queryOptions<
     BookingsListMyOrganisationsStatus200,
-    ResponseErrorConfig<
-      | BookingsListMyOrganisationsStatus401
-      | BookingsListMyOrganisationsStatus403
-      | BookingsListMyOrganisationsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsListMyOrganisationsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function bookingsListMyOrganisationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/me/organisations`
  * @description Active memberships in active organisations entitled to bookings, with the caller's role; feeds the studio's organisation picker. Accepts an account or the bookings app session.
  * @summary The caller's organisations that use Barrels Bookings
- * {@link /api/v1/bookings/me/organisations}
  */
 export function useBookingsListMyOrganisations<
   TData = BookingsListMyOrganisationsStatus200,
@@ -67,18 +66,23 @@ export function useBookingsListMyOrganisations<
     query?: Partial<
       QueryObserverOptions<
         BookingsListMyOrganisationsStatus200,
-        ResponseErrorConfig<
-          | BookingsListMyOrganisationsStatus401
-          | BookingsListMyOrganisationsStatus403
-          | BookingsListMyOrganisationsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +100,8 @@ export function useBookingsListMyOrganisations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | BookingsListMyOrganisationsStatus401
-      | BookingsListMyOrganisationsStatus403
-      | BookingsListMyOrganisationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

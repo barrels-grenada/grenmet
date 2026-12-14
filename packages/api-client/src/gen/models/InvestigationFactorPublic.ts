@@ -8,13 +8,11 @@ import type { FactorCategory } from "./FactorCategory.js";
 /**
  * @description A factor chosen for an investigation. For an approved or not-needed one, name
  * and category are as they were at approval; ``is_active`` is current.
- * @type object
  */
 export type InvestigationFactorPublic = {
   id: string;
   /**
    * @description Categories of contributing factor, after ICAO Doc 9859 and the SHELL model.
-   * @type string
    */
   category: FactorCategory;
   name: string;

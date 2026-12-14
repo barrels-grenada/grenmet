@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateTimelineEntry } from "../clients/incidentsCreateTimelineEntry.js";
-import type {
-  IncidentsCreateTimelineEntryOptions,
-  IncidentsCreateTimelineEntryStatus201,
-  IncidentsCreateTimelineEntryStatus400,
-  IncidentsCreateTimelineEntryStatus401,
-  IncidentsCreateTimelineEntryStatus403,
-  IncidentsCreateTimelineEntryStatus404,
-  IncidentsCreateTimelineEntryStatus409,
-  IncidentsCreateTimelineEntryStatus422,
-} from "../models/IncidentsCreateTimelineEntry.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentTimelineCreate } from "../models/IncidentTimelineCreate.js";
+import type { IncidentTimelinePublic } from "../models/IncidentTimelinePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateTimelineEntryOptions = {
+  body: IncidentTimelineCreate;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreateTimelineEntryMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents/:incident_id/timeline" }] as const;
 
 export function incidentsCreateTimelineEntryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreateTimelineEntryMutationKey();
   return mutationOptions<
-    IncidentsCreateTimelineEntryStatus201,
+    IncidentTimelinePublic,
     ResponseErrorConfig<
-      | IncidentsCreateTimelineEntryStatus400
-      | IncidentsCreateTimelineEntryStatus401
-      | IncidentsCreateTimelineEntryStatus403
-      | IncidentsCreateTimelineEntryStatus404
-      | IncidentsCreateTimelineEntryStatus409
-      | IncidentsCreateTimelineEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateTimelineEntryOptions,
     TContext
@@ -58,27 +66,36 @@ export function incidentsCreateTimelineEntryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/timeline`
  * @description A time-stamped action on the shared timeline. `occurred_at` defaults to now. Timeline entries are never changed or removed.
  * @summary Record a response action
- * {@link /api/v1/incidents/org/incidents/:incident_id/timeline}
  */
 export function useIncidentsCreateTimelineEntry<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreateTimelineEntryStatus201,
+      IncidentTimelinePublic,
       ResponseErrorConfig<
-        | IncidentsCreateTimelineEntryStatus400
-        | IncidentsCreateTimelineEntryStatus401
-        | IncidentsCreateTimelineEntryStatus403
-        | IncidentsCreateTimelineEntryStatus404
-        | IncidentsCreateTimelineEntryStatus409
-        | IncidentsCreateTimelineEntryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreateTimelineEntryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useIncidentsCreateTimelineEntry<TContext>(
   const baseOptions = incidentsCreateTimelineEntryMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreateTimelineEntryStatus201,
+    IncidentTimelinePublic,
     ResponseErrorConfig<
-      | IncidentsCreateTimelineEntryStatus400
-      | IncidentsCreateTimelineEntryStatus401
-      | IncidentsCreateTimelineEntryStatus403
-      | IncidentsCreateTimelineEntryStatus404
-      | IncidentsCreateTimelineEntryStatus409
-      | IncidentsCreateTimelineEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateTimelineEntryOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreateTimelineEntryStatus201,
+    IncidentTimelinePublic,
     ResponseErrorConfig<
-      | IncidentsCreateTimelineEntryStatus400
-      | IncidentsCreateTimelineEntryStatus401
-      | IncidentsCreateTimelineEntryStatus403
-      | IncidentsCreateTimelineEntryStatus404
-      | IncidentsCreateTimelineEntryStatus409
-      | IncidentsCreateTimelineEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateTimelineEntryOptions,
     TContext
@@ -123,14 +140,14 @@ export function useIncidentsCreateTimelineEntry<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreateTimelineEntryStatus201,
+    IncidentTimelinePublic,
     ResponseErrorConfig<
-      | IncidentsCreateTimelineEntryStatus400
-      | IncidentsCreateTimelineEntryStatus401
-      | IncidentsCreateTimelineEntryStatus403
-      | IncidentsCreateTimelineEntryStatus404
-      | IncidentsCreateTimelineEntryStatus409
-      | IncidentsCreateTimelineEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateTimelineEntryOptions,
     TContext

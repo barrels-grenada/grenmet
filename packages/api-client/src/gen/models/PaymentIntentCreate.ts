@@ -9,19 +9,16 @@ export type PaymentIntentCreate = {
   /**
    * @minimum 1
    * @maximum 1000000000
-   * @type integer
    */
   amount_minor: number;
   /**
    * @pattern ^[A-Z]{3}$
    * @default 'XCD'
    * @example XCD
-   * @type string | undefined
    */
   currency?: string;
   /**
    * @default 'manual'
-   * @type string | undefined
    */
   provider?: ProviderKey;
   /**
@@ -29,7 +26,6 @@ export type PaymentIntentCreate = {
    * @maxLength 60
    * @pattern ^[a-z0-9]+(?:[._-][a-z0-9]+)*$
    * @example bookings.deposit
-   * @type string
    */
   source_type: string;
   source_id?: string | null;
@@ -39,7 +35,6 @@ export type PaymentIntentCreate = {
   customer_email?: string | null;
   /**
    * @description Small labels about the sale. Must not contain personal data.
-   * @type object | undefined
    */
   metadata?: {
     [key: string]: string | number | boolean;
@@ -47,7 +42,6 @@ export type PaymentIntentCreate = {
   /**
    * @minLength 8
    * @maxLength 120
-   * @type string
    */
   idempotency_key: string;
 };

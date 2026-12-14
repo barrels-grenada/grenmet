@@ -9,14 +9,26 @@ import { reviewDayRequestSchema } from "./reviewDayRequestSchema.js";
 import { reviewDayResultSchema } from "./reviewDayResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ReviewDayResult
+ */
 export const eregisterReviewRegisterDayStatus200Schema = reviewDayResultSchema;
 
-export const eregisterReviewRegisterDayStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterReviewRegisterDayStatus401Schema = apiErrorSchema;
 
-export const eregisterReviewRegisterDayStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterReviewRegisterDayStatus403Schema = apiErrorSchema;
 
+/**
+ * Response 422 Eregisterreviewregisterday
+ */
 export const eregisterReviewRegisterDayStatus422Schema = z.union([
   apiErrorSchema,
   validationErrorResponseSchema,
@@ -31,4 +43,7 @@ export const eregisterReviewRegisterDayErrorSchema = z.union([
   eregisterReviewRegisterDayStatus422Schema,
 ]);
 
+/**
+ * ReviewDayRequest
+ */
 export const eregisterReviewRegisterDayBodySchema = reviewDayRequestSchema;

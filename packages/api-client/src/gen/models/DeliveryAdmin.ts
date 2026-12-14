@@ -7,9 +7,7 @@ import type { DeliveryAdminPropertiesStatusEnum } from "./DeliveryAdminPropertie
 
 export type DeliveryAdmin = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   collection: string;
@@ -24,16 +22,12 @@ export type DeliveryAdmin = {
   reason: string | null;
   error: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   publish_at: string;
   processed_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

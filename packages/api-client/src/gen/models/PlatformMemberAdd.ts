@@ -7,20 +7,17 @@ import type { MembershipRole } from "./MembershipRole.js";
 
 /**
  * @description Superuser adds a person (by account id or email) as a member, with a reason.
- * @type object
  */
 export type PlatformMemberAdd = {
   user_id?: string | null;
   email?: string | null;
   /**
    * @default 'member'
-   * @type string | undefined
    */
   role?: MembershipRole;
   /**
    * @minLength 10
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

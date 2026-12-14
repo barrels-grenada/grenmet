@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsCreateApiKey } from "../clients/organisationsCreateApiKey.js";
-import type {
-  OrganisationsCreateApiKeyOptions,
-  OrganisationsCreateApiKeyStatus201,
-  OrganisationsCreateApiKeyStatus400,
-  OrganisationsCreateApiKeyStatus401,
-  OrganisationsCreateApiKeyStatus403,
-  OrganisationsCreateApiKeyStatus404,
-  OrganisationsCreateApiKeyStatus422,
-} from "../models/OrganisationsCreateApiKey.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyCreate } from "../models/ApiKeyCreate.js";
+import type { ApiKeyCreated } from "../models/ApiKeyCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsCreateApiKeyOptions = {
+  body: ApiKeyCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsCreateApiKeyMutationKey = () =>
   [{ url: "/api/v1/organisations/org/api-keys" }] as const;
 
 export function organisationsCreateApiKeyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsCreateApiKeyMutationKey();
   return mutationOptions<
-    OrganisationsCreateApiKeyStatus201,
+    ApiKeyCreated,
     ResponseErrorConfig<
-      | OrganisationsCreateApiKeyStatus400
-      | OrganisationsCreateApiKeyStatus401
-      | OrganisationsCreateApiKeyStatus403
-      | OrganisationsCreateApiKeyStatus404
-      | OrganisationsCreateApiKeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateApiKeyOptions,
     TContext
@@ -55,26 +58,31 @@ export function organisationsCreateApiKeyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/organisations/org/api-keys`
  * @description Admins and owners only. The response holds the only copy of the secret. 422 for an unknown scope; 403 when the organisation is not entitled to a scope's product. Lifetime defaults to 90 days, at most one year.
  * @summary Create an API key
- * {@link /api/v1/organisations/org/api-keys}
  */
 export function useOrganisationsCreateApiKey<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsCreateApiKeyStatus201,
+      ApiKeyCreated,
       ResponseErrorConfig<
-        | OrganisationsCreateApiKeyStatus400
-        | OrganisationsCreateApiKeyStatus401
-        | OrganisationsCreateApiKeyStatus403
-        | OrganisationsCreateApiKeyStatus404
-        | OrganisationsCreateApiKeyStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsCreateApiKeyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useOrganisationsCreateApiKey<TContext>(
   const baseOptions = organisationsCreateApiKeyMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsCreateApiKeyStatus201,
+    ApiKeyCreated,
     ResponseErrorConfig<
-      | OrganisationsCreateApiKeyStatus400
-      | OrganisationsCreateApiKeyStatus401
-      | OrganisationsCreateApiKeyStatus403
-      | OrganisationsCreateApiKeyStatus404
-      | OrganisationsCreateApiKeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateApiKeyOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsCreateApiKeyStatus201,
+    ApiKeyCreated,
     ResponseErrorConfig<
-      | OrganisationsCreateApiKeyStatus400
-      | OrganisationsCreateApiKeyStatus401
-      | OrganisationsCreateApiKeyStatus403
-      | OrganisationsCreateApiKeyStatus404
-      | OrganisationsCreateApiKeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateApiKeyOptions,
     TContext
@@ -117,13 +117,9 @@ export function useOrganisationsCreateApiKey<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsCreateApiKeyStatus201,
+    ApiKeyCreated,
     ResponseErrorConfig<
-      | OrganisationsCreateApiKeyStatus400
-      | OrganisationsCreateApiKeyStatus401
-      | OrganisationsCreateApiKeyStatus403
-      | OrganisationsCreateApiKeyStatus404
-      | OrganisationsCreateApiKeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateApiKeyOptions,
     TContext

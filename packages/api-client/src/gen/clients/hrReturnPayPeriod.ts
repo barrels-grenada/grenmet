@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrReturnPayPeriodOptions,
-  HrReturnPayPeriodResponses,
-} from "../models/HrReturnPayPeriod.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { PayPeriodReturn } from "../models/PayPeriodReturn.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrReturnPayPeriodResponses = {
+  "200": PayPeriodDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/return`
  * @description Needs organisation-wide hr.payroll.approve and a reason; never someone who submitted the period, added lines to it, has their own pay in it, or changed a pay profile or shift-worker default it relies on. The period reopens for changes.
  * @summary Return a pay period to the preparer
- * {@link /api/v1/hr/payroll/periods/:period_id/return}
  */
 export function hrReturnPayPeriod<ThrowOnError extends boolean = true>(
-  options: Options<HrReturnPayPeriodOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PayPeriodReturn;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrReturnPayPeriodResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrReturnPayPeriodResponses, ThrowOnError>>(
+    apiClient<HrReturnPayPeriodResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/periods/{period_id}/return",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrReturnPayPeriodResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsUndoDepositReceived } from "../clients/bookingsUndoDepositReceived.js";
-import type {
-  BookingsUndoDepositReceivedOptions,
-  BookingsUndoDepositReceivedStatus200,
-  BookingsUndoDepositReceivedStatus400,
-  BookingsUndoDepositReceivedStatus401,
-  BookingsUndoDepositReceivedStatus403,
-  BookingsUndoDepositReceivedStatus404,
-  BookingsUndoDepositReceivedStatus409,
-  BookingsUndoDepositReceivedStatus422,
-} from "../models/BookingsUndoDepositReceived.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsUndoDepositReceivedOptions = {
+  body?: never;
+  path: {
+    booking_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsUndoDepositReceivedMutationKey = () =>
   [
@@ -29,19 +33,22 @@ export const bookingsUndoDepositReceivedMutationKey = () =>
 
 export function bookingsUndoDepositReceivedMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsUndoDepositReceivedMutationKey();
   return mutationOptions<
-    BookingsUndoDepositReceivedStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsUndoDepositReceivedStatus400
-      | BookingsUndoDepositReceivedStatus401
-      | BookingsUndoDepositReceivedStatus403
-      | BookingsUndoDepositReceivedStatus404
-      | BookingsUndoDepositReceivedStatus409
-      | BookingsUndoDepositReceivedStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUndoDepositReceivedOptions,
     TContext
@@ -59,27 +66,36 @@ export function bookingsUndoDepositReceivedMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/bookings/org/bookings/{booking_id}/deposit-received`
  * @description Takes back a deposit receipt recorded in error, so the booking shows the deposit as due again. Audited, with a staff-only history note. 409 with a `code` when the booking has no such deposit, is cancelled, declined or no-show, or is not marked received. Owners, admins and members granted `bookings.deposits.manage`; API keys are not accepted.
  * @summary Undo a deposit marked as received
- * {@link /api/v1/bookings/org/bookings/:booking_id/deposit-received}
  */
 export function useBookingsUndoDepositReceived<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsUndoDepositReceivedStatus200,
+      BookingStudioDetail,
       ResponseErrorConfig<
-        | BookingsUndoDepositReceivedStatus400
-        | BookingsUndoDepositReceivedStatus401
-        | BookingsUndoDepositReceivedStatus403
-        | BookingsUndoDepositReceivedStatus404
-        | BookingsUndoDepositReceivedStatus409
-        | BookingsUndoDepositReceivedStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsUndoDepositReceivedOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +107,28 @@ export function useBookingsUndoDepositReceived<TContext>(
   const baseOptions = bookingsUndoDepositReceivedMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsUndoDepositReceivedStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsUndoDepositReceivedStatus400
-      | BookingsUndoDepositReceivedStatus401
-      | BookingsUndoDepositReceivedStatus403
-      | BookingsUndoDepositReceivedStatus404
-      | BookingsUndoDepositReceivedStatus409
-      | BookingsUndoDepositReceivedStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUndoDepositReceivedOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsUndoDepositReceivedStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsUndoDepositReceivedStatus400
-      | BookingsUndoDepositReceivedStatus401
-      | BookingsUndoDepositReceivedStatus403
-      | BookingsUndoDepositReceivedStatus404
-      | BookingsUndoDepositReceivedStatus409
-      | BookingsUndoDepositReceivedStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUndoDepositReceivedOptions,
     TContext
@@ -124,14 +140,14 @@ export function useBookingsUndoDepositReceived<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsUndoDepositReceivedStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsUndoDepositReceivedStatus400
-      | BookingsUndoDepositReceivedStatus401
-      | BookingsUndoDepositReceivedStatus403
-      | BookingsUndoDepositReceivedStatus404
-      | BookingsUndoDepositReceivedStatus409
-      | BookingsUndoDepositReceivedStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUndoDepositReceivedOptions,
     TContext

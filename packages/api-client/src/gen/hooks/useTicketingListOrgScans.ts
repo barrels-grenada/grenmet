@@ -11,47 +11,58 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListOrgScans } from "../clients/ticketingListOrgScans.js";
-import type {
-  TicketingListOrgScansOptions,
-  TicketingListOrgScansStatus200,
-  TicketingListOrgScansStatus400,
-  TicketingListOrgScansStatus401,
-  TicketingListOrgScansStatus403,
-  TicketingListOrgScansStatus404,
-  TicketingListOrgScansStatus422,
-} from "../models/TicketingListOrgScans.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingScanPage } from "../models/TicketingScanPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListOrgScansOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingListOrgScansQueryKey = ({
   path,
   query,
-}: Omit<TicketingListOrgScansOptions, "headers">) =>
+  headers,
+}: Omit<TicketingListOrgScansOptions, "headers"> & {
+  headers?: TicketingListOrgScansOptions["headers"];
+}) =>
   [
     { url: "/api/v1/ticketing/org/events/:event_id/scans", params: path },
     ...(query ? [query] : []),
   ] as const;
 
-type TicketingListOrgScansQueryKey = ReturnType<
+export type TicketingListOrgScansQueryKey = ReturnType<
   typeof ticketingListOrgScansQueryKey
 >;
 
 export function ticketingListOrgScansQueryOptions(
   { path, query, headers }: TicketingListOrgScansOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = ticketingListOrgScansQueryKey({ path, query });
+  const queryKey = ticketingListOrgScansQueryKey({ path, query, headers });
   return queryOptions<
-    TicketingListOrgScansStatus200,
+    TicketingScanPage,
     ResponseErrorConfig<
-      | TicketingListOrgScansStatus400
-      | TicketingListOrgScansStatus401
-      | TicketingListOrgScansStatus403
-      | TicketingListOrgScansStatus404
-      | TicketingListOrgScansStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TicketingListOrgScansStatus200,
+    TicketingScanPage,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +80,13 @@ export function ticketingListOrgScansQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/scans`
  * @description Scans of one event, newest first, 20 a page by default and at most 100. Each has the time, gate, printed number (empty when no ticket matched), outcome, whether it was typed and whether it was synced late. The scanned barcode is never returned. Needs ticketing.events.manage or ticketing.gates.manage.
  * @summary Recent scans of my organisation's event
- * {@link /api/v1/ticketing/org/events/:event_id/scans}
  */
 export function useTicketingListOrgScans<
-  TData = TicketingListOrgScansStatus200,
-  TQueryData = TicketingListOrgScansStatus200,
+  TData = TicketingScanPage,
+  TQueryData = TicketingScanPage,
   TQueryKey extends QueryKey = TicketingListOrgScansQueryKey,
 >(
   {
@@ -96,13 +107,9 @@ export function useTicketingListOrgScans<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingListOrgScansStatus200,
+        TicketingScanPage,
         ResponseErrorConfig<
-          | TicketingListOrgScansStatus400
-          | TicketingListOrgScansStatus401
-          | TicketingListOrgScansStatus403
-          | TicketingListOrgScansStatus404
-          | TicketingListOrgScansStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -110,7 +117,16 @@ export function useTicketingListOrgScans<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,15 +150,9 @@ export function useTicketingListOrgScans<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingListOrgScansStatus400
-      | TicketingListOrgScansStatus401
-      | TicketingListOrgScansStatus403
-      | TicketingListOrgScansStatus404
-      | TicketingListOrgScansStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

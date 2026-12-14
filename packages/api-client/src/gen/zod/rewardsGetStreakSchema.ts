@@ -8,22 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { streakPublicSchema } from "./streakPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const rewardsGetStreakStatus200Schema = streakPublicSchema.describe(
-  "Consecutive Grenada calendar days with a venue check-in."
-);
+/**
+ * StreakPublic
+ * Consecutive Grenada calendar days with a venue check-in.
+ */
+export const rewardsGetStreakStatus200Schema = streakPublicSchema;
 
-export const rewardsGetStreakStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetStreakStatus401Schema = apiErrorSchema;
 
-export const rewardsGetStreakStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetStreakStatus403Schema = apiErrorSchema;
 
-export const rewardsGetStreakStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const rewardsGetStreakStatus422Schema = validationErrorResponseSchema;
 
 export const rewardsGetStreakResponseSchema = rewardsGetStreakStatus200Schema;
 

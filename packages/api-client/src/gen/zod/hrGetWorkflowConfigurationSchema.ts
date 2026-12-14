@@ -8,23 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { workflowConfigurationPublicSchema } from "./workflowConfigurationPublicSchema.js";
 
+/**
+ * Response Hrgetworkflowconfiguration
+ */
 export const hrGetWorkflowConfigurationStatus200Schema = z.array(
   workflowConfigurationPublicSchema
 );
 
-export const hrGetWorkflowConfigurationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetWorkflowConfigurationStatus401Schema = apiErrorSchema;
 
-export const hrGetWorkflowConfigurationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetWorkflowConfigurationStatus403Schema = apiErrorSchema;
 
-export const hrGetWorkflowConfigurationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetWorkflowConfigurationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetWorkflowConfigurationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetWorkflowConfigurationResponseSchema =
   hrGetWorkflowConfigurationStatus200Schema;

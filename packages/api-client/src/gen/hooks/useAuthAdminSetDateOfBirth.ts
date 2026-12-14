@@ -11,32 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminSetDateOfBirth } from "../clients/authAdminSetDateOfBirth.js";
-import type {
-  AuthAdminSetDateOfBirthOptions,
-  AuthAdminSetDateOfBirthStatus200,
-  AuthAdminSetDateOfBirthStatus401,
-  AuthAdminSetDateOfBirthStatus403,
-  AuthAdminSetDateOfBirthStatus404,
-  AuthAdminSetDateOfBirthStatus422,
-  AuthAdminSetDateOfBirthStatus429,
-} from "../models/AuthAdminSetDateOfBirth.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DateOfBirthStaffSet } from "../models/DateOfBirthStaffSet.js";
+import type { DateOfBirthStaffView } from "../models/DateOfBirthStaffView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+
+type AuthAdminSetDateOfBirthStatus429 = ApiError | ErrorMessage;
+
+type AuthAdminSetDateOfBirthOptions = {
+  body: DateOfBirthStaffSet;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminSetDateOfBirthMutationKey = () =>
   [{ url: "/api/v1/auth/admin/people/:user_id/date-of-birth" }] as const;
 
 export function authAdminSetDateOfBirthMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminSetDateOfBirthMutationKey();
   return mutationOptions<
-    AuthAdminSetDateOfBirthStatus200,
+    DateOfBirthStaffView,
     ResponseErrorConfig<
-      | AuthAdminSetDateOfBirthStatus401
-      | AuthAdminSetDateOfBirthStatus403
-      | AuthAdminSetDateOfBirthStatus404
-      | AuthAdminSetDateOfBirthStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | AuthAdminSetDateOfBirthStatus429
     >,
     AuthAdminSetDateOfBirthOptions,
@@ -55,26 +64,35 @@ export function authAdminSetDateOfBirthMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/auth/admin/people/{user_id}/date-of-birth`
  * @description Sets any date of birth, including an earlier one or one added again after removal. Needs the `user.date_of_birth.override` permission and a fresh step-up sign-in. A reason (3 to 500 characters) is required and goes in the audit entry only; the date is never audited. Not available for the caller's own account.
  * @summary Set a person's date of birth (support)
- * {@link /api/v1/auth/admin/people/:user_id/date-of-birth}
  */
 export function useAuthAdminSetDateOfBirth<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminSetDateOfBirthStatus200,
+      DateOfBirthStaffView,
       ResponseErrorConfig<
-        | AuthAdminSetDateOfBirthStatus401
-        | AuthAdminSetDateOfBirthStatus403
-        | AuthAdminSetDateOfBirthStatus404
-        | AuthAdminSetDateOfBirthStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | AuthAdminSetDateOfBirthStatus429
       >,
       AuthAdminSetDateOfBirthOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,12 +104,12 @@ export function useAuthAdminSetDateOfBirth<TContext>(
   const baseOptions = authAdminSetDateOfBirthMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminSetDateOfBirthStatus200,
+    DateOfBirthStaffView,
     ResponseErrorConfig<
-      | AuthAdminSetDateOfBirthStatus401
-      | AuthAdminSetDateOfBirthStatus403
-      | AuthAdminSetDateOfBirthStatus404
-      | AuthAdminSetDateOfBirthStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | AuthAdminSetDateOfBirthStatus429
     >,
     AuthAdminSetDateOfBirthOptions,
@@ -99,12 +117,12 @@ export function useAuthAdminSetDateOfBirth<TContext>(
   >;
 
   return useMutation<
-    AuthAdminSetDateOfBirthStatus200,
+    DateOfBirthStaffView,
     ResponseErrorConfig<
-      | AuthAdminSetDateOfBirthStatus401
-      | AuthAdminSetDateOfBirthStatus403
-      | AuthAdminSetDateOfBirthStatus404
-      | AuthAdminSetDateOfBirthStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | AuthAdminSetDateOfBirthStatus429
     >,
     AuthAdminSetDateOfBirthOptions,
@@ -117,12 +135,12 @@ export function useAuthAdminSetDateOfBirth<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminSetDateOfBirthStatus200,
+    DateOfBirthStaffView,
     ResponseErrorConfig<
-      | AuthAdminSetDateOfBirthStatus401
-      | AuthAdminSetDateOfBirthStatus403
-      | AuthAdminSetDateOfBirthStatus404
-      | AuthAdminSetDateOfBirthStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | AuthAdminSetDateOfBirthStatus429
     >,
     AuthAdminSetDateOfBirthOptions,

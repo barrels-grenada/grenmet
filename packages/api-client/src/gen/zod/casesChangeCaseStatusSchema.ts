@@ -9,49 +9,71 @@ import { caseDetailSchema } from "./caseDetailSchema.js";
 import { caseStatusChangeSchema } from "./caseStatusChangeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Case Id
+ */
 export const casesChangeCaseStatusPathCaseIdSchema = z.string();
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesChangeCaseStatusPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesChangeCaseStatusHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const casesChangeCaseStatusStatus200Schema = caseDetailSchema.describe(
-  "Assessments oldest first; actions by due date. ``investigation`` is null until\nthe investigation is first written."
-);
+/**
+ * CaseDetail
+ * Assessments oldest first; actions by due date. ``investigation`` is null until
+ * the investigation is first written.
+ */
+export const casesChangeCaseStatusStatus200Schema = caseDetailSchema;
 
-export const casesChangeCaseStatusStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeCaseStatusStatus400Schema = apiErrorSchema;
 
-export const casesChangeCaseStatusStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeCaseStatusStatus401Schema = apiErrorSchema;
 
-export const casesChangeCaseStatusStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeCaseStatusStatus403Schema = apiErrorSchema;
 
-export const casesChangeCaseStatusStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeCaseStatusStatus404Schema = apiErrorSchema;
 
-export const casesChangeCaseStatusStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeCaseStatusStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const casesChangeCaseStatusStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const casesChangeCaseStatusResponseSchema =
   casesChangeCaseStatusStatus200Schema;
@@ -65,24 +87,19 @@ export const casesChangeCaseStatusErrorSchema = z.union([
   casesChangeCaseStatusStatus422Schema,
 ]);
 
-export const casesChangeCaseStatusBodySchema = caseStatusChangeSchema.describe(
-  "``no_risk`` closes a case in which no hazard was found; it needs ``reason``.\nReopening a closed case (to ``assessing``) needs ``reason`` too."
-);
+/**
+ * CaseStatusChange
+ * ``no_risk`` closes a case in which no hazard was found; it needs ``reason``.
+ * Reopening a closed case (to ``assessing``) needs ``reason`` too.
+ */
+export const casesChangeCaseStatusBodySchema = caseStatusChangeSchema;
 
 export const casesChangeCaseStatusPathSchema = z.object({
-  case_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesChangeCaseStatusPathCaseIdSchema,
+  programme: casesChangeCaseStatusPathProgrammeSchema,
 });
 
 export const casesChangeCaseStatusHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesChangeCaseStatusHeaderXBarrelsOrganisationSchema,
 });

@@ -4,38 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterGetStationSettingsOptions,
-  EregisterGetStationSettingsResponses,
-} from "../models/EregisterGetStationSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationSettings } from "../models/StationSettings.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterGetStationSettingsResponses = {
+  "200": StationSettings;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/eregister/stations/{station_id}/settings`
  * @description The fixed amounts (hPa) the register uses to work out the pressures from the barometer as read: station pressure = barometer + `total_correction_hpa`; QFE = station + `qfe_offset_hpa`; mean sea level pressure = station + `sea_level_offset_hpa`; QNH = sea level + `qnh_offset_hpa`. 78958 holds the owner-confirmed 0.0, 0.3, 1.0 and 0.1; an amount not yet supplied is null and listed in `pending`. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary Station pressure amounts
- * {@link /api/v1/eregister/stations/:station_id/settings}
  */
 export function eregisterGetStationSettings<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterGetStationSettingsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        station_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterGetStationSettingsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterGetStationSettingsResponses, ThrowOnError>
+  >(
+    apiClient<EregisterGetStationSettingsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/stations/{station_id}/settings",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterGetStationSettingsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

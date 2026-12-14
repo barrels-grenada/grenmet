@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingCreateInvoiceOptions,
-  BillingCreateInvoiceResponses,
-} from "../models/BillingCreateInvoice.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { InvoiceDraftWrite } from "../models/InvoiceDraftWrite.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingCreateInvoiceResponses = {
+  "201": InvoiceDetailPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/billing/invoices`
  * @description Create a draft with its lines. Totals are computed on the server in minor units, rounding half-up per line; omitted tax rates use the configured default.
  * @summary Create a draft invoice
- * {@link /api/v1/billing/invoices}
  */
 export function billingCreateInvoice<ThrowOnError extends boolean = true>(
-  options: Options<BillingCreateInvoiceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: InvoiceDraftWrite;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BillingCreateInvoiceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BillingCreateInvoiceResponses, ThrowOnError>>(
+    apiClient<BillingCreateInvoiceResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/billing/invoices",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingCreateInvoiceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

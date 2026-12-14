@@ -5,7 +5,6 @@
 
 /**
  * @description Flag key to on/off for the caller. Only flags marked exposed appear.
- * @type object
  */
 export type FeatureFlagEvaluation = {
   flags: {

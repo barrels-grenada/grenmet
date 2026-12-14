@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
-import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
+import { loadStaffRecord } from "@/lib/hr-staff";
 import StaffRecordPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -17,8 +17,7 @@ vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
 }));
 vi.mock("@/lib/hr-staff", () => ({
-  loadOrganisationStaff: vi.fn(),
-  loadOrganisationGrades: vi.fn(),
+  loadStaffRecord: vi.fn(),
 }));
 
 const GAA = {
@@ -57,28 +56,11 @@ const ADA = {
   service_details_source: "Personnel file, 2019",
   supervisor_id: SUPERVISOR_ID,
   staff_approval_ready: true,
-};
-const SUPERVISOR = {
-  ...ADA,
-  user_id: SUPERVISOR_ID,
-  name: "Sam Supervisor",
-  email: "sam@example.com",
-  number: "S-009",
-  employee_number: null,
-  supervisor_id: null,
-  employment_type: null,
-  start_date: null,
-  continuous_service_date: null,
-  service_details_source: null,
-};
-const GRADE = {
-  id: "grade-1",
-  department_id: "dep-1",
-  code: "OFFICER",
-  label: "Officer II",
-  rank: 3,
-  establishment_band: null,
-  is_active: true,
+  department_name: "Air Traffic Services",
+  grade_label: "Officer II",
+  supervisor_name: "Sam Supervisor",
+  end_date: null,
+  employment_status: "ACTIVE" as const,
 };
 
 const NOT_ADMIN_NOTICE = /Staff records are for HR administrators/u;
@@ -99,29 +81,20 @@ function givenOrganisations(
 
 beforeEach(() => {
   vi.mocked(loadMyOrganisations).mockReset();
-  vi.mocked(loadOrganisationStaff).mockReset();
-  vi.mocked(loadOrganisationGrades).mockReset();
+  vi.mocked(loadStaffRecord).mockReset();
 });
 
 describe("staff record (/<orgSlug>/staff/<userId>)", () => {
-  it("shows one person's record, with the grade and supervisor named and empty facts as not set", async () => {
+  it("shows one person's record with the names the API resolved and empty facts as not set", async () => {
     givenOrganisations();
-    vi.mocked(loadOrganisationStaff).mockResolvedValue({
-      ok: true,
-      staff: [ADA, SUPERVISOR],
-    });
-    vi.mocked(loadOrganisationGrades).mockResolvedValue({
-      ok: true,
-      grades: [GRADE],
-    });
+    vi.mocked(loadStaffRecord).mockResolvedValue({ ok: true, record: ADA });
     render(await StaffRecordPage(params("gaa", ADA_ID)));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Ada Example" })
     ).toBeInTheDocument();
     // Read with the id from the person's own organisation, after the slug check.
-    expect(loadOrganisationStaff).toHaveBeenCalledWith("tok-1", GAA.id);
-    expect(loadOrganisationGrades).toHaveBeenCalledWith("tok-1", GAA.id);
+    expect(loadStaffRecord).toHaveBeenCalledWith("tok-1", GAA.id, ADA_ID);
 
     const access = screen.getByRole("heading", {
       name: "Account and access",
@@ -135,26 +108,40 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
       screen.getByRole("heading", { name: "Employment and service" })
         .parentElement as HTMLElement
     );
+    expect(employment.getByText("Air Traffic Services")).toBeInTheDocument();
     expect(employment.getByText("Officer II")).toBeInTheDocument();
     expect(employment.getByText("Full time")).toBeInTheDocument();
+    expect(employment.getByText("Active")).toBeInTheDocument();
     // Start and continuous service are both 4 March 2019 for Ada.
     expect(employment.getAllByText("4 March 2019")).toHaveLength(2);
     expect(employment.getByText("Sam Supervisor")).toBeInTheDocument();
     expect(employment.getByText("Personnel file, 2019")).toBeInTheDocument();
     expect(employment.getByText("E-100")).toBeInTheDocument();
-    // Both probation dates are empty for Ada: shown as not set, not hidden.
-    expect(employment.getAllByText("Not set")).toHaveLength(2);
+    // Probation dates and the last day are empty for Ada: shown as not set, not hidden.
+    expect(employment.getAllByText("Not set")).toHaveLength(3);
   });
 
-  it("names a supervisor who is not on this staff list as set, without showing a raw id", async () => {
+  it("shows the last day of employment and the ended status for someone who has left", async () => {
     givenOrganisations();
-    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+    vi.mocked(loadStaffRecord).mockResolvedValue({
       ok: true,
-      staff: [ADA],
+      record: {
+        ...ADA,
+        end_date: "2026-11-30",
+        employment_status: "TERMINATED",
+      },
     });
-    vi.mocked(loadOrganisationGrades).mockResolvedValue({
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+
+    expect(screen.getByText("30 November 2026")).toBeInTheDocument();
+    expect(screen.getByText("Ended")).toBeInTheDocument();
+  });
+
+  it("says a supervisor who is not on this staff list is set, without showing a raw id", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({
       ok: true,
-      grades: [GRADE],
+      record: { ...ADA, supervisor_name: null },
     });
     render(await StaffRecordPage(params("gaa", ADA_ID)));
 
@@ -164,45 +151,11 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     expect(screen.queryByText(SUPERVISOR_ID)).not.toBeInTheDocument();
   });
 
-  it("keeps the record visible and says the grade could not load when only the grade read fails", async () => {
+  it("says no record was found when the API does not know the id, and never shows an empty record", async () => {
     givenOrganisations();
-    vi.mocked(loadOrganisationStaff).mockResolvedValue({
-      ok: true,
-      staff: [ADA, SUPERVISOR],
-    });
-    vi.mocked(loadOrganisationGrades).mockResolvedValue({
+    vi.mocked(loadStaffRecord).mockResolvedValue({
       ok: false,
-      reason: "unavailable",
-    });
-    render(await StaffRecordPage(params("gaa", ADA_ID)));
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Ada Example" })
-    ).toBeInTheDocument();
-    expect(screen.getByText("could not load just now")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("says the grade is not recognised when it is not in the organisation's grade list", async () => {
-    givenOrganisations();
-    vi.mocked(loadOrganisationStaff).mockResolvedValue({
-      ok: true,
-      staff: [ADA, SUPERVISOR],
-    });
-    vi.mocked(loadOrganisationGrades).mockResolvedValue({
-      ok: true,
-      grades: [],
-    });
-    render(await StaffRecordPage(params("gaa", ADA_ID)));
-
-    expect(screen.getByText("not recognised")).toBeInTheDocument();
-  });
-
-  it("says no record was found when the id is not on this organisation's list, and never shows an empty record", async () => {
-    givenOrganisations();
-    vi.mocked(loadOrganisationStaff).mockResolvedValue({
-      ok: true,
-      staff: [SUPERVISOR],
+      reason: "not-found",
     });
     render(await StaffRecordPage(params("gaa", ADA_ID)));
 
@@ -212,13 +165,12 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     expect(
       screen.getByRole("link", { name: "Back to the staff list" })
     ).toHaveAttribute("href", "/gaa/staff");
-    expect(loadOrganisationGrades).not.toHaveBeenCalled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("explains that records are for HR administrators when the API refuses, without an alert", async () => {
     givenOrganisations();
-    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+    vi.mocked(loadStaffRecord).mockResolvedValue({
       ok: false,
       reason: "not-admin",
     });
@@ -226,12 +178,11 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
 
     expect(screen.getByText(NOT_ADMIN_NOTICE)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(loadOrganisationGrades).not.toHaveBeenCalled();
   });
 
-  it("says the record could not load when the staff read fails, and never shows an empty record", async () => {
+  it("says the record could not load when the read fails, and never shows an empty record", async () => {
     givenOrganisations();
-    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+    vi.mocked(loadStaffRecord).mockResolvedValue({
       ok: false,
       reason: "unavailable",
     });
@@ -243,37 +194,24 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("uses the no-access wording for a slug outside the person's list, and never reads staff", async () => {
+  it("uses the no-access wording for a slug outside the person's list, and never reads the record", async () => {
     givenOrganisations();
     render(await StaffRecordPage(params("elsewhere", ADA_ID)));
 
     expect(
       screen.getByRole("heading", { name: "No access to this organisation" })
     ).toBeInTheDocument();
-    expect(loadOrganisationStaff).not.toHaveBeenCalled();
+    expect(loadStaffRecord).not.toHaveBeenCalled();
   });
 
-  it("uses the same no-access wording when the API will not show the organisation", async () => {
-    givenOrganisations();
-    vi.mocked(loadOrganisationStaff).mockResolvedValue({
-      ok: false,
-      reason: "not-found",
-    });
-    render(await StaffRecordPage(params("gaa", ADA_ID)));
-
-    expect(
-      screen.getByRole("heading", { name: "No access to this organisation" })
-    ).toBeInTheDocument();
-  });
-
-  it("shows the no-access page when the person has no HR organisations, without reading staff", async () => {
+  it("shows the no-access page when the person has no HR organisations, without reading the record", async () => {
     givenOrganisations([]);
     render(await StaffRecordPage(params("gaa", ADA_ID)));
 
     expect(
       screen.queryByRole("heading", { name: "Ada Example" })
     ).not.toBeInTheDocument();
-    expect(loadOrganisationStaff).not.toHaveBeenCalled();
+    expect(loadStaffRecord).not.toHaveBeenCalled();
   });
 
   it("says the organisation could not load when the organisation list fails, and reads nothing", async () => {
@@ -283,6 +221,6 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "We could not load this organisation just now."
     );
-    expect(loadOrganisationStaff).not.toHaveBeenCalled();
+    expect(loadStaffRecord).not.toHaveBeenCalled();
   });
 });

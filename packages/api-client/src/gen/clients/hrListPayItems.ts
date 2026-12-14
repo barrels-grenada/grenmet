@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListPayItemsOptions,
-  HrListPayItemsResponses,
-} from "../models/HrListPayItems.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayItemsPublic } from "../models/PayItemsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPayItemsResponses = {
+  "200": PayItemsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/items`
  * @description The pay item catalogue: what is counted, how, and whether the rule is still provisional. No rates or amounts. A new organisation has none.
  * @summary List the organisation's pay items
- * {@link /api/v1/hr/payroll/items}
  */
 export function hrListPayItems<ThrowOnError extends boolean = true>(
-  options: Options<HrListPayItemsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrListPayItemsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListPayItemsResponses, ThrowOnError>>(
+    apiClient<HrListPayItemsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/items",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListPayItemsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

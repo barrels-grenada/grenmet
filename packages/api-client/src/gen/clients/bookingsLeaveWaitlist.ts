@@ -4,28 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsLeaveWaitlistOptions,
-  BookingsLeaveWaitlistResponses,
-} from "../models/BookingsLeaveWaitlist.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsLeaveWaitlistResponses = {
+  "204": unknown;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/public/waitlist/{token}/leave`
  * @description Closes the waitlist entry the leave link in a waitlist mail belongs to. The link is also the one-click `List-Unsubscribe` target (RFC 8058), so any body is accepted. Leaving twice is harmless. Unknown, expired or tampered links answer 404.
  * @summary Leave the waitlist
- * {@link /api/v1/bookings/public/waitlist/:token/leave}
  */
 export function bookingsLeaveWaitlist<ThrowOnError extends boolean = true>(
-  options: Options<BookingsLeaveWaitlistOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        token: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsLeaveWaitlistResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsLeaveWaitlistResponses, ThrowOnError>
+  >(
+    apiClient<BookingsLeaveWaitlistResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/waitlist/{token}/leave",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsLeaveWaitlistResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

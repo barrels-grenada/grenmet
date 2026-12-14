@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * TransportShift
+ */
 export const transportShiftSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Starttime
+   */
   startTime: z.string(),
+  /**
+   * Endtime
+   */
   endTime: z.string(),
 });

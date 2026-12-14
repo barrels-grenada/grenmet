@@ -7,13 +7,11 @@ import type { GuidanceSystemPropertiesFeatureTypeEnum } from "./GuidanceSystemPr
 
 /**
  * @description Start tracking a system by hand. The label (GMS season-sequence) is assigned.
- * @type object
  */
 export type TropicalSystemCreate = {
   /**
    * @minLength 1
    * @maxLength 300
-   * @type string
    */
   name: string;
   feature_type: GuidanceSystemPropertiesFeatureTypeEnum;

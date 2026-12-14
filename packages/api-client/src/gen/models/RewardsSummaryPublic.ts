@@ -8,11 +8,9 @@ import type { RewardsSummaryAppPublic } from "./RewardsSummaryAppPublic.js";
 
 /**
  * @description The signed-in person's Barrels-wide level and points (#2729).
- *
  * ``points_for_next_level`` is the band size: the points from this level's
  * threshold to the next one (null at the top level). Progress is
  * ``points_into_level / points_for_next_level``.
- * @type object
  */
 export type RewardsSummaryPublic = {
   points: number;

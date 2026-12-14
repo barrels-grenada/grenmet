@@ -6,12 +6,10 @@
 export type PolicyInput = {
   /**
    * @default false
-   * @type boolean | undefined
    */
   allow_self_approval?: boolean;
   /**
    * @default true
-   * @type boolean | undefined
    */
   require_distinct_approvers?: boolean;
 };

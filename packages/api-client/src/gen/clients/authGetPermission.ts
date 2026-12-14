@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetPermissionOptions,
-  AuthGetPermissionResponses,
-} from "../models/AuthGetPermission.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PermissionPublic } from "../models/PermissionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetPermissionResponses = {
+  "200": PermissionPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/permissions/{permission_id}`
  * @description Return a permission by ID (superuser only).
  * @summary Get permission by ID
- * {@link /api/v1/auth/permissions/:permission_id}
  */
 export function authGetPermission<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetPermissionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        permission_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGetPermissionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGetPermissionResponses, ThrowOnError>>(
+    apiClient<AuthGetPermissionResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/permissions/{permission_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetPermissionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

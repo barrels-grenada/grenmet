@@ -9,18 +9,14 @@ import type { ProductGuidance } from "./ProductGuidance.js";
 export type OutlookStoredProduct = {
   guidance?: ProductGuidance | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   values: OutlookValuesDraft;
   revision: number;
   publishedRevision: number | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updatedAt: string;
   kind: "outlook";

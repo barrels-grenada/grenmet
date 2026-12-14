@@ -11,35 +11,40 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetMyNetwork } from "../clients/eventsGetMyNetwork.js";
-import type {
-  EventsGetMyNetworkStatus200,
-  EventsGetMyNetworkStatus401,
-  EventsGetMyNetworkStatus404,
-  EventsGetMyNetworkStatus422,
-  EventsGetMyNetworkStatus429,
-} from "../models/EventsGetMyNetwork.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { NetworkPublic } from "../models/NetworkPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetMyNetworkStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetMyNetworkQueryKey = () =>
   [{ url: "/api/v1/events/me/network" }] as const;
 
-type EventsGetMyNetworkQueryKey = ReturnType<typeof eventsGetMyNetworkQueryKey>;
+export type EventsGetMyNetworkQueryKey = ReturnType<
+  typeof eventsGetMyNetworkQueryKey
+>;
 
 export function eventsGetMyNetworkQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetMyNetworkQueryKey();
   return queryOptions<
-    EventsGetMyNetworkStatus200,
+    NetworkPublic,
     ResponseErrorConfig<
-      | EventsGetMyNetworkStatus401
-      | EventsGetMyNetworkStatus404
-      | EventsGetMyNetworkStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetMyNetworkStatus429
     >,
-    EventsGetMyNetworkStatus200,
+    NetworkPublic,
     typeof queryKey
   >({
     queryKey,
@@ -54,23 +59,23 @@ export function eventsGetMyNetworkQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/me/network`
  * @description Connections, pending requests both ways, and people you may know.
  * @summary Get my network
- * {@link /api/v1/events/me/network}
  */
 export function useEventsGetMyNetwork<
-  TData = EventsGetMyNetworkStatus200,
-  TQueryData = EventsGetMyNetworkStatus200,
+  TData = NetworkPublic,
+  TQueryData = NetworkPublic,
   TQueryKey extends QueryKey = EventsGetMyNetworkQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetMyNetworkStatus200,
+        NetworkPublic,
         ResponseErrorConfig<
-          | EventsGetMyNetworkStatus401
-          | EventsGetMyNetworkStatus404
-          | EventsGetMyNetworkStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetMyNetworkStatus429
         >,
         TData,
@@ -79,7 +84,16 @@ export function useEventsGetMyNetwork<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,14 +111,12 @@ export function useEventsGetMyNetwork<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetMyNetworkStatus401
-      | EventsGetMyNetworkStatus404
-      | EventsGetMyNetworkStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetMyNetworkStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

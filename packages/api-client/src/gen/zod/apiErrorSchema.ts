@@ -5,8 +5,13 @@
 
 import * as z from "zod";
 
-export const apiErrorSchema = z
-  .object({
-    detail: z.string(),
-  })
-  .describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const apiErrorSchema = z.object({
+  /**
+   * Detail
+   */
+  detail: z.string(),
+});

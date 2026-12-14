@@ -11,35 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { featureListStaleFlags } from "../clients/featureListStaleFlags.js";
-import type {
-  FeatureListStaleFlagsStatus200,
-  FeatureListStaleFlagsStatus401,
-  FeatureListStaleFlagsStatus403,
-  FeatureListStaleFlagsStatus422,
-} from "../models/FeatureListStaleFlags.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagAdminList } from "../models/FeatureFlagAdminList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const featureListStaleFlagsQueryKey = () =>
   [{ url: "/api/v1/feature-flags/admin/stale" }] as const;
 
-type FeatureListStaleFlagsQueryKey = ReturnType<
+export type FeatureListStaleFlagsQueryKey = ReturnType<
   typeof featureListStaleFlagsQueryKey
 >;
 
 export function featureListStaleFlagsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = featureListStaleFlagsQueryKey();
   return queryOptions<
-    FeatureListStaleFlagsStatus200,
-    ResponseErrorConfig<
-      | FeatureListStaleFlagsStatus401
-      | FeatureListStaleFlagsStatus403
-      | FeatureListStaleFlagsStatus422
-    >,
-    FeatureListStaleFlagsStatus200,
+    FeatureFlagAdminList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    FeatureFlagAdminList,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function featureListStaleFlagsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/feature-flags/admin/stale`
  * @description Flags past their expires_at or review_by date: the cleanup list. Superuser only.
  * @summary List stale feature flags
- * {@link /api/v1/feature-flags/admin/stale}
  */
 export function useFeatureListStaleFlags<
-  TData = FeatureListStaleFlagsStatus200,
-  TQueryData = FeatureListStaleFlagsStatus200,
+  TData = FeatureFlagAdminList,
+  TQueryData = FeatureFlagAdminList,
   TQueryKey extends QueryKey = FeatureListStaleFlagsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        FeatureListStaleFlagsStatus200,
-        ResponseErrorConfig<
-          | FeatureListStaleFlagsStatus401
-          | FeatureListStaleFlagsStatus403
-          | FeatureListStaleFlagsStatus422
-        >,
+        FeatureFlagAdminList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +97,8 @@ export function useFeatureListStaleFlags<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | FeatureListStaleFlagsStatus401
-      | FeatureListStaleFlagsStatus403
-      | FeatureListStaleFlagsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

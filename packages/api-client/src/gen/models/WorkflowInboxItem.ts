@@ -7,24 +7,18 @@ import type { WorkflowType } from "./WorkflowType.js";
 
 export type WorkflowInboxItem = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   instance_id: string;
   workflow_type: WorkflowType;
   entity_type: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   entity_id: string;
   department_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   requested_by_user_id: string;
   requester_name?: string | null;
@@ -34,17 +28,14 @@ export type WorkflowInboxItem = {
   step_id?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_required?: boolean;
   /**
    * @default 'APPROVAL'
-   * @type string | undefined
    */
   purpose?: string;
   /**
    * @default 'Approval'
-   * @type string | undefined
    */
   label?: string;
 };

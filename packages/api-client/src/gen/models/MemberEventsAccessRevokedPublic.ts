@@ -5,16 +5,13 @@
 
 /**
  * @description Answer to an Events app session's removal: only Events access ended.
- *
  * The membership stays (``DELETE .../members/{membership_id}`` answers 204 for an
  * account session, which removes it from the whole organisation).
- * @type object
  */
 export type MemberEventsAccessRevokedPublic = {
   membership_id: string;
   /**
    * @default 'events'
-   * @type string | undefined
    */
   scope?: "events";
   grants_revoked: number;

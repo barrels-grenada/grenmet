@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingOfflineTicketsOptions,
-  TicketingOfflineTicketsResponses,
-} from "../models/TicketingOfflineTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketingOfflineList } from "../models/TicketingOfflineList.js";
+import type { TicketingOfflineUnavailableBody } from "../models/TicketingOfflineUnavailableBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingOfflineTicketsResponses = {
+  "200": TicketingOfflineList;
+  "401": ApiError;
+  "403": ApiError;
+  "409": TicketingOfflineUnavailableBody;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/ticketing/public/offline-tickets`
  * @description Every ticket on the pairing's event, so a phone can check tickets while it has no signal. Barcodes are never sent: each is an HMAC-SHA256 keyed with this pairing's hash_key, cut to 32 hex characters. States: valid, void, admitted (with the first admission's time and gate). No personal data. Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters, since the hashes could then be reversed. The key is known to the phone, so this stops correlation across pairings only, not guessing weak barcodes. Limited to 4 reads a minute per pairing.
  * @summary The event's ticket list for offline checking
- * {@link /api/v1/ticketing/public/offline-tickets}
  */
 export function ticketingOfflineTickets<ThrowOnError extends boolean = true>(
-  options: Options<TicketingOfflineTicketsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<TicketingOfflineTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingOfflineTicketsResponses, ThrowOnError>
+  >(
+    apiClient<TicketingOfflineTicketsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/public/offline-tickets",
-      security: [{ type: "apiKey", name: "Authorization", in: "header" }],
+      security: [securitySchemes.TicketingPairing],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingOfflineTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

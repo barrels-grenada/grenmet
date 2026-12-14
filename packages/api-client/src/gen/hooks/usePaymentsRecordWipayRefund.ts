@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsRecordWipayRefund } from "../clients/paymentsRecordWipayRefund.js";
-import type {
-  PaymentsRecordWipayRefundOptions,
-  PaymentsRecordWipayRefundStatus201,
-  PaymentsRecordWipayRefundStatus400,
-  PaymentsRecordWipayRefundStatus401,
-  PaymentsRecordWipayRefundStatus403,
-  PaymentsRecordWipayRefundStatus404,
-  PaymentsRecordWipayRefundStatus409,
-  PaymentsRecordWipayRefundStatus422,
-} from "../models/PaymentsRecordWipayRefund.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentRefundPublic } from "../models/PaymentRefundPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WiPayRefundRecord } from "../models/WiPayRefundRecord.js";
+
+type PaymentsRecordWipayRefundOptions = {
+  body: WiPayRefundRecord;
+  path: {
+    intent_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const paymentsRecordWipayRefundMutationKey = () =>
   [{ url: "/api/v1/payments/org/intents/:intent_id/wipay-refunds" }] as const;
 
 export function paymentsRecordWipayRefundMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsRecordWipayRefundMutationKey();
   return mutationOptions<
-    PaymentsRecordWipayRefundStatus201,
+    PaymentRefundPublic,
     ResponseErrorConfig<
-      | PaymentsRecordWipayRefundStatus400
-      | PaymentsRecordWipayRefundStatus401
-      | PaymentsRecordWipayRefundStatus403
-      | PaymentsRecordWipayRefundStatus404
-      | PaymentsRecordWipayRefundStatus409
-      | PaymentsRecordWipayRefundStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsRecordWipayRefundOptions,
     TContext
@@ -58,27 +66,36 @@ export function paymentsRecordWipayRefundMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/payments/org/intents/{intent_id}/wipay-refunds`
  * @description WiPay has no refund API: the business refunds in its WiPay dashboard and this records it. The WiPay reference is the idempotency key, so a repeat of the same refund is answered with the first record. Refused when the total would exceed what was captured (422), when the reference is recorded with another amount, day or payment (409), and for any payment that is not a WiPay payment (409).
  * @summary Record a WiPay refund made in the WiPay dashboard
- * {@link /api/v1/payments/org/intents/:intent_id/wipay-refunds}
  */
 export function usePaymentsRecordWipayRefund<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsRecordWipayRefundStatus201,
+      PaymentRefundPublic,
       ResponseErrorConfig<
-        | PaymentsRecordWipayRefundStatus400
-        | PaymentsRecordWipayRefundStatus401
-        | PaymentsRecordWipayRefundStatus403
-        | PaymentsRecordWipayRefundStatus404
-        | PaymentsRecordWipayRefundStatus409
-        | PaymentsRecordWipayRefundStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       PaymentsRecordWipayRefundOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function usePaymentsRecordWipayRefund<TContext>(
   const baseOptions = paymentsRecordWipayRefundMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsRecordWipayRefundStatus201,
+    PaymentRefundPublic,
     ResponseErrorConfig<
-      | PaymentsRecordWipayRefundStatus400
-      | PaymentsRecordWipayRefundStatus401
-      | PaymentsRecordWipayRefundStatus403
-      | PaymentsRecordWipayRefundStatus404
-      | PaymentsRecordWipayRefundStatus409
-      | PaymentsRecordWipayRefundStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsRecordWipayRefundOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsRecordWipayRefundStatus201,
+    PaymentRefundPublic,
     ResponseErrorConfig<
-      | PaymentsRecordWipayRefundStatus400
-      | PaymentsRecordWipayRefundStatus401
-      | PaymentsRecordWipayRefundStatus403
-      | PaymentsRecordWipayRefundStatus404
-      | PaymentsRecordWipayRefundStatus409
-      | PaymentsRecordWipayRefundStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsRecordWipayRefundOptions,
     TContext
@@ -123,14 +140,14 @@ export function usePaymentsRecordWipayRefund<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsRecordWipayRefundStatus201,
+    PaymentRefundPublic,
     ResponseErrorConfig<
-      | PaymentsRecordWipayRefundStatus400
-      | PaymentsRecordWipayRefundStatus401
-      | PaymentsRecordWipayRefundStatus403
-      | PaymentsRecordWipayRefundStatus404
-      | PaymentsRecordWipayRefundStatus409
-      | PaymentsRecordWipayRefundStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsRecordWipayRefundOptions,
     TContext

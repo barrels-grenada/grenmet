@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { payCalendarPublicSchema } from "./payCalendarPublicSchema.js";
 
+/**
+ * PayCalendarsPublic
+ */
 export const payCalendarsPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(payCalendarPublicSchema),
 });

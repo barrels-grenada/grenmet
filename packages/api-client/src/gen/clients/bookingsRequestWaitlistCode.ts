@@ -4,35 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsRequestWaitlistCodeOptions,
-  BookingsRequestWaitlistCodeResponses,
-} from "../models/BookingsRequestWaitlistCode.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistCodeRequest } from "../models/BookingWaitlistCodeRequest.js";
+import type { BookingWaitlistCodeSent } from "../models/BookingWaitlistCodeSent.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRequestWaitlistCodeResponses = {
+  "200": BookingWaitlistCodeSent;
+  "400": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/waitlist/email-code`
  * @description Emails a 6-digit code (valid 10 minutes) to `customer_email` so the address can be proved before joining. `required: false` only for a signed-in account that already vouches for the address. The answer does not depend on whether the address is a customer. Turnstile is always required. A day with no working hours for the service answers 409 `WAITLIST_DAY_CLOSED`. Unknown, disabled and unentitled pages answer 404.
  * @summary Email a code before joining the waitlist
- * {@link /api/v1/bookings/public/:slug/waitlist/email-code}
  */
 export function bookingsRequestWaitlistCode<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsRequestWaitlistCodeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingWaitlistCodeRequest;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsRequestWaitlistCodeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsRequestWaitlistCodeResponses, ThrowOnError>
+  >(
+    apiClient<BookingsRequestWaitlistCodeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/{slug}/waitlist/email-code",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsRequestWaitlistCodeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

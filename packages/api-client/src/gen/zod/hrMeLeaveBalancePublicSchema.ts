@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * HrMeLeaveBalancePublic
+ */
 export const hrMeLeaveBalancePublicSchema = z.object({
+  /**
+   * Leave Type
+   */
   leave_type: z.string(),
+  /**
+   * Balance Days
+   */
   balance_days: z.string(),
 });

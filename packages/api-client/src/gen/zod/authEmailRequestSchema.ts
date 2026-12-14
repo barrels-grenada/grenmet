@@ -9,20 +9,28 @@ import { emailRequestSchema } from "./emailRequestSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authEmailRequestStatus200Schema = messageSchema;
 
-export const authEmailRequestStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authEmailRequestStatus400Schema = apiErrorSchema;
 
-export const authEmailRequestStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authEmailRequestStatus403Schema = apiErrorSchema;
 
-export const authEmailRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authEmailRequestStatus422Schema = validationErrorResponseSchema;
 
 export const authEmailRequestResponseSchema = authEmailRequestStatus200Schema;
 
@@ -32,4 +40,7 @@ export const authEmailRequestErrorSchema = z.union([
   authEmailRequestStatus422Schema,
 ]);
 
+/**
+ * EmailRequest
+ */
 export const authEmailRequestBodySchema = emailRequestSchema;

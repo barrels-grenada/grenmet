@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * RosterRevisionAction
+ */
 export const rosterRevisionActionSchema = z.enum([
   "CREATED",
   "ASSIGNMENTS_UPDATED",

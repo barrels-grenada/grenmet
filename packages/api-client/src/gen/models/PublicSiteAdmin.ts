@@ -7,9 +7,7 @@ import type { TurnstileMode } from "./TurnstileMode.js";
 
 /**
  * @description A public site's settings for organisation admins and the control plane.
- *
  * The Turnstile secret is write-only: only whether it is set is returned.
- * @type object
  */
 export type PublicSiteAdmin = {
   id: string;
@@ -25,21 +23,16 @@ export type PublicSiteAdmin = {
    *
    * ``inherit`` uses the global ``TURNSTILE_*`` settings, ``off`` skips the check
    * and ``enforce`` requires the site's own secret (503 while it is unset).
-   * @type string
    */
   turnstile_mode: TurnstileMode;
   turnstile_site_key?: string | null;
   turnstile_secret_set: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

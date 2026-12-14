@@ -5,24 +5,33 @@
 
 import * as z from "zod";
 
-export const wiPayRefundRecordSchema = z
-  .object({
-    amount_minor: z
-      .int()
-      .min(1)
-      .max(1000000000)
-      .describe("The amount refunded, in minor units."),
-    wipay_reference: z
-      .string()
-      .min(1)
-      .max(64)
-      .regex(/^[A-Za-z0-9._-]+$/)
-      .describe("The refund's reference in the WiPay dashboard."),
-    refunded_on: z.iso
-      .date()
-      .describe("The day the refund was made (Grenada)."),
-    reason: z.string().min(3).max(500),
-  })
-  .describe(
-    "A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.\nThe same WiPay reference is the same refund: a repeat is answered with the first."
-  );
+/**
+ * WiPayRefundRecord
+ * A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.
+ * The same WiPay reference is the same refund: a repeat is answered with the first.
+ */
+export const wiPayRefundRecordSchema = z.object({
+  /**
+   * Amount Minor
+   * The amount refunded, in minor units.
+   */
+  amount_minor: z.int().min(1).max(1000000000),
+  /**
+   * Wipay Reference
+   * The refund's reference in the WiPay dashboard.
+   */
+  wipay_reference: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9._-]+$/),
+  /**
+   * Refunded On
+   * The day the refund was made (Grenada).
+   */
+  refunded_on: z.iso.date(),
+  /**
+   * Reason
+   */
+  reason: z.string().min(3).max(500),
+});

@@ -8,44 +8,64 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { stockLevelListPublicSchema } from "./stockLevelListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Location Id
+ */
 export const storesListStockQueryLocationIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Item Id
+ */
 export const storesListStockQueryItemIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const storesListStockQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const storesListStockQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * StockLevelListPublic
+ */
 export const storesListStockStatus200Schema = stockLevelListPublicSchema;
 
-export const storesListStockStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesListStockStatus401Schema = apiErrorSchema;
 
-export const storesListStockStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesListStockStatus403Schema = apiErrorSchema;
 
-export const storesListStockStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const storesListStockStatus422Schema = validationErrorResponseSchema;
 
 export const storesListStockResponseSchema = storesListStockStatus200Schema;
 
@@ -56,20 +76,8 @@ export const storesListStockErrorSchema = z.union([
 ]);
 
 export const storesListStockQuerySchema = z.object({
-  location_id: z.union([z.uuid(), z.null()]).optional(),
-  item_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  location_id: storesListStockQueryLocationIdSchema,
+  item_id: storesListStockQueryItemIdSchema,
+  page: storesListStockQueryPageSchema,
+  size: storesListStockQuerySizeSchema,
 });

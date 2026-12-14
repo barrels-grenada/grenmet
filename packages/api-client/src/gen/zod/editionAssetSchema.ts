@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * EditionAsset
+ */
 export const editionAssetSchema = z.object({
+  /**
+   * Asset Id
+   */
   asset_id: z.string(),
+  /**
+   * Role
+   */
   role: z.string(),
+  /**
+   * Sha256
+   */
   sha256: z.string(),
+  /**
+   * Byte Size
+   */
   byte_size: z.int(),
-  media_type: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Media Type
+   */
+  media_type: z.union([z.string(), z.null().nullable()]).optional(),
 });

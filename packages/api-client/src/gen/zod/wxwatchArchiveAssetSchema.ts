@@ -7,6 +7,9 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Asset Id
+ */
 export const wxwatchArchiveAssetPathAssetIdSchema = z.uuid();
 
 export const wxwatchArchiveAssetStatus200SchemaPng = z.instanceof(Blob);
@@ -27,18 +30,23 @@ export const wxwatchArchiveAssetStatus200Schema = z.union([
   wxwatchArchiveAssetStatus200SchemaOctetStream,
 ]);
 
-export const wxwatchArchiveAssetStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchArchiveAssetStatus401Schema = apiErrorSchema;
 
-export const wxwatchArchiveAssetStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchArchiveAssetStatus404Schema = apiErrorSchema;
 
-export const wxwatchArchiveAssetStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchArchiveAssetStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchArchiveAssetStatus503Schema = z.unknown();
 
@@ -53,5 +61,5 @@ export const wxwatchArchiveAssetErrorSchema = z.union([
 ]);
 
 export const wxwatchArchiveAssetPathSchema = z.object({
-  asset_id: z.uuid(),
+  asset_id: wxwatchArchiveAssetPathAssetIdSchema,
 });

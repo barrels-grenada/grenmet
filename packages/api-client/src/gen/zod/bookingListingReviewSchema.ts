@@ -6,29 +6,57 @@
 import * as z from "zod";
 import { bookingListingNotShownReasonSchema } from "./bookingListingNotShownReasonSchema.js";
 
-export const bookingListingReviewSchema = z
-  .object({
-    organisation_id: z.string(),
-    public_slug: z.string(),
-    display_name: z.string(),
-    listed: z.boolean(),
-    listing_approved_at: z.union([z.iso.datetime(), z.null()]),
-    listing_approved_by_user_id: z.union([z.uuid(), z.null()]),
-    self_created: z.boolean(),
-    owner_left_at: z.union([z.iso.datetime(), z.null()]),
-    sender_name_flagged_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    on_home_page: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "True when the business is shown on the public home page now: every condition of the public listing holds, not only staff approval."
-      ),
-    not_shown_reasons: z
-      .array(bookingListingNotShownReasonSchema)
-      .optional()
-      .describe("Why the business is not on the home page; empty when it is."),
-  })
-  .describe(
-    "Staff view of one business's home page listing and the flags staff review."
-  );
+/**
+ * BookingListingReview
+ * Staff view of one business's home page listing and the flags staff review.
+ */
+export const bookingListingReviewSchema = z.object({
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+  /**
+   * Public Slug
+   */
+  public_slug: z.string(),
+  /**
+   * Display Name
+   */
+  display_name: z.string(),
+  /**
+   * Listed
+   */
+  listed: z.boolean(),
+  /**
+   * Listing Approved At
+   */
+  listing_approved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Listing Approved By User Id
+   */
+  listing_approved_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Self Created
+   */
+  self_created: z.boolean(),
+  /**
+   * Owner Left At
+   */
+  owner_left_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Sender Name Flagged At
+   */
+  sender_name_flagged_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * On Home Page
+   * True when the business is shown on the public home page now: every condition of the public listing holds, not only staff approval.
+   */
+  on_home_page: z.boolean().optional().default(false),
+  /**
+   * Not Shown Reasons
+   * Why the business is not on the home page; empty when it is.
+   */
+  not_shown_reasons: z.array(bookingListingNotShownReasonSchema).optional(),
+});

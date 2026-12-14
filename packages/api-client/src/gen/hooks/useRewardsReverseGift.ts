@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsReverseGift } from "../clients/rewardsReverseGift.js";
-import type {
-  RewardsReverseGiftOptions,
-  RewardsReverseGiftStatus204,
-  RewardsReverseGiftStatus400,
-  RewardsReverseGiftStatus401,
-  RewardsReverseGiftStatus403,
-  RewardsReverseGiftStatus404,
-  RewardsReverseGiftStatus409,
-  RewardsReverseGiftStatus422,
-} from "../models/RewardsReverseGift.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsReverseGiftOptions = {
+  body?: never;
+  path: {
+    gift_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const rewardsReverseGiftMutationKey = () =>
   [{ url: "/api/v1/rewards/me/gifts/:gift_id/reverse" }] as const;
 
 export function rewardsReverseGiftMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsReverseGiftMutationKey();
   return mutationOptions<
-    RewardsReverseGiftStatus204,
+    unknown,
     ResponseErrorConfig<
-      | RewardsReverseGiftStatus400
-      | RewardsReverseGiftStatus401
-      | RewardsReverseGiftStatus403
-      | RewardsReverseGiftStatus404
-      | RewardsReverseGiftStatus409
-      | RewardsReverseGiftStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsReverseGiftOptions,
     TContext
@@ -56,27 +60,36 @@ export function rewardsReverseGiftMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/me/gifts/{gift_id}/reverse`
  * @description Takes the gift back from the recipient. Only the sender, only within 24 hours; 409 afterwards. Answers 404 while its feature flag is off.
  * @summary Reverse a gift I sent
- * {@link /api/v1/rewards/me/gifts/:gift_id/reverse}
  */
 export function useRewardsReverseGift<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsReverseGiftStatus204,
+      unknown,
       ResponseErrorConfig<
-        | RewardsReverseGiftStatus400
-        | RewardsReverseGiftStatus401
-        | RewardsReverseGiftStatus403
-        | RewardsReverseGiftStatus404
-        | RewardsReverseGiftStatus409
-        | RewardsReverseGiftStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsReverseGiftOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useRewardsReverseGift<TContext>(
   const baseOptions = rewardsReverseGiftMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsReverseGiftStatus204,
+    unknown,
     ResponseErrorConfig<
-      | RewardsReverseGiftStatus400
-      | RewardsReverseGiftStatus401
-      | RewardsReverseGiftStatus403
-      | RewardsReverseGiftStatus404
-      | RewardsReverseGiftStatus409
-      | RewardsReverseGiftStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsReverseGiftOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsReverseGiftStatus204,
+    unknown,
     ResponseErrorConfig<
-      | RewardsReverseGiftStatus400
-      | RewardsReverseGiftStatus401
-      | RewardsReverseGiftStatus403
-      | RewardsReverseGiftStatus404
-      | RewardsReverseGiftStatus409
-      | RewardsReverseGiftStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsReverseGiftOptions,
     TContext
@@ -121,14 +134,14 @@ export function useRewardsReverseGift<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsReverseGiftStatus204,
+    unknown,
     ResponseErrorConfig<
-      | RewardsReverseGiftStatus400
-      | RewardsReverseGiftStatus401
-      | RewardsReverseGiftStatus403
-      | RewardsReverseGiftStatus404
-      | RewardsReverseGiftStatus409
-      | RewardsReverseGiftStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsReverseGiftOptions,
     TContext

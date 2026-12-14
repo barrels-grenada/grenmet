@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
-export const warningCheckSchema = z
-  .object({
-    revision: z.int().min(1),
-  })
-  .describe(
-    "The check names the revision the checker read; an edit since is a 409."
-  );
+/**
+ * WarningCheck
+ * The check names the revision the checker read; an edit since is a 409.
+ */
+export const warningCheckSchema = z.object({
+  /**
+   * Revision
+   */
+  revision: z.int().min(1),
+});

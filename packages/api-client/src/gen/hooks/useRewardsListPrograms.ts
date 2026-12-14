@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListPrograms } from "../clients/rewardsListPrograms.js";
-import type {
-  RewardsListProgramsOptions,
-  RewardsListProgramsStatus200,
-  RewardsListProgramsStatus400,
-  RewardsListProgramsStatus401,
-  RewardsListProgramsStatus403,
-  RewardsListProgramsStatus404,
-  RewardsListProgramsStatus422,
-} from "../models/RewardsListPrograms.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProgramPublic } from "../models/ProgramPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const rewardsListProgramsQueryKey = () =>
-  [{ url: "/api/v1/rewards/programs" }] as const;
+type RewardsListProgramsOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type RewardsListProgramsQueryKey = ReturnType<
+type RewardsListProgramsStatus200 = ProgramPublic[];
+
+export const rewardsListProgramsQueryKey = ({
+  headers,
+}: Omit<RewardsListProgramsOptions, "headers"> & {
+  headers?: RewardsListProgramsOptions["headers"];
+} = {}) => [{ url: "/api/v1/rewards/programs" }] as const;
+
+export type RewardsListProgramsQueryKey = ReturnType<
   typeof rewardsListProgramsQueryKey
 >;
 
 export function rewardsListProgramsQueryOptions(
   { headers }: RewardsListProgramsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = rewardsListProgramsQueryKey();
+  const queryKey = rewardsListProgramsQueryKey({ headers });
   return queryOptions<
     RewardsListProgramsStatus200,
     ResponseErrorConfig<
-      | RewardsListProgramsStatus400
-      | RewardsListProgramsStatus401
-      | RewardsListProgramsStatus403
-      | RewardsListProgramsStatus404
-      | RewardsListProgramsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsListProgramsStatus200,
     typeof queryKey
@@ -61,9 +69,9 @@ export function rewardsListProgramsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/programs`
  * @description Programmes of the organisation named in X-Barrels-Organisation.
  * @summary List my organisation's reward programmes
- * {@link /api/v1/rewards/programs}
  */
 export function useRewardsListPrograms<
   TData = RewardsListProgramsStatus200,
@@ -82,11 +90,7 @@ export function useRewardsListPrograms<
       QueryObserverOptions<
         RewardsListProgramsStatus200,
         ResponseErrorConfig<
-          | RewardsListProgramsStatus400
-          | RewardsListProgramsStatus401
-          | RewardsListProgramsStatus403
-          | RewardsListProgramsStatus404
-          | RewardsListProgramsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useRewardsListPrograms<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,7 +116,8 @@ export function useRewardsListPrograms<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? rewardsListProgramsQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? rewardsListProgramsQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -115,15 +129,9 @@ export function useRewardsListPrograms<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsListProgramsStatus400
-      | RewardsListProgramsStatus401
-      | RewardsListProgramsStatus403
-      | RewardsListProgramsStatus404
-      | RewardsListProgramsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

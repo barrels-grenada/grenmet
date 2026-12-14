@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsRemoveWaitlistEntryOptions,
-  BookingsRemoveWaitlistEntryResponses,
-} from "../models/BookingsRemoveWaitlistEntry.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRemoveWaitlistEntryResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/bookings/org/waitlist/{entry_id}`
  * @description Staff take an entry off the waitlist. Removing a closed entry does nothing.
  * @summary Remove a waitlist entry
- * {@link /api/v1/bookings/org/waitlist/:entry_id}
  */
 export function bookingsRemoveWaitlistEntry<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsRemoveWaitlistEntryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        entry_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsRemoveWaitlistEntryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsRemoveWaitlistEntryResponses, ThrowOnError>
+  >(
+    apiClient<BookingsRemoveWaitlistEntryResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/bookings/org/waitlist/{entry_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsRemoveWaitlistEntryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

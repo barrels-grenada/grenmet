@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsOrgGetOrderOptions,
-  EventsOrgGetOrderResponses,
-} from "../models/EventsOrgGetOrder.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgOrderDetail } from "../models/OrgOrderDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgGetOrderResponses = {
+  "200": OrgOrderDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/org/orders/{order_id}`
  * @description One order with items, tickets, buyer contact and the payment ledger totals.
  * @summary Get an order
- * {@link /api/v1/events/org/orders/:order_id}
  */
 export function eventsOrgGetOrder<ThrowOnError extends boolean = true>(
-  options: Options<EventsOrgGetOrderOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        order_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsOrgGetOrderResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsOrgGetOrderResponses, ThrowOnError>>(
+    apiClient<EventsOrgGetOrderResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/org/orders/{order_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsOrgGetOrderResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

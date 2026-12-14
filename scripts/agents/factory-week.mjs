@@ -25,8 +25,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseRecords } from "./run-record.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { parseRecords } from "./run-record.mjs";
 
 const DEFAULT_REPO = GRENMET_REPO;
 const REPO_SLUG = /^[\w.-]+\/[\w.-]+$/u;
@@ -148,38 +148,48 @@ export function recordTokens(record) {
   return total;
 }
 
+function revertHits(revert, { byTitle, byNumber, bySha }) {
+  const inner = REVERT_INNER.exec(revert.subject)?.[1] ?? "";
+  const hits = new Set();
+  const number = (value) => {
+    if (byNumber.has(Number(value))) hits.add(Number(value));
+  };
+  if (byTitle.has(inner)) hits.add(byTitle.get(inner));
+  for (const ref of [MERGE_REF, TRAILING_REF]) {
+    const match = ref.exec(inner);
+    if (match) number(match[1]);
+  }
+  for (const match of String(revert.body ?? "").matchAll(REVERTS_REF))
+    number(match[1]);
+  for (const match of `${revert.subject} ${revert.body ?? ""}`.matchAll(
+    SHA_REF
+  ))
+    if (bySha.has(match[0])) hits.add(bySha.get(match[0]));
+  return hits;
+}
+
 /**
  * Reverts: each is { subject, body }. Returns the merged PR numbers it
  * reverted (matched by own number, exact title or merge commit sha) and how
  * many reverts matched no merged PR.
  */
 export function revertedPrs(reverts, merged) {
-  const byTitle = new Map(merged.map((pull) => [pull.title, pull.number]));
-  const byNumber = new Set(merged.map((pull) => pull.number));
-  const bySha = new Map(
-    merged
-      .filter((pull) => pull.mergeCommit?.oid)
-      .map((pull) => [String(pull.mergeCommit.oid).toLowerCase(), pull.number])
-  );
+  const lookup = {
+    byTitle: new Map(merged.map((pull) => [pull.title, pull.number])),
+    byNumber: new Set(merged.map((pull) => pull.number)),
+    bySha: new Map(
+      merged
+        .filter((pull) => pull.mergeCommit?.oid)
+        .map((pull) => [
+          String(pull.mergeCommit.oid).toLowerCase(),
+          pull.number,
+        ])
+    ),
+  };
   const named = new Set();
   let unmatched = 0;
   for (const revert of reverts) {
-    const inner = REVERT_INNER.exec(revert.subject)?.[1] ?? "";
-    const hits = new Set();
-    const number = (value) => {
-      if (byNumber.has(Number(value))) hits.add(Number(value));
-    };
-    if (byTitle.has(inner)) hits.add(byTitle.get(inner));
-    for (const ref of [MERGE_REF, TRAILING_REF]) {
-      const match = ref.exec(inner);
-      if (match) number(match[1]);
-    }
-    for (const match of String(revert.body ?? "").matchAll(REVERTS_REF))
-      number(match[1]);
-    for (const match of `${revert.subject} ${revert.body ?? ""}`.matchAll(
-      SHA_REF
-    ))
-      if (bySha.has(match[0])) hits.add(bySha.get(match[0]));
+    const hits = revertHits(revert, lookup);
     for (const hit of hits) named.add(hit);
     if (hits.size === 0) unmatched++;
   }

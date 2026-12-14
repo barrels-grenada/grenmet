@@ -11,41 +11,54 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchEditions } from "../clients/wxwatchEditions.js";
-import type {
-  WxwatchEditionsOptions,
-  WxwatchEditionsStatus200,
-  WxwatchEditionsStatus401,
-  WxwatchEditionsStatus403,
-  WxwatchEditionsStatus404,
-  WxwatchEditionsStatus422,
-  WxwatchEditionsStatus503,
-} from "../models/WxwatchEditions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcEditionPropertiesFamilyEnum } from "../models/NhcEditionPropertiesFamilyEnum.js";
+import type { NhcPage } from "../models/NhcPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchEditionsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    family?: NhcEditionPropertiesFamilyEnum | null;
+    product?: string | null;
+    storm?: string | null;
+    start?: string | null;
+    end?: string | null;
+    latest?: boolean;
+    offset?: number;
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const wxwatchEditionsQueryKey = ({
   query,
 }: Omit<WxwatchEditionsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/wxwatch/nhc/editions" }, ...(query ? [query] : [])] as const;
 
-type WxwatchEditionsQueryKey = ReturnType<typeof wxwatchEditionsQueryKey>;
+export type WxwatchEditionsQueryKey = ReturnType<
+  typeof wxwatchEditionsQueryKey
+>;
 
 export function wxwatchEditionsQueryOptions(
   { query }: WxwatchEditionsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchEditionsQueryKey({ query });
   return queryOptions<
-    WxwatchEditionsStatus200,
+    NhcPage,
     ResponseErrorConfig<
-      | WxwatchEditionsStatus401
-      | WxwatchEditionsStatus403
-      | WxwatchEditionsStatus404
-      | WxwatchEditionsStatus422
-      | WxwatchEditionsStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
-    WxwatchEditionsStatus200,
+    NhcPage,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +74,13 @@ export function wxwatchEditionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/nhc/editions`
  * @description Latest active products or collected edition history; meteorological and collection times remain separate.
  * @summary Browse NHC guidance
- * {@link /api/v1/wxwatch/nhc/editions}
  */
 export function useWxwatchEditions<
-  TData = WxwatchEditionsStatus200,
-  TQueryData = WxwatchEditionsStatus200,
+  TData = NhcPage,
+  TQueryData = NhcPage,
   TQueryKey extends QueryKey = WxwatchEditionsQueryKey,
 >(
   {
@@ -80,13 +93,9 @@ export function useWxwatchEditions<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchEditionsStatus200,
+        NhcPage,
         ResponseErrorConfig<
-          | WxwatchEditionsStatus401
-          | WxwatchEditionsStatus403
-          | WxwatchEditionsStatus404
-          | WxwatchEditionsStatus422
-          | WxwatchEditionsStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
         >,
         TData,
         TQueryData,
@@ -94,7 +103,16 @@ export function useWxwatchEditions<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,15 +134,9 @@ export function useWxwatchEditions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxwatchEditionsStatus401
-      | WxwatchEditionsStatus403
-      | WxwatchEditionsStatus404
-      | WxwatchEditionsStatus422
-      | WxwatchEditionsStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

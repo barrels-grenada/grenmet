@@ -11,41 +11,48 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetMyLeaveRequests } from "../clients/hrGetMyLeaveRequests.js";
-import type {
-  HrGetMyLeaveRequestsOptions,
-  HrGetMyLeaveRequestsStatus200,
-  HrGetMyLeaveRequestsStatus401,
-  HrGetMyLeaveRequestsStatus403,
-  HrGetMyLeaveRequestsStatus404,
-  HrGetMyLeaveRequestsStatus422,
-} from "../models/HrGetMyLeaveRequests.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestListPublic } from "../models/LeaveRequestListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMyLeaveRequestsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const hrGetMyLeaveRequestsQueryKey = ({
   query,
 }: Omit<HrGetMyLeaveRequestsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/leave-requests/me" }, ...(query ? [query] : [])] as const;
 
-type HrGetMyLeaveRequestsQueryKey = ReturnType<
+export type HrGetMyLeaveRequestsQueryKey = ReturnType<
   typeof hrGetMyLeaveRequestsQueryKey
 >;
 
 export function hrGetMyLeaveRequestsQueryOptions(
   { query }: HrGetMyLeaveRequestsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetMyLeaveRequestsQueryKey({ query });
   return queryOptions<
-    HrGetMyLeaveRequestsStatus200,
+    LeaveRequestListPublic,
     ResponseErrorConfig<
-      | HrGetMyLeaveRequestsStatus401
-      | HrGetMyLeaveRequestsStatus403
-      | HrGetMyLeaveRequestsStatus404
-      | HrGetMyLeaveRequestsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetMyLeaveRequestsStatus200,
+    LeaveRequestListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +68,13 @@ export function hrGetMyLeaveRequestsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/leave-requests/me`
  * @description Return the current user's own leave requests. Optional organisation_id limits them to one organisation; an organisation with no live employment for the caller is a 404.
  * @summary List my leave requests
- * {@link /api/v1/hr/leave-requests/me}
  */
 export function useHrGetMyLeaveRequests<
-  TData = HrGetMyLeaveRequestsStatus200,
-  TQueryData = HrGetMyLeaveRequestsStatus200,
+  TData = LeaveRequestListPublic,
+  TQueryData = LeaveRequestListPublic,
   TQueryKey extends QueryKey = HrGetMyLeaveRequestsQueryKey,
 >(
   {
@@ -80,12 +87,9 @@ export function useHrGetMyLeaveRequests<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetMyLeaveRequestsStatus200,
+        LeaveRequestListPublic,
         ResponseErrorConfig<
-          | HrGetMyLeaveRequestsStatus401
-          | HrGetMyLeaveRequestsStatus403
-          | HrGetMyLeaveRequestsStatus404
-          | HrGetMyLeaveRequestsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +97,16 @@ export function useHrGetMyLeaveRequests<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +128,9 @@ export function useHrGetMyLeaveRequests<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetMyLeaveRequestsStatus401
-      | HrGetMyLeaveRequestsStatus403
-      | HrGetMyLeaveRequestsStatus404
-      | HrGetMyLeaveRequestsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

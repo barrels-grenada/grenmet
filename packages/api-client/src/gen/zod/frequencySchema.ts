@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * Frequency
+ */
 export const frequencySchema = z.object({
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Periodvalue
+   */
   periodValue: z.int(),
+  /**
+   * Periodunit
+   */
   periodUnit: z.string(),
 });

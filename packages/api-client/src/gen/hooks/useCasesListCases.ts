@@ -11,45 +11,59 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { casesListCases } from "../clients/casesListCases.js";
-import type {
-  CasesListCasesOptions,
-  CasesListCasesStatus200,
-  CasesListCasesStatus400,
-  CasesListCasesStatus401,
-  CasesListCasesStatus403,
-  CasesListCasesStatus404,
-  CasesListCasesStatus422,
-} from "../models/CasesListCases.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CasePage } from "../models/CasePage.js";
+import type { CaseStatus } from "../models/CaseStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesListCasesOptions = {
+  body?: never;
+  path: {
+    programme: string;
+  };
+  query?: {
+    status?: CaseStatus | null;
+    q?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesListCasesQueryKey = ({
   path,
   query,
-}: Omit<CasesListCasesOptions, "headers">) =>
+  headers,
+}: Omit<CasesListCasesOptions, "headers"> & {
+  headers?: CasesListCasesOptions["headers"];
+}) =>
   [
     { url: "/api/v1/cases/org/:programme/cases", params: path },
     ...(query ? [query] : []),
   ] as const;
 
-type CasesListCasesQueryKey = ReturnType<typeof casesListCasesQueryKey>;
+export type CasesListCasesQueryKey = ReturnType<typeof casesListCasesQueryKey>;
 
 export function casesListCasesQueryOptions(
   { path, query, headers }: CasesListCasesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = casesListCasesQueryKey({ path, query });
+  const queryKey = casesListCasesQueryKey({ path, query, headers });
   return queryOptions<
-    CasesListCasesStatus200,
+    CasePage,
     ResponseErrorConfig<
-      | CasesListCasesStatus400
-      | CasesListCasesStatus401
-      | CasesListCasesStatus403
-      | CasesListCasesStatus404
-      | CasesListCasesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CasesListCasesStatus200,
+    CasePage,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +81,13 @@ export function casesListCasesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cases/org/{programme}/cases`
  * @description Newest first. `q` searches the title and reference.
  * @summary List cases
- * {@link /api/v1/cases/org/:programme/cases}
  */
 export function useCasesListCases<
-  TData = CasesListCasesStatus200,
-  TQueryData = CasesListCasesStatus200,
+  TData = CasePage,
+  TQueryData = CasePage,
   TQueryKey extends QueryKey = CasesListCasesQueryKey,
 >(
   {
@@ -92,13 +106,9 @@ export function useCasesListCases<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CasesListCasesStatus200,
+        CasePage,
         ResponseErrorConfig<
-          | CasesListCasesStatus400
-          | CasesListCasesStatus401
-          | CasesListCasesStatus403
-          | CasesListCasesStatus404
-          | CasesListCasesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -106,7 +116,16 @@ export function useCasesListCases<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -130,15 +149,9 @@ export function useCasesListCases<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CasesListCasesStatus400
-      | CasesListCasesStatus401
-      | CasesListCasesStatus403
-      | CasesListCasesStatus404
-      | CasesListCasesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

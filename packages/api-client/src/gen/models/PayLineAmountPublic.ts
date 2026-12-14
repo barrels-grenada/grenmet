@@ -10,17 +10,13 @@ import type { RuleState } from "./RuleState.js";
 
 export type PayLineAmountPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   run_kind: PayRunKind;
   line_kind: PayLineKind;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   employee_name: string;
@@ -28,9 +24,7 @@ export type PayLineAmountPublic = {
   payroll_reference: string | null;
   department_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   pay_item_id: string;
   pay_item_code: string;
@@ -38,7 +32,6 @@ export type PayLineAmountPublic = {
   unit: PayItemUnit;
   /**
    * @description PROVISIONAL until the organisation confirms the rule in writing.
-   * @type string
    */
   rule_state: RuleState;
   quantity: string;
@@ -49,9 +42,7 @@ export type PayLineAmountPublic = {
   adjusts_period_id: string | null;
   adjusts_line_id: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   amount_minor: number | null;

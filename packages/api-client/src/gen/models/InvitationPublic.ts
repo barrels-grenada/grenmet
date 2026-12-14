@@ -7,22 +7,17 @@ import type { MembershipRole } from "./MembershipRole.js";
 
 /**
  * @description A pending offer. The token is only ever emailed, never returned.
- * @type object
  */
 export type InvitationPublic = {
   id: string;
   email: string;
   role: MembershipRole;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   invited_by_user_id?: string | null;

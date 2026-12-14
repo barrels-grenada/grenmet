@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRecordAccessReview } from "../clients/authRecordAccessReview.js";
-import type {
-  AuthRecordAccessReviewOptions,
-  AuthRecordAccessReviewStatus201,
-  AuthRecordAccessReviewStatus401,
-  AuthRecordAccessReviewStatus403,
-  AuthRecordAccessReviewStatus409,
-  AuthRecordAccessReviewStatus422,
-} from "../models/AuthRecordAccessReview.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ReviewInput } from "../models/ReviewInput.js";
+import type { ReviewPublic } from "../models/ReviewPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRecordAccessReviewOptions = {
+  body: ReviewInput;
+  path: {
+    assignment_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authRecordAccessReviewMutationKey = () =>
   [{ url: "/api/v1/auth/access-reviews/:assignment_id" }] as const;
 
 export function authRecordAccessReviewMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRecordAccessReviewMutationKey();
   return mutationOptions<
-    AuthRecordAccessReviewStatus201,
+    ReviewPublic,
     ResponseErrorConfig<
-      | AuthRecordAccessReviewStatus401
-      | AuthRecordAccessReviewStatus403
-      | AuthRecordAccessReviewStatus409
-      | AuthRecordAccessReviewStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRecordAccessReviewOptions,
     TContext
@@ -53,25 +58,31 @@ export function authRecordAccessReviewMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/access-reviews/{assignment_id}`
  * @description Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.
  * @summary Record access review
- * {@link /api/v1/auth/access-reviews/:assignment_id}
  */
 export function useAuthRecordAccessReview<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRecordAccessReviewStatus201,
+      ReviewPublic,
       ResponseErrorConfig<
-        | AuthRecordAccessReviewStatus401
-        | AuthRecordAccessReviewStatus403
-        | AuthRecordAccessReviewStatus409
-        | AuthRecordAccessReviewStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthRecordAccessReviewOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useAuthRecordAccessReview<TContext>(
   const baseOptions = authRecordAccessReviewMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRecordAccessReviewStatus201,
+    ReviewPublic,
     ResponseErrorConfig<
-      | AuthRecordAccessReviewStatus401
-      | AuthRecordAccessReviewStatus403
-      | AuthRecordAccessReviewStatus409
-      | AuthRecordAccessReviewStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRecordAccessReviewOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRecordAccessReviewStatus201,
+    ReviewPublic,
     ResponseErrorConfig<
-      | AuthRecordAccessReviewStatus401
-      | AuthRecordAccessReviewStatus403
-      | AuthRecordAccessReviewStatus409
-      | AuthRecordAccessReviewStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRecordAccessReviewOptions,
     TContext
@@ -112,12 +117,9 @@ export function useAuthRecordAccessReview<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRecordAccessReviewStatus201,
+    ReviewPublic,
     ResponseErrorConfig<
-      | AuthRecordAccessReviewStatus401
-      | AuthRecordAccessReviewStatus403
-      | AuthRecordAccessReviewStatus409
-      | AuthRecordAccessReviewStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRecordAccessReviewOptions,
     TContext

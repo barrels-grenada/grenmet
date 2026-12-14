@@ -11,33 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgRemoveFavourite } from "../clients/commerceOrgRemoveFavourite.js";
-import type {
-  CommerceOrgRemoveFavouriteOptions,
-  CommerceOrgRemoveFavouriteStatus200,
-  CommerceOrgRemoveFavouriteStatus400,
-  CommerceOrgRemoveFavouriteStatus401,
-  CommerceOrgRemoveFavouriteStatus403,
-  CommerceOrgRemoveFavouriteStatus404,
-  CommerceOrgRemoveFavouriteStatus422,
-} from "../models/CommerceOrgRemoveFavourite.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgRemoveFavouriteOptions = {
+  body?: never;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgRemoveFavouriteMutationKey = () =>
   [{ url: "/api/v1/commerce/org/products/:product_id/favourite" }] as const;
 
 export function commerceOrgRemoveFavouriteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgRemoveFavouriteMutationKey();
   return mutationOptions<
-    CommerceOrgRemoveFavouriteStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgRemoveFavouriteStatus400
-      | CommerceOrgRemoveFavouriteStatus401
-      | CommerceOrgRemoveFavouriteStatus403
-      | CommerceOrgRemoveFavouriteStatus404
-      | CommerceOrgRemoveFavouriteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgRemoveFavouriteOptions,
     TContext
@@ -55,26 +59,31 @@ export function commerceOrgRemoveFavouriteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/commerce/org/products/{product_id}/favourite`
  * @description Takes the product off the favourites grid. The product is kept.
  * @summary Remove favourite
- * {@link /api/v1/commerce/org/products/:product_id/favourite}
  */
 export function useCommerceOrgRemoveFavourite<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgRemoveFavouriteStatus200,
+      ProductPublic,
       ResponseErrorConfig<
-        | CommerceOrgRemoveFavouriteStatus400
-        | CommerceOrgRemoveFavouriteStatus401
-        | CommerceOrgRemoveFavouriteStatus403
-        | CommerceOrgRemoveFavouriteStatus404
-        | CommerceOrgRemoveFavouriteStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CommerceOrgRemoveFavouriteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +95,18 @@ export function useCommerceOrgRemoveFavourite<TContext>(
   const baseOptions = commerceOrgRemoveFavouriteMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgRemoveFavouriteStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgRemoveFavouriteStatus400
-      | CommerceOrgRemoveFavouriteStatus401
-      | CommerceOrgRemoveFavouriteStatus403
-      | CommerceOrgRemoveFavouriteStatus404
-      | CommerceOrgRemoveFavouriteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgRemoveFavouriteOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgRemoveFavouriteStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgRemoveFavouriteStatus400
-      | CommerceOrgRemoveFavouriteStatus401
-      | CommerceOrgRemoveFavouriteStatus403
-      | CommerceOrgRemoveFavouriteStatus404
-      | CommerceOrgRemoveFavouriteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgRemoveFavouriteOptions,
     TContext
@@ -117,13 +118,9 @@ export function useCommerceOrgRemoveFavourite<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgRemoveFavouriteStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgRemoveFavouriteStatus400
-      | CommerceOrgRemoveFavouriteStatus401
-      | CommerceOrgRemoveFavouriteStatus403
-      | CommerceOrgRemoveFavouriteStatus404
-      | CommerceOrgRemoveFavouriteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgRemoveFavouriteOptions,
     TContext

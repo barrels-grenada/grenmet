@@ -7,11 +7,32 @@ import * as z from "zod";
 import { positionSpecSchema } from "./positionSpecSchema.js";
 import { unitSpecSchema } from "./unitSpecSchema.js";
 
+/**
+ * OrganisationCatalogue
+ */
 export const organisationCatalogueSchema = z.object({
+  /**
+   * Version
+   */
   version: z.string(),
+  /**
+   * Source
+   */
   source: z.string(),
+  /**
+   * Source Date
+   */
   source_date: z.string(),
+  /**
+   * Units
+   */
   units: z.array(unitSpecSchema),
+  /**
+   * Positions
+   */
   positions: z.array(positionSpecSchema),
+  /**
+   * Notes
+   */
   notes: z.array(z.string()),
 });

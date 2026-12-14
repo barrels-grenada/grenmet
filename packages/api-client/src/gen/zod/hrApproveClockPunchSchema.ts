@@ -9,30 +9,45 @@ import { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
 import { clockPunchPublicSchema } from "./clockPunchPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Punch Id
+ */
 export const hrApproveClockPunchPathPunchIdSchema = z.uuid();
 
+/**
+ * ClockPunchPublic
+ */
 export const hrApproveClockPunchStatus200Schema = clockPunchPublicSchema;
 
-export const hrApproveClockPunchStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveClockPunchStatus401Schema = apiErrorSchema;
 
-export const hrApproveClockPunchStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveClockPunchStatus403Schema = apiErrorSchema;
 
-export const hrApproveClockPunchStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveClockPunchStatus404Schema = apiErrorSchema;
 
-export const hrApproveClockPunchStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveClockPunchStatus409Schema = apiErrorSchema;
 
-export const hrApproveClockPunchStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrApproveClockPunchStatus422Schema = validationErrorResponseSchema;
 
 export const hrApproveClockPunchResponseSchema =
   hrApproveClockPunchStatus200Schema;
@@ -45,12 +60,13 @@ export const hrApproveClockPunchErrorSchema = z.union([
   hrApproveClockPunchStatus422Schema,
 ]);
 
-export const hrApproveClockPunchBodySchema = clockPunchApproveBodySchema
-  .optional()
-  .describe(
-    "Optional approval note. An absent body and null are both accepted."
-  );
+/**
+ * ClockPunchApproveBody
+ * Optional approval note. An absent body and null are both accepted.
+ */
+export const hrApproveClockPunchBodySchema =
+  clockPunchApproveBodySchema.optional();
 
 export const hrApproveClockPunchPathSchema = z.object({
-  punch_id: z.uuid(),
+  punch_id: hrApproveClockPunchPathPunchIdSchema,
 });

@@ -11,39 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { billingGetReceivables } from "../clients/billingGetReceivables.js";
-import type {
-  BillingGetReceivablesOptions,
-  BillingGetReceivablesStatus200,
-  BillingGetReceivablesStatus401,
-  BillingGetReceivablesStatus403,
-  BillingGetReceivablesStatus422,
-} from "../models/BillingGetReceivables.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ReceivablesPublic } from "../models/ReceivablesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingGetReceivablesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const billingGetReceivablesQueryKey = ({
   query,
 }: Omit<BillingGetReceivablesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/billing/receivables" }, ...(query ? [query] : [])] as const;
 
-type BillingGetReceivablesQueryKey = ReturnType<
+export type BillingGetReceivablesQueryKey = ReturnType<
   typeof billingGetReceivablesQueryKey
 >;
 
 export function billingGetReceivablesQueryOptions(
   { query }: BillingGetReceivablesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = billingGetReceivablesQueryKey({ query });
   return queryOptions<
-    BillingGetReceivablesStatus200,
-    ResponseErrorConfig<
-      | BillingGetReceivablesStatus401
-      | BillingGetReceivablesStatus403
-      | BillingGetReceivablesStatus422
-    >,
-    BillingGetReceivablesStatus200,
+    ReceivablesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ReceivablesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +65,13 @@ export function billingGetReceivablesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/billing/receivables`
  * @description Open invoices with the outstanding balance, ageing buckets (current, 1-30, 31-60, 61-90, over 90 days past due) and a paginated list.
  * @summary Receivables and ageing
- * {@link /api/v1/billing/receivables}
  */
 export function useBillingGetReceivables<
-  TData = BillingGetReceivablesStatus200,
-  TQueryData = BillingGetReceivablesStatus200,
+  TData = ReceivablesPublic,
+  TQueryData = ReceivablesPublic,
   TQueryKey extends QueryKey = BillingGetReceivablesQueryKey,
 >(
   {
@@ -78,19 +84,24 @@ export function useBillingGetReceivables<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BillingGetReceivablesStatus200,
-        ResponseErrorConfig<
-          | BillingGetReceivablesStatus401
-          | BillingGetReceivablesStatus403
-          | BillingGetReceivablesStatus422
-        >,
+        ReceivablesPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +122,8 @@ export function useBillingGetReceivables<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | BillingGetReceivablesStatus401
-      | BillingGetReceivablesStatus403
-      | BillingGetReceivablesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

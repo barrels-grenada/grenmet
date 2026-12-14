@@ -4,35 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetCustomerNoteHistoryOptions,
-  BookingsGetCustomerNoteHistoryResponses,
-} from "../models/BookingsGetCustomerNoteHistory.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCustomerNoteHistory } from "../models/BookingCustomerNoteHistory.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetCustomerNoteHistoryResponses = {
+  "200": BookingCustomerNoteHistory;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/bookings/org/customers/{customer_id}/notes/history`
  * @description Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).
  * @summary Every saved version of a customer's private notes
- * {@link /api/v1/bookings/org/customers/:customer_id/notes/history}
  */
 export function bookingsGetCustomerNoteHistory<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsGetCustomerNoteHistoryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        customer_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsGetCustomerNoteHistoryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetCustomerNoteHistoryResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetCustomerNoteHistoryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/customers/{customer_id}/notes/history",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetCustomerNoteHistoryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

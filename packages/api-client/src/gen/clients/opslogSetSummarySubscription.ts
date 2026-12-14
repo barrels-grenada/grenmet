@@ -4,36 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogSetSummarySubscriptionOptions,
-  OpslogSetSummarySubscriptionResponses,
-} from "../models/OpslogSetSummarySubscription.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogSummarySubscription } from "../models/OpsLogSummarySubscription.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogSetSummarySubscriptionResponses = {
+  "200": OpsLogSummarySubscription;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/opslog/org/logs/{log_id}/summary-subscription`
  * @description Once a day you are told how many entries were written in the last 24 hours, the busiest categories and the latest lines. Private entries are never included.
  * @summary Start or stop my daily summary of this log
- * {@link /api/v1/opslog/org/logs/:log_id/summary-subscription}
  */
 export function opslogSetSummarySubscription<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OpslogSetSummarySubscriptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OpsLogSummarySubscription;
+      path: {
+        log_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OpslogSetSummarySubscriptionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OpslogSetSummarySubscriptionResponses, ThrowOnError>
+  >(
+    apiClient<OpslogSetSummarySubscriptionResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/opslog/org/logs/{log_id}/summary-subscription",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OpslogSetSummarySubscriptionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

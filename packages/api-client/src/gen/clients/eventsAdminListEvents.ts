@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsAdminListEventsOptions,
-  EventsAdminListEventsResponses,
-} from "../models/EventsAdminListEvents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseStaffEventRow } from "../models/PaginatedResponseStaffEventRow.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsAdminListEventsResponses = {
+  "200": PaginatedResponseStaffEventRow;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/admin/events`
  * @description Events of every organiser linked to an organisation, latest start first. Filter by start window (`from` inclusive, `to` exclusive), `q` (title or organiser name) and `organiser_id`.
  * @summary Find an organiser's event (staff)
- * {@link /api/v1/events/admin/events}
  */
 export function eventsAdminListEvents<ThrowOnError extends boolean = true>(
-  options: Options<EventsAdminListEventsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        from?: string | null;
+        to?: string | null;
+        q?: string | null;
+        organiser_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EventsAdminListEventsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsAdminListEventsResponses, ThrowOnError>
+  >(
+    apiClient<EventsAdminListEventsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/admin/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsAdminListEventsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

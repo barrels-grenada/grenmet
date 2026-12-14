@@ -11,32 +11,31 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPreviewParkingPermitPdf } from "../clients/hrPreviewParkingPermitPdf.js";
-import type {
-  HrPreviewParkingPermitPdfOptions,
-  HrPreviewParkingPermitPdfStatus200,
-  HrPreviewParkingPermitPdfStatus400,
-  HrPreviewParkingPermitPdfStatus401,
-  HrPreviewParkingPermitPdfStatus403,
-  HrPreviewParkingPermitPdfStatus422,
-} from "../models/HrPreviewParkingPermitPdf.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitCreate } from "../models/ParkingPermitCreate.js";
+
+type HrPreviewParkingPermitPdfOptions = {
+  body: ParkingPermitCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrPreviewParkingPermitPdfMutationKey = () =>
   [{ url: "/api/v1/hr/parking-permits/preview-pdf" }] as const;
 
 export function hrPreviewParkingPermitPdfMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrPreviewParkingPermitPdfMutationKey();
   return mutationOptions<
-    HrPreviewParkingPermitPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewParkingPermitPdfStatus400
-      | HrPreviewParkingPermitPdfStatus401
-      | HrPreviewParkingPermitPdfStatus403
-      | HrPreviewParkingPermitPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewParkingPermitPdfOptions,
     TContext
   >({
@@ -52,25 +51,29 @@ export function hrPreviewParkingPermitPdfMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/parking-permits/preview-pdf`
  * @description Render the scoped draft application without saving or signing it.
  * @summary Preview parking application PDF
- * {@link /api/v1/hr/parking-permits/preview-pdf}
  */
 export function useHrPreviewParkingPermitPdf<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrPreviewParkingPermitPdfStatus200,
-      ResponseErrorConfig<
-        | HrPreviewParkingPermitPdfStatus400
-        | HrPreviewParkingPermitPdfStatus401
-        | HrPreviewParkingPermitPdfStatus403
-        | HrPreviewParkingPermitPdfStatus422
-      >,
+      Blob,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
       HrPreviewParkingPermitPdfOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,25 +85,15 @@ export function useHrPreviewParkingPermitPdf<TContext>(
   const baseOptions = hrPreviewParkingPermitPdfMutationOptions(
     config
   ) as UseMutationOptions<
-    HrPreviewParkingPermitPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewParkingPermitPdfStatus400
-      | HrPreviewParkingPermitPdfStatus401
-      | HrPreviewParkingPermitPdfStatus403
-      | HrPreviewParkingPermitPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewParkingPermitPdfOptions,
     TContext
   >;
 
   return useMutation<
-    HrPreviewParkingPermitPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewParkingPermitPdfStatus400
-      | HrPreviewParkingPermitPdfStatus401
-      | HrPreviewParkingPermitPdfStatus403
-      | HrPreviewParkingPermitPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewParkingPermitPdfOptions,
     TContext
   >(
@@ -111,13 +104,8 @@ export function useHrPreviewParkingPermitPdf<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrPreviewParkingPermitPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewParkingPermitPdfStatus400
-      | HrPreviewParkingPermitPdfStatus401
-      | HrPreviewParkingPermitPdfStatus403
-      | HrPreviewParkingPermitPdfStatus422
-    >,
+    Blob,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewParkingPermitPdfOptions,
     TContext
   >;

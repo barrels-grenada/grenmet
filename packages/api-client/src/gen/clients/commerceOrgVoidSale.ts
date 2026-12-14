@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgVoidSaleOptions,
-  CommerceOrgVoidSaleResponses,
-} from "../models/CommerceOrgVoidSale.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalePublic } from "../models/SalePublic.js";
+import type { SaleVoidCreate } from "../models/SaleVoidCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgVoidSaleResponses = {
+  "200": unknown;
+  "201": SalePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/commerce/org/sales/{sale_id}/voids`
  * @description Reverses a sale with a void: a new receipt with every line negated, handing back the sale total, with an optional short reason. The void is dated when it is made. The sale itself is never changed, and is voided at most once (409). A void cannot be voided. The client ID makes a repeat safe, as for a sale.
  * @summary Void sale
- * {@link /api/v1/commerce/org/sales/:sale_id/voids}
  */
 export function commerceOrgVoidSale<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgVoidSaleOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SaleVoidCreate;
+      path: {
+        sale_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgVoidSaleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CommerceOrgVoidSaleResponses, ThrowOnError>>(
+    apiClient<CommerceOrgVoidSaleResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/commerce/org/sales/{sale_id}/voids",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgVoidSaleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

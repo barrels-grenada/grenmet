@@ -8,28 +8,52 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timetablePublishSchema } from "./timetablePublishSchema.js";
 import { timetableVersionDetailSchema } from "./timetableVersionDetailSchema.js";
 
+/**
+ * Version Id
+ */
 export const transportPublishTimetableDraftPathVersionIdSchema = z.int();
 
+/**
+ * TimetableVersionDetail
+ */
 export const transportPublishTimetableDraftStatus200Schema =
   timetableVersionDetailSchema;
 
-export const transportPublishTimetableDraftStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportPublishTimetableDraftStatus401Schema = apiErrorSchema;
 
-export const transportPublishTimetableDraftStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportPublishTimetableDraftStatus403Schema = apiErrorSchema;
 
-export const transportPublishTimetableDraftStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportPublishTimetableDraftStatus404Schema = apiErrorSchema;
 
-export const transportPublishTimetableDraftStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportPublishTimetableDraftStatus409Schema = apiErrorSchema;
 
-export const transportPublishTimetableDraftStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportPublishTimetableDraftStatus422Schema = apiErrorSchema;
 
-export const transportPublishTimetableDraftStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportPublishTimetableDraftStatus503Schema = apiErrorSchema;
 
 export const transportPublishTimetableDraftResponseSchema =
   transportPublishTimetableDraftStatus200Schema;
@@ -43,8 +67,11 @@ export const transportPublishTimetableDraftErrorSchema = z.union([
   transportPublishTimetableDraftStatus503Schema,
 ]);
 
+/**
+ * TimetablePublish
+ */
 export const transportPublishTimetableDraftBodySchema = timetablePublishSchema;
 
 export const transportPublishTimetableDraftPathSchema = z.object({
-  version_id: z.int(),
+  version_id: transportPublishTimetableDraftPathVersionIdSchema,
 });

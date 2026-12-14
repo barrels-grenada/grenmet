@@ -8,28 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { verificationCaseDetailSchema } from "./verificationCaseDetailSchema.js";
 import { verificationRejectionSchema } from "./verificationRejectionSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const eventsRejectOrganiserPathOrganisationIdSchema = z
   .string()
   .max(100);
 
+/**
+ * VerificationCaseDetail
+ */
 export const eventsRejectOrganiserStatus200Schema =
   verificationCaseDetailSchema;
 
-export const eventsRejectOrganiserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRejectOrganiserStatus401Schema = apiErrorSchema;
 
-export const eventsRejectOrganiserStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRejectOrganiserStatus403Schema = apiErrorSchema;
 
-export const eventsRejectOrganiserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRejectOrganiserStatus404Schema = apiErrorSchema;
 
-export const eventsRejectOrganiserStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRejectOrganiserStatus409Schema = apiErrorSchema;
 
 export const eventsRejectOrganiserStatus422Schema = z.unknown();
 
@@ -44,8 +58,11 @@ export const eventsRejectOrganiserErrorSchema = z.union([
   eventsRejectOrganiserStatus422Schema,
 ]);
 
+/**
+ * VerificationRejection
+ */
 export const eventsRejectOrganiserBodySchema = verificationRejectionSchema;
 
 export const eventsRejectOrganiserPathSchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: eventsRejectOrganiserPathOrganisationIdSchema,
 });

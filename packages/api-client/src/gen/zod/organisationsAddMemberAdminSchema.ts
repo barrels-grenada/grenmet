@@ -9,26 +9,46 @@ import { memberPublicSchema } from "./memberPublicSchema.js";
 import { platformMemberAddSchema } from "./platformMemberAddSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsAddMemberAdminPathOrganisationIdSchema = z.string();
 
+/**
+ * MemberPublic
+ */
 export const organisationsAddMemberAdminStatus201Schema = memberPublicSchema;
 
-export const organisationsAddMemberAdminStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsAddMemberAdminStatus401Schema = apiErrorSchema;
 
-export const organisationsAddMemberAdminStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsAddMemberAdminStatus403Schema = apiErrorSchema;
 
-export const organisationsAddMemberAdminStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsAddMemberAdminStatus404Schema = apiErrorSchema;
 
-export const organisationsAddMemberAdminStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsAddMemberAdminStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsAddMemberAdminStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsAddMemberAdminResponseSchema =
   organisationsAddMemberAdminStatus201Schema;
@@ -41,11 +61,12 @@ export const organisationsAddMemberAdminErrorSchema = z.union([
   organisationsAddMemberAdminStatus422Schema,
 ]);
 
-export const organisationsAddMemberAdminBodySchema =
-  platformMemberAddSchema.describe(
-    "Superuser adds a person (by account id or email) as a member, with a reason."
-  );
+/**
+ * PlatformMemberAdd
+ * Superuser adds a person (by account id or email) as a member, with a reason.
+ */
+export const organisationsAddMemberAdminBodySchema = platformMemberAddSchema;
 
 export const organisationsAddMemberAdminPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: organisationsAddMemberAdminPathOrganisationIdSchema,
 });

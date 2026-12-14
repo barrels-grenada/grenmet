@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetPeriodOptions,
-  HrGetPeriodResponses,
-} from "../models/HrGetPeriod.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodDetails } from "../models/RosterPeriodDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPeriodResponses = {
+  "200": RosterPeriodDetails;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/periods/{period_id}`
  * @description Return a roster period and its assignments. Requires roster.view permission.
  * @summary Get roster period details
- * {@link /api/v1/hr/rosters/periods/:period_id}
  */
 export function hrGetPeriod<ThrowOnError extends boolean = true>(
-  options: Options<HrGetPeriodOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetPeriodResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetPeriodResponses, ThrowOnError>>(
+    apiClient<HrGetPeriodResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/periods/{period_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetPeriodResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

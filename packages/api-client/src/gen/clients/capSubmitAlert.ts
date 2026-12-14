@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapSubmitAlertOptions,
-  CapSubmitAlertResponses,
-} from "../models/CapSubmitAlert.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertAction } from "../models/CapAlertAction.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapSubmitAlertResponses = {
+  "200": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/submit`
  * @description Submits a validated CAP alert for the next workflow review step.
  * @summary Submit a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/submit}
  */
 export function capSubmitAlert<ThrowOnError extends boolean = true>(
-  options: Options<CapSubmitAlertOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapAlertAction;
+      path: {
+        alert_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapSubmitAlertResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapSubmitAlertResponses, ThrowOnError>>(
+    apiClient<CapSubmitAlertResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts/{alert_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapSubmitAlertResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresGetAccessOptions,
-  StoresGetAccessResponses,
-} from "../models/StoresGetAccess.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StoresAccessPublic } from "../models/StoresAccessPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresGetAccessResponses = {
+  "200": StoresAccessPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/stores/access`
  * @description Organisation, department and which stores actions the caller may take. UI hint only; every endpoint still enforces its permission.
  * @summary Stores access for the caller
- * {@link /api/v1/stores/access}
  */
 export function storesGetAccess<ThrowOnError extends boolean = true>(
-  options: Options<StoresGetAccessOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<StoresGetAccessResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StoresGetAccessResponses, ThrowOnError>>(
+    apiClient<StoresGetAccessResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/stores/access",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresGetAccessResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

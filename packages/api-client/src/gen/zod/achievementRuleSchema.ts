@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * AchievementRule
+ */
 export const achievementRuleSchema = z.enum([
   "attended_n_events",
   "visited_all_stops_of_trail",

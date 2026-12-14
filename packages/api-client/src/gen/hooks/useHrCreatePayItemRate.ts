@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreatePayItemRate } from "../clients/hrCreatePayItemRate.js";
-import type {
-  HrCreatePayItemRateOptions,
-  HrCreatePayItemRateStatus201,
-  HrCreatePayItemRateStatus400,
-  HrCreatePayItemRateStatus401,
-  HrCreatePayItemRateStatus403,
-  HrCreatePayItemRateStatus404,
-  HrCreatePayItemRateStatus409,
-  HrCreatePayItemRateStatus422,
-} from "../models/HrCreatePayItemRate.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayItemRateCreate } from "../models/PayItemRateCreate.js";
+import type { PayItemRatePublic } from "../models/PayItemRatePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePayItemRateOptions = {
+  body: PayItemRateCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreatePayItemRateMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/rates" }] as const;
 
 export function hrCreatePayItemRateMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreatePayItemRateMutationKey();
   return mutationOptions<
-    HrCreatePayItemRateStatus201,
+    PayItemRatePublic,
     ResponseErrorConfig<
-      | HrCreatePayItemRateStatus400
-      | HrCreatePayItemRateStatus401
-      | HrCreatePayItemRateStatus403
-      | HrCreatePayItemRateStatus404
-      | HrCreatePayItemRateStatus409
-      | HrCreatePayItemRateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayItemRateOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrCreatePayItemRateMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/rates`
  * @description Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. An open-ended earlier rate ends the day before.
  * @summary Add a dated pay item rate
- * {@link /api/v1/hr/payroll/rates}
  */
 export function useHrCreatePayItemRate<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreatePayItemRateStatus201,
+      PayItemRatePublic,
       ResponseErrorConfig<
-        | HrCreatePayItemRateStatus400
-        | HrCreatePayItemRateStatus401
-        | HrCreatePayItemRateStatus403
-        | HrCreatePayItemRateStatus404
-        | HrCreatePayItemRateStatus409
-        | HrCreatePayItemRateStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreatePayItemRateOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrCreatePayItemRate<TContext>(
   const baseOptions = hrCreatePayItemRateMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreatePayItemRateStatus201,
+    PayItemRatePublic,
     ResponseErrorConfig<
-      | HrCreatePayItemRateStatus400
-      | HrCreatePayItemRateStatus401
-      | HrCreatePayItemRateStatus403
-      | HrCreatePayItemRateStatus404
-      | HrCreatePayItemRateStatus409
-      | HrCreatePayItemRateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayItemRateOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreatePayItemRateStatus201,
+    PayItemRatePublic,
     ResponseErrorConfig<
-      | HrCreatePayItemRateStatus400
-      | HrCreatePayItemRateStatus401
-      | HrCreatePayItemRateStatus403
-      | HrCreatePayItemRateStatus404
-      | HrCreatePayItemRateStatus409
-      | HrCreatePayItemRateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayItemRateOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrCreatePayItemRate<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreatePayItemRateStatus201,
+    PayItemRatePublic,
     ResponseErrorConfig<
-      | HrCreatePayItemRateStatus400
-      | HrCreatePayItemRateStatus401
-      | HrCreatePayItemRateStatus403
-      | HrCreatePayItemRateStatus404
-      | HrCreatePayItemRateStatus409
-      | HrCreatePayItemRateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayItemRateOptions,
     TContext

@@ -10,29 +10,46 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppPhoneCodeStartPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * Message
+ */
 export const authAppPhoneCodeStartStatus200Schema = messageSchema;
 
-export const authAppPhoneCodeStartStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneCodeStartStatus400Schema = apiErrorSchema;
 
-export const authAppPhoneCodeStartStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneCodeStartStatus403Schema = apiErrorSchema;
 
-export const authAppPhoneCodeStartStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneCodeStartStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAppPhoneCodeStartStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authappphonecodestart
+ */
 export const authAppPhoneCodeStartStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,8 +69,11 @@ export const authAppPhoneCodeStartErrorSchema = z.union([
   authAppPhoneCodeStartStatus503Schema,
 ]);
 
+/**
+ * AppPhoneCodeStart
+ */
 export const authAppPhoneCodeStartBodySchema = appPhoneCodeStartSchema;
 
 export const authAppPhoneCodeStartPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppPhoneCodeStartPathAppSchema,
 });

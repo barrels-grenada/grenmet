@@ -8,12 +8,10 @@ import type { TicketingOfflineAdmissionResult } from "./TicketingOfflineAdmissio
 export type TicketingOfflineSyncResult = {
   /**
    * @description One answer per admission the server handled, in the order sent. Anything other than admitted is a conflict: the person was let in offline, but the server did not record this admission.
-   * @type array
    */
   results: TicketingOfflineAdmissionResult[];
   /**
    * @description Admissions at the end of the batch that were not handled, because too many unknown values were sent in the last minute. Keep them and send them again after retry_after_seconds.
-   * @type integer
    */
   deferred: number;
   retry_after_seconds?: number | null;

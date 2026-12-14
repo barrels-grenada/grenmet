@@ -5,7 +5,6 @@
 
 /**
  * @description Overtime hours at one rate multiplier. Hours only; no pay amount.
- * @type object
  */
 export type OvertimeBandPublic = {
   rate: string;

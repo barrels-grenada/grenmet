@@ -7,7 +7,6 @@ export type PayPeriodReturn = {
   /**
    * @minLength 3
    * @maxLength 500
-   * @type string
    */
   comments: string;
 };

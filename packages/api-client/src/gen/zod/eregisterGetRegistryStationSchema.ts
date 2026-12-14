@@ -8,26 +8,41 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { stationRecordSchema } from "./stationRecordSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Station Id
+ */
 export const eregisterGetRegistryStationPathStationIdSchema = z.string();
 
-export const eregisterGetRegistryStationStatus200Schema =
-  stationRecordSchema.describe(
-    "One station in the observation station registry (ADR-0032)."
-  );
+/**
+ * StationRecord
+ * One station in the observation station registry (ADR-0032).
+ */
+export const eregisterGetRegistryStationStatus200Schema = stationRecordSchema;
 
-export const eregisterGetRegistryStationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterGetRegistryStationStatus401Schema = apiErrorSchema;
 
-export const eregisterGetRegistryStationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterGetRegistryStationStatus403Schema = apiErrorSchema;
 
-export const eregisterGetRegistryStationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterGetRegistryStationStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eregisterGetRegistryStationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eregisterGetRegistryStationResponseSchema =
   eregisterGetRegistryStationStatus200Schema;
@@ -40,5 +55,5 @@ export const eregisterGetRegistryStationErrorSchema = z.union([
 ]);
 
 export const eregisterGetRegistryStationPathSchema = z.object({
-  station_id: z.string(),
+  station_id: eregisterGetRegistryStationPathStationIdSchema,
 });

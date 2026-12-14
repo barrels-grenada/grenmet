@@ -7,30 +7,43 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Leave Request Id
+ */
 export const hrDeleteLeaveRequestPathLeaveRequestIdSchema = z.uuid();
 
 export const hrDeleteLeaveRequestStatus204Schema = z.unknown();
 
-export const hrDeleteLeaveRequestStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteLeaveRequestStatus400Schema = apiErrorSchema;
 
-export const hrDeleteLeaveRequestStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteLeaveRequestStatus401Schema = apiErrorSchema;
 
-export const hrDeleteLeaveRequestStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteLeaveRequestStatus403Schema = apiErrorSchema;
 
-export const hrDeleteLeaveRequestStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteLeaveRequestStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrDeleteLeaveRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrDeleteLeaveRequestResponseSchema =
   hrDeleteLeaveRequestStatus204Schema;
@@ -44,5 +57,5 @@ export const hrDeleteLeaveRequestErrorSchema = z.union([
 ]);
 
 export const hrDeleteLeaveRequestPathSchema = z.object({
-  leave_request_id: z.uuid(),
+  leave_request_id: hrDeleteLeaveRequestPathLeaveRequestIdSchema,
 });

@@ -7,7 +7,6 @@ import type { AviationIssuePropertiesSeverityEnum } from "./AviationIssuePropert
 
 /**
  * @description One coded-message finding. `error` is a code violation; `warning` is practice.
- * @type object
  */
 export type AviationIssue = {
   severity: AviationIssuePropertiesSeverityEnum;

@@ -4,37 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterReviewRegisterDayOptions,
-  EregisterReviewRegisterDayResponses,
-} from "../models/EregisterReviewRegisterDay.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ReviewDayRequest } from "../models/ReviewDayRequest.js";
+import type { ReviewDayResult } from "../models/ReviewDayResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterReviewRegisterDayResponses = {
+  "200": ReviewDayResult;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ApiError | ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/eregister/observations/review-day`
  * @description Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. When `seen` (id and `updated_at` as loaded) is sent, a record saved or added since is skipped and counted as `skipped_changed`, not marked. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record review key does not allow it).
  * @summary Record a review of every reviewable SYNOP of one day
- * {@link /api/v1/eregister/observations/review-day}
  */
 export function eregisterReviewRegisterDay<ThrowOnError extends boolean = true>(
-  options: Options<EregisterReviewRegisterDayOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ReviewDayRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterReviewRegisterDayResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterReviewRegisterDayResponses, ThrowOnError>
+  >(
+    apiClient<EregisterReviewRegisterDayResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/eregister/observations/review-day",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterReviewRegisterDayResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

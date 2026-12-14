@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSubmitLeaveRequestOptions,
-  HrSubmitLeaveRequestResponses,
-} from "../models/HrSubmitLeaveRequest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestPublic } from "../models/LeaveRequestPublic.js";
+import type { LeaveRequestSubmit } from "../models/LeaveRequestSubmit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitLeaveRequestResponses = {
+  "200": LeaveRequestPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/leave-requests/{leave_request_id}/submit`
  * @description Submit a previously-saved DRAFT leave request, attaching named co-approvers. Requires leave.request.create.self permission and ownership of the request.
  * @summary Submit a draft leave request
- * {@link /api/v1/hr/leave-requests/:leave_request_id/submit}
  */
 export function hrSubmitLeaveRequest<ThrowOnError extends boolean = true>(
-  options: Options<HrSubmitLeaveRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: LeaveRequestSubmit;
+      path: {
+        leave_request_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSubmitLeaveRequestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrSubmitLeaveRequestResponses, ThrowOnError>>(
+    apiClient<HrSubmitLeaveRequestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/leave-requests/{leave_request_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSubmitLeaveRequestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

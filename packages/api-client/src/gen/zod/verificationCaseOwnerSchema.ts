@@ -6,7 +6,13 @@
 import * as z from "zod";
 import { verificationCaseOwnerPropertiesRoleEnumSchema } from "./verificationCaseOwnerPropertiesRoleEnumSchema.js";
 
+/**
+ * VerificationCaseOwner
+ */
 export const verificationCaseOwnerSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string(),
   role: verificationCaseOwnerPropertiesRoleEnumSchema,
 });

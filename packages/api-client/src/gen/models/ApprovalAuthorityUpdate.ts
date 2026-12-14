@@ -5,7 +5,6 @@
 
 /**
  * @description Accepted and ignored (#3244): the flags are no longer written.
- * @type object
  */
 export type ApprovalAuthorityUpdate = {
   /**

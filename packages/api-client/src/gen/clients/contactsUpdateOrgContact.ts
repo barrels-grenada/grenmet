@@ -4,32 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactsUpdateOrgContactOptions,
-  ContactsUpdateOrgContactResponses,
-} from "../models/ContactsUpdateOrgContact.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ContactUpdate } from "../models/ContactUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsUpdateOrgContactResponses = {
+  "200": ContactDetailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/contacts/org/contacts/{contact_id}`
  * @description Change the name or phone. The email address is the identity.
  * @summary Update a contact
- * {@link /api/v1/contacts/org/contacts/:contact_id}
  */
 export function contactsUpdateOrgContact<ThrowOnError extends boolean = true>(
-  options: Options<ContactsUpdateOrgContactOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContactUpdate;
+      path: {
+        contact_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ContactsUpdateOrgContactResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactsUpdateOrgContactResponses, ThrowOnError>
+  >(
+    apiClient<ContactsUpdateOrgContactResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/contacts/org/contacts/{contact_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ContactsUpdateOrgContactResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

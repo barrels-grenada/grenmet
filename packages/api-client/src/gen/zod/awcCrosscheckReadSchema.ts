@@ -6,33 +6,60 @@
 import * as z from "zod";
 import { awcCrosscheckReadPropertiesOutcomeEnumSchema } from "./awcCrosscheckReadPropertiesOutcomeEnumSchema.js";
 
-export const awcCrosscheckReadSchema = z
-  .object({
-    station_icao: z.string().describe("The aerodrome (AWC identifier)."),
-    hour_at: z.iso.datetime().describe("The UTC hour compared."),
-    outcome: awcCrosscheckReadPropertiesOutcomeEnumSchema.describe(
-      "match, mismatch, missing_gms (no observer METAR) or missing_awc (no AWC report)."
-    ),
-    source: z.string().describe("Where the independent copy came from."),
-    source_issued_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe("The AWC report time."),
-    fetched_at: z.iso.datetime().describe("When the AWC payload was read."),
-    awc_raw: z.union([z.string(), z.null()]).optional(),
-    gms_observation_id: z.union([z.uuid(), z.null()]).optional(),
-    gms_kind: z.union([z.string(), z.null()]).optional(),
-    gms_raw: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe("The observer's METAR text."),
-    differences: z
-      .record(z.string(), z.looseObject({}))
-      .optional()
-      .describe(
-        "Each element that disagrees, with the value each side gave (null when not read)."
-      ),
-  })
-  .describe(
-    "One advisory comparison of the observer's METAR with the AWC report for an hour."
-  );
+/**
+ * AwcCrosscheckRead
+ * One advisory comparison of the observer's METAR with the AWC report for an hour.
+ */
+export const awcCrosscheckReadSchema = z.object({
+  /**
+   * Station Icao
+   * The aerodrome (AWC identifier).
+   */
+  station_icao: z.string(),
+  /**
+   * Hour At
+   * The UTC hour compared.
+   */
+  hour_at: z.iso.datetime(),
+  /**
+   * match, mismatch, missing_gms (no observer METAR) or missing_awc (no AWC report).
+   */
+  outcome: awcCrosscheckReadPropertiesOutcomeEnumSchema,
+  /**
+   * Source
+   * Where the independent copy came from.
+   */
+  source: z.string(),
+  /**
+   * Source Issued At
+   * The AWC report time.
+   */
+  source_issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Fetched At
+   * When the AWC payload was read.
+   */
+  fetched_at: z.iso.datetime(),
+  /**
+   * Awc Raw
+   */
+  awc_raw: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Gms Observation Id
+   */
+  gms_observation_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Gms Kind
+   */
+  gms_kind: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Gms Raw
+   * The observer's METAR text.
+   */
+  gms_raw: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Differences
+   * Each element that disagrees, with the value each side gave (null when not read).
+   */
+  differences: z.record(z.string(), z.looseObject({})).optional(),
+});

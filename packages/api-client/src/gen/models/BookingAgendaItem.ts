@@ -9,9 +9,7 @@ import type { BookingStatus } from "./BookingStatus.js";
 
 export type BookingAgendaItem = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
@@ -19,35 +17,25 @@ export type BookingAgendaItem = {
    */
   reference?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   service_name: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   customer_name: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   status: BookingStatus;
@@ -56,19 +44,16 @@ export type BookingAgendaItem = {
   /**
    * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
    * @default false
-   * @type boolean | undefined
    */
   price_varies?: boolean;
   deposit_minor: number;
   /**
    * @description The deposit the customer pays the business by hand (`deposit_collection` `business`), 0 otherwise. Unpaid until `deposit_received_at` is set. Show it as due only while `status` is `pending` or `confirmed`: the UI must check the status too, since a cancelled booking owes nothing.
    * @default 0
-   * @type integer | undefined
    */
   deposit_to_business_minor?: number;
   /**
    * @description `deposit` when the booking asks for part of the price at booking, `payment` when it asks for all of it (full-price mode). Studio screens say "Deposit" or "Payment" by it.
-   * @type string
    */
   payment_kind: BookingPaymentKind;
   currency: string;
@@ -80,7 +65,6 @@ export type BookingAgendaItem = {
   /**
    * @description A request paid by card only after the business accepts it. While `status` is `pending` nothing has been asked or paid and `deposit_minor` is what becomes due when the business accepts.
    * @default false
-   * @type boolean | undefined
    */
   pay_after_acceptance?: boolean;
   /**
@@ -90,19 +74,16 @@ export type BookingAgendaItem = {
   /**
    * @description Staff only: a returning client requested a new-clients-only service.
    * @default false
-   * @type boolean | undefined
    */
   returning_client?: boolean;
   /**
    * @description Money actually taken online for the deposit, in minor units; the same meaning as on the booking detail. 0 for a booking with no online deposit (none due, or paid to the business by hand). With `deposit_refunded_minor` it tells staff, without opening the booking, whether a cancelled booking still holds a customer's money.
    * @default 0
-   * @type integer | undefined
    */
   deposit_captured_minor?: number;
   /**
    * @description Money already returned to the customer, in minor units. Captured and not fully refunded on a cancelled booking means the business still holds the money; that is not always a refund owed, since a cancellation inside the cutoff or a no-show may keep the deposit.
    * @default 0
-   * @type integer | undefined
    */
   deposit_refunded_minor?: number;
   /**
@@ -116,7 +97,6 @@ export type BookingAgendaItem = {
   /**
    * @description True for a booking waiting for its deposit whose hold releases within two hours of now. Staff use it to see who to chase; the action is the same.
    * @default false
-   * @type boolean | undefined
    */
   hold_expires_soon?: boolean;
 };

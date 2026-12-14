@@ -10,29 +10,46 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppPhoneCodeVerifyPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * SessionLoginResponse
+ */
 export const authAppPhoneCodeVerifyStatus200Schema = sessionLoginResponseSchema;
 
-export const authAppPhoneCodeVerifyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneCodeVerifyStatus400Schema = apiErrorSchema;
 
-export const authAppPhoneCodeVerifyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneCodeVerifyStatus403Schema = apiErrorSchema;
 
-export const authAppPhoneCodeVerifyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneCodeVerifyStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAppPhoneCodeVerifyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authappphonecodeverify
+ */
 export const authAppPhoneCodeVerifyStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,8 +69,11 @@ export const authAppPhoneCodeVerifyErrorSchema = z.union([
   authAppPhoneCodeVerifyStatus503Schema,
 ]);
 
+/**
+ * AppPhoneCodeVerify
+ */
 export const authAppPhoneCodeVerifyBodySchema = appPhoneCodeVerifySchema;
 
 export const authAppPhoneCodeVerifyPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppPhoneCodeVerifyPathAppSchema,
 });

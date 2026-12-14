@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * BookingClaimOutcome
+ */
 export const bookingClaimOutcomeSchema = z.enum([
   "claimed",
   "already_claimed",

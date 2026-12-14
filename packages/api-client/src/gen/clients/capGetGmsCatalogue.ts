@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetGmsCatalogueOptions,
-  CapGetGmsCatalogueResponses,
-} from "../models/CapGetGmsCatalogue.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GmsCataloguePublic } from "../models/GmsCataloguePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetGmsCatalogueResponses = {
+  "200": GmsCataloguePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/gms-catalogue`
  * @description Returns the hazard list, parish geocodes, and the product and colour rules the warning desk uses. The rules are owned by GMS and change only through a reviewed code change.
  * @summary Read the GMS warning catalogue
- * {@link /api/v1/cap/gms-catalogue}
  */
 export function capGetGmsCatalogue<ThrowOnError extends boolean = true>(
-  options: Options<CapGetGmsCatalogueOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetGmsCatalogueResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetGmsCatalogueResponses, ThrowOnError>>(
+    apiClient<CapGetGmsCatalogueResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/gms-catalogue",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetGmsCatalogueResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

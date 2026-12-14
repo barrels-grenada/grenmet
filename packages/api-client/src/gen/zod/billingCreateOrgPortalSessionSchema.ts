@@ -8,37 +8,59 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { billingPortalSessionPublicSchema } from "./billingPortalSessionPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const billingCreateOrgPortalSessionHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BillingPortalSessionPublic
+ * A Stripe Customer Portal session URL. The studio only redirects to it after
+ * checking the host is billing.stripe.com. A plain string: the URL is Stripe's own,
+ * so it is returned exactly as Stripe sent it.
+ */
 export const billingCreateOrgPortalSessionStatus201Schema =
-  billingPortalSessionPublicSchema.describe(
-    "A Stripe Customer Portal session URL. The studio only redirects to it after\nchecking the host is billing.stripe.com. A plain string: the URL is Stripe's own,\nso it is returned exactly as Stripe sent it."
-  );
+  billingPortalSessionPublicSchema;
 
-export const billingCreateOrgPortalSessionStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateOrgPortalSessionStatus400Schema = apiErrorSchema;
 
-export const billingCreateOrgPortalSessionStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateOrgPortalSessionStatus401Schema = apiErrorSchema;
 
-export const billingCreateOrgPortalSessionStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateOrgPortalSessionStatus403Schema = apiErrorSchema;
 
-export const billingCreateOrgPortalSessionStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateOrgPortalSessionStatus404Schema = apiErrorSchema;
 
-export const billingCreateOrgPortalSessionStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateOrgPortalSessionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingCreateOrgPortalSessionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingCreateOrgPortalSessionStatus502Schema = z.unknown();
 
@@ -59,10 +81,6 @@ export const billingCreateOrgPortalSessionErrorSchema = z.union([
 ]);
 
 export const billingCreateOrgPortalSessionHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    billingCreateOrgPortalSessionHeaderXBarrelsOrganisationSchema,
 });

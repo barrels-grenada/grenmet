@@ -11,39 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsCreateIntent } from "../clients/paymentsCreateIntent.js";
-import type {
-  PaymentsCreateIntentOptions,
-  PaymentsCreateIntentStatus201,
-  PaymentsCreateIntentStatus400,
-  PaymentsCreateIntentStatus401,
-  PaymentsCreateIntentStatus403,
-  PaymentsCreateIntentStatus404,
-  PaymentsCreateIntentStatus409,
-  PaymentsCreateIntentStatus422,
-  PaymentsCreateIntentStatus502,
-  PaymentsCreateIntentStatus503,
-} from "../models/PaymentsCreateIntent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentCheckoutPublic } from "../models/PaymentCheckoutPublic.js";
+import type { PaymentIntentCreate } from "../models/PaymentIntentCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsCreateIntentOptions = {
+  body: PaymentIntentCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const paymentsCreateIntentMutationKey = () =>
   [{ url: "/api/v1/payments/org/intents" }] as const;
 
 export function paymentsCreateIntentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsCreateIntentMutationKey();
   return mutationOptions<
-    PaymentsCreateIntentStatus201,
+    PaymentCheckoutPublic,
     ResponseErrorConfig<
-      | PaymentsCreateIntentStatus400
-      | PaymentsCreateIntentStatus401
-      | PaymentsCreateIntentStatus403
-      | PaymentsCreateIntentStatus404
-      | PaymentsCreateIntentStatus409
-      | PaymentsCreateIntentStatus422
-      | PaymentsCreateIntentStatus502
-      | PaymentsCreateIntentStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     PaymentsCreateIntentOptions,
     TContext
@@ -61,29 +65,38 @@ export function paymentsCreateIntentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/payments/org/intents`
  * @description Ask to collect money for something the organisation sells. Idempotent per `idempotency_key`. Online rails return a hosted checkout URL; the manual rail is completed by staff recording the payment. `source_type` values owned by another domain (`bookings.deposit`, `events.order`) are refused with 422.
  * @summary Create a payment
- * {@link /api/v1/payments/org/intents}
  */
 export function usePaymentsCreateIntent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsCreateIntentStatus201,
+      PaymentCheckoutPublic,
       ResponseErrorConfig<
-        | PaymentsCreateIntentStatus400
-        | PaymentsCreateIntentStatus401
-        | PaymentsCreateIntentStatus403
-        | PaymentsCreateIntentStatus404
-        | PaymentsCreateIntentStatus409
-        | PaymentsCreateIntentStatus422
-        | PaymentsCreateIntentStatus502
-        | PaymentsCreateIntentStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | unknown
+        | unknown
       >,
       PaymentsCreateIntentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,32 +108,32 @@ export function usePaymentsCreateIntent<TContext>(
   const baseOptions = paymentsCreateIntentMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsCreateIntentStatus201,
+    PaymentCheckoutPublic,
     ResponseErrorConfig<
-      | PaymentsCreateIntentStatus400
-      | PaymentsCreateIntentStatus401
-      | PaymentsCreateIntentStatus403
-      | PaymentsCreateIntentStatus404
-      | PaymentsCreateIntentStatus409
-      | PaymentsCreateIntentStatus422
-      | PaymentsCreateIntentStatus502
-      | PaymentsCreateIntentStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     PaymentsCreateIntentOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsCreateIntentStatus201,
+    PaymentCheckoutPublic,
     ResponseErrorConfig<
-      | PaymentsCreateIntentStatus400
-      | PaymentsCreateIntentStatus401
-      | PaymentsCreateIntentStatus403
-      | PaymentsCreateIntentStatus404
-      | PaymentsCreateIntentStatus409
-      | PaymentsCreateIntentStatus422
-      | PaymentsCreateIntentStatus502
-      | PaymentsCreateIntentStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     PaymentsCreateIntentOptions,
     TContext
@@ -132,16 +145,16 @@ export function usePaymentsCreateIntent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsCreateIntentStatus201,
+    PaymentCheckoutPublic,
     ResponseErrorConfig<
-      | PaymentsCreateIntentStatus400
-      | PaymentsCreateIntentStatus401
-      | PaymentsCreateIntentStatus403
-      | PaymentsCreateIntentStatus404
-      | PaymentsCreateIntentStatus409
-      | PaymentsCreateIntentStatus422
-      | PaymentsCreateIntentStatus502
-      | PaymentsCreateIntentStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     PaymentsCreateIntentOptions,
     TContext

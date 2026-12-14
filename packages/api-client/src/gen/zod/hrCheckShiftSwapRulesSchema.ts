@@ -8,29 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { shiftSwapRuleCheckPublicSchema } from "./shiftSwapRuleCheckPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Shift Swap Id
+ */
 export const hrCheckShiftSwapRulesPathShiftSwapIdSchema = z.uuid();
 
+/**
+ * ShiftSwapRuleCheckPublic
+ * Warn-only rule breaches the exchange would introduce, never blocking it.
+ */
 export const hrCheckShiftSwapRulesStatus200Schema =
-  shiftSwapRuleCheckPublicSchema.describe(
-    "Warn-only rule breaches the exchange would introduce, never blocking it."
-  );
+  shiftSwapRuleCheckPublicSchema;
 
-export const hrCheckShiftSwapRulesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCheckShiftSwapRulesStatus401Schema = apiErrorSchema;
 
-export const hrCheckShiftSwapRulesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCheckShiftSwapRulesStatus403Schema = apiErrorSchema;
 
-export const hrCheckShiftSwapRulesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCheckShiftSwapRulesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCheckShiftSwapRulesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCheckShiftSwapRulesResponseSchema =
   hrCheckShiftSwapRulesStatus200Schema;
@@ -43,5 +56,5 @@ export const hrCheckShiftSwapRulesErrorSchema = z.union([
 ]);
 
 export const hrCheckShiftSwapRulesPathSchema = z.object({
-  shift_swap_id: z.uuid(),
+  shift_swap_id: hrCheckShiftSwapRulesPathShiftSwapIdSchema,
 });

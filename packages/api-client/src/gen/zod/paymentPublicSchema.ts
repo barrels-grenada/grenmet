@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { paymentMethodSchema } from "./paymentMethodSchema.js";
 
+/**
+ * PaymentPublic
+ */
 export const paymentPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * PaymentMethod
+   */
   method: paymentMethodSchema,
-  reference: z.union([z.string(), z.null()]),
+  /**
+   * Reference
+   */
+  reference: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
+  /**
+   * Paid Date
+   */
   paid_date: z.iso.date(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrRejectClockPunchOptions,
-  HrRejectClockPunchResponses,
-} from "../models/HrRejectClockPunch.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockPunchPublic } from "../models/ClockPunchPublic.js";
+import type { ClockPunchReject } from "../models/ClockPunchReject.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRejectClockPunchResponses = {
+  "200": ClockPunchPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/attendance/clock-punches/{punch_id}/reject`
  * @description A rejected punch never becomes attendance. Rejecting an arrival also rejects its pending departure. A reason is required. Same authority as approval.
  * @summary Reject a phone clock punch
- * {@link /api/v1/hr/attendance/clock-punches/:punch_id/reject}
  */
 export function hrRejectClockPunch<ThrowOnError extends boolean = true>(
-  options: Options<HrRejectClockPunchOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ClockPunchReject;
+      path: {
+        punch_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrRejectClockPunchResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrRejectClockPunchResponses, ThrowOnError>>(
+    apiClient<HrRejectClockPunchResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/attendance/clock-punches/{punch_id}/reject",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrRejectClockPunchResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

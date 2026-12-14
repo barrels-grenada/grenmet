@@ -5,8 +5,14 @@
 
 import * as z from "zod";
 
-export const bookingDepositReceivedMethodSchema = z
-  .enum(["cash", "bank_transfer", "paypal", "other"])
-  .describe(
-    "How a deposit paid to the business by hand arrived (staff record it; no money\nmoves through Barrels)."
-  );
+/**
+ * BookingDepositReceivedMethod
+ * How a deposit paid to the business by hand arrived (staff record it; no money
+ * moves through Barrels).
+ */
+export const bookingDepositReceivedMethodSchema = z.enum([
+  "cash",
+  "bank_transfer",
+  "paypal",
+  "other",
+]);

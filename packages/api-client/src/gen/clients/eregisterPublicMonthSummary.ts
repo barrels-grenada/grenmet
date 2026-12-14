@@ -4,34 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterPublicMonthSummaryOptions,
-  EregisterPublicMonthSummaryResponses,
-} from "../models/EregisterPublicMonthSummary.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PublicMonthSummaryResponse } from "../models/PublicMonthSummaryResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterPublicMonthSummaryResponses = {
+  "200": PublicMonthSummaryResponse;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/eregister/public/month-summary`
  * @description Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact R10mm and CDD), highest and lowest temperature, mean wind with the prevailing direction and the top gust, from non-rejected SYNOPs for station 78958, for one UTC month (default: the current month to date). Provisional until every contributing reading is accepted. `summary` is null with no readings; individual figures are null when not reported, never zero. Returns 503 when the register is unavailable.
  * @summary MBIA month-to-date summary
- * {@link /api/v1/eregister/public/month-summary}
  */
 export function eregisterPublicMonthSummary<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterPublicMonthSummaryOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        month?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EregisterPublicMonthSummaryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterPublicMonthSummaryResponses, ThrowOnError>
+  >(
+    apiClient<EregisterPublicMonthSummaryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/public/month-summary",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterPublicMonthSummaryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,12 +6,33 @@
 import * as z from "zod";
 import { suggestionPublicPropertiesStatusEnumSchema } from "./suggestionPublicPropertiesStatusEnumSchema.js";
 
+/**
+ * VerificationCase
+ */
 export const verificationCaseSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Organiser Id
+   */
   organiser_id: z.uuid(),
+  /**
+   * Organiser Slug
+   */
   organiser_slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
   verification_status: suggestionPublicPropertiesStatusEnumSchema,
+  /**
+   * Requested At
+   */
   requested_at: z.iso.datetime(),
-  decided_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Decided At
+   */
+  decided_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

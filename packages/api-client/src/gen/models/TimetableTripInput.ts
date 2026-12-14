@@ -17,20 +17,17 @@ export type TimetableTripInput = {
    * @pattern ^([0-3]\d|4[0-7]):[0-5]\d$
    * @example 05:30
    * @example 24:15
-   * @type string
    */
   departTime: string;
   arriveTime?: string | null;
   /**
    * @default 'confirmed'
-   * @type string | undefined
    */
   status?: TransportTripStatus;
   notes?: string | null;
   sourceRef?: string | null;
   /**
    * @default []
-   * @type array | undefined
    */
   stops?: TimetableStopTimeInput[];
 };

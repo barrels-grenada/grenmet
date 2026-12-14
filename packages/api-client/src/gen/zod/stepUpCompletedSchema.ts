@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * StepUpCompleted
+ */
 export const stepUpCompletedSchema = z.object({
-  return_url: z
-    .string()
-    .describe(
-      "Where the auth page sends the person back, stored when the request was made."
-    ),
+  /**
+   * Return Url
+   * Where the auth page sends the person back, stored when the request was made.
+   */
+  return_url: z.string(),
 });

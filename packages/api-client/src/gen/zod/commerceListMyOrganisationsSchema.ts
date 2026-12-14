@@ -8,20 +8,31 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { commerceMyOrganisationSchema } from "./commerceMyOrganisationSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Commercelistmyorganisations
+ */
 export const commerceListMyOrganisationsStatus200Schema = z.array(
   commerceMyOrganisationSchema
 );
 
-export const commerceListMyOrganisationsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceListMyOrganisationsStatus401Schema = apiErrorSchema;
 
-export const commerceListMyOrganisationsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceListMyOrganisationsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceListMyOrganisationsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceListMyOrganisationsResponseSchema =
   commerceListMyOrganisationsStatus200Schema;

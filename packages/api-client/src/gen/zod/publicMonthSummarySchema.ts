@@ -5,56 +5,136 @@
 
 import * as z from "zod";
 
-export const publicMonthSummarySchema = z
-  .object({
-    station_id: z.string(),
-    station_name: z.union([z.string(), z.null()]).optional(),
-    month: z.string(),
-    period_start: z.iso.datetime(),
-    period_end: z.iso.datetime(),
-    last_observation_at: z.iso.datetime(),
-    observation_count: z.int(),
-    days_elapsed: z.int(),
-    rain_report_days: z.int(),
-    rainfall_mm: z.union([z.number(), z.null()]).optional(),
-    rain_days: z.union([z.int(), z.null()]).optional(),
-    rain_day_threshold_mm: z.number(),
-    max_temperature_c: z.union([z.number(), z.null()]).optional(),
-    max_temperature_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    min_temperature_c: z.union([z.number(), z.null()]).optional(),
-    min_temperature_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    heavy_rain_days: z
-      .union([z.int(), z.null()])
-      .optional()
-      .describe("Days with a 24 h total of 10 mm or more (R10mm)."),
-    heavy_rain_threshold_mm: z.number().optional().default(10),
-    longest_dry_spell_days: z
-      .union([z.int(), z.null()])
-      .optional()
-      .describe(
-        "Longest run of reported days under 1 mm (CDD); a day without a total breaks it."
-      ),
-    longest_dry_spell_start: z.union([z.iso.date(), z.null()]).optional(),
-    longest_dry_spell_end: z.union([z.iso.date(), z.null()]).optional(),
-    current_dry_spell_days: z
-      .union([z.int(), z.null()])
-      .optional()
-      .describe(
-        "Dry days in a row up to the latest reported day; 0 if it rained; null when the latest total is more than a day old."
-      ),
-    dry_day_threshold_mm: z.number().optional().default(1),
-    mean_wind_kt: z
-      .union([z.number(), z.null()])
-      .optional()
-      .describe("Mean of the reported wind speeds, calm as 0 kn."),
-    prevailing_wind_direction: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe("Most frequent 8-point direction of non-calm readings."),
-    max_gust_kt: z.union([z.int(), z.null()]).optional(),
-    max_gust_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    provisional: z.boolean(),
-  })
-  .describe(
-    "MBIA month-to-date figures aggregated from the register; no staff fields."
-  );
+/**
+ * PublicMonthSummary
+ * MBIA month-to-date figures aggregated from the register; no staff fields.
+ */
+export const publicMonthSummarySchema = z.object({
+  /**
+   * Station Id
+   */
+  station_id: z.string(),
+  /**
+   * Station Name
+   */
+  station_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Month
+   */
+  month: z.string(),
+  /**
+   * Period Start
+   */
+  period_start: z.iso.datetime(),
+  /**
+   * Period End
+   */
+  period_end: z.iso.datetime(),
+  /**
+   * Last Observation At
+   */
+  last_observation_at: z.iso.datetime(),
+  /**
+   * Observation Count
+   */
+  observation_count: z.int(),
+  /**
+   * Days Elapsed
+   */
+  days_elapsed: z.int(),
+  /**
+   * Rain Report Days
+   */
+  rain_report_days: z.int(),
+  /**
+   * Rainfall Mm
+   */
+  rainfall_mm: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Rain Days
+   */
+  rain_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Rain Day Threshold Mm
+   */
+  rain_day_threshold_mm: z.number(),
+  /**
+   * Max Temperature C
+   */
+  max_temperature_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Max Temperature At
+   */
+  max_temperature_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Min Temperature C
+   */
+  min_temperature_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Min Temperature At
+   */
+  min_temperature_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Heavy Rain Days
+   * Days with a 24 h total of 10 mm or more (R10mm).
+   */
+  heavy_rain_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Heavy Rain Threshold Mm
+   */
+  heavy_rain_threshold_mm: z.number().optional().default(10),
+  /**
+   * Longest Dry Spell Days
+   * Longest run of reported days under 1 mm (CDD); a day without a total breaks it.
+   */
+  longest_dry_spell_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Longest Dry Spell Start
+   */
+  longest_dry_spell_start: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Longest Dry Spell End
+   */
+  longest_dry_spell_end: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Current Dry Spell Days
+   * Dry days in a row up to the latest reported day; 0 if it rained; null when the latest total is more than a day old.
+   */
+  current_dry_spell_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Dry Day Threshold Mm
+   */
+  dry_day_threshold_mm: z.number().optional().default(1),
+  /**
+   * Mean Wind Kt
+   * Mean of the reported wind speeds, calm as 0 kn.
+   */
+  mean_wind_kt: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Prevailing Wind Direction
+   * Most frequent 8-point direction of non-calm readings.
+   */
+  prevailing_wind_direction: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Max Gust Kt
+   */
+  max_gust_kt: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Max Gust At
+   */
+  max_gust_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Provisional
+   */
+  provisional: z.boolean(),
+});

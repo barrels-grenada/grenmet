@@ -8,26 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { employeeDocumentPublicSchema } from "./employeeDocumentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Document Id
+ */
 export const hrArchiveDocumentPathDocumentIdSchema = z.uuid();
 
+/**
+ * EmployeeDocumentPublic
+ */
 export const hrArchiveDocumentStatus200Schema = employeeDocumentPublicSchema;
 
-export const hrArchiveDocumentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrArchiveDocumentStatus401Schema = apiErrorSchema;
 
-export const hrArchiveDocumentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrArchiveDocumentStatus403Schema = apiErrorSchema;
 
-export const hrArchiveDocumentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrArchiveDocumentStatus404Schema = apiErrorSchema;
 
-export const hrArchiveDocumentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrArchiveDocumentStatus422Schema = validationErrorResponseSchema;
 
 export const hrArchiveDocumentResponseSchema = hrArchiveDocumentStatus200Schema;
 
@@ -39,5 +52,5 @@ export const hrArchiveDocumentErrorSchema = z.union([
 ]);
 
 export const hrArchiveDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrArchiveDocumentPathDocumentIdSchema,
 });

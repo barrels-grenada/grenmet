@@ -5,14 +5,29 @@
 
 import * as z from "zod";
 
-export const publicSitePublicSchema = z
-  .object({
-    key: z.string(),
-    name: z.string(),
-    accepts_contact: z.boolean(),
-    accepts_subscriptions: z.boolean(),
-    turnstile_site_key: z.union([z.string(), z.null()]).optional(),
-  })
-  .describe(
-    "What a public website needs to render its forms. Never holds a secret."
-  );
+/**
+ * PublicSitePublic
+ * What a public website needs to render its forms. Never holds a secret.
+ */
+export const publicSitePublicSchema = z.object({
+  /**
+   * Key
+   */
+  key: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Accepts Contact
+   */
+  accepts_contact: z.boolean(),
+  /**
+   * Accepts Subscriptions
+   */
+  accepts_subscriptions: z.boolean(),
+  /**
+   * Turnstile Site Key
+   */
+  turnstile_site_key: z.union([z.string(), z.null().nullable()]).optional(),
+});

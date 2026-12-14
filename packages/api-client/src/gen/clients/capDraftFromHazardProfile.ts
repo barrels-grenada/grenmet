@@ -4,34 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapDraftFromHazardProfileOptions,
-  CapDraftFromHazardProfileResponses,
-} from "../models/CapDraftFromHazardProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { CapProfileDraftRequest } from "../models/CapProfileDraftRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDraftFromHazardProfileResponses = {
+  "201": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/hazard-profiles/{profile_id}/draft`
  * @description Creates a new CAP alert draft using the selected hazard profile and supplied event details.
  * @summary Draft an alert from a CAP hazard profile
- * {@link /api/v1/cap/hazard-profiles/:profile_id/draft}
  */
 export function capDraftFromHazardProfile<ThrowOnError extends boolean = true>(
-  options: Options<CapDraftFromHazardProfileOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapProfileDraftRequest;
+      path: {
+        profile_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CapDraftFromHazardProfileResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapDraftFromHazardProfileResponses, ThrowOnError>
+  >(
+    apiClient<CapDraftFromHazardProfileResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/hazard-profiles/{profile_id}/draft",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CapDraftFromHazardProfileResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

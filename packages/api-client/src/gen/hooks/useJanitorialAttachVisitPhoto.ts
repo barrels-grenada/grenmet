@@ -11,35 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialAttachVisitPhoto } from "../clients/janitorialAttachVisitPhoto.js";
-import type {
-  JanitorialAttachVisitPhotoOptions,
-  JanitorialAttachVisitPhotoStatus201,
-  JanitorialAttachVisitPhotoStatus401,
-  JanitorialAttachVisitPhotoStatus403,
-  JanitorialAttachVisitPhotoStatus404,
-  JanitorialAttachVisitPhotoStatus409,
-  JanitorialAttachVisitPhotoStatus422,
-  JanitorialAttachVisitPhotoStatus503,
-} from "../models/JanitorialAttachVisitPhoto.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PhotoAttach } from "../models/PhotoAttach.js";
+import type { ProofPhoto } from "../models/ProofPhoto.js";
+
+type JanitorialAttachVisitPhotoOptions = {
+  body: PhotoAttach;
+  path: {
+    visit_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialAttachVisitPhotoMutationKey = () =>
   [{ url: "/api/v1/janitorial/me/visits/:visit_id/photos" }] as const;
 
 export function janitorialAttachVisitPhotoMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialAttachVisitPhotoMutationKey();
   return mutationOptions<
-    JanitorialAttachVisitPhotoStatus201,
+    ProofPhoto,
     ResponseErrorConfig<
-      | JanitorialAttachVisitPhotoStatus401
-      | JanitorialAttachVisitPhotoStatus403
-      | JanitorialAttachVisitPhotoStatus404
-      | JanitorialAttachVisitPhotoStatus409
-      | JanitorialAttachVisitPhotoStatus422
-      | JanitorialAttachVisitPhotoStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialAttachVisitPhotoOptions,
     TContext
@@ -57,27 +57,31 @@ export function janitorialAttachVisitPhotoMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/me/visits/{visit_id}/photos`
  * @description Attaches a finished storage upload (purpose janitorial-photo, owned by the contractor's organisation) to the cleaner's own visit. At most 5 per visit. Another cleaner's visit is a 404; a contractor with no organisation recorded is a 409.
  * @summary Attach photo proof to my visit
- * {@link /api/v1/janitorial/me/visits/:visit_id/photos}
  */
 export function useJanitorialAttachVisitPhoto<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialAttachVisitPhotoStatus201,
+      ProofPhoto,
       ResponseErrorConfig<
-        | JanitorialAttachVisitPhotoStatus401
-        | JanitorialAttachVisitPhotoStatus403
-        | JanitorialAttachVisitPhotoStatus404
-        | JanitorialAttachVisitPhotoStatus409
-        | JanitorialAttachVisitPhotoStatus422
-        | JanitorialAttachVisitPhotoStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialAttachVisitPhotoOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +93,18 @@ export function useJanitorialAttachVisitPhoto<TContext>(
   const baseOptions = janitorialAttachVisitPhotoMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialAttachVisitPhotoStatus201,
+    ProofPhoto,
     ResponseErrorConfig<
-      | JanitorialAttachVisitPhotoStatus401
-      | JanitorialAttachVisitPhotoStatus403
-      | JanitorialAttachVisitPhotoStatus404
-      | JanitorialAttachVisitPhotoStatus409
-      | JanitorialAttachVisitPhotoStatus422
-      | JanitorialAttachVisitPhotoStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialAttachVisitPhotoOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialAttachVisitPhotoStatus201,
+    ProofPhoto,
     ResponseErrorConfig<
-      | JanitorialAttachVisitPhotoStatus401
-      | JanitorialAttachVisitPhotoStatus403
-      | JanitorialAttachVisitPhotoStatus404
-      | JanitorialAttachVisitPhotoStatus409
-      | JanitorialAttachVisitPhotoStatus422
-      | JanitorialAttachVisitPhotoStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialAttachVisitPhotoOptions,
     TContext
@@ -122,14 +116,9 @@ export function useJanitorialAttachVisitPhoto<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialAttachVisitPhotoStatus201,
+    ProofPhoto,
     ResponseErrorConfig<
-      | JanitorialAttachVisitPhotoStatus401
-      | JanitorialAttachVisitPhotoStatus403
-      | JanitorialAttachVisitPhotoStatus404
-      | JanitorialAttachVisitPhotoStatus409
-      | JanitorialAttachVisitPhotoStatus422
-      | JanitorialAttachVisitPhotoStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialAttachVisitPhotoOptions,
     TContext

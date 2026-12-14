@@ -8,9 +8,7 @@ import type { OrganiserOption } from "./OrganiserOption.js";
 
 export type ManagedOrganiser = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   slug: string;

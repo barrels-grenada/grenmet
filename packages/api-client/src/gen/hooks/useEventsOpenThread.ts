@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsOpenThread } from "../clients/eventsOpenThread.js";
-import type {
-  EventsOpenThreadOptions,
-  EventsOpenThreadStatus200,
-  EventsOpenThreadStatus401,
-  EventsOpenThreadStatus403,
-  EventsOpenThreadStatus404,
-  EventsOpenThreadStatus422,
-  EventsOpenThreadStatus429,
-} from "../models/EventsOpenThread.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ThreadCreate } from "../models/ThreadCreate.js";
+import type { ThreadSummary } from "../models/ThreadSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOpenThreadStatus429 = ApiError | ErrorMessage;
+
+type EventsOpenThreadOptions = {
+  body: ThreadCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eventsOpenThreadMutationKey = () =>
   [{ url: "/api/v1/events/threads" }] as const;
 
 export function eventsOpenThreadMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsOpenThreadMutationKey();
   return mutationOptions<
-    EventsOpenThreadStatus200,
+    ThreadSummary,
     ResponseErrorConfig<
-      | EventsOpenThreadStatus401
-      | EventsOpenThreadStatus403
-      | EventsOpenThreadStatus404
-      | EventsOpenThreadStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsOpenThreadStatus429
     >,
     EventsOpenThreadOptions,
@@ -50,26 +58,35 @@ export function eventsOpenThreadMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/threads`
  * @description Open (or reuse) a direct thread. Allowed only between connections or members of a shared group.
  * @summary Open a direct conversation
- * {@link /api/v1/events/threads}
  */
 export function useEventsOpenThread<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsOpenThreadStatus200,
+      ThreadSummary,
       ResponseErrorConfig<
-        | EventsOpenThreadStatus401
-        | EventsOpenThreadStatus403
-        | EventsOpenThreadStatus404
-        | EventsOpenThreadStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsOpenThreadStatus429
       >,
       EventsOpenThreadOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,12 +98,12 @@ export function useEventsOpenThread<TContext>(
   const baseOptions = eventsOpenThreadMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsOpenThreadStatus200,
+    ThreadSummary,
     ResponseErrorConfig<
-      | EventsOpenThreadStatus401
-      | EventsOpenThreadStatus403
-      | EventsOpenThreadStatus404
-      | EventsOpenThreadStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsOpenThreadStatus429
     >,
     EventsOpenThreadOptions,
@@ -94,12 +111,12 @@ export function useEventsOpenThread<TContext>(
   >;
 
   return useMutation<
-    EventsOpenThreadStatus200,
+    ThreadSummary,
     ResponseErrorConfig<
-      | EventsOpenThreadStatus401
-      | EventsOpenThreadStatus403
-      | EventsOpenThreadStatus404
-      | EventsOpenThreadStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsOpenThreadStatus429
     >,
     EventsOpenThreadOptions,
@@ -112,12 +129,12 @@ export function useEventsOpenThread<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsOpenThreadStatus200,
+    ThreadSummary,
     ResponseErrorConfig<
-      | EventsOpenThreadStatus401
-      | EventsOpenThreadStatus403
-      | EventsOpenThreadStatus404
-      | EventsOpenThreadStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsOpenThreadStatus429
     >,
     EventsOpenThreadOptions,

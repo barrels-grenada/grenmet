@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * OrganisationUpdate
+ */
 export const organisationUpdateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(255),
 });

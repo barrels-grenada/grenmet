@@ -5,27 +5,21 @@
 
 export type AdjustmentCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   account_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   program_id: string;
   /**
    * @minimum -1000
    * @maximum 1000
-   * @type integer
    */
   amount: number;
   /**
    * @minLength 3
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

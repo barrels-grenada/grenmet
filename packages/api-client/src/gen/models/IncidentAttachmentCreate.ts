@@ -5,13 +5,10 @@
 
 /**
  * @description A finished ``incident-photo`` upload (``POST /storage/uploads``).
- * @type object
  */
 export type IncidentAttachmentCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   file_id: string;
   caption?: string | null;

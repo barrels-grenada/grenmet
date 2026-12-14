@@ -4,28 +4,41 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchLatestOptions,
-  WxwatchLatestResponses,
-} from "../models/WxwatchLatest.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { PublicSatelliteLatest } from "../models/PublicSatelliteLatest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchLatestResponses = {
+  "200": PublicSatelliteLatest;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/wxwatch/public/latest`
  * @description The newest ingested GOES image for each product (or one product), with observation time and NOAA/NESDIS attribution. No authentication. An empty list means nothing has been ingested, never that the sky is clear.
  * @summary Latest public satellite images
- * {@link /api/v1/wxwatch/public/latest}
  */
 export function wxwatchLatest<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchLatestOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        product?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<WxwatchLatestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchLatestResponses, ThrowOnError>>(
+    apiClient<WxwatchLatestResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/public/latest",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchLatestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

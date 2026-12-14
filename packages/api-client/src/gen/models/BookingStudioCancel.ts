@@ -10,7 +10,6 @@ export type BookingStudioCancel = {
    * @description Why the booking is cancelled. Shown to the customer in the email.
    * @minLength 1
    * @maxLength 300
-   * @type string
    */
   reason: string;
   /**

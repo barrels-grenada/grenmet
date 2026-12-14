@@ -8,30 +8,45 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Passkey Id
+ */
 export const authRemovePasskeyPathPasskeyIdSchema = z.uuid();
 
+/**
+ * Message
+ */
 export const authRemovePasskeyStatus200Schema = messageSchema;
 
-export const authRemovePasskeyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRemovePasskeyStatus401Schema = apiErrorSchema;
 
-export const authRemovePasskeyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRemovePasskeyStatus403Schema = apiErrorSchema;
 
-export const authRemovePasskeyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRemovePasskeyStatus404Schema = apiErrorSchema;
 
-export const authRemovePasskeyStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRemovePasskeyStatus409Schema = apiErrorSchema;
 
-export const authRemovePasskeyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authRemovePasskeyStatus422Schema = validationErrorResponseSchema;
 
 export const authRemovePasskeyResponseSchema = authRemovePasskeyStatus200Schema;
 
@@ -44,5 +59,5 @@ export const authRemovePasskeyErrorSchema = z.union([
 ]);
 
 export const authRemovePasskeyPathSchema = z.object({
-  passkey_id: z.uuid(),
+  passkey_id: authRemovePasskeyPathPasskeyIdSchema,
 });

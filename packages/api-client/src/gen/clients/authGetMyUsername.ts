@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetMyUsernameOptions,
-  AuthGetMyUsernameResponses,
-} from "../models/AuthGetMyUsername.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UsernameStatus } from "../models/UsernameStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetMyUsernameResponses = {
+  "200": UsernameStatus;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/users/me/username`
  * @description The signed-in person's own username, where they stand (`first`: the free first choice is open; `fix`: one change is left until `change_allowed_until`, 14 days after the first choice; `locked`: only Barrels support can change it) and, for the first choice, up to five free suggestions built from their name. Accepts an account token or the account app's session.
  * @summary Get my username and whether I can still change it
- * {@link /api/v1/auth/users/me/username}
  */
 export function authGetMyUsername<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetMyUsernameOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthGetMyUsernameResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGetMyUsernameResponses, ThrowOnError>>(
+    apiClient<AuthGetMyUsernameResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/users/me/username",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetMyUsernameResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

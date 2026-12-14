@@ -6,7 +6,6 @@
 export type ThreadCreate = {
   /**
    * @pattern ^[a-z0-9][a-z0-9-]{1,29}$
-   * @type string
    */
   handle: string;
 };

@@ -8,42 +8,62 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { opsLogCategoryListSchema } from "./opsLogCategoryListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Log Id
+ */
 export const opslogListCategoriesPathLogIdSchema = z.string();
 
+/**
+ * Include Archived
+ */
 export const opslogListCategoriesQueryIncludeArchivedSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogListCategoriesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * OpsLogCategoryList
+ */
 export const opslogListCategoriesStatus200Schema = opsLogCategoryListSchema;
 
-export const opslogListCategoriesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogListCategoriesStatus400Schema = apiErrorSchema;
 
-export const opslogListCategoriesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogListCategoriesStatus401Schema = apiErrorSchema;
 
-export const opslogListCategoriesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogListCategoriesStatus403Schema = apiErrorSchema;
 
-export const opslogListCategoriesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogListCategoriesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const opslogListCategoriesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const opslogListCategoriesResponseSchema =
   opslogListCategoriesStatus200Schema;
@@ -57,18 +77,14 @@ export const opslogListCategoriesErrorSchema = z.union([
 ]);
 
 export const opslogListCategoriesPathSchema = z.object({
-  log_id: z.string(),
+  log_id: opslogListCategoriesPathLogIdSchema,
 });
 
 export const opslogListCategoriesQuerySchema = z.object({
-  include_archived: z.boolean().optional().default(false),
+  include_archived: opslogListCategoriesQueryIncludeArchivedSchema,
 });
 
 export const opslogListCategoriesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    opslogListCategoriesHeaderXBarrelsOrganisationSchema,
 });

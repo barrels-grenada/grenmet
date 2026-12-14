@@ -5,28 +5,50 @@
 
 import * as z from "zod";
 
-export const connectStatusPublicSchema = z
-  .object({
-    connected: z.boolean().describe("False until onboarding has started."),
-    connected_account_id: z
-      .union([z.string(), z.null()])
-      .describe("The Stripe account id (not a key)."),
-    charges_enabled: z.boolean(),
-    payouts_enabled: z.boolean(),
-    details_submitted: z.boolean(),
-    requirements_due: z
-      .array(z.string())
-      .describe("What Stripe still needs from the business (field names)."),
-    disabled_reason: z.union([z.string(), z.null()]),
-    platform_fee_bps: z
-      .int()
-      .describe(
-        "The Barrels platform fee on each card charge, in basis points."
-      ),
-    synced: z
-      .boolean()
-      .describe(
-        "True when Stripe was read just now; False when Stripe could not be read and the last stored state is shown."
-      ),
-  })
-  .describe("Where the business's Stripe account stands.");
+/**
+ * ConnectStatusPublic
+ * Where the business's Stripe account stands.
+ */
+export const connectStatusPublicSchema = z.object({
+  /**
+   * Connected
+   * False until onboarding has started.
+   */
+  connected: z.boolean(),
+  /**
+   * Connected Account Id
+   * The Stripe account id (not a key).
+   */
+  connected_account_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Charges Enabled
+   */
+  charges_enabled: z.boolean(),
+  /**
+   * Payouts Enabled
+   */
+  payouts_enabled: z.boolean(),
+  /**
+   * Details Submitted
+   */
+  details_submitted: z.boolean(),
+  /**
+   * Requirements Due
+   * What Stripe still needs from the business (field names).
+   */
+  requirements_due: z.array(z.string()),
+  /**
+   * Disabled Reason
+   */
+  disabled_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Platform Fee Bps
+   * The Barrels platform fee on each card charge, in basis points.
+   */
+  platform_fee_bps: z.int(),
+  /**
+   * Synced
+   * True when Stripe was read just now; False when Stripe could not be read and the last stored state is shown.
+   */
+  synced: z.boolean(),
+});

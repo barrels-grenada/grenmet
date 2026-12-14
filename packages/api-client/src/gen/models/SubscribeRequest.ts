@@ -9,14 +9,11 @@ export type SubscribeRequest = {
    * @minLength 1
    * @maxLength 40
    * @pattern ^[a-z0-9-]+$
-   * @type string
    */
   list_key: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   email: string;
   turnstile_token?: string | null;

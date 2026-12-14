@@ -8,16 +8,45 @@ import { groupDetailPropertiesCategoryEnumSchema } from "./groupDetailProperties
 import { groupDetailPropertiesParishEnumSchema } from "./groupDetailPropertiesParishEnumSchema.js";
 import { suggestionPublicPropertiesStatusEnumSchema } from "./suggestionPublicPropertiesStatusEnumSchema.js";
 
+/**
+ * SuggestionPublic
+ */
 export const suggestionPublicSchema = z.object({
+  /**
+   * Title
+   */
   title: z.string().min(3).max(160),
+  /**
+   * Event Date
+   */
   event_date: z.iso.date(),
-  start_time: z.union([z.string().regex(/^\d{2}:\d{2}$/), z.null()]).optional(),
+  /**
+   * Start Time
+   */
+  start_time: z
+    .union([z.string().regex(/^\d{2}:\d{2}$/), z.null().nullable()])
+    .optional(),
+  /**
+   * Venue
+   */
   venue: z.string().min(2).max(160),
   category: groupDetailPropertiesCategoryEnumSchema,
   parish: groupDetailPropertiesParishEnumSchema,
+  /**
+   * Source
+   */
   source: z.string().max(300).optional().default(""),
+  /**
+   * Notes
+   */
   notes: z.string().max(1000).optional().default(""),
+  /**
+   * Id
+   */
   id: z.uuid(),
   status: suggestionPublicPropertiesStatusEnumSchema,
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

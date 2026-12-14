@@ -11,13 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { subscriptionsUnsubscribe } from "../clients/subscriptionsUnsubscribe.js";
-import type {
-  SubscriptionsUnsubscribeOptions,
-  SubscriptionsUnsubscribeResponse,
-  SubscriptionsUnsubscribeStatus400,
-  SubscriptionsUnsubscribeStatus422,
-} from "../models/SubscriptionsUnsubscribe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsUnsubscribeOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    token: string;
+  };
+  headers?: never;
+};
+
+type SubscriptionsUnsubscribeResponse =
+  | unknown
+  | ApiError
+  | ValidationErrorResponse;
 
 export const subscriptionsUnsubscribeQueryKey = ({
   query,
@@ -27,22 +38,23 @@ export const subscriptionsUnsubscribeQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type SubscriptionsUnsubscribeQueryKey = ReturnType<
+export type SubscriptionsUnsubscribeQueryKey = ReturnType<
   typeof subscriptionsUnsubscribeQueryKey
 >;
 
 export function subscriptionsUnsubscribeQueryOptions(
   { query }: SubscriptionsUnsubscribeOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = subscriptionsUnsubscribeQueryKey({ query });
   return queryOptions<
     SubscriptionsUnsubscribeResponse,
-    ResponseErrorConfig<
-      SubscriptionsUnsubscribeStatus400 | SubscriptionsUnsubscribeStatus422
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsUnsubscribeResponse,
     typeof queryKey
   >({
@@ -59,9 +71,9 @@ export function subscriptionsUnsubscribeQueryOptions(
 }
 
 /**
+ * `GET /api/v1/subscriptions/unsubscribe`
  * @description Follows an emailed unsubscribe link to the confirmation page at `/subscriptions/unsubscribe/confirm`. Changes nothing, so mail scanners that open links cannot unsubscribe anyone. The unsubscribe itself is `POST`.
  * @summary Open the unsubscribe page
- * {@link /api/v1/subscriptions/unsubscribe}
  */
 export function useSubscriptionsUnsubscribe<
   TData = SubscriptionsUnsubscribeResponse,
@@ -79,16 +91,23 @@ export function useSubscriptionsUnsubscribe<
     query?: Partial<
       QueryObserverOptions<
         SubscriptionsUnsubscribeResponse,
-        ResponseErrorConfig<
-          SubscriptionsUnsubscribeStatus400 | SubscriptionsUnsubscribeStatus422
-        >,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -110,12 +129,8 @@ export function useSubscriptionsUnsubscribe<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      SubscriptionsUnsubscribeStatus400 | SubscriptionsUnsubscribeStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

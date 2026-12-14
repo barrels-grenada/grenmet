@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * ShiftAssignmentCreate
+ */
 export const shiftAssignmentCreateSchema = z.object({
+  /**
+   * Workdate
+   */
   workDate: z.iso.date(),
+  /**
+   * Shiftpatternid
+   */
   shiftPatternId: z.int().min(1).max(2147483647),
+  /**
+   * Staffid
+   */
   staffId: z.uuid(),
+  /**
+   * Zoneid
+   */
   zoneId: z.int().min(1).max(2147483647),
-  note: z.union([z.string().max(4000), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(4000), z.null().nullable()]).optional(),
 });

@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capSubmitAlert } from "../clients/capSubmitAlert.js";
-import type {
-  CapSubmitAlertOptions,
-  CapSubmitAlertStatus200,
-  CapSubmitAlertStatus401,
-  CapSubmitAlertStatus403,
-  CapSubmitAlertStatus404,
-  CapSubmitAlertStatus422,
-} from "../models/CapSubmitAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertAction } from "../models/CapAlertAction.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapSubmitAlertOptions = {
+  body: CapAlertAction;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capSubmitAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/submit" }] as const;
 
 export function capSubmitAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capSubmitAlertMutationKey();
   return mutationOptions<
-    CapSubmitAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapSubmitAlertStatus401
-      | CapSubmitAlertStatus403
-      | CapSubmitAlertStatus404
-      | CapSubmitAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapSubmitAlertOptions,
     TContext
@@ -53,25 +58,31 @@ export function capSubmitAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/submit`
  * @description Submits a validated CAP alert for the next workflow review step.
  * @summary Submit a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/submit}
  */
 export function useCapSubmitAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapSubmitAlertStatus200,
+      CapAlertPublic,
       ResponseErrorConfig<
-        | CapSubmitAlertStatus401
-        | CapSubmitAlertStatus403
-        | CapSubmitAlertStatus404
-        | CapSubmitAlertStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapSubmitAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useCapSubmitAlert<TContext>(
   const baseOptions = capSubmitAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapSubmitAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapSubmitAlertStatus401
-      | CapSubmitAlertStatus403
-      | CapSubmitAlertStatus404
-      | CapSubmitAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapSubmitAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapSubmitAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapSubmitAlertStatus401
-      | CapSubmitAlertStatus403
-      | CapSubmitAlertStatus404
-      | CapSubmitAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapSubmitAlertOptions,
     TContext
@@ -112,12 +117,9 @@ export function useCapSubmitAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapSubmitAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapSubmitAlertStatus401
-      | CapSubmitAlertStatus403
-      | CapSubmitAlertStatus404
-      | CapSubmitAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapSubmitAlertOptions,
     TContext

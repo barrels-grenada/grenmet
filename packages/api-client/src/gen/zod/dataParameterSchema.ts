@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * DataParameter
+ */
 export const dataParameterSchema = z.enum([
   "rainfall",
   "temperature",

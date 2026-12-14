@@ -8,9 +8,7 @@ import type { Title } from "./Title.js";
 
 export type UserPublic = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   username: string;
@@ -20,41 +18,31 @@ export type UserPublic = {
   last_name: string;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_active?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_superuser?: boolean;
   /**
    * @default 'none'
-   * @type string | undefined
    */
   cms_access?: StaffMePublicPropertiesCmsAccessEnum;
   /**
    * @default false
-   * @type boolean | undefined
    */
   registration_pending?: boolean;
   staff_access_requested_at?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   last_login_at?: string | null;

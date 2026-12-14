@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingListEventsOptions,
-  TicketingListEventsResponses,
-} from "../models/TicketingListEvents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPage } from "../models/TicketingEventPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListEventsResponses = {
+  "200": TicketingEventPage;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/admin/events`
  * @description Every Printix event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.
  * @summary List Printix events
- * {@link /api/v1/ticketing/admin/events}
  */
 export function ticketingListEvents<ThrowOnError extends boolean = true>(
-  options: Options<TicketingListEventsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<TicketingListEventsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<TicketingListEventsResponses, ThrowOnError>>(
+    apiClient<TicketingListEventsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/admin/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingListEventsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

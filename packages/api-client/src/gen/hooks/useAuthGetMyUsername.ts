@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetMyUsername } from "../clients/authGetMyUsername.js";
-import type {
-  AuthGetMyUsernameStatus200,
-  AuthGetMyUsernameStatus401,
-  AuthGetMyUsernameStatus403,
-  AuthGetMyUsernameStatus422,
-} from "../models/AuthGetMyUsername.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UsernameStatus } from "../models/UsernameStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authGetMyUsernameQueryKey = () =>
   [{ url: "/api/v1/auth/users/me/username" }] as const;
 
-type AuthGetMyUsernameQueryKey = ReturnType<typeof authGetMyUsernameQueryKey>;
+export type AuthGetMyUsernameQueryKey = ReturnType<
+  typeof authGetMyUsernameQueryKey
+>;
 
 export function authGetMyUsernameQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetMyUsernameQueryKey();
   return queryOptions<
-    AuthGetMyUsernameStatus200,
-    ResponseErrorConfig<
-      | AuthGetMyUsernameStatus401
-      | AuthGetMyUsernameStatus403
-      | AuthGetMyUsernameStatus422
-    >,
-    AuthGetMyUsernameStatus200,
+    UsernameStatus,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    UsernameStatus,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function authGetMyUsernameQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/users/me/username`
  * @description The signed-in person's own username, where they stand (`first`: the free first choice is open; `fix`: one change is left until `change_allowed_until`, 14 days after the first choice; `locked`: only Barrels support can change it) and, for the first choice, up to five free suggestions built from their name. Accepts an account token or the account app's session.
  * @summary Get my username and whether I can still change it
- * {@link /api/v1/auth/users/me/username}
  */
 export function useAuthGetMyUsername<
-  TData = AuthGetMyUsernameStatus200,
-  TQueryData = AuthGetMyUsernameStatus200,
+  TData = UsernameStatus,
+  TQueryData = UsernameStatus,
   TQueryKey extends QueryKey = AuthGetMyUsernameQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetMyUsernameStatus200,
-        ResponseErrorConfig<
-          | AuthGetMyUsernameStatus401
-          | AuthGetMyUsernameStatus403
-          | AuthGetMyUsernameStatus422
-        >,
+        UsernameStatus,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useAuthGetMyUsername<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthGetMyUsernameStatus401
-      | AuthGetMyUsernameStatus403
-      | AuthGetMyUsernameStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

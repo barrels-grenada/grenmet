@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ProblemResolve
+ */
 export const problemResolveSchema = z.object({
-  note: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

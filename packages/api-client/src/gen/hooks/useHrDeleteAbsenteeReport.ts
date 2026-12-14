@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrDeleteAbsenteeReport } from "../clients/hrDeleteAbsenteeReport.js";
-import type {
-  HrDeleteAbsenteeReportOptions,
-  HrDeleteAbsenteeReportStatus204,
-  HrDeleteAbsenteeReportStatus400,
-  HrDeleteAbsenteeReportStatus401,
-  HrDeleteAbsenteeReportStatus403,
-  HrDeleteAbsenteeReportStatus404,
-  HrDeleteAbsenteeReportStatus422,
-} from "../models/HrDeleteAbsenteeReport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteAbsenteeReportOptions = {
+  body?: never;
+  path: {
+    absentee_report_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrDeleteAbsenteeReportMutationKey = () =>
   [{ url: "/api/v1/hr/absentee-reports/:absentee_report_id" }] as const;
 
 export function hrDeleteAbsenteeReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrDeleteAbsenteeReportMutationKey();
   return mutationOptions<
-    HrDeleteAbsenteeReportStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteAbsenteeReportStatus400
-      | HrDeleteAbsenteeReportStatus401
-      | HrDeleteAbsenteeReportStatus403
-      | HrDeleteAbsenteeReportStatus404
-      | HrDeleteAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteAbsenteeReportOptions,
     TContext
@@ -54,26 +55,31 @@ export function hrDeleteAbsenteeReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/absentee-reports/{absentee_report_id}`
  * @description Delete an own DRAFT absentee report. Requires absentee.report.create permission and ownership.
  * @summary Delete a draft absentee report
- * {@link /api/v1/hr/absentee-reports/:absentee_report_id}
  */
 export function useHrDeleteAbsenteeReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrDeleteAbsenteeReportStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrDeleteAbsenteeReportStatus400
-        | HrDeleteAbsenteeReportStatus401
-        | HrDeleteAbsenteeReportStatus403
-        | HrDeleteAbsenteeReportStatus404
-        | HrDeleteAbsenteeReportStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrDeleteAbsenteeReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useHrDeleteAbsenteeReport<TContext>(
   const baseOptions = hrDeleteAbsenteeReportMutationOptions(
     config
   ) as UseMutationOptions<
-    HrDeleteAbsenteeReportStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteAbsenteeReportStatus400
-      | HrDeleteAbsenteeReportStatus401
-      | HrDeleteAbsenteeReportStatus403
-      | HrDeleteAbsenteeReportStatus404
-      | HrDeleteAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteAbsenteeReportOptions,
     TContext
   >;
 
   return useMutation<
-    HrDeleteAbsenteeReportStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteAbsenteeReportStatus400
-      | HrDeleteAbsenteeReportStatus401
-      | HrDeleteAbsenteeReportStatus403
-      | HrDeleteAbsenteeReportStatus404
-      | HrDeleteAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteAbsenteeReportOptions,
     TContext
@@ -116,13 +114,9 @@ export function useHrDeleteAbsenteeReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrDeleteAbsenteeReportStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteAbsenteeReportStatus400
-      | HrDeleteAbsenteeReportStatus401
-      | HrDeleteAbsenteeReportStatus403
-      | HrDeleteAbsenteeReportStatus404
-      | HrDeleteAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteAbsenteeReportOptions,
     TContext

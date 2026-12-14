@@ -6,13 +6,11 @@
 export type CaseRiskSeverity = {
   /**
    * @pattern ^[A-Z]$
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   label: string;
 };

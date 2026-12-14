@@ -4,35 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceListMyOrganisationsOptions,
-  CommerceListMyOrganisationsResponses,
-} from "../models/CommerceListMyOrganisations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CommerceMyOrganisation } from "../models/CommerceMyOrganisation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceListMyOrganisationsResponses = {
+  "200": CommerceMyOrganisation[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/me/organisations`
  * @description The caller's own active memberships in active organisations entitled to commerce, with the caller's role, by name. A Shop Keeper session sees only organisations also entitled to Shop Keeper. Names no other person's organisation. Accepts an account session or a Shop Keeper app session.
  * @summary List the organisations I can use commerce in
- * {@link /api/v1/commerce/me/organisations}
  */
 export function commerceListMyOrganisations<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CommerceListMyOrganisationsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<CommerceListMyOrganisationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceListMyOrganisationsResponses, ThrowOnError>
+  >(
+    apiClient<CommerceListMyOrganisationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/me/organisations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceListMyOrganisationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

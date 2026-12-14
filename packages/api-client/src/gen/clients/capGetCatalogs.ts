@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetCatalogsOptions,
-  CapGetCatalogsResponses,
-} from "../models/CapGetCatalogs.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapCatalogsPublic } from "../models/CapCatalogsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetCatalogsResponses = {
+  "200": CapCatalogsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/catalogs`
  * @description Returns the controlled CAP values available to the current user when composing or reviewing an alert.
  * @summary List CAP catalogues
- * {@link /api/v1/cap/catalogs}
  */
 export function capGetCatalogs<ThrowOnError extends boolean = true>(
-  options: Options<CapGetCatalogsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetCatalogsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetCatalogsResponses, ThrowOnError>>(
+    apiClient<CapGetCatalogsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/catalogs",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetCatalogsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

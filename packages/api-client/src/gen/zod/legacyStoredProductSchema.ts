@@ -4,15 +4,47 @@
  */
 
 import * as z from "zod";
-import { legacyProductPreviewPropertiesKindEnumSchema } from "./legacyProductPreviewPropertiesKindEnumSchema.js";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
+/**
+ * LegacyStoredProduct
+ */
 export const legacyStoredProductSchema = z.object({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Values
+   */
   values: z.record(z.string(), z.string()),
+  /**
+   * Revision
+   */
   revision: z.int(),
-  publishedRevision: z.union([z.int(), z.null()]),
+  /**
+   * Publishedrevision
+   */
+  publishedRevision: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Updatedat
+   */
   updatedAt: z.iso.datetime(),
-  kind: legacyProductPreviewPropertiesKindEnumSchema,
+  kind: z.enum([
+    "climate-bulletin",
+    "coastal",
+    "cyclone",
+    "dust",
+    "evening",
+    "flood",
+    "heat",
+    "marine",
+    "marine-forecast",
+    "midday",
+    "morning",
+    "thunderstorm",
+    "tsunami",
+    "wind",
+  ]),
 });

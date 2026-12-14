@@ -14,7 +14,6 @@ export type BookingStarterTemplate = {
    * @description The fixed business types a home page visitor filters by (owner request
    * 24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is
    * separate and unchanged.
-   * @type string
    */
   business_type: BookingBusinessType;
   services: BookingStarterTemplateService[];

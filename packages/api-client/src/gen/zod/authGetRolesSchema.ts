@@ -8,36 +8,50 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseRolePublicSchema } from "./paginatedResponseRolePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const authGetRolesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const authGetRolesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[RolePublic]
+ */
 export const authGetRolesStatus200Schema = paginatedResponseRolePublicSchema;
 
-export const authGetRolesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetRolesStatus401Schema = apiErrorSchema;
 
-export const authGetRolesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetRolesStatus403Schema = apiErrorSchema;
 
-export const authGetRolesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGetRolesStatus422Schema = validationErrorResponseSchema;
 
 export const authGetRolesResponseSchema = authGetRolesStatus200Schema;
 
@@ -48,18 +62,6 @@ export const authGetRolesErrorSchema = z.union([
 ]);
 
 export const authGetRolesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: authGetRolesQueryPageSchema,
+  size: authGetRolesQuerySizeSchema,
 });

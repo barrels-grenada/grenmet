@@ -11,28 +11,35 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authCurrentTerms } from "../clients/authCurrentTerms.js";
-import type {
-  AuthCurrentTermsStatus200,
-  AuthCurrentTermsStatus422,
-  AuthCurrentTermsStatus429,
-} from "../models/AuthCurrentTerms.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TermsVersions } from "../models/TermsVersions.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCurrentTermsStatus429 = ApiError | ErrorMessage;
 
 export const authCurrentTermsQueryKey = () =>
   [{ url: "/api/v1/auth/terms/current" }] as const;
 
-type AuthCurrentTermsQueryKey = ReturnType<typeof authCurrentTermsQueryKey>;
+export type AuthCurrentTermsQueryKey = ReturnType<
+  typeof authCurrentTermsQueryKey
+>;
 
 export function authCurrentTermsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authCurrentTermsQueryKey();
   return queryOptions<
-    AuthCurrentTermsStatus200,
-    ResponseErrorConfig<AuthCurrentTermsStatus422 | AuthCurrentTermsStatus429>,
-    AuthCurrentTermsStatus200,
+    TermsVersions,
+    ResponseErrorConfig<ValidationErrorResponse | AuthCurrentTermsStatus429>,
+    TermsVersions,
     typeof queryKey
   >({
     queryKey,
@@ -47,21 +54,21 @@ export function authCurrentTermsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/terms/current`
  * @description The versions of the Terms and Privacy Notice in force. Public and the same for everyone: the sign-in page reads it when a visitor asks for a code or starts Google, and sends the versions back, so the API is the one source of the current versions (#3419).
  * @summary Current Terms and Privacy Notice versions
- * {@link /api/v1/auth/terms/current}
  */
 export function useAuthCurrentTerms<
-  TData = AuthCurrentTermsStatus200,
-  TQueryData = AuthCurrentTermsStatus200,
+  TData = TermsVersions,
+  TQueryData = TermsVersions,
   TQueryKey extends QueryKey = AuthCurrentTermsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthCurrentTermsStatus200,
+        TermsVersions,
         ResponseErrorConfig<
-          AuthCurrentTermsStatus422 | AuthCurrentTermsStatus429
+          ValidationErrorResponse | AuthCurrentTermsStatus429
         >,
         TData,
         TQueryData,
@@ -69,7 +76,16 @@ export function useAuthCurrentTerms<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,10 +102,8 @@ export function useAuthCurrentTerms<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<AuthCurrentTermsStatus422 | AuthCurrentTermsStatus429>
+    ResponseErrorConfig<ValidationErrorResponse | AuthCurrentTermsStatus429>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

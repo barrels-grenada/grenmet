@@ -7,14 +7,12 @@ export type SuperuserInvitationCodeVerify = {
   /**
    * @minLength 32
    * @maxLength 256
-   * @type string
    */
   token: string;
   /**
    * @minLength 6
    * @maxLength 6
    * @pattern ^\d{6}$
-   * @type string
    */
   code: string;
   totp_code?: string | null;

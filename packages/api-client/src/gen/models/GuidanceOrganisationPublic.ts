@@ -5,7 +5,6 @@
 
 /**
  * @description An organisation the caller belongs to, with its GMS Dashboard standing.
- * @type object
  */
 export type GuidanceOrganisationPublic = {
   id: string;

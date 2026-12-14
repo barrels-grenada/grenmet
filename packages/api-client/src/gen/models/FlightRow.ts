@@ -7,16 +7,13 @@ import type { FlightBoardResponsePropertiesBoardEnum } from "./FlightBoardRespon
 
 /**
  * @description One recent movement. Not a schedule: `time` is when the aircraft was seen.
- * @type object
  */
 export type FlightRow = {
   callsign?: string | null;
   icao24?: string | null;
   other_airport_icao?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   time: string;
   board: FlightBoardResponsePropertiesBoardEnum;

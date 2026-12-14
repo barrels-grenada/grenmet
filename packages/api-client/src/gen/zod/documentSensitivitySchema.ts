@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * DocumentSensitivity
+ */
 export const documentSensitivitySchema = z.enum(["STANDARD", "RESTRICTED"]);

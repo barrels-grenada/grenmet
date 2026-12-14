@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authTwofaDisable } from "../clients/authTwofaDisable.js";
-import type {
-  AuthTwofaDisableOptions,
-  AuthTwofaDisableStatus200,
-  AuthTwofaDisableStatus400,
-  AuthTwofaDisableStatus401,
-  AuthTwofaDisableStatus403,
-  AuthTwofaDisableStatus422,
-  AuthTwofaDisableStatus429,
-} from "../models/AuthTwofaDisable.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TwoFactorDisableRequest } from "../models/TwoFactorDisableRequest.js";
+import type { TwoFactorStatusPublic } from "../models/TwoFactorStatusPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthTwofaDisableStatus429 = ApiError | ErrorMessage;
+
+type AuthTwofaDisableOptions = {
+  body: TwoFactorDisableRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authTwofaDisableMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/security/2fa/disable" }] as const;
 
 export function authTwofaDisableMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authTwofaDisableMutationKey();
   return mutationOptions<
-    AuthTwofaDisableStatus200,
+    TwoFactorStatusPublic,
     ResponseErrorConfig<
-      | AuthTwofaDisableStatus400
-      | AuthTwofaDisableStatus401
-      | AuthTwofaDisableStatus403
-      | AuthTwofaDisableStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthTwofaDisableStatus429
     >,
     AuthTwofaDisableOptions,
@@ -50,26 +58,35 @@ export function authTwofaDisableMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/security/2fa/disable`
  * @description Disable 2FA. Needs "Confirm it's you" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the full proof in the body instead: the account password and an authenticator or recovery code (for an account with no password, email_code from POST /auth/users/me/security/2fa/code), so a lost authenticator can be removed.
  * @summary Disable 2FA
- * {@link /api/v1/auth/users/me/security/2fa/disable}
  */
 export function useAuthTwofaDisable<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthTwofaDisableStatus200,
+      TwoFactorStatusPublic,
       ResponseErrorConfig<
-        | AuthTwofaDisableStatus400
-        | AuthTwofaDisableStatus401
-        | AuthTwofaDisableStatus403
-        | AuthTwofaDisableStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthTwofaDisableStatus429
       >,
       AuthTwofaDisableOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,12 +98,12 @@ export function useAuthTwofaDisable<TContext>(
   const baseOptions = authTwofaDisableMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthTwofaDisableStatus200,
+    TwoFactorStatusPublic,
     ResponseErrorConfig<
-      | AuthTwofaDisableStatus400
-      | AuthTwofaDisableStatus401
-      | AuthTwofaDisableStatus403
-      | AuthTwofaDisableStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthTwofaDisableStatus429
     >,
     AuthTwofaDisableOptions,
@@ -94,12 +111,12 @@ export function useAuthTwofaDisable<TContext>(
   >;
 
   return useMutation<
-    AuthTwofaDisableStatus200,
+    TwoFactorStatusPublic,
     ResponseErrorConfig<
-      | AuthTwofaDisableStatus400
-      | AuthTwofaDisableStatus401
-      | AuthTwofaDisableStatus403
-      | AuthTwofaDisableStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthTwofaDisableStatus429
     >,
     AuthTwofaDisableOptions,
@@ -112,12 +129,12 @@ export function useAuthTwofaDisable<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthTwofaDisableStatus200,
+    TwoFactorStatusPublic,
     ResponseErrorConfig<
-      | AuthTwofaDisableStatus400
-      | AuthTwofaDisableStatus401
-      | AuthTwofaDisableStatus403
-      | AuthTwofaDisableStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthTwofaDisableStatus429
     >,
     AuthTwofaDisableOptions,

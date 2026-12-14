@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapImportAlertOptions,
-  CapImportAlertResponses,
-} from "../models/CapImportAlert.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertImportRequest } from "../models/CapAlertImportRequest.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapImportAlertResponses = {
+  "201": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/alerts/import`
  * @description Fetches or parses CAP XML from the supplied source and creates an alert draft. Needs `cap.alert.import`. The endpoint is rate limited.
  * @summary Import a CAP alert from a URL or pasted XML
- * {@link /api/v1/cap/alerts/import}
  */
 export function capImportAlert<ThrowOnError extends boolean = true>(
-  options: Options<CapImportAlertOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapAlertImportRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapImportAlertResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapImportAlertResponses, ThrowOnError>>(
+    apiClient<CapImportAlertResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts/import",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapImportAlertResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

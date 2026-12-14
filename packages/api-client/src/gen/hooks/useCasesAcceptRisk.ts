@@ -11,16 +11,23 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesAcceptRisk } from "../clients/casesAcceptRisk.js";
-import type {
-  CasesAcceptRiskOptions,
-  CasesAcceptRiskStatus200,
-  CasesAcceptRiskStatus400,
-  CasesAcceptRiskStatus401,
-  CasesAcceptRiskStatus403,
-  CasesAcceptRiskStatus404,
-  CasesAcceptRiskStatus409,
-  CasesAcceptRiskStatus422,
-} from "../models/CasesAcceptRisk.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseRiskAcceptance } from "../models/CaseRiskAcceptance.js";
+import type { CaseRiskAssessmentPublic } from "../models/CaseRiskAssessmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesAcceptRiskOptions = {
+  body: CaseRiskAcceptance;
+  path: {
+    case_id: string;
+    assessment_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesAcceptRiskMutationKey = () =>
   [
@@ -31,19 +38,22 @@ export const casesAcceptRiskMutationKey = () =>
 
 export function casesAcceptRiskMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesAcceptRiskMutationKey();
   return mutationOptions<
-    CasesAcceptRiskStatus200,
+    CaseRiskAssessmentPublic,
     ResponseErrorConfig<
-      | CasesAcceptRiskStatus400
-      | CasesAcceptRiskStatus401
-      | CasesAcceptRiskStatus403
-      | CasesAcceptRiskStatus404
-      | CasesAcceptRiskStatus409
-      | CasesAcceptRiskStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesAcceptRiskOptions,
     TContext
@@ -62,27 +72,36 @@ export function casesAcceptRiskMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/risk-assessments/{assessment_id}/acceptance`
  * @description Management's acceptance, with a note. Only the latest residual assessment, and only when its band is `tolerable`: an intolerable risk can never be accepted (ICAO Doc 9859).
  * @summary Accept a tolerable residual risk
- * {@link /api/v1/cases/org/:programme/cases/:case_id/risk-assessments/:assessment_id/acceptance}
  */
 export function useCasesAcceptRisk<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesAcceptRiskStatus200,
+      CaseRiskAssessmentPublic,
       ResponseErrorConfig<
-        | CasesAcceptRiskStatus400
-        | CasesAcceptRiskStatus401
-        | CasesAcceptRiskStatus403
-        | CasesAcceptRiskStatus404
-        | CasesAcceptRiskStatus409
-        | CasesAcceptRiskStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesAcceptRiskOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -94,28 +113,28 @@ export function useCasesAcceptRisk<TContext>(
   const baseOptions = casesAcceptRiskMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesAcceptRiskStatus200,
+    CaseRiskAssessmentPublic,
     ResponseErrorConfig<
-      | CasesAcceptRiskStatus400
-      | CasesAcceptRiskStatus401
-      | CasesAcceptRiskStatus403
-      | CasesAcceptRiskStatus404
-      | CasesAcceptRiskStatus409
-      | CasesAcceptRiskStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesAcceptRiskOptions,
     TContext
   >;
 
   return useMutation<
-    CasesAcceptRiskStatus200,
+    CaseRiskAssessmentPublic,
     ResponseErrorConfig<
-      | CasesAcceptRiskStatus400
-      | CasesAcceptRiskStatus401
-      | CasesAcceptRiskStatus403
-      | CasesAcceptRiskStatus404
-      | CasesAcceptRiskStatus409
-      | CasesAcceptRiskStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesAcceptRiskOptions,
     TContext
@@ -127,14 +146,14 @@ export function useCasesAcceptRisk<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesAcceptRiskStatus200,
+    CaseRiskAssessmentPublic,
     ResponseErrorConfig<
-      | CasesAcceptRiskStatus400
-      | CasesAcceptRiskStatus401
-      | CasesAcceptRiskStatus403
-      | CasesAcceptRiskStatus404
-      | CasesAcceptRiskStatus409
-      | CasesAcceptRiskStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesAcceptRiskOptions,
     TContext

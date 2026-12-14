@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSubmitParkingPermitOptions,
-  HrSubmitParkingPermitResponses,
-} from "../models/HrSubmitParkingPermit.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitPublic } from "../models/ParkingPermitPublic.js";
+import type { ParkingPermitSubmit } from "../models/ParkingPermitSubmit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitParkingPermitResponses = {
+  "200": ParkingPermitPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/parking-permits/{permit_id}/submit`
  * @description Submit a reporter-owned draft to the configured approval workflow, with optional fresh saved-signature consent.
  * @summary Submit a parking application draft
- * {@link /api/v1/hr/parking-permits/:permit_id/submit}
  */
 export function hrSubmitParkingPermit<ThrowOnError extends boolean = true>(
-  options: Options<HrSubmitParkingPermitOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ParkingPermitSubmit;
+      path: {
+        permit_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSubmitParkingPermitResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrSubmitParkingPermitResponses, ThrowOnError>
+  >(
+    apiClient<HrSubmitParkingPermitResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/parking-permits/{permit_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSubmitParkingPermitResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

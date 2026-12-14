@@ -9,20 +9,28 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { googleStartPublicSchema } from "./googleStartPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * GoogleStartPublic
+ */
 export const authGoogleStartStatus200Schema = googleStartPublicSchema;
 
-export const authGoogleStartStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGoogleStartStatus400Schema = apiErrorSchema;
 
-export const authGoogleStartStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGoogleStartStatus403Schema = apiErrorSchema;
 
-export const authGoogleStartStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGoogleStartStatus422Schema = validationErrorResponseSchema;
 
 export const authGoogleStartResponseSchema = authGoogleStartStatus200Schema;
 
@@ -32,4 +40,7 @@ export const authGoogleStartErrorSchema = z.union([
   authGoogleStartStatus422Schema,
 ]);
 
+/**
+ * AccountGoogleStart
+ */
 export const authGoogleStartBodySchema = accountGoogleStartSchema;

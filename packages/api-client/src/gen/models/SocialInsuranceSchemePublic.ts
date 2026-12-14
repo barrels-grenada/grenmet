@@ -8,7 +8,6 @@ import type { TableState } from "./TableState.js";
 export type SocialInsuranceSchemePublic = {
   /**
    * @description PROVISIONAL tables can be previewed but never approved for issue.
-   * @type string
    */
   rule_state: TableState;
   created_by_user_id: string | null;
@@ -20,19 +19,16 @@ export type SocialInsuranceSchemePublic = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minLength 1
    * @maxLength 40
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   employee_rate: string;
@@ -40,28 +36,22 @@ export type SocialInsuranceSchemePublic = {
   /**
    * @minimum 0
    * @maximum 10000000000
-   * @type integer
    */
   monthly_ceiling_minor: number;
   /**
    * @minimum 0
    * @maximum 10000000000
-   * @type integer
    */
   weekly_ceiling_minor: number;
   fortnightly_ceiling_minor?: number | null;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to?: string | null;
   source_note?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
 };

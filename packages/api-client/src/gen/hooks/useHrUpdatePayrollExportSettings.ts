@@ -11,16 +11,17 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdatePayrollExportSettings } from "../clients/hrUpdatePayrollExportSettings.js";
-import type {
-  HrUpdatePayrollExportSettingsOptions,
-  HrUpdatePayrollExportSettingsStatus200,
-  HrUpdatePayrollExportSettingsStatus400,
-  HrUpdatePayrollExportSettingsStatus401,
-  HrUpdatePayrollExportSettingsStatus403,
-  HrUpdatePayrollExportSettingsStatus404,
-  HrUpdatePayrollExportSettingsStatus409,
-  HrUpdatePayrollExportSettingsStatus422,
-} from "../models/HrUpdatePayrollExportSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayrollExportSettingsPublic } from "../models/PayrollExportSettingsPublic.js";
+import type { PayrollExportSettingsUpdate } from "../models/PayrollExportSettingsUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdatePayrollExportSettingsOptions = {
+  body: PayrollExportSettingsUpdate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdatePayrollExportSettingsMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/export-settings" }] as const;
@@ -29,19 +30,22 @@ export function hrUpdatePayrollExportSettingsMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdatePayrollExportSettingsMutationKey();
   return mutationOptions<
-    HrUpdatePayrollExportSettingsStatus200,
+    PayrollExportSettingsPublic,
     ResponseErrorConfig<
-      | HrUpdatePayrollExportSettingsStatus400
-      | HrUpdatePayrollExportSettingsStatus401
-      | HrUpdatePayrollExportSettingsStatus403
-      | HrUpdatePayrollExportSettingsStatus404
-      | HrUpdatePayrollExportSettingsStatus409
-      | HrUpdatePayrollExportSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdatePayrollExportSettingsOptions,
     TContext
@@ -58,27 +62,36 @@ export function hrUpdatePayrollExportSettingsMutationOptions<
 }
 
 /**
+ * `PUT /api/v1/hr/payroll/export-settings`
  * @description Bank columns from the available list and GL account codes. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Set bank and GL export settings
- * {@link /api/v1/hr/payroll/export-settings}
  */
 export function useHrUpdatePayrollExportSettings<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdatePayrollExportSettingsStatus200,
+      PayrollExportSettingsPublic,
       ResponseErrorConfig<
-        | HrUpdatePayrollExportSettingsStatus400
-        | HrUpdatePayrollExportSettingsStatus401
-        | HrUpdatePayrollExportSettingsStatus403
-        | HrUpdatePayrollExportSettingsStatus404
-        | HrUpdatePayrollExportSettingsStatus409
-        | HrUpdatePayrollExportSettingsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrUpdatePayrollExportSettingsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +103,28 @@ export function useHrUpdatePayrollExportSettings<TContext>(
   const baseOptions = hrUpdatePayrollExportSettingsMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdatePayrollExportSettingsStatus200,
+    PayrollExportSettingsPublic,
     ResponseErrorConfig<
-      | HrUpdatePayrollExportSettingsStatus400
-      | HrUpdatePayrollExportSettingsStatus401
-      | HrUpdatePayrollExportSettingsStatus403
-      | HrUpdatePayrollExportSettingsStatus404
-      | HrUpdatePayrollExportSettingsStatus409
-      | HrUpdatePayrollExportSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdatePayrollExportSettingsOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdatePayrollExportSettingsStatus200,
+    PayrollExportSettingsPublic,
     ResponseErrorConfig<
-      | HrUpdatePayrollExportSettingsStatus400
-      | HrUpdatePayrollExportSettingsStatus401
-      | HrUpdatePayrollExportSettingsStatus403
-      | HrUpdatePayrollExportSettingsStatus404
-      | HrUpdatePayrollExportSettingsStatus409
-      | HrUpdatePayrollExportSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdatePayrollExportSettingsOptions,
     TContext
@@ -123,14 +136,14 @@ export function useHrUpdatePayrollExportSettings<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdatePayrollExportSettingsStatus200,
+    PayrollExportSettingsPublic,
     ResponseErrorConfig<
-      | HrUpdatePayrollExportSettingsStatus400
-      | HrUpdatePayrollExportSettingsStatus401
-      | HrUpdatePayrollExportSettingsStatus403
-      | HrUpdatePayrollExportSettingsStatus404
-      | HrUpdatePayrollExportSettingsStatus409
-      | HrUpdatePayrollExportSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdatePayrollExportSettingsOptions,
     TContext

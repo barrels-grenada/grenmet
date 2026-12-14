@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsOrgListAchievements } from "../clients/rewardsOrgListAchievements.js";
-import type {
-  RewardsOrgListAchievementsOptions,
-  RewardsOrgListAchievementsStatus200,
-  RewardsOrgListAchievementsStatus400,
-  RewardsOrgListAchievementsStatus401,
-  RewardsOrgListAchievementsStatus403,
-  RewardsOrgListAchievementsStatus404,
-  RewardsOrgListAchievementsStatus422,
-} from "../models/RewardsOrgListAchievements.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsAchievementDefinitionPublic } from "../models/RewardsAchievementDefinitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const rewardsOrgListAchievementsQueryKey = () =>
-  [{ url: "/api/v1/rewards/org/achievements" }] as const;
+type RewardsOrgListAchievementsOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type RewardsOrgListAchievementsQueryKey = ReturnType<
+type RewardsOrgListAchievementsStatus200 = RewardsAchievementDefinitionPublic[];
+
+export const rewardsOrgListAchievementsQueryKey = ({
+  headers,
+}: Omit<RewardsOrgListAchievementsOptions, "headers"> & {
+  headers?: RewardsOrgListAchievementsOptions["headers"];
+} = {}) => [{ url: "/api/v1/rewards/org/achievements" }] as const;
+
+export type RewardsOrgListAchievementsQueryKey = ReturnType<
   typeof rewardsOrgListAchievementsQueryKey
 >;
 
 export function rewardsOrgListAchievementsQueryOptions(
   { headers }: RewardsOrgListAchievementsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = rewardsOrgListAchievementsQueryKey();
+  const queryKey = rewardsOrgListAchievementsQueryKey({ headers });
   return queryOptions<
     RewardsOrgListAchievementsStatus200,
     ResponseErrorConfig<
-      | RewardsOrgListAchievementsStatus400
-      | RewardsOrgListAchievementsStatus401
-      | RewardsOrgListAchievementsStatus403
-      | RewardsOrgListAchievementsStatus404
-      | RewardsOrgListAchievementsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsOrgListAchievementsStatus200,
     typeof queryKey
@@ -61,9 +69,9 @@ export function rewardsOrgListAchievementsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/org/achievements`
  * @description Rules that award achievements for activity at this organisation.
  * @summary List my organisation's achievement definitions
- * {@link /api/v1/rewards/org/achievements}
  */
 export function useRewardsOrgListAchievements<
   TData = RewardsOrgListAchievementsStatus200,
@@ -82,11 +90,7 @@ export function useRewardsOrgListAchievements<
       QueryObserverOptions<
         RewardsOrgListAchievementsStatus200,
         ResponseErrorConfig<
-          | RewardsOrgListAchievementsStatus400
-          | RewardsOrgListAchievementsStatus401
-          | RewardsOrgListAchievementsStatus403
-          | RewardsOrgListAchievementsStatus404
-          | RewardsOrgListAchievementsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useRewardsOrgListAchievements<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +117,8 @@ export function useRewardsOrgListAchievements<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? rewardsOrgListAchievementsQueryKey();
+    resolvedOptions?.queryKey ??
+    rewardsOrgListAchievementsQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +130,9 @@ export function useRewardsOrgListAchievements<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsOrgListAchievementsStatus400
-      | RewardsOrgListAchievementsStatus401
-      | RewardsOrgListAchievementsStatus403
-      | RewardsOrgListAchievementsStatus404
-      | RewardsOrgListAchievementsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

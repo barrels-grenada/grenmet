@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ProgramKind
+ */
 export const programKindSchema = z.enum(["stamp_card"]);

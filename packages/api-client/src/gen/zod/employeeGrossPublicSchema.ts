@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * EmployeeGrossPublic
+ */
 export const employeeGrossPublicSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
-  employee_number: z.union([z.string(), z.null()]),
+  /**
+   * Employee Number
+   */
+  employee_number: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Gross Minor
+   */
   gross_minor: z.int(),
+  /**
+   * Unpriced Line Count
+   */
   unpriced_line_count: z.int(),
 });

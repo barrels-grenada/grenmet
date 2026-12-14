@@ -4,38 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterListRegistryStationsOptions,
-  EregisterListRegistryStationsResponses,
-} from "../models/EregisterListRegistryStations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationRecordList } from "../models/StationRecordList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterListRegistryStationsResponses = {
+  "200": StationRecordList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/eregister/stations`
  * @description The observation station registry (ADR-0032): id, name, WIGOS identifier, source kind (`manual` observer or `automatic`), derived schedule, observer hours (UTC) and active flag. Inactive stations are included unless `include_inactive=false`. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary List stations
- * {@link /api/v1/eregister/stations}
  */
 export function eregisterListRegistryStations<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterListRegistryStationsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        include_inactive?: boolean;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EregisterListRegistryStationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterListRegistryStationsResponses, ThrowOnError>
+  >(
+    apiClient<EregisterListRegistryStationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/stations",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterListRegistryStationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

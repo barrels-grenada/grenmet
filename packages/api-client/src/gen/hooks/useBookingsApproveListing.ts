@@ -11,15 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsApproveListing } from "../clients/bookingsApproveListing.js";
-import type {
-  BookingsApproveListingOptions,
-  BookingsApproveListingStatus200,
-  BookingsApproveListingStatus401,
-  BookingsApproveListingStatus403,
-  BookingsApproveListingStatus404,
-  BookingsApproveListingStatus409,
-  BookingsApproveListingStatus422,
-} from "../models/BookingsApproveListing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingListingReview } from "../models/BookingListingReview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsApproveListingOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsApproveListingMutationKey = () =>
   [
@@ -30,18 +33,17 @@ export const bookingsApproveListingMutationKey = () =>
 
 export function bookingsApproveListingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsApproveListingMutationKey();
   return mutationOptions<
-    BookingsApproveListingStatus200,
+    BookingListingReview,
     ResponseErrorConfig<
-      | BookingsApproveListingStatus401
-      | BookingsApproveListingStatus403
-      | BookingsApproveListingStatus404
-      | BookingsApproveListingStatus409
-      | BookingsApproveListingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsApproveListingOptions,
     TContext
@@ -58,26 +60,31 @@ export function bookingsApproveListingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/admin/businesses/{organisation_id}/listing/approve`
  * @description Lets a listed business appear on the home page. Audited. 409 when it is already approved.
  * @summary Approve a business's home page listing (Barrels staff)
- * {@link /api/v1/bookings/admin/businesses/:organisation_id/listing/approve}
  */
 export function useBookingsApproveListing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsApproveListingStatus200,
+      BookingListingReview,
       ResponseErrorConfig<
-        | BookingsApproveListingStatus401
-        | BookingsApproveListingStatus403
-        | BookingsApproveListingStatus404
-        | BookingsApproveListingStatus409
-        | BookingsApproveListingStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       BookingsApproveListingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,26 +96,18 @@ export function useBookingsApproveListing<TContext>(
   const baseOptions = bookingsApproveListingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsApproveListingStatus200,
+    BookingListingReview,
     ResponseErrorConfig<
-      | BookingsApproveListingStatus401
-      | BookingsApproveListingStatus403
-      | BookingsApproveListingStatus404
-      | BookingsApproveListingStatus409
-      | BookingsApproveListingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsApproveListingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsApproveListingStatus200,
+    BookingListingReview,
     ResponseErrorConfig<
-      | BookingsApproveListingStatus401
-      | BookingsApproveListingStatus403
-      | BookingsApproveListingStatus404
-      | BookingsApproveListingStatus409
-      | BookingsApproveListingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsApproveListingOptions,
     TContext
@@ -120,13 +119,9 @@ export function useBookingsApproveListing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsApproveListingStatus200,
+    BookingListingReview,
     ResponseErrorConfig<
-      | BookingsApproveListingStatus401
-      | BookingsApproveListingStatus403
-      | BookingsApproveListingStatus404
-      | BookingsApproveListingStatus409
-      | BookingsApproveListingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsApproveListingOptions,
     TContext

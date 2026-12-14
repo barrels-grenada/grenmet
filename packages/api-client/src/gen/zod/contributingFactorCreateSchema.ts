@@ -6,9 +6,17 @@
 import * as z from "zod";
 import { factorCategorySchema } from "./factorCategorySchema.js";
 
+/**
+ * ContributingFactorCreate
+ */
 export const contributingFactorCreateSchema = z.object({
-  category: factorCategorySchema.describe(
-    "Categories of contributing factor, after ICAO Doc 9859 and the SHELL model."
-  ),
+  /**
+   * FactorCategory
+   * Categories of contributing factor, after ICAO Doc 9859 and the SHELL model.
+   */
+  category: factorCategorySchema,
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
 });

@@ -10,20 +10,34 @@ import { bookingClaimResultSchema } from "./bookingClaimResultSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * BookingClaimResult
+ */
 export const bookingsClaimGuestBookingsStatus200Schema =
   bookingClaimResultSchema;
 
-export const bookingsClaimGuestBookingsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsClaimGuestBookingsStatus401Schema = apiErrorSchema;
 
-export const bookingsClaimGuestBookingsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsClaimGuestBookingsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsClaimGuestBookingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsclaimguestbookings
+ */
 export const bookingsClaimGuestBookingsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -39,4 +53,7 @@ export const bookingsClaimGuestBookingsErrorSchema = z.union([
   bookingsClaimGuestBookingsStatus429Schema,
 ]);
 
+/**
+ * BookingClaimCreate
+ */
 export const bookingsClaimGuestBookingsBodySchema = bookingClaimCreateSchema;

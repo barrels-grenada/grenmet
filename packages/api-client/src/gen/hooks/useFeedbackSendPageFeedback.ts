@@ -11,27 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { feedbackSendPageFeedback } from "../clients/feedbackSendPageFeedback.js";
-import type {
-  FeedbackSendPageFeedbackOptions,
-  FeedbackSendPageFeedbackStatus202,
-  FeedbackSendPageFeedbackStatus400,
-  FeedbackSendPageFeedbackStatus422,
-} from "../models/FeedbackSendPageFeedback.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PageFeedbackAccepted } from "../models/PageFeedbackAccepted.js";
+import type { PageFeedbackCreate } from "../models/PageFeedbackCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeedbackSendPageFeedbackOptions = {
+  body: PageFeedbackCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const feedbackSendPageFeedbackMutationKey = () =>
   [{ url: "/api/v1/feedback" }] as const;
 
 export function feedbackSendPageFeedbackMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = feedbackSendPageFeedbackMutationKey();
   return mutationOptions<
-    FeedbackSendPageFeedbackStatus202,
-    ResponseErrorConfig<
-      FeedbackSendPageFeedbackStatus400 | FeedbackSendPageFeedbackStatus422
-    >,
+    PageFeedbackAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     FeedbackSendPageFeedbackOptions,
     TContext
   >({
@@ -47,22 +53,29 @@ export function feedbackSendPageFeedbackMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/feedback`
  * @description Public, anonymous 'Was this page helpful?' answer from a website. Stores the site key, page path, yes/no and an optional short comment.
  * @summary Send page feedback
- * {@link /api/v1/feedback}
  */
 export function useFeedbackSendPageFeedback<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      FeedbackSendPageFeedbackStatus202,
-      ResponseErrorConfig<
-        FeedbackSendPageFeedbackStatus400 | FeedbackSendPageFeedbackStatus422
-      >,
+      PageFeedbackAccepted,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       FeedbackSendPageFeedbackOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,19 +87,15 @@ export function useFeedbackSendPageFeedback<TContext>(
   const baseOptions = feedbackSendPageFeedbackMutationOptions(
     config
   ) as UseMutationOptions<
-    FeedbackSendPageFeedbackStatus202,
-    ResponseErrorConfig<
-      FeedbackSendPageFeedbackStatus400 | FeedbackSendPageFeedbackStatus422
-    >,
+    PageFeedbackAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     FeedbackSendPageFeedbackOptions,
     TContext
   >;
 
   return useMutation<
-    FeedbackSendPageFeedbackStatus202,
-    ResponseErrorConfig<
-      FeedbackSendPageFeedbackStatus400 | FeedbackSendPageFeedbackStatus422
-    >,
+    PageFeedbackAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     FeedbackSendPageFeedbackOptions,
     TContext
   >(
@@ -97,10 +106,8 @@ export function useFeedbackSendPageFeedback<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    FeedbackSendPageFeedbackStatus202,
-    ResponseErrorConfig<
-      FeedbackSendPageFeedbackStatus400 | FeedbackSendPageFeedbackStatus422
-    >,
+    PageFeedbackAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     FeedbackSendPageFeedbackOptions,
     TContext
   >;

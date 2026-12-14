@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const saleVoidCreateSchema = z
-  .object({
-    id: z.uuid(),
-    reason: z.union([z.string().min(1).max(200), z.null()]).optional(),
-  })
-  .describe(
-    "The client's ID for the void (a reversal sale), so a retry voids once."
-  );
+/**
+ * SaleVoidCreate
+ * The client's ID for the void (a reversal sale), so a retry voids once.
+ */
+export const saleVoidCreateSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string().min(1).max(200), z.null().nullable()]).optional(),
+});

@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { subscribedListSchema } from "./subscribedListSchema.js";
 
+/**
+ * SubscriptionPreferences
+ */
 export const subscriptionPreferencesSchema = z.object({
+  /**
+   * Lists
+   */
   lists: z.array(subscribedListSchema),
 });

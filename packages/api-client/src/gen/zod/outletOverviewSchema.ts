@@ -9,13 +9,34 @@ import { outletSaleSchema } from "./outletSaleSchema.js";
 import { outletTierStockSchema } from "./outletTierStockSchema.js";
 import { tillPublicSchema } from "./tillPublicSchema.js";
 
+/**
+ * OutletOverview
+ */
 export const outletOverviewSchema = z.object({
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
+  /**
+   * Title
+   */
   title: z.string(),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
   status: listingUpsertPropertiesStatusEnumSchema.default("draft"),
+  /**
+   * Selling
+   */
   selling: z.boolean(),
+  /**
+   * Tiers
+   */
   tiers: z.array(outletTierStockSchema),
-  till: z.union([tillPublicSchema, z.null()]).optional(),
+  till: z.union([tillPublicSchema, z.null().nullable()]).optional(),
+  /**
+   * Sales
+   */
   sales: z.array(outletSaleSchema),
 });

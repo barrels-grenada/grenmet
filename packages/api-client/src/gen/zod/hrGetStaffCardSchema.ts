@@ -8,28 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { staffCardSchema } from "./staffCardSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * StaffCard
+ */
 export const hrGetStaffCardStatus200Schema = staffCardSchema;
 
-export const hrGetStaffCardStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffCardStatus401Schema = apiErrorSchema;
 
-export const hrGetStaffCardStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffCardStatus403Schema = apiErrorSchema;
 
-export const hrGetStaffCardStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffCardStatus404Schema = apiErrorSchema;
 
-export const hrGetStaffCardStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffCardStatus409Schema = apiErrorSchema;
 
-export const hrGetStaffCardStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetStaffCardStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetStaffCardResponseSchema = hrGetStaffCardStatus200Schema;
 

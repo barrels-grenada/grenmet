@@ -11,30 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { transportSpec } from "../clients/transportSpec.js";
-import type {
-  TransportSpecStatus200,
-  TransportSpecStatus401,
-  TransportSpecStatus403,
-  TransportSpecStatus422,
-} from "../models/TransportSpec.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RouteView } from "../models/RouteView.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportSpecStatus200 = RouteView[];
 
 export const transportSpecQueryKey = () =>
   [{ url: "/api/v1/transport/spec" }] as const;
 
-type TransportSpecQueryKey = ReturnType<typeof transportSpecQueryKey>;
+export type TransportSpecQueryKey = ReturnType<typeof transportSpecQueryKey>;
 
 export function transportSpecQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = transportSpecQueryKey();
   return queryOptions<
     TransportSpecStatus200,
-    ResponseErrorConfig<
-      TransportSpecStatus401 | TransportSpecStatus403 | TransportSpecStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     TransportSpecStatus200,
     typeof queryKey
   >({
@@ -50,10 +51,10 @@ export function transportSpecQueryOptions(
 }
 
 /**
+ * `GET /api/v1/transport/spec`
  * @description Deprecated: returns the v1 catalogue, which no longer changes. Use /transport/timetable/current, which follows published timetable versions.
  * @summary Get the transport timetable
  * @deprecated
- * {@link /api/v1/transport/spec}
  */
 export function useTransportSpec<
   TData = TransportSpecStatus200,
@@ -64,18 +65,23 @@ export function useTransportSpec<
     query?: Partial<
       QueryObserverOptions<
         TransportSpecStatus200,
-        ResponseErrorConfig<
-          | TransportSpecStatus401
-          | TransportSpecStatus403
-          | TransportSpecStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,12 +98,8 @@ export function useTransportSpec<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      TransportSpecStatus401 | TransportSpecStatus403 | TransportSpecStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

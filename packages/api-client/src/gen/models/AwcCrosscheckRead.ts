@@ -7,29 +7,24 @@ import type { AwcCrosscheckReadPropertiesOutcomeEnum } from "./AwcCrosscheckRead
 
 /**
  * @description One advisory comparison of the observer's METAR with the AWC report for an hour.
- * @type object
  */
 export type AwcCrosscheckRead = {
   /**
    * @description The aerodrome (AWC identifier).
-   * @type string
    */
   station_icao: string;
   /**
    * @description The UTC hour compared.
    *
    * Format: `date-time`
-   * @type string
    */
   hour_at: string;
   /**
    * @description match, mismatch, missing_gms (no observer METAR) or missing_awc (no AWC report).
-   * @type string
    */
   outcome: AwcCrosscheckReadPropertiesOutcomeEnum;
   /**
    * @description Where the independent copy came from.
-   * @type string
    */
   source: string;
   /**
@@ -40,7 +35,6 @@ export type AwcCrosscheckRead = {
    * @description When the AWC payload was read.
    *
    * Format: `date-time`
-   * @type string
    */
   fetched_at: string;
   awc_raw?: string | null;
@@ -52,7 +46,6 @@ export type AwcCrosscheckRead = {
   gms_raw?: string | null;
   /**
    * @description Each element that disagrees, with the value each side gave (null when not read).
-   * @type object | undefined
    */
   differences?: {
     [key: string]: {

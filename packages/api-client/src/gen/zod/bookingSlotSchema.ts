@@ -6,18 +6,26 @@
 import * as z from "zod";
 import { bookingSlotOfferSchema } from "./bookingSlotOfferSchema.js";
 
+/**
+ * BookingSlot
+ */
 export const bookingSlotSchema = z.object({
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
-  ends_at: z.iso
-    .datetime()
-    .describe(
-      "The earliest end among `offers` (each provider's own end is in `offers`)."
-    ),
+  /**
+   * Ends At
+   * The earliest end among `offers` (each provider's own end is in `offers`).
+   */
+  ends_at: z.iso.datetime(),
+  /**
+   * Provider Ids
+   */
   provider_ids: z.array(z.uuid()),
-  offers: z
-    .array(bookingSlotOfferSchema)
-    .optional()
-    .describe(
-      "The providers who can take this slot, each with their own price."
-    ),
+  /**
+   * Offers
+   * The providers who can take this slot, each with their own price.
+   */
+  offers: z.array(bookingSlotOfferSchema).optional(),
 });

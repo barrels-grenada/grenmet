@@ -6,25 +6,48 @@
 import * as z from "zod";
 import { timeOfDaySchema } from "./timeOfDaySchema.js";
 
+/**
+ * AstronomyDay
+ */
 export const astronomyDaySchema = z.object({
-  date: z.iso.date().describe("Grenada local calendar date"),
-  sunrise: timeOfDaySchema.describe(
-    "One event: the UTC instant and the same instant in Grenada local time."
-  ),
-  sunset: timeOfDaySchema.describe(
-    "One event: the UTC instant and the same instant in Grenada local time."
-  ),
-  civil_dawn: timeOfDaySchema.describe(
-    "One event: the UTC instant and the same instant in Grenada local time."
-  ),
-  civil_dusk: timeOfDaySchema.describe(
-    "One event: the UTC instant and the same instant in Grenada local time."
-  ),
-  moonrise: timeOfDaySchema.describe(
-    "One event: the UTC instant and the same instant in Grenada local time."
-  ),
-  moonset: timeOfDaySchema.describe(
-    "One event: the UTC instant and the same instant in Grenada local time."
-  ),
-  moon_phase: z.string().describe("Phase name, e.g. 'Waxing Gibbous'"),
+  /**
+   * Date
+   * Grenada local calendar date
+   */
+  date: z.iso.date(),
+  /**
+   * TimeOfDay
+   * One event: the UTC instant and the same instant in Grenada local time.
+   */
+  sunrise: timeOfDaySchema,
+  /**
+   * TimeOfDay
+   * One event: the UTC instant and the same instant in Grenada local time.
+   */
+  sunset: timeOfDaySchema,
+  /**
+   * TimeOfDay
+   * One event: the UTC instant and the same instant in Grenada local time.
+   */
+  civil_dawn: timeOfDaySchema,
+  /**
+   * TimeOfDay
+   * One event: the UTC instant and the same instant in Grenada local time.
+   */
+  civil_dusk: timeOfDaySchema,
+  /**
+   * TimeOfDay
+   * One event: the UTC instant and the same instant in Grenada local time.
+   */
+  moonrise: timeOfDaySchema,
+  /**
+   * TimeOfDay
+   * One event: the UTC instant and the same instant in Grenada local time.
+   */
+  moonset: timeOfDaySchema,
+  /**
+   * Moon Phase
+   * Phase name, e.g. 'Waxing Gibbous'
+   */
+  moon_phase: z.string(),
 });

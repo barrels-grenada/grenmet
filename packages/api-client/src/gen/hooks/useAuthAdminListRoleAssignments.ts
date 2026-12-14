@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authAdminListRoleAssignments } from "../clients/authAdminListRoleAssignments.js";
-import type {
-  AuthAdminListRoleAssignmentsOptions,
-  AuthAdminListRoleAssignmentsStatus200,
-  AuthAdminListRoleAssignmentsStatus401,
-  AuthAdminListRoleAssignmentsStatus403,
-  AuthAdminListRoleAssignmentsStatus422,
-} from "../models/AuthAdminListRoleAssignments.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentsPublic } from "../models/UserRoleAssignmentsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListRoleAssignmentsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    user_id: string;
+  };
+  headers?: never;
+};
 
 export const authAdminListRoleAssignmentsQueryKey = ({
   query,
@@ -28,25 +34,24 @@ export const authAdminListRoleAssignmentsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type AuthAdminListRoleAssignmentsQueryKey = ReturnType<
+export type AuthAdminListRoleAssignmentsQueryKey = ReturnType<
   typeof authAdminListRoleAssignmentsQueryKey
 >;
 
 export function authAdminListRoleAssignmentsQueryOptions(
   { query }: AuthAdminListRoleAssignmentsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authAdminListRoleAssignmentsQueryKey({ query });
   return queryOptions<
-    AuthAdminListRoleAssignmentsStatus200,
-    ResponseErrorConfig<
-      | AuthAdminListRoleAssignmentsStatus401
-      | AuthAdminListRoleAssignmentsStatus403
-      | AuthAdminListRoleAssignmentsStatus422
-    >,
-    AuthAdminListRoleAssignmentsStatus200,
+    UserRoleAssignmentsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    UserRoleAssignmentsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +67,13 @@ export function authAdminListRoleAssignmentsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/admin/role-assignments`
  * @description Organisation role assignments held by one person, in every organisation. Superusers only.
  * @summary List role assignments of a person
- * {@link /api/v1/auth/admin/role-assignments}
  */
 export function useAuthAdminListRoleAssignments<
-  TData = AuthAdminListRoleAssignmentsStatus200,
-  TQueryData = AuthAdminListRoleAssignmentsStatus200,
+  TData = UserRoleAssignmentsPublic,
+  TQueryData = UserRoleAssignmentsPublic,
   TQueryKey extends QueryKey = AuthAdminListRoleAssignmentsQueryKey,
 >(
   {
@@ -81,19 +86,24 @@ export function useAuthAdminListRoleAssignments<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthAdminListRoleAssignmentsStatus200,
-        ResponseErrorConfig<
-          | AuthAdminListRoleAssignmentsStatus401
-          | AuthAdminListRoleAssignmentsStatus403
-          | AuthAdminListRoleAssignmentsStatus422
-        >,
+        UserRoleAssignmentsPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +125,8 @@ export function useAuthAdminListRoleAssignments<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthAdminListRoleAssignmentsStatus401
-      | AuthAdminListRoleAssignmentsStatus403
-      | AuthAdminListRoleAssignmentsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

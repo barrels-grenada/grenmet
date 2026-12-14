@@ -5,13 +5,18 @@
 
 import * as z from "zod";
 
-export const twoStepPassedSchema = z
-  .object({
-    mfa_verified_at: z.iso.datetime(),
-    method: z
-      .string()
-      .describe(
-        "passkey, or totp for a recovery code (the stamp of the authenticator app path)."
-      ),
-  })
-  .describe("The session now counts as two-step verified.");
+/**
+ * TwoStepPassed
+ * The session now counts as two-step verified.
+ */
+export const twoStepPassedSchema = z.object({
+  /**
+   * Mfa Verified At
+   */
+  mfa_verified_at: z.iso.datetime(),
+  /**
+   * Method
+   * passkey, or totp for a recovery code (the stamp of the authenticator app path).
+   */
+  method: z.string(),
+});

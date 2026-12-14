@@ -8,29 +8,43 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { verificationCaseDetailSchema } from "./verificationCaseDetailSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const eventsGetVerificationCasePathOrganisationIdSchema = z
   .string()
   .max(100);
 
+/**
+ * VerificationCaseDetail
+ */
 export const eventsGetVerificationCaseStatus200Schema =
   verificationCaseDetailSchema;
 
-export const eventsGetVerificationCaseStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetVerificationCaseStatus401Schema = apiErrorSchema;
 
-export const eventsGetVerificationCaseStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetVerificationCaseStatus403Schema = apiErrorSchema;
 
-export const eventsGetVerificationCaseStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetVerificationCaseStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsGetVerificationCaseStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eventsGetVerificationCaseResponseSchema =
   eventsGetVerificationCaseStatus200Schema;
@@ -43,5 +57,5 @@ export const eventsGetVerificationCaseErrorSchema = z.union([
 ]);
 
 export const eventsGetVerificationCasePathSchema = z.object({
-  organisation_id: z.string().max(100),
+  organisation_id: eventsGetVerificationCasePathOrganisationIdSchema,
 });

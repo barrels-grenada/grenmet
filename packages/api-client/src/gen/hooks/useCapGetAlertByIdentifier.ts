@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetAlertByIdentifier } from "../clients/capGetAlertByIdentifier.js";
-import type {
-  CapGetAlertByIdentifierOptions,
-  CapGetAlertByIdentifierStatus200,
-  CapGetAlertByIdentifierStatus401,
-  CapGetAlertByIdentifierStatus403,
-  CapGetAlertByIdentifierStatus404,
-  CapGetAlertByIdentifierStatus422,
-} from "../models/CapGetAlertByIdentifier.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetAlertByIdentifierOptions = {
+  body?: never;
+  path: {
+    identifier: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capGetAlertByIdentifierQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const capGetAlertByIdentifierQueryKey = ({
     { url: "/api/v1/cap/alerts/by-identifier/:identifier", params: path },
   ] as const;
 
-type CapGetAlertByIdentifierQueryKey = ReturnType<
+export type CapGetAlertByIdentifierQueryKey = ReturnType<
   typeof capGetAlertByIdentifierQueryKey
 >;
 
 export function capGetAlertByIdentifierQueryOptions(
   { path }: CapGetAlertByIdentifierOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetAlertByIdentifierQueryKey({ path });
   return queryOptions<
-    CapGetAlertByIdentifierStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapGetAlertByIdentifierStatus401
-      | CapGetAlertByIdentifierStatus403
-      | CapGetAlertByIdentifierStatus404
-      | CapGetAlertByIdentifierStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CapGetAlertByIdentifierStatus200,
+    CapAlertPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function capGetAlertByIdentifierQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/alerts/by-identifier/{identifier}`
  * @description Returns one CAP alert by its CAP identifier, with every staff field (schema check, imported marker). Drafts and imports are visible here.
  * @summary Get a CAP alert by identifier
- * {@link /api/v1/cap/alerts/by-identifier/:identifier}
  */
 export function useCapGetAlertByIdentifier<
-  TData = CapGetAlertByIdentifierStatus200,
-  TQueryData = CapGetAlertByIdentifierStatus200,
+  TData = CapAlertPublic,
+  TQueryData = CapAlertPublic,
   TQueryKey extends QueryKey = CapGetAlertByIdentifierQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useCapGetAlertByIdentifier<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetAlertByIdentifierStatus200,
+        CapAlertPublic,
         ResponseErrorConfig<
-          | CapGetAlertByIdentifierStatus401
-          | CapGetAlertByIdentifierStatus403
-          | CapGetAlertByIdentifierStatus404
-          | CapGetAlertByIdentifierStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useCapGetAlertByIdentifier<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,14 +127,9 @@ export function useCapGetAlertByIdentifier<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CapGetAlertByIdentifierStatus401
-      | CapGetAlertByIdentifierStatus403
-      | CapGetAlertByIdentifierStatus404
-      | CapGetAlertByIdentifierStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

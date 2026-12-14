@@ -11,20 +11,16 @@ export type SuggestionPublic = {
   /**
    * @minLength 3
    * @maxLength 160
-   * @type string
    */
   title: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   event_date: string;
   start_time?: string | null;
   /**
    * @minLength 2
    * @maxLength 160
-   * @type string
    */
   venue: string;
   category: GroupDetailPropertiesCategoryEnum;
@@ -32,26 +28,20 @@ export type SuggestionPublic = {
   /**
    * @maxLength 300
    * @default ''
-   * @type string | undefined
    */
   source?: string;
   /**
    * @maxLength 1000
    * @default ''
-   * @type string | undefined
    */
   notes?: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   status: SuggestionPublicPropertiesStatusEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

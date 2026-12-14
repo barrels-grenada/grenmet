@@ -4,32 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthCreateRoleAssignmentOptions,
-  AuthCreateRoleAssignmentResponses,
-} from "../models/AuthCreateRoleAssignment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentCreate } from "../models/UserRoleAssignmentCreate.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreateRoleAssignmentResponses = {
+  "201": UserRoleAssignmentPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/role-assignments`
  * @description Superusers appoint explicit authority and special duties. Scoped managers delegate canonical staff self-service only, to another employee in their employer/department, bounded by their active authority.
  * @summary Create role assignment
- * {@link /api/v1/auth/role-assignments}
  */
 export function authCreateRoleAssignment<ThrowOnError extends boolean = true>(
-  options: Options<AuthCreateRoleAssignmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UserRoleAssignmentCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthCreateRoleAssignmentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthCreateRoleAssignmentResponses, ThrowOnError>
+  >(
+    apiClient<AuthCreateRoleAssignmentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/role-assignments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthCreateRoleAssignmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

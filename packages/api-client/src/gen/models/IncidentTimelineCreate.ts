@@ -7,7 +7,6 @@ export type IncidentTimelineCreate = {
   /**
    * @minLength 1
    * @maxLength 2000
-   * @type string
    */
   text: string;
   occurred_at?: string | null;

@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * OrganisationAppPublic
+ */
 export const organisationAppPublicSchema = z.object({
+  /**
+   * App Key
+   */
   app_key: z.string(),
+  /**
+   * Enabled
+   */
   enabled: z.boolean(),
 });

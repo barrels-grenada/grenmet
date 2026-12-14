@@ -4,28 +4,38 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchReadyOptions,
-  WxwatchReadyResponses,
-} from "../models/WxwatchReady.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchReadyResponses = {
+  "204": unknown;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/wxwatch/ready`
  * @description Availability only; no image metadata or database details are exposed.
  * @summary Ready
- * {@link /api/v1/wxwatch/ready}
  */
 export function wxwatchReady<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchReadyOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<WxwatchReadyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchReadyResponses, ThrowOnError>>(
+    apiClient<WxwatchReadyResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/ready",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchReadyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

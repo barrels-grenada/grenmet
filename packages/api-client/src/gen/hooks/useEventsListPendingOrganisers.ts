@@ -11,36 +11,40 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListPendingOrganisers } from "../clients/eventsListPendingOrganisers.js";
-import type {
-  EventsListPendingOrganisersStatus200,
-  EventsListPendingOrganisersStatus401,
-  EventsListPendingOrganisersStatus403,
-  EventsListPendingOrganisersStatus404,
-  EventsListPendingOrganisersStatus422,
-  EventsListPendingOrganisersStatus429,
-} from "../models/EventsListPendingOrganisers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListPendingOrganisersStatus200 = OrganiserPublic[];
+
+type EventsListPendingOrganisersStatus429 = ApiError | ErrorMessage;
 
 export const eventsListPendingOrganisersQueryKey = () =>
   [{ url: "/api/v1/events/moderation/organisers" }] as const;
 
-type EventsListPendingOrganisersQueryKey = ReturnType<
+export type EventsListPendingOrganisersQueryKey = ReturnType<
   typeof eventsListPendingOrganisersQueryKey
 >;
 
 export function eventsListPendingOrganisersQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListPendingOrganisersQueryKey();
   return queryOptions<
     EventsListPendingOrganisersStatus200,
     ResponseErrorConfig<
-      | EventsListPendingOrganisersStatus401
-      | EventsListPendingOrganisersStatus403
-      | EventsListPendingOrganisersStatus404
-      | EventsListPendingOrganisersStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsListPendingOrganisersStatus429
     >,
     EventsListPendingOrganisersStatus200,
@@ -58,9 +62,9 @@ export function eventsListPendingOrganisersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/moderation/organisers`
  * @description Organisers awaiting verification (pending; rejected ones are not listed).
  * @summary List organiser requests
- * {@link /api/v1/events/moderation/organisers}
  */
 export function useEventsListPendingOrganisers<
   TData = EventsListPendingOrganisersStatus200,
@@ -72,10 +76,10 @@ export function useEventsListPendingOrganisers<
       QueryObserverOptions<
         EventsListPendingOrganisersStatus200,
         ResponseErrorConfig<
-          | EventsListPendingOrganisersStatus401
-          | EventsListPendingOrganisersStatus403
-          | EventsListPendingOrganisersStatus404
-          | EventsListPendingOrganisersStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsListPendingOrganisersStatus429
         >,
         TData,
@@ -84,7 +88,16 @@ export function useEventsListPendingOrganisers<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,15 +116,13 @@ export function useEventsListPendingOrganisers<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsListPendingOrganisersStatus401
-      | EventsListPendingOrganisersStatus403
-      | EventsListPendingOrganisersStatus404
-      | EventsListPendingOrganisersStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsListPendingOrganisersStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -4,34 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsListPublicProductsOptions,
-  WxproductsListPublicProductsResponses,
-} from "../models/WxproductsListPublicProducts.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { PublishedProducts } from "../models/PublishedProducts.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsListPublicProductsResponses = {
+  "200": PublishedProducts;
+  "400": ProductFeedError;
+  "422": ValidationErrorResponse;
+  "503": ProductFeedError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/public/products`
  * @description Anonymous feed of published snapshots, excluding drafts and expired products.
  * @summary List current published weather products
- * {@link /api/v1/wxproducts/public/products}
  */
 export function wxproductsListPublicProducts<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsListPublicProductsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        kind?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<WxproductsListPublicProductsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsListPublicProductsResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsListPublicProductsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/public/products",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsListPublicProductsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

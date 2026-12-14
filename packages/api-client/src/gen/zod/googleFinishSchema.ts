@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * GoogleFinish
+ */
 export const googleFinishSchema = z.object({
+  /**
+   * Challenge
+   */
   challenge: z.string().min(32).max(256),
-  totp_code: z.union([z.string().max(64), z.null()]).optional(),
+  /**
+   * Totp Code
+   */
+  totp_code: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

@@ -10,36 +10,126 @@ import { trendSchema } from "./trendSchema.js";
 import { warningKindSchema } from "./warningKindSchema.js";
 import { warningStatusSchema } from "./warningStatusSchema.js";
 
+/**
+ * WarningDetail
+ */
 export const warningDetailSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * WarningKind
+   */
   kind: warningKindSchema,
+  /**
+   * Aerodrome
+   */
   aerodrome: z.string(),
-  phenomenon: phenomenonSchema.describe(
-    "Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the\none a wind-shear warning is about."
-  ),
+  /**
+   * Phenomenon
+   * Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the
+   * one a wind-shear warning is about.
+   */
+  phenomenon: phenomenonSchema,
+  /**
+   * Observed
+   */
   observed: z.boolean(),
+  /**
+   * Trend
+   */
   trend: trendSchema,
-  wind_speed_kt: z.union([z.int(), z.null()]),
-  gust_kt: z.union([z.int(), z.null()]),
-  wind_direction_deg: z.union([z.int(), z.null()]),
-  runway: z.union([z.string(), z.null()]),
-  remarks: z.union([z.string(), z.null()]),
+  /**
+   * Wind Speed Kt
+   */
+  wind_speed_kt: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Gust Kt
+   */
+  gust_kt: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Wind Direction Deg
+   */
+  wind_direction_deg: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Runway
+   */
+  runway: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Remarks
+   */
+  remarks: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Valid From
+   */
   valid_from: z.iso.datetime(),
+  /**
+   * Valid To
+   */
   valid_to: z.iso.datetime(),
+  /**
+   * WarningStatus
+   */
   status: warningStatusSchema,
-  supersedes_id: z.union([z.string(), z.null()]),
+  /**
+   * Supersedes Id
+   */
+  supersedes_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Revision
+   */
   revision: z.int(),
-  sequence: z.union([z.int(), z.null()]),
+  /**
+   * Sequence
+   */
+  sequence: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Text
+   */
   text: z.string(),
-  cancel_text: z.union([z.string(), z.null()]),
+  /**
+   * Cancel Text
+   */
+  cancel_text: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Drafted By
+   */
   drafted_by: z.uuid(),
-  checked_by: z.union([z.uuid(), z.null()]),
-  checked_at: z.union([z.iso.datetime(), z.null()]),
-  issued_by: z.union([z.uuid(), z.null()]),
-  issued_at: z.union([z.iso.datetime(), z.null()]),
-  cancelled_by: z.union([z.uuid(), z.null()]),
-  cancelled_at: z.union([z.iso.datetime(), z.null()]),
-  cancel_reason: z.union([z.string(), z.null()]),
+  /**
+   * Checked By
+   */
+  checked_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Checked At
+   */
+  checked_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Issued By
+   */
+  issued_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Cancelled By
+   */
+  cancelled_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Cancelled At
+   */
+  cancelled_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Cancel Reason
+   */
+  cancel_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Transmissions
+   */
   transmissions: z.array(transmissionPublicSchema),
 });

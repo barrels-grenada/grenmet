@@ -1609,6 +1609,30 @@ function nextPhoneStep(
   return null;
 }
 
+/** Whether Continue is open on a phone step: step 1 needs a service, step 2 a time. */
+function canContinueFrom(
+  step: BookingStep,
+  hasService: boolean,
+  hasTime: boolean
+): boolean {
+  return step === 1 ? hasService : hasTime;
+}
+
+/** Whether the submit button is held back while it works or times refresh. */
+function submitHeld(
+  submitting: boolean,
+  codeBusy: unknown,
+  timesBusy: boolean,
+  startsAt: string | null
+): boolean {
+  return submitting || codeBusy !== null || (timesBusy && !!startsAt);
+}
+
+/** The note under the times: the add-ons one wins over a time gone. */
+function timeNoteFor(addOnsNote: string | null, timeGone: boolean) {
+  return addOnsNote ?? (timeGone ? TIME_GONE_MESSAGE : null);
+}
+
 /** The earliest step holding a validation error, so a phone can show it. */
 function stepWithError(found: FieldErrors): BookingStep | null {
   if (found.service) {
@@ -1898,64 +1922,20 @@ function BookingFlowBody({
     emailCode.start().catch(() => undefined);
   });
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (submitting || emailCode.busy) {
-      return;
+  // Enter on a radio or checkbox in step 1 or 2 submits the form: on a phone
+  // that means "next step", never a validation of fields that are not shown.
+  const advancedOnPhone = () => {
+    if (!(steps.enhanced && step !== 3 && onPhone())) {
+      return false;
     }
-    // Enter on a radio or checkbox in step 1 or 2 submits the form: on a phone
-    // that means "next step", never a validation of fields that are not shown.
-    if (steps.enhanced && step !== 3 && onPhone()) {
-      const next = nextPhoneStep(step, service !== null, startsAt !== null);
-      if (next !== null) {
-        steps.goTo(next);
-      }
-      return;
+    const next = nextPhoneStep(step, service !== null, startsAt !== null);
+    if (next !== null) {
+      steps.goTo(next);
     }
-    if (timesBusy && startsAt) {
-      setFormError(TIMES_UPDATING);
-      return;
-    }
-    if (stepOpen) {
-      await emailCode.verify();
-      return;
-    }
-    const found = validateBooking({
-      serviceId,
-      startsAt,
-      name,
-      email,
-      phone,
-      notes,
-    });
-    setErrors(found);
-    setFormError(null);
-    // A problem in a part that is not on screen: take the person to it.
-    const errorStep = steps.enhanced && onPhone() ? stepWithError(found) : null;
-    if (errorStep !== null) {
-      steps.goTo(errorStep);
-    }
-    const gate = submitGate({
-      found,
-      serviceId,
-      startsAt,
-      needsCode,
-      isVerified,
-      tokenMissing,
-    });
-    if (gate.kind === "code") {
-      await emailCode.start();
-      return;
-    }
-    if (gate.kind === "token") {
-      setFormError(TOKEN_LOADING_MESSAGE);
-      return;
-    }
-    if (gate.kind !== "send") {
-      return;
-    }
-    const chosenId = gate.serviceId;
-    const chosenStart = gate.startsAt;
+    return true;
+  };
+
+  const sendBooking = async (chosenId: string, chosenStart: string) => {
     const print = fingerprint({
       serviceId: chosenId,
       startsAt: chosenStart,
@@ -2004,6 +1984,64 @@ function BookingFlowBody({
       // Turnstile tokens are single-use.
       setResetKey((n) => n + 1);
     }
+  };
+
+  const validateAndShow = () => {
+    const found = validateBooking({
+      serviceId,
+      startsAt,
+      name,
+      email,
+      phone,
+      notes,
+    });
+    setErrors(found);
+    setFormError(null);
+    // A problem in a part that is not on screen: take the person to it.
+    const errorStep = steps.enhanced && onPhone() ? stepWithError(found) : null;
+    if (errorStep !== null) {
+      steps.goTo(errorStep);
+    }
+    return found;
+  };
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting || emailCode.busy) {
+      return;
+    }
+    if (advancedOnPhone()) {
+      return;
+    }
+    if (timesBusy && startsAt) {
+      setFormError(TIMES_UPDATING);
+      return;
+    }
+    if (stepOpen) {
+      await emailCode.verify();
+      return;
+    }
+    const found = validateAndShow();
+    const gate = submitGate({
+      found,
+      serviceId,
+      startsAt,
+      needsCode,
+      isVerified,
+      tokenMissing,
+    });
+    if (gate.kind === "code") {
+      await emailCode.start();
+      return;
+    }
+    if (gate.kind === "token") {
+      setFormError(TOKEN_LOADING_MESSAGE);
+      return;
+    }
+    if (gate.kind !== "send") {
+      return;
+    }
+    await sendBooking(gate.serviceId, gate.startsAt);
   };
 
   if (booked) {
@@ -2114,7 +2152,7 @@ function BookingFlowBody({
             service={service}
             startsAt={startsAt}
             storefront={storefront}
-            timeNote={addOns.note ?? (timeGone ? TIME_GONE_MESSAGE : null)}
+            timeNote={timeNoteFor(addOns.note, timeGone)}
             turnstileSiteKey={turnstileSiteKey}
             waitlist={waitlist}
           />
@@ -2196,11 +2234,12 @@ function BookingFlowBody({
           />
           {!stepOpen && (
             <SubmitButton
-              disabled={
-                submitting ||
-                emailCode.busy !== null ||
-                (timesBusy && !!startsAt)
-              }
+              disabled={submitHeld(
+                submitting,
+                emailCode.busy,
+                timesBusy,
+                startsAt
+              )}
               label={buttonLabel(
                 submitting,
                 emailCode.busy,
@@ -2212,7 +2251,11 @@ function BookingFlowBody({
 
         {steps.enhanced && step !== 3 && (
           <StepBar
-            canContinue={step === 1 ? service !== null : startsAt !== null}
+            canContinue={canContinueFrom(
+              step,
+              service !== null,
+              startsAt !== null
+            )}
             onContinue={() => steps.goTo(step === 1 ? 2 : 3)}
             step={step}
             summary={summary}

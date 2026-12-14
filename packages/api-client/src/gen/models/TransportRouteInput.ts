@@ -7,19 +7,16 @@ export type TransportRouteInput = {
   /**
    * @minimum 1
    * @maximum 999
-   * @type integer
    */
   number: number;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   description?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   active?: boolean;
 };

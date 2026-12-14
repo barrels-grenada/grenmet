@@ -8,22 +8,31 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardsAchievementPublicSchema } from "./rewardsAchievementPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Rewardslistmyachievements
+ */
 export const rewardsListMyAchievementsStatus200Schema = z.array(
   rewardsAchievementPublicSchema
 );
 
-export const rewardsListMyAchievementsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListMyAchievementsStatus401Schema = apiErrorSchema;
 
-export const rewardsListMyAchievementsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListMyAchievementsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsListMyAchievementsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsListMyAchievementsResponseSchema =
   rewardsListMyAchievementsStatus200Schema;

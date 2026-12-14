@@ -7,11 +7,32 @@ import * as z from "zod";
 import { eventCategoryNodePropertiesAppliesToItemsEnumSchema } from "./eventCategoryNodePropertiesAppliesToItemsEnumSchema.js";
 import { eventCategorySubSchema } from "./eventCategorySubSchema.js";
 
+/**
+ * EventCategoryNode
+ */
 export const eventCategoryNodeSchema = z.object({
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Applies To
+   */
   applies_to: z.array(eventCategoryNodePropertiesAppliesToItemsEnumSchema),
+  /**
+   * Sort Order
+   */
   sort_order: z.int(),
+  /**
+   * Listing Count
+   */
   listing_count: z.int(),
+  /**
+   * Children
+   */
   children: z.array(eventCategorySubSchema),
 });

@@ -8,23 +8,73 @@ import { guidanceFactPropertiesKeyEnumSchema } from "./guidanceFactPropertiesKey
 import { guidanceFactPropertiesRecordTypeEnumSchema } from "./guidanceFactPropertiesRecordTypeEnumSchema.js";
 import { guidanceGridSampleSchema } from "./guidanceGridSampleSchema.js";
 
+/**
+ * GuidanceFact
+ */
 export const guidanceFactSchema = z.strictObject({
+  /**
+   * Id
+   */
   id: z.uuid().optional(),
   key: guidanceFactPropertiesKeyEnumSchema,
   record_type: guidanceFactPropertiesRecordTypeEnumSchema,
-  value: z.union([z.number(), z.null()]).optional(),
-  minimum: z.union([z.number(), z.null()]).optional(),
-  maximum: z.union([z.number(), z.null()]).optional(),
-  unit: z.union([z.string().max(40), z.null()]).optional(),
+  /**
+   * Value
+   */
+  value: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Minimum
+   */
+  minimum: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Maximum
+   */
+  maximum: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Unit
+   */
+  unit: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
   description: z.string().max(2000).optional().default(""),
-  qualifier: z.union([z.string().max(200), z.null()]).optional(),
-  horizon_hours: z.union([z.int().max(240).gt(0), z.null()]).optional(),
-  source_edition_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Qualifier
+   */
+  qualifier: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Horizon Hours
+   */
+  horizon_hours: z
+    .union([z.int().max(240).gt(0), z.null().nullable()])
+    .optional(),
+  /**
+   * Source Edition Id
+   */
+  source_edition_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Source Text
+   */
   source_text: z.string().max(12000).optional().default(""),
-  sample: z.union([guidanceGridSampleSchema, z.null()]).optional(),
-  reference_time: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_from: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_to: z.union([z.iso.datetime(), z.null()]).optional(),
+  sample: z.union([guidanceGridSampleSchema, z.null().nullable()]).optional(),
+  /**
+   * Reference Time
+   */
+  reference_time: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid From
+   */
+  valid_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid To
+   */
+  valid_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Edited
+   */
   edited: z.boolean().optional().default(false),
-  source_value: z.union([z.number(), z.null()]).optional(),
+  /**
+   * Source Value
+   */
+  source_value: z.union([z.number(), z.null().nullable()]).optional(),
 });

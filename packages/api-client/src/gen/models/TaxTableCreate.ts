@@ -10,41 +10,33 @@ export type TaxTableCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minLength 1
    * @maxLength 40
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @default 'ANNUALISED'
-   * @type string | undefined
    */
   method?: TaxMethod;
   /**
    * @minimum 0
    * @maximum 10000000000
-   * @type integer
    */
   annual_allowance_minor: number;
   /**
    * @default false
-   * @type boolean | undefined
    */
   deduct_social_insurance?: boolean;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to?: string | null;

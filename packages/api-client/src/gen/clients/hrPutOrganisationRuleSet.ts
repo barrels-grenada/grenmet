@@ -4,32 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrPutOrganisationRuleSetOptions,
-  HrPutOrganisationRuleSetResponses,
-} from "../models/HrPutOrganisationRuleSet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleSetPublic } from "../models/RosterRuleSetPublic.js";
+import type { RosterRuleSetUpdate } from "../models/RosterRuleSetUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPutOrganisationRuleSetResponses = {
+  "200": RosterRuleSetPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/rosters/organisations/{organisation_id}/rule-set`
  * @description Replace the organisation's default roster rules, used by every department without its own rule set. A null limit disables that rule. Requires organisation-wide roster.rules.manage.
  * @summary Save the organisation's default roster rules
- * {@link /api/v1/hr/rosters/organisations/:organisation_id/rule-set}
  */
 export function hrPutOrganisationRuleSet<ThrowOnError extends boolean = true>(
-  options: Options<HrPutOrganisationRuleSetOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterRuleSetUpdate;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrPutOrganisationRuleSetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrPutOrganisationRuleSetResponses, ThrowOnError>
+  >(
+    apiClient<HrPutOrganisationRuleSetResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/rosters/organisations/{organisation_id}/rule-set",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrPutOrganisationRuleSetResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

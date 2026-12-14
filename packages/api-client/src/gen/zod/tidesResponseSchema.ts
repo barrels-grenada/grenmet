@@ -6,21 +6,46 @@
 import * as z from "zod";
 import { tideEventSchema } from "./tideEventSchema.js";
 
+/**
+ * TidesResponse
+ */
 export const tidesResponseSchema = z.object({
+  /**
+   * Station
+   */
   station: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Timezone
+   */
   timezone: z.string().optional().default("America/Grenada"),
+  /**
+   * Note
+   */
   note: z
     .string()
     .optional()
     .default(
       "Predicted tide heights and times from an internal provisional table. Not for navigation: do not use for passage planning, under-keel clearance or any decision where safety depends on the tide."
     ),
-  status: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Status of the source table, as imported"),
-  source_label: z.union([z.string(), z.null()]).optional(),
-  source_version: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Status
+   * Status of the source table, as imported
+   */
+  status: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Source Label
+   */
+  source_label: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Source Version
+   */
+  source_version: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Events
+   */
   events: z.array(tideEventSchema),
 });

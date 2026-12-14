@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * LeaveRequestSubmit
+ */
 export const leaveRequestSubmitSchema = z.object({
-  signature_version: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Signature Version
+   */
+  signature_version: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Co Approver User Ids
+   */
   co_approver_user_ids: z.array(z.uuid()).optional(),
 });

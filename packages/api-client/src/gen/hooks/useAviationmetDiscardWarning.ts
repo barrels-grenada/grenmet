@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { aviationmetDiscardWarning } from "../clients/aviationmetDiscardWarning.js";
-import type {
-  AviationmetDiscardWarningOptions,
-  AviationmetDiscardWarningStatus200,
-  AviationmetDiscardWarningStatus400,
-  AviationmetDiscardWarningStatus401,
-  AviationmetDiscardWarningStatus403,
-  AviationmetDiscardWarningStatus404,
-  AviationmetDiscardWarningStatus409,
-  AviationmetDiscardWarningStatus422,
-} from "../models/AviationmetDiscardWarning.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningDetail } from "../models/WarningDetail.js";
+
+type AviationmetDiscardWarningOptions = {
+  body?: never;
+  path: {
+    warning_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const aviationmetDiscardWarningMutationKey = () =>
   [{ url: "/api/v1/aviationmet/org/warnings/:warning_id/discard" }] as const;
 
 export function aviationmetDiscardWarningMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = aviationmetDiscardWarningMutationKey();
   return mutationOptions<
-    AviationmetDiscardWarningStatus200,
+    WarningDetail,
     ResponseErrorConfig<
-      | AviationmetDiscardWarningStatus400
-      | AviationmetDiscardWarningStatus401
-      | AviationmetDiscardWarningStatus403
-      | AviationmetDiscardWarningStatus404
-      | AviationmetDiscardWarningStatus409
-      | AviationmetDiscardWarningStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetDiscardWarningOptions,
     TContext
@@ -57,27 +64,36 @@ export function aviationmetDiscardWarningMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/aviationmet/org/warnings/{warning_id}/discard`
  * @description Sets a draft aside; the record is kept with status `discarded`. Only the person who drafted it may (403 otherwise), and only while it is a draft (409 once checked, issued or ended). Discarding an amendment draft lets the issued warning be amended again.
  * @summary Discard a draft
- * {@link /api/v1/aviationmet/org/warnings/:warning_id/discard}
  */
 export function useAviationmetDiscardWarning<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AviationmetDiscardWarningStatus200,
+      WarningDetail,
       ResponseErrorConfig<
-        | AviationmetDiscardWarningStatus400
-        | AviationmetDiscardWarningStatus401
-        | AviationmetDiscardWarningStatus403
-        | AviationmetDiscardWarningStatus404
-        | AviationmetDiscardWarningStatus409
-        | AviationmetDiscardWarningStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       AviationmetDiscardWarningOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useAviationmetDiscardWarning<TContext>(
   const baseOptions = aviationmetDiscardWarningMutationOptions(
     config
   ) as UseMutationOptions<
-    AviationmetDiscardWarningStatus200,
+    WarningDetail,
     ResponseErrorConfig<
-      | AviationmetDiscardWarningStatus400
-      | AviationmetDiscardWarningStatus401
-      | AviationmetDiscardWarningStatus403
-      | AviationmetDiscardWarningStatus404
-      | AviationmetDiscardWarningStatus409
-      | AviationmetDiscardWarningStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetDiscardWarningOptions,
     TContext
   >;
 
   return useMutation<
-    AviationmetDiscardWarningStatus200,
+    WarningDetail,
     ResponseErrorConfig<
-      | AviationmetDiscardWarningStatus400
-      | AviationmetDiscardWarningStatus401
-      | AviationmetDiscardWarningStatus403
-      | AviationmetDiscardWarningStatus404
-      | AviationmetDiscardWarningStatus409
-      | AviationmetDiscardWarningStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetDiscardWarningOptions,
     TContext
@@ -122,14 +138,14 @@ export function useAviationmetDiscardWarning<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AviationmetDiscardWarningStatus200,
+    WarningDetail,
     ResponseErrorConfig<
-      | AviationmetDiscardWarningStatus400
-      | AviationmetDiscardWarningStatus401
-      | AviationmetDiscardWarningStatus403
-      | AviationmetDiscardWarningStatus404
-      | AviationmetDiscardWarningStatus409
-      | AviationmetDiscardWarningStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetDiscardWarningOptions,
     TContext

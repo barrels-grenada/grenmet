@@ -11,27 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authConfirmActivation } from "../clients/authConfirmActivation.js";
-import type {
-  AuthConfirmActivationOptions,
-  AuthConfirmActivationStatus200,
-  AuthConfirmActivationStatus400,
-  AuthConfirmActivationStatus422,
-} from "../models/AuthConfirmActivation.js";
+import type { ActivationConfirm } from "../models/ActivationConfirm.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthConfirmActivationOptions = {
+  body: ActivationConfirm;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authConfirmActivationMutationKey = () =>
   [{ url: "/api/v1/auth/onboarding/activate" }] as const;
 
 export function authConfirmActivationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authConfirmActivationMutationKey();
   return mutationOptions<
-    AuthConfirmActivationStatus200,
-    ResponseErrorConfig<
-      AuthConfirmActivationStatus400 | AuthConfirmActivationStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthConfirmActivationOptions,
     TContext
   >({
@@ -47,22 +53,29 @@ export function authConfirmActivationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/onboarding/activate`
  * @description Public endpoint requires a valid single-use activation secret and a new password. Does not establish a session or verify email.
  * @summary Activate an administrator-approved account
- * {@link /api/v1/auth/onboarding/activate}
  */
 export function useAuthConfirmActivation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthConfirmActivationStatus200,
-      ResponseErrorConfig<
-        AuthConfirmActivationStatus400 | AuthConfirmActivationStatus422
-      >,
+      Message,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       AuthConfirmActivationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,19 +87,15 @@ export function useAuthConfirmActivation<TContext>(
   const baseOptions = authConfirmActivationMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthConfirmActivationStatus200,
-    ResponseErrorConfig<
-      AuthConfirmActivationStatus400 | AuthConfirmActivationStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthConfirmActivationOptions,
     TContext
   >;
 
   return useMutation<
-    AuthConfirmActivationStatus200,
-    ResponseErrorConfig<
-      AuthConfirmActivationStatus400 | AuthConfirmActivationStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthConfirmActivationOptions,
     TContext
   >(
@@ -97,10 +106,8 @@ export function useAuthConfirmActivation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthConfirmActivationStatus200,
-    ResponseErrorConfig<
-      AuthConfirmActivationStatus400 | AuthConfirmActivationStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     AuthConfirmActivationOptions,
     TContext
   >;

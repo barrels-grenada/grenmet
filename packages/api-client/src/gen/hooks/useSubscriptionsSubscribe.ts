@@ -11,27 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { subscriptionsSubscribe } from "../clients/subscriptionsSubscribe.js";
-import type {
-  SubscriptionsSubscribeOptions,
-  SubscriptionsSubscribeStatus202,
-  SubscriptionsSubscribeStatus400,
-  SubscriptionsSubscribeStatus422,
-} from "../models/SubscriptionsSubscribe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SubscribeAccepted } from "../models/SubscribeAccepted.js";
+import type { SubscribeRequest } from "../models/SubscribeRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsSubscribeOptions = {
+  body: SubscribeRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const subscriptionsSubscribeMutationKey = () =>
   [{ url: "/api/v1/subscriptions" }] as const;
 
 export function subscriptionsSubscribeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = subscriptionsSubscribeMutationKey();
   return mutationOptions<
-    SubscriptionsSubscribeStatus202,
-    ResponseErrorConfig<
-      SubscriptionsSubscribeStatus400 | SubscriptionsSubscribeStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsSubscribeOptions,
     TContext
   >({
@@ -47,23 +53,30 @@ export function subscriptionsSubscribeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/subscriptions`
  * @description Deprecated: use `POST /subscriptions/public/{site_key}`. Starts a double opt-in subscription and emails a confirmation link. The reply is identical whether or not the address is already known or suppressed. Notify-me lists (`app-open-*`) are refused as an unknown list: use `POST /subscriptions/public/apps/{app_id}/notify`.
  * @summary Subscribe to a mailing list
  * @deprecated
- * {@link /api/v1/subscriptions}
  */
 export function useSubscriptionsSubscribe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      SubscriptionsSubscribeStatus202,
-      ResponseErrorConfig<
-        SubscriptionsSubscribeStatus400 | SubscriptionsSubscribeStatus422
-      >,
+      SubscribeAccepted,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       SubscriptionsSubscribeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,19 +88,15 @@ export function useSubscriptionsSubscribe<TContext>(
   const baseOptions = subscriptionsSubscribeMutationOptions(
     config
   ) as UseMutationOptions<
-    SubscriptionsSubscribeStatus202,
-    ResponseErrorConfig<
-      SubscriptionsSubscribeStatus400 | SubscriptionsSubscribeStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsSubscribeOptions,
     TContext
   >;
 
   return useMutation<
-    SubscriptionsSubscribeStatus202,
-    ResponseErrorConfig<
-      SubscriptionsSubscribeStatus400 | SubscriptionsSubscribeStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsSubscribeOptions,
     TContext
   >(
@@ -98,10 +107,8 @@ export function useSubscriptionsSubscribe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    SubscriptionsSubscribeStatus202,
-    ResponseErrorConfig<
-      SubscriptionsSubscribeStatus400 | SubscriptionsSubscribeStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsSubscribeOptions,
     TContext
   >;

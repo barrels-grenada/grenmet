@@ -8,9 +8,7 @@ import type { StatusStaffingEntry } from "./StatusStaffingEntry.js";
 export type StatusStaffingPublic = {
   department_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   report_date: string;
   shift_code: string;

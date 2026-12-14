@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { accessBlockerSchema } from "./accessBlockerSchema.js";
 
+/**
+ * AppAccessStatus
+ */
 export const appAccessStatusSchema = z.object({
+  /**
+   * App
+   */
   app: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Available
+   */
   available: z.boolean(),
+  /**
+   * Blockers
+   */
   blockers: z.array(accessBlockerSchema),
+  /**
+   * Requires Mfa Sign In
+   */
   requires_mfa_sign_in: z.boolean().optional().default(false),
 });

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * UsernameChoose
+ */
 export const usernameChooseSchema = z.object({
+  /**
+   * Username
+   */
   username: z.string().min(1).max(64),
 });

@@ -8,30 +8,96 @@ import { overtimeBandPublicSchema } from "./overtimeBandPublicSchema.js";
 import { rosterAvailabilitySchema } from "./rosterAvailabilitySchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
+/**
+ * AttendanceShiftPublic
+ */
 export const attendanceShiftPublicSchema = z.object({
+  /**
+   * Roster Assignment Id
+   */
   roster_assignment_id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Shift Date
+   */
   shift_date: z.iso.date(),
+  /**
+   * Shift Code
+   */
   shift_code: z.string(),
+  /**
+   * RosterAvailability
+   */
   availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),
+  /**
+   * Scheduled Start
+   */
   scheduled_start: z.iso.datetime(),
+  /**
+   * Scheduled End
+   */
   scheduled_end: z.iso.datetime(),
-  attendance_id: z.union([z.uuid(), z.null()]).optional(),
-  arrived_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  departed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Attendance Id
+   */
+  attendance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Arrived At
+   */
+  arrived_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Departed At
+   */
+  departed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Break Minutes
+   */
   break_minutes: z.int().optional().default(0),
-  actual_hours: z.union([z.string(), z.null()]).optional(),
-  elapsed_hours: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Actual Hours
+   */
+  actual_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Elapsed Hours
+   */
+  elapsed_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Revision
+   */
   revision: z.int().optional().default(0),
-  notes: z.union([z.string(), z.null()]).optional(),
-  workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
-  review_status: z.union([workflowStatusSchema, z.null()]).optional(),
-  reviewer_name: z.union([z.string(), z.null()]).optional(),
-  reviewed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  overtime_bands: z
-    .array(overtimeBandPublicSchema)
-    .optional()
-    .describe("Overtime hours by rate multiplier (hours only, no pay)."),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Workflow Instance Id
+   */
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  review_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Reviewer Name
+   */
+  reviewer_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Reviewed At
+   */
+  reviewed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Overtime Bands
+   * Overtime hours by rate multiplier (hours only, no pay).
+   */
+  overtime_bands: z.array(overtimeBandPublicSchema).optional(),
 });

@@ -9,38 +9,58 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { fileAccessSchema } from "./fileAccessSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * File Id
+ */
 export const storageGetFilePathFileIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the upload belongs to (active member).
+ */
 export const storageGetFileHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe("Id of the organisation the upload belongs to (active member).");
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const storageGetFileStatus200Schema = fileAccessSchema.describe(
-  "A short-lived presigned GET for a private read."
-);
+/**
+ * FileAccess
+ * A short-lived presigned GET for a private read.
+ */
+export const storageGetFileStatus200Schema = fileAccessSchema;
 
-export const storageGetFileStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageGetFileStatus400Schema = apiErrorSchema;
 
-export const storageGetFileStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageGetFileStatus401Schema = apiErrorSchema;
 
-export const storageGetFileStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageGetFileStatus403Schema = apiErrorSchema;
 
-export const storageGetFileStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageGetFileStatus404Schema = apiErrorSchema;
 
-export const storageGetFileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const storageGetFileStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Storagegetfile
+ */
 export const storageGetFileStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -61,12 +81,9 @@ export const storageGetFileErrorSchema = z.union([
 ]);
 
 export const storageGetFilePathSchema = z.object({
-  file_id: z.uuid(),
+  file_id: storageGetFilePathFileIdSchema,
 });
 
 export const storageGetFileHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the upload belongs to (active member)."),
+  "X-Barrels-Organisation": storageGetFileHeaderXBarrelsOrganisationSchema,
 });

@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSubmitAttendance } from "../clients/hrSubmitAttendance.js";
-import type {
-  HrSubmitAttendanceOptions,
-  HrSubmitAttendanceStatus200,
-  HrSubmitAttendanceStatus400,
-  HrSubmitAttendanceStatus401,
-  HrSubmitAttendanceStatus403,
-  HrSubmitAttendanceStatus404,
-  HrSubmitAttendanceStatus409,
-  HrSubmitAttendanceStatus422,
-} from "../models/HrSubmitAttendance.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceShiftPublic } from "../models/AttendanceShiftPublic.js";
+import type { AttendanceSubmit } from "../models/AttendanceSubmit.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitAttendanceOptions = {
+  body: AttendanceSubmit;
+  path: {
+    attendance_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSubmitAttendanceMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/:attendance_id/submit" }] as const;
 
 export function hrSubmitAttendanceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSubmitAttendanceMutationKey();
   return mutationOptions<
-    HrSubmitAttendanceStatus200,
+    AttendanceShiftPublic,
     ResponseErrorConfig<
-      | HrSubmitAttendanceStatus400
-      | HrSubmitAttendanceStatus401
-      | HrSubmitAttendanceStatus403
-      | HrSubmitAttendanceStatus404
-      | HrSubmitAttendanceStatus409
-      | HrSubmitAttendanceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrSubmitAttendanceOptions,
     TContext
@@ -57,27 +64,36 @@ export function hrSubmitAttendanceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/{attendance_id}/submit`
  * @description Starts the department TIMESHEET approval workflow for this completed shift. The employee cannot approve their own attendance; retries reuse the same workflow.
  * @summary Submit completed attendance for supervisor review
- * {@link /api/v1/hr/attendance/:attendance_id/submit}
  */
 export function useHrSubmitAttendance<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSubmitAttendanceStatus200,
+      AttendanceShiftPublic,
       ResponseErrorConfig<
-        | HrSubmitAttendanceStatus400
-        | HrSubmitAttendanceStatus401
-        | HrSubmitAttendanceStatus403
-        | HrSubmitAttendanceStatus404
-        | HrSubmitAttendanceStatus409
-        | HrSubmitAttendanceStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrSubmitAttendanceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useHrSubmitAttendance<TContext>(
   const baseOptions = hrSubmitAttendanceMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSubmitAttendanceStatus200,
+    AttendanceShiftPublic,
     ResponseErrorConfig<
-      | HrSubmitAttendanceStatus400
-      | HrSubmitAttendanceStatus401
-      | HrSubmitAttendanceStatus403
-      | HrSubmitAttendanceStatus404
-      | HrSubmitAttendanceStatus409
-      | HrSubmitAttendanceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrSubmitAttendanceOptions,
     TContext
   >;
 
   return useMutation<
-    HrSubmitAttendanceStatus200,
+    AttendanceShiftPublic,
     ResponseErrorConfig<
-      | HrSubmitAttendanceStatus400
-      | HrSubmitAttendanceStatus401
-      | HrSubmitAttendanceStatus403
-      | HrSubmitAttendanceStatus404
-      | HrSubmitAttendanceStatus409
-      | HrSubmitAttendanceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrSubmitAttendanceOptions,
     TContext
@@ -122,14 +138,14 @@ export function useHrSubmitAttendance<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSubmitAttendanceStatus200,
+    AttendanceShiftPublic,
     ResponseErrorConfig<
-      | HrSubmitAttendanceStatus400
-      | HrSubmitAttendanceStatus401
-      | HrSubmitAttendanceStatus403
-      | HrSubmitAttendanceStatus404
-      | HrSubmitAttendanceStatus409
-      | HrSubmitAttendanceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrSubmitAttendanceOptions,
     TContext

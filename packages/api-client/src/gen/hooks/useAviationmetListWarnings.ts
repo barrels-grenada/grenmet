@@ -11,46 +11,61 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { aviationmetListWarnings } from "../clients/aviationmetListWarnings.js";
-import type {
-  AviationmetListWarningsOptions,
-  AviationmetListWarningsStatus200,
-  AviationmetListWarningsStatus400,
-  AviationmetListWarningsStatus401,
-  AviationmetListWarningsStatus403,
-  AviationmetListWarningsStatus404,
-  AviationmetListWarningsStatus422,
-} from "../models/AviationmetListWarnings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningKind } from "../models/WarningKind.js";
+import type { WarningPage } from "../models/WarningPage.js";
+import type { WarningStatus } from "../models/WarningStatus.js";
+
+type AviationmetListWarningsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    status?: WarningStatus | null;
+    kind?: WarningKind | null;
+    aerodrome?: string | null;
+    active?: boolean;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const aviationmetListWarningsQueryKey = ({
   query,
-}: Omit<AviationmetListWarningsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<AviationmetListWarningsOptions, "headers"> & {
+  headers?: AviationmetListWarningsOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/aviationmet/org/warnings" },
     ...(query ? [query] : []),
   ] as const;
 
-type AviationmetListWarningsQueryKey = ReturnType<
+export type AviationmetListWarningsQueryKey = ReturnType<
   typeof aviationmetListWarningsQueryKey
 >;
 
 export function aviationmetListWarningsQueryOptions(
   { query, headers }: AviationmetListWarningsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = aviationmetListWarningsQueryKey({ query });
+  const queryKey = aviationmetListWarningsQueryKey({ query, headers });
   return queryOptions<
-    AviationmetListWarningsStatus200,
+    WarningPage,
     ResponseErrorConfig<
-      | AviationmetListWarningsStatus400
-      | AviationmetListWarningsStatus401
-      | AviationmetListWarningsStatus403
-      | AviationmetListWarningsStatus404
-      | AviationmetListWarningsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AviationmetListWarningsStatus200,
+    WarningPage,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +82,13 @@ export function aviationmetListWarningsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/aviationmet/org/warnings`
  * @description Newest first. `active=true` lists only issued warnings valid now and ignores `status`.
  * @summary List warnings
- * {@link /api/v1/aviationmet/org/warnings}
  */
 export function useAviationmetListWarnings<
-  TData = AviationmetListWarningsStatus200,
-  TQueryData = AviationmetListWarningsStatus200,
+  TData = WarningPage,
+  TQueryData = WarningPage,
   TQueryKey extends QueryKey = AviationmetListWarningsQueryKey,
 >(
   {
@@ -90,13 +105,9 @@ export function useAviationmetListWarnings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AviationmetListWarningsStatus200,
+        WarningPage,
         ResponseErrorConfig<
-          | AviationmetListWarningsStatus400
-          | AviationmetListWarningsStatus401
-          | AviationmetListWarningsStatus403
-          | AviationmetListWarningsStatus404
-          | AviationmetListWarningsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +115,16 @@ export function useAviationmetListWarnings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -128,15 +148,9 @@ export function useAviationmetListWarnings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AviationmetListWarningsStatus400
-      | AviationmetListWarningsStatus401
-      | AviationmetListWarningsStatus403
-      | AviationmetListWarningsStatus404
-      | AviationmetListWarningsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

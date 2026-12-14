@@ -7,22 +7,18 @@ import type { BookingSlotOffer } from "./BookingSlotOffer.js";
 
 export type BookingSlot = {
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @description The earliest end among `offers` (each provider's own end is in `offers`).
    *
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   provider_ids: string[];
   /**
    * @description The providers who can take this slot, each with their own price.
-   * @type array | undefined
    */
   offers?: BookingSlotOffer[];
 };

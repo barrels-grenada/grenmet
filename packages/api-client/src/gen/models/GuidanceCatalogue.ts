@@ -9,7 +9,6 @@ import type { GuidancePointPublic } from "./GuidancePointPublic.js";
 export type GuidanceCatalogue = {
   /**
    * @description False while the worker fetch is switched off.
-   * @type boolean
    */
   enabled: boolean;
   points: GuidancePointPublic[];

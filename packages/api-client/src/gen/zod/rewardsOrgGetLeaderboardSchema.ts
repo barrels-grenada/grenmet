@@ -9,53 +9,74 @@ import { challengeMetricSchema } from "./challengeMetricSchema.js";
 import { rewardsLeaderboardPublicSchema } from "./rewardsLeaderboardPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Real-world action to rank
+ */
 export const rewardsOrgGetLeaderboardQueryMetricSchema = challengeMetricSchema
   .optional()
-  .default("venue_check_ins")
-  .describe("Real-world action to rank");
+  .default("venue_check_ins");
 
+/**
+ * Limit
+ * Rows to return (max 50)
+ */
 export const rewardsOrgGetLeaderboardQueryLimitSchema = z
   .int()
   .min(1)
   .max(50)
   .optional()
-  .default(10)
-  .describe("Rows to return (max 50)");
+  .default(10);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgGetLeaderboardHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * RewardsLeaderboardPublic
+ */
 export const rewardsOrgGetLeaderboardStatus200Schema =
   rewardsLeaderboardPublicSchema;
 
-export const rewardsOrgGetLeaderboardStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetLeaderboardStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgGetLeaderboardStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetLeaderboardStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgGetLeaderboardStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetLeaderboardStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgGetLeaderboardStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetLeaderboardStatus404Schema = apiErrorSchema;
 
-export const rewardsOrgGetLeaderboardStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgGetLeaderboardStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgGetLeaderboardStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgGetLeaderboardResponseSchema =
   rewardsOrgGetLeaderboardStatus200Schema;
@@ -70,24 +91,11 @@ export const rewardsOrgGetLeaderboardErrorSchema = z.union([
 ]);
 
 export const rewardsOrgGetLeaderboardQuerySchema = z.object({
-  metric: challengeMetricSchema
-    .optional()
-    .default("venue_check_ins")
-    .describe("Real-world action to rank"),
-  limit: z
-    .int()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(10)
-    .describe("Rows to return (max 50)"),
+  metric: rewardsOrgGetLeaderboardQueryMetricSchema,
+  limit: rewardsOrgGetLeaderboardQueryLimitSchema,
 });
 
 export const rewardsOrgGetLeaderboardHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgGetLeaderboardHeaderXBarrelsOrganisationSchema,
 });

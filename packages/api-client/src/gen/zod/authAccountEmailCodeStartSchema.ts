@@ -10,17 +10,27 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authAccountEmailCodeStartStatus200Schema = messageSchema;
 
-export const authAccountEmailCodeStartStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAccountEmailCodeStartStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAccountEmailCodeStartStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authaccountemailcodestart
+ */
 export const authAccountEmailCodeStartStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -35,7 +45,8 @@ export const authAccountEmailCodeStartErrorSchema = z.union([
   authAccountEmailCodeStartStatus429Schema,
 ]);
 
-export const authAccountEmailCodeStartBodySchema =
-  accountEmailCodeStartSchema.describe(
-    "The account's code start: also carries the Turnstile token (#959)."
-  );
+/**
+ * AccountEmailCodeStart
+ * The account's code start: also carries the Turnstile token (#959).
+ */
+export const authAccountEmailCodeStartBodySchema = accountEmailCodeStartSchema;

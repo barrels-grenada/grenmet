@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateIncident } from "../clients/incidentsCreateIncident.js";
-import type {
-  IncidentsCreateIncidentOptions,
-  IncidentsCreateIncidentStatus201,
-  IncidentsCreateIncidentStatus400,
-  IncidentsCreateIncidentStatus401,
-  IncidentsCreateIncidentStatus403,
-  IncidentsCreateIncidentStatus404,
-  IncidentsCreateIncidentStatus409,
-  IncidentsCreateIncidentStatus422,
-} from "../models/IncidentsCreateIncident.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCreate } from "../models/IncidentCreate.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateIncidentOptions = {
+  body: IncidentCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreateIncidentMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents" }] as const;
 
 export function incidentsCreateIncidentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreateIncidentMutationKey();
   return mutationOptions<
-    IncidentsCreateIncidentStatus201,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsCreateIncidentStatus400
-      | IncidentsCreateIncidentStatus401
-      | IncidentsCreateIncidentStatus403
-      | IncidentsCreateIncidentStatus404
-      | IncidentsCreateIncidentStatus409
-      | IncidentsCreateIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateIncidentOptions,
     TContext
@@ -57,27 +63,36 @@ export function incidentsCreateIncidentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents`
  * @description Starts as a draft with a reference such as `INC-2026-0001`. `occurred_at` defaults to now.
  * @summary Report an incident
- * {@link /api/v1/incidents/org/incidents}
  */
 export function useIncidentsCreateIncident<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreateIncidentStatus201,
+      IncidentDetail,
       ResponseErrorConfig<
-        | IncidentsCreateIncidentStatus400
-        | IncidentsCreateIncidentStatus401
-        | IncidentsCreateIncidentStatus403
-        | IncidentsCreateIncidentStatus404
-        | IncidentsCreateIncidentStatus409
-        | IncidentsCreateIncidentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreateIncidentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useIncidentsCreateIncident<TContext>(
   const baseOptions = incidentsCreateIncidentMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreateIncidentStatus201,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsCreateIncidentStatus400
-      | IncidentsCreateIncidentStatus401
-      | IncidentsCreateIncidentStatus403
-      | IncidentsCreateIncidentStatus404
-      | IncidentsCreateIncidentStatus409
-      | IncidentsCreateIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateIncidentOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreateIncidentStatus201,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsCreateIncidentStatus400
-      | IncidentsCreateIncidentStatus401
-      | IncidentsCreateIncidentStatus403
-      | IncidentsCreateIncidentStatus404
-      | IncidentsCreateIncidentStatus409
-      | IncidentsCreateIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateIncidentOptions,
     TContext
@@ -122,14 +137,14 @@ export function useIncidentsCreateIncident<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreateIncidentStatus201,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsCreateIncidentStatus400
-      | IncidentsCreateIncidentStatus401
-      | IncidentsCreateIncidentStatus403
-      | IncidentsCreateIncidentStatus404
-      | IncidentsCreateIncidentStatus409
-      | IncidentsCreateIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateIncidentOptions,
     TContext

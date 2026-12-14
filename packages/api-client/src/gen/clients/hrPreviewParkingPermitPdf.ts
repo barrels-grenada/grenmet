@@ -3,36 +3,79 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  HrPreviewParkingPermitPdfOptions,
-  HrPreviewParkingPermitPdfResponses,
-} from "../models/HrPreviewParkingPermitPdf.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitCreate } from "../models/ParkingPermitCreate.js";
+
+type HrPreviewParkingPermitPdfResponses = {
+  "200": Blob;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": unknown;
+};
+
+type HrPreviewParkingPermitPdfResponseHeaders = {
+  "200": {
+    "Cache-Control"?: string;
+    "Content-Disposition"?: string;
+    "X-Content-Type-Options"?: string;
+  };
+};
 
 /**
+ * `POST /api/v1/hr/parking-permits/preview-pdf`
  * @description Render the scoped draft application without saving or signing it.
  * @summary Preview parking application PDF
- * {@link /api/v1/hr/parking-permits/preview-pdf}
  */
 export function hrPreviewParkingPermitPdf<ThrowOnError extends boolean = true>(
-  options: Options<HrPreviewParkingPermitPdfOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ParkingPermitCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
-  RequestResult<HrPreviewParkingPermitPdfResponses, ThrowOnError>
+  RequestResultWithHeaders<
+    HrPreviewParkingPermitPdfResponses,
+    HrPreviewParkingPermitPdfResponseHeaders,
+    ThrowOnError
+  >
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      HrPreviewParkingPermitPdfResponses,
+      HrPreviewParkingPermitPdfResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      HrPreviewParkingPermitPdfResponses,
+      ThrowOnError,
+      HrPreviewParkingPermitPdfResponseHeaders
+    >({
       method: "POST",
       url: "/api/v1/hr/parking-permits/preview-pdf",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
-      responseType: "blob",
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrPreviewParkingPermitPdfResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

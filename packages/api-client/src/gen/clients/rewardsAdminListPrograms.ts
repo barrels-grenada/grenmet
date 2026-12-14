@@ -4,31 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsAdminListProgramsOptions,
-  RewardsAdminListProgramsResponses,
-} from "../models/RewardsAdminListPrograms.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProgramAdminListPublic } from "../models/ProgramAdminListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsAdminListProgramsResponses = {
+  "200": ProgramAdminListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/admin/programs`
  * @description Every organisation's programmes, read-only, for the control plane.
  * @summary List all reward programmes
- * {@link /api/v1/rewards/admin/programs}
  */
 export function rewardsAdminListPrograms<ThrowOnError extends boolean = true>(
-  options: Options<RewardsAdminListProgramsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsAdminListProgramsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsAdminListProgramsResponses, ThrowOnError>
+  >(
+    apiClient<RewardsAdminListProgramsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/admin/programs",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsAdminListProgramsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

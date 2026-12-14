@@ -9,26 +9,39 @@ import { passkeyPublicSchema } from "./passkeyPublicSchema.js";
 import { passkeyRenameSchema } from "./passkeyRenameSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Passkey Id
+ */
 export const authRenamePasskeyPathPasskeyIdSchema = z.uuid();
 
+/**
+ * PasskeyPublic
+ */
 export const authRenamePasskeyStatus200Schema = passkeyPublicSchema;
 
-export const authRenamePasskeyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRenamePasskeyStatus401Schema = apiErrorSchema;
 
-export const authRenamePasskeyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRenamePasskeyStatus403Schema = apiErrorSchema;
 
-export const authRenamePasskeyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRenamePasskeyStatus404Schema = apiErrorSchema;
 
-export const authRenamePasskeyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authRenamePasskeyStatus422Schema = validationErrorResponseSchema;
 
 export const authRenamePasskeyResponseSchema = authRenamePasskeyStatus200Schema;
 
@@ -39,8 +52,11 @@ export const authRenamePasskeyErrorSchema = z.union([
   authRenamePasskeyStatus422Schema,
 ]);
 
+/**
+ * PasskeyRename
+ */
 export const authRenamePasskeyBodySchema = passkeyRenameSchema;
 
 export const authRenamePasskeyPathSchema = z.object({
-  passkey_id: z.uuid(),
+  passkey_id: authRenamePasskeyPathPasskeyIdSchema,
 });

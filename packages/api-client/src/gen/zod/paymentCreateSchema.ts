@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { paymentMethodSchema } from "./paymentMethodSchema.js";
 
+/**
+ * PaymentCreate
+ */
 export const paymentCreateSchema = z.object({
+  /**
+   * PaymentMethod
+   */
   method: paymentMethodSchema,
-  reference: z.union([z.string().max(200), z.null()]).optional(),
+  /**
+   * Reference
+   */
+  reference: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int().max(1000000000000).gt(0),
+  /**
+   * Paid Date
+   */
   paid_date: z.iso.date(),
 });

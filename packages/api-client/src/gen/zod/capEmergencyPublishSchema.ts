@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * CapEmergencyPublish
+ */
 export const capEmergencyPublishSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z.string().min(1).max(2000),
+  /**
+   * Confirm Imported
+   */
   confirm_imported: z.boolean().optional().default(false),
 });

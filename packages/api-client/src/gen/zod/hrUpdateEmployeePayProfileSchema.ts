@@ -9,30 +9,53 @@ import { employeePayProfilePublicSchema } from "./employeePayProfilePublicSchema
 import { employeePayProfileUpdateSchema } from "./employeePayProfileUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const hrUpdateEmployeePayProfilePathUserIdSchema = z.uuid();
 
+/**
+ * EmployeePayProfilePublic
+ */
 export const hrUpdateEmployeePayProfileStatus200Schema =
   employeePayProfilePublicSchema;
 
-export const hrUpdateEmployeePayProfileStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateEmployeePayProfileStatus400Schema = apiErrorSchema;
 
-export const hrUpdateEmployeePayProfileStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateEmployeePayProfileStatus401Schema = apiErrorSchema;
 
-export const hrUpdateEmployeePayProfileStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateEmployeePayProfileStatus403Schema = apiErrorSchema;
 
-export const hrUpdateEmployeePayProfileStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateEmployeePayProfileStatus404Schema = apiErrorSchema;
 
-export const hrUpdateEmployeePayProfileStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateEmployeePayProfileStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrUpdateEmployeePayProfileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrUpdateEmployeePayProfileResponseSchema =
   hrUpdateEmployeePayProfileStatus200Schema;
@@ -46,9 +69,12 @@ export const hrUpdateEmployeePayProfileErrorSchema = z.union([
   hrUpdateEmployeePayProfileStatus422Schema,
 ]);
 
+/**
+ * EmployeePayProfileUpdate
+ */
 export const hrUpdateEmployeePayProfileBodySchema =
   employeePayProfileUpdateSchema;
 
 export const hrUpdateEmployeePayProfilePathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrUpdateEmployeePayProfilePathUserIdSchema,
 });

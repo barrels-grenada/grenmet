@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetTimesheetPrefill } from "../clients/hrGetTimesheetPrefill.js";
-import type {
-  HrGetTimesheetPrefillOptions,
-  HrGetTimesheetPrefillStatus200,
-  HrGetTimesheetPrefillStatus400,
-  HrGetTimesheetPrefillStatus401,
-  HrGetTimesheetPrefillStatus403,
-  HrGetTimesheetPrefillStatus422,
-} from "../models/HrGetTimesheetPrefill.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetPrefillPublic } from "../models/TimesheetPrefillPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTimesheetPrefillOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    period: string;
+  };
+  headers?: never;
+};
 
 export const hrGetTimesheetPrefillQueryKey = ({
   query,
@@ -29,26 +34,26 @@ export const hrGetTimesheetPrefillQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrGetTimesheetPrefillQueryKey = ReturnType<
+export type HrGetTimesheetPrefillQueryKey = ReturnType<
   typeof hrGetTimesheetPrefillQueryKey
 >;
 
 export function hrGetTimesheetPrefillQueryOptions(
   { query }: HrGetTimesheetPrefillOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetTimesheetPrefillQueryKey({ query });
   return queryOptions<
-    HrGetTimesheetPrefillStatus200,
+    TimesheetPrefillPublic,
     ResponseErrorConfig<
-      | HrGetTimesheetPrefillStatus400
-      | HrGetTimesheetPrefillStatus401
-      | HrGetTimesheetPrefillStatus403
-      | HrGetTimesheetPrefillStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetTimesheetPrefillStatus200,
+    TimesheetPrefillPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +69,13 @@ export function hrGetTimesheetPrefillQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/timesheets/prefill`
  * @description Return the caller's published or closed roster work shifts for a month (`period=YYYY-MM`) with scheduled hours and approved leave or absence, so the timesheet editor can start from the roster. Requires timesheet.submit.self.
  * @summary Prefill my timesheet from the roster
- * {@link /api/v1/hr/timesheets/prefill}
  */
 export function useHrGetTimesheetPrefill<
-  TData = HrGetTimesheetPrefillStatus200,
-  TQueryData = HrGetTimesheetPrefillStatus200,
+  TData = TimesheetPrefillPublic,
+  TQueryData = TimesheetPrefillPublic,
   TQueryKey extends QueryKey = HrGetTimesheetPrefillQueryKey,
 >(
   {
@@ -83,12 +88,9 @@ export function useHrGetTimesheetPrefill<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetTimesheetPrefillStatus200,
+        TimesheetPrefillPublic,
         ResponseErrorConfig<
-          | HrGetTimesheetPrefillStatus400
-          | HrGetTimesheetPrefillStatus401
-          | HrGetTimesheetPrefillStatus403
-          | HrGetTimesheetPrefillStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +98,16 @@ export function useHrGetTimesheetPrefill<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,14 +129,9 @@ export function useHrGetTimesheetPrefill<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetTimesheetPrefillStatus400
-      | HrGetTimesheetPrefillStatus401
-      | HrGetTimesheetPrefillStatus403
-      | HrGetTimesheetPrefillStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

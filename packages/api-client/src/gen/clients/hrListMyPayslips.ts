@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListMyPayslipsOptions,
-  HrListMyPayslipsResponses,
-} from "../models/HrListMyPayslips.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayslipsPublic } from "../models/PayslipsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListMyPayslipsResponses = {
+  "200": PayslipsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/me/payslips`
  * @description The caller's own issued payslips. Needs hr.payroll.read.self and a session verified with two-step verification.
  * @summary List my payslips
- * {@link /api/v1/hr/payroll/me/payslips}
  */
 export function hrListMyPayslips<ThrowOnError extends boolean = true>(
-  options: Options<HrListMyPayslipsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrListMyPayslipsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListMyPayslipsResponses, ThrowOnError>>(
+    apiClient<HrListMyPayslipsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/me/payslips",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListMyPayslipsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

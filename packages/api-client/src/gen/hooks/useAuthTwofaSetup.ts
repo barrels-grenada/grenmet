@@ -11,30 +11,29 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authTwofaSetup } from "../clients/authTwofaSetup.js";
-import type {
-  AuthTwofaSetupStatus200,
-  AuthTwofaSetupStatus401,
-  AuthTwofaSetupStatus403,
-  AuthTwofaSetupStatus422,
-  AuthTwofaSetupStatus429,
-} from "../models/AuthTwofaSetup.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TwoFactorSetupResponse } from "../models/TwoFactorSetupResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthTwofaSetupStatus429 = ApiError | ErrorMessage;
 
 export const authTwofaSetupMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/security/2fa/setup" }] as const;
 
 export function authTwofaSetupMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authTwofaSetupMutationKey();
   return mutationOptions<
-    AuthTwofaSetupStatus200,
+    TwoFactorSetupResponse,
     ResponseErrorConfig<
-      | AuthTwofaSetupStatus401
-      | AuthTwofaSetupStatus403
-      | AuthTwofaSetupStatus422
-      | AuthTwofaSetupStatus429
+      ApiError | ApiError | ValidationErrorResponse | AuthTwofaSetupStatus429
     >,
     undefined,
     TContext
@@ -47,25 +46,31 @@ export function authTwofaSetupMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/security/2fa/setup`
  * @description Generate a new TOTP secret and provisioning URI. 2FA is not active until a code is confirmed via /auth/users/me/security/2fa/activate. For a privileged account a one-time code is emailed to the account, and activation needs it as email_code (email_code_required is true). Needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`).
  * @summary Begin 2FA enrollment
- * {@link /api/v1/auth/users/me/security/2fa/setup}
  */
 export function useAuthTwofaSetup<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthTwofaSetupStatus200,
+      TwoFactorSetupResponse,
       ResponseErrorConfig<
-        | AuthTwofaSetupStatus401
-        | AuthTwofaSetupStatus403
-        | AuthTwofaSetupStatus422
-        | AuthTwofaSetupStatus429
+        ApiError | ApiError | ValidationErrorResponse | AuthTwofaSetupStatus429
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -77,24 +82,18 @@ export function useAuthTwofaSetup<TContext>(
   const baseOptions = authTwofaSetupMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthTwofaSetupStatus200,
+    TwoFactorSetupResponse,
     ResponseErrorConfig<
-      | AuthTwofaSetupStatus401
-      | AuthTwofaSetupStatus403
-      | AuthTwofaSetupStatus422
-      | AuthTwofaSetupStatus429
+      ApiError | ApiError | ValidationErrorResponse | AuthTwofaSetupStatus429
     >,
     undefined,
     TContext
   >;
 
   return useMutation<
-    AuthTwofaSetupStatus200,
+    TwoFactorSetupResponse,
     ResponseErrorConfig<
-      | AuthTwofaSetupStatus401
-      | AuthTwofaSetupStatus403
-      | AuthTwofaSetupStatus422
-      | AuthTwofaSetupStatus429
+      ApiError | ApiError | ValidationErrorResponse | AuthTwofaSetupStatus429
     >,
     undefined,
     TContext
@@ -106,12 +105,9 @@ export function useAuthTwofaSetup<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthTwofaSetupStatus200,
+    TwoFactorSetupResponse,
     ResponseErrorConfig<
-      | AuthTwofaSetupStatus401
-      | AuthTwofaSetupStatus403
-      | AuthTwofaSetupStatus422
-      | AuthTwofaSetupStatus429
+      ApiError | ApiError | ValidationErrorResponse | AuthTwofaSetupStatus429
     >,
     undefined,
     TContext

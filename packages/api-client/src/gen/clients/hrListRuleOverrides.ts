@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListRuleOverridesOptions,
-  HrListRuleOverridesResponses,
-} from "../models/HrListRuleOverrides.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleOverridesPublic } from "../models/RosterRuleOverridesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListRuleOverridesResponses = {
+  "200": RosterRuleOverridesPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/departments/{department_id}/rule-overrides`
  * @description Return the latest saves made despite roster rule warnings in a department: who, when, which rules and the reason. Requires roster.rules.manage or roster.manage within the department scope.
  * @summary List roster rule overrides
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-overrides}
  */
 export function hrListRuleOverrides<ThrowOnError extends boolean = true>(
-  options: Options<HrListRuleOverridesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        department_id: string;
+      };
+      query?: {
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListRuleOverridesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListRuleOverridesResponses, ThrowOnError>>(
+    apiClient<HrListRuleOverridesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/departments/{department_id}/rule-overrides",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListRuleOverridesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

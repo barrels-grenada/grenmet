@@ -9,28 +9,40 @@ import { transportStopInputSchema } from "./transportStopInputSchema.js";
 import { transportStopSchema } from "./transportStopSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TransportStop
+ */
 export const transportCreateStopStatus201Schema = transportStopSchema;
 
-export const transportCreateStopStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateStopStatus401Schema = apiErrorSchema;
 
-export const transportCreateStopStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateStopStatus403Schema = apiErrorSchema;
 
-export const transportCreateStopStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateStopStatus409Schema = apiErrorSchema;
 
-export const transportCreateStopStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const transportCreateStopStatus422Schema = validationErrorResponseSchema;
 
-export const transportCreateStopStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateStopStatus503Schema = apiErrorSchema;
 
 export const transportCreateStopResponseSchema =
   transportCreateStopStatus201Schema;
@@ -43,4 +55,7 @@ export const transportCreateStopErrorSchema = z.union([
   transportCreateStopStatus503Schema,
 ]);
 
+/**
+ * TransportStopInput
+ */
 export const transportCreateStopBodySchema = transportStopInputSchema;

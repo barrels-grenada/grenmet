@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetRoleAssignment } from "../clients/authGetRoleAssignment.js";
-import type {
-  AuthGetRoleAssignmentOptions,
-  AuthGetRoleAssignmentStatus200,
-  AuthGetRoleAssignmentStatus401,
-  AuthGetRoleAssignmentStatus403,
-  AuthGetRoleAssignmentStatus404,
-  AuthGetRoleAssignmentStatus422,
-} from "../models/AuthGetRoleAssignment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetRoleAssignmentOptions = {
+  body?: never;
+  path: {
+    assignment_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetRoleAssignmentQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const authGetRoleAssignmentQueryKey = ({
     { url: "/api/v1/auth/role-assignments/:assignment_id", params: path },
   ] as const;
 
-type AuthGetRoleAssignmentQueryKey = ReturnType<
+export type AuthGetRoleAssignmentQueryKey = ReturnType<
   typeof authGetRoleAssignmentQueryKey
 >;
 
 export function authGetRoleAssignmentQueryOptions(
   { path }: AuthGetRoleAssignmentOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetRoleAssignmentQueryKey({ path });
   return queryOptions<
-    AuthGetRoleAssignmentStatus200,
+    UserRoleAssignmentPublic,
     ResponseErrorConfig<
-      | AuthGetRoleAssignmentStatus401
-      | AuthGetRoleAssignmentStatus403
-      | AuthGetRoleAssignmentStatus404
-      | AuthGetRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthGetRoleAssignmentStatus200,
+    UserRoleAssignmentPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function authGetRoleAssignmentQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/role-assignments/{assignment_id}`
  * @description Return a role assignment by ID (within active user.roles.assign scope).
  * @summary Get role assignment by ID
- * {@link /api/v1/auth/role-assignments/:assignment_id}
  */
 export function useAuthGetRoleAssignment<
-  TData = AuthGetRoleAssignmentStatus200,
-  TQueryData = AuthGetRoleAssignmentStatus200,
+  TData = UserRoleAssignmentPublic,
+  TQueryData = UserRoleAssignmentPublic,
   TQueryKey extends QueryKey = AuthGetRoleAssignmentQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useAuthGetRoleAssignment<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetRoleAssignmentStatus200,
+        UserRoleAssignmentPublic,
         ResponseErrorConfig<
-          | AuthGetRoleAssignmentStatus401
-          | AuthGetRoleAssignmentStatus403
-          | AuthGetRoleAssignmentStatus404
-          | AuthGetRoleAssignmentStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useAuthGetRoleAssignment<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,9 @@ export function useAuthGetRoleAssignment<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthGetRoleAssignmentStatus401
-      | AuthGetRoleAssignmentStatus403
-      | AuthGetRoleAssignmentStatus404
-      | AuthGetRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

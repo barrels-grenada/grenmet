@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSubmitLeaveRequest } from "../clients/hrSubmitLeaveRequest.js";
-import type {
-  HrSubmitLeaveRequestOptions,
-  HrSubmitLeaveRequestStatus200,
-  HrSubmitLeaveRequestStatus400,
-  HrSubmitLeaveRequestStatus401,
-  HrSubmitLeaveRequestStatus403,
-  HrSubmitLeaveRequestStatus404,
-  HrSubmitLeaveRequestStatus409,
-  HrSubmitLeaveRequestStatus422,
-} from "../models/HrSubmitLeaveRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestPublic } from "../models/LeaveRequestPublic.js";
+import type { LeaveRequestSubmit } from "../models/LeaveRequestSubmit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitLeaveRequestOptions = {
+  body: LeaveRequestSubmit;
+  path: {
+    leave_request_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSubmitLeaveRequestMutationKey = () =>
   [{ url: "/api/v1/hr/leave-requests/:leave_request_id/submit" }] as const;
 
 export function hrSubmitLeaveRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSubmitLeaveRequestMutationKey();
   return mutationOptions<
-    HrSubmitLeaveRequestStatus200,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrSubmitLeaveRequestStatus400
-      | HrSubmitLeaveRequestStatus401
-      | HrSubmitLeaveRequestStatus403
-      | HrSubmitLeaveRequestStatus404
-      | HrSubmitLeaveRequestStatus409
-      | HrSubmitLeaveRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSubmitLeaveRequestOptions,
     TContext
@@ -57,27 +63,36 @@ export function hrSubmitLeaveRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/leave-requests/{leave_request_id}/submit`
  * @description Submit a previously-saved DRAFT leave request, attaching named co-approvers. Requires leave.request.create.self permission and ownership of the request.
  * @summary Submit a draft leave request
- * {@link /api/v1/hr/leave-requests/:leave_request_id/submit}
  */
 export function useHrSubmitLeaveRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSubmitLeaveRequestStatus200,
+      LeaveRequestPublic,
       ResponseErrorConfig<
-        | HrSubmitLeaveRequestStatus400
-        | HrSubmitLeaveRequestStatus401
-        | HrSubmitLeaveRequestStatus403
-        | HrSubmitLeaveRequestStatus404
-        | HrSubmitLeaveRequestStatus409
-        | HrSubmitLeaveRequestStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrSubmitLeaveRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useHrSubmitLeaveRequest<TContext>(
   const baseOptions = hrSubmitLeaveRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSubmitLeaveRequestStatus200,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrSubmitLeaveRequestStatus400
-      | HrSubmitLeaveRequestStatus401
-      | HrSubmitLeaveRequestStatus403
-      | HrSubmitLeaveRequestStatus404
-      | HrSubmitLeaveRequestStatus409
-      | HrSubmitLeaveRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSubmitLeaveRequestOptions,
     TContext
   >;
 
   return useMutation<
-    HrSubmitLeaveRequestStatus200,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrSubmitLeaveRequestStatus400
-      | HrSubmitLeaveRequestStatus401
-      | HrSubmitLeaveRequestStatus403
-      | HrSubmitLeaveRequestStatus404
-      | HrSubmitLeaveRequestStatus409
-      | HrSubmitLeaveRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSubmitLeaveRequestOptions,
     TContext
@@ -122,14 +137,14 @@ export function useHrSubmitLeaveRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSubmitLeaveRequestStatus200,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrSubmitLeaveRequestStatus400
-      | HrSubmitLeaveRequestStatus401
-      | HrSubmitLeaveRequestStatus403
-      | HrSubmitLeaveRequestStatus404
-      | HrSubmitLeaveRequestStatus409
-      | HrSubmitLeaveRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSubmitLeaveRequestOptions,
     TContext

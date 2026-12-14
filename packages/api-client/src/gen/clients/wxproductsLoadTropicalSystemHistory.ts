@@ -4,38 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsLoadTropicalSystemHistoryOptions,
-  WxproductsLoadTropicalSystemHistoryResponses,
-} from "../models/WxproductsLoadTropicalSystemHistory.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemHistory } from "../models/TropicalSystemHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadTropicalSystemHistoryResponses = {
+  "200": TropicalSystemHistory;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "404": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/tropical-systems/{system_id}/history`
  * @description Every outlook entry for the system, oldest first, drafts included.
  * @summary Load a tracked system's history
- * {@link /api/v1/wxproducts/tropical-systems/:system_id/history}
  */
 export function wxproductsLoadTropicalSystemHistory<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsLoadTropicalSystemHistoryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        system_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsLoadTropicalSystemHistoryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsLoadTropicalSystemHistoryResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsLoadTropicalSystemHistoryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/tropical-systems/{system_id}/history",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsLoadTropicalSystemHistoryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

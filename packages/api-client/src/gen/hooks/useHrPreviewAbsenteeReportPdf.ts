@@ -11,21 +11,27 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPreviewAbsenteeReportPdf } from "../clients/hrPreviewAbsenteeReportPdf.js";
-import type {
-  HrPreviewAbsenteeReportPdfOptions,
-  HrPreviewAbsenteeReportPdfStatus200,
-  HrPreviewAbsenteeReportPdfStatus400,
-  HrPreviewAbsenteeReportPdfStatus401,
-  HrPreviewAbsenteeReportPdfStatus403,
-  HrPreviewAbsenteeReportPdfStatus422,
-} from "../models/HrPreviewAbsenteeReportPdf.js";
+import type { AbsenteeReportCreate } from "../models/AbsenteeReportCreate.js";
+import type { ApiError } from "../models/ApiError.js";
+
+type HrPreviewAbsenteeReportPdfStatus200 = unknown | Blob;
+
+type HrPreviewAbsenteeReportPdfOptions = {
+  body: AbsenteeReportCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrPreviewAbsenteeReportPdfMutationKey = () =>
   [{ url: "/api/v1/hr/absentee-reports/preview-pdf" }] as const;
 
 export function hrPreviewAbsenteeReportPdfMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > & {
     contentType?: { response?: "application/json" | "application/pdf" };
   } = {}
@@ -33,12 +39,7 @@ export function hrPreviewAbsenteeReportPdfMutationOptions<TContext = unknown>(
   const mutationKey = hrPreviewAbsenteeReportPdfMutationKey();
   return mutationOptions<
     HrPreviewAbsenteeReportPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewAbsenteeReportPdfStatus400
-      | HrPreviewAbsenteeReportPdfStatus401
-      | HrPreviewAbsenteeReportPdfStatus403
-      | HrPreviewAbsenteeReportPdfStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewAbsenteeReportPdfOptions,
     TContext
   >({
@@ -54,25 +55,29 @@ export function hrPreviewAbsenteeReportPdfMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/absentee-reports/preview-pdf`
  * @description Render an unsaved absentee report with the Python signed-document renderer. Requires scoped absentee.report.create access. Stores no report or signature.
  * @summary Preview an absentee report PDF
- * {@link /api/v1/hr/absentee-reports/preview-pdf}
  */
 export function useHrPreviewAbsenteeReportPdf<TContext>(
   options: {
     mutation?: UseMutationOptions<
       HrPreviewAbsenteeReportPdfStatus200,
-      ResponseErrorConfig<
-        | HrPreviewAbsenteeReportPdfStatus400
-        | HrPreviewAbsenteeReportPdfStatus401
-        | HrPreviewAbsenteeReportPdfStatus403
-        | HrPreviewAbsenteeReportPdfStatus422
-      >,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
       HrPreviewAbsenteeReportPdfOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     > & { contentType?: { response?: "application/json" | "application/pdf" } };
   } = {}
 ) {
@@ -85,24 +90,14 @@ export function useHrPreviewAbsenteeReportPdf<TContext>(
     config
   ) as UseMutationOptions<
     HrPreviewAbsenteeReportPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewAbsenteeReportPdfStatus400
-      | HrPreviewAbsenteeReportPdfStatus401
-      | HrPreviewAbsenteeReportPdfStatus403
-      | HrPreviewAbsenteeReportPdfStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewAbsenteeReportPdfOptions,
     TContext
   >;
 
   return useMutation<
     HrPreviewAbsenteeReportPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewAbsenteeReportPdfStatus400
-      | HrPreviewAbsenteeReportPdfStatus401
-      | HrPreviewAbsenteeReportPdfStatus403
-      | HrPreviewAbsenteeReportPdfStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewAbsenteeReportPdfOptions,
     TContext
   >(
@@ -114,12 +109,7 @@ export function useHrPreviewAbsenteeReportPdf<TContext>(
     queryClient
   ) as UseMutationResult<
     HrPreviewAbsenteeReportPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewAbsenteeReportPdfStatus400
-      | HrPreviewAbsenteeReportPdfStatus401
-      | HrPreviewAbsenteeReportPdfStatus403
-      | HrPreviewAbsenteeReportPdfStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewAbsenteeReportPdfOptions,
     TContext
   >;

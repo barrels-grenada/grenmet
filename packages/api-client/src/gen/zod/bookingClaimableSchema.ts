@@ -6,16 +6,39 @@
 import * as z from "zod";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
-export const bookingClaimableSchema = z
-  .object({
-    id: z.uuid(),
-    status: bookingStatusSchema,
-    starts_at: z.iso.datetime(),
-    ends_at: z.iso.datetime(),
-    service_name: z.string(),
-    business_name: z.string(),
-    business_slug: z.string(),
-  })
-  .describe(
-    "A booking the caller can claim, past or upcoming: it was made with the caller's verified\nemail address and its business contact is not linked to any account. Carries\nno address, name, phone, notes or link: only what identifies the visit."
-  );
+/**
+ * BookingClaimable
+ * A booking the caller can claim, past or upcoming: it was made with the caller's verified
+ * email address and its business contact is not linked to any account. Carries
+ * no address, name, phone, notes or link: only what identifies the visit.
+ */
+export const bookingClaimableSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * BookingStatus
+   */
+  status: bookingStatusSchema,
+  /**
+   * Starts At
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
+  ends_at: z.iso.datetime(),
+  /**
+   * Service Name
+   */
+  service_name: z.string(),
+  /**
+   * Business Name
+   */
+  business_name: z.string(),
+  /**
+   * Business Slug
+   */
+  business_slug: z.string(),
+});

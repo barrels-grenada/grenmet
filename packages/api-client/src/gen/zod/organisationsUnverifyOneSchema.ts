@@ -9,31 +9,47 @@ import { organisationAdminDetailSchema } from "./organisationAdminDetailSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { verificationDecisionSchema } from "./verificationDecisionSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsUnverifyOnePathOrganisationIdSchema = z.string();
 
+/**
+ * OrganisationAdminDetail
+ */
 export const organisationsUnverifyOneStatus200Schema =
   organisationAdminDetailSchema;
 
-export const organisationsUnverifyOneStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUnverifyOneStatus401Schema = apiErrorSchema;
 
-export const organisationsUnverifyOneStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUnverifyOneStatus403Schema = apiErrorSchema;
 
-export const organisationsUnverifyOneStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUnverifyOneStatus404Schema = apiErrorSchema;
 
-export const organisationsUnverifyOneStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUnverifyOneStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsUnverifyOneStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsUnverifyOneResponseSchema =
   organisationsUnverifyOneStatus200Schema;
@@ -46,8 +62,11 @@ export const organisationsUnverifyOneErrorSchema = z.union([
   organisationsUnverifyOneStatus422Schema,
 ]);
 
+/**
+ * VerificationDecision
+ */
 export const organisationsUnverifyOneBodySchema = verificationDecisionSchema;
 
 export const organisationsUnverifyOnePathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: organisationsUnverifyOnePathOrganisationIdSchema,
 });

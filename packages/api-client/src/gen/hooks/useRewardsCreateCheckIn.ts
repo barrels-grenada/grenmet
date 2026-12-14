@@ -11,37 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsCreateCheckIn } from "../clients/rewardsCreateCheckIn.js";
-import type {
-  RewardsCreateCheckInOptions,
-  RewardsCreateCheckInStatus201,
-  RewardsCreateCheckInStatus400,
-  RewardsCreateCheckInStatus401,
-  RewardsCreateCheckInStatus403,
-  RewardsCreateCheckInStatus404,
-  RewardsCreateCheckInStatus409,
-  RewardsCreateCheckInStatus422,
-  RewardsCreateCheckInStatus503,
-} from "../models/RewardsCreateCheckIn.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CheckInCreate } from "../models/CheckInCreate.js";
+import type { CheckInPublic } from "../models/CheckInPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsCreateCheckInOptions = {
+  body: CheckInCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const rewardsCreateCheckInMutationKey = () =>
   [{ url: "/api/v1/rewards/me/check-ins" }] as const;
 
 export function rewardsCreateCheckInMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsCreateCheckInMutationKey();
   return mutationOptions<
-    RewardsCreateCheckInStatus201,
+    CheckInPublic,
     ResponseErrorConfig<
-      | RewardsCreateCheckInStatus400
-      | RewardsCreateCheckInStatus401
-      | RewardsCreateCheckInStatus403
-      | RewardsCreateCheckInStatus404
-      | RewardsCreateCheckInStatus409
-      | RewardsCreateCheckInStatus422
-      | RewardsCreateCheckInStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     RewardsCreateCheckInOptions,
     TContext
@@ -58,28 +61,37 @@ export function rewardsCreateCheckInMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/me/check-ins`
  * @description Submit the code scanned from the venue's display. One check-in per venue per Grenada day (409 on a repeat); an invalid or expired code answers 400. Credits matching stamp cards and advances trails.
  * @summary Check in at a venue
- * {@link /api/v1/rewards/me/check-ins}
  */
 export function useRewardsCreateCheckIn<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsCreateCheckInStatus201,
+      CheckInPublic,
       ResponseErrorConfig<
-        | RewardsCreateCheckInStatus400
-        | RewardsCreateCheckInStatus401
-        | RewardsCreateCheckInStatus403
-        | RewardsCreateCheckInStatus404
-        | RewardsCreateCheckInStatus409
-        | RewardsCreateCheckInStatus422
-        | RewardsCreateCheckInStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | unknown
       >,
       RewardsCreateCheckInOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,30 +103,30 @@ export function useRewardsCreateCheckIn<TContext>(
   const baseOptions = rewardsCreateCheckInMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsCreateCheckInStatus201,
+    CheckInPublic,
     ResponseErrorConfig<
-      | RewardsCreateCheckInStatus400
-      | RewardsCreateCheckInStatus401
-      | RewardsCreateCheckInStatus403
-      | RewardsCreateCheckInStatus404
-      | RewardsCreateCheckInStatus409
-      | RewardsCreateCheckInStatus422
-      | RewardsCreateCheckInStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     RewardsCreateCheckInOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsCreateCheckInStatus201,
+    CheckInPublic,
     ResponseErrorConfig<
-      | RewardsCreateCheckInStatus400
-      | RewardsCreateCheckInStatus401
-      | RewardsCreateCheckInStatus403
-      | RewardsCreateCheckInStatus404
-      | RewardsCreateCheckInStatus409
-      | RewardsCreateCheckInStatus422
-      | RewardsCreateCheckInStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     RewardsCreateCheckInOptions,
     TContext
@@ -126,15 +138,15 @@ export function useRewardsCreateCheckIn<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsCreateCheckInStatus201,
+    CheckInPublic,
     ResponseErrorConfig<
-      | RewardsCreateCheckInStatus400
-      | RewardsCreateCheckInStatus401
-      | RewardsCreateCheckInStatus403
-      | RewardsCreateCheckInStatus404
-      | RewardsCreateCheckInStatus409
-      | RewardsCreateCheckInStatus422
-      | RewardsCreateCheckInStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     RewardsCreateCheckInOptions,
     TContext

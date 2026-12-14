@@ -6,10 +6,25 @@
 import * as z from "zod";
 import { personChipSchema } from "./personChipSchema.js";
 
+/**
+ * MessagePublic
+ */
 export const messagePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
-  author: z.union([personChipSchema, z.null()]),
+  author: z.union([personChipSchema, z.null().nullable()]),
+  /**
+   * Body
+   */
   body: z.string(),
+  /**
+   * Sent At
+   */
   sent_at: z.iso.datetime(),
+  /**
+   * Mine
+   */
   mine: z.boolean(),
 });

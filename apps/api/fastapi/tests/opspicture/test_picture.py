@@ -318,3 +318,31 @@ def test_opspicture_read_stays_a_member_key_not_an_api_key_scope() -> None:
     assert "opspicture" in entitlements.NO_API_KEY_PRODUCTS
     assert "opspicture.read" not in api_key_scopes.declared_scopes()
     assert grants.is_product_key("opspicture.read")
+
+
+async def test_one_section_off_leaves_only_that_section_empty(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Rows stored for a switched-off product stay hidden; the others still read."""
+    org, owner, _, _ = await _org(db_async, "opspicture", "aviationmet")
+    await _add(db_async, org, "live")
+    db_async.add(
+        PictureItem(
+            organisation_id=org,
+            section="incidents",
+            source_id="inc-1",
+            title="Runway incursion",
+            severity="warning",
+            occurred_at=utc_now(),
+            valid_until=None,
+            active=True,
+        )
+    )
+    await db_async.commit()
+    response = await async_client.get(URL, headers=headers_for(owner, org))
+    assert response.status_code == 200, response.text
+    sections = {s["key"]: s for s in response.json()["sections"]}
+    assert [i["id"] for i in sections["aviationmet"]["items"]] == ["live"]
+    assert sections["aviationmet"]["enabled"] is True
+    assert sections["incidents"] == {"key": "incidents", "enabled": False, "items": []}
+    assert sections["opslog"] == {"key": "opslog", "enabled": False, "items": []}

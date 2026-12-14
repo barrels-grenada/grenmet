@@ -3,90 +3,29 @@
  * Do not edit manually.
  */
 
-import type { ApiError } from "./ApiError.js";
 import type { TicketingEventPublic } from "./TicketingEventPublic.js";
 import type { TicketingGateCount } from "./TicketingGateCount.js";
-import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type TicketingEventSummary = {
   event: TicketingEventPublic;
   /**
    * @description Valid and void tickets imported.
-   * @type integer
    */
   issued: number;
   void: number;
   admitted: number;
   /**
    * @description Valid tickets not yet admitted.
-   * @type integer
    */
   not_yet_in: number;
   /**
    * @description Live scans of an already admitted ticket, refused.
-   * @type integer
    */
   duplicates_refused: number;
   /**
    * @description Offline admissions that the server could not record when the phone synced: the ticket was already admitted elsewhere, void, unknown or the event had closed. The person was let in at the gate.
    * @default 0
-   * @type integer | undefined
    */
   offline_conflicts?: number;
   admitted_by_gate: TicketingGateCount[];
 };
-
-export type TicketingEventSummaryPath = {
-  /**
-   * @description
-   * Format: `uuid`
-   * @type string
-   */
-  event_id: string;
-};
-
-export type TicketingEventSummaryStatus200 = TicketingEventSummary;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
-export type TicketingEventSummaryStatus401 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
-export type TicketingEventSummaryStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
-export type TicketingEventSummaryStatus404 = ApiError;
-
-/**
- * @description Validation error envelope returned for malformed requests.
- * @type object
- */
-export type TicketingEventSummaryStatus422 = ValidationErrorResponse;
-
-export type TicketingEventSummaryOptions = {
-  body?: never;
-  path: TicketingEventSummaryPath;
-  query?: never;
-  headers?: never;
-};
-
-export type TicketingEventSummaryResponses = {
-  "200": TicketingEventSummaryStatus200;
-  "401": TicketingEventSummaryStatus401;
-  "403": TicketingEventSummaryStatus403;
-  "404": TicketingEventSummaryStatus404;
-  "422": TicketingEventSummaryStatus422;
-};
-
-/**
- * @description Union of all possible responses
- */
-export type TicketingEventSummaryResponse = TicketingEventSummaryStatus200;

@@ -5,13 +5,27 @@
 
 import * as z from "zod";
 
-export const memberEventsAccessRevokedPublicSchema = z
-  .object({
-    membership_id: z.string(),
-    scope: z.enum(["events"]).optional().default("events"),
-    grants_revoked: z.int(),
-    issued_grants_revoked: z.int(),
-  })
-  .describe(
-    "Answer to an Events app session's removal: only Events access ended.\n\nThe membership stays (``DELETE .../members/{membership_id}`` answers 204 for an\naccount session, which removes it from the whole organisation)."
-  );
+/**
+ * MemberEventsAccessRevokedPublic
+ * Answer to an Events app session's removal: only Events access ended.
+ * The membership stays (``DELETE .../members/{membership_id}`` answers 204 for an
+ * account session, which removes it from the whole organisation).
+ */
+export const memberEventsAccessRevokedPublicSchema = z.object({
+  /**
+   * Membership Id
+   */
+  membership_id: z.string(),
+  /**
+   * Scope
+   */
+  scope: z.enum(["events"]).optional().default("events"),
+  /**
+   * Grants Revoked
+   */
+  grants_revoked: z.int(),
+  /**
+   * Issued Grants Revoked
+   */
+  issued_grants_revoked: z.int(),
+});

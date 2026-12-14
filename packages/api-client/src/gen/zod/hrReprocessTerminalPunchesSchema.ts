@@ -9,22 +9,36 @@ import { terminalReprocessPublicSchema } from "./terminalReprocessPublicSchema.j
 import { terminalReprocessRequestSchema } from "./terminalReprocessRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TerminalReprocessPublic
+ */
 export const hrReprocessTerminalPunchesStatus200Schema =
   terminalReprocessPublicSchema;
 
-export const hrReprocessTerminalPunchesStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrReprocessTerminalPunchesStatus400Schema = apiErrorSchema;
 
-export const hrReprocessTerminalPunchesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrReprocessTerminalPunchesStatus401Schema = apiErrorSchema;
 
-export const hrReprocessTerminalPunchesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrReprocessTerminalPunchesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrReprocessTerminalPunchesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrReprocessTerminalPunchesResponseSchema =
   hrReprocessTerminalPunchesStatus200Schema;
@@ -36,5 +50,8 @@ export const hrReprocessTerminalPunchesErrorSchema = z.union([
   hrReprocessTerminalPunchesStatus422Schema,
 ]);
 
+/**
+ * TerminalReprocessRequest
+ */
 export const hrReprocessTerminalPunchesBodySchema =
   terminalReprocessRequestSchema;

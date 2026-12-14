@@ -10,26 +10,51 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrPreviewStatusReportPdfStatus200Schema = z.instanceof(Blob);
 
-export const hrPreviewStatusReportPdfStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewStatusReportPdfStatus400Schema = apiErrorSchema;
 
-export const hrPreviewStatusReportPdfStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewStatusReportPdfStatus401Schema = apiErrorSchema;
 
-export const hrPreviewStatusReportPdfStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewStatusReportPdfStatus403Schema = apiErrorSchema;
 
-export const hrPreviewStatusReportPdfStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewStatusReportPdfStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrPreviewStatusReportPdfStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
+
+export const hrPreviewStatusReportPdfStatus200HeadersSchema = z.object({
+  /**
+   * Always `private, no-store`.
+   */
+  "Cache-Control": z.string().optional(),
+  /**
+   * RFC 6266 `filename` and `filename*` for download and print.
+   */
+  "Content-Disposition": z.string().optional(),
+  /**
+   * Always `nosniff`.
+   */
+  "X-Content-Type-Options": z.string().optional(),
+});
 
 export const hrPreviewStatusReportPdfResponseSchema =
   hrPreviewStatusReportPdfStatus200Schema;
@@ -42,4 +67,7 @@ export const hrPreviewStatusReportPdfErrorSchema = z.union([
   hrPreviewStatusReportPdfStatus422Schema,
 ]);
 
+/**
+ * StatusReportCreate
+ */
 export const hrPreviewStatusReportPdfBodySchema = statusReportCreateSchema;

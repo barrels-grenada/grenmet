@@ -6,12 +6,16 @@
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { vapidPublicKeySchema } from "./vapidPublicKeySchema.js";
 
+/**
+ * VapidPublicKey
+ */
 export const pushVapidPublicKeyStatus200Schema = vapidPublicKeySchema;
 
-export const pushVapidPublicKeyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const pushVapidPublicKeyStatus422Schema = validationErrorResponseSchema;
 
 export const pushVapidPublicKeyResponseSchema =
   pushVapidPublicKeyStatus200Schema;

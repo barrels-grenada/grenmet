@@ -8,60 +8,86 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { contactListPublicSchema } from "./contactListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Q
+ */
 export const contactsListOrgContactsQueryQSchema = z
-  .union([z.string().max(254), z.null()])
+  .union([z.string().max(254), z.null().nullable()])
   .optional();
 
+/**
+ * Include Erased
+ */
 export const contactsListOrgContactsQueryIncludeErasedSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const contactsListOrgContactsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const contactsListOrgContactsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const contactsListOrgContactsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ContactListPublic
+ */
 export const contactsListOrgContactsStatus200Schema = contactListPublicSchema;
 
-export const contactsListOrgContactsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsListOrgContactsStatus400Schema = apiErrorSchema;
 
-export const contactsListOrgContactsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsListOrgContactsStatus401Schema = apiErrorSchema;
 
-export const contactsListOrgContactsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsListOrgContactsStatus403Schema = apiErrorSchema;
 
-export const contactsListOrgContactsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsListOrgContactsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const contactsListOrgContactsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const contactsListOrgContactsResponseSchema =
   contactsListOrgContactsStatus200Schema;
@@ -75,29 +101,13 @@ export const contactsListOrgContactsErrorSchema = z.union([
 ]);
 
 export const contactsListOrgContactsQuerySchema = z.object({
-  q: z.union([z.string().max(254), z.null()]).optional(),
-  include_erased: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: contactsListOrgContactsQueryQSchema,
+  include_erased: contactsListOrgContactsQueryIncludeErasedSchema,
+  page: contactsListOrgContactsQueryPageSchema,
+  size: contactsListOrgContactsQuerySizeSchema,
 });
 
 export const contactsListOrgContactsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    contactsListOrgContactsHeaderXBarrelsOrganisationSchema,
 });

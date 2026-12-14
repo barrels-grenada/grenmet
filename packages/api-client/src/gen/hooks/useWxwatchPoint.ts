@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxwatchPoint } from "../clients/wxwatchPoint.js";
-import type {
-  WxwatchPointOptions,
-  WxwatchPointStatus202,
-  WxwatchPointStatus401,
-  WxwatchPointStatus403,
-  WxwatchPointStatus404,
-  WxwatchPointStatus422,
-  WxwatchPointStatus503,
-} from "../models/WxwatchPoint.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcJob } from "../models/NhcJob.js";
+import type { NhcPointRequest } from "../models/NhcPointRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchPointOptions = {
+  body: NhcPointRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxwatchPointMutationKey = () =>
   [{ url: "/api/v1/wxwatch/nhc/points" }] as const;
 
 export function wxwatchPointMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxwatchPointMutationKey();
   return mutationOptions<
-    WxwatchPointStatus202,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchPointStatus401
-      | WxwatchPointStatus403
-      | WxwatchPointStatus404
-      | WxwatchPointStatus422
-      | WxwatchPointStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchPointOptions,
     TContext
@@ -50,26 +51,31 @@ export function wxwatchPointMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxwatch/nhc/points`
  * @description Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference.
  * @summary Sample an NHC grid
- * {@link /api/v1/wxwatch/nhc/points}
  */
 export function useWxwatchPoint<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxwatchPointStatus202,
+      NhcJob,
       ResponseErrorConfig<
-        | WxwatchPointStatus401
-        | WxwatchPointStatus403
-        | WxwatchPointStatus404
-        | WxwatchPointStatus422
-        | WxwatchPointStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
       >,
       WxwatchPointOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,26 +84,18 @@ export function useWxwatchPoint<TContext>(
   const mutationKey = mutationOptions.mutationKey ?? wxwatchPointMutationKey();
 
   const baseOptions = wxwatchPointMutationOptions(config) as UseMutationOptions<
-    WxwatchPointStatus202,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchPointStatus401
-      | WxwatchPointStatus403
-      | WxwatchPointStatus404
-      | WxwatchPointStatus422
-      | WxwatchPointStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchPointOptions,
     TContext
   >;
 
   return useMutation<
-    WxwatchPointStatus202,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchPointStatus401
-      | WxwatchPointStatus403
-      | WxwatchPointStatus404
-      | WxwatchPointStatus422
-      | WxwatchPointStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchPointOptions,
     TContext
@@ -109,13 +107,9 @@ export function useWxwatchPoint<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxwatchPointStatus202,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchPointStatus401
-      | WxwatchPointStatus403
-      | WxwatchPointStatus404
-      | WxwatchPointStatus422
-      | WxwatchPointStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchPointOptions,
     TContext

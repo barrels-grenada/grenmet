@@ -8,27 +8,67 @@ import { currencySchema } from "./currencySchema.js";
 import { saleKindSchema } from "./saleKindSchema.js";
 import { saleLinePublicSchema } from "./saleLinePublicSchema.js";
 
-export const salePublicSchema = z
-  .object({
-    id: z.uuid(),
-    receipt_number: z.int(),
-    kind: saleKindSchema.describe(
-      "A sale, or the void that reverses one (a reversal sale, never an edit)."
-    ),
-    voids_sale_id: z.union([z.uuid(), z.null()]),
-    voided_by_sale_id: z.union([z.uuid(), z.null()]),
-    currency: currencySchema.describe(
-      "ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3)."
-    ),
-    total_minor: z.int(),
-    vat_minor: z.int(),
-    tendered_minor: z.int(),
-    change_minor: z.int(),
-    recorded_by: z.union([z.uuid(), z.null()]),
-    void_reason: z.union([z.string(), z.null()]),
-    sold_at: z.iso.datetime(),
-    lines: z.array(saleLinePublicSchema),
-  })
-  .describe(
-    "A receipt. A void carries negative amounts and names the sale it reverses."
-  );
+/**
+ * SalePublic
+ * A receipt. A void carries negative amounts and names the sale it reverses.
+ */
+export const salePublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Receipt Number
+   */
+  receipt_number: z.int(),
+  /**
+   * SaleKind
+   * A sale, or the void that reverses one (a reversal sale, never an edit).
+   */
+  kind: saleKindSchema,
+  /**
+   * Voids Sale Id
+   */
+  voids_sale_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Voided By Sale Id
+   */
+  voided_by_sale_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Currency
+   * ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3).
+   */
+  currency: currencySchema,
+  /**
+   * Total Minor
+   */
+  total_minor: z.int(),
+  /**
+   * Vat Minor
+   */
+  vat_minor: z.int(),
+  /**
+   * Tendered Minor
+   */
+  tendered_minor: z.int(),
+  /**
+   * Change Minor
+   */
+  change_minor: z.int(),
+  /**
+   * Recorded By
+   */
+  recorded_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Void Reason
+   */
+  void_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Sold At
+   */
+  sold_at: z.iso.datetime(),
+  /**
+   * Lines
+   */
+  lines: z.array(saleLinePublicSchema),
+});

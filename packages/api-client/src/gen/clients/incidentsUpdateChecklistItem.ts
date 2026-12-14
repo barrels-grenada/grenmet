@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsUpdateChecklistItemOptions,
-  IncidentsUpdateChecklistItemResponses,
-} from "../models/IncidentsUpdateChecklistItem.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentChecklistItemPublic } from "../models/IncidentChecklistItemPublic.js";
+import type { IncidentChecklistItemUpdate } from "../models/IncidentChecklistItemUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsUpdateChecklistItemResponses = {
+  "200": IncidentChecklistItemPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/incidents/org/checklist-items/{item_id}`
  * @description Incidents already open keep the checklist they were given.
  * @summary Change a checklist item
- * {@link /api/v1/incidents/org/checklist-items/:item_id}
  */
 export function incidentsUpdateChecklistItem<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<IncidentsUpdateChecklistItemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentChecklistItemUpdate;
+      path: {
+        item_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<IncidentsUpdateChecklistItemResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsUpdateChecklistItemResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsUpdateChecklistItemResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/incidents/org/checklist-items/{item_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<IncidentsUpdateChecklistItemResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

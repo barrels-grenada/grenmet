@@ -7,22 +7,51 @@ import * as z from "zod";
 import { staffMePublicPropertiesCmsAccessEnumSchema } from "./staffMePublicPropertiesCmsAccessEnumSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
+/**
+ * UserUpdate
+ */
 export const userUpdateSchema = z.object({
   cms_access: staffMePublicPropertiesCmsAccessEnumSchema
     .optional()
     .default("none"),
-  email: z.union([z.email(), z.null()]).optional(),
-  username: z.union([z.string().min(3).max(255), z.null()]).optional(),
-  title: z.union([titleSchema, z.null()]).optional(),
-  first_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  middle_name: z.union([z.string().max(100), z.null()]).optional(),
-  last_name: z.union([z.string().min(1).max(100), z.null()]).optional(),
-  password: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
-    ),
-  is_active: z.union([z.boolean(), z.null()]).optional(),
-  is_superuser: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Email
+   */
+  email: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * Username
+   */
+  username: z
+    .union([z.string().min(3).max(255), z.null().nullable()])
+    .optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
+  /**
+   * First Name
+   */
+  first_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
+  last_name: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Password
+   * At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
+   */
+  password: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Is Active
+   */
+  is_active: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Is Superuser
+   */
+  is_superuser: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

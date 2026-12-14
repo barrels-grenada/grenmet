@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsMySummary } from "../clients/rewardsMySummary.js";
-import type {
-  RewardsMySummaryStatus200,
-  RewardsMySummaryStatus401,
-  RewardsMySummaryStatus403,
-  RewardsMySummaryStatus422,
-} from "../models/RewardsMySummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsSummaryPublic } from "../models/RewardsSummaryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const rewardsMySummaryQueryKey = () =>
   [{ url: "/api/v1/rewards/me/summary" }] as const;
 
-type RewardsMySummaryQueryKey = ReturnType<typeof rewardsMySummaryQueryKey>;
+export type RewardsMySummaryQueryKey = ReturnType<
+  typeof rewardsMySummaryQueryKey
+>;
 
 export function rewardsMySummaryQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsMySummaryQueryKey();
   return queryOptions<
-    RewardsMySummaryStatus200,
-    ResponseErrorConfig<
-      | RewardsMySummaryStatus401
-      | RewardsMySummaryStatus403
-      | RewardsMySummaryStatus422
-    >,
-    RewardsMySummaryStatus200,
+    RewardsSummaryPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RewardsSummaryPublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function rewardsMySummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/summary`
  * @description The signed-in person's level and points from real, non-reversed actions in every Barrels app (event admissions, completed bookings, paid invoices, successful payments, venue check-ins), with points by app and the last ten actions. Derived on every read; nothing is stored. Points are status only: not redeemable, not transferable, not purchasable. Nothing is earned for opening the app, signing in or viewing a page, and a payment's size does not change its points. Reads only the signed-in person's own records.
  * @summary My Barrels level and points
- * {@link /api/v1/rewards/me/summary}
  */
 export function useRewardsMySummary<
-  TData = RewardsMySummaryStatus200,
-  TQueryData = RewardsMySummaryStatus200,
+  TData = RewardsSummaryPublic,
+  TQueryData = RewardsSummaryPublic,
   TQueryKey extends QueryKey = RewardsMySummaryQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        RewardsMySummaryStatus200,
-        ResponseErrorConfig<
-          | RewardsMySummaryStatus401
-          | RewardsMySummaryStatus403
-          | RewardsMySummaryStatus422
-        >,
+        RewardsSummaryPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useRewardsMySummary<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsMySummaryStatus401
-      | RewardsMySummaryStatus403
-      | RewardsMySummaryStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

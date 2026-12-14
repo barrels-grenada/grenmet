@@ -6,13 +6,33 @@
 import * as z from "zod";
 import { currencySchema } from "./currencySchema.js";
 
+/**
+ * PricePublic
+ */
 export const pricePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Product Id
+   */
   product_id: z.uuid(),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
-  currency: currencySchema.describe(
-    "ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3)."
-  ),
+  /**
+   * Currency
+   * ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3).
+   */
+  currency: currencySchema,
+  /**
+   * Effective From
+   */
   effective_from: z.iso.datetime(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

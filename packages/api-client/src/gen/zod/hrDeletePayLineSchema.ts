@@ -7,36 +7,53 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrDeletePayLinePathPeriodIdSchema = z.uuid();
 
+/**
+ * Line Id
+ */
 export const hrDeletePayLinePathLineIdSchema = z.uuid();
 
 export const hrDeletePayLineStatus204Schema = z.unknown();
 
-export const hrDeletePayLineStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeletePayLineStatus400Schema = apiErrorSchema;
 
-export const hrDeletePayLineStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeletePayLineStatus401Schema = apiErrorSchema;
 
-export const hrDeletePayLineStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeletePayLineStatus403Schema = apiErrorSchema;
 
-export const hrDeletePayLineStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeletePayLineStatus404Schema = apiErrorSchema;
 
-export const hrDeletePayLineStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeletePayLineStatus409Schema = apiErrorSchema;
 
-export const hrDeletePayLineStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrDeletePayLineStatus422Schema = validationErrorResponseSchema;
 
 export const hrDeletePayLineResponseSchema = hrDeletePayLineStatus204Schema;
 
@@ -50,6 +67,6 @@ export const hrDeletePayLineErrorSchema = z.union([
 ]);
 
 export const hrDeletePayLinePathSchema = z.object({
-  period_id: z.uuid(),
-  line_id: z.uuid(),
+  period_id: hrDeletePayLinePathPeriodIdSchema,
+  line_id: hrDeletePayLinePathLineIdSchema,
 });

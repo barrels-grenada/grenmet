@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetRoleConfigurationOptions,
-  HrGetRoleConfigurationResponses,
-} from "../models/HrGetRoleConfiguration.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleConfiguration } from "../models/RoleConfiguration.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetRoleConfigurationResponses = {
+  "200": RoleConfiguration[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/setup/roles`
  * @description Review modular role permissions.
  * @summary Review modular role permissions
- * {@link /api/v1/hr/setup/roles}
  */
 export function hrGetRoleConfiguration<ThrowOnError extends boolean = true>(
-  options: Options<HrGetRoleConfigurationOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetRoleConfigurationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetRoleConfigurationResponses, ThrowOnError>
+  >(
+    apiClient<HrGetRoleConfigurationResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/setup/roles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetRoleConfigurationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetTimesheetPrefillOptions,
-  HrGetTimesheetPrefillResponses,
-} from "../models/HrGetTimesheetPrefill.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetPrefillPublic } from "../models/TimesheetPrefillPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTimesheetPrefillResponses = {
+  "200": TimesheetPrefillPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/timesheets/prefill`
  * @description Return the caller's published or closed roster work shifts for a month (`period=YYYY-MM`) with scheduled hours and approved leave or absence, so the timesheet editor can start from the roster. Requires timesheet.submit.self.
  * @summary Prefill my timesheet from the roster
- * {@link /api/v1/hr/timesheets/prefill}
  */
 export function hrGetTimesheetPrefill<ThrowOnError extends boolean = true>(
-  options: Options<HrGetTimesheetPrefillOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        period: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetTimesheetPrefillResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetTimesheetPrefillResponses, ThrowOnError>
+  >(
+    apiClient<HrGetTimesheetPrefillResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/timesheets/prefill",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetTimesheetPrefillResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

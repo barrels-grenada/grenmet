@@ -10,9 +10,7 @@ export type IncidentDamagePublic = {
   estimated_cost_minor: number | null;
   currency: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

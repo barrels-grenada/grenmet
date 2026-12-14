@@ -7,15 +7,45 @@ import * as z from "zod";
 import { employmentStatusSchema } from "./employmentStatusSchema.js";
 import { gradePublicSchema } from "./gradePublicSchema.js";
 
+/**
+ * DepartmentMemberPublic
+ */
 export const departmentMemberPublicSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Username
+   */
   username: z.string(),
+  /**
+   * First Name
+   */
   first_name: z.string(),
+  /**
+   * Last Name
+   */
   last_name: z.string(),
+  /**
+   * Full Name
+   */
   full_name: z.string(),
-  roster_name: z.union([z.string(), z.null()]).optional(),
-  employee_number: z.union([z.string(), z.null()]).optional(),
-  position: z.union([z.string(), z.null()]).optional(),
-  grade: z.union([gradePublicSchema, z.null()]).optional(),
+  /**
+   * Roster Name
+   */
+  roster_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Employee Number
+   */
+  employee_number: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Position
+   */
+  position: z.union([z.string(), z.null().nullable()]).optional(),
+  grade: z.union([gradePublicSchema, z.null().nullable()]).optional(),
+  /**
+   * EmploymentStatus
+   */
   employment_status: employmentStatusSchema,
 });

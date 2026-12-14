@@ -5,14 +5,12 @@
 
 /**
  * @description Add one photograph of the business's work to its gallery.
- * @type object
  */
 export type BookingGalleryPhotoCreate = {
   /**
    * @description A completed `booking-gallery` upload of this business (see `POST /storage/uploads`). Adding the same file twice answers the row that is already there.
    *
    * Format: `uuid`
-   * @type string
    */
   file_id: string;
 };

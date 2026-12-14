@@ -11,32 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialReportProblem } from "../clients/janitorialReportProblem.js";
-import type {
-  JanitorialReportProblemOptions,
-  JanitorialReportProblemStatus201,
-  JanitorialReportProblemStatus401,
-  JanitorialReportProblemStatus403,
-  JanitorialReportProblemStatus422,
-  JanitorialReportProblemStatus503,
-} from "../models/JanitorialReportProblem.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerProblem } from "../models/CleanerProblem.js";
+import type { ProblemCreate } from "../models/ProblemCreate.js";
+
+type JanitorialReportProblemOptions = {
+  body: ProblemCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialReportProblemMutationKey = () =>
   [{ url: "/api/v1/janitorial/me/problems" }] as const;
 
 export function janitorialReportProblemMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialReportProblemMutationKey();
   return mutationOptions<
-    JanitorialReportProblemStatus201,
-    ResponseErrorConfig<
-      | JanitorialReportProblemStatus401
-      | JanitorialReportProblemStatus403
-      | JanitorialReportProblemStatus422
-      | JanitorialReportProblemStatus503
-    >,
+    CleanerProblem,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
     JanitorialReportProblemOptions,
     TContext
   >({
@@ -52,25 +52,29 @@ export function janitorialReportProblemMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/me/problems`
  * @description Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.
  * @summary Report a problem at an area
- * {@link /api/v1/janitorial/me/problems}
  */
 export function useJanitorialReportProblem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialReportProblemStatus201,
-      ResponseErrorConfig<
-        | JanitorialReportProblemStatus401
-        | JanitorialReportProblemStatus403
-        | JanitorialReportProblemStatus422
-        | JanitorialReportProblemStatus503
-      >,
+      CleanerProblem,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
       JanitorialReportProblemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,25 +86,15 @@ export function useJanitorialReportProblem<TContext>(
   const baseOptions = janitorialReportProblemMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialReportProblemStatus201,
-    ResponseErrorConfig<
-      | JanitorialReportProblemStatus401
-      | JanitorialReportProblemStatus403
-      | JanitorialReportProblemStatus422
-      | JanitorialReportProblemStatus503
-    >,
+    CleanerProblem,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
     JanitorialReportProblemOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialReportProblemStatus201,
-    ResponseErrorConfig<
-      | JanitorialReportProblemStatus401
-      | JanitorialReportProblemStatus403
-      | JanitorialReportProblemStatus422
-      | JanitorialReportProblemStatus503
-    >,
+    CleanerProblem,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
     JanitorialReportProblemOptions,
     TContext
   >(
@@ -111,13 +105,8 @@ export function useJanitorialReportProblem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialReportProblemStatus201,
-    ResponseErrorConfig<
-      | JanitorialReportProblemStatus401
-      | JanitorialReportProblemStatus403
-      | JanitorialReportProblemStatus422
-      | JanitorialReportProblemStatus503
-    >,
+    CleanerProblem,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
     JanitorialReportProblemOptions,
     TContext
   >;

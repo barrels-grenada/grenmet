@@ -4,28 +4,42 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthCurrentTermsOptions,
-  AuthCurrentTermsResponses,
-} from "../models/AuthCurrentTerms.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TermsVersions } from "../models/TermsVersions.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCurrentTermsResponses = {
+  "200": TermsVersions;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/auth/terms/current`
  * @description The versions of the Terms and Privacy Notice in force. Public and the same for everyone: the sign-in page reads it when a visitor asks for a code or starts Google, and sends the versions back, so the API is the one source of the current versions (#3419).
  * @summary Current Terms and Privacy Notice versions
- * {@link /api/v1/auth/terms/current}
  */
 export function authCurrentTerms<ThrowOnError extends boolean = true>(
-  options: Options<AuthCurrentTermsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthCurrentTermsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthCurrentTermsResponses, ThrowOnError>>(
+    apiClient<AuthCurrentTermsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/terms/current",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthCurrentTermsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

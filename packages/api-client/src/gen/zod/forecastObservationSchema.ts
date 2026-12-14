@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { forecastSourceSchema } from "./forecastSourceSchema.js";
 
+/**
+ * ForecastObservation
+ */
 export const forecastObservationSchema = z.object({
+  /**
+   * Temperature
+   */
   temperature: z.number(),
+  /**
+   * ForecastSource
+   */
   source: forecastSourceSchema,
+  /**
+   * Time Basis
+   */
   time_basis: z.enum(["product_issue"]).optional().default("product_issue"),
 });

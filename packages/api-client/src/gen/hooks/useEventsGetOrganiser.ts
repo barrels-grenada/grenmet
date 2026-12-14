@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetOrganiser } from "../clients/eventsGetOrganiser.js";
-import type {
-  EventsGetOrganiserOptions,
-  EventsGetOrganiserStatus200,
-  EventsGetOrganiserStatus401,
-  EventsGetOrganiserStatus404,
-  EventsGetOrganiserStatus422,
-} from "../models/EventsGetOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetOrganiserOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsGetOrganiserQueryKey = ({
   path,
 }: Omit<EventsGetOrganiserOptions, "headers">) =>
   [{ url: "/api/v1/events/organisers/:slug", params: path }] as const;
 
-type EventsGetOrganiserQueryKey = ReturnType<typeof eventsGetOrganiserQueryKey>;
+export type EventsGetOrganiserQueryKey = ReturnType<
+  typeof eventsGetOrganiserQueryKey
+>;
 
 export function eventsGetOrganiserQueryOptions(
   { path }: EventsGetOrganiserOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetOrganiserQueryKey({ path });
   return queryOptions<
-    EventsGetOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsGetOrganiserStatus401
-      | EventsGetOrganiserStatus404
-      | EventsGetOrganiserStatus422
-    >,
-    EventsGetOrganiserStatus200,
+    OrganiserPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    OrganiserPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function eventsGetOrganiserQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/organisers/{slug}`
  * @description Public organiser profile with follower count and public links.
  * @summary Get an organiser
- * {@link /api/v1/events/organisers/:slug}
  */
 export function useEventsGetOrganiser<
-  TData = EventsGetOrganiserStatus200,
-  TQueryData = EventsGetOrganiserStatus200,
+  TData = OrganiserPublic,
+  TQueryData = OrganiserPublic,
   TQueryKey extends QueryKey = EventsGetOrganiserQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useEventsGetOrganiser<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetOrganiserStatus200,
-        ResponseErrorConfig<
-          | EventsGetOrganiserStatus401
-          | EventsGetOrganiserStatus404
-          | EventsGetOrganiserStatus422
-        >,
+        OrganiserPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,14 +119,8 @@ export function useEventsGetOrganiser<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EventsGetOrganiserStatus401
-      | EventsGetOrganiserStatus404
-      | EventsGetOrganiserStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

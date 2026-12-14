@@ -5,32 +5,25 @@
 
 /**
  * @description Ask for a code to be emailed before a deposit booking.
- * @type object
  */
 export type BookingEmailCodeRequest = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
    * @description The slot being booked; the proof is bound to it.
    *
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   customer_email: string;
   /**
    * @description The add-ons the booking will include, so the code is asked for when the combined price is a deposit. Same ids as the booking's `add_on_ids`.
-   * @type array | undefined
    */
   add_on_ids?: string[];
   turnstile_token?: string | null;

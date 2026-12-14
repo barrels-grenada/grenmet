@@ -9,39 +9,61 @@ import { bookingCustomerNoteHistorySchema } from "./bookingCustomerNoteHistorySc
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const bookingsGetCustomerNoteHistoryPathCustomerIdSchema = z
-  .uuid()
-  .describe("The customer's id.");
+/**
+ * Customer Id
+ * The customer's id.
+ */
+export const bookingsGetCustomerNoteHistoryPathCustomerIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsGetCustomerNoteHistoryHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingCustomerNoteHistory
+ * Every saved version of a customer's notes, newest first (at most 50).
+ */
 export const bookingsGetCustomerNoteHistoryStatus200Schema =
-  bookingCustomerNoteHistorySchema.describe(
-    "Every saved version of a customer's notes, newest first (at most 50)."
-  );
+  bookingCustomerNoteHistorySchema;
 
-export const bookingsGetCustomerNoteHistoryStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetCustomerNoteHistoryStatus400Schema = apiErrorSchema;
 
-export const bookingsGetCustomerNoteHistoryStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetCustomerNoteHistoryStatus401Schema = apiErrorSchema;
 
-export const bookingsGetCustomerNoteHistoryStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetCustomerNoteHistoryStatus403Schema = apiErrorSchema;
 
-export const bookingsGetCustomerNoteHistoryStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetCustomerNoteHistoryStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetCustomerNoteHistoryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsgetcustomernotehistory
+ */
 export const bookingsGetCustomerNoteHistoryStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -60,14 +82,10 @@ export const bookingsGetCustomerNoteHistoryErrorSchema = z.union([
 ]);
 
 export const bookingsGetCustomerNoteHistoryPathSchema = z.object({
-  customer_id: z.uuid().describe("The customer's id."),
+  customer_id: bookingsGetCustomerNoteHistoryPathCustomerIdSchema,
 });
 
 export const bookingsGetCustomerNoteHistoryHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsGetCustomerNoteHistoryHeaderXBarrelsOrganisationSchema,
 });

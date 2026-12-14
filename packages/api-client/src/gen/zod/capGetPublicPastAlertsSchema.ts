@@ -6,13 +6,18 @@
 import { capAlertListPublicViewSchema } from "./capAlertListPublicViewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CapAlertListPublicView
+ */
 export const capGetPublicPastAlertsStatus200Schema =
   capAlertListPublicViewSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capGetPublicPastAlertsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capGetPublicPastAlertsResponseSchema =
   capGetPublicPastAlertsStatus200Schema;

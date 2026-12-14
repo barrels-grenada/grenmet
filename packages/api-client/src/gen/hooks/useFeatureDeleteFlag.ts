@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { featureDeleteFlag } from "../clients/featureDeleteFlag.js";
-import type {
-  FeatureDeleteFlagOptions,
-  FeatureDeleteFlagStatus204,
-  FeatureDeleteFlagStatus401,
-  FeatureDeleteFlagStatus403,
-  FeatureDeleteFlagStatus404,
-  FeatureDeleteFlagStatus422,
-} from "../models/FeatureDeleteFlag.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureDeleteFlagOptions = {
+  body?: never;
+  path: {
+    flag_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const featureDeleteFlagMutationKey = () =>
   [{ url: "/api/v1/feature-flags/admin/:flag_id" }] as const;
 
 export function featureDeleteFlagMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = featureDeleteFlagMutationKey();
   return mutationOptions<
-    FeatureDeleteFlagStatus204,
+    unknown,
     ResponseErrorConfig<
-      | FeatureDeleteFlagStatus401
-      | FeatureDeleteFlagStatus403
-      | FeatureDeleteFlagStatus404
-      | FeatureDeleteFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureDeleteFlagOptions,
     TContext
@@ -52,25 +55,31 @@ export function featureDeleteFlagMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/feature-flags/admin/{flag_id}`
  * @description Removes a flag once the code it guarded is gone. Superuser only.
  * @summary Delete a feature flag
- * {@link /api/v1/feature-flags/admin/:flag_id}
  */
 export function useFeatureDeleteFlag<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      FeatureDeleteFlagStatus204,
+      unknown,
       ResponseErrorConfig<
-        | FeatureDeleteFlagStatus401
-        | FeatureDeleteFlagStatus403
-        | FeatureDeleteFlagStatus404
-        | FeatureDeleteFlagStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       FeatureDeleteFlagOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useFeatureDeleteFlag<TContext>(
   const baseOptions = featureDeleteFlagMutationOptions(
     config
   ) as UseMutationOptions<
-    FeatureDeleteFlagStatus204,
+    unknown,
     ResponseErrorConfig<
-      | FeatureDeleteFlagStatus401
-      | FeatureDeleteFlagStatus403
-      | FeatureDeleteFlagStatus404
-      | FeatureDeleteFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureDeleteFlagOptions,
     TContext
   >;
 
   return useMutation<
-    FeatureDeleteFlagStatus204,
+    unknown,
     ResponseErrorConfig<
-      | FeatureDeleteFlagStatus401
-      | FeatureDeleteFlagStatus403
-      | FeatureDeleteFlagStatus404
-      | FeatureDeleteFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureDeleteFlagOptions,
     TContext
@@ -111,12 +114,9 @@ export function useFeatureDeleteFlag<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    FeatureDeleteFlagStatus204,
+    unknown,
     ResponseErrorConfig<
-      | FeatureDeleteFlagStatus401
-      | FeatureDeleteFlagStatus403
-      | FeatureDeleteFlagStatus404
-      | FeatureDeleteFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureDeleteFlagOptions,
     TContext

@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * BookingProviderPublic
+ */
 export const bookingProviderPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
-  user_id: z.union([z.uuid(), z.null()]),
+  /**
+   * User Id
+   */
+  user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Sort Order
+   */
   sort_order: z.int(),
+  /**
+   * Service Ids
+   */
   service_ids: z.array(z.uuid()),
 });

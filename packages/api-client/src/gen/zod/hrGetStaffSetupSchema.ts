@@ -8,41 +8,61 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { staffSetupSchema } from "./staffSetupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrGetStaffSetupQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Unassigned
+ */
 export const hrGetStaffSetupQueryUnassignedSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * Response Hrgetstaffsetup
+ */
 export const hrGetStaffSetupStatus200Schema = z.array(staffSetupSchema);
 
-export const hrGetStaffSetupStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffSetupStatus400Schema = apiErrorSchema;
 
-export const hrGetStaffSetupStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffSetupStatus401Schema = apiErrorSchema;
 
-export const hrGetStaffSetupStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffSetupStatus403Schema = apiErrorSchema;
 
-export const hrGetStaffSetupStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffSetupStatus404Schema = apiErrorSchema;
 
-export const hrGetStaffSetupStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStaffSetupStatus409Schema = apiErrorSchema;
 
-export const hrGetStaffSetupStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetStaffSetupStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetStaffSetupResponseSchema = hrGetStaffSetupStatus200Schema;
 
@@ -56,6 +76,6 @@ export const hrGetStaffSetupErrorSchema = z.union([
 ]);
 
 export const hrGetStaffSetupQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  unassigned: z.boolean().optional().default(false),
+  organisation_id: hrGetStaffSetupQueryOrganisationIdSchema,
+  unassigned: hrGetStaffSetupQueryUnassignedSchema,
 });

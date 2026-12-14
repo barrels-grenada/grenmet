@@ -5,12 +5,14 @@
 
 import * as z from "zod";
 
-export const bookingGalleryPhotoCreateSchema = z
-  .object({
-    file_id: z
-      .uuid()
-      .describe(
-        "A completed `booking-gallery` upload of this business (see `POST /storage/uploads`). Adding the same file twice answers the row that is already there."
-      ),
-  })
-  .describe("Add one photograph of the business's work to its gallery.");
+/**
+ * BookingGalleryPhotoCreate
+ * Add one photograph of the business's work to its gallery.
+ */
+export const bookingGalleryPhotoCreateSchema = z.object({
+  /**
+   * File Id
+   * A completed `booking-gallery` upload of this business (see `POST /storage/uploads`). Adding the same file twice answers the row that is already there.
+   */
+  file_id: z.uuid(),
+});

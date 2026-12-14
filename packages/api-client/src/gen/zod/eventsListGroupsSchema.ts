@@ -8,16 +8,22 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { groupSummarySchema } from "./groupSummarySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Eventslistgroups
+ */
 export const eventsListGroupsStatus200Schema = z.array(groupSummarySchema);
 
-export const eventsListGroupsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListGroupsStatus401Schema = apiErrorSchema;
 
-export const eventsListGroupsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsListGroupsStatus422Schema = validationErrorResponseSchema;
 
 export const eventsListGroupsResponseSchema = eventsListGroupsStatus200Schema;
 

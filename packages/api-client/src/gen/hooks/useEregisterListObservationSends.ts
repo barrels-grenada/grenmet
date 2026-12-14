@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterListObservationSends } from "../clients/eregisterListObservationSends.js";
-import type {
-  EregisterListObservationSendsOptions,
-  EregisterListObservationSendsStatus200,
-  EregisterListObservationSendsStatus401,
-  EregisterListObservationSendsStatus403,
-  EregisterListObservationSendsStatus422,
-} from "../models/EregisterListObservationSends.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ObservationSendList } from "../models/ObservationSendList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterListObservationSendsOptions = {
+  body?: never;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterListObservationSendsQueryKey = ({
   path,
@@ -30,25 +36,24 @@ export const eregisterListObservationSendsQueryKey = ({
     },
   ] as const;
 
-type EregisterListObservationSendsQueryKey = ReturnType<
+export type EregisterListObservationSendsQueryKey = ReturnType<
   typeof eregisterListObservationSendsQueryKey
 >;
 
 export function eregisterListObservationSendsQueryOptions(
   { path }: EregisterListObservationSendsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterListObservationSendsQueryKey({ path });
   return queryOptions<
-    EregisterListObservationSendsStatus200,
-    ResponseErrorConfig<
-      | EregisterListObservationSendsStatus401
-      | EregisterListObservationSendsStatus403
-      | EregisterListObservationSendsStatus422
-    >,
-    EregisterListObservationSendsStatus200,
+    ObservationSendList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ObservationSendList,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +69,13 @@ export function eregisterListObservationSendsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/observations/{observation_id}/sends`
  * @description Newest first: each email and WIS2 hand-off with its status. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary Send history of a register observation
- * {@link /api/v1/eregister/observations/:observation_id/sends}
  */
 export function useEregisterListObservationSends<
-  TData = EregisterListObservationSendsStatus200,
-  TQueryData = EregisterListObservationSendsStatus200,
+  TData = ObservationSendList,
+  TQueryData = ObservationSendList,
   TQueryKey extends QueryKey = EregisterListObservationSendsQueryKey,
 >(
   {
@@ -83,19 +88,24 @@ export function useEregisterListObservationSends<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EregisterListObservationSendsStatus200,
-        ResponseErrorConfig<
-          | EregisterListObservationSendsStatus401
-          | EregisterListObservationSendsStatus403
-          | EregisterListObservationSendsStatus422
-        >,
+        ObservationSendList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +125,8 @@ export function useEregisterListObservationSends<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EregisterListObservationSendsStatus401
-      | EregisterListObservationSendsStatus403
-      | EregisterListObservationSendsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

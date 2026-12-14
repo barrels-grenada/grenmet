@@ -9,49 +9,70 @@ import { caseDetailSchema } from "./caseDetailSchema.js";
 import { caseUpdateSchema } from "./caseUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Case Id
+ */
 export const casesUpdateCasePathCaseIdSchema = z.string();
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesUpdateCasePathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesUpdateCaseHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const casesUpdateCaseStatus200Schema = caseDetailSchema.describe(
-  "Assessments oldest first; actions by due date. ``investigation`` is null until\nthe investigation is first written."
-);
+/**
+ * CaseDetail
+ * Assessments oldest first; actions by due date. ``investigation`` is null until
+ * the investigation is first written.
+ */
+export const casesUpdateCaseStatus200Schema = caseDetailSchema;
 
-export const casesUpdateCaseStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateCaseStatus400Schema = apiErrorSchema;
 
-export const casesUpdateCaseStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateCaseStatus401Schema = apiErrorSchema;
 
-export const casesUpdateCaseStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateCaseStatus403Schema = apiErrorSchema;
 
-export const casesUpdateCaseStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateCaseStatus404Schema = apiErrorSchema;
 
-export const casesUpdateCaseStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateCaseStatus409Schema = apiErrorSchema;
 
-export const casesUpdateCaseStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const casesUpdateCaseStatus422Schema = validationErrorResponseSchema;
 
 export const casesUpdateCaseResponseSchema = casesUpdateCaseStatus200Schema;
 
@@ -64,24 +85,17 @@ export const casesUpdateCaseErrorSchema = z.union([
   casesUpdateCaseStatus422Schema,
 ]);
 
-export const casesUpdateCaseBodySchema = caseUpdateSchema.describe(
-  "Only the fields sent change."
-);
+/**
+ * CaseUpdate
+ * Only the fields sent change.
+ */
+export const casesUpdateCaseBodySchema = caseUpdateSchema;
 
 export const casesUpdateCasePathSchema = z.object({
-  case_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesUpdateCasePathCaseIdSchema,
+  programme: casesUpdateCasePathProgrammeSchema,
 });
 
 export const casesUpdateCaseHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesUpdateCaseHeaderXBarrelsOrganisationSchema,
 });

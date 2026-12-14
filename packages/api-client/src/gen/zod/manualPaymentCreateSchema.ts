@@ -6,10 +6,17 @@
 import * as z from "zod";
 import { manualMethodSchema } from "./manualMethodSchema.js";
 
+/**
+ * ManualPaymentCreate
+ */
 export const manualPaymentCreateSchema = z.object({
+  /**
+   * ManualMethod
+   */
   method: manualMethodSchema,
-  reference: z
-    .union([z.string().max(200), z.null()])
-    .optional()
-    .describe("Receipt, cheque or transfer number."),
+  /**
+   * Reference
+   * Receipt, cheque or transfer number.
+   */
+  reference: z.union([z.string().max(200), z.null().nullable()]).optional(),
 });

@@ -7,24 +7,18 @@ import type { PaymentMethod } from "./PaymentMethod.js";
 
 export type PaymentPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   method: PaymentMethod;
   reference: string | null;
   amount_minor: number;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   paid_date: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

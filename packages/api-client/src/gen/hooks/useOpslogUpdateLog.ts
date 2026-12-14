@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogUpdateLog } from "../clients/opslogUpdateLog.js";
-import type {
-  OpslogUpdateLogOptions,
-  OpslogUpdateLogStatus200,
-  OpslogUpdateLogStatus400,
-  OpslogUpdateLogStatus401,
-  OpslogUpdateLogStatus403,
-  OpslogUpdateLogStatus404,
-  OpslogUpdateLogStatus409,
-  OpslogUpdateLogStatus422,
-} from "../models/OpslogUpdateLog.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogPublic } from "../models/OpsLogPublic.js";
+import type { OpsLogUpdate } from "../models/OpsLogUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogUpdateLogOptions = {
+  body: OpsLogUpdate;
+  path: {
+    log_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogUpdateLogMutationKey = () =>
   [{ url: "/api/v1/opslog/org/logs/:log_id" }] as const;
 
 export function opslogUpdateLogMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = opslogUpdateLogMutationKey();
   return mutationOptions<
-    OpslogUpdateLogStatus200,
+    OpsLogPublic,
     ResponseErrorConfig<
-      | OpslogUpdateLogStatus400
-      | OpslogUpdateLogStatus401
-      | OpslogUpdateLogStatus403
-      | OpslogUpdateLogStatus404
-      | OpslogUpdateLogStatus409
-      | OpslogUpdateLogStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateLogOptions,
     TContext
@@ -58,27 +66,36 @@ export function opslogUpdateLogMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/opslog/org/logs/{log_id}`
  * @description Only the fields sent change. `archived: true` stops new writes.
  * @summary Change an operations log
- * {@link /api/v1/opslog/org/logs/:log_id}
  */
 export function useOpslogUpdateLog<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OpslogUpdateLogStatus200,
+      OpsLogPublic,
       ResponseErrorConfig<
-        | OpslogUpdateLogStatus400
-        | OpslogUpdateLogStatus401
-        | OpslogUpdateLogStatus403
-        | OpslogUpdateLogStatus404
-        | OpslogUpdateLogStatus409
-        | OpslogUpdateLogStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OpslogUpdateLogOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useOpslogUpdateLog<TContext>(
   const baseOptions = opslogUpdateLogMutationOptions(
     config
   ) as UseMutationOptions<
-    OpslogUpdateLogStatus200,
+    OpsLogPublic,
     ResponseErrorConfig<
-      | OpslogUpdateLogStatus400
-      | OpslogUpdateLogStatus401
-      | OpslogUpdateLogStatus403
-      | OpslogUpdateLogStatus404
-      | OpslogUpdateLogStatus409
-      | OpslogUpdateLogStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateLogOptions,
     TContext
   >;
 
   return useMutation<
-    OpslogUpdateLogStatus200,
+    OpsLogPublic,
     ResponseErrorConfig<
-      | OpslogUpdateLogStatus400
-      | OpslogUpdateLogStatus401
-      | OpslogUpdateLogStatus403
-      | OpslogUpdateLogStatus404
-      | OpslogUpdateLogStatus409
-      | OpslogUpdateLogStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateLogOptions,
     TContext
@@ -123,14 +140,14 @@ export function useOpslogUpdateLog<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OpslogUpdateLogStatus200,
+    OpsLogPublic,
     ResponseErrorConfig<
-      | OpslogUpdateLogStatus400
-      | OpslogUpdateLogStatus401
-      | OpslogUpdateLogStatus403
-      | OpslogUpdateLogStatus404
-      | OpslogUpdateLogStatus409
-      | OpslogUpdateLogStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateLogOptions,
     TContext

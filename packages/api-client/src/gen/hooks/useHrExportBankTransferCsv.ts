@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrExportBankTransferCsv } from "../clients/hrExportBankTransferCsv.js";
-import type {
-  HrExportBankTransferCsvOptions,
-  HrExportBankTransferCsvStatus200,
-  HrExportBankTransferCsvStatus400,
-  HrExportBankTransferCsvStatus401,
-  HrExportBankTransferCsvStatus403,
-  HrExportBankTransferCsvStatus404,
-  HrExportBankTransferCsvStatus409,
-  HrExportBankTransferCsvStatus422,
-} from "../models/HrExportBankTransferCsv.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrExportBankTransferCsvOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrExportBankTransferCsvMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id/bank-transfer.csv" }] as const;
 
 export function hrExportBankTransferCsvMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrExportBankTransferCsvMutationKey();
   return mutationOptions<
-    HrExportBankTransferCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportBankTransferCsvStatus400
-      | HrExportBankTransferCsvStatus401
-      | HrExportBankTransferCsvStatus403
-      | HrExportBankTransferCsvStatus404
-      | HrExportBankTransferCsvStatus409
-      | HrExportBankTransferCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportBankTransferCsvOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrExportBankTransferCsvMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/bank-transfer.csv`
  * @description Net pay per payslip in the organisation's configured columns. Bank account numbers are not stored, so that column reads NOT STORED. Needs organisation-wide hr.payroll.export and two-step verification; audited.
  * @summary Export the bank-transfer file
- * {@link /api/v1/hr/payroll/periods/:period_id/bank-transfer.csv}
  */
 export function useHrExportBankTransferCsv<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrExportBankTransferCsvStatus200,
+      string,
       ResponseErrorConfig<
-        | HrExportBankTransferCsvStatus400
-        | HrExportBankTransferCsvStatus401
-        | HrExportBankTransferCsvStatus403
-        | HrExportBankTransferCsvStatus404
-        | HrExportBankTransferCsvStatus409
-        | HrExportBankTransferCsvStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrExportBankTransferCsvOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrExportBankTransferCsv<TContext>(
   const baseOptions = hrExportBankTransferCsvMutationOptions(
     config
   ) as UseMutationOptions<
-    HrExportBankTransferCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportBankTransferCsvStatus400
-      | HrExportBankTransferCsvStatus401
-      | HrExportBankTransferCsvStatus403
-      | HrExportBankTransferCsvStatus404
-      | HrExportBankTransferCsvStatus409
-      | HrExportBankTransferCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportBankTransferCsvOptions,
     TContext
   >;
 
   return useMutation<
-    HrExportBankTransferCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportBankTransferCsvStatus400
-      | HrExportBankTransferCsvStatus401
-      | HrExportBankTransferCsvStatus403
-      | HrExportBankTransferCsvStatus404
-      | HrExportBankTransferCsvStatus409
-      | HrExportBankTransferCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportBankTransferCsvOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrExportBankTransferCsv<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrExportBankTransferCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportBankTransferCsvStatus400
-      | HrExportBankTransferCsvStatus401
-      | HrExportBankTransferCsvStatus403
-      | HrExportBankTransferCsvStatus404
-      | HrExportBankTransferCsvStatus409
-      | HrExportBankTransferCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportBankTransferCsvOptions,
     TContext

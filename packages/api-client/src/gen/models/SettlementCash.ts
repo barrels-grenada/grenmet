@@ -5,7 +5,6 @@
 
 /**
  * @description Cash across every till. Difference counts closed tills only.
- * @type object
  */
 export type SettlementCash = {
   collected_minor: number;

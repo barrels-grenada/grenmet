@@ -11,13 +11,17 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterValidateSynopObservation } from "../clients/eregisterValidateSynopObservation.js";
-import type {
-  EregisterValidateSynopObservationOptions,
-  EregisterValidateSynopObservationStatus200,
-  EregisterValidateSynopObservationStatus401,
-  EregisterValidateSynopObservationStatus403,
-  EregisterValidateSynopObservationStatus422,
-} from "../models/EregisterValidateSynopObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SynopValidationRequest } from "../models/SynopValidationRequest.js";
+import type { SynopValidationResponse } from "../models/SynopValidationResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterValidateSynopObservationOptions = {
+  body: SynopValidationRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterValidateSynopObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/validate-synop" }] as const;
@@ -26,17 +30,16 @@ export function eregisterValidateSynopObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterValidateSynopObservationMutationKey();
   return mutationOptions<
-    EregisterValidateSynopObservationStatus200,
-    ResponseErrorConfig<
-      | EregisterValidateSynopObservationStatus401
-      | EregisterValidateSynopObservationStatus403
-      | EregisterValidateSynopObservationStatus422
-    >,
+    SynopValidationResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     EregisterValidateSynopObservationOptions,
     TContext
   >({
@@ -52,24 +55,29 @@ export function eregisterValidateSynopObservationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/eregister/observations/validate-synop`
  * @description Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).
  * @summary Validate a SYNOP observation
- * {@link /api/v1/eregister/observations/validate-synop}
  */
 export function useEregisterValidateSynopObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterValidateSynopObservationStatus200,
-      ResponseErrorConfig<
-        | EregisterValidateSynopObservationStatus401
-        | EregisterValidateSynopObservationStatus403
-        | EregisterValidateSynopObservationStatus422
-      >,
+      SynopValidationResponse,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       EregisterValidateSynopObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,23 +90,15 @@ export function useEregisterValidateSynopObservation<TContext>(
   const baseOptions = eregisterValidateSynopObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterValidateSynopObservationStatus200,
-    ResponseErrorConfig<
-      | EregisterValidateSynopObservationStatus401
-      | EregisterValidateSynopObservationStatus403
-      | EregisterValidateSynopObservationStatus422
-    >,
+    SynopValidationResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     EregisterValidateSynopObservationOptions,
     TContext
   >;
 
   return useMutation<
-    EregisterValidateSynopObservationStatus200,
-    ResponseErrorConfig<
-      | EregisterValidateSynopObservationStatus401
-      | EregisterValidateSynopObservationStatus403
-      | EregisterValidateSynopObservationStatus422
-    >,
+    SynopValidationResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     EregisterValidateSynopObservationOptions,
     TContext
   >(
@@ -109,12 +109,8 @@ export function useEregisterValidateSynopObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterValidateSynopObservationStatus200,
-    ResponseErrorConfig<
-      | EregisterValidateSynopObservationStatus401
-      | EregisterValidateSynopObservationStatus403
-      | EregisterValidateSynopObservationStatus422
-    >,
+    SynopValidationResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     EregisterValidateSynopObservationOptions,
     TContext
   >;

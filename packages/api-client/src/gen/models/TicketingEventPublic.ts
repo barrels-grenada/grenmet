@@ -7,29 +7,21 @@ import type { TicketingEventStatus } from "./TicketingEventStatus.js";
 
 export type TicketingEventPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   event_date: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   closes_at: string;
   status: TicketingEventStatus;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   organisation_id?: string | null;

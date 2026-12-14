@@ -7,9 +7,7 @@ import type { InvoiceLineInput } from "./InvoiceLineInput.js";
 
 export type InvoiceDraftWrite = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   notes?: string | null;

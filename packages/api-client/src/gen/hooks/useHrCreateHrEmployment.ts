@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateHrEmployment } from "../clients/hrCreateHrEmployment.js";
-import type {
-  HrCreateHrEmploymentOptions,
-  HrCreateHrEmploymentStatus201,
-  HrCreateHrEmploymentStatus400,
-  HrCreateHrEmploymentStatus401,
-  HrCreateHrEmploymentStatus403,
-  HrCreateHrEmploymentStatus404,
-  HrCreateHrEmploymentStatus422,
-} from "../models/HrCreateHrEmployment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmploymentCreate } from "../models/EmploymentCreate.js";
+import type { EmploymentRecordPublic } from "../models/EmploymentRecordPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateHrEmploymentOptions = {
+  body: EmploymentCreate;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateHrEmploymentMutationKey = () =>
   [{ url: "/api/v1/hr/employment/:user_id" }] as const;
 
 export function hrCreateHrEmploymentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateHrEmploymentMutationKey();
   return mutationOptions<
-    HrCreateHrEmploymentStatus201,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
-      | HrCreateHrEmploymentStatus400
-      | HrCreateHrEmploymentStatus401
-      | HrCreateHrEmploymentStatus403
-      | HrCreateHrEmploymentStatus404
-      | HrCreateHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateHrEmploymentOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrCreateHrEmploymentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/employment/{user_id}`
  * @description Create a user's employment record (department, employee number, position). Supervisor or admin only.
  * @summary Create employment record
- * {@link /api/v1/hr/employment/:user_id}
  */
 export function useHrCreateHrEmployment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateHrEmploymentStatus201,
+      EmploymentRecordPublic,
       ResponseErrorConfig<
-        | HrCreateHrEmploymentStatus400
-        | HrCreateHrEmploymentStatus401
-        | HrCreateHrEmploymentStatus403
-        | HrCreateHrEmploymentStatus404
-        | HrCreateHrEmploymentStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateHrEmploymentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrCreateHrEmployment<TContext>(
   const baseOptions = hrCreateHrEmploymentMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateHrEmploymentStatus201,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
-      | HrCreateHrEmploymentStatus400
-      | HrCreateHrEmploymentStatus401
-      | HrCreateHrEmploymentStatus403
-      | HrCreateHrEmploymentStatus404
-      | HrCreateHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateHrEmploymentOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateHrEmploymentStatus201,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
-      | HrCreateHrEmploymentStatus400
-      | HrCreateHrEmploymentStatus401
-      | HrCreateHrEmploymentStatus403
-      | HrCreateHrEmploymentStatus404
-      | HrCreateHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateHrEmploymentOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrCreateHrEmployment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateHrEmploymentStatus201,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
-      | HrCreateHrEmploymentStatus400
-      | HrCreateHrEmploymentStatus401
-      | HrCreateHrEmploymentStatus403
-      | HrCreateHrEmploymentStatus404
-      | HrCreateHrEmploymentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateHrEmploymentOptions,
     TContext

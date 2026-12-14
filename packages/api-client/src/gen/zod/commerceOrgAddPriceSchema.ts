@@ -9,48 +9,67 @@ import { priceCreateSchema } from "./priceCreateSchema.js";
 import { pricePublicSchema } from "./pricePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const commerceOrgAddPricePathProductIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgAddPriceHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const commerceOrgAddPriceHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * PricePublic
+ */
 export const commerceOrgAddPriceStatus201Schema = pricePublicSchema;
 
-export const commerceOrgAddPriceStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddPriceStatus400Schema = apiErrorSchema;
 
-export const commerceOrgAddPriceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddPriceStatus401Schema = apiErrorSchema;
 
-export const commerceOrgAddPriceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddPriceStatus403Schema = apiErrorSchema;
 
-export const commerceOrgAddPriceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddPriceStatus404Schema = apiErrorSchema;
 
-export const commerceOrgAddPriceStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddPriceStatus409Schema = apiErrorSchema;
 
-export const commerceOrgAddPriceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const commerceOrgAddPriceStatus422Schema = validationErrorResponseSchema;
 
 export const commerceOrgAddPriceResponseSchema =
   commerceOrgAddPriceStatus201Schema;
@@ -64,23 +83,16 @@ export const commerceOrgAddPriceErrorSchema = z.union([
   commerceOrgAddPriceStatus422Schema,
 ]);
 
+/**
+ * PriceCreate
+ */
 export const commerceOrgAddPriceBodySchema = priceCreateSchema;
 
 export const commerceOrgAddPricePathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: commerceOrgAddPricePathProductIdSchema,
 });
 
 export const commerceOrgAddPriceHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation": commerceOrgAddPriceHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": commerceOrgAddPriceHeaderIdempotencyKeySchema,
 });

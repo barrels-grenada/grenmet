@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * JanitorialSiteContractor
+ */
 export const janitorialSiteContractorSchema = z.object({
+  /**
+   * Contractorid
+   */
   contractorId: z.uuid(),
+  /**
+   * Contractorname
+   */
   contractorName: z.string(),
+  /**
+   * Startson
+   */
   startsOn: z.iso.date(),
-  endsOn: z.union([z.iso.date(), z.null()]),
+  /**
+   * Endson
+   */
+  endsOn: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Revision
+   */
   revision: z.int(),
 });

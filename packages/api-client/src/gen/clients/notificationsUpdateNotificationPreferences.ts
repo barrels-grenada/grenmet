@@ -4,22 +4,40 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  NotificationsUpdateNotificationPreferencesOptions,
-  NotificationsUpdateNotificationPreferencesResponses,
-} from "../models/NotificationsUpdateNotificationPreferences.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationPreferencePublic } from "../models/NotificationPreferencePublic.js";
+import type { NotificationPreferenceUpdateList } from "../models/NotificationPreferenceUpdateList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsUpdateNotificationPreferencesResponses = {
+  "200": NotificationPreferencePublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/notifications/preferences`
  * @description Turn the bell and email on or off per notification (leave a channel out to keep it). Urgent notifications always appear in the bell; approval requests cannot be muted by email.
  * @summary Update my bell and email preferences
- * {@link /api/v1/notifications/preferences}
  */
 export function notificationsUpdateNotificationPreferences<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    NotificationsUpdateNotificationPreferencesOptions,
+    {
+      body: NotificationPreferenceUpdateList;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
     ThrowOnError
   >
 ): Unwrappable<
@@ -28,21 +46,24 @@ export function notificationsUpdateNotificationPreferences<
     ThrowOnError
   >
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<
+      NotificationsUpdateNotificationPreferencesResponses,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      NotificationsUpdateNotificationPreferencesResponses,
+      ThrowOnError
+    >({
       method: "PUT",
       url: "/api/v1/notifications/preferences",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        NotificationsUpdateNotificationPreferencesResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

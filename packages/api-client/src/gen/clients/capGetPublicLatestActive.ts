@@ -4,30 +4,41 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetPublicLatestActiveOptions,
-  CapGetPublicLatestActiveResponses,
-} from "../models/CapGetPublicLatestActive.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { CapAlertListPublicView } from "../models/CapAlertListPublicView.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetPublicLatestActiveResponses = {
+  "200": CapAlertListPublicView;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/cap/latest-active`
  * @description Returns currently active public CAP alerts. The response is briefly cached for public feed consumers.
  * @summary List active public CAP alerts
- * {@link /api/cap/latest-active}
  */
 export function capGetPublicLatestActive<ThrowOnError extends boolean = true>(
-  options: Options<CapGetPublicLatestActiveOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetPublicLatestActiveResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapGetPublicLatestActiveResponses, ThrowOnError>
+  >(
+    apiClient<CapGetPublicLatestActiveResponses, ThrowOnError>({
       method: "GET",
       url: "/api/cap/latest-active",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CapGetPublicLatestActiveResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

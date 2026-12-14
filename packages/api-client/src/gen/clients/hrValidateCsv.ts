@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrValidateCsvOptions,
-  HrValidateCsvResponses,
-} from "../models/HrValidateCsv.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterCsvValidationRequest } from "../models/RosterCsvValidationRequest.js";
+import type { RosterCsvValidationResponse } from "../models/RosterCsvValidationResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrValidateCsvResponses = {
+  "200": RosterCsvValidationResponse;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/rosters/import-csv/validate`
  * @description Validate CSV content for roster import. Requires roster.import permission.
  * @summary Validate roster CSV
- * {@link /api/v1/hr/rosters/import-csv/validate}
  */
 export function hrValidateCsv<ThrowOnError extends boolean = true>(
-  options: Options<HrValidateCsvOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterCsvValidationRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrValidateCsvResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrValidateCsvResponses, ThrowOnError>>(
+    apiClient<HrValidateCsvResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/rosters/import-csv/validate",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrValidateCsvResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

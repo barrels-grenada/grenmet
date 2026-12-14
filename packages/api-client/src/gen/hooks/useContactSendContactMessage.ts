@@ -11,27 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { contactSendContactMessage } from "../clients/contactSendContactMessage.js";
-import type {
-  ContactSendContactMessageOptions,
-  ContactSendContactMessageStatus202,
-  ContactSendContactMessageStatus400,
-  ContactSendContactMessageStatus422,
-} from "../models/ContactSendContactMessage.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactMessageAccepted } from "../models/ContactMessageAccepted.js";
+import type { ContactMessageCreate } from "../models/ContactMessageCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactSendContactMessageOptions = {
+  body: ContactMessageCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const contactSendContactMessageMutationKey = () =>
   [{ url: "/api/v1/contact/messages" }] as const;
 
 export function contactSendContactMessageMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = contactSendContactMessageMutationKey();
   return mutationOptions<
-    ContactSendContactMessageStatus202,
-    ResponseErrorConfig<
-      ContactSendContactMessageStatus400 | ContactSendContactMessageStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     ContactSendContactMessageOptions,
     TContext
   >({
@@ -47,23 +53,30 @@ export function contactSendContactMessageMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/contact/messages`
  * @description Deprecated: use `POST /contact/public/{site_key}/messages`. Public contact form. Stores the message and emails it to the site's inbox. Verifies the Turnstile token when enforcement is enabled.
  * @summary Send a website contact message
  * @deprecated
- * {@link /api/v1/contact/messages}
  */
 export function useContactSendContactMessage<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ContactSendContactMessageStatus202,
-      ResponseErrorConfig<
-        ContactSendContactMessageStatus400 | ContactSendContactMessageStatus422
-      >,
+      ContactMessageAccepted,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       ContactSendContactMessageOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,19 +88,15 @@ export function useContactSendContactMessage<TContext>(
   const baseOptions = contactSendContactMessageMutationOptions(
     config
   ) as UseMutationOptions<
-    ContactSendContactMessageStatus202,
-    ResponseErrorConfig<
-      ContactSendContactMessageStatus400 | ContactSendContactMessageStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     ContactSendContactMessageOptions,
     TContext
   >;
 
   return useMutation<
-    ContactSendContactMessageStatus202,
-    ResponseErrorConfig<
-      ContactSendContactMessageStatus400 | ContactSendContactMessageStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     ContactSendContactMessageOptions,
     TContext
   >(
@@ -98,10 +107,8 @@ export function useContactSendContactMessage<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ContactSendContactMessageStatus202,
-    ResponseErrorConfig<
-      ContactSendContactMessageStatus400 | ContactSendContactMessageStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     ContactSendContactMessageOptions,
     TContext
   >;

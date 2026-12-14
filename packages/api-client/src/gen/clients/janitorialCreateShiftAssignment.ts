@@ -4,39 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialCreateShiftAssignmentOptions,
-  JanitorialCreateShiftAssignmentResponses,
-} from "../models/JanitorialCreateShiftAssignment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialShiftAssignment } from "../models/JanitorialShiftAssignment.js";
+import type { ShiftAssignmentCreate } from "../models/ShiftAssignmentCreate.js";
+
+type JanitorialCreateShiftAssignmentResponses = {
+  "201": JanitorialShiftAssignment;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/shift-assignments`
  * @description Schedules one staff member on one shift and zone for a date. A person can hold one scheduled assignment per shift and date.
  * @summary Assign a staff member to a zone for a shift
- * {@link /api/v1/janitorial/shift-assignments}
  */
 export function janitorialCreateShiftAssignment<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<JanitorialCreateShiftAssignmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ShiftAssignmentCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<JanitorialCreateShiftAssignmentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialCreateShiftAssignmentResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialCreateShiftAssignmentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/shift-assignments",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialCreateShiftAssignmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

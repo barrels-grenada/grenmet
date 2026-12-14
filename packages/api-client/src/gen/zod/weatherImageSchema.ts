@@ -5,36 +5,138 @@
 
 import * as z from "zod";
 
+/**
+ * WeatherImage
+ */
 export const weatherImageSchema = z.object({
-  archiveObservedAt: z.union([z.iso.datetime(), z.null()]).optional(),
-  archiveNominalTime: z.union([z.iso.datetime(), z.null()]).optional(),
-  firstRetrievedAt: z.union([z.iso.datetime(), z.null()]).optional(),
-  latestRetrievedAt: z.union([z.iso.datetime(), z.null()]).optional(),
-  verificationStatus: z.union([z.string(), z.null()]).optional(),
-  verifiedSha256: z.union([z.string(), z.null()]).optional(),
-  verifiedByteSize: z.union([z.int(), z.null()]).optional(),
-  replicaState: z.union([z.string(), z.null()]).optional(),
-  productKey: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Archiveobservedat
+   */
+  archiveObservedAt: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Archivenominaltime
+   */
+  archiveNominalTime: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Firstretrievedat
+   */
+  firstRetrievedAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Latestretrievedat
+   */
+  latestRetrievedAt: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Verificationstatus
+   */
+  verificationStatus: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Verifiedsha256
+   */
+  verifiedSha256: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Verifiedbytesize
+   */
+  verifiedByteSize: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Replicastate
+   */
+  replicaState: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Productkey
+   */
+  productKey: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Timebasis
+   */
   timeBasis: z.string().optional().default("legacy_unknown"),
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Storagepath
+   */
   storagePath: z.string(),
-  width: z.union([z.int(), z.null()]),
-  height: z.union([z.int(), z.null()]),
-  spiderName: z.union([z.string(), z.null()]),
-  fileFormat: z.union([z.string(), z.null()]),
-  isAnimated: z.union([z.boolean(), z.null()]),
-  fileSizeBytes: z.union([z.int(), z.null()]),
+  /**
+   * Width
+   */
+  width: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Height
+   */
+  height: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Spidername
+   */
+  spiderName: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Fileformat
+   */
+  fileFormat: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Isanimated
+   */
+  isAnimated: z.union([z.boolean(), z.null().nullable()]),
+  /**
+   * Filesizebytes
+   */
+  fileSizeBytes: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Fetchedat
+   */
   fetchedAt: z.iso.datetime(),
-  name: z.union([z.string(), z.null()]),
-  imageUrl: z.union([z.string(), z.null()]),
-  parentUrl: z.union([z.string(), z.null()]),
-  pageTitle: z.union([z.string(), z.null()]),
-  sourceModified: z.union([z.iso.datetime(), z.null()]),
-  observationTime: z.union([z.iso.datetime(), z.null()]),
-  etag: z.union([z.string(), z.null()]),
-  checksum: z.union([z.string(), z.null()]),
-  downloadStatus: z.union([z.string(), z.null()]),
-  mode: z.union([z.string(), z.null()]),
-  frameCount: z.union([z.int(), z.null()]),
-  createdAt: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Name
+   */
+  name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Imageurl
+   */
+  imageUrl: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Parenturl
+   */
+  parentUrl: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Pagetitle
+   */
+  pageTitle: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Sourcemodified
+   */
+  sourceModified: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Observationtime
+   */
+  observationTime: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Etag
+   */
+  etag: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Checksum
+   */
+  checksum: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Downloadstatus
+   */
+  downloadStatus: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Mode
+   */
+  mode: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Framecount
+   */
+  frameCount: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Createdat
+   */
+  createdAt: z.union([z.iso.datetime(), z.null().nullable()]),
 });

@@ -4,35 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAcceptSuperuserInvitationOptions,
-  AuthAcceptSuperuserInvitationResponses,
-} from "../models/AuthAcceptSuperuserInvitation.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { SuperuserInvitationCodeVerify } from "../models/SuperuserInvitationCodeVerify.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAcceptSuperuserInvitationResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/superuser-invitations/accept`
  * @description Intentionally public: the token and the code emailed to the invited address are the proof. Grants superuser, clears the pending approval, audits the grant once and opens an account session. Single use; a wrong, expired, replayed or revoked invitation is refused with the same message.
  * @summary Accept a superuser invitation
- * {@link /api/v1/auth/superuser-invitations/accept}
  */
 export function authAcceptSuperuserInvitation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthAcceptSuperuserInvitationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SuperuserInvitationCodeVerify;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthAcceptSuperuserInvitationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAcceptSuperuserInvitationResponses, ThrowOnError>
+  >(
+    apiClient<AuthAcceptSuperuserInvitationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/superuser-invitations/accept",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAcceptSuperuserInvitationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

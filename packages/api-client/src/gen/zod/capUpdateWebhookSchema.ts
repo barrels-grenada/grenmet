@@ -8,23 +8,34 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capWebhookPublicSchema } from "./capWebhookPublicSchema.js";
 import { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 
+/**
+ * Webhook Id
+ */
 export const capUpdateWebhookPathWebhookIdSchema = z.uuid();
 
-export const capUpdateWebhookStatus200Schema = capWebhookPublicSchema.describe(
-  "A webhook as staff see it. The signing secret is not part of this shape."
-);
+/**
+ * CapWebhookPublic
+ * A webhook as staff see it. The signing secret is not part of this shape.
+ */
+export const capUpdateWebhookStatus200Schema = capWebhookPublicSchema;
 
-export const capUpdateWebhookStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdateWebhookStatus401Schema = apiErrorSchema;
 
-export const capUpdateWebhookStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdateWebhookStatus403Schema = apiErrorSchema;
 
-export const capUpdateWebhookStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdateWebhookStatus404Schema = apiErrorSchema;
 
 export const capUpdateWebhookStatus422Schema = z.unknown();
 
@@ -37,10 +48,12 @@ export const capUpdateWebhookErrorSchema = z.union([
   capUpdateWebhookStatus422Schema,
 ]);
 
-export const capUpdateWebhookBodySchema = capWebhookUpdateSchema.describe(
-  "Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here."
-);
+/**
+ * CapWebhookUpdate
+ * Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here.
+ */
+export const capUpdateWebhookBodySchema = capWebhookUpdateSchema;
 
 export const capUpdateWebhookPathSchema = z.object({
-  webhook_id: z.uuid(),
+  webhook_id: capUpdateWebhookPathWebhookIdSchema,
 });

@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { bookingWorkingPeriodPublicSchema } from "./bookingWorkingPeriodPublicSchema.js";
 
+/**
+ * BookingProviderSettings
+ */
 export const bookingProviderSettingsSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
-  user_id: z.union([z.uuid(), z.null()]),
+  /**
+   * User Id
+   */
+  user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Sort Order
+   */
   sort_order: z.int(),
+  /**
+   * Service Ids
+   */
   service_ids: z.array(z.uuid()),
+  /**
+   * Working Hours
+   */
   working_hours: z.array(bookingWorkingPeriodPublicSchema),
 });

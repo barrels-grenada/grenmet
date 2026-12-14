@@ -3,40 +3,82 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  WxproductsProductRevisionPdfOptions,
-  WxproductsProductRevisionPdfResponses,
-} from "../models/WxproductsProductRevisionPdf.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsProductRevisionPdfResponses = {
+  "200": Blob;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "404": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
+
+type WxproductsProductRevisionPdfResponseHeaders = {
+  "200": {
+    "Content-Disposition"?: string;
+  };
+};
 
 /**
+ * `GET /api/v1/wxproducts/products/{product_id}/revisions/{revision}/pdf`
  * @description Staff-only saved revision export; drafts and historical publications are explicitly labelled. Does not publish or change records. Every authored kind has a sheet, including the Marine Forecast and Climate Bulletin; a kind with no layout returns 422. The download file name is human and dated, for example 'GMS Morning Forecast 2026-10-23 0700 (rev 3).pdf'.
  * @summary Download a saved weather revision PDF
- * {@link /api/v1/wxproducts/products/:product_id/revisions/:revision/pdf}
  */
 export function wxproductsProductRevisionPdf<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsProductRevisionPdfOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        product_id: string;
+        revision: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
-  RequestResult<WxproductsProductRevisionPdfResponses, ThrowOnError>
+  RequestResultWithHeaders<
+    WxproductsProductRevisionPdfResponses,
+    WxproductsProductRevisionPdfResponseHeaders,
+    ThrowOnError
+  >
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      WxproductsProductRevisionPdfResponses,
+      WxproductsProductRevisionPdfResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      WxproductsProductRevisionPdfResponses,
+      ThrowOnError,
+      WxproductsProductRevisionPdfResponseHeaders
+    >({
       method: "GET",
       url: "/api/v1/wxproducts/products/{product_id}/revisions/{revision}/pdf",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
-      responseType: "blob",
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsProductRevisionPdfResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

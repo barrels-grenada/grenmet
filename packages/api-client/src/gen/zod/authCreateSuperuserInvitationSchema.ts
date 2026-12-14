@@ -8,23 +8,41 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { superuserInvitationCreateSchema } from "./superuserInvitationCreateSchema.js";
 import { superuserInvitationPublicSchema } from "./superuserInvitationPublicSchema.js";
 
+/**
+ * SuperuserInvitationPublic
+ */
 export const authCreateSuperuserInvitationStatus201Schema =
   superuserInvitationPublicSchema;
 
-export const authCreateSuperuserInvitationStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateSuperuserInvitationStatus400Schema = apiErrorSchema;
 
-export const authCreateSuperuserInvitationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateSuperuserInvitationStatus401Schema = apiErrorSchema;
 
-export const authCreateSuperuserInvitationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateSuperuserInvitationStatus403Schema = apiErrorSchema;
 
-export const authCreateSuperuserInvitationStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateSuperuserInvitationStatus422Schema = apiErrorSchema;
 
-export const authCreateSuperuserInvitationStatus429Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateSuperuserInvitationStatus429Schema = apiErrorSchema;
 
 export const authCreateSuperuserInvitationResponseSchema =
   authCreateSuperuserInvitationStatus201Schema;
@@ -37,5 +55,8 @@ export const authCreateSuperuserInvitationErrorSchema = z.union([
   authCreateSuperuserInvitationStatus429Schema,
 ]);
 
+/**
+ * SuperuserInvitationCreate
+ */
 export const authCreateSuperuserInvitationBodySchema =
   superuserInvitationCreateSchema;

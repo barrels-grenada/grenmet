@@ -11,13 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsReschedulePublicBooking } from "../clients/bookingsReschedulePublicBooking.js";
-import type {
-  BookingsReschedulePublicBookingOptions,
-  BookingsReschedulePublicBookingStatus200,
-  BookingsReschedulePublicBookingStatus404,
-  BookingsReschedulePublicBookingStatus409,
-  BookingsReschedulePublicBookingStatus422,
-} from "../models/BookingsReschedulePublicBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingPublicDetail } from "../models/BookingPublicDetail.js";
+import type { BookingPublicReschedule } from "../models/BookingPublicReschedule.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsReschedulePublicBookingOptions = {
+  body: BookingPublicReschedule;
+  path: {
+    token: string;
+  };
+  query?: {
+    business?: string | null;
+  };
+  headers?: never;
+};
 
 export const bookingsReschedulePublicBookingMutationKey = () =>
   [{ url: "/api/v1/bookings/public/bookings/:token/reschedule" }] as const;
@@ -26,17 +34,16 @@ export function bookingsReschedulePublicBookingMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsReschedulePublicBookingMutationKey();
   return mutationOptions<
-    BookingsReschedulePublicBookingStatus200,
-    ResponseErrorConfig<
-      | BookingsReschedulePublicBookingStatus404
-      | BookingsReschedulePublicBookingStatus409
-      | BookingsReschedulePublicBookingStatus422
-    >,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsReschedulePublicBookingOptions,
     TContext
   >({
@@ -54,24 +61,29 @@ export function bookingsReschedulePublicBookingMutationOptions<
 }
 
 /**
+ * `POST /api/v1/bookings/public/bookings/{token}/reschedule`
  * @description Moves the booking to another open slot with the same provider and service; the booking stays active and keeps its token. 409 when the slot is taken or the booking is inside the cancellation cutoff.
  * @summary Move a booking to another slot
- * {@link /api/v1/bookings/public/bookings/:token/reschedule}
  */
 export function useBookingsReschedulePublicBooking<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsReschedulePublicBookingStatus200,
-      ResponseErrorConfig<
-        | BookingsReschedulePublicBookingStatus404
-        | BookingsReschedulePublicBookingStatus409
-        | BookingsReschedulePublicBookingStatus422
-      >,
+      BookingPublicDetail,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       BookingsReschedulePublicBookingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,23 +95,15 @@ export function useBookingsReschedulePublicBooking<TContext>(
   const baseOptions = bookingsReschedulePublicBookingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsReschedulePublicBookingStatus200,
-    ResponseErrorConfig<
-      | BookingsReschedulePublicBookingStatus404
-      | BookingsReschedulePublicBookingStatus409
-      | BookingsReschedulePublicBookingStatus422
-    >,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsReschedulePublicBookingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsReschedulePublicBookingStatus200,
-    ResponseErrorConfig<
-      | BookingsReschedulePublicBookingStatus404
-      | BookingsReschedulePublicBookingStatus409
-      | BookingsReschedulePublicBookingStatus422
-    >,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsReschedulePublicBookingOptions,
     TContext
   >(
@@ -110,12 +114,8 @@ export function useBookingsReschedulePublicBooking<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsReschedulePublicBookingStatus200,
-    ResponseErrorConfig<
-      | BookingsReschedulePublicBookingStatus404
-      | BookingsReschedulePublicBookingStatus409
-      | BookingsReschedulePublicBookingStatus422
-    >,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsReschedulePublicBookingOptions,
     TContext
   >;

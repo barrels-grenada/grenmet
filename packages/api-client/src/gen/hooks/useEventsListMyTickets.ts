@@ -11,34 +11,39 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListMyTickets } from "../clients/eventsListMyTickets.js";
-import type {
-  EventsListMyTicketsStatus200,
-  EventsListMyTicketsStatus401,
-  EventsListMyTicketsStatus404,
-  EventsListMyTicketsStatus422,
-  EventsListMyTicketsStatus429,
-} from "../models/EventsListMyTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketSummary } from "../models/TicketSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListMyTicketsStatus200 = TicketSummary[];
+
+type EventsListMyTicketsStatus429 = ApiError | ErrorMessage;
 
 export const eventsListMyTicketsQueryKey = () =>
   [{ url: "/api/v1/events/me/tickets" }] as const;
 
-type EventsListMyTicketsQueryKey = ReturnType<
+export type EventsListMyTicketsQueryKey = ReturnType<
   typeof eventsListMyTicketsQueryKey
 >;
 
 export function eventsListMyTicketsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListMyTicketsQueryKey();
   return queryOptions<
     EventsListMyTicketsStatus200,
     ResponseErrorConfig<
-      | EventsListMyTicketsStatus401
-      | EventsListMyTicketsStatus404
-      | EventsListMyTicketsStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsListMyTicketsStatus429
     >,
     EventsListMyTicketsStatus200,
@@ -56,9 +61,9 @@ export function eventsListMyTicketsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/me/tickets`
  * @description The member's tickets, soonest event first, including cancelled ones.
  * @summary List my tickets
- * {@link /api/v1/events/me/tickets}
  */
 export function useEventsListMyTickets<
   TData = EventsListMyTicketsStatus200,
@@ -70,9 +75,9 @@ export function useEventsListMyTickets<
       QueryObserverOptions<
         EventsListMyTicketsStatus200,
         ResponseErrorConfig<
-          | EventsListMyTicketsStatus401
-          | EventsListMyTicketsStatus404
-          | EventsListMyTicketsStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsListMyTicketsStatus429
         >,
         TData,
@@ -81,7 +86,16 @@ export function useEventsListMyTickets<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +113,12 @@ export function useEventsListMyTickets<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsListMyTicketsStatus401
-      | EventsListMyTicketsStatus404
-      | EventsListMyTicketsStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsListMyTicketsStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

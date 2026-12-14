@@ -9,32 +9,46 @@ import { itemCreateSchema } from "./itemCreateSchema.js";
 import { itemPublicSchema } from "./itemPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ItemPublic
+ */
 export const storesCreateItemStatus201Schema = itemPublicSchema;
 
-export const storesCreateItemStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateItemStatus400Schema = apiErrorSchema;
 
-export const storesCreateItemStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateItemStatus401Schema = apiErrorSchema;
 
-export const storesCreateItemStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateItemStatus403Schema = apiErrorSchema;
 
-export const storesCreateItemStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateItemStatus404Schema = apiErrorSchema;
 
-export const storesCreateItemStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateItemStatus409Schema = apiErrorSchema;
 
-export const storesCreateItemStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const storesCreateItemStatus422Schema = validationErrorResponseSchema;
 
 export const storesCreateItemResponseSchema = storesCreateItemStatus201Schema;
 
@@ -47,4 +61,7 @@ export const storesCreateItemErrorSchema = z.union([
   storesCreateItemStatus422Schema,
 ]);
 
+/**
+ * ItemCreate
+ */
 export const storesCreateItemBodySchema = itemCreateSchema;

@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRevokeSuperuserInvitationOptions,
-  AuthRevokeSuperuserInvitationResponses,
-} from "../models/AuthRevokeSuperuserInvitation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SuperuserInvitationPublic } from "../models/SuperuserInvitationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRevokeSuperuserInvitationResponses = {
+  "200": SuperuserInvitationPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/superuser-invitations/{invitation_id}/revoke`
  * @description Superuser only, with a two-step sign-in. An open invitation stops working at once. Accepted, revoked and unknown invitations are refused.
  * @summary Revoke a superuser invitation
- * {@link /api/v1/auth/superuser-invitations/:invitation_id/revoke}
  */
 export function authRevokeSuperuserInvitation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthRevokeSuperuserInvitationOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        invitation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthRevokeSuperuserInvitationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthRevokeSuperuserInvitationResponses, ThrowOnError>
+  >(
+    apiClient<AuthRevokeSuperuserInvitationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/superuser-invitations/{invitation_id}/revoke",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthRevokeSuperuserInvitationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

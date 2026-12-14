@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * StepUpRequestRef
+ */
 export const stepUpRequestRefSchema = z.object({
+  /**
+   * Request Id
+   */
   request_id: z.string().min(32).max(256),
 });

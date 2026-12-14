@@ -13,9 +13,7 @@ import type { ListingCard } from "./ListingCard.js";
 
 export type GroupDetail = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   slug: string;

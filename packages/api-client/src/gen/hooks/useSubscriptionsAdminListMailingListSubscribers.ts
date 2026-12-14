@@ -11,15 +11,25 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { subscriptionsAdminListMailingListSubscribers } from "../clients/subscriptionsAdminListMailingListSubscribers.js";
-import type {
-  SubscriptionsAdminListMailingListSubscribersOptions,
-  SubscriptionsAdminListMailingListSubscribersStatus200,
-  SubscriptionsAdminListMailingListSubscribersStatus401,
-  SubscriptionsAdminListMailingListSubscribersStatus403,
-  SubscriptionsAdminListMailingListSubscribersStatus404,
-  SubscriptionsAdminListMailingListSubscribersStatus422,
-} from "../models/SubscriptionsAdminListMailingListSubscribers.js";
+import type { AdminListSubscriberPropertiesStatusEnum } from "../models/AdminListSubscriberPropertiesStatusEnum.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminListSubscriber } from "../models/PaginatedResponseAdminListSubscriber.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsAdminListMailingListSubscribersOptions = {
+  body?: never;
+  path: {
+    list_key: string;
+  };
+  query?: {
+    status?: AdminListSubscriberPropertiesStatusEnum | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const subscriptionsAdminListMailingListSubscribersQueryKey = ({
   path,
@@ -33,14 +43,17 @@ export const subscriptionsAdminListMailingListSubscribersQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type SubscriptionsAdminListMailingListSubscribersQueryKey = ReturnType<
+export type SubscriptionsAdminListMailingListSubscribersQueryKey = ReturnType<
   typeof subscriptionsAdminListMailingListSubscribersQueryKey
 >;
 
 export function subscriptionsAdminListMailingListSubscribersQueryOptions(
   { path, query }: SubscriptionsAdminListMailingListSubscribersOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = subscriptionsAdminListMailingListSubscribersQueryKey({
@@ -48,14 +61,11 @@ export function subscriptionsAdminListMailingListSubscribersQueryOptions(
     query,
   });
   return queryOptions<
-    SubscriptionsAdminListMailingListSubscribersStatus200,
+    PaginatedResponseAdminListSubscriber,
     ResponseErrorConfig<
-      | SubscriptionsAdminListMailingListSubscribersStatus401
-      | SubscriptionsAdminListMailingListSubscribersStatus403
-      | SubscriptionsAdminListMailingListSubscribersStatus404
-      | SubscriptionsAdminListMailingListSubscribersStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    SubscriptionsAdminListMailingListSubscribersStatus200,
+    PaginatedResponseAdminListSubscriber,
     typeof queryKey
   >({
     queryKey,
@@ -72,13 +82,13 @@ export function subscriptionsAdminListMailingListSubscribersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/subscriptions/admin/lists/{list_key}/subscribers`
  * @description Sign-ups of one list, newest first, paged in SQL. Without `status` only pending and confirmed rows are returned. Unsubscribed rows never carry an email. Needs `subscriptions.read`; every read is audited as `mailing_list_read` (counts only). 404 for an unknown list.
  * @summary List the sign-ups of one mailing list
- * {@link /api/v1/subscriptions/admin/lists/:list_key/subscribers}
  */
 export function useSubscriptionsAdminListMailingListSubscribers<
-  TData = SubscriptionsAdminListMailingListSubscribersStatus200,
-  TQueryData = SubscriptionsAdminListMailingListSubscribersStatus200,
+  TData = PaginatedResponseAdminListSubscriber,
+  TQueryData = PaginatedResponseAdminListSubscriber,
   TQueryKey extends
     QueryKey = SubscriptionsAdminListMailingListSubscribersQueryKey,
 >(
@@ -96,12 +106,9 @@ export function useSubscriptionsAdminListMailingListSubscribers<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        SubscriptionsAdminListMailingListSubscribersStatus200,
+        PaginatedResponseAdminListSubscriber,
         ResponseErrorConfig<
-          | SubscriptionsAdminListMailingListSubscribersStatus401
-          | SubscriptionsAdminListMailingListSubscribersStatus403
-          | SubscriptionsAdminListMailingListSubscribersStatus404
-          | SubscriptionsAdminListMailingListSubscribersStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -109,7 +116,16 @@ export function useSubscriptionsAdminListMailingListSubscribers<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -136,14 +152,9 @@ export function useSubscriptionsAdminListMailingListSubscribers<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | SubscriptionsAdminListMailingListSubscribersStatus401
-      | SubscriptionsAdminListMailingListSubscribersStatus403
-      | SubscriptionsAdminListMailingListSubscribersStatus404
-      | SubscriptionsAdminListMailingListSubscribersStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

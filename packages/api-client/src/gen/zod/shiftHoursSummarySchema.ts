@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * ShiftHoursSummary
+ */
 export const shiftHoursSummarySchema = z.object({
+  /**
+   * Shift Code
+   */
   shift_code: z.string(),
+  /**
+   * Total Roster Hours
+   */
   total_roster_hours: z.string(),
+  /**
+   * Total Actual Hours
+   */
   total_actual_hours: z.string(),
+  /**
+   * Total Overtime Hours
+   */
   total_overtime_hours: z.string(),
+  /**
+   * Total Break Hours
+   */
   total_break_hours: z.string(),
+  /**
+   * Entry Count
+   */
   entry_count: z.int(),
 });

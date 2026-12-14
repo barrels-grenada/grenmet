@@ -16,15 +16,11 @@ export type WebhookDeliveryPublic = {
   last_error?: string | null;
   next_attempt_at?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

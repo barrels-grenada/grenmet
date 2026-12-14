@@ -6,10 +6,21 @@
 import * as z from "zod";
 import { tableStateSchema } from "./tableStateSchema.js";
 
+/**
+ * TableStatePublic
+ */
 export const tableStatePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
-  rule_state: tableStateSchema.describe(
-    "PROVISIONAL tables can be previewed but never approved for issue."
-  ),
-  source_note: z.union([z.string(), z.null()]),
+  /**
+   * TableState
+   * PROVISIONAL tables can be previewed but never approved for issue.
+   */
+  rule_state: tableStateSchema,
+  /**
+   * Source Note
+   */
+  source_note: z.union([z.string(), z.null().nullable()]),
 });

@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsDeleteExternalCalendarOptions,
-  BookingsDeleteExternalCalendarResponses,
-} from "../models/BookingsDeleteExternalCalendar.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsDeleteExternalCalendarResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/bookings/org/external-calendars/{feed_id}`
  * @description Delete the calendar and the busy time it imported. A member needs `bookings.external_calendars.delete` (owners and admins hold it).
  * @summary Remove an external calendar
- * {@link /api/v1/bookings/org/external-calendars/:feed_id}
  */
 export function bookingsDeleteExternalCalendar<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsDeleteExternalCalendarOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        feed_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsDeleteExternalCalendarResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsDeleteExternalCalendarResponses, ThrowOnError>
+  >(
+    apiClient<BookingsDeleteExternalCalendarResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/bookings/org/external-calendars/{feed_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsDeleteExternalCalendarResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

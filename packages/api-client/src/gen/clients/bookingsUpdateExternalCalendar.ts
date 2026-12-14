@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsUpdateExternalCalendarOptions,
-  BookingsUpdateExternalCalendarResponses,
-} from "../models/BookingsUpdateExternalCalendar.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ExternalCalendarFeedPublic } from "../models/ExternalCalendarFeedPublic.js";
+import type { ExternalCalendarFeedUpdate } from "../models/ExternalCalendarFeedUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsUpdateExternalCalendarResponses = {
+  "200": ExternalCalendarFeedPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/bookings/org/external-calendars/{feed_id}`
  * @description Turn it on or off, or change its stale window. To change the address, remove it and add it again. A member needs `bookings.external_calendars.update` (owners and admins hold it).
  * @summary Update an external calendar
- * {@link /api/v1/bookings/org/external-calendars/:feed_id}
  */
 export function bookingsUpdateExternalCalendar<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsUpdateExternalCalendarOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ExternalCalendarFeedUpdate;
+      path: {
+        feed_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsUpdateExternalCalendarResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsUpdateExternalCalendarResponses, ThrowOnError>
+  >(
+    apiClient<BookingsUpdateExternalCalendarResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/bookings/org/external-calendars/{feed_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsUpdateExternalCalendarResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

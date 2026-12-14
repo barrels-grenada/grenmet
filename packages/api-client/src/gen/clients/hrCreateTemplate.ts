@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateTemplateOptions,
-  HrCreateTemplateResponses,
-} from "../models/HrCreateTemplate.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowTemplateCreate } from "../models/WorkflowTemplateCreate.js";
+import type { WorkflowTemplatePublic } from "../models/WorkflowTemplatePublic.js";
+
+type HrCreateTemplateResponses = {
+  "200": unknown;
+  "201": WorkflowTemplatePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/workflows/templates`
  * @description Create a new workflow template. Requires workflow.template.manage permission.
  * @summary Create workflow template
- * {@link /api/v1/hr/workflows/templates}
  */
 export function hrCreateTemplate<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateTemplateOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WorkflowTemplateCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateTemplateResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateTemplateResponses, ThrowOnError>>(
+    apiClient<HrCreateTemplateResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/workflows/templates",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateTemplateResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -8,43 +8,63 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseAdminRoleHolderSchema } from "./paginatedResponseAdminRoleHolderSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Role Id
+ */
 export const authAdminListRoleHoldersPathRoleIdSchema = z.uuid();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const authAdminListRoleHoldersQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const authAdminListRoleHoldersQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[AdminRoleHolder]
+ */
 export const authAdminListRoleHoldersStatus200Schema =
   paginatedResponseAdminRoleHolderSchema;
 
-export const authAdminListRoleHoldersStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListRoleHoldersStatus401Schema = apiErrorSchema;
 
-export const authAdminListRoleHoldersStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListRoleHoldersStatus403Schema = apiErrorSchema;
 
-export const authAdminListRoleHoldersStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListRoleHoldersStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAdminListRoleHoldersStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authAdminListRoleHoldersResponseSchema =
   authAdminListRoleHoldersStatus200Schema;
@@ -57,22 +77,10 @@ export const authAdminListRoleHoldersErrorSchema = z.union([
 ]);
 
 export const authAdminListRoleHoldersPathSchema = z.object({
-  role_id: z.uuid(),
+  role_id: authAdminListRoleHoldersPathRoleIdSchema,
 });
 
 export const authAdminListRoleHoldersQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: authAdminListRoleHoldersQueryPageSchema,
+  size: authAdminListRoleHoldersQuerySizeSchema,
 });

@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * CapEscalationSource
+ */
 export const capEscalationSourceSchema = z.object({
+  /**
+   * Product Id
+   */
   product_id: z.uuid(),
+  /**
+   * Revision
+   */
   revision: z.int(),
+  /**
+   * Kind
+   */
   kind: z.string(),
 });

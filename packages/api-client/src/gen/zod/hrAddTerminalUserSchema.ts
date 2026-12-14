@@ -9,28 +9,40 @@ import { terminalUserCreateSchema } from "./terminalUserCreateSchema.js";
 import { terminalUserPublicSchema } from "./terminalUserPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TerminalUserPublic
+ */
 export const hrAddTerminalUserStatus201Schema = terminalUserPublicSchema;
 
-export const hrAddTerminalUserStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrAddTerminalUserStatus400Schema = apiErrorSchema;
 
-export const hrAddTerminalUserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrAddTerminalUserStatus401Schema = apiErrorSchema;
 
-export const hrAddTerminalUserStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrAddTerminalUserStatus403Schema = apiErrorSchema;
 
-export const hrAddTerminalUserStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrAddTerminalUserStatus409Schema = apiErrorSchema;
 
-export const hrAddTerminalUserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrAddTerminalUserStatus422Schema = validationErrorResponseSchema;
 
 export const hrAddTerminalUserResponseSchema = hrAddTerminalUserStatus201Schema;
 
@@ -42,4 +54,7 @@ export const hrAddTerminalUserErrorSchema = z.union([
   hrAddTerminalUserStatus422Schema,
 ]);
 
+/**
+ * TerminalUserCreate
+ */
 export const hrAddTerminalUserBodySchema = terminalUserCreateSchema;

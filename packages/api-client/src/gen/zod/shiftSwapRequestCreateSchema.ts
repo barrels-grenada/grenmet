@@ -6,18 +6,60 @@
 import * as z from "zod";
 import { swapTypeSchema } from "./swapTypeSchema.js";
 
+/**
+ * ShiftSwapRequestCreate
+ */
 export const shiftSwapRequestCreateSchema = z.object({
-  signature_version: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Signature Version
+   */
+  signature_version: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Counterpart User Id
+   */
   counterpart_user_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * SwapType
+   */
   swap_type: swapTypeSchema.optional().default("TEMPORARY"),
+  /**
+   * Source Date
+   */
   source_date: z.iso.date(),
+  /**
+   * Source Shift Code
+   */
   source_shift_code: z.string().min(1).max(10),
+  /**
+   * Target Date
+   */
   target_date: z.iso.date(),
+  /**
+   * Target Shift Code
+   */
   target_shift_code: z.string().min(1).max(10),
-  effective_date: z.union([z.iso.date(), z.null()]).optional(),
-  restoration_date: z.union([z.iso.date(), z.null()]).optional(),
-  reason: z.union([z.string().max(1000), z.null()]).optional(),
+  /**
+   * Effective Date
+   */
+  effective_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Restoration Date
+   */
+  restoration_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Co Approver User Ids
+   */
   co_approver_user_ids: z.array(z.uuid()).optional(),
+  /**
+   * As Draft
+   */
   as_draft: z.boolean().optional().default(false),
 });

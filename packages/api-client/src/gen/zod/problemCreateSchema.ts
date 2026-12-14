@@ -6,10 +6,22 @@
 import * as z from "zod";
 import { cleanerProblemPropertiesCategoryEnumSchema } from "./cleanerProblemPropertiesCategoryEnumSchema.js";
 
+/**
+ * ProblemCreate
+ */
 export const problemCreateSchema = z.object({
+  /**
+   * Areaid
+   */
   areaId: z.int().min(1).max(2147483647),
   category: cleanerProblemPropertiesCategoryEnumSchema,
+  /**
+   * Description
+   */
   description: z.string().min(1).max(1000),
+  /**
+   * Idempotencykey
+   */
   idempotencyKey: z
     .union([
       z
@@ -17,7 +29,7 @@ export const problemCreateSchema = z.object({
         .min(8)
         .max(100)
         .regex(/^[A-Za-z0-9._:-]+$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
 });

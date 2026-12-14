@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrImportStaffBalances } from "../clients/hrImportStaffBalances.js";
-import type {
-  HrImportStaffBalancesOptions,
-  HrImportStaffBalancesStatus200,
-  HrImportStaffBalancesStatus401,
-  HrImportStaffBalancesStatus403,
-  HrImportStaffBalancesStatus404,
-  HrImportStaffBalancesStatus409,
-  HrImportStaffBalancesStatus422,
-} from "../models/HrImportStaffBalances.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BalanceImportRequest } from "../models/BalanceImportRequest.js";
+import type { BalanceImportResult } from "../models/BalanceImportResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportStaffBalancesOptions = {
+  body: BalanceImportRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrImportStaffBalancesMutationKey = () =>
   [{ url: "/api/v1/hr/setup/staff/balances/import" }] as const;
 
 export function hrImportStaffBalancesMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrImportStaffBalancesMutationKey();
   return mutationOptions<
-    HrImportStaffBalancesStatus200,
+    BalanceImportResult,
     ResponseErrorConfig<
-      | HrImportStaffBalancesStatus401
-      | HrImportStaffBalancesStatus403
-      | HrImportStaffBalancesStatus404
-      | HrImportStaffBalancesStatus409
-      | HrImportStaffBalancesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportStaffBalancesOptions,
     TContext
@@ -54,26 +55,31 @@ export function hrImportStaffBalancesMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/setup/staff/balances/import`
  * @description Reads a CSV with employee_number, leave_type and balance columns (other columns are ignored), checks every row, and posts through the leave ledger only when apply is true and every row is valid. Needs hr.setup.manage for the organisation named in the request; superusers may act for any organisation.
  * @summary Validate or apply opening leave balances from a CSV export
- * {@link /api/v1/hr/setup/staff/balances/import}
  */
 export function useHrImportStaffBalances<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrImportStaffBalancesStatus200,
+      BalanceImportResult,
       ResponseErrorConfig<
-        | HrImportStaffBalancesStatus401
-        | HrImportStaffBalancesStatus403
-        | HrImportStaffBalancesStatus404
-        | HrImportStaffBalancesStatus409
-        | HrImportStaffBalancesStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrImportStaffBalancesOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useHrImportStaffBalances<TContext>(
   const baseOptions = hrImportStaffBalancesMutationOptions(
     config
   ) as UseMutationOptions<
-    HrImportStaffBalancesStatus200,
+    BalanceImportResult,
     ResponseErrorConfig<
-      | HrImportStaffBalancesStatus401
-      | HrImportStaffBalancesStatus403
-      | HrImportStaffBalancesStatus404
-      | HrImportStaffBalancesStatus409
-      | HrImportStaffBalancesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportStaffBalancesOptions,
     TContext
   >;
 
   return useMutation<
-    HrImportStaffBalancesStatus200,
+    BalanceImportResult,
     ResponseErrorConfig<
-      | HrImportStaffBalancesStatus401
-      | HrImportStaffBalancesStatus403
-      | HrImportStaffBalancesStatus404
-      | HrImportStaffBalancesStatus409
-      | HrImportStaffBalancesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportStaffBalancesOptions,
     TContext
@@ -116,13 +114,9 @@ export function useHrImportStaffBalances<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrImportStaffBalancesStatus200,
+    BalanceImportResult,
     ResponseErrorConfig<
-      | HrImportStaffBalancesStatus401
-      | HrImportStaffBalancesStatus403
-      | HrImportStaffBalancesStatus404
-      | HrImportStaffBalancesStatus409
-      | HrImportStaffBalancesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportStaffBalancesOptions,
     TContext

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * VerificationStatus
+ */
 export const verificationStatusSchema = z.enum([
   "pending",
   "approved",

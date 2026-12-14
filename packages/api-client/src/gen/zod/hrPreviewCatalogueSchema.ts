@@ -8,30 +8,45 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { cataloguePreviewSchema } from "./cataloguePreviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrPreviewCatalogueQueryDepartmentIdSchema = z.string();
 
+/**
+ * CataloguePreview
+ */
 export const hrPreviewCatalogueStatus200Schema = cataloguePreviewSchema;
 
-export const hrPreviewCatalogueStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewCatalogueStatus401Schema = apiErrorSchema;
 
-export const hrPreviewCatalogueStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewCatalogueStatus403Schema = apiErrorSchema;
 
-export const hrPreviewCatalogueStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewCatalogueStatus404Schema = apiErrorSchema;
 
-export const hrPreviewCatalogueStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewCatalogueStatus409Schema = apiErrorSchema;
 
-export const hrPreviewCatalogueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrPreviewCatalogueStatus422Schema = validationErrorResponseSchema;
 
 export const hrPreviewCatalogueResponseSchema =
   hrPreviewCatalogueStatus200Schema;
@@ -45,5 +60,5 @@ export const hrPreviewCatalogueErrorSchema = z.union([
 ]);
 
 export const hrPreviewCatalogueQuerySchema = z.object({
-  department_id: z.string(),
+  department_id: hrPreviewCatalogueQueryDepartmentIdSchema,
 });

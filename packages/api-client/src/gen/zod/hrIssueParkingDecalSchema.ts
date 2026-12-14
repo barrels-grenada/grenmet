@@ -9,30 +9,45 @@ import { parkingPermitIssueSchema } from "./parkingPermitIssueSchema.js";
 import { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Permit Id
+ */
 export const hrIssueParkingDecalPathPermitIdSchema = z.uuid();
 
+/**
+ * ParkingPermitPublic
+ */
 export const hrIssueParkingDecalStatus200Schema = parkingPermitPublicSchema;
 
-export const hrIssueParkingDecalStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrIssueParkingDecalStatus400Schema = apiErrorSchema;
 
-export const hrIssueParkingDecalStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrIssueParkingDecalStatus401Schema = apiErrorSchema;
 
-export const hrIssueParkingDecalStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrIssueParkingDecalStatus403Schema = apiErrorSchema;
 
-export const hrIssueParkingDecalStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrIssueParkingDecalStatus404Schema = apiErrorSchema;
 
-export const hrIssueParkingDecalStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrIssueParkingDecalStatus422Schema = validationErrorResponseSchema;
 
 export const hrIssueParkingDecalResponseSchema =
   hrIssueParkingDecalStatus200Schema;
@@ -45,8 +60,11 @@ export const hrIssueParkingDecalErrorSchema = z.union([
   hrIssueParkingDecalStatus422Schema,
 ]);
 
+/**
+ * ParkingPermitIssue
+ */
 export const hrIssueParkingDecalBodySchema = parkingPermitIssueSchema;
 
 export const hrIssueParkingDecalPathSchema = z.object({
-  permit_id: z.uuid(),
+  permit_id: hrIssueParkingDecalPathPermitIdSchema,
 });

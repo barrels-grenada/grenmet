@@ -9,41 +9,63 @@ import { bookingStudioCancelSchema } from "./bookingStudioCancelSchema.js";
 import { bookingStudioDetailSchema } from "./bookingStudioDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const bookingsCancelStudioBookingPathBookingIdSchema = z
-  .uuid()
-  .describe("The booking's id.");
+/**
+ * Booking Id
+ * The booking's id.
+ */
+export const bookingsCancelStudioBookingPathBookingIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsCancelStudioBookingHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingStudioDetail
+ * A booking as the business sees it, with the customer's contact details.
+ */
 export const bookingsCancelStudioBookingStatus200Schema =
-  bookingStudioDetailSchema.describe(
-    "A booking as the business sees it, with the customer's contact details."
-  );
+  bookingStudioDetailSchema;
 
-export const bookingsCancelStudioBookingStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCancelStudioBookingStatus400Schema = apiErrorSchema;
 
-export const bookingsCancelStudioBookingStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCancelStudioBookingStatus401Schema = apiErrorSchema;
 
-export const bookingsCancelStudioBookingStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCancelStudioBookingStatus403Schema = apiErrorSchema;
 
-export const bookingsCancelStudioBookingStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCancelStudioBookingStatus404Schema = apiErrorSchema;
 
-export const bookingsCancelStudioBookingStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCancelStudioBookingStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsCancelStudioBookingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsCancelStudioBookingResponseSchema =
   bookingsCancelStudioBookingStatus200Schema;
@@ -57,17 +79,16 @@ export const bookingsCancelStudioBookingErrorSchema = z.union([
   bookingsCancelStudioBookingStatus422Schema,
 ]);
 
+/**
+ * BookingStudioCancel
+ */
 export const bookingsCancelStudioBookingBodySchema = bookingStudioCancelSchema;
 
 export const bookingsCancelStudioBookingPathSchema = z.object({
-  booking_id: z.uuid().describe("The booking's id."),
+  booking_id: bookingsCancelStudioBookingPathBookingIdSchema,
 });
 
 export const bookingsCancelStudioBookingHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsCancelStudioBookingHeaderXBarrelsOrganisationSchema,
 });

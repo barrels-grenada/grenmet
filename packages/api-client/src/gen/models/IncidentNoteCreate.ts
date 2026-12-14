@@ -7,12 +7,10 @@ export type IncidentNoteCreate = {
   /**
    * @minLength 1
    * @maxLength 5000
-   * @type string
    */
   text: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   private?: boolean;
 };

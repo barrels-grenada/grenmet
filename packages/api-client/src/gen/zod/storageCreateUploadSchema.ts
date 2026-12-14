@@ -9,33 +9,49 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { uploadRequestSchema } from "./uploadRequestSchema.js";
 import { uploadTicketSchema } from "./uploadTicketSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the upload belongs to (active member).
+ */
 export const storageCreateUploadHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe("Id of the organisation the upload belongs to (active member).");
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const storageCreateUploadStatus201Schema = uploadTicketSchema.describe(
-  "A short-lived presigned PUT. Send the file bytes with exactly these headers."
-);
+/**
+ * UploadTicket
+ * A short-lived presigned PUT. Send the file bytes with exactly these headers.
+ */
+export const storageCreateUploadStatus201Schema = uploadTicketSchema;
 
-export const storageCreateUploadStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCreateUploadStatus400Schema = apiErrorSchema;
 
-export const storageCreateUploadStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCreateUploadStatus401Schema = apiErrorSchema;
 
-export const storageCreateUploadStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCreateUploadStatus403Schema = apiErrorSchema;
 
-export const storageCreateUploadStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCreateUploadStatus404Schema = apiErrorSchema;
 
 export const storageCreateUploadStatus422Schema = z.unknown();
 
+/**
+ * Response 429 Storagecreateupload
+ */
 export const storageCreateUploadStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -56,11 +72,11 @@ export const storageCreateUploadErrorSchema = z.union([
   storageCreateUploadStatus503Schema,
 ]);
 
+/**
+ * UploadRequest
+ */
 export const storageCreateUploadBodySchema = uploadRequestSchema;
 
 export const storageCreateUploadHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the upload belongs to (active member)."),
+  "X-Barrels-Organisation": storageCreateUploadHeaderXBarrelsOrganisationSchema,
 });

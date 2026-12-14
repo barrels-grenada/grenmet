@@ -7,13 +7,11 @@ export type CaseRiskLikelihood = {
   /**
    * @minimum 1
    * @maximum 9
-   * @type integer
    */
   value: number;
   /**
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   label: string;
 };

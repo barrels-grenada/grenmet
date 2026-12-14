@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * ParkingPermitIssue
+ */
 export const parkingPermitIssueSchema = z.object({
+  /**
+   * Decal Number
+   */
   decal_number: z.string().min(1).max(50),
+  /**
+   * Valid From
+   */
   valid_from: z.iso.date(),
+  /**
+   * Valid To
+   */
   valid_to: z.iso.date(),
-  received_by: z.union([z.string().max(255), z.null()]).optional(),
+  /**
+   * Received By
+   */
+  received_by: z.union([z.string().max(255), z.null().nullable()]).optional(),
 });

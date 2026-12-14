@@ -11,41 +11,50 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsLoadProducts } from "../clients/wxproductsLoadProducts.js";
-import type {
-  WxproductsLoadProductsOptions,
-  WxproductsLoadProductsStatus200,
-  WxproductsLoadProductsStatus401,
-  WxproductsLoadProductsStatus403,
-  WxproductsLoadProductsStatus422,
-  WxproductsLoadProductsStatus503,
-} from "../models/WxproductsLoadProducts.js";
+import type { AuthoredProducts } from "../models/AuthoredProducts.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ForecastSourcePropertiesKindEnum } from "../models/ForecastSourcePropertiesKindEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadProductsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    kind?: ForecastSourcePropertiesKindEnum | null;
+    issue_date?: string | null;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: never;
+};
 
 export const wxproductsLoadProductsQueryKey = ({
   query,
 }: Omit<WxproductsLoadProductsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/wxproducts/products" }, ...(query ? [query] : [])] as const;
 
-type WxproductsLoadProductsQueryKey = ReturnType<
+export type WxproductsLoadProductsQueryKey = ReturnType<
   typeof wxproductsLoadProductsQueryKey
 >;
 
 export function wxproductsLoadProductsQueryOptions(
   { query }: WxproductsLoadProductsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsLoadProductsQueryKey({ query });
   return queryOptions<
-    WxproductsLoadProductsStatus200,
+    AuthoredProducts,
     ResponseErrorConfig<
-      | WxproductsLoadProductsStatus401
-      | WxproductsLoadProductsStatus403
-      | WxproductsLoadProductsStatus422
-      | WxproductsLoadProductsStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
-    WxproductsLoadProductsStatus200,
+    AuthoredProducts,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +70,13 @@ export function wxproductsLoadProductsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/products`
  * @description Page through all saved products the author may access, newest update first. Optionally filter by kind or issue date (including undated drafts).
  * @summary Load saved weather products
- * {@link /api/v1/wxproducts/products}
  */
 export function useWxproductsLoadProducts<
-  TData = WxproductsLoadProductsStatus200,
-  TQueryData = WxproductsLoadProductsStatus200,
+  TData = AuthoredProducts,
+  TQueryData = AuthoredProducts,
   TQueryKey extends QueryKey = WxproductsLoadProductsQueryKey,
 >(
   {
@@ -80,12 +89,12 @@ export function useWxproductsLoadProducts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsLoadProductsStatus200,
+        AuthoredProducts,
         ResponseErrorConfig<
-          | WxproductsLoadProductsStatus401
-          | WxproductsLoadProductsStatus403
-          | WxproductsLoadProductsStatus422
-          | WxproductsLoadProductsStatus503
+          | AuthoringError
+          | AuthoringError
+          | ValidationErrorResponse
+          | AuthoringError
         >,
         TData,
         TQueryData,
@@ -93,7 +102,16 @@ export function useWxproductsLoadProducts<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +133,9 @@ export function useWxproductsLoadProducts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsLoadProductsStatus401
-      | WxproductsLoadProductsStatus403
-      | WxproductsLoadProductsStatus422
-      | WxproductsLoadProductsStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

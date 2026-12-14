@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListDepartmentMembersOptions,
-  HrListDepartmentMembersResponses,
-} from "../models/HrListDepartmentMembers.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentMembersPublic } from "../models/DepartmentMembersPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListDepartmentMembersResponses = {
+  "200": DepartmentMembersPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/departments/{department_id}/members`
  * @description Return active members of a department with their employment details, for roster rows. Requires roster.view permission.
  * @summary List department members
- * {@link /api/v1/hr/departments/:department_id/members}
  */
 export function hrListDepartmentMembers<ThrowOnError extends boolean = true>(
-  options: Options<HrListDepartmentMembersOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListDepartmentMembersResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrListDepartmentMembersResponses, ThrowOnError>
+  >(
+    apiClient<HrListDepartmentMembersResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/departments/{department_id}/members",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListDepartmentMembersResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -9,7 +9,6 @@ export type TerminalReprocessPublic = {
   processed: number;
   /**
    * @description How many punches ended in each outcome. Zero when none did.
-   * @type object
    */
   outcomes: TerminalOutcomeCounts;
   remaining: number;

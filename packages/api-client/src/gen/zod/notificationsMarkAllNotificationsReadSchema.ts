@@ -8,19 +8,32 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { unreadCountPublicSchema } from "./unreadCountPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * UnreadCountPublic
+ */
 export const notificationsMarkAllNotificationsReadStatus200Schema =
   unreadCountPublicSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsMarkAllNotificationsReadStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsMarkAllNotificationsReadStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsMarkAllNotificationsReadStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const notificationsMarkAllNotificationsReadResponseSchema =
   notificationsMarkAllNotificationsReadStatus200Schema;

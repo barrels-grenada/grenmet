@@ -12,9 +12,7 @@ export type IncidentCategoryPublic = {
   manager_user_id: string | null;
   archived_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   checklist: IncidentChecklistItemPublic[];

@@ -9,12 +9,10 @@ export type ProductCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @description The unit a product is counted in. Quantities arrive with the stock slice.
-   * @type string
    */
   base_unit: BaseUnit;
 };

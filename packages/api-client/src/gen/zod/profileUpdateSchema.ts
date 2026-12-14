@@ -9,24 +9,58 @@ import { groupDetailPropertiesParishEnumSchema } from "./groupDetailPropertiesPa
 import { myProfilePropertiesIntentsItemsEnumSchema } from "./myProfilePropertiesIntentsItemsEnumSchema.js";
 import { myProfilePropertiesVisibilityEnumSchema } from "./myProfilePropertiesVisibilityEnumSchema.js";
 
+/**
+ * ProfileUpdate
+ */
 export const profileUpdateSchema = z.object({
+  /**
+   * Handle
+   */
   handle: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,29}$/), z.null()])
+    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,29}$/), z.null().nullable()])
     .optional(),
-  display_name: z.union([z.string().min(1).max(80), z.null()]).optional(),
-  headline: z.union([z.string().max(120), z.null()]).optional(),
-  bio: z.union([z.string().max(1000), z.null()]).optional(),
-  parish: z.union([groupDetailPropertiesParishEnumSchema, z.null()]).optional(),
+  /**
+   * Display Name
+   */
+  display_name: z
+    .union([z.string().min(1).max(80), z.null().nullable()])
+    .optional(),
+  /**
+   * Headline
+   */
+  headline: z.union([z.string().max(120), z.null().nullable()]).optional(),
+  /**
+   * Bio
+   */
+  bio: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Parish
+   */
+  parish: z
+    .union([groupDetailPropertiesParishEnumSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Interests
+   */
   interests: z
-    .union([z.array(groupDetailPropertiesCategoryEnumSchema).max(10), z.null()])
+    .union([
+      z.array(groupDetailPropertiesCategoryEnumSchema).max(10),
+      z.null().nullable(),
+    ])
     .optional(),
+  /**
+   * Intents
+   */
   intents: z
     .union([
       z.array(myProfilePropertiesIntentsItemsEnumSchema).max(5),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
+  /**
+   * Visibility
+   */
   visibility: z
-    .union([myProfilePropertiesVisibilityEnumSchema, z.null()])
+    .union([myProfilePropertiesVisibilityEnumSchema, z.null().nullable()])
     .optional(),
 });

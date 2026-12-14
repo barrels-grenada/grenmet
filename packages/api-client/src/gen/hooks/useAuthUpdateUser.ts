@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authUpdateUser } from "../clients/authUpdateUser.js";
-import type {
-  AuthUpdateUserOptions,
-  AuthUpdateUserStatus200,
-  AuthUpdateUserStatus401,
-  AuthUpdateUserStatus403,
-  AuthUpdateUserStatus404,
-  AuthUpdateUserStatus409,
-  AuthUpdateUserStatus422,
-} from "../models/AuthUpdateUser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { UserUpdate } from "../models/UserUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateUserOptions = {
+  body: UserUpdate;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authUpdateUserMutationKey = () =>
   [{ url: "/api/v1/auth/users/:user_id" }] as const;
 
 export function authUpdateUserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authUpdateUserMutationKey();
   return mutationOptions<
-    AuthUpdateUserStatus200,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthUpdateUserStatus401
-      | AuthUpdateUserStatus403
-      | AuthUpdateUserStatus404
-      | AuthUpdateUserStatus409
-      | AuthUpdateUserStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateUserOptions,
     TContext
@@ -55,26 +58,31 @@ export function authUpdateUserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/auth/users/{user_id}`
  * @description Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.
  * @summary Update user by ID
- * {@link /api/v1/auth/users/:user_id}
  */
 export function useAuthUpdateUser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthUpdateUserStatus200,
+      UserPublic,
       ResponseErrorConfig<
-        | AuthUpdateUserStatus401
-        | AuthUpdateUserStatus403
-        | AuthUpdateUserStatus404
-        | AuthUpdateUserStatus409
-        | AuthUpdateUserStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthUpdateUserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useAuthUpdateUser<TContext>(
   const baseOptions = authUpdateUserMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthUpdateUserStatus200,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthUpdateUserStatus401
-      | AuthUpdateUserStatus403
-      | AuthUpdateUserStatus404
-      | AuthUpdateUserStatus409
-      | AuthUpdateUserStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateUserOptions,
     TContext
   >;
 
   return useMutation<
-    AuthUpdateUserStatus200,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthUpdateUserStatus401
-      | AuthUpdateUserStatus403
-      | AuthUpdateUserStatus404
-      | AuthUpdateUserStatus409
-      | AuthUpdateUserStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateUserOptions,
     TContext
@@ -117,13 +117,9 @@ export function useAuthUpdateUser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthUpdateUserStatus200,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthUpdateUserStatus401
-      | AuthUpdateUserStatus403
-      | AuthUpdateUserStatus404
-      | AuthUpdateUserStatus409
-      | AuthUpdateUserStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateUserOptions,
     TContext

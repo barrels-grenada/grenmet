@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListClockSites } from "../clients/hrListClockSites.js";
-import type {
-  HrListClockSitesOptions,
-  HrListClockSitesStatus200,
-  HrListClockSitesStatus401,
-  HrListClockSitesStatus403,
-  HrListClockSitesStatus404,
-  HrListClockSitesStatus422,
-} from "../models/HrListClockSites.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockSitesPublic } from "../models/ClockSitesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListClockSitesOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    department_id: string;
+  };
+  headers?: never;
+};
 
 export const hrListClockSitesQueryKey = ({
   query,
@@ -29,24 +34,26 @@ export const hrListClockSitesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListClockSitesQueryKey = ReturnType<typeof hrListClockSitesQueryKey>;
+export type HrListClockSitesQueryKey = ReturnType<
+  typeof hrListClockSitesQueryKey
+>;
 
 export function hrListClockSitesQueryOptions(
   { query }: HrListClockSitesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListClockSitesQueryKey({ query });
   return queryOptions<
-    HrListClockSitesStatus200,
+    ClockSitesPublic,
     ResponseErrorConfig<
-      | HrListClockSitesStatus401
-      | HrListClockSitesStatus403
-      | HrListClockSitesStatus404
-      | HrListClockSitesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrListClockSitesStatus200,
+    ClockSitesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +69,13 @@ export function hrListClockSitesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/attendance/clock-sites`
  * @description Clock points for a department. Tokens are never returned. Requires roster.manage in the department scope.
  * @summary List clock sites for a department
- * {@link /api/v1/hr/attendance/clock-sites}
  */
 export function useHrListClockSites<
-  TData = HrListClockSitesStatus200,
-  TQueryData = HrListClockSitesStatus200,
+  TData = ClockSitesPublic,
+  TQueryData = ClockSitesPublic,
   TQueryKey extends QueryKey = HrListClockSitesQueryKey,
 >(
   {
@@ -81,12 +88,9 @@ export function useHrListClockSites<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListClockSitesStatus200,
+        ClockSitesPublic,
         ResponseErrorConfig<
-          | HrListClockSitesStatus401
-          | HrListClockSitesStatus403
-          | HrListClockSitesStatus404
-          | HrListClockSitesStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useHrListClockSites<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,14 +129,9 @@ export function useHrListClockSites<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListClockSitesStatus401
-      | HrListClockSitesStatus403
-      | HrListClockSitesStatus404
-      | HrListClockSitesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

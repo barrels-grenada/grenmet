@@ -8,31 +8,36 @@ import { bookingProfilePublicSchema } from "./bookingProfilePublicSchema.js";
 import { bookingProviderSettingsSchema } from "./bookingProviderSettingsSchema.js";
 import { bookingServicePublicSchema } from "./bookingServicePublicSchema.js";
 
-export const bookingSettingsSchema = z
-  .object({
-    profile: z
-      .union([bookingProfilePublicSchema, z.null()])
-      .describe("Null until the business creates its booking profile."),
-    waitlist_enabled: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "The waitlist switch for a fully booked day (off by default; set with `PUT /bookings/org/waitlist/settings`)."
-      ),
-    services: z.array(bookingServicePublicSchema),
-    providers: z.array(bookingProviderSettingsSchema),
-    deposits_available: z
-      .boolean()
-      .describe(
-        "False when the organisation lacks the `payments` entitlement: a service deposit is stored but not collected."
-      ),
-    card_payments_available: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "True when the platform takes card payments online (Stripe, test mode only). Without it `payment_at_booking: full_price` acts as `deposit`."
-      ),
-  })
-  .describe("Everything the settings screen renders, in one call.");
+/**
+ * BookingSettings
+ * Everything the settings screen renders, in one call.
+ */
+export const bookingSettingsSchema = z.object({
+  /**
+   * Null until the business creates its booking profile.
+   */
+  profile: z.union([bookingProfilePublicSchema, z.null().nullable()]),
+  /**
+   * Waitlist Enabled
+   * The waitlist switch for a fully booked day (off by default; set with `PUT /bookings/org/waitlist/settings`).
+   */
+  waitlist_enabled: z.boolean().optional().default(false),
+  /**
+   * Services
+   */
+  services: z.array(bookingServicePublicSchema),
+  /**
+   * Providers
+   */
+  providers: z.array(bookingProviderSettingsSchema),
+  /**
+   * Deposits Available
+   * False when the organisation lacks the `payments` entitlement: a service deposit is stored but not collected.
+   */
+  deposits_available: z.boolean(),
+  /**
+   * Card Payments Available
+   * True when the platform takes card payments online (Stripe, test mode only). Without it `payment_at_booking: full_price` acts as `deposit`.
+   */
+  card_payments_available: z.boolean().optional().default(false),
+});

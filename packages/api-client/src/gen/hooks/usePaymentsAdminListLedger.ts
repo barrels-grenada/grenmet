@@ -11,14 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsAdminListLedger } from "../clients/paymentsAdminListLedger.js";
-import type {
-  PaymentsAdminListLedgerOptions,
-  PaymentsAdminListLedgerStatus200,
-  PaymentsAdminListLedgerStatus401,
-  PaymentsAdminListLedgerStatus403,
-  PaymentsAdminListLedgerStatus422,
-} from "../models/PaymentsAdminListLedger.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LedgerKind } from "../models/LedgerKind.js";
+import type { PaymentLedgerListPublic } from "../models/PaymentLedgerListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminListLedgerOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+    kind?: LedgerKind | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const paymentsAdminListLedgerQueryKey = ({
   query,
@@ -28,25 +38,24 @@ export const paymentsAdminListLedgerQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type PaymentsAdminListLedgerQueryKey = ReturnType<
+export type PaymentsAdminListLedgerQueryKey = ReturnType<
   typeof paymentsAdminListLedgerQueryKey
 >;
 
 export function paymentsAdminListLedgerQueryOptions(
   { query }: PaymentsAdminListLedgerOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = paymentsAdminListLedgerQueryKey({ query });
   return queryOptions<
-    PaymentsAdminListLedgerStatus200,
-    ResponseErrorConfig<
-      | PaymentsAdminListLedgerStatus401
-      | PaymentsAdminListLedgerStatus403
-      | PaymentsAdminListLedgerStatus422
-    >,
-    PaymentsAdminListLedgerStatus200,
+    PaymentLedgerListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaymentLedgerListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +71,13 @@ export function paymentsAdminListLedgerQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/admin/ledger`
  * @description Needs `payments.admin.read` (superusers hold it). The append-only ledger, newest first.
  * @summary List ledger entries
- * {@link /api/v1/payments/admin/ledger}
  */
 export function usePaymentsAdminListLedger<
-  TData = PaymentsAdminListLedgerStatus200,
-  TQueryData = PaymentsAdminListLedgerStatus200,
+  TData = PaymentLedgerListPublic,
+  TQueryData = PaymentLedgerListPublic,
   TQueryKey extends QueryKey = PaymentsAdminListLedgerQueryKey,
 >(
   {
@@ -81,19 +90,24 @@ export function usePaymentsAdminListLedger<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsAdminListLedgerStatus200,
-        ResponseErrorConfig<
-          | PaymentsAdminListLedgerStatus401
-          | PaymentsAdminListLedgerStatus403
-          | PaymentsAdminListLedgerStatus422
-        >,
+        PaymentLedgerListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +129,8 @@ export function usePaymentsAdminListLedger<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | PaymentsAdminListLedgerStatus401
-      | PaymentsAdminListLedgerStatus403
-      | PaymentsAdminListLedgerStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

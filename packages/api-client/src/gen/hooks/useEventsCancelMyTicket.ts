@@ -11,32 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsCancelMyTicket } from "../clients/eventsCancelMyTicket.js";
-import type {
-  EventsCancelMyTicketOptions,
-  EventsCancelMyTicketStatus200,
-  EventsCancelMyTicketStatus401,
-  EventsCancelMyTicketStatus404,
-  EventsCancelMyTicketStatus409,
-  EventsCancelMyTicketStatus422,
-  EventsCancelMyTicketStatus429,
-} from "../models/EventsCancelMyTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketSummary } from "../models/TicketSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCancelMyTicketStatus429 = ApiError | ErrorMessage;
+
+type EventsCancelMyTicketOptions = {
+  body?: never;
+  path: {
+    ticket_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsCancelMyTicketMutationKey = () =>
   [{ url: "/api/v1/events/me/tickets/:ticket_id/cancel" }] as const;
 
 export function eventsCancelMyTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsCancelMyTicketMutationKey();
   return mutationOptions<
-    EventsCancelMyTicketStatus200,
+    TicketSummary,
     ResponseErrorConfig<
-      | EventsCancelMyTicketStatus401
-      | EventsCancelMyTicketStatus404
-      | EventsCancelMyTicketStatus409
-      | EventsCancelMyTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelMyTicketStatus429
     >,
     EventsCancelMyTicketOptions,
@@ -54,26 +63,35 @@ export function eventsCancelMyTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/me/tickets/{ticket_id}/cancel`
  * @description Cancel an unused ticket before the event starts; the seat goes back on sale.
  * @summary Cancel my ticket
- * {@link /api/v1/events/me/tickets/:ticket_id/cancel}
  */
 export function useEventsCancelMyTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsCancelMyTicketStatus200,
+      TicketSummary,
       ResponseErrorConfig<
-        | EventsCancelMyTicketStatus401
-        | EventsCancelMyTicketStatus404
-        | EventsCancelMyTicketStatus409
-        | EventsCancelMyTicketStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsCancelMyTicketStatus429
       >,
       EventsCancelMyTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +103,12 @@ export function useEventsCancelMyTicket<TContext>(
   const baseOptions = eventsCancelMyTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsCancelMyTicketStatus200,
+    TicketSummary,
     ResponseErrorConfig<
-      | EventsCancelMyTicketStatus401
-      | EventsCancelMyTicketStatus404
-      | EventsCancelMyTicketStatus409
-      | EventsCancelMyTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelMyTicketStatus429
     >,
     EventsCancelMyTicketOptions,
@@ -98,12 +116,12 @@ export function useEventsCancelMyTicket<TContext>(
   >;
 
   return useMutation<
-    EventsCancelMyTicketStatus200,
+    TicketSummary,
     ResponseErrorConfig<
-      | EventsCancelMyTicketStatus401
-      | EventsCancelMyTicketStatus404
-      | EventsCancelMyTicketStatus409
-      | EventsCancelMyTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelMyTicketStatus429
     >,
     EventsCancelMyTicketOptions,
@@ -116,12 +134,12 @@ export function useEventsCancelMyTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsCancelMyTicketStatus200,
+    TicketSummary,
     ResponseErrorConfig<
-      | EventsCancelMyTicketStatus401
-      | EventsCancelMyTicketStatus404
-      | EventsCancelMyTicketStatus409
-      | EventsCancelMyTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelMyTicketStatus429
     >,
     EventsCancelMyTicketOptions,

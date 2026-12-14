@@ -12,18 +12,30 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const wxproductsLoadObservationsQueryKindSchema =
   observationRecordPropertiesKindEnumSchema;
 
+/**
+ * Station
+ */
 export const wxproductsLoadObservationsQueryStationSchema = z
-  .union([z.string().min(1).max(32), z.null()])
+  .union([z.string().min(1).max(32), z.null().nullable()])
   .optional();
 
+/**
+ * Start
+ */
 export const wxproductsLoadObservationsQueryStartSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
+/**
+ * End
+ */
 export const wxproductsLoadObservationsQueryEndSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
+/**
+ * Limit
+ */
 export const wxproductsLoadObservationsQueryLimitSchema = z
   .int()
   .min(1)
@@ -31,16 +43,27 @@ export const wxproductsLoadObservationsQueryLimitSchema = z
   .optional()
   .default(100);
 
+/**
+ * ObservationList
+ */
 export const wxproductsLoadObservationsStatus200Schema = observationListSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadObservationsStatus401Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadObservationsStatus403Schema = authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsLoadObservationsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const wxproductsLoadObservationsResponseSchema =
   wxproductsLoadObservationsStatus200Schema;
@@ -52,9 +75,9 @@ export const wxproductsLoadObservationsErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadObservationsQuerySchema = z.object({
-  kind: observationRecordPropertiesKindEnumSchema,
-  station: z.union([z.string().min(1).max(32), z.null()]).optional(),
-  start: z.union([z.iso.datetime(), z.null()]).optional(),
-  end: z.union([z.iso.datetime(), z.null()]).optional(),
-  limit: z.int().min(1).max(500).optional().default(100),
+  kind: wxproductsLoadObservationsQueryKindSchema,
+  station: wxproductsLoadObservationsQueryStationSchema,
+  start: wxproductsLoadObservationsQueryStartSchema,
+  end: wxproductsLoadObservationsQueryEndSchema,
+  limit: wxproductsLoadObservationsQueryLimitSchema,
 });

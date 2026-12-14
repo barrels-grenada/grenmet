@@ -11,33 +11,37 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListThreads } from "../clients/eventsListThreads.js";
-import type {
-  EventsListThreadsStatus200,
-  EventsListThreadsStatus401,
-  EventsListThreadsStatus404,
-  EventsListThreadsStatus422,
-  EventsListThreadsStatus429,
-} from "../models/EventsListThreads.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ThreadSummary } from "../models/ThreadSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListThreadsStatus200 = ThreadSummary[];
+
+type EventsListThreadsStatus429 = ApiError | ErrorMessage;
 
 export const eventsListThreadsQueryKey = () =>
   [{ url: "/api/v1/events/threads" }] as const;
 
-type EventsListThreadsQueryKey = ReturnType<typeof eventsListThreadsQueryKey>;
+export type EventsListThreadsQueryKey = ReturnType<
+  typeof eventsListThreadsQueryKey
+>;
 
 export function eventsListThreadsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListThreadsQueryKey();
   return queryOptions<
     EventsListThreadsStatus200,
     ResponseErrorConfig<
-      | EventsListThreadsStatus401
-      | EventsListThreadsStatus404
-      | EventsListThreadsStatus422
-      | EventsListThreadsStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsListThreadsStatus429
     >,
     EventsListThreadsStatus200,
     typeof queryKey
@@ -54,9 +58,9 @@ export function eventsListThreadsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/threads`
  * @description Direct and group conversations, most recent first.
  * @summary List my conversations
- * {@link /api/v1/events/threads}
  */
 export function useEventsListThreads<
   TData = EventsListThreadsStatus200,
@@ -68,9 +72,9 @@ export function useEventsListThreads<
       QueryObserverOptions<
         EventsListThreadsStatus200,
         ResponseErrorConfig<
-          | EventsListThreadsStatus401
-          | EventsListThreadsStatus404
-          | EventsListThreadsStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsListThreadsStatus429
         >,
         TData,
@@ -79,7 +83,16 @@ export function useEventsListThreads<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,14 +110,9 @@ export function useEventsListThreads<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsListThreadsStatus401
-      | EventsListThreadsStatus404
-      | EventsListThreadsStatus422
-      | EventsListThreadsStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsListThreadsStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

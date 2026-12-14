@@ -9,28 +9,48 @@ import { socialInsuranceSchemeCreateSchema } from "./socialInsuranceSchemeCreate
 import { socialInsuranceSchemePublicSchema } from "./socialInsuranceSchemePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SocialInsuranceSchemePublic
+ */
 export const hrCreateSocialInsuranceSchemeStatus201Schema =
   socialInsuranceSchemePublicSchema;
 
-export const hrCreateSocialInsuranceSchemeStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateSocialInsuranceSchemeStatus400Schema = apiErrorSchema;
 
-export const hrCreateSocialInsuranceSchemeStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateSocialInsuranceSchemeStatus401Schema = apiErrorSchema;
 
-export const hrCreateSocialInsuranceSchemeStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateSocialInsuranceSchemeStatus403Schema = apiErrorSchema;
 
-export const hrCreateSocialInsuranceSchemeStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateSocialInsuranceSchemeStatus404Schema = apiErrorSchema;
 
-export const hrCreateSocialInsuranceSchemeStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateSocialInsuranceSchemeStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateSocialInsuranceSchemeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateSocialInsuranceSchemeResponseSchema =
   hrCreateSocialInsuranceSchemeStatus201Schema;
@@ -44,5 +64,8 @@ export const hrCreateSocialInsuranceSchemeErrorSchema = z.union([
   hrCreateSocialInsuranceSchemeStatus422Schema,
 ]);
 
+/**
+ * SocialInsuranceSchemeCreate
+ */
 export const hrCreateSocialInsuranceSchemeBodySchema =
   socialInsuranceSchemeCreateSchema;

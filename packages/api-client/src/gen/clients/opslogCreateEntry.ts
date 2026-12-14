@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogCreateEntryOptions,
-  OpslogCreateEntryResponses,
-} from "../models/OpslogCreateEntry.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogEntryCreate } from "../models/OpsLogEntryCreate.js";
+import type { OpsLogEntryPublic } from "../models/OpsLogEntryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogCreateEntryResponses = {
+  "201": OpsLogEntryPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/opslog/org/logs/{log_id}/entries`
  * @description `occurred_at` defaults to now. A private entry needs `opslog.entries.private`. Archived logs refuse new entries with 409.
  * @summary Write a log entry
- * {@link /api/v1/opslog/org/logs/:log_id/entries}
  */
 export function opslogCreateEntry<ThrowOnError extends boolean = true>(
-  options: Options<OpslogCreateEntryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OpsLogEntryCreate;
+      path: {
+        log_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogCreateEntryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogCreateEntryResponses, ThrowOnError>>(
+    apiClient<OpslogCreateEntryResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/opslog/org/logs/{log_id}/entries",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogCreateEntryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

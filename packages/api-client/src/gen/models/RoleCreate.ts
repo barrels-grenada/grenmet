@@ -7,7 +7,6 @@ export type RoleCreate = {
   name: string;
   /**
    * @default ''
-   * @type string | undefined
    */
   description?: string;
 };

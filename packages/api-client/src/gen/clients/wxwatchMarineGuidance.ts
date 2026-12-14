@@ -4,32 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchMarineGuidanceOptions,
-  WxwatchMarineGuidanceResponses,
-} from "../models/WxwatchMarineGuidance.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcMarineGuidance } from "../models/NhcMarineGuidance.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchMarineGuidanceResponses = {
+  "200": NhcMarineGuidance;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/wxwatch/nhc/marine-guidance`
  * @description Newest imported Offshore Waters Forecast, parsed into periods for the Windward Islands zone; read-only, never publishes.
  * @summary Read NHC marine guidance for AMZ058
- * {@link /api/v1/wxwatch/nhc/marine-guidance}
  */
 export function wxwatchMarineGuidance<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchMarineGuidanceOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<WxwatchMarineGuidanceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxwatchMarineGuidanceResponses, ThrowOnError>
+  >(
+    apiClient<WxwatchMarineGuidanceResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/nhc/marine-guidance",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchMarineGuidanceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateSetupPolicy } from "../clients/hrUpdateSetupPolicy.js";
-import type {
-  HrUpdateSetupPolicyOptions,
-  HrUpdateSetupPolicyStatus200,
-  HrUpdateSetupPolicyStatus401,
-  HrUpdateSetupPolicyStatus403,
-  HrUpdateSetupPolicyStatus404,
-  HrUpdateSetupPolicyStatus409,
-  HrUpdateSetupPolicyStatus422,
-} from "../models/HrUpdateSetupPolicy.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PolicyInput } from "../models/PolicyInput.js";
+import type { PolicyPublic } from "../models/PolicyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateSetupPolicyOptions = {
+  body: PolicyInput;
+  path: {
+    key: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateSetupPolicyMutationKey = () =>
   [{ url: "/api/v1/hr/setup/policies/:key" }] as const;
 
 export function hrUpdateSetupPolicyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateSetupPolicyMutationKey();
   return mutationOptions<
-    HrUpdateSetupPolicyStatus200,
+    PolicyPublic,
     ResponseErrorConfig<
-      | HrUpdateSetupPolicyStatus401
-      | HrUpdateSetupPolicyStatus403
-      | HrUpdateSetupPolicyStatus404
-      | HrUpdateSetupPolicyStatus409
-      | HrUpdateSetupPolicyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateSetupPolicyOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateSetupPolicyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/setup/policies/{key}`
  * @description Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Configure approval policy for future submissions
- * {@link /api/v1/hr/setup/policies/:key}
  */
 export function useHrUpdateSetupPolicy<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateSetupPolicyStatus200,
+      PolicyPublic,
       ResponseErrorConfig<
-        | HrUpdateSetupPolicyStatus401
-        | HrUpdateSetupPolicyStatus403
-        | HrUpdateSetupPolicyStatus404
-        | HrUpdateSetupPolicyStatus409
-        | HrUpdateSetupPolicyStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateSetupPolicyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateSetupPolicy<TContext>(
   const baseOptions = hrUpdateSetupPolicyMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateSetupPolicyStatus200,
+    PolicyPublic,
     ResponseErrorConfig<
-      | HrUpdateSetupPolicyStatus401
-      | HrUpdateSetupPolicyStatus403
-      | HrUpdateSetupPolicyStatus404
-      | HrUpdateSetupPolicyStatus409
-      | HrUpdateSetupPolicyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateSetupPolicyOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateSetupPolicyStatus200,
+    PolicyPublic,
     ResponseErrorConfig<
-      | HrUpdateSetupPolicyStatus401
-      | HrUpdateSetupPolicyStatus403
-      | HrUpdateSetupPolicyStatus404
-      | HrUpdateSetupPolicyStatus409
-      | HrUpdateSetupPolicyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateSetupPolicyOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateSetupPolicy<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateSetupPolicyStatus200,
+    PolicyPublic,
     ResponseErrorConfig<
-      | HrUpdateSetupPolicyStatus401
-      | HrUpdateSetupPolicyStatus403
-      | HrUpdateSetupPolicyStatus404
-      | HrUpdateSetupPolicyStatus409
-      | HrUpdateSetupPolicyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateSetupPolicyOptions,
     TContext

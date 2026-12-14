@@ -11,33 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingCloseOrgEvent } from "../clients/ticketingCloseOrgEvent.js";
-import type {
-  TicketingCloseOrgEventOptions,
-  TicketingCloseOrgEventStatus200,
-  TicketingCloseOrgEventStatus400,
-  TicketingCloseOrgEventStatus401,
-  TicketingCloseOrgEventStatus403,
-  TicketingCloseOrgEventStatus404,
-  TicketingCloseOrgEventStatus422,
-} from "../models/TicketingCloseOrgEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPublic } from "../models/TicketingEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCloseOrgEventOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingCloseOrgEventMutationKey = () =>
   [{ url: "/api/v1/ticketing/org/events/:event_id/close" }] as const;
 
 export function ticketingCloseOrgEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingCloseOrgEventMutationKey();
   return mutationOptions<
-    TicketingCloseOrgEventStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCloseOrgEventStatus400
-      | TicketingCloseOrgEventStatus401
-      | TicketingCloseOrgEventStatus403
-      | TicketingCloseOrgEventStatus404
-      | TicketingCloseOrgEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCloseOrgEventOptions,
     TContext
@@ -55,26 +59,31 @@ export function ticketingCloseOrgEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/org/events/{event_id}/close`
  * @description Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs ticketing.events.manage.
  * @summary Close my organisation's Printix event
- * {@link /api/v1/ticketing/org/events/:event_id/close}
  */
 export function useTicketingCloseOrgEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingCloseOrgEventStatus200,
+      TicketingEventPublic,
       ResponseErrorConfig<
-        | TicketingCloseOrgEventStatus400
-        | TicketingCloseOrgEventStatus401
-        | TicketingCloseOrgEventStatus403
-        | TicketingCloseOrgEventStatus404
-        | TicketingCloseOrgEventStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingCloseOrgEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +95,18 @@ export function useTicketingCloseOrgEvent<TContext>(
   const baseOptions = ticketingCloseOrgEventMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingCloseOrgEventStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCloseOrgEventStatus400
-      | TicketingCloseOrgEventStatus401
-      | TicketingCloseOrgEventStatus403
-      | TicketingCloseOrgEventStatus404
-      | TicketingCloseOrgEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCloseOrgEventOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingCloseOrgEventStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCloseOrgEventStatus400
-      | TicketingCloseOrgEventStatus401
-      | TicketingCloseOrgEventStatus403
-      | TicketingCloseOrgEventStatus404
-      | TicketingCloseOrgEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCloseOrgEventOptions,
     TContext
@@ -117,13 +118,9 @@ export function useTicketingCloseOrgEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingCloseOrgEventStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCloseOrgEventStatus400
-      | TicketingCloseOrgEventStatus401
-      | TicketingCloseOrgEventStatus403
-      | TicketingCloseOrgEventStatus404
-      | TicketingCloseOrgEventStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCloseOrgEventOptions,
     TContext

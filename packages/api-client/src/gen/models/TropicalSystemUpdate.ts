@@ -9,7 +9,6 @@ import type { TropicalSystemReadPropertiesClosedReasonAnyOfEnum } from "./Tropic
 
 /**
  * @description Rename, link NHC identifiers, close or merge. Omitted fields stay unchanged.
- * @type object
  */
 export type TropicalSystemUpdate = {
   name?: string | null;

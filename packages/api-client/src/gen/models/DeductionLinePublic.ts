@@ -15,7 +15,6 @@ export type DeductionLinePublic = {
   employer_minor: number;
   /**
    * @description PROVISIONAL tables can be previewed but never approved for issue.
-   * @type string
    */
   rule_state: TableState;
 };

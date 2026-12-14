@@ -7,12 +7,10 @@ import type { ValidationErrorItem } from "./ValidationErrorItem.js";
 
 /**
  * @description Validation error envelope returned for malformed requests.
- * @type object
  */
 export type ValidationErrorResponse = {
   /**
    * @default 'Validation error'
-   * @type string | undefined
    */
   detail?: string;
   errors: ValidationErrorItem[];

@@ -5,15 +5,23 @@
 
 import * as z from "zod";
 
-export const incidentWeatherSetSchema = z
-  .object({
-    station: z
-      .string()
-      .regex(/^[A-Za-z]{4}$/)
-      .describe("ICAO location indicator, e.g. TGPY."),
-    report: z.union([z.string().max(1000), z.null()]).optional(),
-    observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  })
-  .describe(
-    "Leave ``report`` out to look the report up from Met Service observations\n(the METAR or SPECI nearest the incident's time). Send it to type one in."
-  );
+/**
+ * IncidentWeatherSet
+ * Leave ``report`` out to look the report up from Met Service observations
+ * (the METAR or SPECI nearest the incident's time). Send it to type one in.
+ */
+export const incidentWeatherSetSchema = z.object({
+  /**
+   * Station
+   * ICAO location indicator, e.g. TGPY.
+   */
+  station: z.string().regex(/^[A-Za-z]{4}$/),
+  /**
+   * Report
+   */
+  report: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

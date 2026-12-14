@@ -11,16 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateChecklistItem } from "../clients/incidentsCreateChecklistItem.js";
-import type {
-  IncidentsCreateChecklistItemOptions,
-  IncidentsCreateChecklistItemStatus201,
-  IncidentsCreateChecklistItemStatus400,
-  IncidentsCreateChecklistItemStatus401,
-  IncidentsCreateChecklistItemStatus403,
-  IncidentsCreateChecklistItemStatus404,
-  IncidentsCreateChecklistItemStatus409,
-  IncidentsCreateChecklistItemStatus422,
-} from "../models/IncidentsCreateChecklistItem.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentChecklistItemCreate } from "../models/IncidentChecklistItemCreate.js";
+import type { IncidentChecklistItemPublic } from "../models/IncidentChecklistItemPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateChecklistItemOptions = {
+  body: IncidentChecklistItemCreate;
+  path: {
+    category_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreateChecklistItemMutationKey = () =>
   [
@@ -29,19 +34,22 @@ export const incidentsCreateChecklistItemMutationKey = () =>
 
 export function incidentsCreateChecklistItemMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreateChecklistItemMutationKey();
   return mutationOptions<
-    IncidentsCreateChecklistItemStatus201,
+    IncidentChecklistItemPublic,
     ResponseErrorConfig<
-      | IncidentsCreateChecklistItemStatus400
-      | IncidentsCreateChecklistItemStatus401
-      | IncidentsCreateChecklistItemStatus403
-      | IncidentsCreateChecklistItemStatus404
-      | IncidentsCreateChecklistItemStatus409
-      | IncidentsCreateChecklistItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateChecklistItemOptions,
     TContext
@@ -60,27 +68,36 @@ export function incidentsCreateChecklistItemMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/categories/{category_id}/checklist-items`
  * @description Incidents opened afterwards get it. A `required` item must be done before an incident can close.
  * @summary Add a checklist item to a category
- * {@link /api/v1/incidents/org/categories/:category_id/checklist-items}
  */
 export function useIncidentsCreateChecklistItem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreateChecklistItemStatus201,
+      IncidentChecklistItemPublic,
       ResponseErrorConfig<
-        | IncidentsCreateChecklistItemStatus400
-        | IncidentsCreateChecklistItemStatus401
-        | IncidentsCreateChecklistItemStatus403
-        | IncidentsCreateChecklistItemStatus404
-        | IncidentsCreateChecklistItemStatus409
-        | IncidentsCreateChecklistItemStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreateChecklistItemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +109,28 @@ export function useIncidentsCreateChecklistItem<TContext>(
   const baseOptions = incidentsCreateChecklistItemMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreateChecklistItemStatus201,
+    IncidentChecklistItemPublic,
     ResponseErrorConfig<
-      | IncidentsCreateChecklistItemStatus400
-      | IncidentsCreateChecklistItemStatus401
-      | IncidentsCreateChecklistItemStatus403
-      | IncidentsCreateChecklistItemStatus404
-      | IncidentsCreateChecklistItemStatus409
-      | IncidentsCreateChecklistItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateChecklistItemOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreateChecklistItemStatus201,
+    IncidentChecklistItemPublic,
     ResponseErrorConfig<
-      | IncidentsCreateChecklistItemStatus400
-      | IncidentsCreateChecklistItemStatus401
-      | IncidentsCreateChecklistItemStatus403
-      | IncidentsCreateChecklistItemStatus404
-      | IncidentsCreateChecklistItemStatus409
-      | IncidentsCreateChecklistItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateChecklistItemOptions,
     TContext
@@ -125,14 +142,14 @@ export function useIncidentsCreateChecklistItem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreateChecklistItemStatus201,
+    IncidentChecklistItemPublic,
     ResponseErrorConfig<
-      | IncidentsCreateChecklistItemStatus400
-      | IncidentsCreateChecklistItemStatus401
-      | IncidentsCreateChecklistItemStatus403
-      | IncidentsCreateChecklistItemStatus404
-      | IncidentsCreateChecklistItemStatus409
-      | IncidentsCreateChecklistItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateChecklistItemOptions,
     TContext

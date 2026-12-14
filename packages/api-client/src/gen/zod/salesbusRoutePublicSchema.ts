@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { salesbusStopPublicSchema } from "./salesbusStopPublicSchema.js";
 
+/**
+ * SalesbusRoutePublic
+ */
 export const salesbusRoutePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Stops
+   */
   stops: z.array(salesbusStopPublicSchema),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

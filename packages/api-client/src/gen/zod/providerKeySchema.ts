@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ProviderKey
+ */
 export const providerKeySchema = z.enum(["manual", "stripe", "wipay"]);

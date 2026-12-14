@@ -9,32 +9,56 @@ import { opsLogEntryPageSchema } from "./opsLogEntryPageSchema.js";
 import { opsLogEntrySourceSchema } from "./opsLogEntrySourceSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Log Id
+ */
 export const opslogListEntriesPathLogIdSchema = z.string();
 
+/**
+ * Occurred From
+ */
 export const opslogListEntriesQueryOccurredFromSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
+/**
+ * Occurred To
+ */
 export const opslogListEntriesQueryOccurredToSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
+/**
+ * Category Id
+ */
 export const opslogListEntriesQueryCategoryIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Author Id
+ */
 export const opslogListEntriesQueryAuthorIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Source
+ */
 export const opslogListEntriesQuerySourceSchema = z
-  .union([opsLogEntrySourceSchema, z.null()])
+  .union([opsLogEntrySourceSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Q
+ */
 export const opslogListEntriesQueryQSchema = z
-  .union([z.string().max(200), z.null()])
+  .union([z.string().max(200), z.null().nullable()])
   .optional();
 
+/**
+ * Limit
+ */
 export const opslogListEntriesQueryLimitSchema = z
   .int()
   .min(1)
@@ -42,41 +66,56 @@ export const opslogListEntriesQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * Cursor
+ */
 export const opslogListEntriesQueryCursorSchema = z
-  .union([z.string().max(500), z.null()])
+  .union([z.string().max(500), z.null().nullable()])
   .optional();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogListEntriesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const opslogListEntriesStatus200Schema = opsLogEntryPageSchema.describe(
-  "Newest first. Pass ``next_cursor`` back as ``cursor`` for the next page."
-);
+/**
+ * OpsLogEntryPage
+ * Newest first. Pass ``next_cursor`` back as ``cursor`` for the next page.
+ */
+export const opslogListEntriesStatus200Schema = opsLogEntryPageSchema;
 
-export const opslogListEntriesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogListEntriesStatus400Schema = apiErrorSchema;
 
-export const opslogListEntriesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogListEntriesStatus401Schema = apiErrorSchema;
 
-export const opslogListEntriesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogListEntriesStatus403Schema = apiErrorSchema;
 
-export const opslogListEntriesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogListEntriesStatus404Schema = apiErrorSchema;
 
-export const opslogListEntriesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const opslogListEntriesStatus422Schema = validationErrorResponseSchema;
 
 export const opslogListEntriesResponseSchema = opslogListEntriesStatus200Schema;
 
@@ -89,25 +128,20 @@ export const opslogListEntriesErrorSchema = z.union([
 ]);
 
 export const opslogListEntriesPathSchema = z.object({
-  log_id: z.string(),
+  log_id: opslogListEntriesPathLogIdSchema,
 });
 
 export const opslogListEntriesQuerySchema = z.object({
-  occurred_from: z.union([z.iso.datetime(), z.null()]).optional(),
-  occurred_to: z.union([z.iso.datetime(), z.null()]).optional(),
-  category_id: z.union([z.string().max(100), z.null()]).optional(),
-  author_id: z.union([z.uuid(), z.null()]).optional(),
-  source: z.union([opsLogEntrySourceSchema, z.null()]).optional(),
-  q: z.union([z.string().max(200), z.null()]).optional(),
-  limit: z.int().min(1).max(100).optional().default(50),
-  cursor: z.union([z.string().max(500), z.null()]).optional(),
+  occurred_from: opslogListEntriesQueryOccurredFromSchema,
+  occurred_to: opslogListEntriesQueryOccurredToSchema,
+  category_id: opslogListEntriesQueryCategoryIdSchema,
+  author_id: opslogListEntriesQueryAuthorIdSchema,
+  source: opslogListEntriesQuerySourceSchema,
+  q: opslogListEntriesQueryQSchema,
+  limit: opslogListEntriesQueryLimitSchema,
+  cursor: opslogListEntriesQueryCursorSchema,
 });
 
 export const opslogListEntriesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": opslogListEntriesHeaderXBarrelsOrganisationSchema,
 });

@@ -5,9 +5,7 @@
 
 export type TimesheetEntryInput = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   entry_date: string;
   shift_code?: string | null;
@@ -31,7 +29,6 @@ export type TimesheetEntryInput = {
   hours_worked?: number | string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   medical_certificate_attached?: boolean;
   comments?: string | null;

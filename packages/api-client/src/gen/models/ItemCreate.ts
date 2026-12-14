@@ -6,22 +6,18 @@
 export type ItemCreate = {
   /**
    * @maxLength 60
-   * @type string
    */
   sku: string;
   /**
    * @maxLength 200
-   * @type string
    */
   name: string;
   /**
    * @maxLength 100
-   * @type string
    */
   category: string;
   /**
    * @maxLength 30
-   * @type string
    */
   unit: string;
 };

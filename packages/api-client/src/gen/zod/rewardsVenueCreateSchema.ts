@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * RewardsVenueCreate
+ */
 export const rewardsVenueCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
 });

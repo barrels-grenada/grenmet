@@ -5,9 +5,7 @@
 
 export type SalesbusProductTotal = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   product_name: string;

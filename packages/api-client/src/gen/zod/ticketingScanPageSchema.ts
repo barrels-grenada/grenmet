@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { ticketingScanItemSchema } from "./ticketingScanItemSchema.js";
 
+/**
+ * TicketingScanPage
+ */
 export const ticketingScanPageSchema = z.object({
+  /**
+   * Items
+   */
   items: z.array(ticketingScanItemSchema),
+  /**
+   * Total
+   */
   total: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

@@ -11,27 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsLeaveWaitlist } from "../clients/bookingsLeaveWaitlist.js";
-import type {
-  BookingsLeaveWaitlistOptions,
-  BookingsLeaveWaitlistStatus204,
-  BookingsLeaveWaitlistStatus404,
-  BookingsLeaveWaitlistStatus422,
-} from "../models/BookingsLeaveWaitlist.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsLeaveWaitlistOptions = {
+  body?: never;
+  path: {
+    token: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsLeaveWaitlistMutationKey = () =>
   [{ url: "/api/v1/bookings/public/waitlist/:token/leave" }] as const;
 
 export function bookingsLeaveWaitlistMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsLeaveWaitlistMutationKey();
   return mutationOptions<
-    BookingsLeaveWaitlistStatus204,
-    ResponseErrorConfig<
-      BookingsLeaveWaitlistStatus404 | BookingsLeaveWaitlistStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     BookingsLeaveWaitlistOptions,
     TContext
   >({
@@ -47,22 +53,29 @@ export function bookingsLeaveWaitlistMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/public/waitlist/{token}/leave`
  * @description Closes the waitlist entry the leave link in a waitlist mail belongs to. The link is also the one-click `List-Unsubscribe` target (RFC 8058), so any body is accepted. Leaving twice is harmless. Unknown, expired or tampered links answer 404.
  * @summary Leave the waitlist
- * {@link /api/v1/bookings/public/waitlist/:token/leave}
  */
 export function useBookingsLeaveWaitlist<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsLeaveWaitlistStatus204,
-      ResponseErrorConfig<
-        BookingsLeaveWaitlistStatus404 | BookingsLeaveWaitlistStatus422
-      >,
+      unknown,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       BookingsLeaveWaitlistOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,19 +87,15 @@ export function useBookingsLeaveWaitlist<TContext>(
   const baseOptions = bookingsLeaveWaitlistMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsLeaveWaitlistStatus204,
-    ResponseErrorConfig<
-      BookingsLeaveWaitlistStatus404 | BookingsLeaveWaitlistStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     BookingsLeaveWaitlistOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsLeaveWaitlistStatus204,
-    ResponseErrorConfig<
-      BookingsLeaveWaitlistStatus404 | BookingsLeaveWaitlistStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     BookingsLeaveWaitlistOptions,
     TContext
   >(
@@ -97,10 +106,8 @@ export function useBookingsLeaveWaitlist<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsLeaveWaitlistStatus204,
-    ResponseErrorConfig<
-      BookingsLeaveWaitlistStatus404 | BookingsLeaveWaitlistStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     BookingsLeaveWaitlistOptions,
     TContext
   >;

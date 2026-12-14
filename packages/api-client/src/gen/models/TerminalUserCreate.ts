@@ -7,18 +7,14 @@ export type TerminalUserCreate = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   department_id: string;
   /**
    * @pattern ^\S{1,32}$
-   * @type string
    */
   device_user_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
 };

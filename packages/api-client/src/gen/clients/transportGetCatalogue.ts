@@ -4,32 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TransportGetCatalogueOptions,
-  TransportGetCatalogueResponses,
-} from "../models/TransportGetCatalogue.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportCatalogue } from "../models/TransportCatalogue.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportGetCatalogueResponses = {
+  "200": TransportCatalogue;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/transport/catalogue`
  * @description Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it.
  * @summary Get the transport reference registry
- * {@link /api/v1/transport/catalogue}
  */
 export function transportGetCatalogue<ThrowOnError extends boolean = true>(
-  options: Options<TransportGetCatalogueOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<TransportGetCatalogueResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TransportGetCatalogueResponses, ThrowOnError>
+  >(
+    apiClient<TransportGetCatalogueResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/transport/catalogue",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TransportGetCatalogueResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

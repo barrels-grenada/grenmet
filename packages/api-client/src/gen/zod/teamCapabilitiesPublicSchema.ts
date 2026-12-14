@@ -6,10 +6,21 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
-export const teamCapabilitiesPublicSchema = z
-  .object({
-    role: membershipRoleSchema,
-    managed_products: z.array(z.string()),
-    is_admin_or_owner: z.boolean(),
-  })
-  .describe("What the caller may do on the Team screen.");
+/**
+ * TeamCapabilitiesPublic
+ * What the caller may do on the Team screen.
+ */
+export const teamCapabilitiesPublicSchema = z.object({
+  /**
+   * MembershipRole
+   */
+  role: membershipRoleSchema,
+  /**
+   * Managed Products
+   */
+  managed_products: z.array(z.string()),
+  /**
+   * Is Admin Or Owner
+   */
+  is_admin_or_owner: z.boolean(),
+});

@@ -11,35 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsKeyInfo } from "../clients/organisationsKeyInfo.js";
-import type {
-  OrganisationsKeyInfoStatus200,
-  OrganisationsKeyInfoStatus401,
-  OrganisationsKeyInfoStatus403,
-  OrganisationsKeyInfoStatus422,
-} from "../models/OrganisationsKeyInfo.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyInfoPublic } from "../models/ApiKeyInfoPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const organisationsKeyInfoQueryKey = () =>
   [{ url: "/api/v1/organisations/org/key-info" }] as const;
 
-type OrganisationsKeyInfoQueryKey = ReturnType<
+export type OrganisationsKeyInfoQueryKey = ReturnType<
   typeof organisationsKeyInfoQueryKey
 >;
 
 export function organisationsKeyInfoQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = organisationsKeyInfoQueryKey();
   return queryOptions<
-    OrganisationsKeyInfoStatus200,
-    ResponseErrorConfig<
-      | OrganisationsKeyInfoStatus401
-      | OrganisationsKeyInfoStatus403
-      | OrganisationsKeyInfoStatus422
-    >,
-    OrganisationsKeyInfoStatus200,
+    ApiKeyInfoPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ApiKeyInfoPublic,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function organisationsKeyInfoQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/org/key-info`
  * @description Authenticated with `Authorization: Bearer bk_...` (an organisation API key, not a user session). Any valid key may call it. 401 for an unknown, expired or revoked key; 403 for a suspended organisation.
  * @summary Describe the calling API key
- * {@link /api/v1/organisations/org/key-info}
  */
 export function useOrganisationsKeyInfo<
-  TData = OrganisationsKeyInfoStatus200,
-  TQueryData = OrganisationsKeyInfoStatus200,
+  TData = ApiKeyInfoPublic,
+  TQueryData = ApiKeyInfoPublic,
   TQueryKey extends QueryKey = OrganisationsKeyInfoQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsKeyInfoStatus200,
-        ResponseErrorConfig<
-          | OrganisationsKeyInfoStatus401
-          | OrganisationsKeyInfoStatus403
-          | OrganisationsKeyInfoStatus422
-        >,
+        ApiKeyInfoPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +97,8 @@ export function useOrganisationsKeyInfo<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | OrganisationsKeyInfoStatus401
-      | OrganisationsKeyInfoStatus403
-      | OrganisationsKeyInfoStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

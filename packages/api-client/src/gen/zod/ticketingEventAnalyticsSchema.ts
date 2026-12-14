@@ -11,36 +11,87 @@ import { ticketingGateAnalyticsSchema } from "./ticketingGateAnalyticsSchema.js"
 import { ticketingOfflineAnalyticsSchema } from "./ticketingOfflineAnalyticsSchema.js";
 import { ticketingRefusalCountSchema } from "./ticketingRefusalCountSchema.js";
 
+/**
+ * TicketingEventAnalytics
+ */
 export const ticketingEventAnalyticsSchema = z.object({
+  /**
+   * TicketingEventPublic
+   */
   event: ticketingEventPublicSchema,
+  /**
+   * Generated At
+   */
   generated_at: z.iso.datetime(),
-  timezone: z
-    .string()
-    .describe("The clock all buckets follow: America/Grenada."),
+  /**
+   * Timezone
+   * The clock all buckets follow: America/Grenada.
+   */
+  timezone: z.string(),
+  /**
+   * Issued
+   */
   issued: z.int(),
+  /**
+   * Void
+   */
   void: z.int(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
-  not_yet_in: z.int().describe("Valid tickets not yet admitted."),
-  no_show_rate: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe(
-      "Valid tickets never admitted divided by valid tickets, 0 to 1. While the event is open it is the share not in yet. Empty when there are no valid tickets."
-    ),
-  first_admission_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  last_admission_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Not Yet In
+   * Valid tickets not yet admitted.
+   */
+  not_yet_in: z.int(),
+  /**
+   * No Show Rate
+   * Valid tickets never admitted divided by valid tickets, 0 to 1. While the event is open it is the share not in yet. Empty when there are no valid tickets.
+   */
+  no_show_rate: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * First Admission At
+   */
+  first_admission_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Last Admission At
+   */
+  last_admission_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Admitted Last 10 Minutes
+   */
   admitted_last_10_minutes: z.int(),
-  entry_rate_per_minute: z
-    .number()
-    .describe("Admissions in the last ten minutes divided by ten."),
-  arrivals: z
-    .array(ticketingArrivalBucketSchema)
-    .describe(
-      "Admissions per five minutes from the first admission, empty periods included, at most the latest 288 (24 hours)."
-    ),
-  busiest_5_minutes: z.union([ticketingBusyPeriodSchema, z.null()]).optional(),
-  busiest_15_minutes: z.union([ticketingBusyPeriodSchema, z.null()]).optional(),
+  /**
+   * Entry Rate Per Minute
+   * Admissions in the last ten minutes divided by ten.
+   */
+  entry_rate_per_minute: z.number(),
+  /**
+   * Arrivals
+   * Admissions per five minutes from the first admission, empty periods included, at most the latest 288 (24 hours).
+   */
+  arrivals: z.array(ticketingArrivalBucketSchema),
+  busiest_5_minutes: z
+    .union([ticketingBusyPeriodSchema, z.null().nullable()])
+    .optional(),
+  busiest_15_minutes: z
+    .union([ticketingBusyPeriodSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Gates
+   */
   gates: z.array(ticketingGateAnalyticsSchema),
+  /**
+   * Refusals
+   */
   refusals: z.array(ticketingRefusalCountSchema),
+  /**
+   * TicketingOfflineAnalytics
+   */
   offline: ticketingOfflineAnalyticsSchema,
 });

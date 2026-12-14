@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsLoadHistory } from "../clients/wxproductsLoadHistory.js";
-import type {
-  WxproductsLoadHistoryOptions,
-  WxproductsLoadHistoryStatus200,
-  WxproductsLoadHistoryStatus401,
-  WxproductsLoadHistoryStatus403,
-  WxproductsLoadHistoryStatus422,
-  WxproductsLoadHistoryStatus503,
-} from "../models/WxproductsLoadHistory.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ProductHistory } from "../models/ProductHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadHistoryOptions = {
+  body?: never;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsLoadHistoryQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const wxproductsLoadHistoryQueryKey = ({
     { url: "/api/v1/wxproducts/products/:product_id/history", params: path },
   ] as const;
 
-type WxproductsLoadHistoryQueryKey = ReturnType<
+export type WxproductsLoadHistoryQueryKey = ReturnType<
   typeof wxproductsLoadHistoryQueryKey
 >;
 
 export function wxproductsLoadHistoryQueryOptions(
   { path }: WxproductsLoadHistoryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsLoadHistoryQueryKey({ path });
   return queryOptions<
-    WxproductsLoadHistoryStatus200,
+    ProductHistory,
     ResponseErrorConfig<
-      | WxproductsLoadHistoryStatus401
-      | WxproductsLoadHistoryStatus403
-      | WxproductsLoadHistoryStatus422
-      | WxproductsLoadHistoryStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
-    WxproductsLoadHistoryStatus200,
+    ProductHistory,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function wxproductsLoadHistoryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/products/{product_id}/history`
  * @description Returns up to 100 latest revisions for products the actor may author; never returns stored revision content.
  * @summary Load weather product history
- * {@link /api/v1/wxproducts/products/:product_id/history}
  */
 export function useWxproductsLoadHistory<
-  TData = WxproductsLoadHistoryStatus200,
-  TQueryData = WxproductsLoadHistoryStatus200,
+  TData = ProductHistory,
+  TQueryData = ProductHistory,
   TQueryKey extends QueryKey = WxproductsLoadHistoryQueryKey,
 >(
   {
@@ -82,12 +87,12 @@ export function useWxproductsLoadHistory<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsLoadHistoryStatus200,
+        ProductHistory,
         ResponseErrorConfig<
-          | WxproductsLoadHistoryStatus401
-          | WxproductsLoadHistoryStatus403
-          | WxproductsLoadHistoryStatus422
-          | WxproductsLoadHistoryStatus503
+          | AuthoringError
+          | AuthoringError
+          | ValidationErrorResponse
+          | AuthoringError
         >,
         TData,
         TQueryData,
@@ -95,7 +100,16 @@ export function useWxproductsLoadHistory<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +129,9 @@ export function useWxproductsLoadHistory<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsLoadHistoryStatus401
-      | WxproductsLoadHistoryStatus403
-      | WxproductsLoadHistoryStatus422
-      | WxproductsLoadHistoryStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

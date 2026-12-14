@@ -4,35 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetPublicBookingIcsOptions,
-  BookingsGetPublicBookingIcsResponses,
-} from "../models/BookingsGetPublicBookingIcs.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetPublicBookingIcsResponses = {
+  "200": string;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/public/bookings/{token}/ics`
  * @description The booking as an iCalendar (RFC 5545) event, UTC times.
  * @summary Download a booking as a calendar file
- * {@link /api/v1/bookings/public/bookings/:token/ics}
  */
 export function bookingsGetPublicBookingIcs<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsGetPublicBookingIcsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        token: string;
+      };
+      query?: {
+        business?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsGetPublicBookingIcsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetPublicBookingIcsResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetPublicBookingIcsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/public/bookings/{token}/ics",
-      responseType: "text",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetPublicBookingIcsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,34 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingCreateOrgPairingOptions,
-  TicketingCreateOrgPairingResponses,
-} from "../models/TicketingCreateOrgPairing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingPairingCreate } from "../models/TicketingPairingCreate.js";
+import type { TicketingPairingCreated } from "../models/TicketingPairingCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCreateOrgPairingResponses = {
+  "201": TicketingPairingCreated;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/org/events/{event_id}/pairings`
  * @description Makes a pairing for one gate of the event. The response carries the secret once, for the QR code on the organiser's screen; it is never stored or returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set. Needs ticketing.gates.manage.
  * @summary Make a gate QR code for my organisation's event
- * {@link /api/v1/ticketing/org/events/:event_id/pairings}
  */
 export function ticketingCreateOrgPairing<ThrowOnError extends boolean = true>(
-  options: Options<TicketingCreateOrgPairingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TicketingPairingCreate;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TicketingCreateOrgPairingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingCreateOrgPairingResponses, ThrowOnError>
+  >(
+    apiClient<TicketingCreateOrgPairingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/org/events/{event_id}/pairings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingCreateOrgPairingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

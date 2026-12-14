@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentNotePublic
+ */
 export const incidentNotePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Author Id
+   */
   author_id: z.uuid(),
-  author_name: z.union([z.string(), z.null()]),
+  /**
+   * Author Name
+   */
+  author_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Text
+   */
   text: z.string(),
+  /**
+   * Private
+   */
   private: z.boolean(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

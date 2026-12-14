@@ -11,14 +11,17 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { subscriptionsSendNewsletterTest } from "../clients/subscriptionsSendNewsletterTest.js";
-import type {
-  SubscriptionsSendNewsletterTestOptions,
-  SubscriptionsSendNewsletterTestStatus202,
-  SubscriptionsSendNewsletterTestStatus401,
-  SubscriptionsSendNewsletterTestStatus403,
-  SubscriptionsSendNewsletterTestStatus409,
-  SubscriptionsSendNewsletterTestStatus422,
-} from "../models/SubscriptionsSendNewsletterTest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NewsletterTestAccepted } from "../models/NewsletterTestAccepted.js";
+import type { NewsletterTestRequest } from "../models/NewsletterTestRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsSendNewsletterTestOptions = {
+  body: NewsletterTestRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const subscriptionsSendNewsletterTestMutationKey = () =>
   [{ url: "/api/v1/subscriptions/admin/newsletter/test" }] as const;
@@ -27,17 +30,17 @@ export function subscriptionsSendNewsletterTestMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = subscriptionsSendNewsletterTestMutationKey();
   return mutationOptions<
-    SubscriptionsSendNewsletterTestStatus202,
+    NewsletterTestAccepted,
     ResponseErrorConfig<
-      | SubscriptionsSendNewsletterTestStatus401
-      | SubscriptionsSendNewsletterTestStatus403
-      | SubscriptionsSendNewsletterTestStatus409
-      | SubscriptionsSendNewsletterTestStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     SubscriptionsSendNewsletterTestOptions,
     TContext
@@ -54,25 +57,31 @@ export function subscriptionsSendNewsletterTestMutationOptions<
 }
 
 /**
+ * `POST /api/v1/subscriptions/admin/newsletter/test`
  * @description Queues one test copy of today's climate newsletter to an address that has confirmed the list, with a working unsubscribe link. Nothing goes to other subscribers. Needs `newsletter.send_test`. 409 when the address has not confirmed the newsletter.
  * @summary Send a test copy of the climate newsletter
- * {@link /api/v1/subscriptions/admin/newsletter/test}
  */
 export function useSubscriptionsSendNewsletterTest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      SubscriptionsSendNewsletterTestStatus202,
+      NewsletterTestAccepted,
       ResponseErrorConfig<
-        | SubscriptionsSendNewsletterTestStatus401
-        | SubscriptionsSendNewsletterTestStatus403
-        | SubscriptionsSendNewsletterTestStatus409
-        | SubscriptionsSendNewsletterTestStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       SubscriptionsSendNewsletterTestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,24 +93,18 @@ export function useSubscriptionsSendNewsletterTest<TContext>(
   const baseOptions = subscriptionsSendNewsletterTestMutationOptions(
     config
   ) as UseMutationOptions<
-    SubscriptionsSendNewsletterTestStatus202,
+    NewsletterTestAccepted,
     ResponseErrorConfig<
-      | SubscriptionsSendNewsletterTestStatus401
-      | SubscriptionsSendNewsletterTestStatus403
-      | SubscriptionsSendNewsletterTestStatus409
-      | SubscriptionsSendNewsletterTestStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     SubscriptionsSendNewsletterTestOptions,
     TContext
   >;
 
   return useMutation<
-    SubscriptionsSendNewsletterTestStatus202,
+    NewsletterTestAccepted,
     ResponseErrorConfig<
-      | SubscriptionsSendNewsletterTestStatus401
-      | SubscriptionsSendNewsletterTestStatus403
-      | SubscriptionsSendNewsletterTestStatus409
-      | SubscriptionsSendNewsletterTestStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     SubscriptionsSendNewsletterTestOptions,
     TContext
@@ -113,12 +116,9 @@ export function useSubscriptionsSendNewsletterTest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    SubscriptionsSendNewsletterTestStatus202,
+    NewsletterTestAccepted,
     ResponseErrorConfig<
-      | SubscriptionsSendNewsletterTestStatus401
-      | SubscriptionsSendNewsletterTestStatus403
-      | SubscriptionsSendNewsletterTestStatus409
-      | SubscriptionsSendNewsletterTestStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     SubscriptionsSendNewsletterTestOptions,
     TContext

@@ -11,14 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { modelsListAccessRequests } from "../clients/modelsListAccessRequests.js";
-import type {
-  ModelsListAccessRequestsOptions,
-  ModelsListAccessRequestsStatus200,
-  ModelsListAccessRequestsStatus401,
-  ModelsListAccessRequestsStatus403,
-  ModelsListAccessRequestsStatus422,
-} from "../models/ModelsListAccessRequests.js";
+import type { AccessRequestPublic } from "../models/AccessRequestPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsListAccessRequestsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    status?: string | null;
+  };
+  headers?: never;
+};
+
+type ModelsListAccessRequestsStatus200 = AccessRequestPublic[];
 
 export const modelsListAccessRequestsQueryKey = ({
   query,
@@ -28,24 +36,23 @@ export const modelsListAccessRequestsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type ModelsListAccessRequestsQueryKey = ReturnType<
+export type ModelsListAccessRequestsQueryKey = ReturnType<
   typeof modelsListAccessRequestsQueryKey
 >;
 
 export function modelsListAccessRequestsQueryOptions(
   { query }: ModelsListAccessRequestsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = modelsListAccessRequestsQueryKey({ query });
   return queryOptions<
     ModelsListAccessRequestsStatus200,
-    ResponseErrorConfig<
-      | ModelsListAccessRequestsStatus401
-      | ModelsListAccessRequestsStatus403
-      | ModelsListAccessRequestsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     ModelsListAccessRequestsStatus200,
     typeof queryKey
   >({
@@ -62,9 +69,9 @@ export function modelsListAccessRequestsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/models/access-requests`
  * @description Requires `gmsdash.access.review`. Newest first, at most 200.
  * @summary List organisation access requests (staff)
- * {@link /api/v1/models/access-requests}
  */
 export function useModelsListAccessRequests<
   TData = ModelsListAccessRequestsStatus200,
@@ -82,18 +89,23 @@ export function useModelsListAccessRequests<
     query?: Partial<
       QueryObserverOptions<
         ModelsListAccessRequestsStatus200,
-        ResponseErrorConfig<
-          | ModelsListAccessRequestsStatus401
-          | ModelsListAccessRequestsStatus403
-          | ModelsListAccessRequestsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +127,8 @@ export function useModelsListAccessRequests<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | ModelsListAccessRequestsStatus401
-      | ModelsListAccessRequestsStatus403
-      | ModelsListAccessRequestsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

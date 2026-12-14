@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capExpireAlert } from "../clients/capExpireAlert.js";
-import type {
-  CapExpireAlertOptions,
-  CapExpireAlertStatus200,
-  CapExpireAlertStatus401,
-  CapExpireAlertStatus403,
-  CapExpireAlertStatus404,
-  CapExpireAlertStatus422,
-} from "../models/CapExpireAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertAction } from "../models/CapAlertAction.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapExpireAlertOptions = {
+  body: CapAlertAction;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capExpireAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/expire" }] as const;
 
 export function capExpireAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capExpireAlertMutationKey();
   return mutationOptions<
-    CapExpireAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapExpireAlertStatus401
-      | CapExpireAlertStatus403
-      | CapExpireAlertStatus404
-      | CapExpireAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapExpireAlertOptions,
     TContext
@@ -53,25 +58,31 @@ export function capExpireAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/expire`
  * @description Marks the selected CAP alert as expired and records the supplied workflow reason.
  * @summary Expire a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/expire}
  */
 export function useCapExpireAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapExpireAlertStatus200,
+      CapAlertPublic,
       ResponseErrorConfig<
-        | CapExpireAlertStatus401
-        | CapExpireAlertStatus403
-        | CapExpireAlertStatus404
-        | CapExpireAlertStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapExpireAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useCapExpireAlert<TContext>(
   const baseOptions = capExpireAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapExpireAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapExpireAlertStatus401
-      | CapExpireAlertStatus403
-      | CapExpireAlertStatus404
-      | CapExpireAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapExpireAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapExpireAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapExpireAlertStatus401
-      | CapExpireAlertStatus403
-      | CapExpireAlertStatus404
-      | CapExpireAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapExpireAlertOptions,
     TContext
@@ -112,12 +117,9 @@ export function useCapExpireAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapExpireAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapExpireAlertStatus401
-      | CapExpireAlertStatus403
-      | CapExpireAlertStatus404
-      | CapExpireAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapExpireAlertOptions,
     TContext

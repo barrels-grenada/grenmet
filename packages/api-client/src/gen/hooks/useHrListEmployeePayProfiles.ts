@@ -11,45 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListEmployeePayProfiles } from "../clients/hrListEmployeePayProfiles.js";
-import type {
-  HrListEmployeePayProfilesOptions,
-  HrListEmployeePayProfilesStatus200,
-  HrListEmployeePayProfilesStatus400,
-  HrListEmployeePayProfilesStatus401,
-  HrListEmployeePayProfilesStatus403,
-  HrListEmployeePayProfilesStatus404,
-  HrListEmployeePayProfilesStatus409,
-  HrListEmployeePayProfilesStatus422,
-} from "../models/HrListEmployeePayProfiles.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeePayProfilesPublic } from "../models/EmployeePayProfilesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListEmployeePayProfilesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+    skip?: number;
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const hrListEmployeePayProfilesQueryKey = ({
   query,
 }: Omit<HrListEmployeePayProfilesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/payroll/profiles" }, ...(query ? [query] : [])] as const;
 
-type HrListEmployeePayProfilesQueryKey = ReturnType<
+export type HrListEmployeePayProfilesQueryKey = ReturnType<
   typeof hrListEmployeePayProfilesQueryKey
 >;
 
 export function hrListEmployeePayProfilesQueryOptions(
   { query }: HrListEmployeePayProfilesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListEmployeePayProfilesQueryKey({ query });
   return queryOptions<
-    HrListEmployeePayProfilesStatus200,
+    EmployeePayProfilesPublic,
     ResponseErrorConfig<
-      | HrListEmployeePayProfilesStatus400
-      | HrListEmployeePayProfilesStatus401
-      | HrListEmployeePayProfilesStatus403
-      | HrListEmployeePayProfilesStatus404
-      | HrListEmployeePayProfilesStatus409
-      | HrListEmployeePayProfilesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListEmployeePayProfilesStatus200,
+    EmployeePayProfilesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -65,13 +73,13 @@ export function hrListEmployeePayProfilesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/profiles`
  * @description Shift-worker flag (own or department default), calendar and payroll reference for employees in the departments the caller may read. The calendar override reason is returned only to organisation-wide hr.payroll.read.amounts holders; calendar_override_reason_visible says whether this caller gets it.
  * @summary List employee pay profiles
- * {@link /api/v1/hr/payroll/profiles}
  */
 export function useHrListEmployeePayProfiles<
-  TData = HrListEmployeePayProfilesStatus200,
-  TQueryData = HrListEmployeePayProfilesStatus200,
+  TData = EmployeePayProfilesPublic,
+  TQueryData = EmployeePayProfilesPublic,
   TQueryKey extends QueryKey = HrListEmployeePayProfilesQueryKey,
 >(
   {
@@ -84,14 +92,14 @@ export function useHrListEmployeePayProfiles<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListEmployeePayProfilesStatus200,
+        EmployeePayProfilesPublic,
         ResponseErrorConfig<
-          | HrListEmployeePayProfilesStatus400
-          | HrListEmployeePayProfilesStatus401
-          | HrListEmployeePayProfilesStatus403
-          | HrListEmployeePayProfilesStatus404
-          | HrListEmployeePayProfilesStatus409
-          | HrListEmployeePayProfilesStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +107,16 @@ export function useHrListEmployeePayProfiles<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,16 +139,14 @@ export function useHrListEmployeePayProfiles<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListEmployeePayProfilesStatus400
-      | HrListEmployeePayProfilesStatus401
-      | HrListEmployeePayProfilesStatus403
-      | HrListEmployeePayProfilesStatus404
-      | HrListEmployeePayProfilesStatus409
-      | HrListEmployeePayProfilesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

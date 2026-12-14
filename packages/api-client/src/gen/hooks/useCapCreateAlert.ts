@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capCreateAlert } from "../clients/capCreateAlert.js";
-import type {
-  CapCreateAlertOptions,
-  CapCreateAlertStatus201,
-  CapCreateAlertStatus401,
-  CapCreateAlertStatus403,
-  CapCreateAlertStatus422,
-} from "../models/CapCreateAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertCreate } from "../models/CapAlertCreate.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCreateAlertOptions = {
+  body: CapAlertCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const capCreateAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts" }] as const;
 
 export function capCreateAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capCreateAlertMutationKey();
   return mutationOptions<
-    CapCreateAlertStatus201,
-    ResponseErrorConfig<
-      | CapCreateAlertStatus401
-      | CapCreateAlertStatus403
-      | CapCreateAlertStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapCreateAlertOptions,
     TContext
   >({
@@ -46,24 +49,29 @@ export function capCreateAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts`
  * @description Creates a new CAP alert in the initial draft state for the current user's organisation.
  * @summary Create a CAP alert
- * {@link /api/v1/cap/alerts}
  */
 export function useCapCreateAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapCreateAlertStatus201,
-      ResponseErrorConfig<
-        | CapCreateAlertStatus401
-        | CapCreateAlertStatus403
-        | CapCreateAlertStatus422
-      >,
+      CapAlertPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       CapCreateAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +83,15 @@ export function useCapCreateAlert<TContext>(
   const baseOptions = capCreateAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapCreateAlertStatus201,
-    ResponseErrorConfig<
-      | CapCreateAlertStatus401
-      | CapCreateAlertStatus403
-      | CapCreateAlertStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapCreateAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapCreateAlertStatus201,
-    ResponseErrorConfig<
-      | CapCreateAlertStatus401
-      | CapCreateAlertStatus403
-      | CapCreateAlertStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapCreateAlertOptions,
     TContext
   >(
@@ -102,12 +102,8 @@ export function useCapCreateAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapCreateAlertStatus201,
-    ResponseErrorConfig<
-      | CapCreateAlertStatus401
-      | CapCreateAlertStatus403
-      | CapCreateAlertStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapCreateAlertOptions,
     TContext
   >;

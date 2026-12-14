@@ -11,16 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialProblemPhotoLink } from "../clients/janitorialProblemPhotoLink.js";
-import type {
-  JanitorialProblemPhotoLinkOptions,
-  JanitorialProblemPhotoLinkStatus200,
-  JanitorialProblemPhotoLinkStatus401,
-  JanitorialProblemPhotoLinkStatus403,
-  JanitorialProblemPhotoLinkStatus404,
-  JanitorialProblemPhotoLinkStatus422,
-  JanitorialProblemPhotoLinkStatus503,
-} from "../models/JanitorialProblemPhotoLink.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PhotoLink } from "../models/PhotoLink.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialProblemPhotoLinkOptions = {
+  body?: never;
+  path: {
+    problem_id: string;
+    photo_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialProblemPhotoLinkQueryKey = ({
   path,
@@ -32,27 +37,26 @@ export const janitorialProblemPhotoLinkQueryKey = ({
     },
   ] as const;
 
-type JanitorialProblemPhotoLinkQueryKey = ReturnType<
+export type JanitorialProblemPhotoLinkQueryKey = ReturnType<
   typeof janitorialProblemPhotoLinkQueryKey
 >;
 
 export function janitorialProblemPhotoLinkQueryOptions(
   { path }: JanitorialProblemPhotoLinkOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialProblemPhotoLinkQueryKey({ path });
   return queryOptions<
-    JanitorialProblemPhotoLinkStatus200,
+    PhotoLink,
     ResponseErrorConfig<
-      | JanitorialProblemPhotoLinkStatus401
-      | JanitorialProblemPhotoLinkStatus403
-      | JanitorialProblemPhotoLinkStatus404
-      | JanitorialProblemPhotoLinkStatus422
-      | JanitorialProblemPhotoLinkStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    JanitorialProblemPhotoLinkStatus200,
+    PhotoLink,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +72,13 @@ export function janitorialProblemPhotoLinkQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/problems/{problem_id}/photos/{photo_id}/link`
  * @description Returns a signed link (5 minutes) to one photo of a problem report. Same audience as the problem list: needs janitorial.shifts.manage and the area's building in scope; it does not need membership of the contractor's organisation. Anything else, including an unknown photo, is a 404. At most 120 a minute per account.
  * @summary Get a short-lived link to a problem photo
- * {@link /api/v1/janitorial/problems/:problem_id/photos/:photo_id/link}
  */
 export function useJanitorialProblemPhotoLink<
-  TData = JanitorialProblemPhotoLinkStatus200,
-  TQueryData = JanitorialProblemPhotoLinkStatus200,
+  TData = PhotoLink,
+  TQueryData = PhotoLink,
   TQueryKey extends QueryKey = JanitorialProblemPhotoLinkQueryKey,
 >(
   {
@@ -87,13 +91,9 @@ export function useJanitorialProblemPhotoLink<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        JanitorialProblemPhotoLinkStatus200,
+        PhotoLink,
         ResponseErrorConfig<
-          | JanitorialProblemPhotoLinkStatus401
-          | JanitorialProblemPhotoLinkStatus403
-          | JanitorialProblemPhotoLinkStatus404
-          | JanitorialProblemPhotoLinkStatus422
-          | JanitorialProblemPhotoLinkStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -101,7 +101,16 @@ export function useJanitorialProblemPhotoLink<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +131,9 @@ export function useJanitorialProblemPhotoLink<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialProblemPhotoLinkStatus401
-      | JanitorialProblemPhotoLinkStatus403
-      | JanitorialProblemPhotoLinkStatus404
-      | JanitorialProblemPhotoLinkStatus422
-      | JanitorialProblemPhotoLinkStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

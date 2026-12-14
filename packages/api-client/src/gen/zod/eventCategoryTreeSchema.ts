@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { eventCategoryNodeSchema } from "./eventCategoryNodeSchema.js";
 
+/**
+ * EventCategoryTree
+ */
 export const eventCategoryTreeSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(eventCategoryNodeSchema),
 });

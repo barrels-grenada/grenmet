@@ -8,21 +8,31 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capAlertPublicViewSchema } from "./capAlertPublicViewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Identifier
+ */
 export const capGetPublicAlertPathIdentifierSchema = z.string();
 
-export const capGetPublicAlertStatus200Schema =
-  capAlertPublicViewSchema.describe(
-    "An alert as the anonymous public sees it.\n\nStaff-only fields are left out: the schema check result, the imported marker,\nand who created or last changed the alert. The note is kept on purpose: the\npublic XML publishes it as ``<note>``."
-  );
+/**
+ * CapAlertPublicView
+ * An alert as the anonymous public sees it.
+ * Staff-only fields are left out: the schema check result, the imported marker,
+ * and who created or last changed the alert. The note is kept on purpose: the
+ * public XML publishes it as ``<note>``.
+ */
+export const capGetPublicAlertStatus200Schema = capAlertPublicViewSchema;
 
-export const capGetPublicAlertStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetPublicAlertStatus404Schema = apiErrorSchema;
 
-export const capGetPublicAlertStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetPublicAlertStatus422Schema = validationErrorResponseSchema;
 
 export const capGetPublicAlertResponseSchema = capGetPublicAlertStatus200Schema;
 
@@ -32,5 +42,5 @@ export const capGetPublicAlertErrorSchema = z.union([
 ]);
 
 export const capGetPublicAlertPathSchema = z.object({
-  identifier: z.string(),
+  identifier: capGetPublicAlertPathIdentifierSchema,
 });

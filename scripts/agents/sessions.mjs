@@ -129,6 +129,62 @@ function claudeTool(session, block) {
     session.skills.push(input.skill.split(":").at(-1));
 }
 
+function claudeUserPrompts(session, content) {
+  const texts =
+    typeof content === "string"
+      ? [content]
+      : (Array.isArray(content) ? content : [])
+          .filter((b) => b.type === "text")
+          .map((b) => b.text);
+  for (const t of texts.filter(isHumanText))
+    session.prompts.push(clip(t.trim(), PROMPT_CHARS));
+}
+
+function claudeBlocks(session, content, isMain) {
+  const blocks = Array.isArray(content) ? content : [];
+  for (const block of blocks) {
+    if (block.type === "tool_use") claudeTool(session, block);
+    if (isMain && block.type === "text" && block.text?.trim())
+      session.finalText = block.text.trim();
+  }
+}
+
+function claudeUsage(session, event, message, seen) {
+  const usage = message.usage;
+  // One API message is split over several transcript lines that repeat its
+  // usage; count each message id once.
+  if (!usage || (message.id && seen.has(message.id))) return;
+  if (message.id) seen.add(message.id);
+  const input = usage.input_tokens ?? 0;
+  const cached =
+    (usage.cache_read_input_tokens ?? 0) +
+    (usage.cache_creation_input_tokens ?? 0);
+  const output = usage.output_tokens ?? 0;
+  session.tokens.input += input;
+  session.tokens.cached += cached;
+  session.tokens.output += output;
+  session.tokens.total += input + cached + output;
+  if (message.model && message.model !== "<synthetic>")
+    count(session.models, message.model, output);
+  if (event.gitBranch)
+    count(session.branches, event.gitBranch, input + cached + output);
+}
+
+function claudeEvent(session, event, isMain, seen) {
+  if (event.type !== "user" && event.type !== "assistant") return;
+  stamp(session, event.timestamp);
+  session.id ??= event.sessionId;
+  if (isMain && event.cwd) session.cwd ??= event.cwd;
+  const message = event.message ?? {};
+  if (event.type === "user") {
+    if (isMain && !event.isMeta && !event.isSidechain)
+      claudeUserPrompts(session, message.content);
+    return;
+  }
+  claudeBlocks(session, message.content, isMain);
+  claudeUsage(session, event, message, seen);
+}
+
 // One Claude Code transcript. `extra` holds the subagent transcripts of the same
 // session; their tokens and tools count toward it, their prompts do not (a
 // subagent's "user" turn is the parent agent, not a person).
@@ -136,50 +192,7 @@ export function parseClaude(text, { extra = [], file, id } = {}) {
   const session = emptySession("claude", id, file);
   const seen = new Set();
   const read = (events, isMain) => {
-    for (const event of events) {
-      if (event.type !== "user" && event.type !== "assistant") continue;
-      stamp(session, event.timestamp);
-      session.id ??= event.sessionId;
-      if (isMain && event.cwd) session.cwd ??= event.cwd;
-      const message = event.message ?? {};
-      const content = message.content;
-      if (event.type === "user") {
-        if (!isMain || event.isMeta || event.isSidechain) continue;
-        const texts =
-          typeof content === "string"
-            ? [content]
-            : (Array.isArray(content) ? content : [])
-                .filter((b) => b.type === "text")
-                .map((b) => b.text);
-        for (const t of texts.filter(isHumanText))
-          session.prompts.push(clip(t.trim(), PROMPT_CHARS));
-        continue;
-      }
-      const blocks = Array.isArray(content) ? content : [];
-      for (const block of blocks) {
-        if (block.type === "tool_use") claudeTool(session, block);
-        if (isMain && block.type === "text" && block.text?.trim())
-          session.finalText = block.text.trim();
-      }
-      const usage = message.usage;
-      // One API message is split over several transcript lines that repeat its
-      // usage; count each message id once.
-      if (!usage || (message.id && seen.has(message.id))) continue;
-      if (message.id) seen.add(message.id);
-      const input = usage.input_tokens ?? 0;
-      const cached =
-        (usage.cache_read_input_tokens ?? 0) +
-        (usage.cache_creation_input_tokens ?? 0);
-      const output = usage.output_tokens ?? 0;
-      session.tokens.input += input;
-      session.tokens.cached += cached;
-      session.tokens.output += output;
-      session.tokens.total += input + cached + output;
-      if (message.model && message.model !== "<synthetic>")
-        count(session.models, message.model, output);
-      if (event.gitBranch)
-        count(session.branches, event.gitBranch, input + cached + output);
-    }
+    for (const event of events) claudeEvent(session, event, isMain, seen);
   };
   read(jsonLines(text), true);
   for (const sub of extra) read(jsonLines(sub), false);
@@ -211,27 +224,29 @@ function codexItem(session, item) {
   }
 }
 
+function codexEvent(session, event, hints) {
+  stamp(session, event.timestamp);
+  const payload = event.payload ?? {};
+  if (event.type === "session_meta") {
+    session.id = payload.id ?? payload.session_id;
+    session.cwd = payload.cwd ? linuxPath(payload.cwd) : undefined;
+    hints.branch = payload.git?.branch;
+  } else if (event.type === "turn_context" && payload.model) {
+    count(session.models, payload.model);
+  } else if (payload.type === "token_count" && payload.info) {
+    hints.usage = payload.info.total_token_usage;
+  } else if (payload.type === "item_completed" && payload.item) {
+    codexItem(session, payload.item);
+  }
+}
+
 // One Codex rollout file. Codex reports cumulative usage on every token_count
 // event and counts cached tokens inside input_tokens.
 export function parseCodex(text, { file } = {}) {
   const session = emptySession("codex", undefined, file);
-  let usage;
-  let branchHint;
-  for (const event of jsonLines(text)) {
-    stamp(session, event.timestamp);
-    const payload = event.payload ?? {};
-    if (event.type === "session_meta") {
-      session.id = payload.id ?? payload.session_id;
-      session.cwd = payload.cwd ? linuxPath(payload.cwd) : undefined;
-      branchHint = payload.git?.branch;
-    } else if (event.type === "turn_context" && payload.model) {
-      count(session.models, payload.model);
-    } else if (payload.type === "token_count" && payload.info) {
-      usage = payload.info.total_token_usage;
-    } else if (payload.type === "item_completed" && payload.item) {
-      codexItem(session, payload.item);
-    }
-  }
+  const hints = {};
+  for (const event of jsonLines(text)) codexEvent(session, event, hints);
+  const { usage } = hints;
   if (usage) {
     const cached = usage.cached_input_tokens ?? 0;
     session.tokens.input = (usage.input_tokens ?? 0) - cached;
@@ -239,7 +254,7 @@ export function parseCodex(text, { file } = {}) {
     session.tokens.output = usage.output_tokens ?? 0;
     session.tokens.total = (usage.input_tokens ?? 0) + session.tokens.output;
   }
-  if (branchHint) session.branches[branchHint] = session.tokens.total;
+  if (hints.branch) session.branches[hints.branch] = session.tokens.total;
   session.finalText = clip(session.finalText, FINAL_CHARS);
   return finish(session);
 }

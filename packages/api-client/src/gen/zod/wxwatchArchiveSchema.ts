@@ -8,27 +8,45 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { archivePageSchema } from "./archivePageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Source
+ */
 export const wxwatchArchiveQuerySourceSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Product
+ */
 export const wxwatchArchiveQueryProductSchema = z
-  .union([z.string().max(300), z.null()])
+  .union([z.string().max(300), z.null().nullable()])
   .optional();
 
+/**
+ * Start
+ */
 export const wxwatchArchiveQueryStartSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * End
+ */
 export const wxwatchArchiveQueryEndSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * Unknown Time
+ */
 export const wxwatchArchiveQueryUnknownTimeSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * Offset
+ */
 export const wxwatchArchiveQueryOffsetSchema = z
   .int()
   .min(0)
@@ -36,6 +54,9 @@ export const wxwatchArchiveQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * Limit
+ */
 export const wxwatchArchiveQueryLimitSchema = z
   .int()
   .min(1)
@@ -43,20 +64,28 @@ export const wxwatchArchiveQueryLimitSchema = z
   .optional()
   .default(30);
 
+/**
+ * ArchivePage
+ */
 export const wxwatchArchiveStatus200Schema = archivePageSchema;
 
-export const wxwatchArchiveStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchArchiveStatus401Schema = apiErrorSchema;
 
-export const wxwatchArchiveStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchArchiveStatus403Schema = apiErrorSchema;
 
-export const wxwatchArchiveStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchArchiveStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchArchiveResponseSchema = wxwatchArchiveStatus200Schema;
 
@@ -67,11 +96,11 @@ export const wxwatchArchiveErrorSchema = z.union([
 ]);
 
 export const wxwatchArchiveQuerySchema = z.object({
-  source: z.union([z.string().max(100), z.null()]).optional(),
-  product: z.union([z.string().max(300), z.null()]).optional(),
-  start: z.union([z.iso.date(), z.null()]).optional(),
-  end: z.union([z.iso.date(), z.null()]).optional(),
-  unknown_time: z.boolean().optional().default(false),
-  offset: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(100).optional().default(30),
+  source: wxwatchArchiveQuerySourceSchema,
+  product: wxwatchArchiveQueryProductSchema,
+  start: wxwatchArchiveQueryStartSchema,
+  end: wxwatchArchiveQueryEndSchema,
+  unknown_time: wxwatchArchiveQueryUnknownTimeSchema,
+  offset: wxwatchArchiveQueryOffsetSchema,
+  limit: wxwatchArchiveQueryLimitSchema,
 });

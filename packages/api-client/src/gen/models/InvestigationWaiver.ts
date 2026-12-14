@@ -7,13 +7,11 @@
  * @description Why no investigation is needed. Only for a case that needs none: never for
  * an investigation with written content, or one the caller created, edited or
  * submitted.
- * @type object
  */
 export type InvestigationWaiver = {
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   reason: string;
 };

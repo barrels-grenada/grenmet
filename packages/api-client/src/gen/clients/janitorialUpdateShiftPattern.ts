@@ -4,39 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialUpdateShiftPatternOptions,
-  JanitorialUpdateShiftPatternResponses,
-} from "../models/JanitorialUpdateShiftPattern.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialShiftPattern } from "../models/JanitorialShiftPattern.js";
+import type { ShiftPatternUpdate } from "../models/ShiftPatternUpdate.js";
+
+type JanitorialUpdateShiftPatternResponses = {
+  "200": JanitorialShiftPattern;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PATCH /api/v1/janitorial/shift-patterns/{pattern_id}`
  * @description Renames, retimes or (de)activates a shift. Send the revision you last read.
  * @summary Update a shift pattern
- * {@link /api/v1/janitorial/shift-patterns/:pattern_id}
  */
 export function janitorialUpdateShiftPattern<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<JanitorialUpdateShiftPatternOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ShiftPatternUpdate;
+      path: {
+        pattern_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<JanitorialUpdateShiftPatternResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialUpdateShiftPatternResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialUpdateShiftPatternResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/janitorial/shift-patterns/{pattern_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialUpdateShiftPatternResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

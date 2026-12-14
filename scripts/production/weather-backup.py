@@ -131,15 +131,6 @@ def backup(config, lock_held=False):
                         raise ValueError("Invalid bucket name")
                     run(["aws", "s3", "sync", f"s3://{name}", str(root / "minio" / name), "--endpoint-url", minio_endpoint, "--only-show-errors"], env=minio_env)
                 (root / "minio-buckets.json").write_text(json.dumps(buckets))
-                # Snapshots and object copies are archived and encrypted too (#3678); the
-                # plaintext trees are removed so only ciphertext reaches the upload.
-                for tree in ("elasticsearch", "minio"):
-                    try:
-                        run(["tar", "-czf", str(root / f"{tree}.tar.gz"), "-C", str(root), tree])
-                        age_backup.encrypt_file(root / f"{tree}.tar.gz", root / f"{tree}.tar.gz.age")
-                    finally:
-                        (root / f"{tree}.tar.gz").unlink(missing_ok=True)
-                        shutil.rmtree(root / tree, ignore_errors=True)
                 for name, archive in archives.items():
                     mount = f"type={archive['type']},source={archive['source']},target=/source,readonly"
                     args = ["docker", "run", "--rm", "--network=none", "--mount", mount, "--entrypoint", "tar", helper, "-czf", "-", "-C", "/source"]
@@ -165,6 +156,24 @@ def backup(config, lock_held=False):
                 finally:
                     if running:
                         run(["docker", "start"] + running)
+            # Encrypt the local copies only now: services are back up, so the maintenance
+            # window does not include tar/age time (#3678). Streamed, so no plaintext
+            # archive and no second copy of the snapshot on disk.
+            for tree in ("elasticsearch", "minio"):
+                if not (root / tree).is_dir():
+                    # Empty buckets leave no minio/ directory: ship an empty encrypted archive
+                    # so the freshness check can always require the file.
+                    print(f"Weather backup: no {tree}/ copy found; archiving an empty directory")
+                    (root / tree).mkdir()
+                age_backup.encrypt_tree(root / tree, root / f"{tree}.tar.gz.age")
+                shutil.rmtree(root / tree)
+            leftovers = [
+                artifact.name
+                for artifact in root.rglob("*")
+                if artifact.is_file() and not artifact.name.endswith(".age") and artifact.name != "minio-buckets.json"
+            ]
+            if leftovers or any(entry.is_dir() for entry in root.iterdir()):
+                raise ValueError("Unencrypted files remain in the upload directory")
             # Upload only after source services have been resumed successfully.
             manifest = {"environment": environment, "stores": sorted(required | {"surface-postgres", "elasticsearch", "minio"}), "batch": batch, "completed_at": datetime.datetime.now(datetime.UTC).isoformat()}
             run(["aws", "s3", "sync", str(root), f"s3://{bucket}/{prefix}{batch}/", "--endpoint-url", endpoint, "--only-show-errors"])

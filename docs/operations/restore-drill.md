@@ -96,6 +96,8 @@ archived and encrypted (`elasticsearch.tar.gz.age`, `minio.tar.gz.age`). Decrypt
 age -d -i ~/path/to/age-key.txt -o minio.tar.gz restored-batch/minio.tar.gz.age && tar -xzf minio.tar.gz
 ```
 
+An environment with no MinIO objects ships an empty `minio.tar.gz.age`, so the file is always present.
+
 Weather batches from before this change hold plaintext `elasticsearch/` and `minio/`
 trees and fail the freshness check until the next backup runs; they expire after 30 days.
 

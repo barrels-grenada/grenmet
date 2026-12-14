@@ -19,6 +19,6 @@ if [[ $mode == dec ]]; then
 else
   if [[ -n "\${recipients:-}" ]]; then grep -q "^age1" "$recipients" || exit 1; else [[ -n "\${recipient:-}" ]] || exit 1; fi
   printf "age-encryption.org/v1\\\\n-> X25519 stub\\\\n" > "$out"
-  cat "$1" >> "$out"
+  cat "\${1:-/dev/stdin}" >> "$out"
 fi
 `;

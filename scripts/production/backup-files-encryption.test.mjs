@@ -364,11 +364,144 @@ assert m.is_age_file(out)
   }
 });
 
-test("weather backup encrypts the elasticsearch and minio trees before upload", () => {
-  const source = readFileSync(join(ROOT, "scripts/production/weather-backup.py"), "utf8");
+test("weather backup encrypts the elasticsearch and minio trees after services restart", () => {
+  const source = readFileSync(
+    join(ROOT, "scripts/production/weather-backup.py"),
+    "utf8"
+  );
+  const restart = source.indexOf('["docker", "start"]');
   const tree = source.indexOf('for tree in ("elasticsearch", "minio")');
   const sync = source.indexOf('"s3", "sync", str(root)');
-  assert.ok(tree > 0 && sync > tree);
-  assert.match(source, /age_backup\.encrypt_file\(root \/ f"\{tree\}\.tar\.gz"/u);
-  assert.match(source, /shutil\.rmtree\(root \/ tree/u);
+  assert.ok(restart > 0 && tree > restart && sync > tree);
+  assert.match(source, /age_backup\.encrypt_tree\(root \/ tree/u);
+  assert.ok(!source.includes("ignore_errors"));
+});
+
+const WEATHER_PYTHON = `
+import importlib.util, json, os, shutil, subprocess
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+spec = importlib.util.spec_from_file_location("backup", "scripts/production/weather-backup.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module.age_backup.RECIPIENTS = Path(os.environ["RECIPIENTS"])
+capture = Path(os.environ["CAPTURE"])
+empty = os.environ["EMPTY_BUCKETS"] == "1"
+secret = os.environ["SECRET"].encode()
+def run(args, **kwargs):
+    if "get-bucket-lifecycle-configuration" in args:
+        return SimpleNamespace(stdout=json.dumps({"Rules": [{"Status": "Enabled", "Expiration": {"Days": 30}}]}))
+    if args[:2] == ["docker", "ps"]:
+        if "label=com.docker.compose.service=elasticsearch" in args:
+            return SimpleNamespace(stdout="es\\n")
+        if "label=com.docker.compose.service=postgres" in args:
+            return SimpleNamespace(stdout="pg\\n")
+        return SimpleNamespace(stdout="writer\\n")
+    if "pg_dump" in " ".join(args):
+        kwargs["stdout"].write(b"dump" + secret)
+    elif args[:2] == ["docker", "cp"]:
+        target = Path(args[3])
+        target.mkdir()
+        (target / "index-0").write_bytes(secret)
+    elif args[:3] == ["aws", "s3api", "list-buckets"]:
+        return SimpleNamespace(stdout=json.dumps({"Buckets": [{"Name": "bucket1"}]}))
+    elif args[:3] == ["aws", "s3", "sync"] and args[3].startswith("s3://bucket1"):
+        if not empty:
+            target = Path(args[4])
+            target.mkdir(parents=True)
+            (target / "obs.json").write_bytes(secret)
+    elif args[:3] == ["aws", "s3", "sync"]:
+        shutil.copytree(args[3], capture)
+    elif args[:2] == ["docker", "run"]:
+        kwargs["stdout"].write(b"tar" + secret)
+    elif args[:3] == ["aws", "s3api", "head-object"]:
+        key = args[args.index("--key") + 1]
+        return SimpleNamespace(stdout=json.dumps({"ContentLength": (capture / key.split("/", 3)[3]).stat().st_size}))
+    return SimpleNamespace(stdout="")
+def inspect(container):
+    project, service = ("wis", "elasticsearch") if container == "es" else ("surface", "postgres") if container == "pg" else ("wis", "writer")
+    return {"State": {"Running": True}, "Config": {"Labels": {"com.docker.compose.project": project, "com.docker.compose.service": service}}}
+def es(container, method, path, data=None):
+    return {"snapshot": {"state": "SUCCESS"}} if "wait_for_completion" in path else {}
+source = Path(os.environ["SOURCE"])
+archives = {name: {"type": "bind", "source": str(source), "include": ["media"]} for name in ["surface-files", "wis2box-config", "wis2box-auth", "mosquitto-config", "grafana", "prometheus", "loki"]}
+config = dict(environment="staging", wis2box_project="wis", surface_project="surface", minio_endpoint="http://minio.test", archive_image="example@sha256:" + "a" * 64, archives=archives)
+env = {"MINIO_BACKUP_ACCESS_KEY_ID": "minio-test-access-01", "MINIO_BACKUP_SECRET_ACCESS_KEY": "minio-test-secret-01", "DO_SPACES_BUCKET": "b", "DO_SPACES_ENDPOINT": "https://example.test"}
+with patch.object(module, "run", run), patch.object(module, "inspect", inspect), patch.object(module, "es_request", es), patch.dict(os.environ, env):
+    module.backup(config, lock_held=True)
+`;
+
+function weatherRun(emptyBuckets) {
+  const work = mkdtempSync(join(tmpdir(), "weather-e2e-"));
+  try {
+    const bin = join(work, "bin");
+    mkdirSync(bin);
+    for (const tool of [
+      "bash",
+      "head",
+      "tail",
+      "grep",
+      "cat",
+      "tar",
+      "gzip",
+      "python3",
+    ]) {
+      for (const dir of ["/usr/bin", "/bin"]) {
+        if (existsSync(join(dir, tool)) && !existsSync(join(bin, tool))) {
+          symlinkSync(join(dir, tool), join(bin, tool));
+        }
+      }
+    }
+    writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o700 });
+    const recipients = join(work, "recipients.txt");
+    writeFileSync(recipients, "age1stubrecipient\n");
+    const source = join(work, "source");
+    mkdirSync(source);
+    const capture = join(work, "capture");
+    const run = spawnSync(join(bin, "python3"), ["-I", "-c", WEATHER_PYTHON], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env: {
+        PATH: bin,
+        RECIPIENTS: recipients,
+        CAPTURE: capture,
+        SOURCE: source,
+        SECRET,
+        EMPTY_BUCKETS: emptyBuckets ? "1" : "0",
+      },
+    });
+    const keys = existsSync(capture) ? walk(capture) : [];
+    const heads = Object.fromEntries(
+      keys.map((key) => [
+        key,
+        readFileSync(join(capture, key)).subarray(0, AGE_HEADER.length).toString(),
+      ])
+    );
+    return { run, keys, heads };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+test("weather backup syncs only age files and minio-buckets.json", () => {
+  const { run, keys, heads } = weatherRun(false);
+  assert.equal(run.status, 0, run.stderr);
+  for (const key of keys) {
+    assert.ok(key === "minio-buckets.json" || key.endsWith(".age"), key);
+    if (key.endsWith(".age")) {
+      assert.equal(heads[key], AGE_HEADER, key);
+    }
+  }
+  assert.ok(keys.includes("elasticsearch.tar.gz.age"));
+  assert.ok(keys.includes("minio.tar.gz.age"));
+  assert.ok(keys.includes("surface.dump.age"));
+});
+
+test("weather backup with no MinIO objects ships an empty encrypted archive", () => {
+  const { run, keys } = weatherRun(true);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /no minio\/ copy found/u);
+  assert.ok(keys.includes("minio.tar.gz.age"));
+  assert.ok(!keys.some((key) => key.startsWith("minio/")));
 });

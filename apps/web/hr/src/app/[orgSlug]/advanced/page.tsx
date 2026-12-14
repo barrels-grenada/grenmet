@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
 import { NoAccess } from "@/components/no-access";
 import {
   AllOrganisationsLink,
@@ -69,7 +70,14 @@ export default async function AdvancedPage({ params }: AdvancedProps) {
         <h1 className="text-2xl font-semibold tracking-tight">Advanced</h1>
         <p className="text-muted-foreground text-sm">
           These screens are still in the GMS staff portal. They open there and
-          check your access again.
+          check your access again. Setting up a new organisation? Start with{" "}
+          <Link
+            className="underline underline-offset-4"
+            href={`/${organisation.slug}/setup` as Route}
+          >
+            the new setup checklist
+          </Link>
+          .
         </p>
       </header>
       <ul className="space-y-4">

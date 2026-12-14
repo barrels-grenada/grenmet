@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Path, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi import status as http_status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,11 +9,11 @@ from starlette.requests import Request
 from src.auth import step_up
 from src.auth.models import User
 from src.dependencies import (
-    AdminUser,
     OwnAccountAnyUser,
     SessionDep,
-    StepUpAdminUser,
     TokenDep,
+    require_global_permission,
+    require_global_permission_step_up,
 )
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -94,6 +94,28 @@ from .schemas import (
 router = APIRouter(prefix="/organisations", tags=["organisations"])
 
 MANAGE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
+
+# Control plane: one global key per action, held by a superuser implicitly (#3424 B4).
+# A holder who is not a superuser needs a second factor; the writes that were
+# StepUpAdminUser still need a fresh step-up.
+PlatformReader = Annotated[
+    User, Depends(require_global_permission("organisations.platform.read"))
+]
+PlatformManager = Annotated[
+    User, Depends(require_global_permission("organisations.platform.manage"))
+]
+PlatformManagerStepUp = Annotated[
+    User, Depends(require_global_permission_step_up("organisations.platform.manage"))
+]
+SitesManager = Annotated[
+    User, Depends(require_global_permission("organisations.sites.manage"))
+]
+ApiKeyReader = Annotated[
+    User, Depends(require_global_permission("organisations.api_keys.read"))
+]
+ApiKeyRevoker = Annotated[
+    User, Depends(require_global_permission_step_up("organisations.api_keys.revoke"))
+]
 
 
 @router.get(
@@ -192,7 +214,7 @@ async def list_org_sites(*, session: SessionDep, context: OrgAdmin) -> Any:
     response_model=PublicSiteListPublic,
     summary="List public sites",
     description=(
-        "Control plane, superuser only: every public site, or one "
+        "Control plane, needs a platform key: every public site, or one "
         "organisation's with `organisation_id`."
     ),
     responses={**AUTHENTICATED},
@@ -200,7 +222,7 @@ async def list_org_sites(*, session: SessionDep, context: OrgAdmin) -> Any:
 async def list_admin_sites(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PlatformReader,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
 ) -> Any:
     rows = await sites.list_sites(session, organisation_id=organisation_id)
@@ -213,7 +235,7 @@ async def list_admin_sites(
     status_code=http_status.HTTP_201_CREATED,
     summary="Create a public site",
     description=(
-        "Control plane, superuser only. The key is permanent. A Turnstile "
+        "Control plane, needs a platform key. The key is permanent. A Turnstile "
         "secret is stored encrypted and never returned; 503 when secret "
         "storage is not configured. 409 when the key is taken."
     ),
@@ -222,7 +244,7 @@ async def list_admin_sites(
 async def create_admin_site(
     *,
     session: SessionDep,
-    admin: AdminUser,
+    admin: SitesManager,
     token: TokenDep,
     payload: PublicSiteCreate,
 ) -> Any:
@@ -240,7 +262,7 @@ async def create_admin_site(
     response_model=PublicSiteAdmin,
     summary="Update a public site",
     description=(
-        "Control plane, superuser only. Only the fields sent change; `null` "
+        "Control plane, needs a platform key. Only the fields sent change; `null` "
         "clears a nullable setting, including the Turnstile secret."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},
@@ -248,7 +270,7 @@ async def create_admin_site(
 async def update_admin_site(
     *,
     session: SessionDep,
-    admin: AdminUser,
+    admin: SitesManager,
     token: TokenDep,
     site_id: str,
     payload: PublicSiteUpdate,
@@ -539,7 +561,7 @@ async def revoke_org_api_key(
     response_model=ApiKeyListPublic,
     summary="List API keys across organisations",
     description=(
-        "Control plane, superuser only. Filter with `organisation_id`. Never "
+        "Control plane, needs a platform key. Filter with `organisation_id`. Never "
         "returns secrets."
     ),
     responses={**AUTHENTICATED},
@@ -547,7 +569,7 @@ async def revoke_org_api_key(
 async def list_admin_api_keys(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: ApiKeyReader,
     pagination: PaginationDep,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
 ) -> Any:
@@ -569,13 +591,13 @@ async def list_admin_api_keys(
     "/admin/api-keys/{key_id}/revoke",
     response_model=ApiKeyPublic,
     summary="Revoke any organisation's API key",
-    description="Control plane, superuser only. Takes effect immediately; idempotent.",
+    description="Control plane, needs a platform key. Takes effect immediately; idempotent.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def revoke_admin_api_key(
     *,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: ApiKeyRevoker,
     key_id: Annotated[str, Path(max_length=100)],
 ) -> Any:
     key = await api_keys.revoke_key(session, admin, key_id=key_id, organisation_id=None)
@@ -605,7 +627,7 @@ async def key_info(*, caller: ApiKeyCaller) -> Any:
     )
 
 
-# ── Control plane (C1, superuser only) ───────────────────────────────────────
+# ── Control plane (C1, needs a platform key) ───────────────────────────────────────
 
 
 def _admin_row(
@@ -635,7 +657,7 @@ def _admin_row(
 async def list_all(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PlatformReader,
     pagination: PaginationDep,
     q: Annotated[str | None, Query(max_length=100)] = None,
     status: OrganisationStatus | None = None,
@@ -668,7 +690,7 @@ async def list_all(
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def get_one(
-    *, session: SessionDep, _admin: AdminUser, organisation_id: str
+    *, session: SessionDep, _admin: PlatformReader, organisation_id: str
 ) -> Any:
     return await _admin_detail(session, organisation_id)
 
@@ -691,7 +713,7 @@ async def _admin_detail(
     )
 
 
-# ── Control plane writes (C2, superuser only; audited as platform_organisation) ──
+# ── Control plane writes (C2, platform key; audited as platform_organisation) ──
 
 WRITE_ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT}
 
@@ -702,14 +724,14 @@ WRITE_ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT}
     status_code=201,
     summary="Create an organisation",
     description=(
-        "Superuser only. Creates an organisation of kind barrels, client or "
+        "Needs `organisations.platform.manage`. Creates an organisation of kind barrels, client or "
         "business with an immutable org_<hex> id. The slug is derived from the "
         "name unless given; 409 when a given slug is taken."
     ),
     responses={**AUTHENTICATED, **CONFLICT},
 )
 async def create_one(
-    *, session: SessionDep, admin: AdminUser, payload: PlatformOrganisationCreate
+    *, session: SessionDep, admin: PlatformManager, payload: PlatformOrganisationCreate
 ) -> Any:
     organisation = await service.admin_create_organisation(
         session, admin, name=payload.name, kind=payload.kind, slug=payload.slug
@@ -724,7 +746,7 @@ async def create_one(
     response_model=OrganisationAdminDetail,
     summary="Edit an organisation",
     description=(
-        "Superuser only. Changes name, slug, kind or status (active or "
+        "Needs `organisations.platform.manage`. Changes name, slug, kind or status (active or "
         "suspended). A suspended organisation is refused by every "
         "organisation-scoped route. Sending `status` needs a fresh step-up "
         "(403 `step_up_required`); a name, slug or kind change does not. "
@@ -735,7 +757,7 @@ async def create_one(
 async def update_one(
     *,
     session: SessionDep,
-    admin: AdminUser,
+    admin: PlatformManager,
     token: TokenDep,
     organisation_id: str,
     payload: PlatformOrganisationUpdate,
@@ -762,7 +784,7 @@ async def update_one(
     response_model=OrganisationAdminDetail,
     summary="Verify an organisation",
     description=(
-        "Superuser only. Sets verified_at and records the reason in the "
+        "Needs `organisations.platform.manage`. Sets verified_at and records the reason in the "
         "organisation's history. Events shows its organiser as verified and "
         "notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). "
         "409 when already verified or suspended."
@@ -772,7 +794,7 @@ async def update_one(
 async def verify_one(
     *,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: PlatformManagerStepUp,
     organisation_id: str,
     payload: VerificationDecision,
 ) -> Any:
@@ -794,7 +816,7 @@ async def verify_one(
     response_model=OrganisationAdminDetail,
     summary="Remove an organisation's verification",
     description=(
-        "Superuser only. Clears verified_at and records the reason. Needs a "
+        "Needs `organisations.platform.manage`. Clears verified_at and records the reason. Needs a "
         "fresh step-up (403 `step_up_required`). 409 when the organisation is "
         "not verified."
     ),
@@ -803,7 +825,7 @@ async def verify_one(
 async def unverify_one(
     *,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: PlatformManagerStepUp,
     organisation_id: str,
     payload: VerificationDecision,
 ) -> Any:
@@ -825,7 +847,7 @@ async def unverify_one(
     response_model=OrganisationAdminDetail,
     summary="Enable or disable an app for an organisation",
     description=(
-        "Superuser only. Sets the organisation's entitlement to a registered "
+        "Needs `organisations.platform.manage`. Sets the organisation's entitlement to a registered "
         "app. Needs a fresh step-up (403 `step_up_required`). 422 when the app "
         "key is not in the app registry."
     ),
@@ -834,7 +856,7 @@ async def unverify_one(
 async def set_app(
     *,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: PlatformManagerStepUp,
     organisation_id: str,
     app_key: str,
     payload: AppEntitlementUpdate,
@@ -851,7 +873,7 @@ async def set_app(
     response_model=MemberListPublic,
     summary="List any organisation's members",
     description=(
-        "Superuser only. Active members of any organisation, without needing a "
+        "Needs `organisations.platform.read`. Active members of any organisation, without needing a "
         "membership. The organisation-scoped roster stays admin and owner only."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},
@@ -859,7 +881,7 @@ async def set_app(
 async def list_members_admin(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PlatformReader,
     organisation_id: str,
     pagination: PaginationDep,
 ) -> Any:
@@ -908,7 +930,7 @@ async def add_member_admin(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: PlatformManagerStepUp,
     organisation_id: str,
     payload: PlatformMemberAdd,
 ) -> Any:
@@ -944,7 +966,7 @@ async def update_member_admin(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: PlatformManagerStepUp,
     organisation_id: str,
     membership_id: str,
     payload: PlatformMemberRoleUpdate,
@@ -980,7 +1002,7 @@ async def delete_member_admin(
     request: Request,
     response: Response,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: PlatformManagerStepUp,
     organisation_id: str,
     membership_id: str,
     payload: PlatformMemberRemove,

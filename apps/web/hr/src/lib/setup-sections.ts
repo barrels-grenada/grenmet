@@ -1,0 +1,96 @@
+/**
+ * HR setup, regrouped by the job HR is doing (#3791). The old portal page was
+ * one tab strip of eleven panels with no order; here the work is a short list
+ * in the order a new organisation needs it. A section is `native` when it is
+ * built in this app, otherwise `portal` and it links to the portal screen
+ * (which checks access again) until it moves.
+ */
+export interface SetupSection {
+  description: string;
+  id: string;
+  label: string;
+  /** Path in this app, relative to the organisation, for a native section. */
+  nativePath?: string;
+  /** Portal path for a section not built here yet. */
+  portalPath?: string;
+}
+
+export interface SetupGroup {
+  id: string;
+  label: string;
+  sections: readonly SetupSection[];
+}
+
+export const SETUP_GROUPS: readonly SetupGroup[] = [
+  {
+    id: "structure",
+    label: "1. Structure",
+    sections: [
+      {
+        description: "The teams people belong to.",
+        id: "departments",
+        label: "Departments",
+        nativePath: "setup/departments",
+      },
+      {
+        description: "Grades inside each department, used when adding staff.",
+        id: "grades",
+        label: "Grades",
+        portalPath: "/hr-setup",
+      },
+    ],
+  },
+  {
+    id: "people",
+    label: "2. People",
+    sections: [
+      {
+        description: "Add staff, approve registrations and read each record.",
+        id: "staff",
+        label: "Staff",
+        nativePath: "staff",
+      },
+      {
+        description:
+          "Opening leave balances, probation and service dates, approval policies.",
+        id: "baseline",
+        label: "Staff baseline",
+        portalPath: "/hr-setup",
+      },
+    ],
+  },
+  {
+    id: "rules",
+    label: "3. Calendar and rules",
+    sections: [
+      {
+        description: "Shift types for rosters.",
+        id: "shifts",
+        label: "Shift types",
+        portalPath: "/hr-setup",
+      },
+      {
+        description: "Public holidays by year.",
+        id: "holidays",
+        label: "Holidays",
+        portalPath: "/hr-setup",
+      },
+      {
+        description: "Roster rules for the organisation and each department.",
+        id: "roster-rules",
+        label: "Roster rules",
+        portalPath: "/hr-setup",
+      },
+      {
+        description:
+          "Who is told about leave, rosters and timesheets, and when.",
+        id: "notifications",
+        label: "Notifications",
+        portalPath: "/hr-setup",
+      },
+    ],
+  },
+];
+
+/** A department name is shown and sent trimmed, 1 to 255 characters. */
+export const DEPARTMENT_NAME_MAX = 255;

@@ -15,12 +15,14 @@ attacker-chosen text and nothing for a guess at a stranger's address.
 
 import logging
 import uuid
+from types import TracebackType
 from typing import TYPE_CHECKING, Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.listener import ACTOR_KEY
 from src.auth.user_queries import get_user_by_email
+from src.exceptions import AppException
 from src.request_context import current_organisation_id, current_request_id
 
 if TYPE_CHECKING:
@@ -33,6 +35,8 @@ PASSWORD_SIGN_IN: Final = "password_sign_in"
 SIGN_IN_FAILED: Final = "sign_in_failed"
 SIGN_IN_LOCKED: Final = "sign_in_locked"
 FACTOR_FAILED: Final = "factor_failed"
+GOOGLE_SIGN_IN: Final = "google_sign_in"
+HANDOFF_SIGN_IN: Final = "handoff_sign_in"
 PASSWORD_CHANGED: Final = "password_changed"
 PASSWORD_RESET: Final = "password_reset"
 SESSION_REVOKED: Final = "session_revoked"
@@ -141,3 +145,53 @@ async def record_failed_sign_in(
             session, user, SIGN_IN_LOCKED, method=method, outcome=FAILED, app=app
         )
     await _commit(session, user.id)
+
+
+class RefusedSignInAudit:
+    """Writes a failed sign-in row when the block it guards refuses the sign-in (#3139).
+
+    Used for Google and the app handoff, where the account is known only from a
+    consumed challenge. Set ``user_id`` as soon as it is known: until then, and for an
+    account that does not exist, nothing is written. The refusal itself is always
+    re-raised, and a failure to write the row never replaces it."""
+
+    def __init__(
+        self, session: AsyncSession, *, method: str, app: str | None = None
+    ) -> None:
+        self.session = session
+        self.method = method
+        self.app = app
+        self.user_id: uuid.UUID | None = None
+
+    async def __aenter__(self) -> RefusedSignInAudit:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        if exc is None or not isinstance(exc, AppException) or self.user_id is None:
+            return
+        from src.auth.models import User
+
+        try:
+            user = await self.session.get(User, self.user_id)
+        except Exception as lookup_error:
+            logger.warning(
+                "Audit lookup failed for an auth event (%s)",
+                type(lookup_error).__name__,
+            )
+            return
+        if user is None:
+            return
+        await record_auth_event(
+            self.session,
+            user,
+            SIGN_IN_FAILED,
+            method=self.method,
+            outcome=FAILED,
+            app=self.app,
+        )
+        await _commit(self.session, user.id)

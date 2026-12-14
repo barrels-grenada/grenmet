@@ -318,6 +318,12 @@ rm -rf runtime/rollout
 mkdir -p runtime/rollout
 
 phase render-config
+# The db container bind-mounts its init and grant scripts. They must not come from this
+# checkout: the runner workspace is shared with other workflows (the Database Backup job's
+# sparse checkout removed infra/postgres from it and broke backups, #3917). Copy them to a
+# fixed deploy path that only this script writes; the compose file mounts from there.
+source ../../scripts/production/db-scripts.sh
+sync_db_scripts
 python3 ../../scripts/production/render-env.py "$DEPLOY_ENV.env" runtime/.env.local
 # render-env.py may fill STORAGE_* from the staging fallback, and Compose prefers
 # the shell even when empty: drop the raw copies so runtime/.env.local decides.

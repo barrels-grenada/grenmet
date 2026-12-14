@@ -331,6 +331,19 @@ journalctl -u actions.runner.* -n 50
 
 ---
 
+### Database scripts path
+
+`scripts/production/core.sh` (and the PostgreSQL major upgrade script) copy
+`infra/postgres/{init-databases,grant-api-runtime,grant-wxproducts-runtime}.sh` to
+`/opt/grenmet/infra/postgres` (override: `CORE_DB_SCRIPTS_DIR`), overwriting in place, and the
+db container mounts them from there, never from the runner workspace, which other workflows
+(the Database Backup sparse checkout) rewrite (#3917). Do this once on each core host, staging
+and production, before the change merges (`/opt/grenmet` already holds the monitoring revision;
+check whether it is a symlink first): `sudo install -d -o <runner user> -m 0755 /opt/grenmet/infra/postgres`.
+The first deploy after the change recreates the db container automatically because its mount
+sources changed. `pgdata` is a named volume and is kept, the init scripts only run on an empty
+volume, and the old app containers keep serving while the db restarts.
+
 ## Part 3 — First deploy to staging
 
 1. Run `pnpm fix`, `pnpm type-check`, and the pre-merge checks on `dev`.

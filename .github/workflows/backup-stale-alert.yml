@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           title="Production backup is stale (automatic freshness check)"
-          for n in $(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number'); do
+          for n in $(gh issue list --state open --limit 200 --json number,title,author --jq '[.[] | select(.title == "'"$title"'" and (.author.login | IN("github-actions", "app/github-actions", "github-actions[bot]")))] | .[].number'); do
             gh issue close "$n" --comment "Freshness check passed: every production dump is newer than 20 hours ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Closing automatically; the next stale result opens a new issue."
           done
 
@@ -86,8 +86,15 @@ jobs:
           gh workflow run backup-database.yml --ref main
           title="Production backup is stale (automatic freshness check)"
           body=$(printf 'The daytime freshness check found a production dump older than 20 hours. Database Backup was dispatched on main. Details:\n\n```\n%s\n```\nRun: %s/%s/actions/runs/%s\n' "$(cat gate.txt)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
-          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          existing=$(gh issue list --state open --limit 200 --json number,title,author --jq '[.[] | select(.title == "'"$title"'" and (.author.login | IN("github-actions", "app/github-actions", "github-actions[bot]")))] | .[0].number // empty')
+          send_phone=true
           if [[ -n "$existing" ]]; then
+            # One phone alert per stale episode: skip it when this workflow already
+            # commented on the stale issue in the last 24 hours.
+            recent=$(gh issue view "$existing" --json comments --jq '[.comments[] | select(.author.login | IN("github-actions", "app/github-actions", "github-actions[bot]")) | .createdAt] | max // empty')
+            if [[ -n "$recent" && $(date -d "$recent" +%s) -gt $(( $(date +%s) - 86400 )) ]]; then
+              send_phone=false
+            fi
             gh issue comment "$existing" --body "$body"
           else
             gh issue create --title "$title" --body "$body" --label bug
@@ -95,7 +102,9 @@ jobs:
           # Phone alert: the owner follows the open factory-landed issue in the
           # GitHub mobile app (docs/agents/workflow.md, "Phone alert").
           phone=$(gh issue list --state open --label factory-landed --limit 1 --json number --jq '.[0].number // empty')
-          if [[ -n "$phone" ]]; then
+          if [[ "$send_phone" != true ]]; then
+            echo "A phone alert for this stale episode was already sent in the last 24 hours."
+          elif [[ -n "$phone" ]]; then
             printf 'Production backup is STALE (a dump is older than 20 hours). Database Backup was dispatched. Details: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > phone.md
             gh issue comment "$phone" --body-file phone.md
           else

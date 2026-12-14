@@ -169,6 +169,13 @@ test("the stale alert workflow runs the gate at 20 hours and the backup has a fa
   assert.match(alert, /cron: "30 \*\/6 \* \* \*"/u);
   assert.match(alert, /--label factory-landed/u);
   assert.match(alert, /gh issue close/u);
+  assert.match(
+    alert,
+    /Close the stale-backup issue[^\n]*\n\s+if: steps\.gate\.outputs\.code == '0'\n/u
+  );
+  assert.doesNotMatch(alert, /in:title/u);
+  assert.match(alert, /\.title == /u);
+  assert.match(alert, /send_phone/u);
   const backup = readFileSync(
     new URL("../../.github/workflows/backup-database.yml", import.meta.url),
     "utf8"

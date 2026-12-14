@@ -13,6 +13,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth.models import RoleAssignmentScope, User
 from src.auth.permissions import DEFAULT_ROLES
 from src.auth.utils import create_access_token
@@ -257,3 +258,140 @@ async def test_record_in_another_organisation_is_refused_by_the_organisation_che
     )
 
     assert response.status_code == 404
+
+
+async def _read_rows(db: AsyncSession, actor: User) -> list[AuditEntry]:
+    result = await db.execute(
+        select(AuditEntry).where(
+            AuditEntry.entity_type == "hr.staff",
+            AuditEntry.actor_user_id == actor.id,
+        )
+    )
+    return list(result.scalars())
+
+
+@pytest.mark.asyncio
+async def test_list_read_writes_one_audit_entry(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    await _employee(db_async)
+    reader = await _reader(db_async)
+
+    response = await async_client.get(
+        f"/api/v1/hr/org/staff?organisation_id={OWN_ORG}", headers=_headers(reader)
+    )
+
+    assert response.status_code == 200
+    rows = await _read_rows(db_async, reader)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.action == "read"
+    assert row.entity_id == OWN_ORG
+    assert row.organisation_id == OWN_ORG
+    assert row.changes[0]["new"]["count"] == len(response.json())
+    assert row.changes[0]["new"]["key"] == KEY
+    assert row.actor_session == "account"
+    assert row.actor_app is None
+
+
+@pytest.mark.asyncio
+async def test_record_read_writes_an_audit_entry_for_the_person(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    person = await _employee(db_async)
+    reader = await _reader(db_async)
+
+    response = await async_client.get(
+        f"/api/v1/hr/org/staff/{person.id}?organisation_id={OWN_ORG}",
+        headers=_headers(reader),
+    )
+
+    assert response.status_code == 200
+    rows = await _read_rows(db_async, reader)
+    assert len(rows) == 1
+    assert rows[0].entity_id == str(person.id)
+    assert rows[0].organisation_id == OWN_ORG
+    assert rows[0].action == "read"
+    assert "name" not in str(rows[0].changes)
+
+
+@pytest.mark.asyncio
+async def test_refused_and_missing_reads_write_no_audit_entry(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    foreign = await _employee(db_async, FOREIGN_DEPT)
+    reader = await _reader(db_async)
+    no_key = await _reader(db_async, key="hr.setup.manage")
+    headers = _headers(reader)
+
+    refused_list = await async_client.get(
+        f"/api/v1/hr/org/staff?organisation_id={FOREIGN_ORG}", headers=headers
+    )
+    refused_record = await async_client.get(
+        f"/api/v1/hr/org/staff/{foreign.id}?organisation_id={FOREIGN_ORG}",
+        headers=headers,
+    )
+    not_found = await async_client.get(
+        f"/api/v1/hr/org/staff/{foreign.id}?organisation_id={OWN_ORG}",
+        headers=headers,
+    )
+    no_permission = await async_client.get(
+        f"/api/v1/hr/org/staff?organisation_id={OWN_ORG}",
+        headers=_headers(no_key),
+    )
+
+    assert [
+        refused_list.status_code,
+        refused_record.status_code,
+        not_found.status_code,
+        no_permission.status_code,
+    ] == [404, 404, 404, 403]
+    assert await _read_rows(db_async, reader) == []
+    assert await _read_rows(db_async, no_key) == []
+
+
+@pytest.mark.asyncio
+async def test_legacy_setup_list_with_organisation_writes_an_audit_entry(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    await _employee(db_async)
+    manager = await _reader(db_async, key="hr.setup.manage")
+
+    response = await async_client.get(
+        f"/api/v1/hr/setup/staff?organisation_id={OWN_ORG}", headers=_headers(manager)
+    )
+
+    assert response.status_code == 200
+    rows = await _read_rows(db_async, manager)
+    assert len(rows) == 1
+    assert rows[0].action == "read"
+    assert rows[0].entity_id == OWN_ORG
+    assert rows[0].organisation_id == OWN_ORG
+    assert rows[0].changes[0]["new"]["count"] == len(response.json())
+    assert rows[0].changes[0]["new"]["key"] == "hr.setup.manage"
+    assert rows[0].actor_session == "account"
+
+
+@pytest.mark.asyncio
+async def test_refused_legacy_setup_list_writes_no_audit_entry(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    manager = await _reader(db_async, key="hr.setup.manage")
+    reader = await _reader(db_async)
+
+    foreign = await async_client.get(
+        f"/api/v1/hr/setup/staff?organisation_id={FOREIGN_ORG}",
+        headers=_headers(manager),
+    )
+    no_permission = await async_client.get(
+        f"/api/v1/hr/setup/staff?organisation_id={OWN_ORG}", headers=_headers(reader)
+    )
+
+    assert [foreign.status_code, no_permission.status_code] == [404, 403]
+    assert await _read_rows(db_async, manager) == []
+    assert await _read_rows(db_async, reader) == []

@@ -2986,6 +2986,12 @@ export {
   hrGetOrganisationsQueryOptions,
   useHrGetOrganisations,
 } from "./useHrGetOrganisations.js";
+export type { HrGetOrgStaffRecordQueryKey } from "./useHrGetOrgStaffRecord.js";
+export {
+  hrGetOrgStaffRecordQueryKey,
+  hrGetOrgStaffRecordQueryOptions,
+  useHrGetOrgStaffRecord,
+} from "./useHrGetOrgStaffRecord.js";
 export type { HrGetParkingPermitsQueryKey } from "./useHrGetParkingPermits.js";
 export {
   hrGetParkingPermitsQueryKey,
@@ -3255,6 +3261,12 @@ export {
   hrListMyShiftSwapsQueryOptions,
   useHrListMyShiftSwaps,
 } from "./useHrListMyShiftSwaps.js";
+export type { HrListOrgStaffQueryKey } from "./useHrListOrgStaff.js";
+export {
+  hrListOrgStaffQueryKey,
+  hrListOrgStaffQueryOptions,
+  useHrListOrgStaff,
+} from "./useHrListOrgStaff.js";
 export type { HrListPayCalendarsQueryKey } from "./useHrListPayCalendars.js";
 export {
   hrListPayCalendarsQueryKey,

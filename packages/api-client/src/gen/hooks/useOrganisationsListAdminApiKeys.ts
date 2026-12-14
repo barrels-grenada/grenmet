@@ -70,7 +70,7 @@ export function organisationsListAdminApiKeysQueryOptions(
 
 /**
  * `GET /api/v1/organisations/admin/api-keys`
- * @description Control plane, superuser only. Filter with `organisation_id`. Never returns secrets.
+ * @description Control plane, needs a platform key. Filter with `organisation_id`. Never returns secrets.
  * @summary List API keys across organisations
  */
 export function useOrganisationsListAdminApiKeys<

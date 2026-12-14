@@ -35,9 +35,12 @@ ownership").
 - A failed read says "could not load" and calls
   `reportError(error, "hr-organisations")`.
 - `src/lib/organisation-access.ts` is the one slug check every organisation page
-  uses. Staff: `src/lib/hr-staff.ts` reads `GET /api/v1/hr/setup/staff?organisation_id=`
-  (`hr.setup.manage` in that organisation). A 403 is "HR administrators only", a
-  404 is the same no-access wording as a foreign slug; neither is reported. It never looks like an empty list.
+  uses. Staff: `src/lib/hr-staff.ts` reads the organisation zone,
+  `GET /api/v1/hr/org/staff?organisation_id=` (list) and `GET /api/v1/hr/org/staff/{userId}?organisation_id=`
+  (one record with department, grade and supervisor names resolved), both needing
+  `hr.staff.read` organisation-wide (#3790). A 403 is "HR administrators only"; a
+  404 on the list is the same no-access wording as a foreign slug, and on the record it is
+  "No staff record found" (foreign and unknown ids answer alike); neither is reported. It never looks like an empty list.
 - Scope wording lives in `src/lib/organisation-scope.ts` (SELF, DEPARTMENT, ALL).
 
 ## Rules
@@ -61,7 +64,7 @@ src/app/
   page.tsx                 ← organisation picker (server read)
   [orgSlug]/page.tsx       ← one organisation's home (server read, slug checked)
   [orgSlug]/staff/page.tsx ← staff list for HR admins; Add staff form (grades read first; API decides access)
-  [orgSlug]/staff/[userId]/page.tsx ← one staff record, read from that org's list (no per-person route)
+  [orgSlug]/staff/[userId]/page.tsx ← one staff record (`GET /hr/org/staff/{userId}`), read only; edits are #3846
   [orgSlug]/me/page.tsx    ← own employment and leave balances (slug checked first)
   [orgSlug]/me/leave/page.tsx ← own leave requests (`GET /hr/leave-requests/me`), links to the form
   [orgSlug]/me/leave/new/page.tsx ← request leave: department from `/hr/me/employment`, Server Action posts `POST /hr/leave-requests` (days blank = `/hr/leave/working-days`); signs with the saved signature version (`/hr/signature/me`, consent box; saving one is still in the portal) and optional co-approvers from the own department (`/hr/departments/{id}/members`, `roster.view`)
@@ -71,6 +74,8 @@ src/app/
   [orgSlug]/roster/page.tsx ← read-only roster (#3844): departments from `GET /hr/departments?organisation_id=`, periods `GET /hr/rosters/periods`, shifts `GET /hr/rosters/assignments?scope=department` as a person-by-day grid (`components/roster-grid.tsx`); `?department=&period=` are plain links. FastAPI applies SELF/DEPARTMENT/ALL scope and hides drafts from non-managers; a 403 on departments (no `roster.view`) shows the person's own shifts (`scope=me`) instead. Under the grid (#3845), Server Actions in `roster/actions.ts` re-read the slug, department and period from the person's own lists, then call `lib/hr-roster-edit.ts`: bulk shifts (`POST /hr/rosters/assignments/bulk`, `roster.manage`), publish (`roster.period.publish`) and close (`roster.period.close`), each its own key; each control shows only when the period's status allows it (`allowed_actions`) and the periods read's `caller_actions` (the caller's `roster.manage`, `roster.period.publish`, `roster.period.close` in that department, #3869) include it; the edit form also needs the shift list (`GET /hr/rosters/shifts?include_inactive=true`). A 409 `ROSTER_RULE_WARNINGS` lists the specific warnings (`AuthApiError.body.violations`, names from the department's people), keeps the picked people, days and shift (returned in the action state as `values`), then asks for a written reason and the form is sent again. Viewers see colleagues' Leave and Absent marks (owner, 13 Dec 2026)
   [orgSlug]/payroll/page.tsx ← pay periods, read only, no amounts (`GET /hr/payroll/periods`; API decides, 403/404 = no payroll access). Prepare, approve, export, rates and tables stay in the portal until the next slice (#3792)
   [orgSlug]/forms/page.tsx, reports/page.tsx ← hubs linking to portal forms and to live registers (`src/lib/hr-screens.ts`)
+  [orgSlug]/setup/page.tsx ← HR setup (#3791): jobs in order (Structure, People, Calendar and rules, `lib/setup-sections.ts`) with live counts (departments `GET /hr/setup/departments`, grades, staff); a person without `hr.setup.manage` gets one sentence, a failed count is simply left out. Sections not built here link to their portal screen
+  [orgSlug]/setup/departments/page.tsx ← departments list and a one-field Add department Server Action (`POST /hr/departments`, code made from the name, organisation from the checked slug); rename stays in the portal
   [orgSlug]/advanced/page.tsx ← advanced settings, each linking to its portal screen (GAA_ADMIN_APP_URL; slice 8)
   signin/page.tsx          ← hand-off to auth; `sign_in=expired` says so
   auth/start|callback|logout

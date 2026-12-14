@@ -7355,6 +7355,20 @@ export {
   hrGetOrganisationsStatus422Schema,
 } from "./hrGetOrganisationsSchema.js";
 export {
+  hrGetOrgStaffRecordErrorSchema,
+  hrGetOrgStaffRecordPathSchema,
+  hrGetOrgStaffRecordPathUserIdSchema,
+  hrGetOrgStaffRecordQueryOrganisationIdSchema,
+  hrGetOrgStaffRecordQuerySchema,
+  hrGetOrgStaffRecordResponseSchema,
+  hrGetOrgStaffRecordStatus200Schema,
+  hrGetOrgStaffRecordStatus401Schema,
+  hrGetOrgStaffRecordStatus403Schema,
+  hrGetOrgStaffRecordStatus404Schema,
+  hrGetOrgStaffRecordStatus409Schema,
+  hrGetOrgStaffRecordStatus422Schema,
+} from "./hrGetOrgStaffRecordSchema.js";
+export {
   hrGetParkingPermitsErrorSchema,
   hrGetParkingPermitsQueryDepartmentIdSchema,
   hrGetParkingPermitsQueryPageSchema,
@@ -7900,6 +7914,18 @@ export {
   hrListMyShiftSwapsStatus403Schema,
   hrListMyShiftSwapsStatus422Schema,
 } from "./hrListMyShiftSwapsSchema.js";
+export {
+  hrListOrgStaffErrorSchema,
+  hrListOrgStaffQueryOrganisationIdSchema,
+  hrListOrgStaffQuerySchema,
+  hrListOrgStaffResponseSchema,
+  hrListOrgStaffStatus200Schema,
+  hrListOrgStaffStatus401Schema,
+  hrListOrgStaffStatus403Schema,
+  hrListOrgStaffStatus404Schema,
+  hrListOrgStaffStatus409Schema,
+  hrListOrgStaffStatus422Schema,
+} from "./hrListOrgStaffSchema.js";
 export {
   hrListPayCalendarsErrorSchema,
   hrListPayCalendarsQueryOrganisationIdSchema,
@@ -12380,6 +12406,7 @@ export { staffInputSchema } from "./staffInputSchema.js";
 export { staffMePublicPropertiesCmsAccessEnumSchema } from "./staffMePublicPropertiesCmsAccessEnumSchema.js";
 export { staffMePublicSchema } from "./staffMePublicSchema.js";
 export { staffOrganiserRowSchema } from "./staffOrganiserRowSchema.js";
+export { staffRecordSchema } from "./staffRecordSchema.js";
 export { staffSetupSchema } from "./staffSetupSchema.js";
 export { staffUpdateSchema } from "./staffUpdateSchema.js";
 export { stationCreatePropertiesSourceKindEnumSchema } from "./stationCreatePropertiesSourceKindEnumSchema.js";

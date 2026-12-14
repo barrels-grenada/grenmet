@@ -127,6 +127,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         (
             "app.barrels-admin.access",
             "organisations.platform.manage",
+            "organisations.platform.read",
+            "organisations.sites.manage",
             "organisations.api_keys.read",
             "organisations.api_keys.revoke",
             "audit.entries.read",
@@ -213,6 +215,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.setup.manage",
             "hr.staff.offboard",
             "hr.staff.approve_registration",
+            "hr.staff.read",
             "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",

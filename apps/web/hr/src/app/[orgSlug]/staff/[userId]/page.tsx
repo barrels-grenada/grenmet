@@ -1,4 +1,4 @@
-import type { GradeSetup, StaffSetup } from "@barrelsgd/api-client";
+import type { StaffRecord } from "@barrelsgd/api-client";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { NoAccess } from "@/components/no-access";
@@ -8,12 +8,7 @@ import {
   OrganisationPage,
 } from "@/components/organisation-page";
 import { StaffFact, StaffStatusBadge } from "@/components/staff-status";
-import {
-  type GradesLoad,
-  loadOrganisationGrades,
-  loadOrganisationStaff,
-  type StaffLoad,
-} from "@/lib/hr-staff";
+import { loadStaffRecord, type StaffRecordLoad } from "@/lib/hr-staff";
 import {
   employmentTypeLabel,
   formatRecordDate,
@@ -35,9 +30,9 @@ interface StaffRecordProps {
 /**
  * One staff record for HR administrators, at `/<orgSlug>/staff/<userId>`. The
  * slug is checked against the person's own organisation list first. The record
- * is taken from the organisation's staff list, which the API only returns to
- * people with `hr.setup.manage` in that organisation, so a foreign id cannot be
- * found here. Read-only.
+ * comes from `GET /hr/org/staff/{userId}` for that organisation, which the API
+ * only answers for people holding `hr.staff.read` organisation-wide there; a
+ * foreign or unknown id gets the same "not found". Read-only.
  */
 export default async function StaffRecordPage({ params }: StaffRecordProps) {
   const { orgSlug, userId } = await params;
@@ -72,26 +67,12 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
   }
 
   const { organisation, organisations } = access;
-  const load = await loadOrganisationStaff(
+  const load = await loadStaffRecord(
     session.accessToken,
-    organisation.id
+    organisation.id,
+    userId
   );
-
-  if (!load.ok && load.reason === "not-found") {
-    return (
-      <OrganisationPage>
-        <NotGrantedOrganisation count={organisations.length} />
-      </OrganisationPage>
-    );
-  }
-
-  const member = load.ok
-    ? load.staff.find((candidate) => candidate.user_id === userId)
-    : undefined;
-  const grades =
-    member === undefined
-      ? undefined
-      : await loadOrganisationGrades(session.accessToken, organisation.id);
+  const member = load.ok ? load.record : undefined;
 
   return (
     <OrganisationPage>
@@ -110,11 +91,9 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
         </h1>
       </header>
       <StaffRecordState
-        grades={grades}
         load={load}
         member={member}
         orgSlug={organisation.slug}
-        staff={load.ok ? load.staff : []}
       />
     </OrganisationPage>
   );
@@ -123,26 +102,22 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
 function StaffRecordState({
   load,
   member,
-  grades,
   orgSlug,
-  staff,
 }: {
-  load: StaffLoad;
-  member: StaffSetup | undefined;
-  /** Read only once the person is found on the list; undefined otherwise. */
-  grades: GradesLoad | undefined;
+  load: StaffRecordLoad;
+  member: StaffRecord | undefined;
   orgSlug: string;
-  staff: StaffSetup[];
 }) {
-  if (!load.ok) {
-    if (load.reason === "not-admin") {
-      return (
-        <p className="text-muted-foreground">
-          Staff records are for HR administrators of this organisation. If you
-          need to see one, ask your organisation&apos;s HR administrator.
-        </p>
-      );
-    }
+  if (!load.ok && load.reason === "not-admin") {
+    return (
+      <p className="text-muted-foreground">
+        Staff records are for HR administrators of this organisation. If you
+        need to see one, ask your organisation&apos;s HR administrator.
+      </p>
+    );
+  }
+
+  if (!load.ok && load.reason === "unavailable") {
     return (
       <p className="text-muted-foreground" role="alert">
         We could not load this staff record just now. Refresh the page to try
@@ -210,14 +185,23 @@ function StaffRecordState({
             value={member.employee_number ?? NOT_SET}
           />
           <StaffFact
-            label="Grade"
-            value={gradeValue(member.grade_id, grades)}
+            label="Department"
+            value={member.department_name ?? NOT_SET}
           />
+          <StaffFact label="Grade" value={member.grade_label ?? NOT_SET} />
           <StaffFact
             label="Employment type"
             value={employmentTypeLabel(member.employment_type)}
           />
+          <StaffFact
+            label="Employment status"
+            value={employmentStatusLabel(member.employment_status)}
+          />
           <StaffFact label="Start date" value={dateValue(member.start_date)} />
+          <StaffFact
+            label="Last day of employment"
+            value={dateValue(member.end_date)}
+          />
           <StaffFact
             label="Continuous service date"
             value={dateValue(member.continuous_service_date)}
@@ -230,10 +214,7 @@ function StaffRecordState({
             label="Probation completed"
             value={dateValue(member.probation_completed_date)}
           />
-          <StaffFact
-            label="Supervisor"
-            value={supervisorValue(member.supervisor_id, staff)}
-          />
+          <StaffFact label="Supervisor" value={supervisorValue(member)} />
           <StaffFact
             label="Service details source"
             value={member.service_details_source ?? NOT_SET}
@@ -252,33 +233,23 @@ function dateValue(value: string | null | undefined): string {
   return value ? formatRecordDate(value) : NOT_SET;
 }
 
-/** The grade name, or a calm message when the grade list could not be read or does not hold this grade. */
-function gradeValue(gradeId: string, grades: GradesLoad | undefined): string {
-  if (!gradeId) {
+const EMPLOYMENT_STATUS: Record<string, string> = {
+  ACTIVE: "Active",
+  INACTIVE: "Inactive",
+  TERMINATED: "Ended",
+};
+
+function employmentStatusLabel(status: string | null | undefined): string {
+  if (!status) {
     return NOT_SET;
   }
-  if (!grades) {
-    return "could not load just now";
-  }
-  if (!grades.ok) {
-    return "could not load just now";
-  }
-  const grade: GradeSetup | undefined = grades.grades.find(
-    (candidate) => candidate.id === gradeId
-  );
-  return grade ? grade.label : "not recognised";
+  return EMPLOYMENT_STATUS[status] ?? "Not recognised";
 }
 
-/** The supervisor's name when they are on this organisation's staff list; otherwise a calm note that they are set. */
-function supervisorValue(
-  supervisorId: string | null | undefined,
-  staff: StaffSetup[]
-): string {
-  if (!supervisorId) {
+/** The supervisor's name from the API, or a calm note when one is set but not on this staff list. */
+function supervisorValue(member: StaffRecord): string {
+  if (!member.supervisor_id) {
     return NOT_SET;
   }
-  const supervisor = staff.find(
-    (candidate) => candidate.user_id === supervisorId
-  );
-  return supervisor ? supervisor.name : "set (not on this staff list)";
+  return member.supervisor_name ?? "set (not on this staff list)";
 }

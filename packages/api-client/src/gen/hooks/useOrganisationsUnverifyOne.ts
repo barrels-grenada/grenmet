@@ -59,7 +59,7 @@ export function organisationsUnverifyOneMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/organisations/{organisation_id}/unverify`
- * @description Superuser only. Clears verified_at and records the reason. Needs a fresh step-up (403 `step_up_required`). 409 when the organisation is not verified.
+ * @description Needs `organisations.platform.manage`. Clears verified_at and records the reason. Needs a fresh step-up (403 `step_up_required`). 409 when the organisation is not verified.
  * @summary Remove an organisation's verification
  */
 export function useOrganisationsUnverifyOne<TContext>(

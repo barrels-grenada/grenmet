@@ -25,7 +25,7 @@ type OrganisationsCreateOneResponses = {
 
 /**
  * `POST /api/v1/organisations`
- * @description Superuser only. Creates an organisation of kind barrels, client or business with an immutable org_<hex> id. The slug is derived from the name unless given; 409 when a given slug is taken.
+ * @description Needs `organisations.platform.manage`. Creates an organisation of kind barrels, client or business with an immutable org_<hex> id. The slug is derived from the name unless given; 409 when a given slug is taken.
  * @summary Create an organisation
  */
 export function organisationsCreateOne<ThrowOnError extends boolean = true>(

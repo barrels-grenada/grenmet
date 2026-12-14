@@ -724,7 +724,7 @@ WRITE_ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT}
     status_code=201,
     summary="Create an organisation",
     description=(
-        "Superuser only. Creates an organisation of kind barrels, client or "
+        "Needs `organisations.platform.manage`. Creates an organisation of kind barrels, client or "
         "business with an immutable org_<hex> id. The slug is derived from the "
         "name unless given; 409 when a given slug is taken."
     ),
@@ -746,7 +746,7 @@ async def create_one(
     response_model=OrganisationAdminDetail,
     summary="Edit an organisation",
     description=(
-        "Superuser only. Changes name, slug, kind or status (active or "
+        "Needs `organisations.platform.manage`. Changes name, slug, kind or status (active or "
         "suspended). A suspended organisation is refused by every "
         "organisation-scoped route. Sending `status` needs a fresh step-up "
         "(403 `step_up_required`); a name, slug or kind change does not. "
@@ -784,7 +784,7 @@ async def update_one(
     response_model=OrganisationAdminDetail,
     summary="Verify an organisation",
     description=(
-        "Superuser only. Sets verified_at and records the reason in the "
+        "Needs `organisations.platform.manage`. Sets verified_at and records the reason in the "
         "organisation's history. Events shows its organiser as verified and "
         "notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). "
         "409 when already verified or suspended."
@@ -816,7 +816,7 @@ async def verify_one(
     response_model=OrganisationAdminDetail,
     summary="Remove an organisation's verification",
     description=(
-        "Superuser only. Clears verified_at and records the reason. Needs a "
+        "Needs `organisations.platform.manage`. Clears verified_at and records the reason. Needs a "
         "fresh step-up (403 `step_up_required`). 409 when the organisation is "
         "not verified."
     ),
@@ -847,7 +847,7 @@ async def unverify_one(
     response_model=OrganisationAdminDetail,
     summary="Enable or disable an app for an organisation",
     description=(
-        "Superuser only. Sets the organisation's entitlement to a registered "
+        "Needs `organisations.platform.manage`. Sets the organisation's entitlement to a registered "
         "app. Needs a fresh step-up (403 `step_up_required`). 422 when the app "
         "key is not in the app registry."
     ),
@@ -873,7 +873,7 @@ async def set_app(
     response_model=MemberListPublic,
     summary="List any organisation's members",
     description=(
-        "Superuser only. Active members of any organisation, without needing a "
+        "Needs `organisations.platform.read`. Active members of any organisation, without needing a "
         "membership. The organisation-scoped roster stays admin and owner only."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},

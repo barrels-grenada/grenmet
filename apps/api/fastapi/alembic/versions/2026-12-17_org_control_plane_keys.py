@@ -3,12 +3,20 @@
 The admin routes for organisations, public sites and API keys checked the superuser
 flag. They now check global keys. ``organisations.platform.read`` and
 ``organisations.sites.manage`` are new; each role that holds
-``organisations.platform.manage`` (the console-admin role) gets both, so nobody gains
-or loses access on deploy. The other keys already existed. Role seeding never adds a
-key to an existing role, hence this data migration. Additive; re-running is harmless.
+``organisations.platform.manage`` gets both. Role seeding never adds a key to an
+existing role, hence this data migration. Additive; re-running is harmless.
+
+This WIDENS access, it does not preserve it. Before, no route checked
+``organisations.platform.manage``, ``organisations.api_keys.read`` or
+``organisations.api_keys.revoke``, so holding them (the console-admin and
+console-developer roles) opened nothing. After this change a console-admin holder can
+use the organisations control plane (list, edit, verify, apps, sites, API key revoke)
+and a console-developer holder can list every organisation's API keys. Member and
+data entry routes stay superuser-only. The roles are granted to nobody on seeding, so
+the widening takes effect only when a superuser grants them. Owner decision pending.
 
 Revision ID: orgcontrolplanekeys20261217
-Revises: hremploymentrostersplits20261217
+Revises: hrstaffread20261218
 """
 
 import uuid
@@ -18,7 +26,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "orgcontrolplanekeys20261217"
-down_revision = "hremploymentrostersplits20261217"
+down_revision = "hrstaffread20261218"
 branch_labels = None
 depends_on = None
 

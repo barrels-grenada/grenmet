@@ -28,6 +28,14 @@ ACTIONS = (
     ("create", "POST", BASE, PLATFORM_MANAGE, {}),
     ("site_create", "POST", f"{BASE}/admin/sites", SITES, {}),
     ("api_keys_list", "GET", f"{BASE}/admin/api-keys", KEYS_READ, None),
+    ("get_one", "GET", f"{BASE}/missing", PLATFORM_READ, None),
+    ("roster", "GET", f"{BASE}/missing/admin/members", PLATFORM_READ, None),
+    ("update_one", "PATCH", f"{BASE}/missing", PLATFORM_MANAGE, {}),
+    ("site_update", "PATCH", f"{BASE}/admin/sites/missing", SITES, {}),
+    ("verify", "POST", f"{BASE}/missing/verify", PLATFORM_MANAGE, {}),
+    ("unverify", "POST", f"{BASE}/missing/unverify", PLATFORM_MANAGE, {}),
+    ("apps", "PUT", f"{BASE}/missing/apps/bookings", PLATFORM_MANAGE, {}),
+    ("revoke", "POST", f"{BASE}/admin/api-keys/missing/revoke", KEYS_REVOKE, None),
 )
 
 
@@ -103,9 +111,31 @@ async def test_a_key_for_another_action_is_refused(
     body: dict | None,
 ) -> None:
     other = next(
-        k for k in (PLATFORM_READ, PLATFORM_MANAGE, SITES, KEYS_READ) if k != key
+        k
+        for k in (PLATFORM_READ, PLATFORM_MANAGE, SITES, KEYS_READ, KEYS_REVOKE)
+        if k != key
     )
     headers = await _headers(db_async, other)
+    response = await async_client.request(method, path, headers=headers, json=body)
+    assert response.status_code == 403, name
+
+
+@pytest.mark.usefixtures("encryption_keys")
+@pytest.mark.parametrize(("name", "method", "path", "key", "body"), ACTIONS)
+async def test_a_key_holder_without_an_mfa_session_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    name: str,
+    method: str,
+    path: str,
+    key: str,
+    body: dict | None,
+) -> None:
+    user = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, key)
+    user.roles = [role]
+    await db_async.commit()
+    headers = await mfa_headers(db_async, user, verified=False)
     response = await async_client.request(method, path, headers=headers, json=body)
     assert response.status_code == 403, name
 

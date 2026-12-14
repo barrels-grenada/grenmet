@@ -25,7 +25,7 @@ type OrganisationsSetAppResponses = {
 
 /**
  * `PUT /api/v1/organisations/{organisation_id}/apps/{app_key}`
- * @description Superuser only. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.
+ * @description Needs `organisations.platform.manage`. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.
  * @summary Enable or disable an app for an organisation
  */
 export function organisationsSetApp<ThrowOnError extends boolean = true>(

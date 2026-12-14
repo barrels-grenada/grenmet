@@ -59,7 +59,7 @@ export function organisationsUpdateOneMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/organisations/{organisation_id}`
- * @description Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.
+ * @description Needs `organisations.platform.manage`. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.
  * @summary Edit an organisation
  */
 export function useOrganisationsUpdateOne<TContext>(

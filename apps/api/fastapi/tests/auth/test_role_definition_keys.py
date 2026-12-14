@@ -9,8 +9,10 @@ import uuid
 
 import httpx
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.models import Role
 from src.auth.permissions import (
     ALL_PERMISSION_KEYS,
     DEFAULT_ROLES,
@@ -135,3 +137,114 @@ def test_the_keys_are_declared_elevated_and_in_no_default_role() -> None:
     assert keys <= set(TWO_STEP_PERMISSION_KEYS)
     for role, (_, role_keys) in DEFAULT_ROLES.items():
         assert not keys & set(role_keys), role
+
+
+async def _named_role(db: AsyncSession, name: str) -> uuid.UUID:
+    """The seeded role of that name, or a stand-in with it."""
+    role = await db.scalar(select(Role).where(Role.name == name))
+    if role is None:
+        role = Role(name=name)
+        db.add(role)
+        await db.commit()
+    return role.id
+
+
+async def _plain_role(db: AsyncSession) -> uuid.UUID:
+    role = Role(name=f"plain-{uuid.uuid4().hex[:8]}")
+    db.add(role)
+    await db.commit()
+    return role.id
+
+
+@pytest.mark.usefixtures("encryption_keys")
+@pytest.mark.parametrize(
+    "name", ["events-member", "staff", "department-manager", "Console-Anything"]
+)
+async def test_a_key_holder_cannot_create_a_reserved_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, name: str
+) -> None:
+    headers = await _headers(db_async, CREATE)
+    response = await async_client.post(BASE, headers=headers, json={"name": name})
+    assert response.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_key_holder_cannot_rename_to_a_reserved_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id = await _plain_role(db_async)
+    headers = await _headers(db_async, UPDATE)
+    response = await async_client.patch(
+        f"{BASE}/{role_id}", headers=headers, json={"name": "events-member"}
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_key_holder_cannot_rename_a_seeded_role(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id = await _named_role(db_async, "events-member")
+    headers = await _headers(db_async, UPDATE)
+    response = await async_client.patch(
+        f"{BASE}/{role_id}", headers=headers, json={"name": "renamed-away"}
+    )
+    assert response.status_code == 403
+    role = await db_async.scalar(select(Role).where(Role.id == role_id))
+    assert role is not None
+    await db_async.refresh(role)
+    assert role.name == "events-member"
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_key_holder_cannot_delete_a_seeded_role(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id = await _named_role(db_async, "events-member")
+    headers = await _headers(db_async, DELETE)
+    response = await async_client.delete(f"{BASE}/{role_id}", headers=headers)
+    assert response.status_code == 403
+    assert await db_async.scalar(select(Role.id).where(Role.id == role_id)) is not None
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_key_holder_can_rename_and_delete_an_ordinary_role(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id = await _plain_role(db_async)
+    renamed = await async_client.patch(
+        f"{BASE}/{role_id}",
+        headers=await _headers(db_async, UPDATE),
+        json={"name": f"plain-{uuid.uuid4().hex[:8]}"},
+    )
+    assert renamed.status_code == 200
+    deleted = await async_client.delete(
+        f"{BASE}/{role_id}", headers=await _headers(db_async, DELETE)
+    )
+    assert deleted.status_code == 204
+
+
+async def test_a_superuser_may_still_use_reserved_names(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    plain = await _plain_role(db_async)
+    renamed = await async_client.patch(
+        f"{BASE}/{plain}",
+        headers=superuser_token_headers_async,
+        json={"name": "department-manager"},
+    )
+    assert renamed.status_code in (200, 409, 400, 422)
+    assert renamed.status_code != 403
+    created = await async_client.post(
+        BASE, headers=superuser_token_headers_async, json={"name": "console-test-x"}
+    )
+    assert created.status_code == 201
+    seeded = await _named_role(db_async, "events-member")
+    patched = await async_client.patch(
+        f"{BASE}/{seeded}",
+        headers=superuser_token_headers_async,
+        json={"description": "d"},
+    )
+    assert patched.status_code == 200

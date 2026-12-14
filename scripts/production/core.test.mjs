@@ -4,6 +4,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  existsSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -43,6 +44,7 @@ function runDeploy({
   extraEnv = {},
   operation = "deploy",
   envFile = "",
+  skipDbScripts = [],
 }) {
   const root = mkdtempSync(join(tmpdir(), "core-delivery-"));
   try {
@@ -52,8 +54,15 @@ function runDeploy({
       "bin",
       "locks",
       "runner-temp",
+      "infra/postgres",
     ])
       mkdirSync(join(root, dir), { recursive: true });
+    for (const script of DB_SCRIPTS)
+      if (!skipDbScripts.includes(script))
+        copyFileSync(
+          new URL(`../../infra/postgres/${script}`, import.meta.url),
+          join(root, "infra/postgres", script)
+        );
     copyFileSync(
       new URL("./core.sh", import.meta.url),
       join(root, "scripts/production/core.sh")
@@ -234,6 +243,7 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
           DEPLOY_ENV: environment,
           COMPOSE_PROJECT: "test",
           CORE_LOCK_DIR: join(root, "locks"),
+          CORE_DB_SCRIPTS_DIR: join(root, "db-scripts"),
           GITHUB_SHA: "a".repeat(40),
           // Exceed a pipe buffer so a login mock that ignores stdin fails reliably.
           GHCR_TOKEN: "t".repeat(128 * 1024 - 100),
@@ -294,11 +304,43 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
       pulls,
       calls: readFileSync(join(root, "calls"), "utf8"),
       summary: readFileSync(join(root, "summary"), "utf8"),
+      dbScripts: existsSync(join(root, "db-scripts"))
+        ? readdirSync(join(root, "db-scripts")).sort()
+        : [],
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+const DB_SCRIPTS = [
+  "init-databases.sh",
+  "grant-api-runtime.sh",
+  "grant-wxproducts-runtime.sh",
+];
+
+test("a deploy copies the db scripts to the fixed path, not the runner workspace (#3917)", () => {
+  const { result, dbScripts } = runDeploy({ environment: "production" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(dbScripts, [...DB_SCRIPTS].sort());
+});
+
+test("a deploy refuses when a db script is missing from the checkout (#3917)", () => {
+  const { result, calls } = runDeploy({
+    environment: "production",
+    skipDbScripts: ["init-databases.sh"],
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /infra\/postgres\/init-databases\.sh is missing/u);
+  assert.equal(calls.includes("up -d"), false);
+});
+
+test("the deploy compose mounts the db scripts from CORE_DB_SCRIPTS_DIR only", () => {
+  const text = readFileSync(DEPLOY_COMPOSE, "utf8");
+  for (const script of DB_SCRIPTS)
+    assert.ok(text.includes(`\${CORE_DB_SCRIPTS_DIR:-../postgres}/${script}:`));
+  assert.equal(/^\s+- \.\.\/postgres\//mu.test(text), false);
+});
 
 for (const environment of ["staging", "production"]) {
   for (const failure of [

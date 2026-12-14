@@ -318,6 +318,20 @@ rm -rf runtime/rollout
 mkdir -p runtime/rollout
 
 phase render-config
+# The db container bind-mounts its init and grant scripts. They must not come from this
+# checkout: the runner workspace is shared with other workflows (the Database Backup job's
+# sparse checkout removed infra/postgres from it and broke backups, #3917). Copy them to a
+# fixed deploy path that only this script writes; the compose file mounts from there.
+CORE_DB_SCRIPTS_DIR=${CORE_DB_SCRIPTS_DIR:-/opt/grenmet/infra/postgres}
+export CORE_DB_SCRIPTS_DIR
+mkdir -p "$CORE_DB_SCRIPTS_DIR"
+for script in init-databases.sh grant-api-runtime.sh grant-wxproducts-runtime.sh; do
+  [[ -s "../postgres/$script" ]] || { echo "infra/postgres/$script is missing from the checkout; refusing to deploy." >&2; exit 1; }
+  # Copy then rename: a running db container keeps its old file until it is recreated.
+  cp "../postgres/$script" "$CORE_DB_SCRIPTS_DIR/.$script.new"
+  chmod 0644 "$CORE_DB_SCRIPTS_DIR/.$script.new"
+  mv -f "$CORE_DB_SCRIPTS_DIR/.$script.new" "$CORE_DB_SCRIPTS_DIR/$script"
+done
 python3 ../../scripts/production/render-env.py "$DEPLOY_ENV.env" runtime/.env.local
 # render-env.py may fill STORAGE_* from the staging fallback, and Compose prefers
 # the shell even when empty: drop the raw copies so runtime/.env.local decides.

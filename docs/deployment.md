@@ -331,6 +331,15 @@ journalctl -u actions.runner.* -n 50
 
 ---
 
+### Database scripts path
+
+`scripts/production/core.sh` copies `infra/postgres/{init-databases,grant-api-runtime,grant-wxproducts-runtime}.sh`
+to `/opt/grenmet/infra/postgres` (override: `CORE_DB_SCRIPTS_DIR`) on every deploy, and the db
+container mounts them from there, never from the runner workspace, which other workflows
+(the Database Backup sparse checkout) rewrite (#3917). Create the directory once on each core host and
+give the runner user write access: `sudo install -d -o github-runner -m 0755 /opt/grenmet/infra/postgres`.
+The db container picks up the new mounts the next time it is recreated.
+
 ## Part 3 — First deploy to staging
 
 1. Run `pnpm fix`, `pnpm type-check`, and the pre-merge checks on `dev`.

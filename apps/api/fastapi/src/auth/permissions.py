@@ -215,6 +215,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.setup.manage",
             "hr.staff.offboard",
             "hr.staff.approve_registration",
+            "hr.staff.read",
             "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",

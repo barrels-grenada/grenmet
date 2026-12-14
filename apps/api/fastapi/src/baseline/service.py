@@ -181,6 +181,7 @@ async def list_staff(
     organisation_id: str | None = None,
     *,
     unassigned: bool = False,
+    user_id: uuid.UUID | None = None,
 ) -> list[StaffSetup]:
     if unassigned and organisation_id is not None:
         raise AppException(
@@ -200,6 +201,8 @@ async def list_staff(
         .where(Department.organisation_id == organisation_id)
     )
     filters: list[ColumnElement[bool]] = []
+    if user_id is not None:
+        filters.append(User.id == user_id)
     if unassigned:
         filters.append(~User.id.in_(select(EmploymentRecord.user_id)))
         filters.append(~User.id.in_(select(StaffCredential.user_id)))

@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   existsSync,
   readdirSync,
+  statSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -45,6 +46,7 @@ function runDeploy({
   operation = "deploy",
   envFile = "",
   skipDbScripts = [],
+  prepare = null,
 }) {
   const root = mkdtempSync(join(tmpdir(), "core-delivery-"));
   try {
@@ -66,6 +68,10 @@ function runDeploy({
     copyFileSync(
       new URL("./core.sh", import.meta.url),
       join(root, "scripts/production/core.sh")
+    );
+    copyFileSync(
+      new URL("./db-scripts.sh", import.meta.url),
+      join(root, "scripts/production/db-scripts.sh")
     );
     if (envFile)
       writeFileSync(join(root, `infra/docker/${environment}.env`), envFile);
@@ -230,6 +236,7 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
 `,
       { mode: 0o700 }
     );
+    prepare?.(root);
     // Exist even when core.sh exits before calling any tool.
     writeFileSync(join(root, "calls"), "");
     writeFileSync(join(root, "summary"), "");
@@ -304,6 +311,12 @@ printf '/dev/test 50000000 1000 %s 10%% /\\n' "$free"
       pulls,
       calls: readFileSync(join(root, "calls"), "utf8"),
       summary: readFileSync(join(root, "summary"), "utf8"),
+      dbInode: existsSync(join(root, "db-scripts/init-databases.sh"))
+        ? statSync(join(root, "db-scripts/init-databases.sh")).ino
+        : 0,
+      dbContent: existsSync(join(root, "db-scripts/init-databases.sh"))
+        ? readFileSync(join(root, "db-scripts/init-databases.sh"), "utf8")
+        : "",
       dbScripts: existsSync(join(root, "db-scripts"))
         ? readdirSync(join(root, "db-scripts")).sort()
         : [],
@@ -323,6 +336,34 @@ test("a deploy copies the db scripts to the fixed path, not the runner workspace
   const { result, dbScripts } = runDeploy({ environment: "production" });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(dbScripts, [...DB_SCRIPTS].sort());
+});
+
+test("a deploy overwrites an existing db script in place, so the running container sees it (#3917)", () => {
+  let before = 0;
+  const { result, dbInode, dbContent } = runDeploy({
+    environment: "production",
+    prepare: (root) => {
+      mkdirSync(join(root, "db-scripts"));
+      const file = join(root, "db-scripts/init-databases.sh");
+      writeFileSync(file, "stale\n");
+      before = statSync(file).ino;
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(dbInode, before);
+  assert.notEqual(dbContent, "stale\n");
+});
+
+test("a deploy replaces an empty directory left at a db script path (#3917)", () => {
+  const { result, dbContent } = runDeploy({
+    environment: "production",
+    prepare: (root) =>
+      mkdirSync(join(root, "db-scripts/init-databases.sh"), {
+        recursive: true,
+      }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.notEqual(dbContent, "");
 });
 
 test("a deploy refuses when a db script is missing from the checkout (#3917)", () => {

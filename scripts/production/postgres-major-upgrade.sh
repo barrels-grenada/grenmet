@@ -234,6 +234,7 @@ major_of_image() {
 db_container() {
   docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" --filter "label=com.docker.compose.service=db"
 }
+source ../../scripts/production/db-scripts.sh
 compose() {
   docker compose --env-file "$config_file" --env-file "$rendered" -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" "$@"
 }
@@ -579,6 +580,7 @@ rm -f "$verified_marker"
 docker stop --time 120 "$source_db" >/dev/null
 docker volume inspect "$target_volume" >/dev/null 2>&1 ||
   docker volume create --label "gd.barrels.pg-upgrade.source=$source_volume" "$target_volume" >/dev/null
+sync_db_scripts
 compose up -d --no-deps --wait --wait-timeout 300 db
 target_db=$(db_container)
 [[ -n "$target_db" && "$target_db" != *$'\n'* ]] || fail "The new db container did not start"

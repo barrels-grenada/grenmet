@@ -144,6 +144,14 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
+    "auth.permissions.create": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
     "auth.roles.create": {
       "binding": "global",
       "entitlement": "auth",

@@ -248,3 +248,143 @@ async def test_a_superuser_may_still_use_reserved_names(
         json={"description": "d"},
     )
     assert patched.status_code == 200
+
+
+async def _notified_role(db: AsyncSession) -> Role:
+    """A role a notification setting lists as a recipient."""
+    from src.notifications.models import NotificationSetting
+
+    role = Role(name=f"notified-{uuid.uuid4().hex[:8]}")
+    db.add(role)
+    db.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key=f"test.event.{uuid.uuid4().hex[:6]}",
+            enabled=True,
+            email_enabled=False,
+            recipient_roles=[role.name],
+        )
+    )
+    await db.commit()
+    return role
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_key_holder_cannot_rename_or_delete_a_notification_recipient_role(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role = await _notified_role(db_async)
+    renamed = await async_client.patch(
+        f"{BASE}/{role.id}",
+        headers=await _headers(db_async, UPDATE),
+        json={"name": "somewhere-else"},
+    )
+    deleted = await async_client.delete(
+        f"{BASE}/{role.id}", headers=await _headers(db_async, DELETE)
+    )
+    assert renamed.status_code == 403
+    assert deleted.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_key_holder_cannot_take_a_notification_recipient_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role = await _notified_role(db_async)
+    plain = await _plain_role(db_async)
+    renamed = await async_client.patch(
+        f"{BASE}/{plain}",
+        headers=await _headers(db_async, UPDATE),
+        json={"name": role.name},
+    )
+    assert renamed.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_superuser_may_still_rename_a_notification_recipient_role(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    role = await _notified_role(db_async)
+    response = await async_client.patch(
+        f"{BASE}/{role.id}",
+        headers=superuser_token_headers_async,
+        json={"name": f"renamed-{uuid.uuid4().hex[:6]}"},
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_key_holder_may_still_edit_an_unlisted_role(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    role_id = await _plain_role(db_async)
+    response = await async_client.patch(
+        f"{BASE}/{role_id}",
+        headers=await _headers(db_async, UPDATE),
+        json={"description": "edited"},
+    )
+    assert response.status_code == 200
+
+
+# Permission creation ------------------------------------------------------------
+
+PERMISSIONS = "/api/v1/auth/permissions"
+PERMISSION_BODY = {
+    "action": "read",
+    "entity": "b3-widget",
+    "access": "own",
+    "description": "B3 key test",
+}
+
+
+async def test_superuser_still_creates_a_permission(
+    async_client: httpx.AsyncClient, superuser_token_headers_async: dict[str, str]
+) -> None:
+    response = await async_client.post(
+        PERMISSIONS, headers=superuser_token_headers_async, json=PERMISSION_BODY
+    )
+    assert response.status_code == 201
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_holder_of_auth_permissions_create_creates_a_permission(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers = await _headers(db_async, "auth.permissions.create")
+    response = await async_client.post(
+        PERMISSIONS, headers=headers, json=PERMISSION_BODY
+    )
+    assert response.status_code not in (401, 403)
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_neither_superuser_nor_key_is_refused_a_permission_create(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    for headers in (
+        await _headers(db_async),
+        await _headers(db_async, UPDATE),
+        await _headers(db_async, "auth.permissions.create", verified=False),
+    ):
+        response = await async_client.post(
+            PERMISSIONS, headers=headers, json=PERMISSION_BODY
+        )
+        assert response.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_the_key_does_not_open_the_permission_reads(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers = await _headers(db_async, "auth.permissions.create")
+    assert (await async_client.get(PERMISSIONS, headers=headers)).status_code == 403
+
+
+def test_the_permission_create_key_is_elevated_and_in_no_default_role() -> None:
+    key = "auth.permissions.create"
+    assert key in ALL_PERMISSION_KEYS
+    assert key in TWO_STEP_PERMISSION_KEYS
+    for role, (_, role_keys) in DEFAULT_ROLES.items():
+        assert key not in role_keys, role

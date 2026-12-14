@@ -222,10 +222,31 @@ def _require_unreserved_name(actor: User, name: str | None) -> None:
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
 
 
+async def _require_not_notification_recipient(
+    session: AsyncSession, actor: User, *names: str | None
+) -> None:
+    """Notification settings name their recipient roles, so a role name is also an
+    address: creating, renaming or deleting a role with a name any setting lists would
+    redirect or drop those notifications. Superusers define roles as before; key holders
+    may not touch such a name (#3424 B3)."""
+    wanted = {n.strip().lower() for n in names if n}
+    if actor.is_superuser or not wanted:
+        return
+    from src.notifications.models import NotificationSetting
+
+    rows = (
+        await session.execute(select(NotificationSetting.recipient_roles))
+    ).scalars()
+    used = {str(r).strip().lower() for roles in rows for r in (roles or [])}
+    if wanted & used:
+        raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
+
+
 async def create_role(
     session: AsyncSession, actor: User, role_in: RoleCreate
 ) -> uuid.UUID:
     _require_unreserved_name(actor, role_in.name)
+    await _require_not_notification_recipient(session, actor, role_in.name)
     role = Role(**role_in.model_dump())
     session.add(role)
     await session.flush()
@@ -254,6 +275,7 @@ async def update_role(
     if not actor.is_superuser and _is_reserved_role_name(role.name):
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     _require_unreserved_name(actor, role_in.name)
+    await _require_not_notification_recipient(session, actor, role.name, role_in.name)
     changes: dict[str, tuple[object, object]] = {}
     for field, value in role_in.model_dump(exclude_unset=True).items():
         old = getattr(role, field)
@@ -282,6 +304,7 @@ async def delete_role(session: AsyncSession, actor: User, role_id: uuid.UUID) ->
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)
     if not actor.is_superuser and _is_reserved_role_name(role.name):
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
+    await _require_not_notification_recipient(session, actor, role.name)
     await ensure_role_deletable(session, role_id)
     # Enough to rebuild the role definition from the entry (#2580); no holders,
     # because a role that anyone still holds is refused above.

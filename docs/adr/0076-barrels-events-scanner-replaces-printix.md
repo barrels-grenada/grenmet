@@ -117,94 +117,104 @@ slice 1 starts, the owner may approve a shorter sunset, recorded on #2851.
 
 Owner decision on #3000 (9 Dec 2026): one ticket list per event, owned by Events;
 the Events Scanner reads and scans it and keeps no list of its own. This reverses
-the direction of [ADR-0064](0064-one-ticket-registry-for-all-tickets.md), which made
-`printix.ticket` the registry that Events writes into. Slice 5 ("Events integration")
-is rewritten as the steps below. The separate `ticketing` product of Option B stays:
-pairings, gate sign-in, scan caps, offline rules and retention are unchanged and
-stay in `src/ticketing`. Only the ticket list and the admission record move. Option
-A's permission-widening objection still holds, so Events organisers gain no scanner
-keys; the Scanner reaches Events tickets only through a hook (below), never by
-importing Events tables (#2873 module walls). This amendment is the shape only: no
-data moves and nothing is deleted until the build children run.
+[ADR-0064](0064-one-ticket-registry-for-all-tickets.md), which made `printix.ticket`
+the registry that Events writes into; ADR-0064 is superseded for the registry
+direction. The design is the architect's of 9 Dec 2026 on #3242, followed here without
+change except where "Differences" says so. The separate `ticketing` product of Option B
+stays: pairings, gate sign-in, scan caps, offline rules, scan log, exports and
+analytics are unchanged and stay in `src/ticketing`. Option A's permission-widening
+objection still holds: Events organisers gain no scanner keys. Slice 5 ("Events
+integration") is replaced by the slices below. This amendment is shape only: no data
+moves, nothing is deleted, no migration.
 
-### Shape of the registry (`events.tickets` and `events.admissions`)
+### Boundary (ADR-0077)
 
-All changes are additive or loosen a constraint, so they are safe on a live table.
+`events` and `ticketing` are both product modules, and ADR-0077 forbids one product
+module importing another (`module_layers.py`, `test_module_boundaries`). So there is no
+`events.door_hooks` imported by `ticketing`. Instead a small platform module
+`src/admissions` defines a `DoorLedger` protocol and a registry; Events registers the
+provider, the same pattern as the rewards reader, and `ticketing` calls the registry.
+Functions: describe, lookup, admit, counts, arrivals, snapshot, references, import,
+list, void, ensure_listing, import_legacy. `admit` takes the row lock and inserts on
+conflict; the loser gets `already_admitted` with the first time and gate. The #2873
+module walls are enforced by ADR-0077's layer test; the `admissions` module must pass
+it. **Creating `src/admissions` (slice 1) is a new platform module and is
+owner-merge.**
 
-| Column | Change | Why |
+Hook outputs carry no buyer personal data: no `user_id`, no order, name, email or phone.
+`lookup`, `snapshot`, `list` and the export rows return ticket id, printed number,
+status, source, tier label and admission time and gate only; barcodes leave only as
+the keyed offline hashes already used today.
+
+### Model (Events side)
+
+- `tickets.source`: `sold`, `comp`, `imported` (`NOT NULL DEFAULT 'sold'`).
+- `tickets.external_code`: the printed barcode, unique per listing where not null.
+- `tickets.printed_number`: nullable, unique per listing where not null.
+- Ticket status gains `void` (an imported ticket the organiser voided; distinct from
+  `cancelled`, which refunds).
+- Tiers gain `kind`. Each import is one zero-total order (`channel='import'`, file hash
+  as idempotency key), so `order_id` and `tier_id` stay NOT NULL.
+- `admissions` gains gate, device and recorded time. Admission stays once per ticket
+  (unique `ticket_id`).
+- `tickets.code` and the `BT1.<code>.<hmac>` QR token are unchanged.
+
+Ticketing keeps its door table (`event`, to be renamed in the schema move) and adds
+`listing_id` and `ledger` (`registry` or `events`), default `registry`. `printix.ticket`
+retires.
+
+### Organisation match
+
+A door and its listing must belong to the same organisation:
+`ticketing.event.organisation_id` must equal the listing's organisation. It is checked
+when the door is mapped to a listing (`ensure_listing` or an admin choice) and again on
+every `DoorLedger` call. If either side is NULL the call is refused. Scanner-only doors
+(NULL organisation) are assigned the Barrels organisation's organiser by an admin before
+mapping, never guessed; admin-made events attach to the Barrels organisation.
+
+### Moving existing tickets (slice 5)
+
+Per door, as an audited admin route with a dry run, rehearsed on staging:
+
+1. `ensure_listing`: an unlisted, not-on-sale Events listing for the door.
+2. Copy: tickets with their **ids**, barcodes (`external_code`), printed numbers, void
+   state and first admission, idempotent on `(listing_id, external_code)`. Old rows are
+   not touched and `printix.ticket` stays frozen until slice 6.
+3. Switch, **in one transaction under the door row lock**: re-copy admissions made since
+   step 2 (the delta, by ticket id), verify counts and barcode sets match, then set
+   `ledger='events'`. Because scans on that door wait on the same row lock, no
+   admission can fall between copy and switch, and a ticket admitted in that gap is
+   carried over, so it cannot be admitted twice.
+4. Rollback per door, in one transaction under the same lock: copy admissions made
+   since the switch back to `printix.ticket`, then set `ledger='registry'`.
+
+Offline: the phone's list is `snapshot`, the same keyed HMAC of the barcode per
+pairing, with the existing 12-character and differs-from-number rules. Sync back
+(`offline-admissions`) goes through `admit`: first writer wins on the unique
+`ticket_id`; a late offline row for a ticket admitted elsewhere (another gate or the
+Events door console) is an `offline_conflict`, as today. Close-time rules, `client_ref`
+idempotency and the phone app's paths, payloads and outcome codes are unchanged (the
+scan result gains optional fields only). Old phone builds keep working.
+
+### Slices and approvals
+
+| # | Slice | Merge |
 | --- | --- | --- |
-| `tickets.source` | new, text, `NOT NULL DEFAULT 'sold'`, check in (`sold`, `comp`, `imported`) | `sold` = paid or free claim through an order; `comp` = issued by an organiser or staff with no payment; `imported` = loaded from CSV, including tickets copied from the Scanner |
-| `tickets.printed_number` | new, nullable, unique per listing where not null | the number printed on a paper ticket |
-| `tickets.barcode_value` | new, nullable, unique per listing where not null | the value a printed barcode carries; moved tickets keep it unchanged so printed tickets still scan |
-| `tickets.order_id`, `tickets.tier_id` | become nullable | comp and imported tickets have no order; check: `source = 'sold'` requires both |
-| `tickets.code` | unchanged: random, globally unique, QR token `BT1.<code>.<hmac>` | the Events QR keeps working. Moved tickets get a fresh `code`; their old value lives in `barcode_value`, so no printed code is lost and none can collide across events |
-| `admissions.gate`, `admissions.pairing_id` | new, nullable | the Scanner records which gate and pairing admitted |
-| `admissions.admitted_by` | becomes nullable; check: `admitted_by` or `pairing_id` is set | a pairing is not a user |
+| 1 | `admissions` platform module, registry, fake provider, tests | **owner-merge (new module)** |
+| 2 | Events expand migration and provider; race tests | agent |
+| 3 | Ticketing expand migration; scan, offline, summary, export branch on `ledger` | agent |
+| 4 | Import, list, void, create through the hook; Events web client | agent |
+| 5 | Move and switch route; staging rehearsal; **production copy and switch** | **owner approves and runs production, on a release night after the backup gate, after a production count of open doors with unadmitted tickets** |
+| 6 | Drop `printix.ticket`, at least 7 days after every door is switched | owner-approved deletion |
+| 7 | Comp issuance in Events | agent |
 
-Statuses stay `valid`, `cancelled` (Scanner `void` maps to `cancelled`, and
-`cancelled_at` is set). Admission stays once per ticket: unique `admissions.ticket_id`,
-written by `INSERT ... ON CONFLICT DO NOTHING RETURNING` (or the existing locked row),
-never read-then-write. Scan resolution order: `(listing_id, barcode_value)`, then the
-`BT1.` QR token, then (typed numbers only, per pairing flag) `printed_number`. A value
-from another event is `unknown`, as today. `scan_log` stays in `ticketing` (it belongs
-to pairings) and gains a nullable `events_ticket_id` (no cross-schema FK; checked in
-the hook), populated for new scans and by the copy for old ones.
+The owner's rule of 6 Dec holds: existing Scanner data is kept until slice 6.
 
-### Event mapping
+### Differences from the 9 Dec design
 
-A `ticketing.event` becomes tickets of one `events.listings` row. Add nullable
-`ticketing.event.listing_id` (additive). The copy needs it set; an admin or the copy
-script sets it for each event that has tickets. A ticketing event that has no Events
-listing is mapped by an admin first (create the listing, or choose one); it is never
-guessed, and an unmapped event is skipped and reported, not dropped. Organiser
-ownership is already aligned: `ticketing.event.organisation_id` equals the listing's
-organisation.
-
-### The hook (module walls, #2873)
-
-`src/events/door_hooks.py` exposes the only entry points `ticketing` may call:
-`resolve_ticket(listing_id, value, typed)`, `admit(ticket_id, pairing_id, gate,
-scanned_at)`, `list_offline_tickets(listing_id)`, `export_rows(listing_id)`, plus
-`create_comp`/`import_rows` for Events. `ticketing` imports the hook, not
-`events.models`. Outcomes and error codes (`admitted`, `already_admitted`, `void`,
-`unknown`, `event_closed`) do not change, so the phone app and its API contract stay
-as they are. Events' own door admission and the Scanner write the same `admissions`
-row, so a ticket admitted by either shows as admitted in both.
-
-### Moving existing tickets (build child, one-off and re-runnable)
-
-1. Expand (additive migration): the columns above and `ticketing.event.listing_id`.
-2. Copy per mapped event, in one transaction, idempotent on
-   `(listing_id, barcode_value)`: insert `source='imported'`, keep `printed_number`
-   and `barcode_value`, map `void` to `cancelled`, and if `admitted_at` is set insert
-   the admission with the original `admitted_at`, `gate` and `pairing_id`. Re-point
-   `scan_log.events_ticket_id` by ticket id. The old rows are not touched.
-3. Verify: per event, ticket count, admitted count and the set of barcodes match; a
-   printed ticket and an admitted ticket are scanned through the hook in a test.
-4. Switch per event (a flag on `ticketing.event`): scans, offline list, export and
-   pairing read Events through the hook. Rollback is flipping the flag back; the old
-   rows are still there and any admission made meanwhile is copied back by the same
-   script run in reverse for that event.
-5. Retire: only after every event is switched and verified, and with owner approval
-   on a release night, the Scanner's `ticket` table is archived and dropped (the
-   destructive step, with C1/C2, not part of this amendment). The owner's rule from
-   6 Dec holds: existing Scanner data is kept until then.
-
-### Offline copy and sync back
-
-The phone's offline list is `list_offline_tickets`: the same keyed HMAC of
-`barcode_value` per pairing, so no barcode leaves the server. The 12-character
-minimum and the "differs from the printed number" rule apply to `barcode_value`; a
-QR-token-only ticket (a sold one) is offered offline by the hash of its `BT1` token.
-Sync back (`offline-admissions`) goes through `admit`: the first writer wins on the
-unique `ticket_id`; a late offline row for a ticket already admitted, by another
-gate or by the Events door, is an `offline_conflict` in the scan log and the summary,
-exactly as now. The close-time rule uses the listing's end and the event's
-`closed_at`. `client_ref` keeps idempotency in `scan_log`. An old phone build keeps
-working because the routes and payloads do not change.
-
-### Build children (not in this amendment)
-
-Expand migration and models; hook plus Scanner switch behind the per-event flag; Events
-CSV import and comp tickets; one-off copy script; journey test for a sold and an
-imported ticket (second scan refused for both); retirement (owner-approved).
+None in the model, move or boundary. Clarifications added here: the delta re-copy inside
+the switch transaction is spelled out; organisation match is required at mapping and on
+every call; hook outputs carry no personal data; approvals are listed for slices 1, 5
+and 6. Kept from the design on purpose: ticket ids are preserved (so `scan_log`
+references and audit history stay valid), imported voids use a `void` status, and
+Scanner-only doors get an unlisted listing.

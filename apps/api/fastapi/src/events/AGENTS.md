@@ -18,7 +18,7 @@ Tests live in `tests/events/` (and `tests/payments/`, `tests/worker/` for refund
 - Safety rules (`people.py`, `messaging.py`) hold for every client: DMs only between accepted connections or shared active group members (`can_message`, re-checked on send); blocks hide both people and drop any connection; `visibility='connections'` profiles expose only name/headline; join requests to `approval` groups stay `pending`.
 - `listings` is the event table; only `status='published'` + `visibility='public'` appear in lists. Times are stored naive UTC; `when` windows use Grenada days (UTC-4, no DST).
 - Catalogue `events.categories` is reference data (`REFERENCE_TABLES` in `tests/conftest.py`): tests must never change the seed. Organisers cannot set booking mode `slots` or `external` (422).
-- Direction (ADR-0076 amendment 1, #3786): `tickets` becomes the one registry (`source` sold/comp/imported, printed number, barcode value); the Events Scanner reads and admits through a hook here. Not built yet.
+- Direction (ADR-0076 amendment 1, #3786): `tickets` becomes the one registry (`source` sold/comp/imported, `external_code`, printed number); the Events Scanner reads and admits through the platform `admissions` `DoorLedger` (Events registers the provider). Not built yet.
 - Sentry/logs: no personal data; manual refund references never go to activity.
 
 ## Tests

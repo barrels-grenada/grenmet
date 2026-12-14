@@ -4,7 +4,7 @@ Amended by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (Printix 
 
 ## Status
 
-Accepted 21 Nov 2026. The owner set the direction ("Printix will be used for all
+Accepted 21 Nov 2026; registry direction superseded 14 Dec 2026 by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) amendment 1 (#3786): Events owns the one ticket list and the Scanner reads it through a platform `DoorLedger`. Never built. The owner set the direction ("Printix will be used for all
 tickets backend") and delegated the design. Not built. Amended by
 [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (names only): the
 module called `src/printix` below is `src/ticketing` since ADR-0076 slice 1.

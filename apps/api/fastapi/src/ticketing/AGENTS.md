@@ -17,7 +17,7 @@
 - **Organiser access:** events are owned through `event.organisation_id` (NULL = admin-made, invisible to organisers); every lookup filters by organisation in SQL, so a foreign and a missing id answer the same 404. `ticketing` app sign-in is browser-only, authenticator required, sessions at most 12 h (ADR-0061). Access is by the `ticketing-member` role (`app.ticketing.access`); `access_watch.py` releases it when the last access ends. At most 20 active pairings per event. Organisation FK is `NOT VALID` until validated by a later migration.
 - **Dashboard and exports:** aggregates are SQL; a scan shows its ticket's `printed_number`, never `scan_log.value`; CSV cells starting `=`, `+`, `-`, `@`, tab or return get a leading `'`. Background export rows move only through `transitions.move_export`.
 - **Audit and retention:** `audit.py` tracks events, pairings, tickets (history readable by superusers only; never a token hash or barcode). `scan_log` keeps 128 characters per value; the nightly job `purge_scan_log` (03:40) deletes rows 90 days after `closes_at`.
-- **Direction (ADR-0076 amendment 1, #3786):** Events will own the one ticket list; this domain keeps pairings, scan caps and offline rules and will reach tickets through an Events hook. No new features on `ticket` until it lands.
+- **Direction (ADR-0076 amendment 1, #3786):** Events will own the one ticket list; this domain keeps pairings, scan caps and offline rules and will reach tickets through the platform `admissions` `DoorLedger`. No new features on `ticket` until it lands.
 - **Not built here:** ticket types, re-entry and the Barrels Events connection. CORS for the scanner origin is set in the deployment environment.
 
 ## Tests

@@ -41,7 +41,7 @@ it("remembers a safe return address across the Google round trip", async () => {
     )
   );
   expect(jar.set).toHaveBeenCalledWith(
-    "google_return",
+    "__Host-google_return",
     "/continue?app=events",
     expect.anything()
   );
@@ -54,11 +54,15 @@ it("drops an off-site return address", async () => {
     )
   );
   expect(jar.set).not.toHaveBeenCalledWith(
-    "google_return",
+    "__Host-google_return",
     expect.anything(),
     expect.anything()
   );
-  expect(jar.delete).toHaveBeenCalledWith("google_return");
+  expect(jar.delete).toHaveBeenCalledWith({
+    name: "__Host-google_return",
+    path: "/",
+    secure: true,
+  });
 });
 
 it("sends the versions the API reports with the start, not any of its own", async () => {

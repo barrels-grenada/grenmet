@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
-import { hostCookieName } from "@/lib/host-cookie";
+import { hostCookieDeletion, hostCookieName } from "@/lib/host-cookie";
 import { googleStart, modernCookieOptions } from "@/lib/modern-auth";
 import { reportError } from "@/lib/report-error";
 import { getSafeReturnTo } from "@/lib/return-to";
@@ -22,8 +22,9 @@ export async function GET(request: NextRequest) {
     const returnTo = getSafeReturnTo(
       request.nextUrl.searchParams.get("returnTo")
     );
-    if (returnTo) jar.set("google_return", returnTo, modernCookieOptions);
-    else jar.delete("google_return");
+    if (returnTo)
+      jar.set(hostCookieName("google_return"), returnTo, modernCookieOptions);
+    else jar.delete(hostCookieDeletion("google_return"));
     return NextResponse.redirect(result.authorization_url);
   } catch (error) {
     reportError(error, "auth-google");

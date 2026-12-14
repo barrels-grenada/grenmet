@@ -94,7 +94,7 @@ afterEach(() => vi.clearAllMocks());
 function cookiesByName(returnTo?: string) {
   mockCookies.get.mockImplementation((name?: string) => {
     if (name === "__Host-google_binding") return { value: "binding" };
-    return name === "google_return" && returnTo
+    return name === "__Host-google_return" && returnTo
       ? { value: returnTo }
       : undefined;
   });
@@ -111,7 +111,11 @@ it("finishes sign-in in the callback when no code is needed, with no page betwee
     "session-token",
     "2030-01-01T00:00:00Z"
   );
-  expect(mockCookies.delete).toHaveBeenCalledWith("google_return");
+  expect(mockCookies.delete).toHaveBeenCalledWith({
+    name: "__Host-google_return",
+    path: "/",
+    secure: true,
+  });
   expect(reportError).not.toHaveBeenCalled();
   expectBindingCleared();
 });
@@ -156,7 +160,7 @@ it("sends a person with an authenticator to the code page and signs nobody in", 
     "https://auth.staging.barrels.gd/google/confirm?mfa=1"
   );
   expect(mockCookies.set).toHaveBeenCalledWith(
-    "google_challenge",
+    "__Host-google_challenge",
     "two-step-challenge",
     expect.anything()
   );
@@ -336,4 +340,17 @@ it("ignores a bare google_binding planted by a sibling subdomain (#3133)", async
   const response = await GET(new NextRequest(CALLBACK));
   expect(redirectTarget(response).searchParams.get("reason")).toBe("expired");
   expect(googleComplete).not.toHaveBeenCalled();
+});
+
+it("ignores a bare google_return planted by a sibling subdomain (#3133)", async () => {
+  mockCookies.get.mockImplementation((name?: string) => {
+    if (name === "__Host-google_binding") return { value: "binding" };
+    return name === "google_return"
+      ? { value: "/continue?app=docs" }
+      : undefined;
+  });
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(response.headers.get("location")).toBe(
+    "https://auth.staging.barrels.gd/"
+  );
 });

@@ -58,16 +58,22 @@ export async function GET(request: NextRequest) {
     });
     if (result.requires_totp) {
       // Two-step is on: only now does the person see a page, to give the code.
-      jar.set("google_challenge", result.challenge, modernCookieOptions);
+      jar.set(
+        hostCookieName("google_challenge"),
+        result.challenge,
+        modernCookieOptions
+      );
       const destination = new URL("/google/confirm", env.AUTH_APP_URL);
       destination.searchParams.set("mfa", "1");
       return NextResponse.redirect(destination);
     }
     // No code needed: finish here and go straight back to the app.
-    const returnTo = getSafeReturnTo(jar.get("google_return")?.value);
+    const returnTo = getSafeReturnTo(
+      jar.get(hostCookieName("google_return"))?.value
+    );
     const finished = await googleFinish({ challenge: result.challenge });
-    jar.delete("google_challenge");
-    jar.delete("google_return");
+    jar.delete(hostCookieDeletion("google_challenge"));
+    jar.delete(hostCookieDeletion("google_return"));
     await writeSessionCookie(
       finished.session_token,
       finished.session_expires_at

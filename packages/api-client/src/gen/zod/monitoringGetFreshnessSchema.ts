@@ -8,20 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { freshnessReportSchema } from "./freshnessReportSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * FreshnessReport
+ */
 export const monitoringGetFreshnessStatus200Schema = freshnessReportSchema;
 
-export const monitoringGetFreshnessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const monitoringGetFreshnessStatus401Schema = apiErrorSchema;
 
-export const monitoringGetFreshnessStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const monitoringGetFreshnessStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const monitoringGetFreshnessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const monitoringGetFreshnessResponseSchema =
   monitoringGetFreshnessStatus200Schema;

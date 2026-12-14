@@ -5,13 +5,11 @@
 
 /**
  * @description SI values decoded from the coded groups; missing or unobserved is null.
- * @type object
  */
 export type SynopDecoded = {
   international_data_subcategory?: number | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_nil_report?: boolean;
   air_temperature_k?: number | null;

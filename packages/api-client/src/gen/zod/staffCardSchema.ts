@@ -5,16 +5,52 @@
 
 import * as z from "zod";
 
+/**
+ * StaffCard
+ */
 export const staffCardSchema = z.object({
+  /**
+   * Email Verified
+   */
   email_verified: z.boolean().optional().default(false),
+  /**
+   * Account Approved
+   */
   account_approved: z.boolean().optional().default(true),
+  /**
+   * Employment Ready
+   */
   employment_ready: z.boolean().optional().default(false),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Number
+   */
   number: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Department
+   */
   department: z.string(),
+  /**
+   * Grade
+   */
   grade: z.string(),
-  photo: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Photo
+   */
+  photo: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Status
+   */
   status: z.string(),
 });

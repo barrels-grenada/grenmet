@@ -11,17 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsCreateConnectOnboardingLink } from "../clients/paymentsCreateConnectOnboardingLink.js";
-import type {
-  PaymentsCreateConnectOnboardingLinkOptions,
-  PaymentsCreateConnectOnboardingLinkStatus200,
-  PaymentsCreateConnectOnboardingLinkStatus400,
-  PaymentsCreateConnectOnboardingLinkStatus401,
-  PaymentsCreateConnectOnboardingLinkStatus403,
-  PaymentsCreateConnectOnboardingLinkStatus422,
-  PaymentsCreateConnectOnboardingLinkStatus429,
-  PaymentsCreateConnectOnboardingLinkStatus502,
-  PaymentsCreateConnectOnboardingLinkStatus503,
-} from "../models/PaymentsCreateConnectOnboardingLink.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConnectOnboardingLinkPublic } from "../models/ConnectOnboardingLinkPublic.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsCreateConnectOnboardingLinkStatus429 = ApiError | ErrorMessage;
+
+type PaymentsCreateConnectOnboardingLinkOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const paymentsCreateConnectOnboardingLinkMutationKey = () =>
   [{ url: "/api/v1/payments/org/connect/onboarding-links" }] as const;
@@ -30,20 +34,23 @@ export function paymentsCreateConnectOnboardingLinkMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsCreateConnectOnboardingLinkMutationKey();
   return mutationOptions<
-    PaymentsCreateConnectOnboardingLinkStatus200,
+    ConnectOnboardingLinkPublic,
     ResponseErrorConfig<
-      | PaymentsCreateConnectOnboardingLinkStatus400
-      | PaymentsCreateConnectOnboardingLinkStatus401
-      | PaymentsCreateConnectOnboardingLinkStatus403
-      | PaymentsCreateConnectOnboardingLinkStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PaymentsCreateConnectOnboardingLinkStatus429
-      | PaymentsCreateConnectOnboardingLinkStatus502
-      | PaymentsCreateConnectOnboardingLinkStatus503
+      | unknown
+      | unknown
     >,
     PaymentsCreateConnectOnboardingLinkOptions,
     TContext
@@ -60,28 +67,37 @@ export function paymentsCreateConnectOnboardingLinkMutationOptions<
 }
 
 /**
+ * `POST /api/v1/payments/org/connect/onboarding-links`
  * @description Creates the business's connected Stripe account on first use (New Zealand, the business as seller, full Stripe Dashboard) and returns a hosted onboarding link. Test mode only.
  * @summary Start or resume Stripe onboarding
- * {@link /api/v1/payments/org/connect/onboarding-links}
  */
 export function usePaymentsCreateConnectOnboardingLink<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsCreateConnectOnboardingLinkStatus200,
+      ConnectOnboardingLinkPublic,
       ResponseErrorConfig<
-        | PaymentsCreateConnectOnboardingLinkStatus400
-        | PaymentsCreateConnectOnboardingLinkStatus401
-        | PaymentsCreateConnectOnboardingLinkStatus403
-        | PaymentsCreateConnectOnboardingLinkStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | PaymentsCreateConnectOnboardingLinkStatus429
-        | PaymentsCreateConnectOnboardingLinkStatus502
-        | PaymentsCreateConnectOnboardingLinkStatus503
+        | unknown
+        | unknown
       >,
       PaymentsCreateConnectOnboardingLinkOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -94,30 +110,30 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
   const baseOptions = paymentsCreateConnectOnboardingLinkMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsCreateConnectOnboardingLinkStatus200,
+    ConnectOnboardingLinkPublic,
     ResponseErrorConfig<
-      | PaymentsCreateConnectOnboardingLinkStatus400
-      | PaymentsCreateConnectOnboardingLinkStatus401
-      | PaymentsCreateConnectOnboardingLinkStatus403
-      | PaymentsCreateConnectOnboardingLinkStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PaymentsCreateConnectOnboardingLinkStatus429
-      | PaymentsCreateConnectOnboardingLinkStatus502
-      | PaymentsCreateConnectOnboardingLinkStatus503
+      | unknown
+      | unknown
     >,
     PaymentsCreateConnectOnboardingLinkOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsCreateConnectOnboardingLinkStatus200,
+    ConnectOnboardingLinkPublic,
     ResponseErrorConfig<
-      | PaymentsCreateConnectOnboardingLinkStatus400
-      | PaymentsCreateConnectOnboardingLinkStatus401
-      | PaymentsCreateConnectOnboardingLinkStatus403
-      | PaymentsCreateConnectOnboardingLinkStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PaymentsCreateConnectOnboardingLinkStatus429
-      | PaymentsCreateConnectOnboardingLinkStatus502
-      | PaymentsCreateConnectOnboardingLinkStatus503
+      | unknown
+      | unknown
     >,
     PaymentsCreateConnectOnboardingLinkOptions,
     TContext
@@ -129,15 +145,15 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsCreateConnectOnboardingLinkStatus200,
+    ConnectOnboardingLinkPublic,
     ResponseErrorConfig<
-      | PaymentsCreateConnectOnboardingLinkStatus400
-      | PaymentsCreateConnectOnboardingLinkStatus401
-      | PaymentsCreateConnectOnboardingLinkStatus403
-      | PaymentsCreateConnectOnboardingLinkStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | PaymentsCreateConnectOnboardingLinkStatus429
-      | PaymentsCreateConnectOnboardingLinkStatus502
-      | PaymentsCreateConnectOnboardingLinkStatus503
+      | unknown
+      | unknown
     >,
     PaymentsCreateConnectOnboardingLinkOptions,
     TContext

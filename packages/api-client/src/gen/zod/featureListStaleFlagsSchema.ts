@@ -8,20 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { featureFlagAdminListSchema } from "./featureFlagAdminListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * FeatureFlagAdminList
+ */
 export const featureListStaleFlagsStatus200Schema = featureFlagAdminListSchema;
 
-export const featureListStaleFlagsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureListStaleFlagsStatus401Schema = apiErrorSchema;
 
-export const featureListStaleFlagsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureListStaleFlagsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const featureListStaleFlagsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const featureListStaleFlagsResponseSchema =
   featureListStaleFlagsStatus200Schema;

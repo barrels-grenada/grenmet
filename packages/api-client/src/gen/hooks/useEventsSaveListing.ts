@@ -11,31 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsSaveListing } from "../clients/eventsSaveListing.js";
-import type {
-  EventsSaveListingOptions,
-  EventsSaveListingStatus204,
-  EventsSaveListingStatus401,
-  EventsSaveListingStatus404,
-  EventsSaveListingStatus422,
-  EventsSaveListingStatus429,
-} from "../models/EventsSaveListing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsSaveListingStatus429 = ApiError | ErrorMessage;
+
+type EventsSaveListingOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsSaveListingMutationKey = () =>
   [{ url: "/api/v1/events/listings/:slug/save" }] as const;
 
 export function eventsSaveListingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsSaveListingMutationKey();
   return mutationOptions<
-    EventsSaveListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsSaveListingStatus401
-      | EventsSaveListingStatus404
-      | EventsSaveListingStatus422
-      | EventsSaveListingStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsSaveListingStatus429
     >,
     EventsSaveListingOptions,
     TContext
@@ -52,25 +58,34 @@ export function eventsSaveListingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/events/listings/{slug}/save`
  * @description Bookmark an event. Idempotent.
  * @summary Save an event
- * {@link /api/v1/events/listings/:slug/save}
  */
 export function useEventsSaveListing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsSaveListingStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsSaveListingStatus401
-        | EventsSaveListingStatus404
-        | EventsSaveListingStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsSaveListingStatus429
       >,
       EventsSaveListingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +97,18 @@ export function useEventsSaveListing<TContext>(
   const baseOptions = eventsSaveListingMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsSaveListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsSaveListingStatus401
-      | EventsSaveListingStatus404
-      | EventsSaveListingStatus422
-      | EventsSaveListingStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsSaveListingStatus429
     >,
     EventsSaveListingOptions,
     TContext
   >;
 
   return useMutation<
-    EventsSaveListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsSaveListingStatus401
-      | EventsSaveListingStatus404
-      | EventsSaveListingStatus422
-      | EventsSaveListingStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsSaveListingStatus429
     >,
     EventsSaveListingOptions,
     TContext
@@ -111,12 +120,9 @@ export function useEventsSaveListing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsSaveListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsSaveListingStatus401
-      | EventsSaveListingStatus404
-      | EventsSaveListingStatus422
-      | EventsSaveListingStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsSaveListingStatus429
     >,
     EventsSaveListingOptions,
     TContext

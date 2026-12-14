@@ -11,14 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { notificationsMarkNotificationRead } from "../clients/notificationsMarkNotificationRead.js";
-import type {
-  NotificationsMarkNotificationReadOptions,
-  NotificationsMarkNotificationReadStatus200,
-  NotificationsMarkNotificationReadStatus401,
-  NotificationsMarkNotificationReadStatus403,
-  NotificationsMarkNotificationReadStatus404,
-  NotificationsMarkNotificationReadStatus422,
-} from "../models/NotificationsMarkNotificationRead.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationPublic } from "../models/NotificationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsMarkNotificationReadOptions = {
+  body?: never;
+  path: {
+    notification_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const notificationsMarkNotificationReadMutationKey = () =>
   [{ url: "/api/v1/notifications/:notification_id/read" }] as const;
@@ -27,17 +31,17 @@ export function notificationsMarkNotificationReadMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = notificationsMarkNotificationReadMutationKey();
   return mutationOptions<
-    NotificationsMarkNotificationReadStatus200,
+    NotificationPublic,
     ResponseErrorConfig<
-      | NotificationsMarkNotificationReadStatus401
-      | NotificationsMarkNotificationReadStatus403
-      | NotificationsMarkNotificationReadStatus404
-      | NotificationsMarkNotificationReadStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsMarkNotificationReadOptions,
     TContext
@@ -54,25 +58,31 @@ export function notificationsMarkNotificationReadMutationOptions<
 }
 
 /**
+ * `POST /api/v1/notifications/{notification_id}/read`
  * @description Marks one of the signed-in person's notifications as read.
  * @summary Mark a notification read
- * {@link /api/v1/notifications/:notification_id/read}
  */
 export function useNotificationsMarkNotificationRead<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      NotificationsMarkNotificationReadStatus200,
+      NotificationPublic,
       ResponseErrorConfig<
-        | NotificationsMarkNotificationReadStatus401
-        | NotificationsMarkNotificationReadStatus403
-        | NotificationsMarkNotificationReadStatus404
-        | NotificationsMarkNotificationReadStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       NotificationsMarkNotificationReadOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,24 +95,18 @@ export function useNotificationsMarkNotificationRead<TContext>(
   const baseOptions = notificationsMarkNotificationReadMutationOptions(
     config
   ) as UseMutationOptions<
-    NotificationsMarkNotificationReadStatus200,
+    NotificationPublic,
     ResponseErrorConfig<
-      | NotificationsMarkNotificationReadStatus401
-      | NotificationsMarkNotificationReadStatus403
-      | NotificationsMarkNotificationReadStatus404
-      | NotificationsMarkNotificationReadStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsMarkNotificationReadOptions,
     TContext
   >;
 
   return useMutation<
-    NotificationsMarkNotificationReadStatus200,
+    NotificationPublic,
     ResponseErrorConfig<
-      | NotificationsMarkNotificationReadStatus401
-      | NotificationsMarkNotificationReadStatus403
-      | NotificationsMarkNotificationReadStatus404
-      | NotificationsMarkNotificationReadStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsMarkNotificationReadOptions,
     TContext
@@ -114,12 +118,9 @@ export function useNotificationsMarkNotificationRead<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    NotificationsMarkNotificationReadStatus200,
+    NotificationPublic,
     ResponseErrorConfig<
-      | NotificationsMarkNotificationReadStatus401
-      | NotificationsMarkNotificationReadStatus403
-      | NotificationsMarkNotificationReadStatus404
-      | NotificationsMarkNotificationReadStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsMarkNotificationReadOptions,
     TContext

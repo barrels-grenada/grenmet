@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ModelsGetMeteogramOptions,
-  ModelsGetMeteogramResponses,
-} from "../models/ModelsGetMeteogram.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GuidanceModel } from "../models/GuidanceModel.js";
+import type { MeteogramPublic } from "../models/MeteogramPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsGetMeteogramResponses = {
+  "200": MeteogramPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/models/meteogram`
  * @description Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.
  * @summary Point meteogram from the latest stored model run
- * {@link /api/v1/models/meteogram}
  */
 export function modelsGetMeteogram<ThrowOnError extends boolean = true>(
-  options: Options<ModelsGetMeteogramOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        point: string;
+        model: GuidanceModel;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ModelsGetMeteogramResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<ModelsGetMeteogramResponses, ThrowOnError>>(
+    apiClient<ModelsGetMeteogramResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/models/meteogram",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ModelsGetMeteogramResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

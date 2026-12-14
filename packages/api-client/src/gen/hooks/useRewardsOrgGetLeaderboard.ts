@@ -11,48 +11,61 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsOrgGetLeaderboard } from "../clients/rewardsOrgGetLeaderboard.js";
-import type {
-  RewardsOrgGetLeaderboardOptions,
-  RewardsOrgGetLeaderboardStatus200,
-  RewardsOrgGetLeaderboardStatus400,
-  RewardsOrgGetLeaderboardStatus401,
-  RewardsOrgGetLeaderboardStatus403,
-  RewardsOrgGetLeaderboardStatus404,
-  RewardsOrgGetLeaderboardStatus409,
-  RewardsOrgGetLeaderboardStatus422,
-} from "../models/RewardsOrgGetLeaderboard.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ChallengeMetric } from "../models/ChallengeMetric.js";
+import type { RewardsLeaderboardPublic } from "../models/RewardsLeaderboardPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgGetLeaderboardOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    metric?: ChallengeMetric;
+    limit?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgGetLeaderboardQueryKey = ({
   query,
-}: Omit<RewardsOrgGetLeaderboardOptions, "headers"> = {}) =>
+  headers,
+}: Omit<RewardsOrgGetLeaderboardOptions, "headers"> & {
+  headers?: RewardsOrgGetLeaderboardOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/rewards/org/leaderboard" },
     ...(query ? [query] : []),
   ] as const;
 
-type RewardsOrgGetLeaderboardQueryKey = ReturnType<
+export type RewardsOrgGetLeaderboardQueryKey = ReturnType<
   typeof rewardsOrgGetLeaderboardQueryKey
 >;
 
 export function rewardsOrgGetLeaderboardQueryOptions(
   { query, headers }: RewardsOrgGetLeaderboardOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = rewardsOrgGetLeaderboardQueryKey({ query });
+  const queryKey = rewardsOrgGetLeaderboardQueryKey({ query, headers });
   return queryOptions<
-    RewardsOrgGetLeaderboardStatus200,
+    RewardsLeaderboardPublic,
     ResponseErrorConfig<
-      | RewardsOrgGetLeaderboardStatus400
-      | RewardsOrgGetLeaderboardStatus401
-      | RewardsOrgGetLeaderboardStatus403
-      | RewardsOrgGetLeaderboardStatus404
-      | RewardsOrgGetLeaderboardStatus409
-      | RewardsOrgGetLeaderboardStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    RewardsOrgGetLeaderboardStatus200,
+    RewardsLeaderboardPublic,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +82,13 @@ export function rewardsOrgGetLeaderboardQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/org/leaderboard`
  * @description The same opt-in, small-cohort-guarded board for my own organisation, aliases only. Answers 404 while its feature flag is off.
  * @summary My organisation's leaderboard
- * {@link /api/v1/rewards/org/leaderboard}
  */
 export function useRewardsOrgGetLeaderboard<
-  TData = RewardsOrgGetLeaderboardStatus200,
-  TQueryData = RewardsOrgGetLeaderboardStatus200,
+  TData = RewardsLeaderboardPublic,
+  TQueryData = RewardsLeaderboardPublic,
   TQueryKey extends QueryKey = RewardsOrgGetLeaderboardQueryKey,
 >(
   {
@@ -92,14 +105,14 @@ export function useRewardsOrgGetLeaderboard<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        RewardsOrgGetLeaderboardStatus200,
+        RewardsLeaderboardPublic,
         ResponseErrorConfig<
-          | RewardsOrgGetLeaderboardStatus400
-          | RewardsOrgGetLeaderboardStatus401
-          | RewardsOrgGetLeaderboardStatus403
-          | RewardsOrgGetLeaderboardStatus404
-          | RewardsOrgGetLeaderboardStatus409
-          | RewardsOrgGetLeaderboardStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -107,7 +120,16 @@ export function useRewardsOrgGetLeaderboard<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -131,16 +153,14 @@ export function useRewardsOrgGetLeaderboard<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsOrgGetLeaderboardStatus400
-      | RewardsOrgGetLeaderboardStatus401
-      | RewardsOrgGetLeaderboardStatus403
-      | RewardsOrgGetLeaderboardStatus404
-      | RewardsOrgGetLeaderboardStatus409
-      | RewardsOrgGetLeaderboardStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

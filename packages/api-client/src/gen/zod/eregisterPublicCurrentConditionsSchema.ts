@@ -7,13 +7,18 @@ import * as z from "zod";
 import { publicCurrentConditionsSchema } from "./publicCurrentConditionsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PublicCurrentConditions
+ */
 export const eregisterPublicCurrentConditionsStatus200Schema =
   publicCurrentConditionsSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eregisterPublicCurrentConditionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eregisterPublicCurrentConditionsStatus503Schema = z.unknown();
 

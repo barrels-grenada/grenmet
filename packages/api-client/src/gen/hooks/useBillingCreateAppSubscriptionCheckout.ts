@@ -11,18 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingCreateAppSubscriptionCheckout } from "../clients/billingCreateAppSubscriptionCheckout.js";
-import type {
-  BillingCreateAppSubscriptionCheckoutOptions,
-  BillingCreateAppSubscriptionCheckoutStatus201,
-  BillingCreateAppSubscriptionCheckoutStatus400,
-  BillingCreateAppSubscriptionCheckoutStatus401,
-  BillingCreateAppSubscriptionCheckoutStatus403,
-  BillingCreateAppSubscriptionCheckoutStatus404,
-  BillingCreateAppSubscriptionCheckoutStatus409,
-  BillingCreateAppSubscriptionCheckoutStatus422,
-  BillingCreateAppSubscriptionCheckoutStatus502,
-  BillingCreateAppSubscriptionCheckoutStatus503,
-} from "../models/BillingCreateAppSubscriptionCheckout.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppSubscriptionCheckoutCreate } from "../models/AppSubscriptionCheckoutCreate.js";
+import type { AppSubscriptionCheckoutPublic } from "../models/AppSubscriptionCheckoutPublic.js";
+
+type BillingCreateAppSubscriptionCheckoutOptions = {
+  body: AppSubscriptionCheckoutCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const billingCreateAppSubscriptionCheckoutMutationKey = () =>
   [{ url: "/api/v1/billing/org/subscriptions/checkout" }] as const;
@@ -31,21 +31,24 @@ export function billingCreateAppSubscriptionCheckoutMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingCreateAppSubscriptionCheckoutMutationKey();
   return mutationOptions<
-    BillingCreateAppSubscriptionCheckoutStatus201,
+    AppSubscriptionCheckoutPublic,
     ResponseErrorConfig<
-      | BillingCreateAppSubscriptionCheckoutStatus400
-      | BillingCreateAppSubscriptionCheckoutStatus401
-      | BillingCreateAppSubscriptionCheckoutStatus403
-      | BillingCreateAppSubscriptionCheckoutStatus404
-      | BillingCreateAppSubscriptionCheckoutStatus409
-      | BillingCreateAppSubscriptionCheckoutStatus422
-      | BillingCreateAppSubscriptionCheckoutStatus502
-      | BillingCreateAppSubscriptionCheckoutStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | unknown
+      | unknown
     >,
     BillingCreateAppSubscriptionCheckoutOptions,
     TContext
@@ -63,29 +66,38 @@ export function billingCreateAppSubscriptionCheckoutMutationOptions<
 }
 
 /**
+ * `POST /api/v1/billing/org/subscriptions/checkout`
  * @description Create a pending subscription for one plan and return the hosted Stripe Checkout URL. A repeat call while that Checkout is still open returns the same id and URL (201), so an abandoned checkout does not block the customer; once it has expired, a fresh Checkout replaces it. 409 when the organisation already has a live subscription to the app, or when the first checkout is paid and Stripe has not reported it yet. Test mode only: a live Stripe key is refused with 503 before anything is sent. Organisation admins and owners only, signed in with an account or the bookings studio session. Stripe returns the customer to the organisation's studio plan page.
  * @summary Start an app subscription checkout
- * {@link /api/v1/billing/org/subscriptions/checkout}
  */
 export function useBillingCreateAppSubscriptionCheckout<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingCreateAppSubscriptionCheckoutStatus201,
+      AppSubscriptionCheckoutPublic,
       ResponseErrorConfig<
-        | BillingCreateAppSubscriptionCheckoutStatus400
-        | BillingCreateAppSubscriptionCheckoutStatus401
-        | BillingCreateAppSubscriptionCheckoutStatus403
-        | BillingCreateAppSubscriptionCheckoutStatus404
-        | BillingCreateAppSubscriptionCheckoutStatus409
-        | BillingCreateAppSubscriptionCheckoutStatus422
-        | BillingCreateAppSubscriptionCheckoutStatus502
-        | BillingCreateAppSubscriptionCheckoutStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | unknown
+        | unknown
       >,
       BillingCreateAppSubscriptionCheckoutOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -98,32 +110,32 @@ export function useBillingCreateAppSubscriptionCheckout<TContext>(
   const baseOptions = billingCreateAppSubscriptionCheckoutMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingCreateAppSubscriptionCheckoutStatus201,
+    AppSubscriptionCheckoutPublic,
     ResponseErrorConfig<
-      | BillingCreateAppSubscriptionCheckoutStatus400
-      | BillingCreateAppSubscriptionCheckoutStatus401
-      | BillingCreateAppSubscriptionCheckoutStatus403
-      | BillingCreateAppSubscriptionCheckoutStatus404
-      | BillingCreateAppSubscriptionCheckoutStatus409
-      | BillingCreateAppSubscriptionCheckoutStatus422
-      | BillingCreateAppSubscriptionCheckoutStatus502
-      | BillingCreateAppSubscriptionCheckoutStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | unknown
+      | unknown
     >,
     BillingCreateAppSubscriptionCheckoutOptions,
     TContext
   >;
 
   return useMutation<
-    BillingCreateAppSubscriptionCheckoutStatus201,
+    AppSubscriptionCheckoutPublic,
     ResponseErrorConfig<
-      | BillingCreateAppSubscriptionCheckoutStatus400
-      | BillingCreateAppSubscriptionCheckoutStatus401
-      | BillingCreateAppSubscriptionCheckoutStatus403
-      | BillingCreateAppSubscriptionCheckoutStatus404
-      | BillingCreateAppSubscriptionCheckoutStatus409
-      | BillingCreateAppSubscriptionCheckoutStatus422
-      | BillingCreateAppSubscriptionCheckoutStatus502
-      | BillingCreateAppSubscriptionCheckoutStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | unknown
+      | unknown
     >,
     BillingCreateAppSubscriptionCheckoutOptions,
     TContext
@@ -135,16 +147,16 @@ export function useBillingCreateAppSubscriptionCheckout<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingCreateAppSubscriptionCheckoutStatus201,
+    AppSubscriptionCheckoutPublic,
     ResponseErrorConfig<
-      | BillingCreateAppSubscriptionCheckoutStatus400
-      | BillingCreateAppSubscriptionCheckoutStatus401
-      | BillingCreateAppSubscriptionCheckoutStatus403
-      | BillingCreateAppSubscriptionCheckoutStatus404
-      | BillingCreateAppSubscriptionCheckoutStatus409
-      | BillingCreateAppSubscriptionCheckoutStatus422
-      | BillingCreateAppSubscriptionCheckoutStatus502
-      | BillingCreateAppSubscriptionCheckoutStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | unknown
+      | unknown
     >,
     BillingCreateAppSubscriptionCheckoutOptions,
     TContext

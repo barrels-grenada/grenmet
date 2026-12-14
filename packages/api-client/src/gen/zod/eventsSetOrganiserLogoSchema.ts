@@ -10,34 +10,53 @@ import { organiserLogoUpdateSchema } from "./organiserLogoUpdateSchema.js";
 import { organiserPublicSchema } from "./organiserPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsSetOrganiserLogoQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * OrganiserPublic
+ */
 export const eventsSetOrganiserLogoStatus200Schema = organiserPublicSchema;
 
-export const eventsSetOrganiserLogoStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsSetOrganiserLogoStatus401Schema = apiErrorSchema;
 
-export const eventsSetOrganiserLogoStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsSetOrganiserLogoStatus403Schema = apiErrorSchema;
 
-export const eventsSetOrganiserLogoStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsSetOrganiserLogoStatus404Schema = apiErrorSchema;
 
-export const eventsSetOrganiserLogoStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsSetOrganiserLogoStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsSetOrganiserLogoStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventssetorganiserlogo
+ */
 export const eventsSetOrganiserLogoStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -55,11 +74,11 @@ export const eventsSetOrganiserLogoErrorSchema = z.union([
   eventsSetOrganiserLogoStatus429Schema,
 ]);
 
+/**
+ * OrganiserLogoUpdate
+ */
 export const eventsSetOrganiserLogoBodySchema = organiserLogoUpdateSchema;
 
 export const eventsSetOrganiserLogoQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsSetOrganiserLogoQueryOrganiserSchema,
 });

@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authUpdatePasswordMe } from "../clients/authUpdatePasswordMe.js";
-import type {
-  AuthUpdatePasswordMeOptions,
-  AuthUpdatePasswordMeStatus200,
-  AuthUpdatePasswordMeStatus400,
-  AuthUpdatePasswordMeStatus401,
-  AuthUpdatePasswordMeStatus403,
-  AuthUpdatePasswordMeStatus422,
-  AuthUpdatePasswordMeStatus429,
-} from "../models/AuthUpdatePasswordMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { UpdatePassword } from "../models/UpdatePassword.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdatePasswordMeStatus429 = ApiError | ErrorMessage;
+
+type AuthUpdatePasswordMeOptions = {
+  body: UpdatePassword;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authUpdatePasswordMeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/password" }] as const;
 
 export function authUpdatePasswordMeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authUpdatePasswordMeMutationKey();
   return mutationOptions<
-    AuthUpdatePasswordMeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthUpdatePasswordMeStatus400
-      | AuthUpdatePasswordMeStatus401
-      | AuthUpdatePasswordMeStatus403
-      | AuthUpdatePasswordMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthUpdatePasswordMeStatus429
     >,
     AuthUpdatePasswordMeOptions,
@@ -54,26 +62,35 @@ export function authUpdatePasswordMeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/auth/users/me/password`
  * @description Change password for the currently authenticated user. Needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`). This session stays signed in; every other session ends. A current_password sent is still checked.
  * @summary Change current user password
- * {@link /api/v1/auth/users/me/password}
  */
 export function useAuthUpdatePasswordMe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthUpdatePasswordMeStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthUpdatePasswordMeStatus400
-        | AuthUpdatePasswordMeStatus401
-        | AuthUpdatePasswordMeStatus403
-        | AuthUpdatePasswordMeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthUpdatePasswordMeStatus429
       >,
       AuthUpdatePasswordMeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useAuthUpdatePasswordMe<TContext>(
   const baseOptions = authUpdatePasswordMeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthUpdatePasswordMeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthUpdatePasswordMeStatus400
-      | AuthUpdatePasswordMeStatus401
-      | AuthUpdatePasswordMeStatus403
-      | AuthUpdatePasswordMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthUpdatePasswordMeStatus429
     >,
     AuthUpdatePasswordMeOptions,
@@ -98,12 +115,12 @@ export function useAuthUpdatePasswordMe<TContext>(
   >;
 
   return useMutation<
-    AuthUpdatePasswordMeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthUpdatePasswordMeStatus400
-      | AuthUpdatePasswordMeStatus401
-      | AuthUpdatePasswordMeStatus403
-      | AuthUpdatePasswordMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthUpdatePasswordMeStatus429
     >,
     AuthUpdatePasswordMeOptions,
@@ -116,12 +133,12 @@ export function useAuthUpdatePasswordMe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthUpdatePasswordMeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthUpdatePasswordMeStatus400
-      | AuthUpdatePasswordMeStatus401
-      | AuthUpdatePasswordMeStatus403
-      | AuthUpdatePasswordMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthUpdatePasswordMeStatus429
     >,
     AuthUpdatePasswordMeOptions,

@@ -11,34 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterAddStation } from "../clients/eregisterAddStation.js";
-import type {
-  EregisterAddStationOptions,
-  EregisterAddStationStatus201,
-  EregisterAddStationStatus401,
-  EregisterAddStationStatus403,
-  EregisterAddStationStatus404,
-  EregisterAddStationStatus409,
-  EregisterAddStationStatus422,
-} from "../models/EregisterAddStation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationCreate } from "../models/StationCreate.js";
+import type { StationRecord } from "../models/StationRecord.js";
+
+type EregisterAddStationOptions = {
+  body: StationCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterAddStationMutationKey = () =>
   [{ url: "/api/v1/eregister/stations" }] as const;
 
 export function eregisterAddStationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterAddStationMutationKey();
   return mutationOptions<
-    EregisterAddStationStatus201,
-    ResponseErrorConfig<
-      | EregisterAddStationStatus401
-      | EregisterAddStationStatus403
-      | EregisterAddStationStatus404
-      | EregisterAddStationStatus409
-      | EregisterAddStationStatus422
-    >,
+    StationRecord,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EregisterAddStationOptions,
     TContext
   >({
@@ -54,26 +52,29 @@ export function eregisterAddStationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/eregister/stations`
  * @description Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. A `manual` station needs an explicit, non-empty `manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity `eregister_station`). Requires `eregister.stations.manage`.
  * @summary Add a station
- * {@link /api/v1/eregister/stations}
  */
 export function useEregisterAddStation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterAddStationStatus201,
-      ResponseErrorConfig<
-        | EregisterAddStationStatus401
-        | EregisterAddStationStatus403
-        | EregisterAddStationStatus404
-        | EregisterAddStationStatus409
-        | EregisterAddStationStatus422
-      >,
+      StationRecord,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
       EregisterAddStationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,27 +86,15 @@ export function useEregisterAddStation<TContext>(
   const baseOptions = eregisterAddStationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterAddStationStatus201,
-    ResponseErrorConfig<
-      | EregisterAddStationStatus401
-      | EregisterAddStationStatus403
-      | EregisterAddStationStatus404
-      | EregisterAddStationStatus409
-      | EregisterAddStationStatus422
-    >,
+    StationRecord,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EregisterAddStationOptions,
     TContext
   >;
 
   return useMutation<
-    EregisterAddStationStatus201,
-    ResponseErrorConfig<
-      | EregisterAddStationStatus401
-      | EregisterAddStationStatus403
-      | EregisterAddStationStatus404
-      | EregisterAddStationStatus409
-      | EregisterAddStationStatus422
-    >,
+    StationRecord,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EregisterAddStationOptions,
     TContext
   >(
@@ -116,14 +105,8 @@ export function useEregisterAddStation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterAddStationStatus201,
-    ResponseErrorConfig<
-      | EregisterAddStationStatus401
-      | EregisterAddStationStatus403
-      | EregisterAddStationStatus404
-      | EregisterAddStationStatus409
-      | EregisterAddStationStatus422
-    >,
+    StationRecord,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EregisterAddStationOptions,
     TContext
   >;

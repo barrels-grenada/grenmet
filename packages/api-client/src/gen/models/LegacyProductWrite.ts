@@ -9,14 +9,11 @@ import type { ProductGuidance } from "./ProductGuidance.js";
 export type LegacyProductWrite = {
   guidance?: ProductGuidance | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @minimum 0
-   * @type integer
    */
   expectedRevision: number;
   values: {
@@ -25,7 +22,6 @@ export type LegacyProductWrite = {
   action: LegacyProductWritePropertiesActionEnum;
   /**
    * @maxLength 1000
-   * @type string
    */
   changeSummary: string;
   reviewed: boolean;

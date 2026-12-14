@@ -11,26 +11,20 @@ export type ReportPublic = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   subject_id: string;
   /**
    * @minLength 3
    * @maxLength 1000
-   * @type string
    */
   reason: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   status: ReportPublicPropertiesStatusEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

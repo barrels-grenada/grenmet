@@ -10,28 +10,39 @@ import { twoFactorActivatedPublicSchema } from "./twoFactorActivatedPublicSchema
 import { twoFactorCodeRequestSchema } from "./twoFactorCodeRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authTwofaActivateStatus200Schema =
-  twoFactorActivatedPublicSchema.describe(
-    "Two-step is on. ``recovery_codes`` are shown once; only hashes are stored."
-  );
+/**
+ * TwoFactorActivatedPublic
+ * Two-step is on. ``recovery_codes`` are shown once; only hashes are stored.
+ */
+export const authTwofaActivateStatus200Schema = twoFactorActivatedPublicSchema;
 
-export const authTwofaActivateStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authTwofaActivateStatus400Schema = apiErrorSchema;
 
-export const authTwofaActivateStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authTwofaActivateStatus401Schema = apiErrorSchema;
 
-export const authTwofaActivateStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authTwofaActivateStatus403Schema = apiErrorSchema;
 
-export const authTwofaActivateStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authTwofaActivateStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authtwofaactivate
+ */
 export const authTwofaActivateStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -47,4 +58,7 @@ export const authTwofaActivateErrorSchema = z.union([
   authTwofaActivateStatus429Schema,
 ]);
 
+/**
+ * TwoFactorCodeRequest
+ */
 export const authTwofaActivateBodySchema = twoFactorCodeRequestSchema;

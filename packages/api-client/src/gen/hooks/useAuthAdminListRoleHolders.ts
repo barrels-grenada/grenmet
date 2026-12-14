@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authAdminListRoleHolders } from "../clients/authAdminListRoleHolders.js";
-import type {
-  AuthAdminListRoleHoldersOptions,
-  AuthAdminListRoleHoldersStatus200,
-  AuthAdminListRoleHoldersStatus401,
-  AuthAdminListRoleHoldersStatus403,
-  AuthAdminListRoleHoldersStatus404,
-  AuthAdminListRoleHoldersStatus422,
-} from "../models/AuthAdminListRoleHolders.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminRoleHolder } from "../models/PaginatedResponseAdminRoleHolder.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListRoleHoldersOptions = {
+  body?: never;
+  path: {
+    role_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const authAdminListRoleHoldersQueryKey = ({
   path,
@@ -30,26 +38,26 @@ export const authAdminListRoleHoldersQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type AuthAdminListRoleHoldersQueryKey = ReturnType<
+export type AuthAdminListRoleHoldersQueryKey = ReturnType<
   typeof authAdminListRoleHoldersQueryKey
 >;
 
 export function authAdminListRoleHoldersQueryOptions(
   { path, query }: AuthAdminListRoleHoldersOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authAdminListRoleHoldersQueryKey({ path, query });
   return queryOptions<
-    AuthAdminListRoleHoldersStatus200,
+    PaginatedResponseAdminRoleHolder,
     ResponseErrorConfig<
-      | AuthAdminListRoleHoldersStatus401
-      | AuthAdminListRoleHoldersStatus403
-      | AuthAdminListRoleHoldersStatus404
-      | AuthAdminListRoleHoldersStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthAdminListRoleHoldersStatus200,
+    PaginatedResponseAdminRoleHolder,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +74,13 @@ export function authAdminListRoleHoldersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/admin/roles/{role_id}/holders`
  * @description Plain links and live organisation assignments, name order. Superusers only. Every read is audited as people_read.
  * @summary List the holders of a role
- * {@link /api/v1/auth/admin/roles/:role_id/holders}
  */
 export function useAuthAdminListRoleHolders<
-  TData = AuthAdminListRoleHoldersStatus200,
-  TQueryData = AuthAdminListRoleHoldersStatus200,
+  TData = PaginatedResponseAdminRoleHolder,
+  TQueryData = PaginatedResponseAdminRoleHolder,
   TQueryKey extends QueryKey = AuthAdminListRoleHoldersQueryKey,
 >(
   {
@@ -89,12 +97,9 @@ export function useAuthAdminListRoleHolders<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthAdminListRoleHoldersStatus200,
+        PaginatedResponseAdminRoleHolder,
         ResponseErrorConfig<
-          | AuthAdminListRoleHoldersStatus401
-          | AuthAdminListRoleHoldersStatus403
-          | AuthAdminListRoleHoldersStatus404
-          | AuthAdminListRoleHoldersStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -102,7 +107,16 @@ export function useAuthAdminListRoleHolders<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -126,14 +140,9 @@ export function useAuthAdminListRoleHolders<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthAdminListRoleHoldersStatus401
-      | AuthAdminListRoleHoldersStatus403
-      | AuthAdminListRoleHoldersStatus404
-      | AuthAdminListRoleHoldersStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

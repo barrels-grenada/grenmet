@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListRuleProfilesOptions,
-  HrListRuleProfilesResponses,
-} from "../models/HrListRuleProfiles.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleProfilesPublic } from "../models/RosterRuleProfilesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListRuleProfilesResponses = {
+  "200": RosterRuleProfilesPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/departments/{department_id}/rule-profiles`
  * @description Return each department member's union coverage flag and worker type for the roster rules. Requires roster.rules.manage within the department scope.
  * @summary List staff union coverage and worker type
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-profiles}
  */
 export function hrListRuleProfiles<ThrowOnError extends boolean = true>(
-  options: Options<HrListRuleProfilesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListRuleProfilesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListRuleProfilesResponses, ThrowOnError>>(
+    apiClient<HrListRuleProfilesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/departments/{department_id}/rule-profiles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListRuleProfilesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

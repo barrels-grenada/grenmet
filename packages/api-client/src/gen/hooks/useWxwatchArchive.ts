@@ -11,37 +11,48 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchArchive } from "../clients/wxwatchArchive.js";
-import type {
-  WxwatchArchiveOptions,
-  WxwatchArchiveStatus200,
-  WxwatchArchiveStatus401,
-  WxwatchArchiveStatus403,
-  WxwatchArchiveStatus422,
-} from "../models/WxwatchArchive.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ArchivePage } from "../models/ArchivePage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchArchiveOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    source?: string | null;
+    product?: string | null;
+    start?: string | null;
+    end?: string | null;
+    unknown_time?: boolean;
+    offset?: number;
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const wxwatchArchiveQueryKey = ({
   query,
 }: Omit<WxwatchArchiveOptions, "headers"> = {}) =>
   [{ url: "/api/v1/wxwatch/archive" }, ...(query ? [query] : [])] as const;
 
-type WxwatchArchiveQueryKey = ReturnType<typeof wxwatchArchiveQueryKey>;
+export type WxwatchArchiveQueryKey = ReturnType<typeof wxwatchArchiveQueryKey>;
 
 export function wxwatchArchiveQueryOptions(
   { query }: WxwatchArchiveOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchArchiveQueryKey({ query });
   return queryOptions<
-    WxwatchArchiveStatus200,
-    ResponseErrorConfig<
-      | WxwatchArchiveStatus401
-      | WxwatchArchiveStatus403
-      | WxwatchArchiveStatus422
-    >,
-    WxwatchArchiveStatus200,
+    ArchivePage,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ArchivePage,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +68,13 @@ export function wxwatchArchiveQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/archive`
  * @description Returns a paginated archive search with optional source, product, date-range, and unknown-time filters.
  * @summary Search the weather image archive
- * {@link /api/v1/wxwatch/archive}
  */
 export function useWxwatchArchive<
-  TData = WxwatchArchiveStatus200,
-  TQueryData = WxwatchArchiveStatus200,
+  TData = ArchivePage,
+  TQueryData = ArchivePage,
   TQueryKey extends QueryKey = WxwatchArchiveQueryKey,
 >(
   {
@@ -76,19 +87,24 @@ export function useWxwatchArchive<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchArchiveStatus200,
-        ResponseErrorConfig<
-          | WxwatchArchiveStatus401
-          | WxwatchArchiveStatus403
-          | WxwatchArchiveStatus422
-        >,
+        ArchivePage,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +125,8 @@ export function useWxwatchArchive<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | WxwatchArchiveStatus401
-      | WxwatchArchiveStatus403
-      | WxwatchArchiveStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCreateClosure } from "../clients/bookingsCreateClosure.js";
-import type {
-  BookingsCreateClosureOptions,
-  BookingsCreateClosureStatus201,
-  BookingsCreateClosureStatus400,
-  BookingsCreateClosureStatus401,
-  BookingsCreateClosureStatus403,
-  BookingsCreateClosureStatus404,
-  BookingsCreateClosureStatus409,
-  BookingsCreateClosureStatus422,
-} from "../models/BookingsCreateClosure.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingClosureCreate } from "../models/BookingClosureCreate.js";
+import type { BookingClosureCreated } from "../models/BookingClosureCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateClosureOptions = {
+  body: BookingClosureCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsCreateClosureMutationKey = () =>
   [{ url: "/api/v1/bookings/org/closures" }] as const;
 
 export function bookingsCreateClosureMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCreateClosureMutationKey();
   return mutationOptions<
-    BookingsCreateClosureStatus201,
+    BookingClosureCreated,
     ResponseErrorConfig<
-      | BookingsCreateClosureStatus400
-      | BookingsCreateClosureStatus401
-      | BookingsCreateClosureStatus403
-      | BookingsCreateClosureStatus404
-      | BookingsCreateClosureStatus409
-      | BookingsCreateClosureStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateClosureOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsCreateClosureMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/closures`
  * @description Closes local days for every provider (both ends inclusive, at most a year). The response lists the active bookings inside the closure, first name only, for the studio to follow up. Existing bookings are not cancelled. A member needs `bookings.closures.create` (owners and admins hold it).
  * @summary Close the business for whole days
- * {@link /api/v1/bookings/org/closures}
  */
 export function useBookingsCreateClosure<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCreateClosureStatus201,
+      BookingClosureCreated,
       ResponseErrorConfig<
-        | BookingsCreateClosureStatus400
-        | BookingsCreateClosureStatus401
-        | BookingsCreateClosureStatus403
-        | BookingsCreateClosureStatus404
-        | BookingsCreateClosureStatus409
-        | BookingsCreateClosureStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsCreateClosureOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsCreateClosure<TContext>(
   const baseOptions = bookingsCreateClosureMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCreateClosureStatus201,
+    BookingClosureCreated,
     ResponseErrorConfig<
-      | BookingsCreateClosureStatus400
-      | BookingsCreateClosureStatus401
-      | BookingsCreateClosureStatus403
-      | BookingsCreateClosureStatus404
-      | BookingsCreateClosureStatus409
-      | BookingsCreateClosureStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateClosureOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsCreateClosureStatus201,
+    BookingClosureCreated,
     ResponseErrorConfig<
-      | BookingsCreateClosureStatus400
-      | BookingsCreateClosureStatus401
-      | BookingsCreateClosureStatus403
-      | BookingsCreateClosureStatus404
-      | BookingsCreateClosureStatus409
-      | BookingsCreateClosureStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateClosureOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsCreateClosure<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCreateClosureStatus201,
+    BookingClosureCreated,
     ResponseErrorConfig<
-      | BookingsCreateClosureStatus400
-      | BookingsCreateClosureStatus401
-      | BookingsCreateClosureStatus403
-      | BookingsCreateClosureStatus404
-      | BookingsCreateClosureStatus409
-      | BookingsCreateClosureStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateClosureOptions,
     TContext

@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsBlockMemberOptions,
-  EventsBlockMemberResponses,
-} from "../models/EventsBlockMember.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsBlockMemberResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PUT /api/v1/events/blocks/{handle}`
  * @description Hide each of you from the other and end any connection. Idempotent.
  * @summary Block a member
- * {@link /api/v1/events/blocks/:handle}
  */
 export function eventsBlockMember<ThrowOnError extends boolean = true>(
-  options: Options<EventsBlockMemberOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        handle: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsBlockMemberResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsBlockMemberResponses, ThrowOnError>>(
+    apiClient<EventsBlockMemberResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/events/blocks/{handle}",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsBlockMemberResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

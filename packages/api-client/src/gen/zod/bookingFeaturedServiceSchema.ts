@@ -5,28 +5,42 @@
 
 import * as z from "zod";
 
-export const bookingFeaturedServiceSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    price_minor: z.int().describe("The service price in minor units."),
-    price_varies: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
-      ),
-    currency: z.string().describe("The business's currency, such as `XCD`."),
-    duration_min: z
-      .int()
-      .describe("The shortest length across the providers, or the only one."),
-    duration_varies: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        'The length differs between providers: show it as "From <length>".'
-      ),
-  })
-  .describe("A service shown on a home page card. Public fields only.");
+/**
+ * BookingFeaturedService
+ * A service shown on a home page card. Public fields only.
+ */
+export const bookingFeaturedServiceSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Price Minor
+   * The service price in minor units.
+   */
+  price_minor: z.int(),
+  /**
+   * Price Varies
+   * The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   */
+  price_varies: z.boolean().optional().default(false),
+  /**
+   * Currency
+   * The business's currency, such as `XCD`.
+   */
+  currency: z.string(),
+  /**
+   * Duration Min
+   * The shortest length across the providers, or the only one.
+   */
+  duration_min: z.int(),
+  /**
+   * Duration Varies
+   * The length differs between providers: show it as "From <length>".
+   */
+  duration_varies: z.boolean().optional().default(false),
+});

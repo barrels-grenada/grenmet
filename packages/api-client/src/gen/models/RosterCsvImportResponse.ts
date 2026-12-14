@@ -7,9 +7,7 @@ import type { ImportStatus } from "./ImportStatus.js";
 
 export type RosterCsvImportResponse = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   job_id: string;
   status: ImportStatus;

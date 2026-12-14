@@ -8,12 +8,33 @@ import { messagePublicSchema } from "./messagePublicSchema.js";
 import { personChipSchema } from "./personChipSchema.js";
 import { threadDetailPropertiesKindEnumSchema } from "./threadDetailPropertiesKindEnumSchema.js";
 
+/**
+ * ThreadDetail
+ */
 export const threadDetailSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
   kind: threadDetailPropertiesKindEnumSchema,
+  /**
+   * Title
+   */
   title: z.string(),
-  group_slug: z.union([z.string(), z.null()]),
+  /**
+   * Group Slug
+   */
+  group_slug: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Participants
+   */
   participants: z.array(personChipSchema),
+  /**
+   * Messages
+   */
   messages: z.array(messagePublicSchema),
+  /**
+   * Can Send
+   */
   can_send: z.boolean(),
 });

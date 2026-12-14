@@ -8,18 +8,15 @@ import type { EmploymentType } from "./EmploymentType.js";
 export type EmploymentCreate = {
   /**
    * @maxLength 50
-   * @type string
    */
   employee_number: string;
   /**
    * @maxLength 100
-   * @type string
    */
   department_id: string;
   position?: string | null;
   /**
    * @default 'FULL_TIME'
-   * @type string | undefined
    */
   employment_type?: EmploymentType;
   start_date?: string | null;

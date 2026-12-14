@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsSetWeatherOptions,
-  IncidentsSetWeatherResponses,
-} from "../models/IncidentsSetWeather.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { IncidentWeatherSet } from "../models/IncidentWeatherSet.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsSetWeatherResponses = {
+  "200": IncidentDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/incidents/org/incidents/{incident_id}/weather`
  * @description Without `report`, takes the METAR or SPECI of `station` nearest the incident's time from Met Service observations (from 90 minutes before to 30 minutes after); 404 when there is none. With `report`, stores the text as typed and marks it `manual`. Stored as raw text on the incident; replacing it is audited. A closed incident refuses (409).
  * @summary Attach the weather report at the time
- * {@link /api/v1/incidents/org/incidents/:incident_id/weather}
  */
 export function incidentsSetWeather<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsSetWeatherOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentWeatherSet;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsSetWeatherResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<IncidentsSetWeatherResponses, ThrowOnError>>(
+    apiClient<IncidentsSetWeatherResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/incidents/org/incidents/{incident_id}/weather",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsSetWeatherResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,20 +11,28 @@ import { workflowTemplatePublicSchema } from "./workflowTemplatePublicSchema.js"
 
 export const hrCreateTemplateStatus200Schema = z.unknown();
 
+/**
+ * WorkflowTemplatePublic
+ */
 export const hrCreateTemplateStatus201Schema = workflowTemplatePublicSchema;
 
-export const hrCreateTemplateStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTemplateStatus401Schema = apiErrorSchema;
 
-export const hrCreateTemplateStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTemplateStatus403Schema = apiErrorSchema;
 
-export const hrCreateTemplateStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreateTemplateStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreateTemplateResponseSchema = z.union([
   hrCreateTemplateStatus200Schema,
@@ -37,4 +45,7 @@ export const hrCreateTemplateErrorSchema = z.union([
   hrCreateTemplateStatus422Schema,
 ]);
 
+/**
+ * WorkflowTemplateCreate
+ */
 export const hrCreateTemplateBodySchema = workflowTemplateCreateSchema;

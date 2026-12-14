@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapAreaKind
+ */
 export const capAreaKindSchema = z.enum([
   "AREA",
   "PREDEFINED",

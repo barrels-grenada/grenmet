@@ -5,18 +5,48 @@
 
 import * as z from "zod";
 
-export const settlementOnlinePaymentsSchema = z
-  .object({
-    orders_paid: z.int(),
-    orders_pending: z.int(),
-    pending_minor: z.int(),
-    collected_minor: z.int(),
-    refunded_minor: z.int(),
-    cancellation_fee_kept_minor: z.int().optional().default(0),
-    ledger_collected_minor: z.union([z.int(), z.null()]).optional(),
-    ledger_refunded_minor: z.union([z.int(), z.null()]).optional(),
-    reconciled: z.union([z.boolean(), z.null()]).optional(),
-  })
-  .describe(
-    "Online (paid tier) orders against the payments ledger (N4b).\n\nThe Events side comes from the orders; the ledger side is the sum of the\n``events.order`` intents for this event in the payments ledger (charges and\nrefunds). Orders and the payments ledger are compared, not joined."
-  );
+/**
+ * SettlementOnlinePayments
+ * Online (paid tier) orders against the payments ledger (N4b).
+ * The Events side comes from the orders; the ledger side is the sum of the
+ * ``events.order`` intents for this event in the payments ledger (charges and
+ * refunds). Orders and the payments ledger are compared, not joined.
+ */
+export const settlementOnlinePaymentsSchema = z.object({
+  /**
+   * Orders Paid
+   */
+  orders_paid: z.int(),
+  /**
+   * Orders Pending
+   */
+  orders_pending: z.int(),
+  /**
+   * Pending Minor
+   */
+  pending_minor: z.int(),
+  /**
+   * Collected Minor
+   */
+  collected_minor: z.int(),
+  /**
+   * Refunded Minor
+   */
+  refunded_minor: z.int(),
+  /**
+   * Cancellation Fee Kept Minor
+   */
+  cancellation_fee_kept_minor: z.int().optional().default(0),
+  /**
+   * Ledger Collected Minor
+   */
+  ledger_collected_minor: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Ledger Refunded Minor
+   */
+  ledger_refunded_minor: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Reconciled
+   */
+  reconciled: z.union([z.boolean(), z.null().nullable()]).optional(),
+});

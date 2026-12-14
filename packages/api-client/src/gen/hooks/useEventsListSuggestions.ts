@@ -11,36 +11,40 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListSuggestions } from "../clients/eventsListSuggestions.js";
-import type {
-  EventsListSuggestionsStatus200,
-  EventsListSuggestionsStatus401,
-  EventsListSuggestionsStatus403,
-  EventsListSuggestionsStatus404,
-  EventsListSuggestionsStatus422,
-  EventsListSuggestionsStatus429,
-} from "../models/EventsListSuggestions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SuggestionPublic } from "../models/SuggestionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListSuggestionsStatus200 = SuggestionPublic[];
+
+type EventsListSuggestionsStatus429 = ApiError | ErrorMessage;
 
 export const eventsListSuggestionsQueryKey = () =>
   [{ url: "/api/v1/events/moderation/suggestions" }] as const;
 
-type EventsListSuggestionsQueryKey = ReturnType<
+export type EventsListSuggestionsQueryKey = ReturnType<
   typeof eventsListSuggestionsQueryKey
 >;
 
 export function eventsListSuggestionsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListSuggestionsQueryKey();
   return queryOptions<
     EventsListSuggestionsStatus200,
     ResponseErrorConfig<
-      | EventsListSuggestionsStatus401
-      | EventsListSuggestionsStatus403
-      | EventsListSuggestionsStatus404
-      | EventsListSuggestionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsListSuggestionsStatus429
     >,
     EventsListSuggestionsStatus200,
@@ -58,9 +62,9 @@ export function eventsListSuggestionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/moderation/suggestions`
  * @description Resident event suggestions awaiting review.
  * @summary List pending suggestions
- * {@link /api/v1/events/moderation/suggestions}
  */
 export function useEventsListSuggestions<
   TData = EventsListSuggestionsStatus200,
@@ -72,10 +76,10 @@ export function useEventsListSuggestions<
       QueryObserverOptions<
         EventsListSuggestionsStatus200,
         ResponseErrorConfig<
-          | EventsListSuggestionsStatus401
-          | EventsListSuggestionsStatus403
-          | EventsListSuggestionsStatus404
-          | EventsListSuggestionsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsListSuggestionsStatus429
         >,
         TData,
@@ -84,7 +88,16 @@ export function useEventsListSuggestions<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -102,15 +115,13 @@ export function useEventsListSuggestions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsListSuggestionsStatus401
-      | EventsListSuggestionsStatus403
-      | EventsListSuggestionsStatus404
-      | EventsListSuggestionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsListSuggestionsStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

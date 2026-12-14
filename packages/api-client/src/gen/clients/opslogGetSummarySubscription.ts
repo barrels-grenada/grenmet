@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogGetSummarySubscriptionOptions,
-  OpslogGetSummarySubscriptionResponses,
-} from "../models/OpslogGetSummarySubscription.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogSummarySubscription } from "../models/OpsLogSummarySubscription.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogGetSummarySubscriptionResponses = {
+  "200": OpsLogSummarySubscription;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/opslog/org/logs/{log_id}/summary-subscription`
  * @description The daily summary goes out once a day by bell and email.
  * @summary Whether I get this log's daily summary
- * {@link /api/v1/opslog/org/logs/:log_id/summary-subscription}
  */
 export function opslogGetSummarySubscription<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OpslogGetSummarySubscriptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        log_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OpslogGetSummarySubscriptionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OpslogGetSummarySubscriptionResponses, ThrowOnError>
+  >(
+    apiClient<OpslogGetSummarySubscriptionResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/opslog/org/logs/{log_id}/summary-subscription",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OpslogGetSummarySubscriptionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

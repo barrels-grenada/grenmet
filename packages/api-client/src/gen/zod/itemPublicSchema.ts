@@ -5,12 +5,37 @@
 
 import * as z from "zod";
 
+/**
+ * ItemPublic
+ */
 export const itemPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Sku
+   */
   sku: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Category
+   */
   category: z.string(),
+  /**
+   * Unit
+   */
   unit: z.string(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean(),
-  on_hand: z.int().describe("Total on hand across all store locations"),
+  /**
+   * On Hand
+   * Total on hand across all store locations
+   */
+  on_hand: z.int(),
 });

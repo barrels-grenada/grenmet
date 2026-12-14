@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * TerminalUserCreate
+ */
 export const terminalUserCreateSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string().min(1).max(64),
+  /**
+   * Device User Id
+   */
   device_user_id: z.string().regex(/^\S{1,32}$/),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
 });

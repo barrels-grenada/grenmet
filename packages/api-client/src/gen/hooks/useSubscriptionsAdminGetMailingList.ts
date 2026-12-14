@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { subscriptionsAdminGetMailingList } from "../clients/subscriptionsAdminGetMailingList.js";
-import type {
-  SubscriptionsAdminGetMailingListOptions,
-  SubscriptionsAdminGetMailingListStatus200,
-  SubscriptionsAdminGetMailingListStatus401,
-  SubscriptionsAdminGetMailingListStatus403,
-  SubscriptionsAdminGetMailingListStatus404,
-  SubscriptionsAdminGetMailingListStatus422,
-} from "../models/SubscriptionsAdminGetMailingList.js";
+import type { AdminMailingList } from "../models/AdminMailingList.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsAdminGetMailingListOptions = {
+  body?: never;
+  path: {
+    list_key: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const subscriptionsAdminGetMailingListQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const subscriptionsAdminGetMailingListQueryKey = ({
     { url: "/api/v1/subscriptions/admin/lists/:list_key", params: path },
   ] as const;
 
-type SubscriptionsAdminGetMailingListQueryKey = ReturnType<
+export type SubscriptionsAdminGetMailingListQueryKey = ReturnType<
   typeof subscriptionsAdminGetMailingListQueryKey
 >;
 
 export function subscriptionsAdminGetMailingListQueryOptions(
   { path }: SubscriptionsAdminGetMailingListOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = subscriptionsAdminGetMailingListQueryKey({ path });
   return queryOptions<
-    SubscriptionsAdminGetMailingListStatus200,
+    AdminMailingList,
     ResponseErrorConfig<
-      | SubscriptionsAdminGetMailingListStatus401
-      | SubscriptionsAdminGetMailingListStatus403
-      | SubscriptionsAdminGetMailingListStatus404
-      | SubscriptionsAdminGetMailingListStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    SubscriptionsAdminGetMailingListStatus200,
+    AdminMailingList,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function subscriptionsAdminGetMailingListQueryOptions(
 }
 
 /**
+ * `GET /api/v1/subscriptions/admin/lists/{list_key}`
  * @description Counts only, no addresses. Needs `subscriptions.read`. 404 for an unknown list.
  * @summary Get one mailing list with its counts
- * {@link /api/v1/subscriptions/admin/lists/:list_key}
  */
 export function useSubscriptionsAdminGetMailingList<
-  TData = SubscriptionsAdminGetMailingListStatus200,
-  TQueryData = SubscriptionsAdminGetMailingListStatus200,
+  TData = AdminMailingList,
+  TQueryData = AdminMailingList,
   TQueryKey extends QueryKey = SubscriptionsAdminGetMailingListQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useSubscriptionsAdminGetMailingList<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        SubscriptionsAdminGetMailingListStatus200,
+        AdminMailingList,
         ResponseErrorConfig<
-          | SubscriptionsAdminGetMailingListStatus401
-          | SubscriptionsAdminGetMailingListStatus403
-          | SubscriptionsAdminGetMailingListStatus404
-          | SubscriptionsAdminGetMailingListStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useSubscriptionsAdminGetMailingList<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,14 +127,9 @@ export function useSubscriptionsAdminGetMailingList<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | SubscriptionsAdminGetMailingListStatus401
-      | SubscriptionsAdminGetMailingListStatus403
-      | SubscriptionsAdminGetMailingListStatus404
-      | SubscriptionsAdminGetMailingListStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

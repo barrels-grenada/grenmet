@@ -4,28 +4,38 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetAlertsGeojsonOptions,
-  CapGetAlertsGeojsonResponses,
-} from "../models/CapGetAlertsGeojson.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetAlertsGeojsonResponses = {
+  "200": unknown;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/cap/alerts.geojson`
  * @description Returns active Actual public CAP alerts as a GeoJSON feature collection for map clients.
  * @summary Get active CAP alerts as GeoJSON
- * {@link /api/cap/alerts.geojson}
  */
 export function capGetAlertsGeojson<ThrowOnError extends boolean = true>(
-  options: Options<CapGetAlertsGeojsonOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetAlertsGeojsonResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetAlertsGeojsonResponses, ThrowOnError>>(
+    apiClient<CapGetAlertsGeojsonResponses, ThrowOnError>({
       method: "GET",
       url: "/api/cap/alerts.geojson",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetAlertsGeojsonResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

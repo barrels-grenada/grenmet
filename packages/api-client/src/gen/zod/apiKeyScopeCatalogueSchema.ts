@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ApiKeyScopeCatalogue
+ */
 export const apiKeyScopeCatalogueSchema = z.object({
+  /**
+   * Scopes
+   */
   scopes: z.array(z.string()),
 });

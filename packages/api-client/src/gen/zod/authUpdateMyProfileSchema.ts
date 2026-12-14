@@ -10,28 +10,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authUpdateMyProfileStatus200Schema =
-  accountProfilePublicSchema.describe(
-    "The signed-in person's own profile fields, for the account app's checklist."
-  );
+/**
+ * AccountProfilePublic
+ * The signed-in person's own profile fields, for the account app's checklist.
+ */
+export const authUpdateMyProfileStatus200Schema = accountProfilePublicSchema;
 
-export const authUpdateMyProfileStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateMyProfileStatus401Schema = apiErrorSchema;
 
-export const authUpdateMyProfileStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateMyProfileStatus403Schema = apiErrorSchema;
 
-export const authUpdateMyProfileStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateMyProfileStatus409Schema = apiErrorSchema;
 
-export const authUpdateMyProfileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authUpdateMyProfileStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authupdatemyprofile
+ */
 export const authUpdateMyProfileStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -48,7 +59,10 @@ export const authUpdateMyProfileErrorSchema = z.union([
   authUpdateMyProfileStatus429Schema,
 ]);
 
-export const authUpdateMyProfileBodySchema =
-  accountProfileUpdateSchema.describe(
-    "The fields a person fills in after a quick sign-up. A field left out is not\nchanged; a blank or null ``phone`` removes the number. A one-word name is\nallowed: the first name is required, the last name may be blank."
-  );
+/**
+ * AccountProfileUpdate
+ * The fields a person fills in after a quick sign-up. A field left out is not
+ * changed; a blank or null ``phone`` removes the number. A one-word name is
+ * allowed: the first name is required, the last name may be blank.
+ */
+export const authUpdateMyProfileBodySchema = accountProfileUpdateSchema;

@@ -6,9 +6,21 @@
 import * as z from "zod";
 import { buildingCreatePropertiesKindEnumSchema } from "./buildingCreatePropertiesKindEnumSchema.js";
 
+/**
+ * BuildingUpdate
+ */
 export const buildingUpdateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(200),
   kind: buildingCreatePropertiesKindEnumSchema.default("other"),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(1).max(2147483647),
 });

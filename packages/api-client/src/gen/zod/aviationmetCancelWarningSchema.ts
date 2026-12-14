@@ -9,41 +9,60 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 import { warningCancelSchema } from "./warningCancelSchema.js";
 import { warningDetailSchema } from "./warningDetailSchema.js";
 
+/**
+ * Warning Id
+ */
 export const aviationmetCancelWarningPathWarningIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const aviationmetCancelWarningHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * WarningDetail
+ */
 export const aviationmetCancelWarningStatus200Schema = warningDetailSchema;
 
-export const aviationmetCancelWarningStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCancelWarningStatus400Schema = apiErrorSchema;
 
-export const aviationmetCancelWarningStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCancelWarningStatus401Schema = apiErrorSchema;
 
-export const aviationmetCancelWarningStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCancelWarningStatus403Schema = apiErrorSchema;
 
-export const aviationmetCancelWarningStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCancelWarningStatus404Schema = apiErrorSchema;
 
-export const aviationmetCancelWarningStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCancelWarningStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const aviationmetCancelWarningStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const aviationmetCancelWarningResponseSchema =
   aviationmetCancelWarningStatus200Schema;
@@ -57,19 +76,18 @@ export const aviationmetCancelWarningErrorSchema = z.union([
   aviationmetCancelWarningStatus422Schema,
 ]);
 
+/**
+ * WarningCancel
+ */
 export const aviationmetCancelWarningBodySchema = warningCancelSchema
   .optional()
   .default({});
 
 export const aviationmetCancelWarningPathSchema = z.object({
-  warning_id: z.string(),
+  warning_id: aviationmetCancelWarningPathWarningIdSchema,
 });
 
 export const aviationmetCancelWarningHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    aviationmetCancelWarningHeaderXBarrelsOrganisationSchema,
 });

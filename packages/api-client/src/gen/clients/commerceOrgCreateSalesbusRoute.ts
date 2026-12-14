@@ -4,36 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgCreateSalesbusRouteOptions,
-  CommerceOrgCreateSalesbusRouteResponses,
-} from "../models/CommerceOrgCreateSalesbusRoute.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusRouteCreate } from "../models/SalesbusRouteCreate.js";
+import type { SalesbusRoutePublic } from "../models/SalesbusRoutePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgCreateSalesbusRouteResponses = {
+  "201": SalesbusRoutePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/commerce/org/salesbus/routes`
  * @description Adds a route with its stops in driving order. A stop names a customer of this organisation or is free text. Names are unique per organisation.
  * @summary Create van route
- * {@link /api/v1/commerce/org/salesbus/routes}
  */
 export function commerceOrgCreateSalesbusRoute<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CommerceOrgCreateSalesbusRouteOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SalesbusRouteCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CommerceOrgCreateSalesbusRouteResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgCreateSalesbusRouteResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgCreateSalesbusRouteResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/commerce/org/salesbus/routes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgCreateSalesbusRouteResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

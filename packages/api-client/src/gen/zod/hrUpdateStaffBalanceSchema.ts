@@ -9,30 +9,46 @@ import { balanceInputSchema } from "./balanceInputSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const hrUpdateStaffBalancePathUserIdSchema = z.uuid();
 
+/**
+ * Message
+ */
 export const hrUpdateStaffBalanceStatus200Schema = messageSchema;
 
-export const hrUpdateStaffBalanceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffBalanceStatus401Schema = apiErrorSchema;
 
-export const hrUpdateStaffBalanceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffBalanceStatus403Schema = apiErrorSchema;
 
-export const hrUpdateStaffBalanceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffBalanceStatus404Schema = apiErrorSchema;
 
-export const hrUpdateStaffBalanceStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateStaffBalanceStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrUpdateStaffBalanceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrUpdateStaffBalanceResponseSchema =
   hrUpdateStaffBalanceStatus200Schema;
@@ -45,8 +61,11 @@ export const hrUpdateStaffBalanceErrorSchema = z.union([
   hrUpdateStaffBalanceStatus422Schema,
 ]);
 
+/**
+ * BalanceInput
+ */
 export const hrUpdateStaffBalanceBodySchema = balanceInputSchema;
 
 export const hrUpdateStaffBalancePathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrUpdateStaffBalancePathUserIdSchema,
 });

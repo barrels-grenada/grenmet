@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrActionLeaveRequestOptions,
-  HrActionLeaveRequestResponses,
-} from "../models/HrActionLeaveRequest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestAction } from "../models/LeaveRequestAction.js";
+import type { LeaveRequestPublic } from "../models/LeaveRequestPublic.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrActionLeaveRequestResponses = {
+  "200": LeaveRequestPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/leave-requests/{leave_request_id}/action`
  * @description Approve or update a leave request. Requires leave.request.action and scope over the user.
  * @summary Action leave request
- * {@link /api/v1/hr/leave-requests/:leave_request_id/action}
  */
 export function hrActionLeaveRequest<ThrowOnError extends boolean = true>(
-  options: Options<HrActionLeaveRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: LeaveRequestAction;
+      path: {
+        leave_request_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrActionLeaveRequestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrActionLeaveRequestResponses, ThrowOnError>>(
+    apiClient<HrActionLeaveRequestResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/leave-requests/{leave_request_id}/action",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrActionLeaveRequestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,9 +11,7 @@ export type OpsLogCategoryPublic = {
   depth: number;
   archived_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

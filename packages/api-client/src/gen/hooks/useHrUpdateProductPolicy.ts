@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateProductPolicy } from "../clients/hrUpdateProductPolicy.js";
-import type {
-  HrUpdateProductPolicyOptions,
-  HrUpdateProductPolicyStatus200,
-  HrUpdateProductPolicyStatus400,
-  HrUpdateProductPolicyStatus401,
-  HrUpdateProductPolicyStatus403,
-  HrUpdateProductPolicyStatus404,
-  HrUpdateProductPolicyStatus409,
-  HrUpdateProductPolicyStatus422,
-} from "../models/HrUpdateProductPolicy.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductAccessInput } from "../models/ProductAccessInput.js";
+import type { ProductAccessPublic } from "../models/ProductAccessPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateProductPolicyOptions = {
+  body: ProductAccessInput;
+  path: {
+    kind: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateProductPolicyMutationKey = () =>
   [{ url: "/api/v1/hr/setup/product-access/:kind" }] as const;
 
 export function hrUpdateProductPolicyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateProductPolicyMutationKey();
   return mutationOptions<
-    HrUpdateProductPolicyStatus200,
+    ProductAccessPublic,
     ResponseErrorConfig<
-      | HrUpdateProductPolicyStatus400
-      | HrUpdateProductPolicyStatus401
-      | HrUpdateProductPolicyStatus403
-      | HrUpdateProductPolicyStatus404
-      | HrUpdateProductPolicyStatus409
-      | HrUpdateProductPolicyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateProductPolicyOptions,
     TContext
@@ -57,27 +63,36 @@ export function hrUpdateProductPolicyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/setup/product-access/{kind}`
  * @description Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).
  * @summary Configure authored product grade access
- * {@link /api/v1/hr/setup/product-access/:kind}
  */
 export function useHrUpdateProductPolicy<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateProductPolicyStatus200,
+      ProductAccessPublic,
       ResponseErrorConfig<
-        | HrUpdateProductPolicyStatus400
-        | HrUpdateProductPolicyStatus401
-        | HrUpdateProductPolicyStatus403
-        | HrUpdateProductPolicyStatus404
-        | HrUpdateProductPolicyStatus409
-        | HrUpdateProductPolicyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrUpdateProductPolicyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useHrUpdateProductPolicy<TContext>(
   const baseOptions = hrUpdateProductPolicyMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateProductPolicyStatus200,
+    ProductAccessPublic,
     ResponseErrorConfig<
-      | HrUpdateProductPolicyStatus400
-      | HrUpdateProductPolicyStatus401
-      | HrUpdateProductPolicyStatus403
-      | HrUpdateProductPolicyStatus404
-      | HrUpdateProductPolicyStatus409
-      | HrUpdateProductPolicyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateProductPolicyOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateProductPolicyStatus200,
+    ProductAccessPublic,
     ResponseErrorConfig<
-      | HrUpdateProductPolicyStatus400
-      | HrUpdateProductPolicyStatus401
-      | HrUpdateProductPolicyStatus403
-      | HrUpdateProductPolicyStatus404
-      | HrUpdateProductPolicyStatus409
-      | HrUpdateProductPolicyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateProductPolicyOptions,
     TContext
@@ -122,14 +137,14 @@ export function useHrUpdateProductPolicy<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateProductPolicyStatus200,
+    ProductAccessPublic,
     ResponseErrorConfig<
-      | HrUpdateProductPolicyStatus400
-      | HrUpdateProductPolicyStatus401
-      | HrUpdateProductPolicyStatus403
-      | HrUpdateProductPolicyStatus404
-      | HrUpdateProductPolicyStatus409
-      | HrUpdateProductPolicyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateProductPolicyOptions,
     TContext

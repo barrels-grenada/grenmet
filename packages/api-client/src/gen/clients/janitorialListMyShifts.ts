@@ -4,32 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialListMyShiftsOptions,
-  JanitorialListMyShiftsResponses,
-} from "../models/JanitorialListMyShifts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerShift } from "../models/CleanerShift.js";
+
+type JanitorialListMyShiftsResponses = {
+  "200": CleanerShift[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/me/shift-assignments`
  * @description Returns the signed-in cleaner's own scheduled shifts with the zone and areas to clean, from today for a week by default (at most 31 days). Cancelled shifts are left out.
  * @summary List my shifts
- * {@link /api/v1/janitorial/me/shift-assignments}
  */
 export function janitorialListMyShifts<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialListMyShiftsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        from?: string | null;
+        to?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<JanitorialListMyShiftsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialListMyShiftsResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialListMyShiftsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/me/shift-assignments",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialListMyShiftsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

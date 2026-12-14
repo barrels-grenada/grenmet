@@ -7,26 +7,37 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authRevokeActivationPathUserIdSchema = z.uuid();
 
 export const authRevokeActivationStatus204Schema = z.unknown();
 
-export const authRevokeActivationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeActivationStatus401Schema = apiErrorSchema;
 
-export const authRevokeActivationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeActivationStatus403Schema = apiErrorSchema;
 
-export const authRevokeActivationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeActivationStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authRevokeActivationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authRevokeActivationResponseSchema =
   authRevokeActivationStatus204Schema;
@@ -39,5 +50,5 @@ export const authRevokeActivationErrorSchema = z.union([
 ]);
 
 export const authRevokeActivationPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authRevokeActivationPathUserIdSchema,
 });

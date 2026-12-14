@@ -5,15 +5,11 @@
 
 export type RosterAssignmentInput = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   assignment_date: string;
   shift_code: string;

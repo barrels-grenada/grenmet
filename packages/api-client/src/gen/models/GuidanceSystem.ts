@@ -8,15 +8,12 @@ import type { GuidanceSystemPropertiesFeatureTypeEnum } from "./GuidanceSystemPr
 
 export type GuidanceSystem = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   source_feature_key?: string | null;
   /**
    * @maxLength 300
-   * @type string
    */
   name: string;
   feature_type: GuidanceSystemPropertiesFeatureTypeEnum;
@@ -25,19 +22,16 @@ export type GuidanceSystem = {
   suggested_parent_system_id?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   relationship_confirmed?: boolean;
   /**
    * @maxLength 12000
    * @default ''
-   * @type string | undefined
    */
   narrative?: string;
   /**
    * @maxLength 12000
    * @default ''
-   * @type string | undefined
    */
   local_assessment?: string;
   facts?: GuidanceFact[];

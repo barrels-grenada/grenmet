@@ -11,24 +11,34 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrCreateHolidayStatus200Schema = z.unknown();
 
+/**
+ * PublicHolidayPublic
+ */
 export const hrCreateHolidayStatus201Schema = publicHolidayPublicSchema;
 
-export const hrCreateHolidayStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateHolidayStatus400Schema = apiErrorSchema;
 
-export const hrCreateHolidayStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateHolidayStatus401Schema = apiErrorSchema;
 
-export const hrCreateHolidayStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateHolidayStatus403Schema = apiErrorSchema;
 
-export const hrCreateHolidayStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreateHolidayStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreateHolidayResponseSchema = z.union([
   hrCreateHolidayStatus200Schema,
@@ -42,4 +52,7 @@ export const hrCreateHolidayErrorSchema = z.union([
   hrCreateHolidayStatus422Schema,
 ]);
 
+/**
+ * PublicHolidayCreate
+ */
 export const hrCreateHolidayBodySchema = publicHolidayCreateSchema;

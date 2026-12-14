@@ -8,20 +8,33 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationPreferencePublicSchema } from "./notificationPreferencePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Notificationsgetnotificationpreferences
+ */
 export const notificationsGetNotificationPreferencesStatus200Schema = z.array(
   notificationPreferencePublicSchema
 );
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsGetNotificationPreferencesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsGetNotificationPreferencesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsGetNotificationPreferencesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const notificationsGetNotificationPreferencesResponseSchema =
   notificationsGetNotificationPreferencesStatus200Schema;

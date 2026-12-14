@@ -6,13 +6,38 @@
 import * as z from "zod";
 import { areaCreatePropertiesSpaceTypeAnyOfEnumSchema } from "./areaCreatePropertiesSpaceTypeAnyOfEnumSchema.js";
 
+/**
+ * AreaCreate
+ */
 export const areaCreateSchema = z.object({
+  /**
+   * Buildingid
+   */
   buildingId: z.int().min(1).max(2147483647),
-  sectionId: z.union([z.int().min(1).max(2147483647), z.null()]).optional(),
-  name: z.string().min(1).max(200),
-  spaceType: z
-    .union([areaCreatePropertiesSpaceTypeAnyOfEnumSchema, z.null()])
+  /**
+   * Sectionid
+   */
+  sectionId: z
+    .union([z.int().min(1).max(2147483647), z.null().nullable()])
     .optional(),
-  cleanlinessLevel: z.union([z.int().min(1).max(5), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.string().min(1).max(200),
+  /**
+   * Spacetype
+   */
+  spaceType: z
+    .union([areaCreatePropertiesSpaceTypeAnyOfEnumSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Cleanlinesslevel
+   */
+  cleanlinessLevel: z
+    .union([z.int().min(1).max(5), z.null().nullable()])
+    .optional(),
+  /**
+   * Quantity
+   */
   quantity: z.int().min(1).max(1000).optional().default(1),
 });

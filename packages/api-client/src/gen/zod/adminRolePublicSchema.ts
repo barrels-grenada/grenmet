@@ -5,14 +5,37 @@
 
 import * as z from "zod";
 
-export const adminRolePublicSchema = z
-  .object({
-    name: z.string(),
-    description: z.string().optional().default(""),
-    id: z.uuid(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-    permission_keys: z.array(z.string()),
-    holder_count: z.int(),
-  })
-  .describe("A role definition with what the roles screen shows beside it.");
+/**
+ * AdminRolePublic
+ * A role definition with what the roles screen shows beside it.
+ */
+export const adminRolePublicSchema = z.object({
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Description
+   */
+  description: z.string().optional().default(""),
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
+   * Permission Keys
+   */
+  permission_keys: z.array(z.string()),
+  /**
+   * Holder Count
+   */
+  holder_count: z.int(),
+});

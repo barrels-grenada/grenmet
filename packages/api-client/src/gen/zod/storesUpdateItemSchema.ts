@@ -9,34 +9,51 @@ import { itemPublicSchema } from "./itemPublicSchema.js";
 import { itemUpdateSchema } from "./itemUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Item Id
+ */
 export const storesUpdateItemPathItemIdSchema = z.uuid();
 
+/**
+ * ItemPublic
+ */
 export const storesUpdateItemStatus200Schema = itemPublicSchema;
 
-export const storesUpdateItemStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateItemStatus400Schema = apiErrorSchema;
 
-export const storesUpdateItemStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateItemStatus401Schema = apiErrorSchema;
 
-export const storesUpdateItemStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateItemStatus403Schema = apiErrorSchema;
 
-export const storesUpdateItemStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateItemStatus404Schema = apiErrorSchema;
 
-export const storesUpdateItemStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateItemStatus409Schema = apiErrorSchema;
 
-export const storesUpdateItemStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const storesUpdateItemStatus422Schema = validationErrorResponseSchema;
 
 export const storesUpdateItemResponseSchema = storesUpdateItemStatus200Schema;
 
@@ -49,8 +66,11 @@ export const storesUpdateItemErrorSchema = z.union([
   storesUpdateItemStatus422Schema,
 ]);
 
+/**
+ * ItemUpdate
+ */
 export const storesUpdateItemBodySchema = itemUpdateSchema;
 
 export const storesUpdateItemPathSchema = z.object({
-  item_id: z.uuid(),
+  item_id: storesUpdateItemPathItemIdSchema,
 });

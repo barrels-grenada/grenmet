@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { synopticImageGroupSchema } from "./synopticImageGroupSchema.js";
 
+/**
+ * SynopticImageGroups
+ */
 export const synopticImageGroupsSchema = z.object({
+  /**
+   * Groups
+   */
   groups: z.array(synopticImageGroupSchema),
 });

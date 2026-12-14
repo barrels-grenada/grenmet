@@ -11,31 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateTemplate } from "../clients/hrCreateTemplate.js";
-import type {
-  HrCreateTemplateOptions,
-  HrCreateTemplateStatus200,
-  HrCreateTemplateStatus201,
-  HrCreateTemplateStatus401,
-  HrCreateTemplateStatus403,
-  HrCreateTemplateStatus422,
-} from "../models/HrCreateTemplate.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowTemplateCreate } from "../models/WorkflowTemplateCreate.js";
+import type { WorkflowTemplatePublic } from "../models/WorkflowTemplatePublic.js";
+
+type HrCreateTemplateOptions = {
+  body: WorkflowTemplateCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateTemplateMutationKey = () =>
   [{ url: "/api/v1/hr/workflows/templates" }] as const;
 
 export function hrCreateTemplateMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateTemplateMutationKey();
   return mutationOptions<
-    HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-    ResponseErrorConfig<
-      | HrCreateTemplateStatus401
-      | HrCreateTemplateStatus403
-      | HrCreateTemplateStatus422
-    >,
+    unknown | WorkflowTemplatePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTemplateOptions,
     TContext
   >({
@@ -47,24 +49,29 @@ export function hrCreateTemplateMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/workflows/templates`
  * @description Create a new workflow template. Requires workflow.template.manage permission.
  * @summary Create workflow template
- * {@link /api/v1/hr/workflows/templates}
  */
 export function useHrCreateTemplate<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-      ResponseErrorConfig<
-        | HrCreateTemplateStatus401
-        | HrCreateTemplateStatus403
-        | HrCreateTemplateStatus422
-      >,
+      unknown | WorkflowTemplatePublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrCreateTemplateOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -76,23 +83,15 @@ export function useHrCreateTemplate<TContext>(
   const baseOptions = hrCreateTemplateMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-    ResponseErrorConfig<
-      | HrCreateTemplateStatus401
-      | HrCreateTemplateStatus403
-      | HrCreateTemplateStatus422
-    >,
+    unknown | WorkflowTemplatePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTemplateOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-    ResponseErrorConfig<
-      | HrCreateTemplateStatus401
-      | HrCreateTemplateStatus403
-      | HrCreateTemplateStatus422
-    >,
+    unknown | WorkflowTemplatePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTemplateOptions,
     TContext
   >(
@@ -103,12 +102,8 @@ export function useHrCreateTemplate<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-    ResponseErrorConfig<
-      | HrCreateTemplateStatus401
-      | HrCreateTemplateStatus403
-      | HrCreateTemplateStatus422
-    >,
+    unknown | WorkflowTemplatePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrCreateTemplateOptions,
     TContext
   >;

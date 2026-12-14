@@ -11,43 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialGetAreaQr } from "../clients/janitorialGetAreaQr.js";
-import type {
-  JanitorialGetAreaQrOptions,
-  JanitorialGetAreaQrStatus200,
-  JanitorialGetAreaQrStatus401,
-  JanitorialGetAreaQrStatus403,
-  JanitorialGetAreaQrStatus404,
-  JanitorialGetAreaQrStatus422,
-  JanitorialGetAreaQrStatus503,
-} from "../models/JanitorialGetAreaQr.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AreaQr } from "../models/AreaQr.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialGetAreaQrOptions = {
+  body?: never;
+  path: {
+    area_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialGetAreaQrQueryKey = ({
   path,
 }: Omit<JanitorialGetAreaQrOptions, "headers">) =>
   [{ url: "/api/v1/janitorial/areas/:area_id/qr", params: path }] as const;
 
-type JanitorialGetAreaQrQueryKey = ReturnType<
+export type JanitorialGetAreaQrQueryKey = ReturnType<
   typeof janitorialGetAreaQrQueryKey
 >;
 
 export function janitorialGetAreaQrQueryOptions(
   { path }: JanitorialGetAreaQrOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialGetAreaQrQueryKey({ path });
   return queryOptions<
-    JanitorialGetAreaQrStatus200,
+    AreaQr,
     ResponseErrorConfig<
-      | JanitorialGetAreaQrStatus401
-      | JanitorialGetAreaQrStatus403
-      | JanitorialGetAreaQrStatus404
-      | JanitorialGetAreaQrStatus422
-      | JanitorialGetAreaQrStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    JanitorialGetAreaQrStatus200,
+    AreaQr,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +66,13 @@ export function janitorialGetAreaQrQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/areas/{area_id}/qr`
  * @description Returns the signed value and path to print on an area's QR label. Needs janitorial.shifts.manage and the area's building in scope.
  * @summary Get the signed QR label for an area
- * {@link /api/v1/janitorial/areas/:area_id/qr}
  */
 export function useJanitorialGetAreaQr<
-  TData = JanitorialGetAreaQrStatus200,
-  TQueryData = JanitorialGetAreaQrStatus200,
+  TData = AreaQr,
+  TQueryData = AreaQr,
   TQueryKey extends QueryKey = JanitorialGetAreaQrQueryKey,
 >(
   {
@@ -82,13 +85,9 @@ export function useJanitorialGetAreaQr<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        JanitorialGetAreaQrStatus200,
+        AreaQr,
         ResponseErrorConfig<
-          | JanitorialGetAreaQrStatus401
-          | JanitorialGetAreaQrStatus403
-          | JanitorialGetAreaQrStatus404
-          | JanitorialGetAreaQrStatus422
-          | JanitorialGetAreaQrStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -96,7 +95,16 @@ export function useJanitorialGetAreaQr<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,15 +124,9 @@ export function useJanitorialGetAreaQr<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialGetAreaQrStatus401
-      | JanitorialGetAreaQrStatus403
-      | JanitorialGetAreaQrStatus404
-      | JanitorialGetAreaQrStatus422
-      | JanitorialGetAreaQrStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

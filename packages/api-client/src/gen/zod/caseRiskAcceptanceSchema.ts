@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * CaseRiskAcceptance
+ */
 export const caseRiskAcceptanceSchema = z.object({
+  /**
+   * Note
+   */
   note: z.string().min(1).max(1000),
 });

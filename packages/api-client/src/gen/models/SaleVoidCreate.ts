@@ -5,13 +5,10 @@
 
 /**
  * @description The client's ID for the void (a reversal sale), so a retry voids once.
- * @type object
  */
 export type SaleVoidCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   reason?: string | null;

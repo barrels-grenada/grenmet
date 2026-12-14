@@ -11,34 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authStepUpVerify } from "../clients/authStepUpVerify.js";
-import type {
-  AuthStepUpVerifyOptions,
-  AuthStepUpVerifyStatus200,
-  AuthStepUpVerifyStatus400,
-  AuthStepUpVerifyStatus401,
-  AuthStepUpVerifyStatus403,
-  AuthStepUpVerifyStatus404,
-  AuthStepUpVerifyStatus422,
-  AuthStepUpVerifyStatus429,
-} from "../models/AuthStepUpVerify.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { StepUpCeremonyVerify } from "../models/StepUpCeremonyVerify.js";
+import type { StepUpCompleted } from "../models/StepUpCompleted.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthStepUpVerifyStatus429 = ApiError | ErrorMessage;
+
+type AuthStepUpVerifyOptions = {
+  body: StepUpCeremonyVerify;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authStepUpVerifyMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/step-up/verify" }] as const;
 
 export function authStepUpVerifyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authStepUpVerifyMutationKey();
   return mutationOptions<
-    AuthStepUpVerifyStatus200,
+    StepUpCompleted,
     ResponseErrorConfig<
-      | AuthStepUpVerifyStatus400
-      | AuthStepUpVerifyStatus401
-      | AuthStepUpVerifyStatus403
-      | AuthStepUpVerifyStatus404
-      | AuthStepUpVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthStepUpVerifyStatus429
     >,
     AuthStepUpVerifyOptions,
@@ -52,27 +59,36 @@ export function authStepUpVerifyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/verify`
  * @description Checks the assertion (user verification required) against a passkey of the request's person and marks the request verified. Any failure, including another account's passkey or session, uses the request up. Returns the stored return address.
  * @summary Finish the passkey ceremony for a step-up request
- * {@link /api/v1/auth/passkeys/step-up/verify}
  */
 export function useAuthStepUpVerify<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthStepUpVerifyStatus200,
+      StepUpCompleted,
       ResponseErrorConfig<
-        | AuthStepUpVerifyStatus400
-        | AuthStepUpVerifyStatus401
-        | AuthStepUpVerifyStatus403
-        | AuthStepUpVerifyStatus404
-        | AuthStepUpVerifyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthStepUpVerifyStatus429
       >,
       AuthStepUpVerifyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,13 +100,13 @@ export function useAuthStepUpVerify<TContext>(
   const baseOptions = authStepUpVerifyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthStepUpVerifyStatus200,
+    StepUpCompleted,
     ResponseErrorConfig<
-      | AuthStepUpVerifyStatus400
-      | AuthStepUpVerifyStatus401
-      | AuthStepUpVerifyStatus403
-      | AuthStepUpVerifyStatus404
-      | AuthStepUpVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthStepUpVerifyStatus429
     >,
     AuthStepUpVerifyOptions,
@@ -98,13 +114,13 @@ export function useAuthStepUpVerify<TContext>(
   >;
 
   return useMutation<
-    AuthStepUpVerifyStatus200,
+    StepUpCompleted,
     ResponseErrorConfig<
-      | AuthStepUpVerifyStatus400
-      | AuthStepUpVerifyStatus401
-      | AuthStepUpVerifyStatus403
-      | AuthStepUpVerifyStatus404
-      | AuthStepUpVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthStepUpVerifyStatus429
     >,
     AuthStepUpVerifyOptions,
@@ -117,13 +133,13 @@ export function useAuthStepUpVerify<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthStepUpVerifyStatus200,
+    StepUpCompleted,
     ResponseErrorConfig<
-      | AuthStepUpVerifyStatus400
-      | AuthStepUpVerifyStatus401
-      | AuthStepUpVerifyStatus403
-      | AuthStepUpVerifyStatus404
-      | AuthStepUpVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthStepUpVerifyStatus429
     >,
     AuthStepUpVerifyOptions,

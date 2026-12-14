@@ -10,36 +10,57 @@ import { tillCloseSchema } from "./tillCloseSchema.js";
 import { tillPublicSchema } from "./tillPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Listing Id
+ */
 export const eventsCloseTillPathListingIdSchema = z.uuid();
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsCloseTillQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * TillPublic
+ */
 export const eventsCloseTillStatus200Schema = tillPublicSchema;
 
-export const eventsCloseTillStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCloseTillStatus401Schema = apiErrorSchema;
 
-export const eventsCloseTillStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCloseTillStatus403Schema = apiErrorSchema;
 
-export const eventsCloseTillStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCloseTillStatus404Schema = apiErrorSchema;
 
-export const eventsCloseTillStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCloseTillStatus409Schema = apiErrorSchema;
 
-export const eventsCloseTillStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsCloseTillStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsclosetill
+ */
 export const eventsCloseTillStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -56,15 +77,15 @@ export const eventsCloseTillErrorSchema = z.union([
   eventsCloseTillStatus429Schema,
 ]);
 
+/**
+ * TillClose
+ */
 export const eventsCloseTillBodySchema = tillCloseSchema;
 
 export const eventsCloseTillPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsCloseTillPathListingIdSchema,
 });
 
 export const eventsCloseTillQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsCloseTillQueryOrganiserSchema,
 });

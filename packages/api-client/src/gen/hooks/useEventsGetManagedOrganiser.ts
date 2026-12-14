@@ -11,45 +11,54 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetManagedOrganiser } from "../clients/eventsGetManagedOrganiser.js";
-import type {
-  EventsGetManagedOrganiserOptions,
-  EventsGetManagedOrganiserStatus200,
-  EventsGetManagedOrganiserStatus401,
-  EventsGetManagedOrganiserStatus403,
-  EventsGetManagedOrganiserStatus404,
-  EventsGetManagedOrganiserStatus409,
-  EventsGetManagedOrganiserStatus422,
-  EventsGetManagedOrganiserStatus429,
-} from "../models/EventsGetManagedOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ManagedOrganiser } from "../models/ManagedOrganiser.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetManagedOrganiserOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
+
+type EventsGetManagedOrganiserStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetManagedOrganiserQueryKey = ({
   query,
 }: Omit<EventsGetManagedOrganiserOptions, "headers"> = {}) =>
   [{ url: "/api/v1/events/manage" }, ...(query ? [query] : [])] as const;
 
-type EventsGetManagedOrganiserQueryKey = ReturnType<
+export type EventsGetManagedOrganiserQueryKey = ReturnType<
   typeof eventsGetManagedOrganiserQueryKey
 >;
 
 export function eventsGetManagedOrganiserQueryOptions(
   { query }: EventsGetManagedOrganiserOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetManagedOrganiserQueryKey({ query });
   return queryOptions<
-    EventsGetManagedOrganiserStatus200,
+    ManagedOrganiser,
     ResponseErrorConfig<
-      | EventsGetManagedOrganiserStatus401
-      | EventsGetManagedOrganiserStatus403
-      | EventsGetManagedOrganiserStatus404
-      | EventsGetManagedOrganiserStatus409
-      | EventsGetManagedOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetManagedOrganiserStatus429
     >,
-    EventsGetManagedOrganiserStatus200,
+    ManagedOrganiser,
     typeof queryKey
   >({
     queryKey,
@@ -65,13 +74,13 @@ export function eventsGetManagedOrganiserQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/manage`
  * @description The organiser I belong to and all its listings, including drafts.
  * @summary Get my organiser workspace
- * {@link /api/v1/events/manage}
  */
 export function useEventsGetManagedOrganiser<
-  TData = EventsGetManagedOrganiserStatus200,
-  TQueryData = EventsGetManagedOrganiserStatus200,
+  TData = ManagedOrganiser,
+  TQueryData = ManagedOrganiser,
   TQueryKey extends QueryKey = EventsGetManagedOrganiserQueryKey,
 >(
   {
@@ -84,13 +93,13 @@ export function useEventsGetManagedOrganiser<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetManagedOrganiserStatus200,
+        ManagedOrganiser,
         ResponseErrorConfig<
-          | EventsGetManagedOrganiserStatus401
-          | EventsGetManagedOrganiserStatus403
-          | EventsGetManagedOrganiserStatus404
-          | EventsGetManagedOrganiserStatus409
-          | EventsGetManagedOrganiserStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetManagedOrganiserStatus429
         >,
         TData,
@@ -99,7 +108,16 @@ export function useEventsGetManagedOrganiser<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,16 +140,14 @@ export function useEventsGetManagedOrganiser<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetManagedOrganiserStatus401
-      | EventsGetManagedOrganiserStatus403
-      | EventsGetManagedOrganiserStatus404
-      | EventsGetManagedOrganiserStatus409
-      | EventsGetManagedOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetManagedOrganiserStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

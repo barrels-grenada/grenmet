@@ -8,10 +8,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const wxwatchReadyStatus204Schema = z.unknown();
 
-export const wxwatchReadyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchReadyStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchReadyResponseSchema = wxwatchReadyStatus204Schema;
 

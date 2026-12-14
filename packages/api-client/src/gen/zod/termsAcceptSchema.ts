@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const termsAcceptSchema = z
-  .object({
-    terms_version: z.string().max(20),
-    privacy_version: z.string().max(20),
-  })
-  .describe(
-    'The versions shown on the "Agree" screen; they must be the current ones.'
-  );
+/**
+ * TermsAccept
+ * The versions shown on the "Agree" screen; they must be the current ones.
+ */
+export const termsAcceptSchema = z.object({
+  /**
+   * Terms Version
+   */
+  terms_version: z.string().max(20),
+  /**
+   * Privacy Version
+   */
+  privacy_version: z.string().max(20),
+});

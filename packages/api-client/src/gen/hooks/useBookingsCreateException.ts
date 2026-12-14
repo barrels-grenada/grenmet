@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCreateException } from "../clients/bookingsCreateException.js";
-import type {
-  BookingsCreateExceptionOptions,
-  BookingsCreateExceptionStatus201,
-  BookingsCreateExceptionStatus400,
-  BookingsCreateExceptionStatus401,
-  BookingsCreateExceptionStatus403,
-  BookingsCreateExceptionStatus404,
-  BookingsCreateExceptionStatus409,
-  BookingsCreateExceptionStatus422,
-} from "../models/BookingsCreateException.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingExceptionCreate } from "../models/BookingExceptionCreate.js";
+import type { BookingExceptionPublic } from "../models/BookingExceptionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateExceptionOptions = {
+  body: BookingExceptionCreate;
+  path: {
+    provider_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsCreateExceptionMutationKey = () =>
   [{ url: "/api/v1/bookings/org/providers/:provider_id/exceptions" }] as const;
 
 export function bookingsCreateExceptionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCreateExceptionMutationKey();
   return mutationOptions<
-    BookingsCreateExceptionStatus201,
+    BookingExceptionPublic,
     ResponseErrorConfig<
-      | BookingsCreateExceptionStatus400
-      | BookingsCreateExceptionStatus401
-      | BookingsCreateExceptionStatus403
-      | BookingsCreateExceptionStatus404
-      | BookingsCreateExceptionStatus409
-      | BookingsCreateExceptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateExceptionOptions,
     TContext
@@ -58,27 +66,36 @@ export function bookingsCreateExceptionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/providers/{provider_id}/exceptions`
  * @description Block time (`time_off`) or open time outside the weekly plan (`extra_hours`). A member needs `bookings.exceptions.create` (owners and admins hold it).
  * @summary Add time off or extra hours
- * {@link /api/v1/bookings/org/providers/:provider_id/exceptions}
  */
 export function useBookingsCreateException<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCreateExceptionStatus201,
+      BookingExceptionPublic,
       ResponseErrorConfig<
-        | BookingsCreateExceptionStatus400
-        | BookingsCreateExceptionStatus401
-        | BookingsCreateExceptionStatus403
-        | BookingsCreateExceptionStatus404
-        | BookingsCreateExceptionStatus409
-        | BookingsCreateExceptionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsCreateExceptionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useBookingsCreateException<TContext>(
   const baseOptions = bookingsCreateExceptionMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCreateExceptionStatus201,
+    BookingExceptionPublic,
     ResponseErrorConfig<
-      | BookingsCreateExceptionStatus400
-      | BookingsCreateExceptionStatus401
-      | BookingsCreateExceptionStatus403
-      | BookingsCreateExceptionStatus404
-      | BookingsCreateExceptionStatus409
-      | BookingsCreateExceptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateExceptionOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsCreateExceptionStatus201,
+    BookingExceptionPublic,
     ResponseErrorConfig<
-      | BookingsCreateExceptionStatus400
-      | BookingsCreateExceptionStatus401
-      | BookingsCreateExceptionStatus403
-      | BookingsCreateExceptionStatus404
-      | BookingsCreateExceptionStatus409
-      | BookingsCreateExceptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateExceptionOptions,
     TContext
@@ -123,14 +140,14 @@ export function useBookingsCreateException<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCreateExceptionStatus201,
+    BookingExceptionPublic,
     ResponseErrorConfig<
-      | BookingsCreateExceptionStatus400
-      | BookingsCreateExceptionStatus401
-      | BookingsCreateExceptionStatus403
-      | BookingsCreateExceptionStatus404
-      | BookingsCreateExceptionStatus409
-      | BookingsCreateExceptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateExceptionOptions,
     TContext

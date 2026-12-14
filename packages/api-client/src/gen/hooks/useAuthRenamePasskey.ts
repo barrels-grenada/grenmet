@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRenamePasskey } from "../clients/authRenamePasskey.js";
-import type {
-  AuthRenamePasskeyOptions,
-  AuthRenamePasskeyStatus200,
-  AuthRenamePasskeyStatus401,
-  AuthRenamePasskeyStatus403,
-  AuthRenamePasskeyStatus404,
-  AuthRenamePasskeyStatus422,
-} from "../models/AuthRenamePasskey.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PasskeyPublic } from "../models/PasskeyPublic.js";
+import type { PasskeyRename } from "../models/PasskeyRename.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRenamePasskeyOptions = {
+  body: PasskeyRename;
+  path: {
+    passkey_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authRenamePasskeyMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/:passkey_id" }] as const;
 
 export function authRenamePasskeyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRenamePasskeyMutationKey();
   return mutationOptions<
-    AuthRenamePasskeyStatus200,
+    PasskeyPublic,
     ResponseErrorConfig<
-      | AuthRenamePasskeyStatus401
-      | AuthRenamePasskeyStatus403
-      | AuthRenamePasskeyStatus404
-      | AuthRenamePasskeyStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRenamePasskeyOptions,
     TContext
@@ -53,25 +58,31 @@ export function authRenamePasskeyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/auth/passkeys/{passkey_id}`
  * @description Needs only the session. Someone else's passkey is 404.
  * @summary Rename a passkey
- * {@link /api/v1/auth/passkeys/:passkey_id}
  */
 export function useAuthRenamePasskey<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRenamePasskeyStatus200,
+      PasskeyPublic,
       ResponseErrorConfig<
-        | AuthRenamePasskeyStatus401
-        | AuthRenamePasskeyStatus403
-        | AuthRenamePasskeyStatus404
-        | AuthRenamePasskeyStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthRenamePasskeyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useAuthRenamePasskey<TContext>(
   const baseOptions = authRenamePasskeyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRenamePasskeyStatus200,
+    PasskeyPublic,
     ResponseErrorConfig<
-      | AuthRenamePasskeyStatus401
-      | AuthRenamePasskeyStatus403
-      | AuthRenamePasskeyStatus404
-      | AuthRenamePasskeyStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRenamePasskeyOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRenamePasskeyStatus200,
+    PasskeyPublic,
     ResponseErrorConfig<
-      | AuthRenamePasskeyStatus401
-      | AuthRenamePasskeyStatus403
-      | AuthRenamePasskeyStatus404
-      | AuthRenamePasskeyStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRenamePasskeyOptions,
     TContext
@@ -112,12 +117,9 @@ export function useAuthRenamePasskey<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRenamePasskeyStatus200,
+    PasskeyPublic,
     ResponseErrorConfig<
-      | AuthRenamePasskeyStatus401
-      | AuthRenamePasskeyStatus403
-      | AuthRenamePasskeyStatus404
-      | AuthRenamePasskeyStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRenamePasskeyOptions,
     TContext

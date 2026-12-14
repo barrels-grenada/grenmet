@@ -8,42 +8,61 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingTicketPublicSchema } from "./ticketingTicketPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Ticket Id
+ */
 export const ticketingVoidOrgTicketPathTicketIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.
+ */
 export const ticketingVoidOrgTicketHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * TicketingTicketPublic
+ */
 export const ticketingVoidOrgTicketStatus200Schema =
   ticketingTicketPublicSchema;
 
-export const ticketingVoidOrgTicketStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidOrgTicketStatus400Schema = apiErrorSchema;
 
-export const ticketingVoidOrgTicketStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidOrgTicketStatus401Schema = apiErrorSchema;
 
-export const ticketingVoidOrgTicketStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidOrgTicketStatus403Schema = apiErrorSchema;
 
-export const ticketingVoidOrgTicketStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidOrgTicketStatus404Schema = apiErrorSchema;
 
-export const ticketingVoidOrgTicketStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidOrgTicketStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingVoidOrgTicketStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingVoidOrgTicketResponseSchema =
   ticketingVoidOrgTicketStatus200Schema;
@@ -58,14 +77,10 @@ export const ticketingVoidOrgTicketErrorSchema = z.union([
 ]);
 
 export const ticketingVoidOrgTicketPathSchema = z.object({
-  ticket_id: z.uuid(),
+  ticket_id: ticketingVoidOrgTicketPathTicketIdSchema,
 });
 
 export const ticketingVoidOrgTicketHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-    ),
+  "X-Barrels-Organisation":
+    ticketingVoidOrgTicketHeaderXBarrelsOrganisationSchema,
 });

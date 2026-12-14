@@ -4,28 +4,40 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetPublicWarningsOptions,
-  CapGetPublicWarningsResponses,
-} from "../models/CapGetPublicWarnings.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { PublicWarnings } from "../models/PublicWarnings.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetPublicWarningsResponses = {
+  "200": PublicWarnings;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/cap/warnings`
  * @description Returns the public warning feed without requiring authentication.
  * @summary List public CAP warnings
- * {@link /api/cap/warnings}
  */
 export function capGetPublicWarnings<ThrowOnError extends boolean = true>(
-  options: Options<CapGetPublicWarningsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetPublicWarningsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetPublicWarningsResponses, ThrowOnError>>(
+    apiClient<CapGetPublicWarningsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/cap/warnings",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetPublicWarningsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

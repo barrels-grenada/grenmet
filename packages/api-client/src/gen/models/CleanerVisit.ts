@@ -5,24 +5,18 @@
 
 export type CleanerVisit = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   areaId: number;
   areaCode: string;
   areaName: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   shiftAssignmentId: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   startedAt: string;
   completedAt: string | null;

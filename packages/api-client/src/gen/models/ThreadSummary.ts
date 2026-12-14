@@ -7,9 +7,7 @@ import type { ThreadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKin
 
 export type ThreadSummary = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   kind: ThreadDetailPropertiesKindEnum;

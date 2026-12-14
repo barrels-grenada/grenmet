@@ -9,21 +9,51 @@ import { capProfileMatrixSchema } from "./capProfileMatrixSchema.js";
 import { capProfileSubtypeSchema } from "./capProfileSubtypeSchema.js";
 import { capProfileTemplateSchema } from "./capProfileTemplateSchema.js";
 
+/**
+ * CapProfileDefinition
+ */
 export const capProfileDefinitionSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(200),
+  /**
+   * Family
+   */
   family: z.string().min(1).max(200),
+  /**
+   * Subtypes
+   */
   subtypes: z.array(capProfileSubtypeSchema).min(1).max(50),
+  /**
+   * Templates
+   */
   templates: z.array(capProfileTemplateSchema).max(4).optional(),
+  /**
+   * Issuing Authority
+   */
   issuing_authority: z.string().max(500).optional().default(""),
+  /**
+   * Reviewing Authority
+   */
   reviewing_authority: z.string().max(500).optional().default(""),
+  /**
+   * Contact
+   */
   contact: z
     .string()
     .max(500)
     .optional()
     .default("meteorology@gaa.gd; 1-473-444-4142"),
+  /**
+   * Channels
+   */
   channels: z
     .array(capProfileDefinitionPropertiesChannelsItemsEnumSchema)
     .optional(),
+  /**
+   * Notes
+   */
   notes: z.string().max(5000).optional().default(""),
-  matrix: z.union([capProfileMatrixSchema, z.null()]).optional(),
+  matrix: z.union([capProfileMatrixSchema, z.null().nullable()]).optional(),
 });

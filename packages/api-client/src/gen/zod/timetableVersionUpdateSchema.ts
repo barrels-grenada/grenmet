@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * TimetableVersionUpdate
+ */
 export const timetableVersionUpdateSchema = z.object({
+  /**
+   * Label
+   */
   label: z.string().min(1).max(200),
-  notes: z.union([z.string().max(2000), z.null()]).optional(),
-  sourceRef: z.union([z.string().max(200), z.null()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Sourceref
+   */
+  sourceRef: z.union([z.string().max(200), z.null().nullable()]).optional(),
 });

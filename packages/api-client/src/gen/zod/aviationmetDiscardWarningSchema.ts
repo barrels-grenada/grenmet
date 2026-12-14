@@ -8,41 +8,60 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { warningDetailSchema } from "./warningDetailSchema.js";
 
+/**
+ * Warning Id
+ */
 export const aviationmetDiscardWarningPathWarningIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const aviationmetDiscardWarningHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * WarningDetail
+ */
 export const aviationmetDiscardWarningStatus200Schema = warningDetailSchema;
 
-export const aviationmetDiscardWarningStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetDiscardWarningStatus400Schema = apiErrorSchema;
 
-export const aviationmetDiscardWarningStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetDiscardWarningStatus401Schema = apiErrorSchema;
 
-export const aviationmetDiscardWarningStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetDiscardWarningStatus403Schema = apiErrorSchema;
 
-export const aviationmetDiscardWarningStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetDiscardWarningStatus404Schema = apiErrorSchema;
 
-export const aviationmetDiscardWarningStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetDiscardWarningStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const aviationmetDiscardWarningStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const aviationmetDiscardWarningResponseSchema =
   aviationmetDiscardWarningStatus200Schema;
@@ -57,14 +76,10 @@ export const aviationmetDiscardWarningErrorSchema = z.union([
 ]);
 
 export const aviationmetDiscardWarningPathSchema = z.object({
-  warning_id: z.string(),
+  warning_id: aviationmetDiscardWarningPathWarningIdSchema,
 });
 
 export const aviationmetDiscardWarningHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    aviationmetDiscardWarningHeaderXBarrelsOrganisationSchema,
 });

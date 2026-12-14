@@ -8,26 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { employmentRecordPublicSchema } from "./employmentRecordPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const hrGetHrEmploymentPathUserIdSchema = z.uuid();
 
+/**
+ * EmploymentRecordPublic
+ */
 export const hrGetHrEmploymentStatus200Schema = employmentRecordPublicSchema;
 
-export const hrGetHrEmploymentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetHrEmploymentStatus401Schema = apiErrorSchema;
 
-export const hrGetHrEmploymentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetHrEmploymentStatus403Schema = apiErrorSchema;
 
-export const hrGetHrEmploymentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetHrEmploymentStatus404Schema = apiErrorSchema;
 
-export const hrGetHrEmploymentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetHrEmploymentStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetHrEmploymentResponseSchema = hrGetHrEmploymentStatus200Schema;
 
@@ -39,5 +52,5 @@ export const hrGetHrEmploymentErrorSchema = z.union([
 ]);
 
 export const hrGetHrEmploymentPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrGetHrEmploymentPathUserIdSchema,
 });

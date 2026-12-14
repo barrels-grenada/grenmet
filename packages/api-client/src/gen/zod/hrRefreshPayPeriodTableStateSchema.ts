@@ -8,30 +8,53 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payPeriodDetailSchema } from "./payPeriodDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrRefreshPayPeriodTableStatePathPeriodIdSchema = z.uuid();
 
+/**
+ * PayPeriodDetail
+ */
 export const hrRefreshPayPeriodTableStateStatus200Schema =
   payPeriodDetailSchema;
 
-export const hrRefreshPayPeriodTableStateStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRefreshPayPeriodTableStateStatus400Schema = apiErrorSchema;
 
-export const hrRefreshPayPeriodTableStateStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRefreshPayPeriodTableStateStatus401Schema = apiErrorSchema;
 
-export const hrRefreshPayPeriodTableStateStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRefreshPayPeriodTableStateStatus403Schema = apiErrorSchema;
 
-export const hrRefreshPayPeriodTableStateStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRefreshPayPeriodTableStateStatus404Schema = apiErrorSchema;
 
-export const hrRefreshPayPeriodTableStateStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRefreshPayPeriodTableStateStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrRefreshPayPeriodTableStateStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrRefreshPayPeriodTableStateResponseSchema =
   hrRefreshPayPeriodTableStateStatus200Schema;
@@ -46,5 +69,5 @@ export const hrRefreshPayPeriodTableStateErrorSchema = z.union([
 ]);
 
 export const hrRefreshPayPeriodTableStatePathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrRefreshPayPeriodTableStatePathPeriodIdSchema,
 });

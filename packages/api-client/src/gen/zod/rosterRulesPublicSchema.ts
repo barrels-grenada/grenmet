@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * RosterRulesPublic
+ */
 export const rosterRulesPublicSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
-  min_rest_hours: z.union([z.string(), z.null()]).optional(),
-  max_consecutive_days: z.union([z.int(), z.null()]).optional(),
-  max_weekly_hours: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Min Rest Hours
+   */
+  min_rest_hours: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Max Consecutive Days
+   */
+  max_consecutive_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Max Weekly Hours
+   */
+  max_weekly_hours: z.union([z.string(), z.null().nullable()]).optional(),
 });

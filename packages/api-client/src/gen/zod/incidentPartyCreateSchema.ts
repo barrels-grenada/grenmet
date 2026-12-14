@@ -7,14 +7,44 @@ import * as z from "zod";
 import { incidentAffiliationSchema } from "./incidentAffiliationSchema.js";
 import { incidentPartyKindSchema } from "./incidentPartyKindSchema.js";
 
+/**
+ * IncidentPartyCreate
+ */
 export const incidentPartyCreateSchema = z.object({
+  /**
+   * IncidentPartyKind
+   */
   kind: incidentPartyKindSchema,
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * IncidentAffiliation
+   */
   affiliation: incidentAffiliationSchema.optional().default("other"),
-  company: z.union([z.string().max(120), z.null()]).optional(),
-  contact_phone: z.union([z.string().max(40), z.null()]).optional(),
-  contact_email: z.union([z.email(), z.null()]).optional(),
+  /**
+   * Company
+   */
+  company: z.union([z.string().max(120), z.null().nullable()]).optional(),
+  /**
+   * Contact Phone
+   */
+  contact_phone: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  /**
+   * Contact Email
+   */
+  contact_email: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * Injured
+   */
   injured: z.boolean().optional().default(false),
-  injury_notes: z.union([z.string().max(1000), z.null()]).optional(),
-  statement: z.union([z.string().max(20000), z.null()]).optional(),
+  /**
+   * Injury Notes
+   */
+  injury_notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Statement
+   */
+  statement: z.union([z.string().max(20000), z.null().nullable()]).optional(),
 });

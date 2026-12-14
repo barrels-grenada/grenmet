@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * CleanerVisit
+ */
 export const cleanerVisitSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Areaid
+   */
   areaId: z.int(),
+  /**
+   * Areacode
+   */
   areaCode: z.string(),
+  /**
+   * Areaname
+   */
   areaName: z.string(),
+  /**
+   * Shiftassignmentid
+   */
   shiftAssignmentId: z.uuid(),
+  /**
+   * Startedat
+   */
   startedAt: z.iso.datetime(),
-  completedAt: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Completedat
+   */
+  completedAt: z.union([z.iso.datetime(), z.null().nullable()]),
 });

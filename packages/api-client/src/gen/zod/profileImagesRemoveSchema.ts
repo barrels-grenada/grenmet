@@ -7,26 +7,36 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const profileImagesRemovePathUserIdSchema = z.uuid();
 
 export const profileImagesRemoveStatus204Schema = z.unknown();
 
-export const profileImagesRemoveStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesRemoveStatus401Schema = apiErrorSchema;
 
-export const profileImagesRemoveStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesRemoveStatus403Schema = apiErrorSchema;
 
-export const profileImagesRemoveStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesRemoveStatus404Schema = apiErrorSchema;
 
-export const profileImagesRemoveStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const profileImagesRemoveStatus422Schema = validationErrorResponseSchema;
 
 export const profileImagesRemoveResponseSchema =
   profileImagesRemoveStatus204Schema;
@@ -39,5 +49,5 @@ export const profileImagesRemoveErrorSchema = z.union([
 ]);
 
 export const profileImagesRemovePathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: profileImagesRemovePathUserIdSchema,
 });

@@ -9,42 +9,57 @@ import { bookingGalleryPhotoCreateSchema } from "./bookingGalleryPhotoCreateSche
 import { bookingGalleryPhotoPublicSchema } from "./bookingGalleryPhotoPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsAddGalleryPhotoHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingGalleryPhotoPublic
+ * One gallery photograph as the studio sees it.
+ */
 export const bookingsAddGalleryPhotoStatus201Schema =
-  bookingGalleryPhotoPublicSchema.describe(
-    "One gallery photograph as the studio sees it."
-  );
+  bookingGalleryPhotoPublicSchema;
 
-export const bookingsAddGalleryPhotoStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsAddGalleryPhotoStatus400Schema = apiErrorSchema;
 
-export const bookingsAddGalleryPhotoStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsAddGalleryPhotoStatus401Schema = apiErrorSchema;
 
-export const bookingsAddGalleryPhotoStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsAddGalleryPhotoStatus403Schema = apiErrorSchema;
 
-export const bookingsAddGalleryPhotoStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsAddGalleryPhotoStatus404Schema = apiErrorSchema;
 
-export const bookingsAddGalleryPhotoStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsAddGalleryPhotoStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsAddGalleryPhotoStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsAddGalleryPhotoResponseSchema =
   bookingsAddGalleryPhotoStatus201Schema;
@@ -58,16 +73,14 @@ export const bookingsAddGalleryPhotoErrorSchema = z.union([
   bookingsAddGalleryPhotoStatus422Schema,
 ]);
 
+/**
+ * BookingGalleryPhotoCreate
+ * Add one photograph of the business's work to its gallery.
+ */
 export const bookingsAddGalleryPhotoBodySchema =
-  bookingGalleryPhotoCreateSchema.describe(
-    "Add one photograph of the business's work to its gallery."
-  );
+  bookingGalleryPhotoCreateSchema;
 
 export const bookingsAddGalleryPhotoHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsAddGalleryPhotoHeaderXBarrelsOrganisationSchema,
 });

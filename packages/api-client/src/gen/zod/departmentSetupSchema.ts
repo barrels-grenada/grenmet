@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * DepartmentSetup
+ */
 export const departmentSetupSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
 });

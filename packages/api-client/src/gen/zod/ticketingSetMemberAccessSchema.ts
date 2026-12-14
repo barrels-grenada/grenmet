@@ -9,35 +9,53 @@ import { ticketingMemberAccessSchema } from "./ticketingMemberAccessSchema.js";
 import { ticketingMemberAccessUpdateSchema } from "./ticketingMemberAccessUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const ticketingSetMemberAccessPathOrganisationIdSchema = z.string();
 
+/**
+ * Membership Id
+ */
 export const ticketingSetMemberAccessPathMembershipIdSchema = z.string();
 
+/**
+ * TicketingMemberAccess
+ * One member of an organisation and what they can do in Printix.
+ */
 export const ticketingSetMemberAccessStatus200Schema =
-  ticketingMemberAccessSchema.describe(
-    "One member of an organisation and what they can do in Printix."
-  );
+  ticketingMemberAccessSchema;
 
-export const ticketingSetMemberAccessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingSetMemberAccessStatus401Schema = apiErrorSchema;
 
-export const ticketingSetMemberAccessStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingSetMemberAccessStatus403Schema = apiErrorSchema;
 
-export const ticketingSetMemberAccessStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingSetMemberAccessStatus404Schema = apiErrorSchema;
 
-export const ticketingSetMemberAccessStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingSetMemberAccessStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingSetMemberAccessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingSetMemberAccessResponseSchema =
   ticketingSetMemberAccessStatus200Schema;
@@ -50,10 +68,13 @@ export const ticketingSetMemberAccessErrorSchema = z.union([
   ticketingSetMemberAccessStatus422Schema,
 ]);
 
+/**
+ * TicketingMemberAccessUpdate
+ */
 export const ticketingSetMemberAccessBodySchema =
   ticketingMemberAccessUpdateSchema;
 
 export const ticketingSetMemberAccessPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: ticketingSetMemberAccessPathOrganisationIdSchema,
+  membership_id: ticketingSetMemberAccessPathMembershipIdSchema,
 });

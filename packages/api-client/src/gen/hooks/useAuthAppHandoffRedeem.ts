@@ -11,37 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppHandoffRedeem } from "../clients/authAppHandoffRedeem.js";
-import type {
-  AuthAppHandoffRedeemOptions,
-  AuthAppHandoffRedeemStatus200,
-  AuthAppHandoffRedeemStatus400,
-  AuthAppHandoffRedeemStatus401,
-  AuthAppHandoffRedeemStatus403,
-  AuthAppHandoffRedeemStatus404,
-  AuthAppHandoffRedeemStatus422,
-  AuthAppHandoffRedeemStatus429,
-  AuthAppHandoffRedeemStatus503,
-} from "../models/AuthAppHandoffRedeem.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppHandoffRedeem } from "../models/AppHandoffRedeem.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppHandoffRedeemStatus429 = ApiError | ErrorMessage;
+
+type AuthAppHandoffRedeemOptions = {
+  body: AppHandoffRedeem;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppHandoffRedeemMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/handoff/redeem" }] as const;
 
 export function authAppHandoffRedeemMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppHandoffRedeemMutationKey();
   return mutationOptions<
-    AuthAppHandoffRedeemStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppHandoffRedeemStatus400
-      | AuthAppHandoffRedeemStatus401
-      | AuthAppHandoffRedeemStatus403
-      | AuthAppHandoffRedeemStatus404
-      | AuthAppHandoffRedeemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppHandoffRedeemStatus429
-      | AuthAppHandoffRedeemStatus503
+      | ApiError
     >,
     AuthAppHandoffRedeemOptions,
     TContext
@@ -59,28 +67,37 @@ export function authAppHandoffRedeemMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/handoff/redeem`
  * @description Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.
  * @summary Redeem a single sign-on code
- * {@link /api/v1/auth/apps/:app/handoff/redeem}
  */
 export function useAuthAppHandoffRedeem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppHandoffRedeemStatus200,
+      SessionLoginResponse,
       ResponseErrorConfig<
-        | AuthAppHandoffRedeemStatus400
-        | AuthAppHandoffRedeemStatus401
-        | AuthAppHandoffRedeemStatus403
-        | AuthAppHandoffRedeemStatus404
-        | AuthAppHandoffRedeemStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppHandoffRedeemStatus429
-        | AuthAppHandoffRedeemStatus503
+        | ApiError
       >,
       AuthAppHandoffRedeemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,30 +109,30 @@ export function useAuthAppHandoffRedeem<TContext>(
   const baseOptions = authAppHandoffRedeemMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppHandoffRedeemStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppHandoffRedeemStatus400
-      | AuthAppHandoffRedeemStatus401
-      | AuthAppHandoffRedeemStatus403
-      | AuthAppHandoffRedeemStatus404
-      | AuthAppHandoffRedeemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppHandoffRedeemStatus429
-      | AuthAppHandoffRedeemStatus503
+      | ApiError
     >,
     AuthAppHandoffRedeemOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppHandoffRedeemStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppHandoffRedeemStatus400
-      | AuthAppHandoffRedeemStatus401
-      | AuthAppHandoffRedeemStatus403
-      | AuthAppHandoffRedeemStatus404
-      | AuthAppHandoffRedeemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppHandoffRedeemStatus429
-      | AuthAppHandoffRedeemStatus503
+      | ApiError
     >,
     AuthAppHandoffRedeemOptions,
     TContext
@@ -127,15 +144,15 @@ export function useAuthAppHandoffRedeem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppHandoffRedeemStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppHandoffRedeemStatus400
-      | AuthAppHandoffRedeemStatus401
-      | AuthAppHandoffRedeemStatus403
-      | AuthAppHandoffRedeemStatus404
-      | AuthAppHandoffRedeemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppHandoffRedeemStatus429
-      | AuthAppHandoffRedeemStatus503
+      | ApiError
     >,
     AuthAppHandoffRedeemOptions,
     TContext

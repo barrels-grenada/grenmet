@@ -11,46 +11,56 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsOrgListRedemptions } from "../clients/rewardsOrgListRedemptions.js";
-import type {
-  RewardsOrgListRedemptionsOptions,
-  RewardsOrgListRedemptionsStatus200,
-  RewardsOrgListRedemptionsStatus400,
-  RewardsOrgListRedemptionsStatus401,
-  RewardsOrgListRedemptionsStatus403,
-  RewardsOrgListRedemptionsStatus404,
-  RewardsOrgListRedemptionsStatus422,
-} from "../models/RewardsOrgListRedemptions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsOrgEntryListPublic } from "../models/RewardsOrgEntryListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgListRedemptionsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    program_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgListRedemptionsQueryKey = ({
   query,
-}: Omit<RewardsOrgListRedemptionsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<RewardsOrgListRedemptionsOptions, "headers"> & {
+  headers?: RewardsOrgListRedemptionsOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/rewards/org/redemptions" },
     ...(query ? [query] : []),
   ] as const;
 
-type RewardsOrgListRedemptionsQueryKey = ReturnType<
+export type RewardsOrgListRedemptionsQueryKey = ReturnType<
   typeof rewardsOrgListRedemptionsQueryKey
 >;
 
 export function rewardsOrgListRedemptionsQueryOptions(
   { query, headers }: RewardsOrgListRedemptionsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = rewardsOrgListRedemptionsQueryKey({ query });
+  const queryKey = rewardsOrgListRedemptionsQueryKey({ query, headers });
   return queryOptions<
-    RewardsOrgListRedemptionsStatus200,
+    RewardsOrgEntryListPublic,
     ResponseErrorConfig<
-      | RewardsOrgListRedemptionsStatus400
-      | RewardsOrgListRedemptionsStatus401
-      | RewardsOrgListRedemptionsStatus403
-      | RewardsOrgListRedemptionsStatus404
-      | RewardsOrgListRedemptionsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    RewardsOrgListRedemptionsStatus200,
+    RewardsOrgEntryListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +77,13 @@ export function rewardsOrgListRedemptionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/org/redemptions`
  * @description Pending and confirmed redemptions of the organisation's programmes.
  * @summary List my organisation's redemptions
- * {@link /api/v1/rewards/org/redemptions}
  */
 export function useRewardsOrgListRedemptions<
-  TData = RewardsOrgListRedemptionsStatus200,
-  TQueryData = RewardsOrgListRedemptionsStatus200,
+  TData = RewardsOrgEntryListPublic,
+  TQueryData = RewardsOrgEntryListPublic,
   TQueryKey extends QueryKey = RewardsOrgListRedemptionsQueryKey,
 >(
   {
@@ -90,13 +100,9 @@ export function useRewardsOrgListRedemptions<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        RewardsOrgListRedemptionsStatus200,
+        RewardsOrgEntryListPublic,
         ResponseErrorConfig<
-          | RewardsOrgListRedemptionsStatus400
-          | RewardsOrgListRedemptionsStatus401
-          | RewardsOrgListRedemptionsStatus403
-          | RewardsOrgListRedemptionsStatus404
-          | RewardsOrgListRedemptionsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +110,16 @@ export function useRewardsOrgListRedemptions<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -128,15 +143,9 @@ export function useRewardsOrgListRedemptions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsOrgListRedemptionsStatus400
-      | RewardsOrgListRedemptionsStatus401
-      | RewardsOrgListRedemptionsStatus403
-      | RewardsOrgListRedemptionsStatus404
-      | RewardsOrgListRedemptionsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

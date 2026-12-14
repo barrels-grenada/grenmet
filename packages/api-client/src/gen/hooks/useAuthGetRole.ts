@@ -11,39 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetRole } from "../clients/authGetRole.js";
-import type {
-  AuthGetRoleOptions,
-  AuthGetRoleStatus200,
-  AuthGetRoleStatus401,
-  AuthGetRoleStatus403,
-  AuthGetRoleStatus404,
-  AuthGetRoleStatus422,
-} from "../models/AuthGetRole.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RolePublic } from "../models/RolePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetRoleOptions = {
+  body?: never;
+  path: {
+    role_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetRoleQueryKey = ({
   path,
 }: Omit<AuthGetRoleOptions, "headers">) =>
   [{ url: "/api/v1/auth/roles/:role_id", params: path }] as const;
 
-type AuthGetRoleQueryKey = ReturnType<typeof authGetRoleQueryKey>;
+export type AuthGetRoleQueryKey = ReturnType<typeof authGetRoleQueryKey>;
 
 export function authGetRoleQueryOptions(
   { path }: AuthGetRoleOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetRoleQueryKey({ path });
   return queryOptions<
-    AuthGetRoleStatus200,
+    RolePublic,
     ResponseErrorConfig<
-      | AuthGetRoleStatus401
-      | AuthGetRoleStatus403
-      | AuthGetRoleStatus404
-      | AuthGetRoleStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthGetRoleStatus200,
+    RolePublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +64,13 @@ export function authGetRoleQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/roles/{role_id}`
  * @description Return a role by ID (superuser only).
  * @summary Get role by ID
- * {@link /api/v1/auth/roles/:role_id}
  */
 export function useAuthGetRole<
-  TData = AuthGetRoleStatus200,
-  TQueryData = AuthGetRoleStatus200,
+  TData = RolePublic,
+  TQueryData = RolePublic,
   TQueryKey extends QueryKey = AuthGetRoleQueryKey,
 >(
   {
@@ -74,12 +79,9 @@ export function useAuthGetRole<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetRoleStatus200,
+        RolePublic,
         ResponseErrorConfig<
-          | AuthGetRoleStatus401
-          | AuthGetRoleStatus403
-          | AuthGetRoleStatus404
-          | AuthGetRoleStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -87,7 +89,16 @@ export function useAuthGetRole<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,14 +118,9 @@ export function useAuthGetRole<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthGetRoleStatus401
-      | AuthGetRoleStatus403
-      | AuthGetRoleStatus404
-      | AuthGetRoleStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

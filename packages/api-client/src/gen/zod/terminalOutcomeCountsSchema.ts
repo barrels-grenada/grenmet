@@ -5,13 +5,33 @@
 
 import * as z from "zod";
 
-export const terminalOutcomeCountsSchema = z
-  .object({
-    recorded: z.int().optional().default(0),
-    already_recorded: z.int().optional().default(0),
-    repeat: z.int().optional().default(0),
-    no_shift: z.int().optional().default(0),
-    unmapped: z.int().optional().default(0),
-    refused: z.int().optional().default(0),
-  })
-  .describe("How many punches ended in each outcome. Zero when none did.");
+/**
+ * TerminalOutcomeCounts
+ * How many punches ended in each outcome. Zero when none did.
+ */
+export const terminalOutcomeCountsSchema = z.object({
+  /**
+   * Recorded
+   */
+  recorded: z.int().optional().default(0),
+  /**
+   * Already Recorded
+   */
+  already_recorded: z.int().optional().default(0),
+  /**
+   * Repeat
+   */
+  repeat: z.int().optional().default(0),
+  /**
+   * No Shift
+   */
+  no_shift: z.int().optional().default(0),
+  /**
+   * Unmapped
+   */
+  unmapped: z.int().optional().default(0),
+  /**
+   * Refused
+   */
+  refused: z.int().optional().default(0),
+});

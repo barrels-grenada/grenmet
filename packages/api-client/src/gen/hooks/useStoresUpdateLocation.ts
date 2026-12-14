@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesUpdateLocation } from "../clients/storesUpdateLocation.js";
-import type {
-  StoresUpdateLocationOptions,
-  StoresUpdateLocationStatus200,
-  StoresUpdateLocationStatus400,
-  StoresUpdateLocationStatus401,
-  StoresUpdateLocationStatus403,
-  StoresUpdateLocationStatus404,
-  StoresUpdateLocationStatus409,
-  StoresUpdateLocationStatus422,
-} from "../models/StoresUpdateLocation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LocationPublic } from "../models/LocationPublic.js";
+import type { LocationUpdate } from "../models/LocationUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresUpdateLocationOptions = {
+  body: LocationUpdate;
+  path: {
+    location_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const storesUpdateLocationMutationKey = () =>
   [{ url: "/api/v1/stores/locations/:location_id" }] as const;
 
 export function storesUpdateLocationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storesUpdateLocationMutationKey();
   return mutationOptions<
-    StoresUpdateLocationStatus200,
+    LocationPublic,
     ResponseErrorConfig<
-      | StoresUpdateLocationStatus400
-      | StoresUpdateLocationStatus401
-      | StoresUpdateLocationStatus403
-      | StoresUpdateLocationStatus404
-      | StoresUpdateLocationStatus409
-      | StoresUpdateLocationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateLocationOptions,
     TContext
@@ -57,27 +63,36 @@ export function storesUpdateLocationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/stores/locations/{location_id}`
  * @description Requires an organisation-wide stores.manage grant.
  * @summary Rename or retire a store location
- * {@link /api/v1/stores/locations/:location_id}
  */
 export function useStoresUpdateLocation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StoresUpdateLocationStatus200,
+      LocationPublic,
       ResponseErrorConfig<
-        | StoresUpdateLocationStatus400
-        | StoresUpdateLocationStatus401
-        | StoresUpdateLocationStatus403
-        | StoresUpdateLocationStatus404
-        | StoresUpdateLocationStatus409
-        | StoresUpdateLocationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       StoresUpdateLocationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useStoresUpdateLocation<TContext>(
   const baseOptions = storesUpdateLocationMutationOptions(
     config
   ) as UseMutationOptions<
-    StoresUpdateLocationStatus200,
+    LocationPublic,
     ResponseErrorConfig<
-      | StoresUpdateLocationStatus400
-      | StoresUpdateLocationStatus401
-      | StoresUpdateLocationStatus403
-      | StoresUpdateLocationStatus404
-      | StoresUpdateLocationStatus409
-      | StoresUpdateLocationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateLocationOptions,
     TContext
   >;
 
   return useMutation<
-    StoresUpdateLocationStatus200,
+    LocationPublic,
     ResponseErrorConfig<
-      | StoresUpdateLocationStatus400
-      | StoresUpdateLocationStatus401
-      | StoresUpdateLocationStatus403
-      | StoresUpdateLocationStatus404
-      | StoresUpdateLocationStatus409
-      | StoresUpdateLocationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateLocationOptions,
     TContext
@@ -122,14 +137,14 @@ export function useStoresUpdateLocation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StoresUpdateLocationStatus200,
+    LocationPublic,
     ResponseErrorConfig<
-      | StoresUpdateLocationStatus400
-      | StoresUpdateLocationStatus401
-      | StoresUpdateLocationStatus403
-      | StoresUpdateLocationStatus404
-      | StoresUpdateLocationStatus409
-      | StoresUpdateLocationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateLocationOptions,
     TContext

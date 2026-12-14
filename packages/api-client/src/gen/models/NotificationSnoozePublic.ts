@@ -5,25 +5,19 @@
 
 export type NotificationSnoozePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   event_key: string;
   entity_type: string | null;
   entity_id: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   until: string;
   reason: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

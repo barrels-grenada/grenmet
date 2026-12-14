@@ -7,23 +7,17 @@ import type { ForecastSourcePropertiesKindEnum } from "./ForecastSourcePropertie
 
 /**
  * @description One published snapshot by id, for editorial links to a product.
- *
  * Unlike the feed it stays readable after its validity window; `current` says
  * whether it is still in force. Withdrawn products are not returned.
- * @type object
  */
 export type PublicProductDetail = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   revision: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   publishedAt: string;
   kind: ForecastSourcePropertiesKindEnum;

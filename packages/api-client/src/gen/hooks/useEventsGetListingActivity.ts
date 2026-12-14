@@ -11,17 +11,28 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetListingActivity } from "../clients/eventsGetListingActivity.js";
-import type {
-  EventsGetListingActivityOptions,
-  EventsGetListingActivityStatus200,
-  EventsGetListingActivityStatus401,
-  EventsGetListingActivityStatus403,
-  EventsGetListingActivityStatus404,
-  EventsGetListingActivityStatus409,
-  EventsGetListingActivityStatus422,
-  EventsGetListingActivityStatus429,
-} from "../models/EventsGetListingActivity.js";
+import type { ActivityEntry } from "../models/ActivityEntry.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetListingActivityOptions = {
+  body?: never;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+    limit?: number;
+  };
+  headers?: never;
+};
+
+type EventsGetListingActivityStatus200 = ActivityEntry[];
+
+type EventsGetListingActivityStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetListingActivityQueryKey = ({
   path,
@@ -32,25 +43,28 @@ export const eventsGetListingActivityQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EventsGetListingActivityQueryKey = ReturnType<
+export type EventsGetListingActivityQueryKey = ReturnType<
   typeof eventsGetListingActivityQueryKey
 >;
 
 export function eventsGetListingActivityQueryOptions(
   { path, query }: EventsGetListingActivityOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetListingActivityQueryKey({ path, query });
   return queryOptions<
     EventsGetListingActivityStatus200,
     ResponseErrorConfig<
-      | EventsGetListingActivityStatus401
-      | EventsGetListingActivityStatus403
-      | EventsGetListingActivityStatus404
-      | EventsGetListingActivityStatus409
-      | EventsGetListingActivityStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetListingActivityStatus429
     >,
     EventsGetListingActivityStatus200,
@@ -70,9 +84,9 @@ export function eventsGetListingActivityQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/activity`
  * @description Append-only record of who changed the listing and what, newest first.
  * @summary Get a listing's activity history
- * {@link /api/v1/events/manage/:listing_id/activity}
  */
 export function useEventsGetListingActivity<
   TData = EventsGetListingActivityStatus200,
@@ -95,11 +109,11 @@ export function useEventsGetListingActivity<
       QueryObserverOptions<
         EventsGetListingActivityStatus200,
         ResponseErrorConfig<
-          | EventsGetListingActivityStatus401
-          | EventsGetListingActivityStatus403
-          | EventsGetListingActivityStatus404
-          | EventsGetListingActivityStatus409
-          | EventsGetListingActivityStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetListingActivityStatus429
         >,
         TData,
@@ -108,7 +122,16 @@ export function useEventsGetListingActivity<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -132,16 +155,14 @@ export function useEventsGetListingActivity<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetListingActivityStatus401
-      | EventsGetListingActivityStatus403
-      | EventsGetListingActivityStatus404
-      | EventsGetListingActivityStatus409
-      | EventsGetListingActivityStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetListingActivityStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

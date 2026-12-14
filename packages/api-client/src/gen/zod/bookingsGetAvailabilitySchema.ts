@@ -8,40 +8,69 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingAvailabilitySchema } from "./bookingAvailabilitySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsGetAvailabilityPathSlugSchema = z.string();
 
+/**
+ * Service Id
+ */
 export const bookingsGetAvailabilityQueryServiceIdSchema = z.uuid();
 
+/**
+ * First Day
+ */
 export const bookingsGetAvailabilityQueryFirstDaySchema = z.iso.date();
 
+/**
+ * Last Day
+ */
 export const bookingsGetAvailabilityQueryLastDaySchema = z.iso.date();
 
+/**
+ * Provider Id
+ */
 export const bookingsGetAvailabilityQueryProviderIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Add On Ids
+ */
 export const bookingsGetAvailabilityQueryAddOnIdsSchema = z
-  .union([z.array(z.uuid()).max(5), z.null()])
+  .union([z.array(z.uuid()).max(5), z.null().nullable()])
   .optional();
 
+/**
+ * BookingAvailability
+ */
 export const bookingsGetAvailabilityStatus200Schema = bookingAvailabilitySchema;
 
-export const bookingsGetAvailabilityStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetAvailabilityStatus400Schema = apiErrorSchema;
 
-export const bookingsGetAvailabilityStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetAvailabilityStatus404Schema = apiErrorSchema;
 
-export const bookingsGetAvailabilityStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetAvailabilityStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetAvailabilityStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsGetAvailabilityResponseSchema =
   bookingsGetAvailabilityStatus200Schema;
@@ -54,13 +83,13 @@ export const bookingsGetAvailabilityErrorSchema = z.union([
 ]);
 
 export const bookingsGetAvailabilityPathSchema = z.object({
-  slug: z.string(),
+  slug: bookingsGetAvailabilityPathSlugSchema,
 });
 
 export const bookingsGetAvailabilityQuerySchema = z.object({
-  service_id: z.uuid(),
-  first_day: z.iso.date(),
-  last_day: z.iso.date(),
-  provider_id: z.union([z.uuid(), z.null()]).optional(),
-  add_on_ids: z.union([z.array(z.uuid()).max(5), z.null()]).optional(),
+  service_id: bookingsGetAvailabilityQueryServiceIdSchema,
+  first_day: bookingsGetAvailabilityQueryFirstDaySchema,
+  last_day: bookingsGetAvailabilityQueryLastDaySchema,
+  provider_id: bookingsGetAvailabilityQueryProviderIdSchema,
+  add_on_ids: bookingsGetAvailabilityQueryAddOnIdsSchema,
 });

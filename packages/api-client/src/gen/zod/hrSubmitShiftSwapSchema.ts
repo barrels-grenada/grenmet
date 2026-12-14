@@ -9,30 +9,45 @@ import { shiftSwapRequestPublicSchema } from "./shiftSwapRequestPublicSchema.js"
 import { shiftSwapSubmitSchema } from "./shiftSwapSubmitSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Shift Swap Id
+ */
 export const hrSubmitShiftSwapPathShiftSwapIdSchema = z.uuid();
 
+/**
+ * ShiftSwapRequestPublic
+ */
 export const hrSubmitShiftSwapStatus200Schema = shiftSwapRequestPublicSchema;
 
-export const hrSubmitShiftSwapStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitShiftSwapStatus400Schema = apiErrorSchema;
 
-export const hrSubmitShiftSwapStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitShiftSwapStatus401Schema = apiErrorSchema;
 
-export const hrSubmitShiftSwapStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitShiftSwapStatus403Schema = apiErrorSchema;
 
-export const hrSubmitShiftSwapStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitShiftSwapStatus404Schema = apiErrorSchema;
 
-export const hrSubmitShiftSwapStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrSubmitShiftSwapStatus422Schema = validationErrorResponseSchema;
 
 export const hrSubmitShiftSwapResponseSchema = hrSubmitShiftSwapStatus200Schema;
 
@@ -44,8 +59,11 @@ export const hrSubmitShiftSwapErrorSchema = z.union([
   hrSubmitShiftSwapStatus422Schema,
 ]);
 
+/**
+ * ShiftSwapSubmit
+ */
 export const hrSubmitShiftSwapBodySchema = shiftSwapSubmitSchema;
 
 export const hrSubmitShiftSwapPathSchema = z.object({
-  shift_swap_id: z.uuid(),
+  shift_swap_id: hrSubmitShiftSwapPathShiftSwapIdSchema,
 });

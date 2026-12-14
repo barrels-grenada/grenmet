@@ -11,37 +11,40 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingPairingSummary } from "../clients/ticketingPairingSummary.js";
-import type {
-  TicketingPairingSummaryStatus200,
-  TicketingPairingSummaryStatus401,
-  TicketingPairingSummaryStatus403,
-  TicketingPairingSummaryStatus422,
-  TicketingPairingSummaryStatus429,
-} from "../models/TicketingPairingSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketingEventSummary } from "../models/TicketingEventSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingPairingSummaryStatus429 = ApiError | ErrorMessage;
 
 export const ticketingPairingSummaryQueryKey = () =>
   [{ url: "/api/v1/ticketing/public/summary" }] as const;
 
-type TicketingPairingSummaryQueryKey = ReturnType<
+export type TicketingPairingSummaryQueryKey = ReturnType<
   typeof ticketingPairingSummaryQueryKey
 >;
 
 export function ticketingPairingSummaryQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = ticketingPairingSummaryQueryKey();
   return queryOptions<
-    TicketingPairingSummaryStatus200,
+    TicketingEventSummary,
     ResponseErrorConfig<
-      | TicketingPairingSummaryStatus401
-      | TicketingPairingSummaryStatus403
-      | TicketingPairingSummaryStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | TicketingPairingSummaryStatus429
     >,
-    TicketingPairingSummaryStatus200,
+    TicketingEventSummary,
     typeof queryKey
   >({
     queryKey,
@@ -56,23 +59,23 @@ export function ticketingPairingSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/public/summary`
  * @description The event's issued, admitted and not-yet-in counts, for the promoter's live view. Limited to 30 reads a minute per pairing.
  * @summary Live count for the pairing's event
- * {@link /api/v1/ticketing/public/summary}
  */
 export function useTicketingPairingSummary<
-  TData = TicketingPairingSummaryStatus200,
-  TQueryData = TicketingPairingSummaryStatus200,
+  TData = TicketingEventSummary,
+  TQueryData = TicketingEventSummary,
   TQueryKey extends QueryKey = TicketingPairingSummaryQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingPairingSummaryStatus200,
+        TicketingEventSummary,
         ResponseErrorConfig<
-          | TicketingPairingSummaryStatus401
-          | TicketingPairingSummaryStatus403
-          | TicketingPairingSummaryStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | TicketingPairingSummaryStatus429
         >,
         TData,
@@ -81,7 +84,16 @@ export function useTicketingPairingSummary<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +112,12 @@ export function useTicketingPairingSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingPairingSummaryStatus401
-      | TicketingPairingSummaryStatus403
-      | TicketingPairingSummaryStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | TicketingPairingSummaryStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

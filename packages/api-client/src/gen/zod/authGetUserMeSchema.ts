@@ -8,20 +8,28 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { userPublicSchema } from "./userPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * UserPublic
+ */
 export const authGetUserMeStatus200Schema = userPublicSchema;
 
-export const authGetUserMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetUserMeStatus401Schema = apiErrorSchema;
 
-export const authGetUserMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetUserMeStatus403Schema = apiErrorSchema;
 
-export const authGetUserMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGetUserMeStatus422Schema = validationErrorResponseSchema;
 
 export const authGetUserMeResponseSchema = authGetUserMeStatus200Schema;
 

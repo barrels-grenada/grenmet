@@ -8,9 +8,24 @@ import { groupSummarySchema } from "./groupSummarySchema.js";
 import { listingCardSchema } from "./listingCardSchema.js";
 import { organiserPublicSchema } from "./organiserPublicSchema.js";
 
+/**
+ * PlansPublic
+ */
 export const plansPublicSchema = z.object({
+  /**
+   * Going
+   */
   going: z.array(listingCardSchema),
+  /**
+   * Saved
+   */
   saved: z.array(listingCardSchema),
+  /**
+   * Groups
+   */
   groups: z.array(groupSummarySchema),
+  /**
+   * Following
+   */
   following: z.array(organiserPublicSchema),
 });

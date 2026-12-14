@@ -8,21 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { observationSendListSchema } from "./observationSendListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Observation Id
+ */
 export const eregisterListObservationSendsPathObservationIdSchema = z.uuid();
 
+/**
+ * ObservationSendList
+ */
 export const eregisterListObservationSendsStatus200Schema =
   observationSendListSchema;
 
-export const eregisterListObservationSendsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterListObservationSendsStatus401Schema = apiErrorSchema;
 
-export const eregisterListObservationSendsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterListObservationSendsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eregisterListObservationSendsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eregisterListObservationSendsResponseSchema =
   eregisterListObservationSendsStatus200Schema;
@@ -34,5 +48,5 @@ export const eregisterListObservationSendsErrorSchema = z.union([
 ]);
 
 export const eregisterListObservationSendsPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterListObservationSendsPathObservationIdSchema,
 });

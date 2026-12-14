@@ -6,22 +6,30 @@
 import * as z from "zod";
 import { ticketingScanOutcomeSchema } from "./ticketingScanOutcomeSchema.js";
 
+/**
+ * TicketingScanResult
+ */
 export const ticketingScanResultSchema = z.object({
-  outcome: ticketingScanOutcomeSchema.describe(
-    "Stable machine codes returned to the scanner. ``unknown`` covers both a\nvalue that is not on the event and one that is on another event, so a\npairing never learns whether another event's ticket exists."
-  ),
-  printed_number: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Set when the value matched a ticket on this event."),
-  admitted_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe(
-      "For admitted, the time of this admission. For already_admitted, the first one."
-    ),
-  admitted_gate: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("The gate of the admission named in admitted_at."),
+  /**
+   * TicketingScanOutcome
+   * Stable machine codes returned to the scanner. ``unknown`` covers both a
+   * value that is not on the event and one that is on another event, so a
+   * pairing never learns whether another event's ticket exists.
+   */
+  outcome: ticketingScanOutcomeSchema,
+  /**
+   * Printed Number
+   * Set when the value matched a ticket on this event.
+   */
+  printed_number: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Admitted At
+   * For admitted, the time of this admission. For already_admitted, the first one.
+   */
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Admitted Gate
+   * The gate of the admission named in admitted_at.
+   */
+  admitted_gate: z.union([z.string(), z.null().nullable()]).optional(),
 });

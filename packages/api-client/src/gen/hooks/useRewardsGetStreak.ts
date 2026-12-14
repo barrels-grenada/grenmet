@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsGetStreak } from "../clients/rewardsGetStreak.js";
-import type {
-  RewardsGetStreakStatus200,
-  RewardsGetStreakStatus401,
-  RewardsGetStreakStatus403,
-  RewardsGetStreakStatus422,
-} from "../models/RewardsGetStreak.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StreakPublic } from "../models/StreakPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const rewardsGetStreakQueryKey = () =>
   [{ url: "/api/v1/rewards/me/streak" }] as const;
 
-type RewardsGetStreakQueryKey = ReturnType<typeof rewardsGetStreakQueryKey>;
+export type RewardsGetStreakQueryKey = ReturnType<
+  typeof rewardsGetStreakQueryKey
+>;
 
 export function rewardsGetStreakQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsGetStreakQueryKey();
   return queryOptions<
-    RewardsGetStreakStatus200,
-    ResponseErrorConfig<
-      | RewardsGetStreakStatus401
-      | RewardsGetStreakStatus403
-      | RewardsGetStreakStatus422
-    >,
-    RewardsGetStreakStatus200,
+    StreakPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    StreakPublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function rewardsGetStreakQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/streak`
  * @description Consecutive Grenada calendar days with a venue check-in.
  * @summary My check-in streak
- * {@link /api/v1/rewards/me/streak}
  */
 export function useRewardsGetStreak<
-  TData = RewardsGetStreakStatus200,
-  TQueryData = RewardsGetStreakStatus200,
+  TData = StreakPublic,
+  TQueryData = StreakPublic,
   TQueryKey extends QueryKey = RewardsGetStreakQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        RewardsGetStreakStatus200,
-        ResponseErrorConfig<
-          | RewardsGetStreakStatus401
-          | RewardsGetStreakStatus403
-          | RewardsGetStreakStatus422
-        >,
+        StreakPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useRewardsGetStreak<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsGetStreakStatus401
-      | RewardsGetStreakStatus403
-      | RewardsGetStreakStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

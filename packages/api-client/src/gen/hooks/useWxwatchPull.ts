@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxwatchPull } from "../clients/wxwatchPull.js";
-import type {
-  WxwatchPullOptions,
-  WxwatchPullStatus202,
-  WxwatchPullStatus401,
-  WxwatchPullStatus403,
-  WxwatchPullStatus404,
-  WxwatchPullStatus422,
-  WxwatchPullStatus503,
-} from "../models/WxwatchPull.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcJob } from "../models/NhcJob.js";
+import type { NhcPullRequest } from "../models/NhcPullRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchPullOptions = {
+  body: NhcPullRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxwatchPullMutationKey = () =>
   [{ url: "/api/v1/wxwatch/nhc/pulls" }] as const;
 
 export function wxwatchPullMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxwatchPullMutationKey();
   return mutationOptions<
-    WxwatchPullStatus202,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchPullStatus401
-      | WxwatchPullStatus403
-      | WxwatchPullStatus404
-      | WxwatchPullStatus422
-      | WxwatchPullStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchPullOptions,
     TContext
@@ -50,26 +51,31 @@ export function wxwatchPullMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxwatch/nhc/pulls`
  * @description Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed.
  * @summary Pull latest NHC guidance
- * {@link /api/v1/wxwatch/nhc/pulls}
  */
 export function useWxwatchPull<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxwatchPullStatus202,
+      NhcJob,
       ResponseErrorConfig<
-        | WxwatchPullStatus401
-        | WxwatchPullStatus403
-        | WxwatchPullStatus404
-        | WxwatchPullStatus422
-        | WxwatchPullStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
       >,
       WxwatchPullOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,26 +84,18 @@ export function useWxwatchPull<TContext>(
   const mutationKey = mutationOptions.mutationKey ?? wxwatchPullMutationKey();
 
   const baseOptions = wxwatchPullMutationOptions(config) as UseMutationOptions<
-    WxwatchPullStatus202,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchPullStatus401
-      | WxwatchPullStatus403
-      | WxwatchPullStatus404
-      | WxwatchPullStatus422
-      | WxwatchPullStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchPullOptions,
     TContext
   >;
 
   return useMutation<
-    WxwatchPullStatus202,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchPullStatus401
-      | WxwatchPullStatus403
-      | WxwatchPullStatus404
-      | WxwatchPullStatus422
-      | WxwatchPullStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchPullOptions,
     TContext
@@ -109,13 +107,9 @@ export function useWxwatchPull<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxwatchPullStatus202,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchPullStatus401
-      | WxwatchPullStatus403
-      | WxwatchPullStatus404
-      | WxwatchPullStatus422
-      | WxwatchPullStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchPullOptions,
     TContext

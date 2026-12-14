@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesSetRiskGridOptions,
-  CasesSetRiskGridResponses,
-} from "../models/CasesSetRiskGrid.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseRiskGridPublic } from "../models/CaseRiskGridPublic.js";
+import type { CaseRiskGridUpdate } from "../models/CaseRiskGridUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesSetRiskGridResponses = {
+  "200": CaseRiskGridPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/cases/org/{programme}/risk-grid`
  * @description Two to seven levels each way and exactly one band (`acceptable`, `tolerable`, `intolerable`) per cell. Past assessments keep the labels and band they were made with.
  * @summary Set the organisation's own risk grid
- * {@link /api/v1/cases/org/:programme/risk-grid}
  */
 export function casesSetRiskGrid<ThrowOnError extends boolean = true>(
-  options: Options<CasesSetRiskGridOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CaseRiskGridUpdate;
+      path: {
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesSetRiskGridResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CasesSetRiskGridResponses, ThrowOnError>>(
+    apiClient<CasesSetRiskGridResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/cases/org/{programme}/risk-grid",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CasesSetRiskGridResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

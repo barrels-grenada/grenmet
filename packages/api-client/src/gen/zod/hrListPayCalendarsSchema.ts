@@ -8,36 +8,53 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payCalendarsPublicSchema } from "./payCalendarsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListPayCalendarsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * PayCalendarsPublic
+ */
 export const hrListPayCalendarsStatus200Schema = payCalendarsPublicSchema;
 
-export const hrListPayCalendarsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayCalendarsStatus400Schema = apiErrorSchema;
 
-export const hrListPayCalendarsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayCalendarsStatus401Schema = apiErrorSchema;
 
-export const hrListPayCalendarsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayCalendarsStatus403Schema = apiErrorSchema;
 
-export const hrListPayCalendarsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayCalendarsStatus404Schema = apiErrorSchema;
 
-export const hrListPayCalendarsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayCalendarsStatus409Schema = apiErrorSchema;
 
-export const hrListPayCalendarsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListPayCalendarsStatus422Schema = validationErrorResponseSchema;
 
 export const hrListPayCalendarsResponseSchema =
   hrListPayCalendarsStatus200Schema;
@@ -52,5 +69,5 @@ export const hrListPayCalendarsErrorSchema = z.union([
 ]);
 
 export const hrListPayCalendarsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  organisation_id: hrListPayCalendarsQueryOrganisationIdSchema,
 });

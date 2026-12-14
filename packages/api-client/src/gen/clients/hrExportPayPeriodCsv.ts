@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrExportPayPeriodCsvOptions,
-  HrExportPayPeriodCsvResponses,
-} from "../models/HrExportPayPeriodCsv.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrExportPayPeriodCsvResponses = {
+  "200": string;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/export.csv`
  * @description Quantities only, one row per line, with a provisional flag. Needs organisation-wide hr.payroll.export and a session verified with two-step verification. Every export is recorded in the change history.
  * @summary Export a pay period as CSV
- * {@link /api/v1/hr/payroll/periods/:period_id/export.csv}
  */
 export function hrExportPayPeriodCsv<ThrowOnError extends boolean = true>(
-  options: Options<HrExportPayPeriodCsvOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrExportPayPeriodCsvResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrExportPayPeriodCsvResponses, ThrowOnError>>(
+    apiClient<HrExportPayPeriodCsvResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/periods/{period_id}/export.csv",
-      security: [{ type: "oauth2" }],
-      responseType: "text",
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrExportPayPeriodCsvResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

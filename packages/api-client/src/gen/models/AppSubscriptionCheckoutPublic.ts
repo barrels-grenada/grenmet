@@ -5,17 +5,13 @@
 
 export type AppSubscriptionCheckoutPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uri`
    * @minLength 1
    * @maxLength 2083
-   * @type string
    */
   url: string;
 };

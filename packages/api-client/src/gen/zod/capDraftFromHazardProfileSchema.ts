@@ -9,26 +9,40 @@ import { capAlertPublicSchema } from "./capAlertPublicSchema.js";
 import { capProfileDraftRequestSchema } from "./capProfileDraftRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Profile Id
+ */
 export const capDraftFromHazardProfilePathProfileIdSchema = z.uuid();
 
+/**
+ * CapAlertPublic
+ */
 export const capDraftFromHazardProfileStatus201Schema = capAlertPublicSchema;
 
-export const capDraftFromHazardProfileStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capDraftFromHazardProfileStatus401Schema = apiErrorSchema;
 
-export const capDraftFromHazardProfileStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capDraftFromHazardProfileStatus403Schema = apiErrorSchema;
 
-export const capDraftFromHazardProfileStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capDraftFromHazardProfileStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capDraftFromHazardProfileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capDraftFromHazardProfileResponseSchema =
   capDraftFromHazardProfileStatus201Schema;
@@ -40,8 +54,11 @@ export const capDraftFromHazardProfileErrorSchema = z.union([
   capDraftFromHazardProfileStatus422Schema,
 ]);
 
+/**
+ * CapProfileDraftRequest
+ */
 export const capDraftFromHazardProfileBodySchema = capProfileDraftRequestSchema;
 
 export const capDraftFromHazardProfilePathSchema = z.object({
-  profile_id: z.uuid(),
+  profile_id: capDraftFromHazardProfilePathProfileIdSchema,
 });

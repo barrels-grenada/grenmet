@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgCreateTrailOptions,
-  RewardsOrgCreateTrailResponses,
-} from "../models/RewardsOrgCreateTrail.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsTrailCreate } from "../models/RewardsTrailCreate.js";
+import type { RewardsTrailPublic } from "../models/RewardsTrailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgCreateTrailResponses = {
+  "201": RewardsTrailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/org/trails`
  * @description A trail is an ordered list of venues to visit. Required stops need a venue of this organisation; progress comes from check-ins.
  * @summary Create a trail
- * {@link /api/v1/rewards/org/trails}
  */
 export function rewardsOrgCreateTrail<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgCreateTrailOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RewardsTrailCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsOrgCreateTrailResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgCreateTrailResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgCreateTrailResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/org/trails",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsOrgCreateTrailResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

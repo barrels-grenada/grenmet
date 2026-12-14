@@ -10,21 +10,38 @@ import { aviationDraftReadSchema } from "./aviationDraftReadSchema.js";
 import { aviationDraftWriteSchema } from "./aviationDraftWriteSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * AviationDraftRead
+ */
 export const wxproductsSaveAviationDraftStatus200Schema =
   aviationDraftReadSchema;
 
-export const wxproductsSaveAviationDraftStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxproductsSaveAviationDraftStatus401Schema = apiErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsSaveAviationDraftStatus403Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsSaveAviationDraftStatus409Schema = authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsSaveAviationDraftStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsSaveAviationDraftStatus503Schema = authoringErrorSchema;
 
 export const wxproductsSaveAviationDraftResponseSchema =
@@ -38,4 +55,7 @@ export const wxproductsSaveAviationDraftErrorSchema = z.union([
   wxproductsSaveAviationDraftStatus503Schema,
 ]);
 
+/**
+ * AviationDraftWrite
+ */
 export const wxproductsSaveAviationDraftBodySchema = aviationDraftWriteSchema;

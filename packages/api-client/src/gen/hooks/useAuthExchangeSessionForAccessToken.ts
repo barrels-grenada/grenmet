@@ -11,11 +11,16 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authExchangeSessionForAccessToken } from "../clients/authExchangeSessionForAccessToken.js";
-import type {
-  AuthExchangeSessionForAccessTokenOptions,
-  AuthExchangeSessionForAccessTokenStatus200,
-  AuthExchangeSessionForAccessTokenStatus422,
-} from "../models/AuthExchangeSessionForAccessToken.js";
+import type { SessionAccessTokenResponse } from "../models/SessionAccessTokenResponse.js";
+import type { SessionTokenRequest } from "../models/SessionTokenRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthExchangeSessionForAccessTokenOptions = {
+  body: SessionTokenRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authExchangeSessionForAccessTokenMutationKey = () =>
   [{ url: "/api/v1/auth/sessions/access-token" }] as const;
@@ -24,13 +29,16 @@ export function authExchangeSessionForAccessTokenMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authExchangeSessionForAccessTokenMutationKey();
   return mutationOptions<
-    AuthExchangeSessionForAccessTokenStatus200,
-    ResponseErrorConfig<AuthExchangeSessionForAccessTokenStatus422>,
+    SessionAccessTokenResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthExchangeSessionForAccessTokenOptions,
     TContext
   >({
@@ -46,20 +54,29 @@ export function authExchangeSessionForAccessTokenMutationOptions<
 }
 
 /**
+ * `POST /api/v1/auth/sessions/access-token`
  * @description Validate a persisted session and mint a fresh access token for server-side API calls. A session past its absolute lifetime or idle timeout is refused with 401.
  * @summary Exchange a session secret for a short-lived access token
- * {@link /api/v1/auth/sessions/access-token}
  */
 export function useAuthExchangeSessionForAccessToken<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthExchangeSessionForAccessTokenStatus200,
-      ResponseErrorConfig<AuthExchangeSessionForAccessTokenStatus422>,
+      SessionAccessTokenResponse,
+      ResponseErrorConfig<ValidationErrorResponse>,
       AuthExchangeSessionForAccessTokenOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -72,15 +89,15 @@ export function useAuthExchangeSessionForAccessToken<TContext>(
   const baseOptions = authExchangeSessionForAccessTokenMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthExchangeSessionForAccessTokenStatus200,
-    ResponseErrorConfig<AuthExchangeSessionForAccessTokenStatus422>,
+    SessionAccessTokenResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthExchangeSessionForAccessTokenOptions,
     TContext
   >;
 
   return useMutation<
-    AuthExchangeSessionForAccessTokenStatus200,
-    ResponseErrorConfig<AuthExchangeSessionForAccessTokenStatus422>,
+    SessionAccessTokenResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthExchangeSessionForAccessTokenOptions,
     TContext
   >(
@@ -91,8 +108,8 @@ export function useAuthExchangeSessionForAccessToken<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthExchangeSessionForAccessTokenStatus200,
-    ResponseErrorConfig<AuthExchangeSessionForAccessTokenStatus422>,
+    SessionAccessTokenResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthExchangeSessionForAccessTokenOptions,
     TContext
   >;

@@ -10,7 +10,6 @@ export type TicketingOfflineAdmissionResult = {
    * @description Stable machine codes returned to the scanner. ``unknown`` covers both a
    * value that is not on the event and one that is on another event, so a
    * pairing never learns whether another event's ticket exists.
-   * @type string
    */
   outcome: TicketingScanOutcome;
   /**
@@ -26,9 +25,7 @@ export type TicketingOfflineAdmissionResult = {
    */
   admitted_gate?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   client_ref: string;
 };

@@ -8,39 +8,56 @@ import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemP
 import { tropicalSystemPublicPropertiesStatusEnumSchema } from "./tropicalSystemPublicPropertiesStatusEnumSchema.js";
 import { tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema } from "./tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema.js";
 
-export const tropicalSystemUpdateSchema = z
-  .strictObject({
-    name: z.union([z.string().min(1).max(300), z.null()]).optional(),
-    feature_type: z
-      .union([guidanceSystemPropertiesFeatureTypeEnumSchema, z.null()])
-      .optional(),
-    nhc_storm_id: z
-      .union([z.string().max(20), z.null()])
-      .optional()
-      .describe(
-        "Must match al072026 when it changes; an unchanged older id is accepted."
-      ),
-    nhc_invest_id: z
-      .union([z.string().max(20), z.null()])
-      .optional()
-      .describe(
-        "Must match al942026 when it changes; an unchanged older id is accepted."
-      ),
-    status: z
-      .union([tropicalSystemPublicPropertiesStatusEnumSchema, z.null()])
-      .optional(),
-    closed_reason: z
-      .union([
-        tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema,
-        z.null(),
-      ])
-      .optional(),
-    continued_as_id: z.union([z.uuid(), z.null()]).optional(),
-    reason: z
-      .union([z.string().min(1).max(500), z.null()])
-      .optional()
-      .describe("Why the change was made (audit trail)."),
-  })
-  .describe(
-    "Rename, link NHC identifiers, close or merge. Omitted fields stay unchanged."
-  );
+/**
+ * TropicalSystemUpdate
+ * Rename, link NHC identifiers, close or merge. Omitted fields stay unchanged.
+ */
+export const tropicalSystemUpdateSchema = z.strictObject({
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(300), z.null().nullable()]).optional(),
+  /**
+   * Feature Type
+   */
+  feature_type: z
+    .union([guidanceSystemPropertiesFeatureTypeEnumSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Nhc Storm Id
+   * Must match al072026 when it changes; an unchanged older id is accepted.
+   */
+  nhc_storm_id: z.union([z.string().max(20), z.null().nullable()]).optional(),
+  /**
+   * Nhc Invest Id
+   * Must match al942026 when it changes; an unchanged older id is accepted.
+   */
+  nhc_invest_id: z.union([z.string().max(20), z.null().nullable()]).optional(),
+  /**
+   * Status
+   */
+  status: z
+    .union([
+      tropicalSystemPublicPropertiesStatusEnumSchema,
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Closed Reason
+   */
+  closed_reason: z
+    .union([
+      tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Continued As Id
+   */
+  continued_as_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Reason
+   * Why the change was made (audit trail).
+   */
+  reason: z.union([z.string().min(1).max(500), z.null().nullable()]).optional(),
+});

@@ -5,7 +5,6 @@
 
 /**
  * @description Leave a channel out (null) to keep the person's current choice.
- * @type object
  */
 export type NotificationPreferenceUpdate = {
   event_key: string;

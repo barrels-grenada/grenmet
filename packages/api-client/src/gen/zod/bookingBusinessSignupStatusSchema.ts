@@ -5,17 +5,20 @@
 
 import * as z from "zod";
 
-export const bookingBusinessSignupStatusSchema = z
-  .object({
-    enabled: z
-      .boolean()
-      .describe(
-        "True while self sign-up is switched on (`POST /bookings/me/organisations` answers). False: Barrels staff set businesses up."
-      ),
-    trial_days: z
-      .int()
-      .describe("Length of the free trial a new business gets."),
-  })
-  .describe(
-    "Whether a business can sign itself up right now (ADR-0066). Public, so the home\npage and the Studio can offer the sign-up only while it works."
-  );
+/**
+ * BookingBusinessSignupStatus
+ * Whether a business can sign itself up right now (ADR-0066). Public, so the home
+ * page and the Studio can offer the sign-up only while it works.
+ */
+export const bookingBusinessSignupStatusSchema = z.object({
+  /**
+   * Enabled
+   * True while self sign-up is switched on (`POST /bookings/me/organisations` answers). False: Barrels staff set businesses up.
+   */
+  enabled: z.boolean(),
+  /**
+   * Trial Days
+   * Length of the free trial a new business gets.
+   */
+  trial_days: z.int(),
+});

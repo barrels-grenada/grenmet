@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
-export const passkeyEligibilitySchema = z
-  .object({
-    can_register: z.boolean(),
-  })
-  .describe(
-    "Whether this account may add a passkey now (the check registration makes)."
-  );
+/**
+ * PasskeyEligibility
+ * Whether this account may add a passkey now (the check registration makes).
+ */
+export const passkeyEligibilitySchema = z.object({
+  /**
+   * Can Register
+   */
+  can_register: z.boolean(),
+});

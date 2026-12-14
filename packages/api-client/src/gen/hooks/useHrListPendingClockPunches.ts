@@ -11,14 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListPendingClockPunches } from "../clients/hrListPendingClockPunches.js";
-import type {
-  HrListPendingClockPunchesOptions,
-  HrListPendingClockPunchesStatus200,
-  HrListPendingClockPunchesStatus401,
-  HrListPendingClockPunchesStatus403,
-  HrListPendingClockPunchesStatus422,
-} from "../models/HrListPendingClockPunches.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockPunchesPublic } from "../models/ClockPunchesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPendingClockPunchesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    limit?: number;
+    offset?: number;
+  };
+  headers?: never;
+};
 
 export const hrListPendingClockPunchesQueryKey = ({
   query,
@@ -28,25 +35,24 @@ export const hrListPendingClockPunchesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListPendingClockPunchesQueryKey = ReturnType<
+export type HrListPendingClockPunchesQueryKey = ReturnType<
   typeof hrListPendingClockPunchesQueryKey
 >;
 
 export function hrListPendingClockPunchesQueryOptions(
   { query }: HrListPendingClockPunchesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListPendingClockPunchesQueryKey({ query });
   return queryOptions<
-    HrListPendingClockPunchesStatus200,
-    ResponseErrorConfig<
-      | HrListPendingClockPunchesStatus401
-      | HrListPendingClockPunchesStatus403
-      | HrListPendingClockPunchesStatus422
-    >,
-    HrListPendingClockPunchesStatus200,
+    ClockPunchesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ClockPunchesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +68,13 @@ export function hrListPendingClockPunchesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/attendance/clock-punches/pending`
  * @description Pending phone punches the caller may decide. Callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Approve and reject use the same rule.
  * @summary List phone clock punches awaiting approval
- * {@link /api/v1/hr/attendance/clock-punches/pending}
  */
 export function useHrListPendingClockPunches<
-  TData = HrListPendingClockPunchesStatus200,
-  TQueryData = HrListPendingClockPunchesStatus200,
+  TData = ClockPunchesPublic,
+  TQueryData = ClockPunchesPublic,
   TQueryKey extends QueryKey = HrListPendingClockPunchesQueryKey,
 >(
   {
@@ -81,19 +87,24 @@ export function useHrListPendingClockPunches<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListPendingClockPunchesStatus200,
-        ResponseErrorConfig<
-          | HrListPendingClockPunchesStatus401
-          | HrListPendingClockPunchesStatus403
-          | HrListPendingClockPunchesStatus422
-        >,
+        ClockPunchesPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,8 @@ export function useHrListPendingClockPunches<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrListPendingClockPunchesStatus401
-      | HrListPendingClockPunchesStatus403
-      | HrListPendingClockPunchesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

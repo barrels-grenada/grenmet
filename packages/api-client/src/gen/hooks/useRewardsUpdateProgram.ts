@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsUpdateProgram } from "../clients/rewardsUpdateProgram.js";
-import type {
-  RewardsUpdateProgramOptions,
-  RewardsUpdateProgramStatus200,
-  RewardsUpdateProgramStatus400,
-  RewardsUpdateProgramStatus401,
-  RewardsUpdateProgramStatus403,
-  RewardsUpdateProgramStatus404,
-  RewardsUpdateProgramStatus409,
-  RewardsUpdateProgramStatus422,
-} from "../models/RewardsUpdateProgram.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProgramPublic } from "../models/ProgramPublic.js";
+import type { ProgramUpdate } from "../models/ProgramUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsUpdateProgramOptions = {
+  body: ProgramUpdate;
+  path: {
+    program_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsUpdateProgramMutationKey = () =>
   [{ url: "/api/v1/rewards/programs/:program_id" }] as const;
 
 export function rewardsUpdateProgramMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsUpdateProgramMutationKey();
   return mutationOptions<
-    RewardsUpdateProgramStatus200,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsUpdateProgramStatus400
-      | RewardsUpdateProgramStatus401
-      | RewardsUpdateProgramStatus403
-      | RewardsUpdateProgramStatus404
-      | RewardsUpdateProgramStatus409
-      | RewardsUpdateProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsUpdateProgramOptions,
     TContext
@@ -58,27 +66,36 @@ export function rewardsUpdateProgramMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/rewards/programs/{program_id}`
  * @description Rename, pause or resume a programme, or change its redemption cap.
  * @summary Update a stamp card programme
- * {@link /api/v1/rewards/programs/:program_id}
  */
 export function useRewardsUpdateProgram<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsUpdateProgramStatus200,
+      ProgramPublic,
       ResponseErrorConfig<
-        | RewardsUpdateProgramStatus400
-        | RewardsUpdateProgramStatus401
-        | RewardsUpdateProgramStatus403
-        | RewardsUpdateProgramStatus404
-        | RewardsUpdateProgramStatus409
-        | RewardsUpdateProgramStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsUpdateProgramOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useRewardsUpdateProgram<TContext>(
   const baseOptions = rewardsUpdateProgramMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsUpdateProgramStatus200,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsUpdateProgramStatus400
-      | RewardsUpdateProgramStatus401
-      | RewardsUpdateProgramStatus403
-      | RewardsUpdateProgramStatus404
-      | RewardsUpdateProgramStatus409
-      | RewardsUpdateProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsUpdateProgramOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsUpdateProgramStatus200,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsUpdateProgramStatus400
-      | RewardsUpdateProgramStatus401
-      | RewardsUpdateProgramStatus403
-      | RewardsUpdateProgramStatus404
-      | RewardsUpdateProgramStatus409
-      | RewardsUpdateProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsUpdateProgramOptions,
     TContext
@@ -123,14 +140,14 @@ export function useRewardsUpdateProgram<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsUpdateProgramStatus200,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsUpdateProgramStatus400
-      | RewardsUpdateProgramStatus401
-      | RewardsUpdateProgramStatus403
-      | RewardsUpdateProgramStatus404
-      | RewardsUpdateProgramStatus409
-      | RewardsUpdateProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsUpdateProgramOptions,
     TContext

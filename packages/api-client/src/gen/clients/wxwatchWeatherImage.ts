@@ -4,34 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchWeatherImageOptions,
-  WxwatchWeatherImageResponses,
-} from "../models/WxwatchWeatherImage.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchWeatherImageResponses = {
+  "307": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/wxwatch/images/{storage_path}`
  * @description Issue a short-lived download redirect scoped to the environment's wxwatch prefix.
  * Only PNG, JPEG, GIF and WebP names are accepted; anything else is a 400. At most
  * 600 a minute per account (429 after that).
  * @summary Weather Image
- * {@link /api/v1/wxwatch/images/:storage_path}
  */
 export function wxwatchWeatherImage<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchWeatherImageOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        storage_path: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchWeatherImageResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchWeatherImageResponses, ThrowOnError>>(
+    apiClient<WxwatchWeatherImageResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/images/{storage_path}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchWeatherImageResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

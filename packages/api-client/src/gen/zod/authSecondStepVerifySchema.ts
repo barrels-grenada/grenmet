@@ -10,35 +10,52 @@ import { passkeyCeremonyVerifySchema } from "./passkeyCeremonyVerifySchema.js";
 import { twoStepPassedSchema } from "./twoStepPassedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authSecondStepVerifyStatus200Schema = twoStepPassedSchema.describe(
-  "The session now counts as two-step verified."
-);
+/**
+ * TwoStepPassed
+ * The session now counts as two-step verified.
+ */
+export const authSecondStepVerifyStatus200Schema = twoStepPassedSchema;
 
-export const authSecondStepVerifyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepVerifyStatus400Schema = apiErrorSchema;
 
-export const authSecondStepVerifyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepVerifyStatus401Schema = apiErrorSchema;
 
-export const authSecondStepVerifyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepVerifyStatus403Schema = apiErrorSchema;
 
-export const authSecondStepVerifyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepVerifyStatus404Schema = apiErrorSchema;
 
-export const authSecondStepVerifyStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepVerifyStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authSecondStepVerifyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authsecondstepverify
+ */
 export const authSecondStepVerifyStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -57,7 +74,8 @@ export const authSecondStepVerifyErrorSchema = z.union([
   authSecondStepVerifyStatus429Schema,
 ]);
 
-export const authSecondStepVerifyBodySchema =
-  passkeyCeremonyVerifySchema.describe(
-    "The browser's answer to a second-step ceremony."
-  );
+/**
+ * PasskeyCeremonyVerify
+ * The browser's answer to a second-step ceremony.
+ */
+export const authSecondStepVerifyBodySchema = passkeyCeremonyVerifySchema;

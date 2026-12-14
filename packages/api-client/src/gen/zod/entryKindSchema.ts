@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * EntryKind
+ */
 export const entryKindSchema = z.enum(["earn", "redeem", "reverse", "adjust"]);

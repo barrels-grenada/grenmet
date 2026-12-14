@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsSaveListingOptions,
-  EventsSaveListingResponses,
-} from "../models/EventsSaveListing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsSaveListingResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PUT /api/v1/events/listings/{slug}/save`
  * @description Bookmark an event. Idempotent.
  * @summary Save an event
- * {@link /api/v1/events/listings/:slug/save}
  */
 export function eventsSaveListing<ThrowOnError extends boolean = true>(
-  options: Options<EventsSaveListingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsSaveListingResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsSaveListingResponses, ThrowOnError>>(
+    apiClient<EventsSaveListingResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/events/listings/{slug}/save",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsSaveListingResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

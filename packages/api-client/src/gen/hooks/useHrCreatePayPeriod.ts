@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreatePayPeriod } from "../clients/hrCreatePayPeriod.js";
-import type {
-  HrCreatePayPeriodOptions,
-  HrCreatePayPeriodStatus201,
-  HrCreatePayPeriodStatus400,
-  HrCreatePayPeriodStatus401,
-  HrCreatePayPeriodStatus403,
-  HrCreatePayPeriodStatus404,
-  HrCreatePayPeriodStatus409,
-  HrCreatePayPeriodStatus422,
-} from "../models/HrCreatePayPeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodCreate } from "../models/PayPeriodCreate.js";
+import type { PayPeriodPublic } from "../models/PayPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePayPeriodOptions = {
+  body: PayPeriodCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreatePayPeriodMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods" }] as const;
 
 export function hrCreatePayPeriodMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreatePayPeriodMutationKey();
   return mutationOptions<
-    HrCreatePayPeriodStatus201,
+    PayPeriodPublic,
     ResponseErrorConfig<
-      | HrCreatePayPeriodStatus400
-      | HrCreatePayPeriodStatus401
-      | HrCreatePayPeriodStatus403
-      | HrCreatePayPeriodStatus404
-      | HrCreatePayPeriodStatus409
-      | HrCreatePayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayPeriodOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrCreatePayPeriodMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods`
  * @description Needs organisation-wide hr.payroll.prepare. Without an end date the period runs to the end of the start month. Periods in one calendar cannot overlap.
  * @summary Open a pay period
- * {@link /api/v1/hr/payroll/periods}
  */
 export function useHrCreatePayPeriod<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreatePayPeriodStatus201,
+      PayPeriodPublic,
       ResponseErrorConfig<
-        | HrCreatePayPeriodStatus400
-        | HrCreatePayPeriodStatus401
-        | HrCreatePayPeriodStatus403
-        | HrCreatePayPeriodStatus404
-        | HrCreatePayPeriodStatus409
-        | HrCreatePayPeriodStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreatePayPeriodOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrCreatePayPeriod<TContext>(
   const baseOptions = hrCreatePayPeriodMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreatePayPeriodStatus201,
+    PayPeriodPublic,
     ResponseErrorConfig<
-      | HrCreatePayPeriodStatus400
-      | HrCreatePayPeriodStatus401
-      | HrCreatePayPeriodStatus403
-      | HrCreatePayPeriodStatus404
-      | HrCreatePayPeriodStatus409
-      | HrCreatePayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayPeriodOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreatePayPeriodStatus201,
+    PayPeriodPublic,
     ResponseErrorConfig<
-      | HrCreatePayPeriodStatus400
-      | HrCreatePayPeriodStatus401
-      | HrCreatePayPeriodStatus403
-      | HrCreatePayPeriodStatus404
-      | HrCreatePayPeriodStatus409
-      | HrCreatePayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayPeriodOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrCreatePayPeriod<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreatePayPeriodStatus201,
+    PayPeriodPublic,
     ResponseErrorConfig<
-      | HrCreatePayPeriodStatus400
-      | HrCreatePayPeriodStatus401
-      | HrCreatePayPeriodStatus403
-      | HrCreatePayPeriodStatus404
-      | HrCreatePayPeriodStatus409
-      | HrCreatePayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayPeriodOptions,
     TContext

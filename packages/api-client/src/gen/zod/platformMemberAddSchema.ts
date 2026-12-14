@@ -6,13 +6,25 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
-export const platformMemberAddSchema = z
-  .object({
-    user_id: z.union([z.uuid(), z.null()]).optional(),
-    email: z.union([z.email(), z.null()]).optional(),
-    role: membershipRoleSchema.optional().default("member"),
-    reason: z.string().min(10).max(500),
-  })
-  .describe(
-    "Superuser adds a person (by account id or email) as a member, with a reason."
-  );
+/**
+ * PlatformMemberAdd
+ * Superuser adds a person (by account id or email) as a member, with a reason.
+ */
+export const platformMemberAddSchema = z.object({
+  /**
+   * User Id
+   */
+  user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Email
+   */
+  email: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * MembershipRole
+   */
+  role: membershipRoleSchema.optional().default("member"),
+  /**
+   * Reason
+   */
+  reason: z.string().min(10).max(500),
+});

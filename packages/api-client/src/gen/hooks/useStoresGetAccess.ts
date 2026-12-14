@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storesGetAccess } from "../clients/storesGetAccess.js";
-import type {
-  StoresGetAccessStatus200,
-  StoresGetAccessStatus401,
-  StoresGetAccessStatus403,
-  StoresGetAccessStatus422,
-} from "../models/StoresGetAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StoresAccessPublic } from "../models/StoresAccessPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const storesGetAccessQueryKey = () =>
   [{ url: "/api/v1/stores/access" }] as const;
 
-type StoresGetAccessQueryKey = ReturnType<typeof storesGetAccessQueryKey>;
+export type StoresGetAccessQueryKey = ReturnType<
+  typeof storesGetAccessQueryKey
+>;
 
 export function storesGetAccessQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = storesGetAccessQueryKey();
   return queryOptions<
-    StoresGetAccessStatus200,
-    ResponseErrorConfig<
-      | StoresGetAccessStatus401
-      | StoresGetAccessStatus403
-      | StoresGetAccessStatus422
-    >,
-    StoresGetAccessStatus200,
+    StoresAccessPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    StoresAccessPublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function storesGetAccessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/stores/access`
  * @description Organisation, department and which stores actions the caller may take. UI hint only; every endpoint still enforces its permission.
  * @summary Stores access for the caller
- * {@link /api/v1/stores/access}
  */
 export function useStoresGetAccess<
-  TData = StoresGetAccessStatus200,
-  TQueryData = StoresGetAccessStatus200,
+  TData = StoresAccessPublic,
+  TQueryData = StoresAccessPublic,
   TQueryKey extends QueryKey = StoresGetAccessQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        StoresGetAccessStatus200,
-        ResponseErrorConfig<
-          | StoresGetAccessStatus401
-          | StoresGetAccessStatus403
-          | StoresGetAccessStatus422
-        >,
+        StoresAccessPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useStoresGetAccess<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | StoresGetAccessStatus401
-      | StoresGetAccessStatus403
-      | StoresGetAccessStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

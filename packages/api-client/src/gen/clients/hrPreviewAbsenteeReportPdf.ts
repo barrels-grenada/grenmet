@@ -3,41 +3,91 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  HrPreviewAbsenteeReportPdfOptions,
-  HrPreviewAbsenteeReportPdfResponses,
-} from "../models/HrPreviewAbsenteeReportPdf.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AbsenteeReportCreate } from "../models/AbsenteeReportCreate.js";
+import type { ApiError } from "../models/ApiError.js";
+
+type HrPreviewAbsenteeReportPdfResponses = {
+  "200":
+    | {
+        contentType: "application/json";
+        data: unknown;
+      }
+    | {
+        contentType: "application/pdf";
+        data: Blob;
+      };
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": unknown;
+};
+
+type HrPreviewAbsenteeReportPdfResponseHeaders = {
+  "200": {
+    "Cache-Control"?: string;
+    "Content-Disposition"?: string;
+    "X-Content-Type-Options"?: string;
+  };
+};
 
 /**
+ * `POST /api/v1/hr/absentee-reports/preview-pdf`
  * @description Render an unsaved absentee report with the Python signed-document renderer. Requires scoped absentee.report.create access. Stores no report or signature.
  * @summary Preview an absentee report PDF
- * {@link /api/v1/hr/absentee-reports/preview-pdf}
  */
 export function hrPreviewAbsenteeReportPdf<ThrowOnError extends boolean = true>(
-  options: Options<HrPreviewAbsenteeReportPdfOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AbsenteeReportCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
-  RequestResult<HrPreviewAbsenteeReportPdfResponses, ThrowOnError>
+  RequestResultWithHeaders<
+    HrPreviewAbsenteeReportPdfResponses,
+    HrPreviewAbsenteeReportPdfResponseHeaders,
+    ThrowOnError
+  >
 > {
-  const { client: request = client, contentType, ...config } = options;
+  const { client: apiClient = client, contentType, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      HrPreviewAbsenteeReportPdfResponses,
+      HrPreviewAbsenteeReportPdfResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      HrPreviewAbsenteeReportPdfResponses,
+      ThrowOnError,
+      HrPreviewAbsenteeReportPdfResponseHeaders
+    >({
       method: "POST",
       url: "/api/v1/hr/absentee-reports/preview-pdf",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: {
         request: "application/json",
         ...(typeof contentType === "string"
           ? { request: contentType }
           : contentType),
       },
-      responseType: { "application/json": "json", "application/pdf": "blob" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrPreviewAbsenteeReportPdfResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

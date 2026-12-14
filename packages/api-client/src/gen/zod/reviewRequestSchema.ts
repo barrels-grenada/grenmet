@@ -6,16 +6,19 @@
 import * as z from "zod";
 import { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from "./registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema.js";
 
+/**
+ * ReviewRequest
+ */
 export const reviewRequestSchema = z.object({
   outcome: registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema,
-  note: z
-    .union([z.string().max(1000), z.null()])
-    .optional()
-    .describe("Required for a query; optional for reviewed."),
-  updated_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe(
-      "`updated_at` of the record the reviewer opened. When sent and the record changed since, the review is refused with 409."
-    ),
+  /**
+   * Note
+   * Required for a query; optional for reviewed.
+   */
+  note: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Updated At
+   * `updated_at` of the record the reviewer opened. When sent and the record changed since, the review is refused with 409.
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

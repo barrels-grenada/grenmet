@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetStaffMeOptions,
-  AuthGetStaffMeResponses,
-} from "../models/AuthGetStaffMe.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StaffMePublic } from "../models/StaffMePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetStaffMeResponses = {
+  "200": StaffMePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/staff/me`
  * @description Return the current user if the access token passes the staff gate (approval and privileged two-step verification), with the admin console permission keys they hold (`console_keys`; a superuser holds all of them). The admin app uses the keys to show each page only to the people whose key opens it; every console route still checks its own permission.
  * @summary Check the staff gate
- * {@link /api/v1/auth/staff/me}
  */
 export function authGetStaffMe<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetStaffMeOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthGetStaffMeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGetStaffMeResponses, ThrowOnError>>(
+    apiClient<AuthGetStaffMeResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/staff/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetStaffMeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

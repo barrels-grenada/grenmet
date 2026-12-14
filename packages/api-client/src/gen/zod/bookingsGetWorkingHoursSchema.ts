@@ -8,39 +8,56 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingWorkingPeriodPublicSchema } from "./bookingWorkingPeriodPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Provider Id
+ */
 export const bookingsGetWorkingHoursPathProviderIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsGetWorkingHoursHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Response Bookingsgetworkinghours
+ */
 export const bookingsGetWorkingHoursStatus200Schema = z.array(
   bookingWorkingPeriodPublicSchema
 );
 
-export const bookingsGetWorkingHoursStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetWorkingHoursStatus400Schema = apiErrorSchema;
 
-export const bookingsGetWorkingHoursStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetWorkingHoursStatus401Schema = apiErrorSchema;
 
-export const bookingsGetWorkingHoursStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetWorkingHoursStatus403Schema = apiErrorSchema;
 
-export const bookingsGetWorkingHoursStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetWorkingHoursStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetWorkingHoursStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsGetWorkingHoursResponseSchema =
   bookingsGetWorkingHoursStatus200Schema;
@@ -54,14 +71,10 @@ export const bookingsGetWorkingHoursErrorSchema = z.union([
 ]);
 
 export const bookingsGetWorkingHoursPathSchema = z.object({
-  provider_id: z.uuid(),
+  provider_id: bookingsGetWorkingHoursPathProviderIdSchema,
 });
 
 export const bookingsGetWorkingHoursHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsGetWorkingHoursHeaderXBarrelsOrganisationSchema,
 });

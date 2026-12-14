@@ -11,31 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSignInVerify } from "../clients/authSignInVerify.js";
-import type {
-  AuthSignInVerifyOptions,
-  AuthSignInVerifyStatus200,
-  AuthSignInVerifyStatus400,
-  AuthSignInVerifyStatus404,
-  AuthSignInVerifyStatus422,
-  AuthSignInVerifyStatus429,
-} from "../models/AuthSignInVerify.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeySignInVerify } from "../models/PasskeySignInVerify.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSignInVerifyStatus429 = ApiError | ErrorMessage;
+
+type AuthSignInVerifyOptions = {
+  body: PasskeySignInVerify;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authSignInVerifyMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/sign-in/verify" }] as const;
 
 export function authSignInVerifyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSignInVerifyMutationKey();
   return mutationOptions<
-    AuthSignInVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthSignInVerifyStatus400
-      | AuthSignInVerifyStatus404
-      | AuthSignInVerifyStatus422
-      | AuthSignInVerifyStatus429
+      ApiError | ApiError | ValidationErrorResponse | AuthSignInVerifyStatus429
     >,
     AuthSignInVerifyOptions,
     TContext
@@ -48,25 +54,34 @@ export function authSignInVerifyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/sign-in/verify`
  * @description Intentionally public: the signed assertion is the proof. Opens the same account session as an emailed-code sign-in. A wrong origin, wrong relying party, replayed or expired challenge, another browser's token, missing user verification, a passkey that is unknown, disabled or outside the pilot, and a sign count going backwards all give the same 400. An account with two-step verification on whose passkey does not stand in for it also sends totp_code.
  * @summary Sign in with a passkey
- * {@link /api/v1/auth/passkeys/sign-in/verify}
  */
 export function useAuthSignInVerify<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSignInVerifyStatus200,
+      SessionLoginResponse,
       ResponseErrorConfig<
-        | AuthSignInVerifyStatus400
-        | AuthSignInVerifyStatus404
-        | AuthSignInVerifyStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthSignInVerifyStatus429
       >,
       AuthSignInVerifyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,24 +93,18 @@ export function useAuthSignInVerify<TContext>(
   const baseOptions = authSignInVerifyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSignInVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthSignInVerifyStatus400
-      | AuthSignInVerifyStatus404
-      | AuthSignInVerifyStatus422
-      | AuthSignInVerifyStatus429
+      ApiError | ApiError | ValidationErrorResponse | AuthSignInVerifyStatus429
     >,
     AuthSignInVerifyOptions,
     TContext
   >;
 
   return useMutation<
-    AuthSignInVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthSignInVerifyStatus400
-      | AuthSignInVerifyStatus404
-      | AuthSignInVerifyStatus422
-      | AuthSignInVerifyStatus429
+      ApiError | ApiError | ValidationErrorResponse | AuthSignInVerifyStatus429
     >,
     AuthSignInVerifyOptions,
     TContext
@@ -107,12 +116,9 @@ export function useAuthSignInVerify<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSignInVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthSignInVerifyStatus400
-      | AuthSignInVerifyStatus404
-      | AuthSignInVerifyStatus422
-      | AuthSignInVerifyStatus429
+      ApiError | ApiError | ValidationErrorResponse | AuthSignInVerifyStatus429
     >,
     AuthSignInVerifyOptions,
     TContext

@@ -5,14 +5,22 @@
 
 import * as z from "zod";
 
-export const bookingClosureAffectedSchema = z
-  .object({
-    id: z.uuid(),
-    starts_at: z.iso.datetime(),
-    customer_first_name: z
-      .union([z.string(), z.null()])
-      .describe("First name only. No email or phone is sent."),
-  })
-  .describe(
-    "An existing booking inside a new closure: for the studio's follow-up only."
-  );
+/**
+ * BookingClosureAffected
+ * An existing booking inside a new closure: for the studio's follow-up only.
+ */
+export const bookingClosureAffectedSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Starts At
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Customer First Name
+   * First name only. No email or phone is sent.
+   */
+  customer_first_name: z.union([z.string(), z.null().nullable()]),
+});

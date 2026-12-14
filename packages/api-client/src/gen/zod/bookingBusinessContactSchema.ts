@@ -5,17 +5,30 @@
 
 import * as z from "zod";
 
-export const bookingBusinessContactSchema = z
-  .object({
-    phone: z.union([z.string(), z.null()]).describe("E.164, for a tel: link."),
-    whatsapp: z
-      .union([z.string(), z.null()])
-      .describe("Digits with the country code, for https://wa.me/<digits>."),
-    instagram: z
-      .union([z.string(), z.null()])
-      .describe("Handle without @, for https://instagram.com/<handle>."),
-    email: z.union([z.string(), z.null()]).describe("For a mailto: link."),
-  })
-  .describe(
-    "How a customer reaches the business by hand. Each is null when the\nbusiness has not set it; show only the ones that are set."
-  );
+/**
+ * BookingBusinessContact
+ * How a customer reaches the business by hand. Each is null when the
+ * business has not set it; show only the ones that are set.
+ */
+export const bookingBusinessContactSchema = z.object({
+  /**
+   * Phone
+   * E.164, for a tel: link.
+   */
+  phone: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Whatsapp
+   * Digits with the country code, for https://wa.me/<digits>.
+   */
+  whatsapp: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Instagram
+   * Handle without @, for https://instagram.com/<handle>.
+   */
+  instagram: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Email
+   * For a mailto: link.
+   */
+  email: z.union([z.string(), z.null().nullable()]),
+});

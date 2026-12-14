@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreatePayPeriodOptions,
-  HrCreatePayPeriodResponses,
-} from "../models/HrCreatePayPeriod.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodCreate } from "../models/PayPeriodCreate.js";
+import type { PayPeriodPublic } from "../models/PayPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePayPeriodResponses = {
+  "201": PayPeriodPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/periods`
  * @description Needs organisation-wide hr.payroll.prepare. Without an end date the period runs to the end of the start month. Periods in one calendar cannot overlap.
  * @summary Open a pay period
- * {@link /api/v1/hr/payroll/periods}
  */
 export function hrCreatePayPeriod<ThrowOnError extends boolean = true>(
-  options: Options<HrCreatePayPeriodOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PayPeriodCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreatePayPeriodResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreatePayPeriodResponses, ThrowOnError>>(
+    apiClient<HrCreatePayPeriodResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/periods",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreatePayPeriodResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

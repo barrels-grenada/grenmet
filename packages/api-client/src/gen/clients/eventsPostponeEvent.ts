@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsPostponeEventOptions,
-  EventsPostponeEventResponses,
-} from "../models/EventsPostponeEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PostponeEvent } from "../models/PostponeEvent.js";
+import type { PostponeResult } from "../models/PostponeResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsPostponeEventResponses = {
+  "200": PostponeResult;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/postpone`
  * @description Move a published event to new times. Tickets stay valid and holders are notified.
  * @summary Postpone an event
- * {@link /api/v1/events/manage/:listing_id/postpone}
  */
 export function eventsPostponeEvent<ThrowOnError extends boolean = true>(
-  options: Options<EventsPostponeEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PostponeEvent;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsPostponeEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsPostponeEventResponses, ThrowOnError>>(
+    apiClient<EventsPostponeEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/{listing_id}/postpone",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsPostponeEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

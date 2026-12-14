@@ -6,13 +6,10 @@
 /**
  * @description The business's private notes about one customer (#2054). Staff only: never
  * on a public page, an API-key read or an email.
- * @type object
  */
 export type BookingCustomerNotes = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   /**

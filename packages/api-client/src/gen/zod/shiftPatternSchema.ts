@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ShiftPattern
+ */
 export const shiftPatternSchema = z.enum(["ROTATION", "FIXED", "FLEX"]);

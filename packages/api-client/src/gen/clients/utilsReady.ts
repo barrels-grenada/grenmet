@@ -4,28 +4,42 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  UtilsReadyOptions,
-  UtilsReadyResponses,
-} from "../models/UtilsReady.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ReadinessUnavailable } from "../models/ReadinessUnavailable.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type UtilsReadyResponses = {
+  "200": {
+    [key: string]: string;
+  };
+  "422": ValidationErrorResponse;
+  "503": ReadinessUnavailable;
+};
 
 /**
+ * `GET /api/v1/utils/ready/`
  * @description Readiness probe; returns 200 if the app can reach the database and the bot check is configured (every enabled Turnstile switch has its secret; in production the bot check must be on with both secrets), 503 otherwise. While production runs with that requirement switched off, the 200 body also carries the string value `bot_check: emergency_off`. The 200 body also carries `release`, the commit SHA this deploy runs, when the deploy sets one.
  * @summary Readiness
- * {@link /api/v1/utils/ready/}
  */
 export function utilsReady<ThrowOnError extends boolean = true>(
-  options: Options<UtilsReadyOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<UtilsReadyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<UtilsReadyResponses, ThrowOnError>>(
+    apiClient<UtilsReadyResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/utils/ready/",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<UtilsReadyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * GuidanceGraphic
+ */
 export const guidanceGraphicSchema = z.object({
+  /**
+   * Edition Id
+   */
   edition_id: z.uuid(),
+  /**
+   * Asset Id
+   */
   asset_id: z.uuid(),
+  /**
+   * Caption
+   */
   caption: z.string().max(1000),
 });

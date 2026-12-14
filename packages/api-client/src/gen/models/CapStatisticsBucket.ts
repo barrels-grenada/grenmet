@@ -5,14 +5,12 @@
 
 /**
  * @description One row of a warning statistics table: a stable key, a label and a count.
- * @type object
  */
 export type CapStatisticsBucket = {
   key: string;
   label: string;
   /**
    * @minimum 0
-   * @type integer
    */
   count: number;
 };

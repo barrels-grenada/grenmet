@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresRejectRequisitionOptions,
-  StoresRejectRequisitionResponses,
-} from "../models/StoresRejectRequisition.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { RequisitionReject } from "../models/RequisitionReject.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresRejectRequisitionResponses = {
+  "200": RequisitionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/requisitions/{requisition_id}/reject`
  * @description Needs stores.approve for the requisition's department; a note is required.
  * @summary Reject a submitted requisition
- * {@link /api/v1/stores/requisitions/:requisition_id/reject}
  */
 export function storesRejectRequisition<ThrowOnError extends boolean = true>(
-  options: Options<StoresRejectRequisitionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RequisitionReject;
+      path: {
+        requisition_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresRejectRequisitionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresRejectRequisitionResponses, ThrowOnError>
+  >(
+    apiClient<StoresRejectRequisitionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/requisitions/{requisition_id}/reject",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresRejectRequisitionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

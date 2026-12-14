@@ -4,30 +4,81 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ProfileImagesSetMineOptions,
-  ProfileImagesSetMineResponses,
-} from "../models/ProfileImagesSetMine.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BinaryFile } from "../models/BinaryFile.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ProfileImagePublic } from "../models/ProfileImagePublic.js";
+
+type ProfileImagesSetMineResponses = {
+  "200": ProfileImagePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "413": ApiError;
+  "415": ApiError;
+  "422": ApiError;
+  "429": ApiError | ErrorMessage;
+  "503": ApiError;
+};
 
 /**
+ * `PUT /api/v1/profile-images/me`
  * @description Send the image itself as the request body with Content-Type image/jpeg, image/png or image/webp, up to 5 MB and 16 megapixels. The photo is turned upright, cropped square, stored as 64, 256 and 512 pixel WebP images, and its metadata (including GPS location) is removed. It is visible at once to people who share an organisation with you. At most 10 uploads a minute per person (429 after that).
  * @summary Upload or replace your profile photo
- * {@link /api/v1/profile-images/me}
  */
 export function profileImagesSetMine<ThrowOnError extends boolean = true>(
-  options: Options<ProfileImagesSetMineOptions, ThrowOnError>
+  options: Options<
+    | {
+        body: BinaryFile;
+        path?: never;
+        query?: never;
+        headers?: never;
+        contentType?:
+          | "image/jpeg"
+          | {
+              request: "image/jpeg";
+            };
+      }
+    | {
+        body: BinaryFile;
+        path?: never;
+        query?: never;
+        headers?: never;
+        contentType:
+          | "image/png"
+          | {
+              request: "image/png";
+            };
+      }
+    | {
+        body: BinaryFile;
+        path?: never;
+        query?: never;
+        headers?: never;
+        contentType:
+          | "image/webp"
+          | {
+              request: "image/webp";
+            };
+      },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ProfileImagesSetMineResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request<ProfileImagesSetMineOptions["body"]>({
+  return withUnwrap<RequestResult<ProfileImagesSetMineResponses, ThrowOnError>>(
+    apiClient<ProfileImagesSetMineResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/profile-images/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "image/jpeg" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ProfileImagesSetMineResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

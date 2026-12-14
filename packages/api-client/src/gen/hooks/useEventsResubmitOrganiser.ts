@@ -11,34 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsResubmitOrganiser } from "../clients/eventsResubmitOrganiser.js";
-import type {
-  EventsResubmitOrganiserOptions,
-  EventsResubmitOrganiserStatus200,
-  EventsResubmitOrganiserStatus401,
-  EventsResubmitOrganiserStatus403,
-  EventsResubmitOrganiserStatus404,
-  EventsResubmitOrganiserStatus409,
-  EventsResubmitOrganiserStatus422,
-  EventsResubmitOrganiserStatus429,
-} from "../models/EventsResubmitOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsResubmitOrganiserStatus429 = ApiError | ErrorMessage;
+
+type EventsResubmitOrganiserOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsResubmitOrganiserMutationKey = () =>
   [{ url: "/api/v1/events/manage/organiser/resubmit" }] as const;
 
 export function eventsResubmitOrganiserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsResubmitOrganiserMutationKey();
   return mutationOptions<
-    EventsResubmitOrganiserStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsResubmitOrganiserStatus401
-      | EventsResubmitOrganiserStatus403
-      | EventsResubmitOrganiserStatus404
-      | EventsResubmitOrganiserStatus409
-      | EventsResubmitOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsResubmitOrganiserStatus429
     >,
     EventsResubmitOrganiserOptions,
@@ -56,27 +64,36 @@ export function eventsResubmitOrganiserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/organiser/resubmit`
  * @description Owners and admins of an organiser whose verification was rejected put it back in the moderation queue (pending). 409 unless it is rejected.
  * @summary Resubmit a rejected organiser for review
- * {@link /api/v1/events/manage/organiser/resubmit}
  */
 export function useEventsResubmitOrganiser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsResubmitOrganiserStatus200,
+      OrganiserPublic,
       ResponseErrorConfig<
-        | EventsResubmitOrganiserStatus401
-        | EventsResubmitOrganiserStatus403
-        | EventsResubmitOrganiserStatus404
-        | EventsResubmitOrganiserStatus409
-        | EventsResubmitOrganiserStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsResubmitOrganiserStatus429
       >,
       EventsResubmitOrganiserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,13 +105,13 @@ export function useEventsResubmitOrganiser<TContext>(
   const baseOptions = eventsResubmitOrganiserMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsResubmitOrganiserStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsResubmitOrganiserStatus401
-      | EventsResubmitOrganiserStatus403
-      | EventsResubmitOrganiserStatus404
-      | EventsResubmitOrganiserStatus409
-      | EventsResubmitOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsResubmitOrganiserStatus429
     >,
     EventsResubmitOrganiserOptions,
@@ -102,13 +119,13 @@ export function useEventsResubmitOrganiser<TContext>(
   >;
 
   return useMutation<
-    EventsResubmitOrganiserStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsResubmitOrganiserStatus401
-      | EventsResubmitOrganiserStatus403
-      | EventsResubmitOrganiserStatus404
-      | EventsResubmitOrganiserStatus409
-      | EventsResubmitOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsResubmitOrganiserStatus429
     >,
     EventsResubmitOrganiserOptions,
@@ -121,13 +138,13 @@ export function useEventsResubmitOrganiser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsResubmitOrganiserStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsResubmitOrganiserStatus401
-      | EventsResubmitOrganiserStatus403
-      | EventsResubmitOrganiserStatus404
-      | EventsResubmitOrganiserStatus409
-      | EventsResubmitOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsResubmitOrganiserStatus429
     >,
     EventsResubmitOrganiserOptions,

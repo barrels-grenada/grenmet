@@ -11,14 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsAdminGetReconciliationCsv } from "../clients/paymentsAdminGetReconciliationCsv.js";
-import type {
-  PaymentsAdminGetReconciliationCsvOptions,
-  PaymentsAdminGetReconciliationCsvStatus200,
-  PaymentsAdminGetReconciliationCsvStatus401,
-  PaymentsAdminGetReconciliationCsvStatus403,
-  PaymentsAdminGetReconciliationCsvStatus422,
-} from "../models/PaymentsAdminGetReconciliationCsv.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminGetReconciliationCsvOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    start_date: string;
+    end_date: string;
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const paymentsAdminGetReconciliationCsvQueryKey = ({
   query,
@@ -28,25 +35,24 @@ export const paymentsAdminGetReconciliationCsvQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type PaymentsAdminGetReconciliationCsvQueryKey = ReturnType<
+export type PaymentsAdminGetReconciliationCsvQueryKey = ReturnType<
   typeof paymentsAdminGetReconciliationCsvQueryKey
 >;
 
 export function paymentsAdminGetReconciliationCsvQueryOptions(
   { query }: PaymentsAdminGetReconciliationCsvOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = paymentsAdminGetReconciliationCsvQueryKey({ query });
   return queryOptions<
-    PaymentsAdminGetReconciliationCsvStatus200,
-    ResponseErrorConfig<
-      | PaymentsAdminGetReconciliationCsvStatus401
-      | PaymentsAdminGetReconciliationCsvStatus403
-      | PaymentsAdminGetReconciliationCsvStatus422
-    >,
-    PaymentsAdminGetReconciliationCsvStatus200,
+    string,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    string,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +68,13 @@ export function paymentsAdminGetReconciliationCsvQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/admin/reconciliation.csv`
  * @description Needs `payments.admin.read` (superusers hold it). The reconciliation report as a spreadsheet-ready CSV download.
  * @summary Export the reconciliation as CSV
- * {@link /api/v1/payments/admin/reconciliation.csv}
  */
 export function usePaymentsAdminGetReconciliationCsv<
-  TData = PaymentsAdminGetReconciliationCsvStatus200,
-  TQueryData = PaymentsAdminGetReconciliationCsvStatus200,
+  TData = string,
+  TQueryData = string,
   TQueryKey extends QueryKey = PaymentsAdminGetReconciliationCsvQueryKey,
 >(
   {
@@ -81,19 +87,24 @@ export function usePaymentsAdminGetReconciliationCsv<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsAdminGetReconciliationCsvStatus200,
-        ResponseErrorConfig<
-          | PaymentsAdminGetReconciliationCsvStatus401
-          | PaymentsAdminGetReconciliationCsvStatus403
-          | PaymentsAdminGetReconciliationCsvStatus422
-        >,
+        string,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,8 @@ export function usePaymentsAdminGetReconciliationCsv<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | PaymentsAdminGetReconciliationCsvStatus401
-      | PaymentsAdminGetReconciliationCsvStatus403
-      | PaymentsAdminGetReconciliationCsvStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

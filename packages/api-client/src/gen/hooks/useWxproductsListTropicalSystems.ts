@@ -11,15 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsListTropicalSystems } from "../clients/wxproductsListTropicalSystems.js";
-import type {
-  WxproductsListTropicalSystemsOptions,
-  WxproductsListTropicalSystemsStatus200,
-  WxproductsListTropicalSystemsStatus401,
-  WxproductsListTropicalSystemsStatus403,
-  WxproductsListTropicalSystemsStatus422,
-  WxproductsListTropicalSystemsStatus503,
-} from "../models/WxproductsListTropicalSystems.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemList } from "../models/TropicalSystemList.js";
+import type { TropicalSystemPublicPropertiesStatusEnum } from "../models/TropicalSystemPublicPropertiesStatusEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsListTropicalSystemsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    status?: TropicalSystemPublicPropertiesStatusEnum | null;
+    season?: number | null;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: never;
+};
 
 export const wxproductsListTropicalSystemsQueryKey = ({
   query,
@@ -29,26 +38,26 @@ export const wxproductsListTropicalSystemsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxproductsListTropicalSystemsQueryKey = ReturnType<
+export type WxproductsListTropicalSystemsQueryKey = ReturnType<
   typeof wxproductsListTropicalSystemsQueryKey
 >;
 
 export function wxproductsListTropicalSystemsQueryOptions(
   { query }: WxproductsListTropicalSystemsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsListTropicalSystemsQueryKey({ query });
   return queryOptions<
-    WxproductsListTropicalSystemsStatus200,
+    TropicalSystemList,
     ResponseErrorConfig<
-      | WxproductsListTropicalSystemsStatus401
-      | WxproductsListTropicalSystemsStatus403
-      | WxproductsListTropicalSystemsStatus422
-      | WxproductsListTropicalSystemsStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
-    WxproductsListTropicalSystemsStatus200,
+    TropicalSystemList,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +73,13 @@ export function wxproductsListTropicalSystemsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/tropical-systems`
  * @description Tracked systems newest first, optionally filtered by status and season. Needs product access to the outlook.
  * @summary List tracked tropical systems
- * {@link /api/v1/wxproducts/tropical-systems}
  */
 export function useWxproductsListTropicalSystems<
-  TData = WxproductsListTropicalSystemsStatus200,
-  TQueryData = WxproductsListTropicalSystemsStatus200,
+  TData = TropicalSystemList,
+  TQueryData = TropicalSystemList,
   TQueryKey extends QueryKey = WxproductsListTropicalSystemsQueryKey,
 >(
   {
@@ -83,12 +92,12 @@ export function useWxproductsListTropicalSystems<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsListTropicalSystemsStatus200,
+        TropicalSystemList,
         ResponseErrorConfig<
-          | WxproductsListTropicalSystemsStatus401
-          | WxproductsListTropicalSystemsStatus403
-          | WxproductsListTropicalSystemsStatus422
-          | WxproductsListTropicalSystemsStatus503
+          | AuthoringError
+          | AuthoringError
+          | ValidationErrorResponse
+          | AuthoringError
         >,
         TData,
         TQueryData,
@@ -96,7 +105,16 @@ export function useWxproductsListTropicalSystems<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,14 +137,9 @@ export function useWxproductsListTropicalSystems<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsListTropicalSystemsStatus401
-      | WxproductsListTropicalSystemsStatus403
-      | WxproductsListTropicalSystemsStatus422
-      | WxproductsListTropicalSystemsStatus503
+      AuthoringError | AuthoringError | ValidationErrorResponse | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

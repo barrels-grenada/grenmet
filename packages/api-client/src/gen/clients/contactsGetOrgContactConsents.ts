@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactsGetOrgContactConsentsOptions,
-  ContactsGetOrgContactConsentsResponses,
-} from "../models/ContactsGetOrgContactConsents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactConsentHistoryPublic } from "../models/ContactConsentHistoryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsGetOrgContactConsentsResponses = {
+  "200": ContactConsentHistoryPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/contacts/org/contacts/{contact_id}/consents`
  * @description The current decision per purpose and every decision, oldest first.
  * @summary Get a contact's consent history
- * {@link /api/v1/contacts/org/contacts/:contact_id/consents}
  */
 export function contactsGetOrgContactConsents<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<ContactsGetOrgContactConsentsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        contact_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<ContactsGetOrgContactConsentsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactsGetOrgContactConsentsResponses, ThrowOnError>
+  >(
+    apiClient<ContactsGetOrgContactConsentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/contacts/org/contacts/{contact_id}/consents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ContactsGetOrgContactConsentsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

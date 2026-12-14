@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * GmsColour
+ */
 export const gmsColourSchema = z.enum(["green", "yellow", "orange", "red"]);

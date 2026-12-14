@@ -11,39 +11,51 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { auditListAdminAuditEntries } from "../clients/auditListAdminAuditEntries.js";
-import type {
-  AuditListAdminAuditEntriesOptions,
-  AuditListAdminAuditEntriesStatus200,
-  AuditListAdminAuditEntriesStatus401,
-  AuditListAdminAuditEntriesStatus403,
-  AuditListAdminAuditEntriesStatus422,
-} from "../models/AuditListAdminAuditEntries.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuditEntryAdminPage } from "../models/AuditEntryAdminPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuditListAdminAuditEntriesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    actor_id?: string | null;
+    action?: string | null;
+    entity_type?: string | null;
+    organisation_id?: string | null;
+    created_from?: string | null;
+    created_to?: string | null;
+    cursor?: string | null;
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const auditListAdminAuditEntriesQueryKey = ({
   query,
 }: Omit<AuditListAdminAuditEntriesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/audit/admin/entries" }, ...(query ? [query] : [])] as const;
 
-type AuditListAdminAuditEntriesQueryKey = ReturnType<
+export type AuditListAdminAuditEntriesQueryKey = ReturnType<
   typeof auditListAdminAuditEntriesQueryKey
 >;
 
 export function auditListAdminAuditEntriesQueryOptions(
   { query }: AuditListAdminAuditEntriesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = auditListAdminAuditEntriesQueryKey({ query });
   return queryOptions<
-    AuditListAdminAuditEntriesStatus200,
-    ResponseErrorConfig<
-      | AuditListAdminAuditEntriesStatus401
-      | AuditListAdminAuditEntriesStatus403
-      | AuditListAdminAuditEntriesStatus422
-    >,
-    AuditListAdminAuditEntriesStatus200,
+    AuditEntryAdminPage,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    AuditEntryAdminPage,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +71,13 @@ export function auditListAdminAuditEntriesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/audit/admin/entries`
  * @description Every change history entry, newest first, for the admin audit screen. Needs audit.entries.read. Filter by actor, action, entity type, organisation and created_from/created_to (timezone-aware). Pages are keyset: pass next_cursor back as cursor. Values of sensitive fields are masked unless the reader holds audit.view_sensitive. Read-only.
  * @summary Read the global audit log
- * {@link /api/v1/audit/admin/entries}
  */
 export function useAuditListAdminAuditEntries<
-  TData = AuditListAdminAuditEntriesStatus200,
-  TQueryData = AuditListAdminAuditEntriesStatus200,
+  TData = AuditEntryAdminPage,
+  TQueryData = AuditEntryAdminPage,
   TQueryKey extends QueryKey = AuditListAdminAuditEntriesQueryKey,
 >(
   {
@@ -78,19 +90,24 @@ export function useAuditListAdminAuditEntries<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuditListAdminAuditEntriesStatus200,
-        ResponseErrorConfig<
-          | AuditListAdminAuditEntriesStatus401
-          | AuditListAdminAuditEntriesStatus403
-          | AuditListAdminAuditEntriesStatus422
-        >,
+        AuditEntryAdminPage,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,14 +129,8 @@ export function useAuditListAdminAuditEntries<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuditListAdminAuditEntriesStatus401
-      | AuditListAdminAuditEntriesStatus403
-      | AuditListAdminAuditEntriesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

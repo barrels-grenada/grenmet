@@ -5,7 +5,6 @@
 
 /**
  * @description The current Terms and Privacy Notice versions and the account's agreement.
- * @type object
  */
 export type TermsStatus = {
   terms_version: string;

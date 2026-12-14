@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { trainingRecordPublicSchema } from "./trainingRecordPublicSchema.js";
 
+/**
+ * TrainingRecordList
+ */
 export const trainingRecordListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(trainingRecordPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
+  /**
+   * Can Create
+   */
   can_create: z.boolean(),
 });

@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateDepartmentOptions,
-  HrCreateDepartmentResponses,
-} from "../models/HrCreateDepartment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentCreate } from "../models/DepartmentCreate.js";
+import type { DepartmentPublic } from "../models/DepartmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateDepartmentResponses = {
+  "201": DepartmentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/departments`
  * @description Create a department. Requires hr.departments.manage permission.
  * @summary Create department
- * {@link /api/v1/hr/departments}
  */
 export function hrCreateDepartment<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateDepartmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: DepartmentCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateDepartmentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateDepartmentResponses, ThrowOnError>>(
+    apiClient<HrCreateDepartmentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/departments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateDepartmentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

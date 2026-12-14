@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * RosterGridPreview
+ */
 export const rosterGridPreviewSchema = z.object({
+  /**
+   * Total People
+   */
   total_people: z.int(),
+  /**
+   * Matched People
+   */
   matched_people: z.int(),
+  /**
+   * Unmatched Names
+   */
   unmatched_names: z.array(z.string()),
+  /**
+   * Total Assignments
+   */
   total_assignments: z.int(),
+  /**
+   * Errors
+   */
   errors: z.array(z.string()),
+  /**
+   * Can Import
+   */
   can_import: z.boolean(),
 });

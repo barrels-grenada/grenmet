@@ -11,32 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetPublicWarnings } from "../clients/capGetPublicWarnings.js";
-import type {
-  CapGetPublicWarningsStatus200,
-  CapGetPublicWarningsStatus422,
-  CapGetPublicWarningsStatus503,
-} from "../models/CapGetPublicWarnings.js";
+import type { PublicWarnings } from "../models/PublicWarnings.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const capGetPublicWarningsQueryKey = () =>
   [{ url: "/api/cap/warnings" }] as const;
 
-type CapGetPublicWarningsQueryKey = ReturnType<
+export type CapGetPublicWarningsQueryKey = ReturnType<
   typeof capGetPublicWarningsQueryKey
 >;
 
 export function capGetPublicWarningsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetPublicWarningsQueryKey();
   return queryOptions<
-    CapGetPublicWarningsStatus200,
-    ResponseErrorConfig<
-      CapGetPublicWarningsStatus422 | CapGetPublicWarningsStatus503
-    >,
-    CapGetPublicWarningsStatus200,
+    PublicWarnings,
+    ResponseErrorConfig<ValidationErrorResponse | unknown>,
+    PublicWarnings,
     typeof queryKey
   >({
     queryKey,
@@ -51,29 +50,36 @@ export function capGetPublicWarningsQueryOptions(
 }
 
 /**
+ * `GET /api/cap/warnings`
  * @description Returns the public warning feed without requiring authentication.
  * @summary List public CAP warnings
- * {@link /api/cap/warnings}
  */
 export function useCapGetPublicWarnings<
-  TData = CapGetPublicWarningsStatus200,
-  TQueryData = CapGetPublicWarningsStatus200,
+  TData = PublicWarnings,
+  TQueryData = PublicWarnings,
   TQueryKey extends QueryKey = CapGetPublicWarningsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetPublicWarningsStatus200,
-        ResponseErrorConfig<
-          CapGetPublicWarningsStatus422 | CapGetPublicWarningsStatus503
-        >,
+        PublicWarnings,
+        ResponseErrorConfig<ValidationErrorResponse | unknown>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,12 +96,8 @@ export function useCapGetPublicWarnings<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      CapGetPublicWarningsStatus422 | CapGetPublicWarningsStatus503
-    >
+    ResponseErrorConfig<ValidationErrorResponse | unknown>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -7,18 +7,43 @@ import * as z from "zod";
 import { adminPersonDetailPropertiesStatusEnumSchema } from "./adminPersonDetailPropertiesStatusEnumSchema.js";
 import { adminPersonOrganisationSchema } from "./adminPersonOrganisationSchema.js";
 
-export const adminPersonPublicSchema = z
-  .object({
-    id: z.uuid(),
-    full_name: z.string(),
-    email: z.string(),
-    status: adminPersonDetailPropertiesStatusEnumSchema,
-    is_superuser: z.boolean(),
-    organisations: z.array(adminPersonOrganisationSchema).optional(),
-    role_names: z.array(z.string()).optional(),
-    created_at: z.iso.datetime(),
-    last_login_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  })
-  .describe(
-    "One person row for the admin people screen. Contains no secrets, password\nhashes, phone numbers or authenticator data."
-  );
+/**
+ * AdminPersonPublic
+ * One person row for the admin people screen. Contains no secrets, password
+ * hashes, phone numbers or authenticator data.
+ */
+export const adminPersonPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Full Name
+   */
+  full_name: z.string(),
+  /**
+   * Email
+   */
+  email: z.string(),
+  status: adminPersonDetailPropertiesStatusEnumSchema,
+  /**
+   * Is Superuser
+   */
+  is_superuser: z.boolean(),
+  /**
+   * Organisations
+   */
+  organisations: z.array(adminPersonOrganisationSchema).optional(),
+  /**
+   * Role Names
+   */
+  role_names: z.array(z.string()).optional(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Last Login At
+   */
+  last_login_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

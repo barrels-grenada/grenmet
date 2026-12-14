@@ -4,39 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterCorrectRegisterObservationOptions,
-  EregisterCorrectRegisterObservationResponses,
-} from "../models/EregisterCorrectRegisterObservation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EregisterValidationError } from "../models/EregisterValidationError.js";
+import type { RegisterObservationCorrection } from "../models/RegisterObservationCorrection.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterCorrectRegisterObservationResponses = {
+  "201": RegisterObservationRead;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": EregisterValidationError | ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/eregister/observations/{observation_id}/correct`
  * @description Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.
  * @summary Correct a register observation
- * {@link /api/v1/eregister/observations/:observation_id/correct}
  */
 export function eregisterCorrectRegisterObservation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterCorrectRegisterObservationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RegisterObservationCorrection;
+      path: {
+        observation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterCorrectRegisterObservationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterCorrectRegisterObservationResponses, ThrowOnError>
+  >(
+    apiClient<EregisterCorrectRegisterObservationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/eregister/observations/{observation_id}/correct",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterCorrectRegisterObservationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

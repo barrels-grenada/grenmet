@@ -4,34 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsClaimGuestBookingsOptions,
-  BookingsClaimGuestBookingsResponses,
-} from "../models/BookingsClaimGuestBookings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingClaimCreate } from "../models/BookingClaimCreate.js";
+import type { BookingClaimResult } from "../models/BookingClaimResult.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsClaimGuestBookingsResponses = {
+  "200": BookingClaimResult;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/bookings/me/claim`
  * @description Links the business contacts behind the chosen bookings to the signed-in account, so they appear in `GET /bookings/me/bookings`. Only a contact whose address is the account's verified email can be linked; a contact that is erased, unlinked by an email change, left by a deleted account or held by another account is refused, never merged or relinked. The answer has one outcome per distinct booking id, in first-occurrence order (a repeated id answers once: `[A, B, A]` returns two results), each `claimed`, `already_claimed` or `not_claimable`; a refusal gives no reason and an unknown id answers the same, so nothing about other people is revealed. Idempotent: claiming twice changes nothing the second time. Claiming one booking links the business's record, so its other bookings under the same address follow. Audited. 403 `email_verification_required` while the email is unverified.
  * @summary Claim guest bookings
- * {@link /api/v1/bookings/me/claim}
  */
 export function bookingsClaimGuestBookings<ThrowOnError extends boolean = true>(
-  options: Options<BookingsClaimGuestBookingsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingClaimCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsClaimGuestBookingsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsClaimGuestBookingsResponses, ThrowOnError>
+  >(
+    apiClient<BookingsClaimGuestBookingsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/me/claim",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsClaimGuestBookingsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

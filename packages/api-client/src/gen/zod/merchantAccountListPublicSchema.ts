@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { merchantAccountPublicSchema } from "./merchantAccountPublicSchema.js";
 
+/**
+ * MerchantAccountListPublic
+ */
 export const merchantAccountListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(merchantAccountPublicSchema),
 });

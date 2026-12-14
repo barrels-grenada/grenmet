@@ -6,17 +6,47 @@
 import * as z from "zod";
 import { capStatisticsBucketSchema } from "./capStatisticsBucketSchema.js";
 
-export const capStatisticsPublicSchema = z
-  .object({
-    start: z.iso.date(),
-    end: z.iso.date(),
-    hazard: z.union([z.string(), z.null()]).optional(),
-    total: z.int().min(0),
-    by_hazard: z.array(capStatisticsBucketSchema),
-    by_colour: z.array(capStatisticsBucketSchema),
-    by_parish: z.array(capStatisticsBucketSchema),
-    by_month: z.array(capStatisticsBucketSchema),
-  })
-  .describe(
-    "Counts of published warnings by hazard, colour, parish and month.\n\nA warning counts once in ``total`` and once in ``by_colour``, at its highest\ncolour across its information blocks (red, orange, yellow, green, then\nunassigned), so the colour table adds up to ``total``. ``by_hazard`` counts a\nwarning once for each CAP event one of its information blocks has, and\n``by_parish`` once for each parish it covers, so those tables can add up to\nmore than ``total``."
-  );
+/**
+ * CapStatisticsPublic
+ * Counts of published warnings by hazard, colour, parish and month.
+ * A warning counts once in ``total`` and once in ``by_colour``, at its highest
+ * colour across its information blocks (red, orange, yellow, green, then
+ * unassigned), so the colour table adds up to ``total``. ``by_hazard`` counts a
+ * warning once for each CAP event one of its information blocks has, and
+ * ``by_parish`` once for each parish it covers, so those tables can add up to
+ * more than ``total``.
+ */
+export const capStatisticsPublicSchema = z.object({
+  /**
+   * Start
+   */
+  start: z.iso.date(),
+  /**
+   * End
+   */
+  end: z.iso.date(),
+  /**
+   * Hazard
+   */
+  hazard: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Total
+   */
+  total: z.int().min(0),
+  /**
+   * By Hazard
+   */
+  by_hazard: z.array(capStatisticsBucketSchema),
+  /**
+   * By Colour
+   */
+  by_colour: z.array(capStatisticsBucketSchema),
+  /**
+   * By Parish
+   */
+  by_parish: z.array(capStatisticsBucketSchema),
+  /**
+   * By Month
+   */
+  by_month: z.array(capStatisticsBucketSchema),
+});

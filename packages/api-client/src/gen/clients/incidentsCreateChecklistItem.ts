@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsCreateChecklistItemOptions,
-  IncidentsCreateChecklistItemResponses,
-} from "../models/IncidentsCreateChecklistItem.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentChecklistItemCreate } from "../models/IncidentChecklistItemCreate.js";
+import type { IncidentChecklistItemPublic } from "../models/IncidentChecklistItemPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateChecklistItemResponses = {
+  "201": IncidentChecklistItemPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/categories/{category_id}/checklist-items`
  * @description Incidents opened afterwards get it. A `required` item must be done before an incident can close.
  * @summary Add a checklist item to a category
- * {@link /api/v1/incidents/org/categories/:category_id/checklist-items}
  */
 export function incidentsCreateChecklistItem<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<IncidentsCreateChecklistItemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentChecklistItemCreate;
+      path: {
+        category_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<IncidentsCreateChecklistItemResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsCreateChecklistItemResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsCreateChecklistItemResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/categories/{category_id}/checklist-items",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<IncidentsCreateChecklistItemResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

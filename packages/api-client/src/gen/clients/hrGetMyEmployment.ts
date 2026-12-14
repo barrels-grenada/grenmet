@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetMyEmploymentOptions,
-  HrGetMyEmploymentResponses,
-} from "../models/HrGetMyEmployment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { HrMeEmploymentPublic } from "../models/HrMeEmploymentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMyEmploymentResponses = {
+  "200": HrMeEmploymentPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/me/employment`
  * @description Returns the signed-in staff member's own live employment in one organisation, with their leave balances. No permission is needed: only the caller's own record is read, and no user ID is accepted.
  * @summary Get my employment in an organisation
- * {@link /api/v1/hr/me/employment}
  */
 export function hrGetMyEmployment<ThrowOnError extends boolean = true>(
-  options: Options<HrGetMyEmploymentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        organisation_id: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetMyEmploymentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetMyEmploymentResponses, ThrowOnError>>(
+    apiClient<HrGetMyEmploymentResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/me/employment",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetMyEmploymentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

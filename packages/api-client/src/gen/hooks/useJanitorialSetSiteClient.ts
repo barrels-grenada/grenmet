@@ -11,35 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialSetSiteClient } from "../clients/janitorialSetSiteClient.js";
-import type {
-  JanitorialSetSiteClientOptions,
-  JanitorialSetSiteClientStatus200,
-  JanitorialSetSiteClientStatus401,
-  JanitorialSetSiteClientStatus403,
-  JanitorialSetSiteClientStatus404,
-  JanitorialSetSiteClientStatus409,
-  JanitorialSetSiteClientStatus422,
-  JanitorialSetSiteClientStatus503,
-} from "../models/JanitorialSetSiteClient.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
+import type { SiteClientSet } from "../models/SiteClientSet.js";
+
+type JanitorialSetSiteClientOptions = {
+  body: SiteClientSet;
+  path: {
+    site_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialSetSiteClientMutationKey = () =>
   [{ url: "/api/v1/janitorial/sites/:site_id/client" }] as const;
 
 export function janitorialSetSiteClientMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialSetSiteClientMutationKey();
   return mutationOptions<
-    JanitorialSetSiteClientStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialSetSiteClientStatus401
-      | JanitorialSetSiteClientStatus403
-      | JanitorialSetSiteClientStatus404
-      | JanitorialSetSiteClientStatus409
-      | JanitorialSetSiteClientStatus422
-      | JanitorialSetSiteClientStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
@@ -57,27 +57,31 @@ export function janitorialSetSiteClientMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/janitorial/sites/{site_id}/client`
  * @description Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422.
  * @summary Set a site's client organisation
- * {@link /api/v1/janitorial/sites/:site_id/client}
  */
 export function useJanitorialSetSiteClient<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialSetSiteClientStatus200,
+      JanitorialSiteLinks,
       ResponseErrorConfig<
-        | JanitorialSetSiteClientStatus401
-        | JanitorialSetSiteClientStatus403
-        | JanitorialSetSiteClientStatus404
-        | JanitorialSetSiteClientStatus409
-        | JanitorialSetSiteClientStatus422
-        | JanitorialSetSiteClientStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialSetSiteClientOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +93,18 @@ export function useJanitorialSetSiteClient<TContext>(
   const baseOptions = janitorialSetSiteClientMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialSetSiteClientStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialSetSiteClientStatus401
-      | JanitorialSetSiteClientStatus403
-      | JanitorialSetSiteClientStatus404
-      | JanitorialSetSiteClientStatus409
-      | JanitorialSetSiteClientStatus422
-      | JanitorialSetSiteClientStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialSetSiteClientStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialSetSiteClientStatus401
-      | JanitorialSetSiteClientStatus403
-      | JanitorialSetSiteClientStatus404
-      | JanitorialSetSiteClientStatus409
-      | JanitorialSetSiteClientStatus422
-      | JanitorialSetSiteClientStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
@@ -122,14 +116,9 @@ export function useJanitorialSetSiteClient<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialSetSiteClientStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialSetSiteClientStatus401
-      | JanitorialSetSiteClientStatus403
-      | JanitorialSetSiteClientStatus404
-      | JanitorialSetSiteClientStatus409
-      | JanitorialSetSiteClientStatus422
-      | JanitorialSetSiteClientStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext

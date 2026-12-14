@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * NewsletterTestAccepted
+ */
 export const newsletterTestAcceptedSchema = z.object({
+  /**
+   * Message
+   */
   message: z.string(),
+  /**
+   * Queued
+   */
   queued: z.boolean(),
 });

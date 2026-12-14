@@ -5,9 +5,7 @@
 
 export type NhcSourceCheck = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   edition_id: string;
   newer_edition_id?: string | null;

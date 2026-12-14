@@ -8,21 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingStorefrontSchema } from "./bookingStorefrontSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsGetStorefrontPathSlugSchema = z.string();
 
-export const bookingsGetStorefrontStatus200Schema =
-  bookingStorefrontSchema.describe(
-    "What a client site needs to render its booking page."
-  );
+/**
+ * BookingStorefront
+ * What a client site needs to render its booking page.
+ */
+export const bookingsGetStorefrontStatus200Schema = bookingStorefrontSchema;
 
-export const bookingsGetStorefrontStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetStorefrontStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetStorefrontStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsGetStorefrontResponseSchema =
   bookingsGetStorefrontStatus200Schema;
@@ -33,5 +41,5 @@ export const bookingsGetStorefrontErrorSchema = z.union([
 ]);
 
 export const bookingsGetStorefrontPathSchema = z.object({
-  slug: z.string(),
+  slug: bookingsGetStorefrontPathSlugSchema,
 });

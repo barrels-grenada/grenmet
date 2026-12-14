@@ -7,14 +7,12 @@ export type OrganiserCreate = {
   /**
    * @minLength 2
    * @maxLength 80
-   * @type string
    */
   name: string;
   slug?: string | null;
   /**
    * @maxLength 500
    * @default ''
-   * @type string | undefined
    */
   bio?: string;
 };

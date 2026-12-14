@@ -7,19 +7,15 @@ export type BodyAuthLoginAccessToken = {
   grant_type?: string | null;
   username: string;
   /**
-   * @description
    * Format: `password`
-   * @type string
    */
   password: string;
   /**
    * @default ''
-   * @type string | undefined
    */
   scope?: string;
   client_id?: string | null;
   /**
-   * @description
    * Format: `password`
    */
   client_secret?: string | null;

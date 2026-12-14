@@ -12,30 +12,93 @@ import { capResourceCreateSchema } from "./capResourceCreateSchema.js";
 import { capSeveritySchema } from "./capSeveritySchema.js";
 import { capUrgencySchema } from "./capUrgencySchema.js";
 
-export const capInfoCreateSchema = z
-  .object({
-    language: z.string().min(2).max(35).optional().default("en"),
-    categories: z.array(capCategorySchema).optional(),
-    event: z.string().min(1).max(255),
-    event_codes: z.array(capNameValueSchema).optional(),
-    response_types: z.array(z.string()).optional(),
-    urgency: capUrgencySchema.optional().default("Expected"),
-    severity: capSeveritySchema.optional().default("Moderate"),
-    certainty: capCertaintySchema.optional().default("Likely"),
-    audience: z.union([z.string().max(500), z.null()]).optional(),
-    effective: z.union([z.iso.datetime(), z.null()]).optional(),
-    onset: z.union([z.iso.datetime(), z.null()]).optional(),
-    expires: z.union([z.iso.datetime(), z.null()]).optional(),
-    sender_name: z.union([z.string().max(255), z.null()]).optional(),
-    headline: z.string().min(1).max(255),
-    description: z.string().min(1).max(4000),
-    instruction: z.union([z.string().max(4000), z.null()]).optional(),
-    web: z.union([z.string().max(500), z.null()]).optional(),
-    contact: z.union([z.string().max(500), z.null()]).optional(),
-    parameters: z.array(capNameValueSchema).optional(),
-    resources: z.array(capResourceCreateSchema).optional(),
-    areas: z.array(capAreaCreateSchema).optional(),
-  })
-  .describe(
-    "Save-time checks. They run on what a forecaster types, not on stored rows."
-  );
+/**
+ * CapInfoCreate
+ * Save-time checks. They run on what a forecaster types, not on stored rows.
+ */
+export const capInfoCreateSchema = z.object({
+  /**
+   * Language
+   */
+  language: z.string().min(2).max(35).optional().default("en"),
+  /**
+   * Categories
+   */
+  categories: z.array(capCategorySchema).optional(),
+  /**
+   * Event
+   */
+  event: z.string().min(1).max(255),
+  /**
+   * Event Codes
+   */
+  event_codes: z.array(capNameValueSchema).optional(),
+  /**
+   * Response Types
+   */
+  response_types: z.array(z.string()).optional(),
+  /**
+   * CapUrgency
+   */
+  urgency: capUrgencySchema.optional().default("Expected"),
+  /**
+   * CapSeverity
+   */
+  severity: capSeveritySchema.optional().default("Moderate"),
+  /**
+   * CapCertainty
+   */
+  certainty: capCertaintySchema.optional().default("Likely"),
+  /**
+   * Audience
+   */
+  audience: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Effective
+   */
+  effective: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Onset
+   */
+  onset: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Expires
+   */
+  expires: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Sender Name
+   */
+  sender_name: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Headline
+   */
+  headline: z.string().min(1).max(255),
+  /**
+   * Description
+   */
+  description: z.string().min(1).max(4000),
+  /**
+   * Instruction
+   */
+  instruction: z.union([z.string().max(4000), z.null().nullable()]).optional(),
+  /**
+   * Web
+   */
+  web: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Contact
+   */
+  contact: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Parameters
+   */
+  parameters: z.array(capNameValueSchema).optional(),
+  /**
+   * Resources
+   */
+  resources: z.array(capResourceCreateSchema).optional(),
+  /**
+   * Areas
+   */
+  areas: z.array(capAreaCreateSchema).optional(),
+});

@@ -6,10 +6,27 @@
 import * as z from "zod";
 import { tideEventPropertiesEventTypeEnumSchema } from "./tideEventPropertiesEventTypeEnumSchema.js";
 
+/**
+ * TideEvent
+ */
 export const tideEventSchema = z.object({
   event_type: tideEventPropertiesEventTypeEnumSchema,
+  /**
+   * Time Utc
+   */
   time_utc: z.iso.datetime(),
-  time_local: z.string().describe("ISO 8601 in America/Grenada"),
-  height_m_mllw: z.number().describe("Metres relative to provisional MLLW"),
+  /**
+   * Time Local
+   * ISO 8601 in America/Grenada
+   */
+  time_local: z.string(),
+  /**
+   * Height M Mllw
+   * Metres relative to provisional MLLW
+   */
+  height_m_mllw: z.number(),
+  /**
+   * Timing Quality
+   */
   timing_quality: z.string(),
 });

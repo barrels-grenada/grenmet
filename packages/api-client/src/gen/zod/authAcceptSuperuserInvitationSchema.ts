@@ -10,17 +10,28 @@ import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { superuserInvitationCodeVerifySchema } from "./superuserInvitationCodeVerifySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SessionLoginResponse
+ */
 export const authAcceptSuperuserInvitationStatus200Schema =
   sessionLoginResponseSchema;
 
-export const authAcceptSuperuserInvitationStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAcceptSuperuserInvitationStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAcceptSuperuserInvitationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authacceptsuperuserinvitation
+ */
 export const authAcceptSuperuserInvitationStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -35,5 +46,8 @@ export const authAcceptSuperuserInvitationErrorSchema = z.union([
   authAcceptSuperuserInvitationStatus429Schema,
 ]);
 
+/**
+ * SuperuserInvitationCodeVerify
+ */
 export const authAcceptSuperuserInvitationBodySchema =
   superuserInvitationCodeVerifySchema;

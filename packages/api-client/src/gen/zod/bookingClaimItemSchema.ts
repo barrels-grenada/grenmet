@@ -6,9 +6,17 @@
 import * as z from "zod";
 import { bookingClaimOutcomeSchema } from "./bookingClaimOutcomeSchema.js";
 
+/**
+ * BookingClaimItem
+ */
 export const bookingClaimItemSchema = z.object({
+  /**
+   * Booking Id
+   */
   booking_id: z.uuid(),
-  outcome: bookingClaimOutcomeSchema.describe(
-    "`claimed`: linked now. `already_claimed`: the account already held it, nothing changed. `not_claimable`: refused, with no reason given: not the caller's verified address, erased, or held by another account; an unknown id answers the same."
-  ),
+  /**
+   * BookingClaimOutcome
+   * `claimed`: linked now. `already_claimed`: the account already held it, nothing changed. `not_claimable`: refused, with no reason given: not the caller's verified address, erased, or held by another account; an unknown id answers the same.
+   */
+  outcome: bookingClaimOutcomeSchema,
 });

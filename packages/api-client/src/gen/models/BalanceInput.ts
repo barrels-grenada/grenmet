@@ -11,7 +11,6 @@ export type BalanceInput = {
   /**
    * @minLength 5
    * @maxLength 200
-   * @type string
    */
   reason: string;
 };

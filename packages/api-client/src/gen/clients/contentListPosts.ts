@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContentListPostsOptions,
-  ContentListPostsResponses,
-} from "../models/ContentListPosts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DeliveryAdminList } from "../models/DeliveryAdminList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContentListPostsResponses = {
+  "200": DeliveryAdminList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/content-distribution/admin/posts`
  * @description One row per post and platform, newest first. status is pending, scheduled, posted (live on the platform; external_id is its id), dry_run_sent (not sent live; reason says why), skipped (not sent; reason says why), failed (the outbox is retrying; error says why) or dead (given up; error says why). Needs the social publishing permission.
  * @summary List social posts and their per-platform status
- * {@link /api/v1/content-distribution/admin/posts}
  */
 export function contentListPosts<ThrowOnError extends boolean = true>(
-  options: Options<ContentListPostsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        slug?: string | null;
+        collection?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<ContentListPostsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<ContentListPostsResponses, ThrowOnError>>(
+    apiClient<ContentListPostsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/content-distribution/admin/posts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ContentListPostsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

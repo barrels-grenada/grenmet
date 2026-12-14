@@ -4,34 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsUpdateManagedListingOptions,
-  EventsUpdateManagedListingResponses,
-} from "../models/EventsUpdateManagedListing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ListingUpsert } from "../models/ListingUpsert.js";
+import type { ManagedListing } from "../models/ManagedListing.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUpdateManagedListingResponses = {
+  "200": ManagedListing;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PUT /api/v1/events/manage/listings/{listing_id}`
  * @description Replace a listing's details and tiers.
  * @summary Update an event listing
- * {@link /api/v1/events/manage/listings/:listing_id}
  */
 export function eventsUpdateManagedListing<ThrowOnError extends boolean = true>(
-  options: Options<EventsUpdateManagedListingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ListingUpsert;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EventsUpdateManagedListingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsUpdateManagedListingResponses, ThrowOnError>
+  >(
+    apiClient<EventsUpdateManagedListingResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/events/manage/listings/{listing_id}",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsUpdateManagedListingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

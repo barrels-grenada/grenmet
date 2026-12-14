@@ -11,29 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authLoginSession } from "../clients/authLoginSession.js";
-import type {
-  AuthLoginSessionOptions,
-  AuthLoginSessionStatus200,
-  AuthLoginSessionStatus400,
-  AuthLoginSessionStatus422,
-  AuthLoginSessionStatus429,
-} from "../models/AuthLoginSession.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginRequest } from "../models/SessionLoginRequest.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthLoginSessionStatus429 = ApiError | ErrorMessage;
+
+type AuthLoginSessionOptions = {
+  body: SessionLoginRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authLoginSessionMutationKey = () =>
   [{ url: "/api/v1/auth/sessions" }] as const;
 
 export function authLoginSessionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authLoginSessionMutationKey();
   return mutationOptions<
-    AuthLoginSessionStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthLoginSessionStatus400
-      | AuthLoginSessionStatus422
-      | AuthLoginSessionStatus429
+      ApiError | ValidationErrorResponse | AuthLoginSessionStatus429
     >,
     AuthLoginSessionOptions,
     TContext
@@ -46,24 +54,31 @@ export function authLoginSessionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/sessions`
  * @description Authenticate a user, create an opaque persisted session, and mint a short-lived access token.
  * @summary Create a persisted web session
- * {@link /api/v1/auth/sessions}
  */
 export function useAuthLoginSession<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthLoginSessionStatus200,
+      SessionLoginResponse,
       ResponseErrorConfig<
-        | AuthLoginSessionStatus400
-        | AuthLoginSessionStatus422
-        | AuthLoginSessionStatus429
+        ApiError | ValidationErrorResponse | AuthLoginSessionStatus429
       >,
       AuthLoginSessionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,22 +90,18 @@ export function useAuthLoginSession<TContext>(
   const baseOptions = authLoginSessionMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthLoginSessionStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthLoginSessionStatus400
-      | AuthLoginSessionStatus422
-      | AuthLoginSessionStatus429
+      ApiError | ValidationErrorResponse | AuthLoginSessionStatus429
     >,
     AuthLoginSessionOptions,
     TContext
   >;
 
   return useMutation<
-    AuthLoginSessionStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthLoginSessionStatus400
-      | AuthLoginSessionStatus422
-      | AuthLoginSessionStatus429
+      ApiError | ValidationErrorResponse | AuthLoginSessionStatus429
     >,
     AuthLoginSessionOptions,
     TContext
@@ -102,11 +113,9 @@ export function useAuthLoginSession<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthLoginSessionStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthLoginSessionStatus400
-      | AuthLoginSessionStatus422
-      | AuthLoginSessionStatus429
+      ApiError | ValidationErrorResponse | AuthLoginSessionStatus429
     >,
     AuthLoginSessionOptions,
     TContext

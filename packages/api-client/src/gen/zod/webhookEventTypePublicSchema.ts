@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * WebhookEventTypePublic
+ */
 export const webhookEventTypePublicSchema = z.object({
+  /**
+   * Key
+   */
   key: z.string(),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * Data Schema
+   */
   data_schema: z.looseObject({}),
 });

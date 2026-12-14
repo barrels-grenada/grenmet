@@ -5,12 +5,27 @@
 
 import * as z from "zod";
 
+/**
+ * DepartmentCreate
+ */
 export const departmentCreateSchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  code: z.union([z.string().min(1).max(100), z.null()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Code
+   */
+  code: z.union([z.string().min(1).max(100), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z
     .string()
     .max(100)
     .regex(/^[a-z0-9_-]+$/),
+  /**
+   * Name
+   */
   name: z.string().max(255),
 });

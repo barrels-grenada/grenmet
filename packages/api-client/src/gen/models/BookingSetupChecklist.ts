@@ -8,7 +8,6 @@ import type { BookingSetupItemKey } from "./BookingSetupItemKey.js";
 
 /**
  * @description What a business still needs before it can open online booking.
- * @type object
  */
 export type BookingSetupChecklist = {
   items: BookingSetupItem[];

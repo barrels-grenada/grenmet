@@ -5,17 +5,14 @@
 
 /**
  * @description The versions shown on the "Agree" screen; they must be the current ones.
- * @type object
  */
 export type TermsAccept = {
   /**
    * @maxLength 20
-   * @type string
    */
   terms_version: string;
   /**
    * @maxLength 20
-   * @type string
    */
   privacy_version: string;
 };

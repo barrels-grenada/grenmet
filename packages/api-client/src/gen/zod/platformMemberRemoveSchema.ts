@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PlatformMemberRemove
+ */
 export const platformMemberRemoveSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z.string().min(10).max(500),
 });

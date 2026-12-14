@@ -11,28 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { pushSubscribe } from "../clients/pushSubscribe.js";
-import type {
-  PushSubscribeOptions,
-  PushSubscribeStatus201,
-  PushSubscribeStatus400,
-  PushSubscribeStatus422,
-  PushSubscribeStatus503,
-} from "../models/PushSubscribe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PushAccepted } from "../models/PushAccepted.js";
+import type { PushSubscribeRequest } from "../models/PushSubscribeRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PushSubscribeOptions = {
+  body: PushSubscribeRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const pushSubscribeMutationKey = () =>
   [{ url: "/api/v1/push/subscriptions" }] as const;
 
 export function pushSubscribeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = pushSubscribeMutationKey();
   return mutationOptions<
-    PushSubscribeStatus201,
-    ResponseErrorConfig<
-      PushSubscribeStatus400 | PushSubscribeStatus422 | PushSubscribeStatus503
-    >,
+    PushAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
     PushSubscribeOptions,
     TContext
   >({
@@ -44,22 +49,29 @@ export function pushSubscribeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/push/subscriptions`
  * @description Stores a browser PushSubscription for the list. Public and browser-origin only; the endpoint must belong to a known push service.
  * @summary Subscribe a browser to push alerts
- * {@link /api/v1/push/subscriptions}
  */
 export function usePushSubscribe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PushSubscribeStatus201,
-      ResponseErrorConfig<
-        PushSubscribeStatus400 | PushSubscribeStatus422 | PushSubscribeStatus503
-      >,
+      PushAccepted,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
       PushSubscribeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -70,19 +82,15 @@ export function usePushSubscribe<TContext>(
   const baseOptions = pushSubscribeMutationOptions(
     config
   ) as UseMutationOptions<
-    PushSubscribeStatus201,
-    ResponseErrorConfig<
-      PushSubscribeStatus400 | PushSubscribeStatus422 | PushSubscribeStatus503
-    >,
+    PushAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
     PushSubscribeOptions,
     TContext
   >;
 
   return useMutation<
-    PushSubscribeStatus201,
-    ResponseErrorConfig<
-      PushSubscribeStatus400 | PushSubscribeStatus422 | PushSubscribeStatus503
-    >,
+    PushAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
     PushSubscribeOptions,
     TContext
   >(
@@ -93,10 +101,8 @@ export function usePushSubscribe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PushSubscribeStatus201,
-    ResponseErrorConfig<
-      PushSubscribeStatus400 | PushSubscribeStatus422 | PushSubscribeStatus503
-    >,
+    PushAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
     PushSubscribeOptions,
     TContext
   >;

@@ -10,19 +10,31 @@ import { bookingPublicBusinessPageSchema } from "./bookingPublicBusinessPageSche
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Q
+ */
 export const bookingsListPublicBusinessesQueryQSchema = z
-  .union([z.string().max(80), z.null()])
+  .union([z.string().max(80), z.null().nullable()])
   .optional();
 
+/**
+ * Category
+ */
 export const bookingsListPublicBusinessesQueryCategorySchema = z
-  .union([z.string().max(80), z.null()])
+  .union([z.string().max(80), z.null().nullable()])
   .optional();
 
+/**
+ * Type
+ * Keep one business type.
+ */
 export const bookingsListPublicBusinessesQueryTypeSchema = z
-  .union([bookingBusinessTypeSchema, z.null()])
-  .optional()
-  .describe("Keep one business type.");
+  .union([bookingBusinessTypeSchema, z.null().nullable()])
+  .optional();
 
+/**
+ * Page
+ */
 export const bookingsListPublicBusinessesQueryPageSchema = z
   .int()
   .min(1)
@@ -30,14 +42,22 @@ export const bookingsListPublicBusinessesQueryPageSchema = z
   .optional()
   .default(1);
 
+/**
+ * BookingPublicBusinessPage
+ */
 export const bookingsListPublicBusinessesStatus200Schema =
   bookingPublicBusinessPageSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsListPublicBusinessesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingslistpublicbusinesses
+ */
 export const bookingsListPublicBusinessesStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,11 +72,8 @@ export const bookingsListPublicBusinessesErrorSchema = z.union([
 ]);
 
 export const bookingsListPublicBusinessesQuerySchema = z.object({
-  q: z.union([z.string().max(80), z.null()]).optional(),
-  category: z.union([z.string().max(80), z.null()]).optional(),
-  type: z
-    .union([bookingBusinessTypeSchema, z.null()])
-    .optional()
-    .describe("Keep one business type."),
-  page: z.int().min(1).max(1000).optional().default(1),
+  q: bookingsListPublicBusinessesQueryQSchema,
+  category: bookingsListPublicBusinessesQueryCategorySchema,
+  type: bookingsListPublicBusinessesQueryTypeSchema,
+  page: bookingsListPublicBusinessesQueryPageSchema,
 });

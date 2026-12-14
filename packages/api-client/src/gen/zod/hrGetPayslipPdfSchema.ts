@@ -7,38 +7,54 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Payslip Id
+ */
 export const hrGetPayslipPdfPathPayslipIdSchema = z.uuid();
 
 export const hrGetPayslipPdfStatus200Schema = z.instanceof(Blob);
 
-export const hrGetPayslipPdfStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPayslipPdfStatus400Schema = apiErrorSchema;
 
-export const hrGetPayslipPdfStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPayslipPdfStatus401Schema = apiErrorSchema;
 
-export const hrGetPayslipPdfStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPayslipPdfStatus403Schema = apiErrorSchema;
 
-export const hrGetPayslipPdfStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPayslipPdfStatus404Schema = apiErrorSchema;
 
-export const hrGetPayslipPdfStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPayslipPdfStatus409Schema = apiErrorSchema;
 
-export const hrGetPayslipPdfStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetPayslipPdfStatus422Schema = validationErrorResponseSchema;
 
-export const hrGetPayslipPdfStatus429Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetPayslipPdfStatus429Schema = apiErrorSchema;
 
 export const hrGetPayslipPdfResponseSchema = hrGetPayslipPdfStatus200Schema;
 
@@ -53,5 +69,5 @@ export const hrGetPayslipPdfErrorSchema = z.union([
 ]);
 
 export const hrGetPayslipPdfPathSchema = z.object({
-  payslip_id: z.uuid(),
+  payslip_id: hrGetPayslipPdfPathPayslipIdSchema,
 });

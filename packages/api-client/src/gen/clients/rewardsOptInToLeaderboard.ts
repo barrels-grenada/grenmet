@@ -4,34 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOptInToLeaderboardOptions,
-  RewardsOptInToLeaderboardResponses,
-} from "../models/RewardsOptInToLeaderboard.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsLeaderboardOptInCreate } from "../models/RewardsLeaderboardOptInCreate.js";
+import type { RewardsLeaderboardOptInPublic } from "../models/RewardsLeaderboardOptInPublic.js";
+import type { ScopeKind } from "../models/ScopeKind.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOptInToLeaderboardResponses = {
+  "200": RewardsLeaderboardOptInPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}`
  * @description Consent to appear on the organisation or trail board. Names stay hidden unless show_name is set; otherwise the alias (default 'Anonymous explorer') is shown. Answers 404 while its feature flag is off.
  * @summary Opt in to a leaderboard
- * {@link /api/v1/rewards/me/leaderboard-opt-ins/:scope_kind/:scope_id}
  */
 export function rewardsOptInToLeaderboard<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOptInToLeaderboardOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RewardsLeaderboardOptInCreate;
+      path: {
+        scope_kind: ScopeKind;
+        scope_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<RewardsOptInToLeaderboardResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOptInToLeaderboardResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOptInToLeaderboardResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOptInToLeaderboardResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

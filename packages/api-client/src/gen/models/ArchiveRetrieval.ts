@@ -6,21 +6,17 @@
 export type ArchiveRetrieval = {
   /**
    * @default 'downloaded'
-   * @type string | undefined
    */
   event_kind?: string;
   checked_at?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_imported?: boolean;
   id: string;
   retrieved_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   recorded_at: string;
   image_url: string;

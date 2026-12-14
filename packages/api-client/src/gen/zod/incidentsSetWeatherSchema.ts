@@ -9,43 +9,61 @@ import { incidentDetailSchema } from "./incidentDetailSchema.js";
 import { incidentWeatherSetSchema } from "./incidentWeatherSetSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Incident Id
+ */
 export const incidentsSetWeatherPathIncidentIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsSetWeatherHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const incidentsSetWeatherStatus200Schema = incidentDetailSchema.describe(
-  "Checks in order, the timeline oldest first, notes oldest first. Private\nnotes appear only for holders of ``incidents.incidents.private``."
-);
+/**
+ * IncidentDetail
+ * Checks in order, the timeline oldest first, notes oldest first. Private
+ * notes appear only for holders of ``incidents.incidents.private``.
+ */
+export const incidentsSetWeatherStatus200Schema = incidentDetailSchema;
 
-export const incidentsSetWeatherStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsSetWeatherStatus400Schema = apiErrorSchema;
 
-export const incidentsSetWeatherStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsSetWeatherStatus401Schema = apiErrorSchema;
 
-export const incidentsSetWeatherStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsSetWeatherStatus403Schema = apiErrorSchema;
 
-export const incidentsSetWeatherStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsSetWeatherStatus404Schema = apiErrorSchema;
 
-export const incidentsSetWeatherStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsSetWeatherStatus409Schema = apiErrorSchema;
 
-export const incidentsSetWeatherStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const incidentsSetWeatherStatus422Schema = validationErrorResponseSchema;
 
 export const incidentsSetWeatherResponseSchema =
   incidentsSetWeatherStatus200Schema;
@@ -59,19 +77,17 @@ export const incidentsSetWeatherErrorSchema = z.union([
   incidentsSetWeatherStatus422Schema,
 ]);
 
-export const incidentsSetWeatherBodySchema = incidentWeatherSetSchema.describe(
-  "Leave ``report`` out to look the report up from Met Service observations\n(the METAR or SPECI nearest the incident's time). Send it to type one in."
-);
+/**
+ * IncidentWeatherSet
+ * Leave ``report`` out to look the report up from Met Service observations
+ * (the METAR or SPECI nearest the incident's time). Send it to type one in.
+ */
+export const incidentsSetWeatherBodySchema = incidentWeatherSetSchema;
 
 export const incidentsSetWeatherPathSchema = z.object({
-  incident_id: z.string(),
+  incident_id: incidentsSetWeatherPathIncidentIdSchema,
 });
 
 export const incidentsSetWeatherHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": incidentsSetWeatherHeaderXBarrelsOrganisationSchema,
 });

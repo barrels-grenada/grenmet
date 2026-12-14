@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * RewardsTrailStopCreate
+ */
 export const rewardsTrailStopCreateSchema = z.object({
+  /**
+   * Label
+   */
   label: z.string().min(1).max(120),
-  venue_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Venue Id
+   */
+  venue_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Required Check In
+   */
   required_check_in: z.boolean().optional().default(true),
 });

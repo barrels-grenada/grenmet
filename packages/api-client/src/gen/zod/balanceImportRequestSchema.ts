@@ -5,14 +5,32 @@
 
 import * as z from "zod";
 
-export const balanceImportRequestSchema = z
-  .object({
-    organisation_id: z.string().max(100),
-    source: z.string().min(3).max(100),
-    as_of: z.iso.date(),
-    csv: z.string().min(1).max(500000),
-    apply: z.boolean().optional().default(false),
-  })
-  .describe(
-    "Opening leave balances from a spreadsheet export (for example HrPlus).\n\nThe CSV needs the columns ``employee_number``, ``leave_type`` (an exact leave\ntype code) and ``balance``; other columns, such as names, are ignored and never\nstored. Nothing is posted unless ``apply`` is true and every row is valid."
-  );
+/**
+ * BalanceImportRequest
+ * Opening leave balances from a spreadsheet export (for example HrPlus).
+ * The CSV needs the columns ``employee_number``, ``leave_type`` (an exact leave
+ * type code) and ``balance``; other columns, such as names, are ignored and never
+ * stored. Nothing is posted unless ``apply`` is true and every row is valid.
+ */
+export const balanceImportRequestSchema = z.object({
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string().max(100),
+  /**
+   * Source
+   */
+  source: z.string().min(3).max(100),
+  /**
+   * As Of
+   */
+  as_of: z.iso.date(),
+  /**
+   * Csv
+   */
+  csv: z.string().min(1).max(500000),
+  /**
+   * Apply
+   */
+  apply: z.boolean().optional().default(false),
+});

@@ -5,8 +5,11 @@
 
 import * as z from "zod";
 
-export const bookingDepositCollectionSchema = z
-  .enum(["online", "business"])
-  .describe(
-    "Who collects the deposit. ``online``: Barrels does, through payments (today's\nbehaviour). ``business``: the customer pays the business by hand (PayPal, bank\ntransfer, cash), outside Barrels; the booking only shows the amount and the\nbusiness's instructions."
-  );
+/**
+ * BookingDepositCollection
+ * Who collects the deposit. ``online``: Barrels does, through payments (today's
+ * behaviour). ``business``: the customer pays the business by hand (PayPal, bank
+ * transfer, cash), outside Barrels; the booking only shows the amount and the
+ * business's instructions.
+ */
+export const bookingDepositCollectionSchema = z.enum(["online", "business"]);

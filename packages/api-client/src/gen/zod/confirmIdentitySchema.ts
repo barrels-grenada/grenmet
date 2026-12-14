@@ -5,12 +5,24 @@
 
 import * as z from "zod";
 
-export const confirmIdentitySchema = z
-  .object({
-    password: z.union([z.string().max(128), z.null()]).optional(),
-    email_code: z.union([z.string().min(6).max(64), z.null()]).optional(),
-    code: z.union([z.string().min(6).max(10), z.null()]).optional(),
-  })
-  .describe(
-    "The proof this account needs: its password, or the ``email_code`` mailed to it\nwhen it has none, and ``code`` (an authenticator code) when two-step is on."
-  );
+/**
+ * ConfirmIdentity
+ * The proof this account needs: its password, or the ``email_code`` mailed to it
+ * when it has none, and ``code`` (an authenticator code) when two-step is on.
+ */
+export const confirmIdentitySchema = z.object({
+  /**
+   * Password
+   */
+  password: z.union([z.string().max(128), z.null().nullable()]).optional(),
+  /**
+   * Email Code
+   */
+  email_code: z
+    .union([z.string().min(6).max(64), z.null().nullable()])
+    .optional(),
+  /**
+   * Code
+   */
+  code: z.union([z.string().min(6).max(10), z.null().nullable()]).optional(),
+});

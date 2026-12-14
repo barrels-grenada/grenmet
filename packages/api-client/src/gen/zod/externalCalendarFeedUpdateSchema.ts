@@ -5,9 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * ExternalCalendarFeedUpdate
+ */
 export const externalCalendarFeedUpdateSchema = z.object({
-  enabled: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Enabled
+   */
+  enabled: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Stale After Minutes
+   */
   stale_after_minutes: z
-    .union([z.int().min(15).max(1440), z.null()])
+    .union([z.int().min(15).max(1440), z.null().nullable()])
     .optional(),
 });

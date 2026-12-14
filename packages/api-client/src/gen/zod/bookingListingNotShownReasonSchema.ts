@@ -5,16 +5,17 @@
 
 import * as z from "zod";
 
-export const bookingListingNotShownReasonSchema = z
-  .enum([
-    "not_listed",
-    "not_approved",
-    "booking_closed",
-    "paused",
-    "no_active_service",
-    "not_entitled",
-    "organisation_inactive",
-  ])
-  .describe(
-    "Why a business is not on the home page. The values are the keys of\n``service.listing_conditions``."
-  );
+/**
+ * BookingListingNotShownReason
+ * Why a business is not on the home page. The values are the keys of
+ * ``service.listing_conditions``.
+ */
+export const bookingListingNotShownReasonSchema = z.enum([
+  "not_listed",
+  "not_approved",
+  "booking_closed",
+  "paused",
+  "no_active_service",
+  "not_entitled",
+  "organisation_inactive",
+]);

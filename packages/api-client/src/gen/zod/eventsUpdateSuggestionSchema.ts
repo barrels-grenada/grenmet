@@ -10,27 +10,44 @@ import { suggestionPublicSchema } from "./suggestionPublicSchema.js";
 import { suggestionUpdateSchema } from "./suggestionUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Suggestion Id
+ */
 export const eventsUpdateSuggestionPathSuggestionIdSchema = z.uuid();
 
+/**
+ * SuggestionPublic
+ */
 export const eventsUpdateSuggestionStatus200Schema = suggestionPublicSchema;
 
-export const eventsUpdateSuggestionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateSuggestionStatus401Schema = apiErrorSchema;
 
-export const eventsUpdateSuggestionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateSuggestionStatus403Schema = apiErrorSchema;
 
-export const eventsUpdateSuggestionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateSuggestionStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsUpdateSuggestionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsupdatesuggestion
+ */
 export const eventsUpdateSuggestionStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -47,8 +64,11 @@ export const eventsUpdateSuggestionErrorSchema = z.union([
   eventsUpdateSuggestionStatus429Schema,
 ]);
 
+/**
+ * SuggestionUpdate
+ */
 export const eventsUpdateSuggestionBodySchema = suggestionUpdateSchema;
 
 export const eventsUpdateSuggestionPathSchema = z.object({
-  suggestion_id: z.uuid(),
+  suggestion_id: eventsUpdateSuggestionPathSuggestionIdSchema,
 });

@@ -5,19 +5,14 @@
 
 /**
  * @description Gift a souvenir copy of a stamp you earned at a venue to another account.
- * @type object
  */
 export type RewardsGiftCreate = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   recipient_email: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   venue_id: string;
 };

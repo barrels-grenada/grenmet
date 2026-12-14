@@ -7,19 +7,16 @@ export type IncidentChecklistItemCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   label: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   required?: boolean;
   /**
    * @minimum 0
    * @maximum 1000
    * @default 0
-   * @type integer | undefined
    */
   position?: number;
 };

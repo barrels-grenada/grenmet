@@ -14,7 +14,6 @@ export type FeatureFlagAdmin = {
   /**
    * @description Who a flag is on for. Any matching rule includes the subject; the
    * environment allowlist (when not empty) gates all of them.
-   * @type object
    */
   audience: FeatureFlagAudience;
   success_metric: string | null;
@@ -23,15 +22,11 @@ export type FeatureFlagAdmin = {
   review_by: string | null;
   stale: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

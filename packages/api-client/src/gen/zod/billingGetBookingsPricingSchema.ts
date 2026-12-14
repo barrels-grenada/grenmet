@@ -7,24 +7,33 @@ import * as z from "zod";
 import { bookingsPricingSchema } from "./bookingsPricingSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Staff Logins
+ */
 export const billingGetBookingsPricingQueryStaffLoginsSchema = z
-  .union([z.int().min(1).max(100), z.null()])
+  .union([z.int().min(1).max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Premium
+ */
 export const billingGetBookingsPricingQueryPremiumSchema = z
   .boolean()
   .optional()
   .default(false);
 
-export const billingGetBookingsPricingStatus200Schema =
-  bookingsPricingSchema.describe(
-    "The Bookings price list in XCD minor units, with an optional worked quote."
-  );
+/**
+ * BookingsPricing
+ * The Bookings price list in XCD minor units, with an optional worked quote.
+ */
+export const billingGetBookingsPricingStatus200Schema = bookingsPricingSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingGetBookingsPricingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingGetBookingsPricingResponseSchema =
   billingGetBookingsPricingStatus200Schema;
@@ -33,6 +42,6 @@ export const billingGetBookingsPricingErrorSchema =
   billingGetBookingsPricingStatus422Schema;
 
 export const billingGetBookingsPricingQuerySchema = z.object({
-  staff_logins: z.union([z.int().min(1).max(100), z.null()]).optional(),
-  premium: z.boolean().optional().default(false),
+  staff_logins: billingGetBookingsPricingQueryStaffLoginsSchema,
+  premium: billingGetBookingsPricingQueryPremiumSchema,
 });

@@ -4,61 +4,47 @@
  */
 
 import * as z from "zod";
-import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingEventPublicSchema } from "./ticketingEventPublicSchema.js";
 import { ticketingGateCountSchema } from "./ticketingGateCountSchema.js";
-import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TicketingEventSummary
+ */
 export const ticketingEventSummarySchema = z.object({
+  /**
+   * TicketingEventPublic
+   */
   event: ticketingEventPublicSchema,
-  issued: z.int().describe("Valid and void tickets imported."),
+  /**
+   * Issued
+   * Valid and void tickets imported.
+   */
+  issued: z.int(),
+  /**
+   * Void
+   */
   void: z.int(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
-  not_yet_in: z.int().describe("Valid tickets not yet admitted."),
-  duplicates_refused: z
-    .int()
-    .describe("Live scans of an already admitted ticket, refused."),
-  offline_conflicts: z
-    .int()
-    .optional()
-    .default(0)
-    .describe(
-      "Offline admissions that the server could not record when the phone synced: the ticket was already admitted elsewhere, void, unknown or the event had closed. The person was let in at the gate."
-    ),
+  /**
+   * Not Yet In
+   * Valid tickets not yet admitted.
+   */
+  not_yet_in: z.int(),
+  /**
+   * Duplicates Refused
+   * Live scans of an already admitted ticket, refused.
+   */
+  duplicates_refused: z.int(),
+  /**
+   * Offline Conflicts
+   * Offline admissions that the server could not record when the phone synced: the ticket was already admitted elsewhere, void, unknown or the event had closed. The person was let in at the gate.
+   */
+  offline_conflicts: z.int().optional().default(0),
+  /**
+   * Admitted By Gate
+   */
   admitted_by_gate: z.array(ticketingGateCountSchema),
-});
-
-export const ticketingEventSummaryPathEventIdSchema = z.uuid();
-
-export const ticketingEventSummaryStatus200Schema = ticketingEventSummarySchema;
-
-export const ticketingEventSummaryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
-export const ticketingEventSummaryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
-export const ticketingEventSummaryStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
-export const ticketingEventSummaryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
-
-export const ticketingEventSummaryResponseSchema =
-  ticketingEventSummaryStatus200Schema;
-
-export const ticketingEventSummaryErrorSchema = z.union([
-  ticketingEventSummaryStatus401Schema,
-  ticketingEventSummaryStatus403Schema,
-  ticketingEventSummaryStatus404Schema,
-  ticketingEventSummaryStatus422Schema,
-]);
-
-export const ticketingEventSummaryPathSchema = z.object({
-  event_id: z.uuid(),
 });

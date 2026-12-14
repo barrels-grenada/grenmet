@@ -8,20 +8,28 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { hrDashboardPublicSchema } from "./hrDashboardPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * HrDashboardPublic
+ */
 export const hrGetHrDashboardStatus200Schema = hrDashboardPublicSchema;
 
-export const hrGetHrDashboardStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetHrDashboardStatus401Schema = apiErrorSchema;
 
-export const hrGetHrDashboardStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetHrDashboardStatus403Schema = apiErrorSchema;
 
-export const hrGetHrDashboardStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetHrDashboardStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetHrDashboardResponseSchema = hrGetHrDashboardStatus200Schema;
 

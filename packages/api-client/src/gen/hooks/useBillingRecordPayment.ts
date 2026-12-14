@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingRecordPayment } from "../clients/billingRecordPayment.js";
-import type {
-  BillingRecordPaymentOptions,
-  BillingRecordPaymentStatus201,
-  BillingRecordPaymentStatus400,
-  BillingRecordPaymentStatus401,
-  BillingRecordPaymentStatus403,
-  BillingRecordPaymentStatus404,
-  BillingRecordPaymentStatus409,
-  BillingRecordPaymentStatus422,
-} from "../models/BillingRecordPayment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { PaymentCreate } from "../models/PaymentCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingRecordPaymentOptions = {
+  body: PaymentCreate;
+  path: {
+    invoice_id: string;
+  };
+  query?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const billingRecordPaymentMutationKey = () =>
   [{ url: "/api/v1/billing/invoices/:invoice_id/payments" }] as const;
 
 export function billingRecordPaymentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingRecordPaymentMutationKey();
   return mutationOptions<
-    BillingRecordPaymentStatus201,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingRecordPaymentStatus400
-      | BillingRecordPaymentStatus401
-      | BillingRecordPaymentStatus403
-      | BillingRecordPaymentStatus404
-      | BillingRecordPaymentStatus409
-      | BillingRecordPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BillingRecordPaymentOptions,
     TContext
@@ -58,27 +66,36 @@ export function billingRecordPaymentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/billing/invoices/{invoice_id}/payments`
  * @description Record a bank transfer, cash or cheque payment. Partial payments move the invoice to partially paid; paying the balance marks it paid. A payment above the outstanding balance is rejected (422). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true` instead of recording the payment twice; the same key with another body is 409.
  * @summary Record a manual payment
- * {@link /api/v1/billing/invoices/:invoice_id/payments}
  */
 export function useBillingRecordPayment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingRecordPaymentStatus201,
+      InvoiceDetailPublic,
       ResponseErrorConfig<
-        | BillingRecordPaymentStatus400
-        | BillingRecordPaymentStatus401
-        | BillingRecordPaymentStatus403
-        | BillingRecordPaymentStatus404
-        | BillingRecordPaymentStatus409
-        | BillingRecordPaymentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BillingRecordPaymentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useBillingRecordPayment<TContext>(
   const baseOptions = billingRecordPaymentMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingRecordPaymentStatus201,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingRecordPaymentStatus400
-      | BillingRecordPaymentStatus401
-      | BillingRecordPaymentStatus403
-      | BillingRecordPaymentStatus404
-      | BillingRecordPaymentStatus409
-      | BillingRecordPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BillingRecordPaymentOptions,
     TContext
   >;
 
   return useMutation<
-    BillingRecordPaymentStatus201,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingRecordPaymentStatus400
-      | BillingRecordPaymentStatus401
-      | BillingRecordPaymentStatus403
-      | BillingRecordPaymentStatus404
-      | BillingRecordPaymentStatus409
-      | BillingRecordPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BillingRecordPaymentOptions,
     TContext
@@ -123,14 +140,14 @@ export function useBillingRecordPayment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingRecordPaymentStatus201,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingRecordPaymentStatus400
-      | BillingRecordPaymentStatus401
-      | BillingRecordPaymentStatus403
-      | BillingRecordPaymentStatus404
-      | BillingRecordPaymentStatus409
-      | BillingRecordPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BillingRecordPaymentOptions,
     TContext

@@ -9,21 +9,35 @@ import { siteSubscribeRequestSchema } from "./siteSubscribeRequestSchema.js";
 import { subscribeAcceptedSchema } from "./subscribeAcceptedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site Key
+ */
 export const subscriptionsSubscribeToSitePathSiteKeySchema = z.string().max(40);
 
+/**
+ * SubscribeAccepted
+ */
 export const subscriptionsSubscribeToSiteStatus202Schema =
   subscribeAcceptedSchema;
 
-export const subscriptionsSubscribeToSiteStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSubscribeToSiteStatus400Schema = apiErrorSchema;
 
-export const subscriptionsSubscribeToSiteStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSubscribeToSiteStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsSubscribeToSiteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsSubscribeToSiteResponseSchema =
   subscriptionsSubscribeToSiteStatus202Schema;
@@ -34,11 +48,13 @@ export const subscriptionsSubscribeToSiteErrorSchema = z.union([
   subscriptionsSubscribeToSiteStatus422Schema,
 ]);
 
+/**
+ * SiteSubscribeRequest
+ * Subscribe to the list of the public site named in the path.
+ */
 export const subscriptionsSubscribeToSiteBodySchema =
-  siteSubscribeRequestSchema.describe(
-    "Subscribe to the list of the public site named in the path."
-  );
+  siteSubscribeRequestSchema;
 
 export const subscriptionsSubscribeToSitePathSchema = z.object({
-  site_key: z.string().max(40),
+  site_key: subscriptionsSubscribeToSitePathSiteKeySchema,
 });

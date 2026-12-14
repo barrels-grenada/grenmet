@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * PassportStopPublic
+ */
 export const passportStopPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Position
+   */
   position: z.int(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Required Check In
+   */
   required_check_in: z.boolean(),
-  stamped_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Stamped At
+   */
+  stamped_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

@@ -8,22 +8,31 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { guidanceOrganisationPublicSchema } from "./guidanceOrganisationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Modelslistorganisations
+ */
 export const modelsListOrganisationsStatus200Schema = z.array(
   guidanceOrganisationPublicSchema
 );
 
-export const modelsListOrganisationsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsListOrganisationsStatus401Schema = apiErrorSchema;
 
-export const modelsListOrganisationsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsListOrganisationsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const modelsListOrganisationsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const modelsListOrganisationsResponseSchema =
   modelsListOrganisationsStatus200Schema;

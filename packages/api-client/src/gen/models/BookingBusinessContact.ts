@@ -6,7 +6,6 @@
 /**
  * @description How a customer reaches the business by hand. Each is null when the
  * business has not set it; show only the ones that are set.
- * @type object
  */
 export type BookingBusinessContact = {
   /**

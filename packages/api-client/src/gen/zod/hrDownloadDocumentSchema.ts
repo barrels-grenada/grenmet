@@ -7,26 +7,36 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Document Id
+ */
 export const hrDownloadDocumentPathDocumentIdSchema = z.uuid();
 
 export const hrDownloadDocumentStatus307Schema = z.unknown();
 
-export const hrDownloadDocumentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDownloadDocumentStatus401Schema = apiErrorSchema;
 
-export const hrDownloadDocumentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDownloadDocumentStatus403Schema = apiErrorSchema;
 
-export const hrDownloadDocumentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDownloadDocumentStatus404Schema = apiErrorSchema;
 
-export const hrDownloadDocumentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrDownloadDocumentStatus422Schema = validationErrorResponseSchema;
 
 export const hrDownloadDocumentStatus503Schema = z.unknown();
 
@@ -42,5 +52,5 @@ export const hrDownloadDocumentErrorSchema = z.union([
 ]);
 
 export const hrDownloadDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrDownloadDocumentPathDocumentIdSchema,
 });

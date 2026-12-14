@@ -8,7 +8,6 @@ import type { Title } from "./Title.js";
 
 /**
  * @description The signed-in person's own profile fields, for the account app's checklist.
- * @type object
  */
 export type AccountProfilePublic = {
   email: string;
@@ -21,19 +20,16 @@ export type AccountProfilePublic = {
   date_of_birth?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   kid_safe_defaults?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   date_of_birth_ever_set?: boolean;
   address?: GrenadaAddress | null;
   preferred_name?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   onboarding_skipped?: boolean;
 };

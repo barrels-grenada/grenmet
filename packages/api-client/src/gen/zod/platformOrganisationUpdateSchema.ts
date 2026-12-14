@@ -7,19 +7,27 @@ import * as z from "zod";
 import { organisationKindSchema } from "./organisationKindSchema.js";
 import { organisationStatusSchema } from "./organisationStatusSchema.js";
 
-export const platformOrganisationUpdateSchema = z
-  .object({
-    name: z.union([z.string().min(1).max(255), z.null()]).optional(),
-    slug: z
-      .union([
-        z
-          .string()
-          .max(100)
-          .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-        z.null(),
-      ])
-      .optional(),
-    status: z.union([organisationStatusSchema, z.null()]).optional(),
-    kind: z.union([organisationKindSchema, z.null()]).optional(),
-  })
-  .describe("Only the fields sent change. At least one is required.");
+/**
+ * PlatformOrganisationUpdate
+ * Only the fields sent change. At least one is required.
+ */
+export const platformOrganisationUpdateSchema = z.object({
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(255), z.null().nullable()]).optional(),
+  /**
+   * Slug
+   */
+  slug: z
+    .union([
+      z
+        .string()
+        .max(100)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      z.null().nullable(),
+    ])
+    .optional(),
+  status: z.union([organisationStatusSchema, z.null().nullable()]).optional(),
+  kind: z.union([organisationKindSchema, z.null().nullable()]).optional(),
+});

@@ -6,25 +6,20 @@
 export type PublicHolidayCreate = {
   name: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   holiday_date: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_recurring?: boolean;
   /**
    * @default 'GD'
-   * @type string | undefined
    */
   country_code?: string;
   source?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   needs_verification?: boolean;
 };

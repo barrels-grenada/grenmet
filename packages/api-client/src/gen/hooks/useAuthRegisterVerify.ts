@@ -11,34 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRegisterVerify } from "../clients/authRegisterVerify.js";
-import type {
-  AuthRegisterVerifyOptions,
-  AuthRegisterVerifyStatus201,
-  AuthRegisterVerifyStatus400,
-  AuthRegisterVerifyStatus401,
-  AuthRegisterVerifyStatus403,
-  AuthRegisterVerifyStatus404,
-  AuthRegisterVerifyStatus422,
-  AuthRegisterVerifyStatus429,
-} from "../models/AuthRegisterVerify.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyRegistered } from "../models/PasskeyRegistered.js";
+import type { PasskeyRegisterVerify } from "../models/PasskeyRegisterVerify.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRegisterVerifyStatus429 = ApiError | ErrorMessage;
+
+type AuthRegisterVerifyOptions = {
+  body: PasskeyRegisterVerify;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authRegisterVerifyMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/register/verify" }] as const;
 
 export function authRegisterVerifyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRegisterVerifyMutationKey();
   return mutationOptions<
-    AuthRegisterVerifyStatus201,
+    PasskeyRegistered,
     ResponseErrorConfig<
-      | AuthRegisterVerifyStatus400
-      | AuthRegisterVerifyStatus401
-      | AuthRegisterVerifyStatus403
-      | AuthRegisterVerifyStatus404
-      | AuthRegisterVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRegisterVerifyStatus429
     >,
     AuthRegisterVerifyOptions,
@@ -56,27 +63,36 @@ export function authRegisterVerifyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/register/verify`
  * @description Checks the challenge, origin, relying party, user verification and attestation, then stores the passkey, audits it and emails one notice to the account holder. The first passkey of a privileged account that is not a superuser also returns eight recovery codes, once, and ends the account's other sessions.
  * @summary Finish adding a passkey
- * {@link /api/v1/auth/passkeys/register/verify}
  */
 export function useAuthRegisterVerify<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRegisterVerifyStatus201,
+      PasskeyRegistered,
       ResponseErrorConfig<
-        | AuthRegisterVerifyStatus400
-        | AuthRegisterVerifyStatus401
-        | AuthRegisterVerifyStatus403
-        | AuthRegisterVerifyStatus404
-        | AuthRegisterVerifyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthRegisterVerifyStatus429
       >,
       AuthRegisterVerifyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,13 +104,13 @@ export function useAuthRegisterVerify<TContext>(
   const baseOptions = authRegisterVerifyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRegisterVerifyStatus201,
+    PasskeyRegistered,
     ResponseErrorConfig<
-      | AuthRegisterVerifyStatus400
-      | AuthRegisterVerifyStatus401
-      | AuthRegisterVerifyStatus403
-      | AuthRegisterVerifyStatus404
-      | AuthRegisterVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRegisterVerifyStatus429
     >,
     AuthRegisterVerifyOptions,
@@ -102,13 +118,13 @@ export function useAuthRegisterVerify<TContext>(
   >;
 
   return useMutation<
-    AuthRegisterVerifyStatus201,
+    PasskeyRegistered,
     ResponseErrorConfig<
-      | AuthRegisterVerifyStatus400
-      | AuthRegisterVerifyStatus401
-      | AuthRegisterVerifyStatus403
-      | AuthRegisterVerifyStatus404
-      | AuthRegisterVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRegisterVerifyStatus429
     >,
     AuthRegisterVerifyOptions,
@@ -121,13 +137,13 @@ export function useAuthRegisterVerify<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRegisterVerifyStatus201,
+    PasskeyRegistered,
     ResponseErrorConfig<
-      | AuthRegisterVerifyStatus400
-      | AuthRegisterVerifyStatus401
-      | AuthRegisterVerifyStatus403
-      | AuthRegisterVerifyStatus404
-      | AuthRegisterVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRegisterVerifyStatus429
     >,
     AuthRegisterVerifyOptions,

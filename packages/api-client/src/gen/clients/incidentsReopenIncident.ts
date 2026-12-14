@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsReopenIncidentOptions,
-  IncidentsReopenIncidentResponses,
-} from "../models/IncidentsReopenIncident.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { IncidentReopen } from "../models/IncidentReopen.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsReopenIncidentResponses = {
+  "200": IncidentDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/reopen`
  * @description Needs `incidents.incidents.reopen` and a reason, which goes on the timeline and the operations log.
  * @summary Reopen a closed incident
- * {@link /api/v1/incidents/org/incidents/:incident_id/reopen}
  */
 export function incidentsReopenIncident<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsReopenIncidentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentReopen;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsReopenIncidentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsReopenIncidentResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsReopenIncidentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/incidents/{incident_id}/reopen",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsReopenIncidentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

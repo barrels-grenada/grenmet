@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrReprocessTerminalPunches } from "../clients/hrReprocessTerminalPunches.js";
-import type {
-  HrReprocessTerminalPunchesOptions,
-  HrReprocessTerminalPunchesStatus200,
-  HrReprocessTerminalPunchesStatus400,
-  HrReprocessTerminalPunchesStatus401,
-  HrReprocessTerminalPunchesStatus403,
-  HrReprocessTerminalPunchesStatus422,
-} from "../models/HrReprocessTerminalPunches.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TerminalReprocessPublic } from "../models/TerminalReprocessPublic.js";
+import type { TerminalReprocessRequest } from "../models/TerminalReprocessRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrReprocessTerminalPunchesOptions = {
+  body: TerminalReprocessRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrReprocessTerminalPunchesMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/terminal-punches/reprocess" }] as const;
 
 export function hrReprocessTerminalPunchesMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrReprocessTerminalPunchesMutationKey();
   return mutationOptions<
-    HrReprocessTerminalPunchesStatus200,
+    TerminalReprocessPublic,
     ResponseErrorConfig<
-      | HrReprocessTerminalPunchesStatus400
-      | HrReprocessTerminalPunchesStatus401
-      | HrReprocessTerminalPunchesStatus403
-      | HrReprocessTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrReprocessTerminalPunchesOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrReprocessTerminalPunchesMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/terminal-punches/reprocess`
  * @description Runs the import decisions again for a department's UNMAPPED and NO_SHIFT punches, after a device mapping or roster change. Requires roster.manage in the department scope.
  * @summary Decide held terminal punches again
- * {@link /api/v1/hr/attendance/terminal-punches/reprocess}
  */
 export function useHrReprocessTerminalPunches<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrReprocessTerminalPunchesStatus200,
+      TerminalReprocessPublic,
       ResponseErrorConfig<
-        | HrReprocessTerminalPunchesStatus400
-        | HrReprocessTerminalPunchesStatus401
-        | HrReprocessTerminalPunchesStatus403
-        | HrReprocessTerminalPunchesStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrReprocessTerminalPunchesOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrReprocessTerminalPunches<TContext>(
   const baseOptions = hrReprocessTerminalPunchesMutationOptions(
     config
   ) as UseMutationOptions<
-    HrReprocessTerminalPunchesStatus200,
+    TerminalReprocessPublic,
     ResponseErrorConfig<
-      | HrReprocessTerminalPunchesStatus400
-      | HrReprocessTerminalPunchesStatus401
-      | HrReprocessTerminalPunchesStatus403
-      | HrReprocessTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrReprocessTerminalPunchesOptions,
     TContext
   >;
 
   return useMutation<
-    HrReprocessTerminalPunchesStatus200,
+    TerminalReprocessPublic,
     ResponseErrorConfig<
-      | HrReprocessTerminalPunchesStatus400
-      | HrReprocessTerminalPunchesStatus401
-      | HrReprocessTerminalPunchesStatus403
-      | HrReprocessTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrReprocessTerminalPunchesOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrReprocessTerminalPunches<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrReprocessTerminalPunchesStatus200,
+    TerminalReprocessPublic,
     ResponseErrorConfig<
-      | HrReprocessTerminalPunchesStatus400
-      | HrReprocessTerminalPunchesStatus401
-      | HrReprocessTerminalPunchesStatus403
-      | HrReprocessTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrReprocessTerminalPunchesOptions,
     TContext

@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthCreatePermissionOptions,
-  AuthCreatePermissionResponses,
-} from "../models/AuthCreatePermission.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PermissionCreate } from "../models/PermissionCreate.js";
+import type { PermissionPublic } from "../models/PermissionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreatePermissionResponses = {
+  "201": PermissionPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/permissions`
  * @description Create a permission (superuser only, on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`).
  * @summary Create permission
- * {@link /api/v1/auth/permissions}
  */
 export function authCreatePermission<ThrowOnError extends boolean = true>(
-  options: Options<AuthCreatePermissionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PermissionCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthCreatePermissionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthCreatePermissionResponses, ThrowOnError>>(
+    apiClient<AuthCreatePermissionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/permissions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthCreatePermissionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

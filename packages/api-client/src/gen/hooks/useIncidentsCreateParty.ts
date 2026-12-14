@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateParty } from "../clients/incidentsCreateParty.js";
-import type {
-  IncidentsCreatePartyOptions,
-  IncidentsCreatePartyStatus201,
-  IncidentsCreatePartyStatus400,
-  IncidentsCreatePartyStatus401,
-  IncidentsCreatePartyStatus403,
-  IncidentsCreatePartyStatus404,
-  IncidentsCreatePartyStatus409,
-  IncidentsCreatePartyStatus422,
-} from "../models/IncidentsCreateParty.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentPartyCreate } from "../models/IncidentPartyCreate.js";
+import type { IncidentPartyPublic } from "../models/IncidentPartyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreatePartyOptions = {
+  body: IncidentPartyCreate;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreatePartyMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents/:incident_id/parties" }] as const;
 
 export function incidentsCreatePartyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreatePartyMutationKey();
   return mutationOptions<
-    IncidentsCreatePartyStatus201,
+    IncidentPartyPublic,
     ResponseErrorConfig<
-      | IncidentsCreatePartyStatus400
-      | IncidentsCreatePartyStatus401
-      | IncidentsCreatePartyStatus403
-      | IncidentsCreatePartyStatus404
-      | IncidentsCreatePartyStatus409
-      | IncidentsCreatePartyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreatePartyOptions,
     TContext
@@ -58,27 +66,36 @@ export function incidentsCreatePartyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/parties`
  * @description Contact details and injury notes are personal data: they are returned only to holders of `incidents.incidents.private`. A closed incident refuses (409).
  * @summary Add a person involved or a witness
- * {@link /api/v1/incidents/org/incidents/:incident_id/parties}
  */
 export function useIncidentsCreateParty<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreatePartyStatus201,
+      IncidentPartyPublic,
       ResponseErrorConfig<
-        | IncidentsCreatePartyStatus400
-        | IncidentsCreatePartyStatus401
-        | IncidentsCreatePartyStatus403
-        | IncidentsCreatePartyStatus404
-        | IncidentsCreatePartyStatus409
-        | IncidentsCreatePartyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreatePartyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useIncidentsCreateParty<TContext>(
   const baseOptions = incidentsCreatePartyMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreatePartyStatus201,
+    IncidentPartyPublic,
     ResponseErrorConfig<
-      | IncidentsCreatePartyStatus400
-      | IncidentsCreatePartyStatus401
-      | IncidentsCreatePartyStatus403
-      | IncidentsCreatePartyStatus404
-      | IncidentsCreatePartyStatus409
-      | IncidentsCreatePartyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreatePartyOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreatePartyStatus201,
+    IncidentPartyPublic,
     ResponseErrorConfig<
-      | IncidentsCreatePartyStatus400
-      | IncidentsCreatePartyStatus401
-      | IncidentsCreatePartyStatus403
-      | IncidentsCreatePartyStatus404
-      | IncidentsCreatePartyStatus409
-      | IncidentsCreatePartyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreatePartyOptions,
     TContext
@@ -123,14 +140,14 @@ export function useIncidentsCreateParty<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreatePartyStatus201,
+    IncidentPartyPublic,
     ResponseErrorConfig<
-      | IncidentsCreatePartyStatus400
-      | IncidentsCreatePartyStatus401
-      | IncidentsCreatePartyStatus403
-      | IncidentsCreatePartyStatus404
-      | IncidentsCreatePartyStatus409
-      | IncidentsCreatePartyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreatePartyOptions,
     TContext

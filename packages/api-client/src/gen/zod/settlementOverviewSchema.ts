@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { settlementSummarySchema } from "./settlementSummarySchema.js";
 
+/**
+ * SettlementOverview
+ */
 export const settlementOverviewSchema = z.object({
+  /**
+   * Organiser Name
+   */
   organiser_name: z.string(),
+  /**
+   * Listings
+   */
   listings: z.array(settlementSummarySchema),
 });

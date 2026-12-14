@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOrgCreateChallenge } from "../clients/rewardsOrgCreateChallenge.js";
-import type {
-  RewardsOrgCreateChallengeOptions,
-  RewardsOrgCreateChallengeStatus201,
-  RewardsOrgCreateChallengeStatus400,
-  RewardsOrgCreateChallengeStatus401,
-  RewardsOrgCreateChallengeStatus403,
-  RewardsOrgCreateChallengeStatus404,
-  RewardsOrgCreateChallengeStatus409,
-  RewardsOrgCreateChallengeStatus422,
-} from "../models/RewardsOrgCreateChallenge.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsChallengeCreate } from "../models/RewardsChallengeCreate.js";
+import type { RewardsChallengePublic } from "../models/RewardsChallengePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgCreateChallengeOptions = {
+  body: RewardsChallengeCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgCreateChallengeMutationKey = () =>
   [{ url: "/api/v1/rewards/org/challenges" }] as const;
 
 export function rewardsOrgCreateChallengeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOrgCreateChallengeMutationKey();
   return mutationOptions<
-    RewardsOrgCreateChallengeStatus201,
+    RewardsChallengePublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateChallengeStatus400
-      | RewardsOrgCreateChallengeStatus401
-      | RewardsOrgCreateChallengeStatus403
-      | RewardsOrgCreateChallengeStatus404
-      | RewardsOrgCreateChallengeStatus409
-      | RewardsOrgCreateChallengeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateChallengeOptions,
     TContext
@@ -57,27 +63,36 @@ export function rewardsOrgCreateChallengeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/org/challenges`
  * @description A collective goal counted from check-ins and events attended inside the window. The reward is non-monetary text and creates no ledger value. Answers 404 while its feature flag is off.
  * @summary Create a community challenge
- * {@link /api/v1/rewards/org/challenges}
  */
 export function useRewardsOrgCreateChallenge<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOrgCreateChallengeStatus201,
+      RewardsChallengePublic,
       ResponseErrorConfig<
-        | RewardsOrgCreateChallengeStatus400
-        | RewardsOrgCreateChallengeStatus401
-        | RewardsOrgCreateChallengeStatus403
-        | RewardsOrgCreateChallengeStatus404
-        | RewardsOrgCreateChallengeStatus409
-        | RewardsOrgCreateChallengeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsOrgCreateChallengeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useRewardsOrgCreateChallenge<TContext>(
   const baseOptions = rewardsOrgCreateChallengeMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOrgCreateChallengeStatus201,
+    RewardsChallengePublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateChallengeStatus400
-      | RewardsOrgCreateChallengeStatus401
-      | RewardsOrgCreateChallengeStatus403
-      | RewardsOrgCreateChallengeStatus404
-      | RewardsOrgCreateChallengeStatus409
-      | RewardsOrgCreateChallengeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateChallengeOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOrgCreateChallengeStatus201,
+    RewardsChallengePublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateChallengeStatus400
-      | RewardsOrgCreateChallengeStatus401
-      | RewardsOrgCreateChallengeStatus403
-      | RewardsOrgCreateChallengeStatus404
-      | RewardsOrgCreateChallengeStatus409
-      | RewardsOrgCreateChallengeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateChallengeOptions,
     TContext
@@ -122,14 +137,14 @@ export function useRewardsOrgCreateChallenge<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOrgCreateChallengeStatus201,
+    RewardsChallengePublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateChallengeStatus400
-      | RewardsOrgCreateChallengeStatus401
-      | RewardsOrgCreateChallengeStatus403
-      | RewardsOrgCreateChallengeStatus404
-      | RewardsOrgCreateChallengeStatus409
-      | RewardsOrgCreateChallengeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateChallengeOptions,
     TContext

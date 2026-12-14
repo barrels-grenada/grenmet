@@ -8,7 +8,6 @@ import type { SynopticSlots } from "./SynopticSlots.js";
 export type SynopticImageGroup = {
   /**
    * @default ''
-   * @type string | undefined
    */
   productKey?: string;
   name: string;

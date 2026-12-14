@@ -7,7 +7,6 @@ export type StepUpRequestRef = {
   /**
    * @minLength 32
    * @maxLength 256
-   * @type string
    */
   request_id: string;
 };

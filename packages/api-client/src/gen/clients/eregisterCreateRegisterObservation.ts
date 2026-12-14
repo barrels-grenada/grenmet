@@ -4,39 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterCreateRegisterObservationOptions,
-  EregisterCreateRegisterObservationResponses,
-} from "../models/EregisterCreateRegisterObservation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EregisterValidationError } from "../models/EregisterValidationError.js";
+import type { RegisterObservationCreate } from "../models/RegisterObservationCreate.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterCreateRegisterObservationResponses = {
+  "200": RegisterObservationRead;
+  "201": RegisterObservationRead;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": EregisterValidationError | ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/eregister/observations`
  * @description Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site as provisional.
  * @summary Create a register observation
- * {@link /api/v1/eregister/observations}
  */
 export function eregisterCreateRegisterObservation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterCreateRegisterObservationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RegisterObservationCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterCreateRegisterObservationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterCreateRegisterObservationResponses, ThrowOnError>
+  >(
+    apiClient<EregisterCreateRegisterObservationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/eregister/observations",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterCreateRegisterObservationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

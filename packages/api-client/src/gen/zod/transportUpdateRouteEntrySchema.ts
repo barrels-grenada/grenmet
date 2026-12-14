@@ -9,34 +9,52 @@ import { transportRouteInputSchema } from "./transportRouteInputSchema.js";
 import { transportRouteSchema } from "./transportRouteSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Route Id
+ */
 export const transportUpdateRouteEntryPathRouteIdSchema = z.int();
 
+/**
+ * TransportRoute
+ */
 export const transportUpdateRouteEntryStatus200Schema = transportRouteSchema;
 
-export const transportUpdateRouteEntryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportUpdateRouteEntryStatus401Schema = apiErrorSchema;
 
-export const transportUpdateRouteEntryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportUpdateRouteEntryStatus403Schema = apiErrorSchema;
 
-export const transportUpdateRouteEntryStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportUpdateRouteEntryStatus404Schema = apiErrorSchema;
 
-export const transportUpdateRouteEntryStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportUpdateRouteEntryStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const transportUpdateRouteEntryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const transportUpdateRouteEntryStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportUpdateRouteEntryStatus503Schema = apiErrorSchema;
 
 export const transportUpdateRouteEntryResponseSchema =
   transportUpdateRouteEntryStatus200Schema;
@@ -50,8 +68,11 @@ export const transportUpdateRouteEntryErrorSchema = z.union([
   transportUpdateRouteEntryStatus503Schema,
 ]);
 
+/**
+ * TransportRouteInput
+ */
 export const transportUpdateRouteEntryBodySchema = transportRouteInputSchema;
 
 export const transportUpdateRouteEntryPathSchema = z.object({
-  route_id: z.int(),
+  route_id: transportUpdateRouteEntryPathRouteIdSchema,
 });

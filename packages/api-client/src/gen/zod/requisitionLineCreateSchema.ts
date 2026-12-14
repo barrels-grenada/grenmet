@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * RequisitionLineCreate
+ */
 export const requisitionLineCreateSchema = z.object({
+  /**
+   * Item Id
+   */
   item_id: z.uuid(),
+  /**
+   * Quantity
+   */
   quantity: z.int().max(1000000).gt(0),
 });

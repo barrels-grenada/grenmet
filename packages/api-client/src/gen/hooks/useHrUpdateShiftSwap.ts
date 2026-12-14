@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateShiftSwap } from "../clients/hrUpdateShiftSwap.js";
-import type {
-  HrUpdateShiftSwapOptions,
-  HrUpdateShiftSwapStatus200,
-  HrUpdateShiftSwapStatus400,
-  HrUpdateShiftSwapStatus401,
-  HrUpdateShiftSwapStatus403,
-  HrUpdateShiftSwapStatus404,
-  HrUpdateShiftSwapStatus422,
-} from "../models/HrUpdateShiftSwap.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRequestCreate } from "../models/ShiftSwapRequestCreate.js";
+import type { ShiftSwapRequestPublic } from "../models/ShiftSwapRequestPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateShiftSwapOptions = {
+  body: ShiftSwapRequestCreate;
+  path: {
+    shift_swap_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateShiftSwapMutationKey = () =>
   [{ url: "/api/v1/hr/shift-swaps/:shift_swap_id" }] as const;
 
 export function hrUpdateShiftSwapMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateShiftSwapMutationKey();
   return mutationOptions<
-    HrUpdateShiftSwapStatus200,
+    ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      | HrUpdateShiftSwapStatus400
-      | HrUpdateShiftSwapStatus401
-      | HrUpdateShiftSwapStatus403
-      | HrUpdateShiftSwapStatus404
-      | HrUpdateShiftSwapStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateShiftSwapOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateShiftSwapMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/shift-swaps/{shift_swap_id}`
  * @description Update a still-DRAFT shift swap request in place. Requires shift_swap.request.create.self permission and ownership.
  * @summary Edit a draft shift swap request
- * {@link /api/v1/hr/shift-swaps/:shift_swap_id}
  */
 export function useHrUpdateShiftSwap<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateShiftSwapStatus200,
+      ShiftSwapRequestPublic,
       ResponseErrorConfig<
-        | HrUpdateShiftSwapStatus400
-        | HrUpdateShiftSwapStatus401
-        | HrUpdateShiftSwapStatus403
-        | HrUpdateShiftSwapStatus404
-        | HrUpdateShiftSwapStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateShiftSwapOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateShiftSwap<TContext>(
   const baseOptions = hrUpdateShiftSwapMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateShiftSwapStatus200,
+    ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      | HrUpdateShiftSwapStatus400
-      | HrUpdateShiftSwapStatus401
-      | HrUpdateShiftSwapStatus403
-      | HrUpdateShiftSwapStatus404
-      | HrUpdateShiftSwapStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateShiftSwapOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateShiftSwapStatus200,
+    ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      | HrUpdateShiftSwapStatus400
-      | HrUpdateShiftSwapStatus401
-      | HrUpdateShiftSwapStatus403
-      | HrUpdateShiftSwapStatus404
-      | HrUpdateShiftSwapStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateShiftSwapOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateShiftSwap<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateShiftSwapStatus200,
+    ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      | HrUpdateShiftSwapStatus400
-      | HrUpdateShiftSwapStatus401
-      | HrUpdateShiftSwapStatus403
-      | HrUpdateShiftSwapStatus404
-      | HrUpdateShiftSwapStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateShiftSwapOptions,
     TContext

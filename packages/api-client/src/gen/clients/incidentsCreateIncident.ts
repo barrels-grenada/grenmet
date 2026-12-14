@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsCreateIncidentOptions,
-  IncidentsCreateIncidentResponses,
-} from "../models/IncidentsCreateIncident.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCreate } from "../models/IncidentCreate.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateIncidentResponses = {
+  "201": IncidentDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/incidents`
  * @description Starts as a draft with a reference such as `INC-2026-0001`. `occurred_at` defaults to now.
  * @summary Report an incident
- * {@link /api/v1/incidents/org/incidents}
  */
 export function incidentsCreateIncident<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsCreateIncidentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsCreateIncidentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsCreateIncidentResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsCreateIncidentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/incidents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsCreateIncidentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

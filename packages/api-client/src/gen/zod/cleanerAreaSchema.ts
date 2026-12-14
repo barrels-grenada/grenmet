@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * CleanerArea
+ */
 export const cleanerAreaSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Buildingid
+   */
   buildingId: z.int(),
 });

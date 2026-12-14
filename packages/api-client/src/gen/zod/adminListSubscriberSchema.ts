@@ -6,15 +6,30 @@
 import * as z from "zod";
 import { adminListSubscriberPropertiesStatusEnumSchema } from "./adminListSubscriberPropertiesStatusEnumSchema.js";
 
-export const adminListSubscriberSchema = z
-  .object({
-    id: z.uuid(),
-    email: z.union([z.string(), z.null()]),
-    status: adminListSubscriberPropertiesStatusEnumSchema,
-    requested_at: z.iso.datetime(),
-    confirmed_at: z.union([z.iso.datetime(), z.null()]),
-    unsubscribed_at: z.union([z.iso.datetime(), z.null()]),
-  })
-  .describe(
-    "One sign-up on a list. ``email`` is null once the address unsubscribed."
-  );
+/**
+ * AdminListSubscriber
+ * One sign-up on a list. ``email`` is null once the address unsubscribed.
+ */
+export const adminListSubscriberSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Email
+   */
+  email: z.union([z.string(), z.null().nullable()]),
+  status: adminListSubscriberPropertiesStatusEnumSchema,
+  /**
+   * Requested At
+   */
+  requested_at: z.iso.datetime(),
+  /**
+   * Confirmed At
+   */
+  confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Unsubscribed At
+   */
+  unsubscribed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+});

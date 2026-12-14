@@ -7,30 +7,30 @@ import * as z from "zod";
 import { legacyProductWriteSchema } from "./legacyProductWriteSchema.js";
 import { outlookProductWriteSchema } from "./outlookProductWriteSchema.js";
 
-export const productWriteBodySchema = z
-  .discriminatedUnion("kind", [
-    outlookProductWriteSchema.extend({
-      kind: z.enum(["outlook"]),
-    }),
-    legacyProductWriteSchema.extend({
-      kind: z.enum([
-        "climate-bulletin",
-        "coastal",
-        "cyclone",
-        "dust",
-        "evening",
-        "flood",
-        "heat",
-        "marine",
-        "marine-forecast",
-        "midday",
-        "morning",
-        "thunderstorm",
-        "tsunami",
-        "wind",
-      ]),
-    }),
-  ])
-  .describe(
-    "A product save: a forecast, bulletin or outlook, discriminated by kind."
-  );
+/**
+ * ProductWriteBody
+ * A product save: a forecast, bulletin or outlook, discriminated by kind.
+ */
+export const productWriteBodySchema = z.discriminatedUnion("kind", [
+  outlookProductWriteSchema.extend({
+    kind: z.enum(["outlook"]),
+  }),
+  legacyProductWriteSchema.extend({
+    kind: z.enum([
+      "climate-bulletin",
+      "coastal",
+      "cyclone",
+      "dust",
+      "evening",
+      "flood",
+      "heat",
+      "marine",
+      "marine-forecast",
+      "midday",
+      "morning",
+      "thunderstorm",
+      "tsunami",
+      "wind",
+    ]),
+  }),
+]);

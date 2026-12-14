@@ -10,32 +10,48 @@ import { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";
 import { stepUpRequestRefSchema } from "./stepUpRequestRefSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authStepUpOptionsStatus200Schema =
-  passkeyOptionsPublicSchema.describe(
-    "The options for ``navigator.credentials.create`` or ``get`` and the ceremony token.\n\nThe auth site keeps ``ceremony_token`` in a ``__Host-`` cookie (Secure, HttpOnly,\nSameSite=Lax) for ``expires_in_seconds`` and sends it back with the browser's answer.\nA different browser has no such cookie, so its answer is refused."
-  );
+/**
+ * PasskeyOptionsPublic
+ * The options for ``navigator.credentials.create`` or ``get`` and the ceremony token.
+ * The auth site keeps ``ceremony_token`` in a ``__Host-`` cookie (Secure, HttpOnly,
+ * SameSite=Lax) for ``expires_in_seconds`` and sends it back with the browser's answer.
+ * A different browser has no such cookie, so its answer is refused.
+ */
+export const authStepUpOptionsStatus200Schema = passkeyOptionsPublicSchema;
 
-export const authStepUpOptionsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpOptionsStatus400Schema = apiErrorSchema;
 
-export const authStepUpOptionsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpOptionsStatus401Schema = apiErrorSchema;
 
-export const authStepUpOptionsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpOptionsStatus403Schema = apiErrorSchema;
 
-export const authStepUpOptionsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authStepUpOptionsStatus404Schema = apiErrorSchema;
 
-export const authStepUpOptionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authStepUpOptionsStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authstepupoptions
+ */
 export const authStepUpOptionsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,4 +68,7 @@ export const authStepUpOptionsErrorSchema = z.union([
   authStepUpOptionsStatus429Schema,
 ]);
 
+/**
+ * StepUpRequestRef
+ */
 export const authStepUpOptionsBodySchema = stepUpRequestRefSchema;

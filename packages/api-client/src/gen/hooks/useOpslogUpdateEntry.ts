@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogUpdateEntry } from "../clients/opslogUpdateEntry.js";
-import type {
-  OpslogUpdateEntryOptions,
-  OpslogUpdateEntryStatus200,
-  OpslogUpdateEntryStatus400,
-  OpslogUpdateEntryStatus401,
-  OpslogUpdateEntryStatus403,
-  OpslogUpdateEntryStatus404,
-  OpslogUpdateEntryStatus409,
-  OpslogUpdateEntryStatus422,
-} from "../models/OpslogUpdateEntry.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogEntryPublic } from "../models/OpsLogEntryPublic.js";
+import type { OpsLogEntryUpdate } from "../models/OpsLogEntryUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogUpdateEntryOptions = {
+  body: OpsLogEntryUpdate;
+  path: {
+    entry_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogUpdateEntryMutationKey = () =>
   [{ url: "/api/v1/opslog/org/entries/:entry_id" }] as const;
 
 export function opslogUpdateEntryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = opslogUpdateEntryMutationKey();
   return mutationOptions<
-    OpslogUpdateEntryStatus200,
+    OpsLogEntryPublic,
     ResponseErrorConfig<
-      | OpslogUpdateEntryStatus400
-      | OpslogUpdateEntryStatus401
-      | OpslogUpdateEntryStatus403
-      | OpslogUpdateEntryStatus404
-      | OpslogUpdateEntryStatus409
-      | OpslogUpdateEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateEntryOptions,
     TContext
@@ -58,27 +66,36 @@ export function opslogUpdateEntryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/opslog/org/entries/{entry_id}`
  * @description Only in an `open` log, only by the author, and only inside the log's edit window. Automatic entries cannot be edited. Every change is kept in the organisation's history with the earlier text.
  * @summary Edit your log entry
- * {@link /api/v1/opslog/org/entries/:entry_id}
  */
 export function useOpslogUpdateEntry<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OpslogUpdateEntryStatus200,
+      OpsLogEntryPublic,
       ResponseErrorConfig<
-        | OpslogUpdateEntryStatus400
-        | OpslogUpdateEntryStatus401
-        | OpslogUpdateEntryStatus403
-        | OpslogUpdateEntryStatus404
-        | OpslogUpdateEntryStatus409
-        | OpslogUpdateEntryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OpslogUpdateEntryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useOpslogUpdateEntry<TContext>(
   const baseOptions = opslogUpdateEntryMutationOptions(
     config
   ) as UseMutationOptions<
-    OpslogUpdateEntryStatus200,
+    OpsLogEntryPublic,
     ResponseErrorConfig<
-      | OpslogUpdateEntryStatus400
-      | OpslogUpdateEntryStatus401
-      | OpslogUpdateEntryStatus403
-      | OpslogUpdateEntryStatus404
-      | OpslogUpdateEntryStatus409
-      | OpslogUpdateEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateEntryOptions,
     TContext
   >;
 
   return useMutation<
-    OpslogUpdateEntryStatus200,
+    OpsLogEntryPublic,
     ResponseErrorConfig<
-      | OpslogUpdateEntryStatus400
-      | OpslogUpdateEntryStatus401
-      | OpslogUpdateEntryStatus403
-      | OpslogUpdateEntryStatus404
-      | OpslogUpdateEntryStatus409
-      | OpslogUpdateEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateEntryOptions,
     TContext
@@ -123,14 +140,14 @@ export function useOpslogUpdateEntry<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OpslogUpdateEntryStatus200,
+    OpsLogEntryPublic,
     ResponseErrorConfig<
-      | OpslogUpdateEntryStatus400
-      | OpslogUpdateEntryStatus401
-      | OpslogUpdateEntryStatus403
-      | OpslogUpdateEntryStatus404
-      | OpslogUpdateEntryStatus409
-      | OpslogUpdateEntryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateEntryOptions,
     TContext

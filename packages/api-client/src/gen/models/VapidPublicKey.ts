@@ -6,7 +6,6 @@
 export type VapidPublicKey = {
   /**
    * @description False when browser push is not configured.
-   * @type boolean
    */
   enabled: boolean;
   /**

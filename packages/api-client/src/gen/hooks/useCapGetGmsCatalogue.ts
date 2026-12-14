@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetGmsCatalogue } from "../clients/capGetGmsCatalogue.js";
-import type {
-  CapGetGmsCatalogueStatus200,
-  CapGetGmsCatalogueStatus401,
-  CapGetGmsCatalogueStatus403,
-  CapGetGmsCatalogueStatus422,
-} from "../models/CapGetGmsCatalogue.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GmsCataloguePublic } from "../models/GmsCataloguePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const capGetGmsCatalogueQueryKey = () =>
   [{ url: "/api/v1/cap/gms-catalogue" }] as const;
 
-type CapGetGmsCatalogueQueryKey = ReturnType<typeof capGetGmsCatalogueQueryKey>;
+export type CapGetGmsCatalogueQueryKey = ReturnType<
+  typeof capGetGmsCatalogueQueryKey
+>;
 
 export function capGetGmsCatalogueQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetGmsCatalogueQueryKey();
   return queryOptions<
-    CapGetGmsCatalogueStatus200,
-    ResponseErrorConfig<
-      | CapGetGmsCatalogueStatus401
-      | CapGetGmsCatalogueStatus403
-      | CapGetGmsCatalogueStatus422
-    >,
-    CapGetGmsCatalogueStatus200,
+    GmsCataloguePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    GmsCataloguePublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function capGetGmsCatalogueQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/gms-catalogue`
  * @description Returns the hazard list, parish geocodes, and the product and colour rules the warning desk uses. The rules are owned by GMS and change only through a reviewed code change.
  * @summary Read the GMS warning catalogue
- * {@link /api/v1/cap/gms-catalogue}
  */
 export function useCapGetGmsCatalogue<
-  TData = CapGetGmsCatalogueStatus200,
-  TQueryData = CapGetGmsCatalogueStatus200,
+  TData = GmsCataloguePublic,
+  TQueryData = GmsCataloguePublic,
   TQueryKey extends QueryKey = CapGetGmsCatalogueQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetGmsCatalogueStatus200,
-        ResponseErrorConfig<
-          | CapGetGmsCatalogueStatus401
-          | CapGetGmsCatalogueStatus403
-          | CapGetGmsCatalogueStatus422
-        >,
+        GmsCataloguePublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useCapGetGmsCatalogue<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetGmsCatalogueStatus401
-      | CapGetGmsCatalogueStatus403
-      | CapGetGmsCatalogueStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

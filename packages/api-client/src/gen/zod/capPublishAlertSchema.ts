@@ -9,26 +9,39 @@ import { capPublishActionSchema } from "./capPublishActionSchema.js";
 import { capPublishPublicSchema } from "./capPublishPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Alert Id
+ */
 export const capPublishAlertPathAlertIdSchema = z.uuid();
 
+/**
+ * CapPublishPublic
+ */
 export const capPublishAlertStatus200Schema = capPublishPublicSchema;
 
-export const capPublishAlertStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capPublishAlertStatus401Schema = apiErrorSchema;
 
-export const capPublishAlertStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capPublishAlertStatus403Schema = apiErrorSchema;
 
-export const capPublishAlertStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capPublishAlertStatus404Schema = apiErrorSchema;
 
-export const capPublishAlertStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capPublishAlertStatus422Schema = validationErrorResponseSchema;
 
 export const capPublishAlertResponseSchema = capPublishAlertStatus200Schema;
 
@@ -39,10 +52,12 @@ export const capPublishAlertErrorSchema = z.union([
   capPublishAlertStatus422Schema,
 ]);
 
-export const capPublishAlertBodySchema = capPublishActionSchema.describe(
-  "Publish request. An imported alert needs ``confirm_imported`` (409 without it)."
-);
+/**
+ * CapPublishAction
+ * Publish request. An imported alert needs ``confirm_imported`` (409 without it).
+ */
+export const capPublishAlertBodySchema = capPublishActionSchema;
 
 export const capPublishAlertPathSchema = z.object({
-  alert_id: z.uuid(),
+  alert_id: capPublishAlertPathAlertIdSchema,
 });

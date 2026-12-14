@@ -7,7 +7,6 @@ import type { MembershipRole } from "./MembershipRole.js";
 
 /**
  * @description An organisation the caller belongs to and may use commerce in (the picker).
- * @type object
  */
 export type CommerceMyOrganisation = {
   id: string;

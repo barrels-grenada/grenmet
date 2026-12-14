@@ -4,34 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgCreateChallengeOptions,
-  RewardsOrgCreateChallengeResponses,
-} from "../models/RewardsOrgCreateChallenge.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsChallengeCreate } from "../models/RewardsChallengeCreate.js";
+import type { RewardsChallengePublic } from "../models/RewardsChallengePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgCreateChallengeResponses = {
+  "201": RewardsChallengePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/org/challenges`
  * @description A collective goal counted from check-ins and events attended inside the window. The reward is non-monetary text and creates no ledger value. Answers 404 while its feature flag is off.
  * @summary Create a community challenge
- * {@link /api/v1/rewards/org/challenges}
  */
 export function rewardsOrgCreateChallenge<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgCreateChallengeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RewardsChallengeCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<RewardsOrgCreateChallengeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgCreateChallengeResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgCreateChallengeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/org/challenges",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOrgCreateChallengeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

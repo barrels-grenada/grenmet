@@ -6,11 +6,25 @@
 import * as z from "zod";
 import { bookingListingReviewSchema } from "./bookingListingReviewSchema.js";
 
-export const bookingListingReviewListSchema = z
-  .object({
-    data: z.array(bookingListingReviewSchema),
-    count: z.int(),
-    page: z.int(),
-    size: z.int(),
-  })
-  .describe("One page of listings for staff review, oldest business first.");
+/**
+ * BookingListingReviewList
+ * One page of listings for staff review, oldest business first.
+ */
+export const bookingListingReviewListSchema = z.object({
+  /**
+   * Data
+   */
+  data: z.array(bookingListingReviewSchema),
+  /**
+   * Count
+   */
+  count: z.int(),
+  /**
+   * Page
+   */
+  page: z.int(),
+  /**
+   * Size
+   */
+  size: z.int(),
+});

@@ -7,27 +7,47 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Snooze Id
+ */
 export const notificationsDeleteNotificationSnoozePathSnoozeIdSchema = z.uuid();
 
+/**
+ * Organisation Id
+ */
 export const notificationsDeleteNotificationSnoozeQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const notificationsDeleteNotificationSnoozeStatus204Schema = z.unknown();
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsDeleteNotificationSnoozeStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsDeleteNotificationSnoozeStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsDeleteNotificationSnoozeStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsDeleteNotificationSnoozeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const notificationsDeleteNotificationSnoozeResponseSchema =
   notificationsDeleteNotificationSnoozeStatus204Schema;
@@ -40,9 +60,10 @@ export const notificationsDeleteNotificationSnoozeErrorSchema = z.union([
 ]);
 
 export const notificationsDeleteNotificationSnoozePathSchema = z.object({
-  snooze_id: z.uuid(),
+  snooze_id: notificationsDeleteNotificationSnoozePathSnoozeIdSchema,
 });
 
 export const notificationsDeleteNotificationSnoozeQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id:
+    notificationsDeleteNotificationSnoozeQueryOrganisationIdSchema,
 });

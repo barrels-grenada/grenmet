@@ -6,15 +6,33 @@
 import * as z from "zod";
 import { capIntegrationStatusSchema } from "./capIntegrationStatusSchema.js";
 
-export const capWebhookPublicSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    url: z.string(),
-    status: capIntegrationStatusSchema,
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-  })
-  .describe(
-    "A webhook as staff see it. The signing secret is not part of this shape."
-  );
+/**
+ * CapWebhookPublic
+ * A webhook as staff see it. The signing secret is not part of this shape.
+ */
+export const capWebhookPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Url
+   */
+  url: z.string(),
+  /**
+   * CapIntegrationStatus
+   */
+  status: capIntegrationStatusSchema,
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+});

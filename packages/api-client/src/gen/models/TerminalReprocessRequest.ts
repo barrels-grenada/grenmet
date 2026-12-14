@@ -7,7 +7,6 @@ export type TerminalReprocessRequest = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   department_id: string;
 };

@@ -4,29 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthLoginSessionOptions,
-  AuthLoginSessionResponses,
-} from "../models/AuthLoginSession.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginRequest } from "../models/SessionLoginRequest.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthLoginSessionResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/sessions`
  * @description Authenticate a user, create an opaque persisted session, and mint a short-lived access token.
  * @summary Create a persisted web session
- * {@link /api/v1/auth/sessions}
  */
 export function authLoginSession<ThrowOnError extends boolean = true>(
-  options: Options<AuthLoginSessionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SessionLoginRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthLoginSessionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthLoginSessionResponses, ThrowOnError>>(
+    apiClient<AuthLoginSessionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/sessions",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthLoginSessionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

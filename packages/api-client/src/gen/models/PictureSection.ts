@@ -8,7 +8,6 @@ import type { PictureItemPublic } from "./PictureItemPublic.js";
 /**
  * @description One section of the picture. ``enabled`` is false when the organisation
  * does not hold the entitlement that feeds it; ``items`` is then empty.
- * @type object
  */
 export type PictureSection = {
   key: string;

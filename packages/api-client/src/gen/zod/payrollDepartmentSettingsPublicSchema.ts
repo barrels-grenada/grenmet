@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { payrollDepartmentSettingPublicSchema } from "./payrollDepartmentSettingPublicSchema.js";
 
+/**
+ * PayrollDepartmentSettingsPublic
+ */
 export const payrollDepartmentSettingsPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(payrollDepartmentSettingPublicSchema),
 });

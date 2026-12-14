@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetOnboardingStatusOptions,
-  AuthGetOnboardingStatusResponses,
-} from "../models/AuthGetOnboardingStatus.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OnboardingStatus } from "../models/OnboardingStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetOnboardingStatusResponses = {
+  "200": OnboardingStatus;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/onboarding/{user_id}`
  * @description Superuser view of account activation and staff/CMS access blockers. Domain workflow readiness remains domain-owned.
  * @summary Explain account and app readiness
- * {@link /api/v1/auth/onboarding/:user_id}
  */
 export function authGetOnboardingStatus<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetOnboardingStatusOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGetOnboardingStatusResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthGetOnboardingStatusResponses, ThrowOnError>
+  >(
+    apiClient<AuthGetOnboardingStatusResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/onboarding/{user_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetOnboardingStatusResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

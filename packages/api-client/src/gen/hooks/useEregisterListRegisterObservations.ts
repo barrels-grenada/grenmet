@@ -11,14 +11,28 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterListRegisterObservations } from "../clients/eregisterListRegisterObservations.js";
-import type {
-  EregisterListRegisterObservationsOptions,
-  EregisterListRegisterObservationsStatus200,
-  EregisterListRegisterObservationsStatus401,
-  EregisterListRegisterObservationsStatus403,
-  EregisterListRegisterObservationsStatus422,
-} from "../models/EregisterListRegisterObservations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RegisterObservationList } from "../models/RegisterObservationList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterListRegisterObservationsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    station_id?: string | null;
+    kind?: string | null;
+    state?: string | null;
+    reviewed?: boolean | null;
+    observed_at?: string | null;
+    observed_from?: string | null;
+    observed_to?: string | null;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: never;
+};
 
 export const eregisterListRegisterObservationsQueryKey = ({
   query,
@@ -28,25 +42,24 @@ export const eregisterListRegisterObservationsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EregisterListRegisterObservationsQueryKey = ReturnType<
+export type EregisterListRegisterObservationsQueryKey = ReturnType<
   typeof eregisterListRegisterObservationsQueryKey
 >;
 
 export function eregisterListRegisterObservationsQueryOptions(
   { query }: EregisterListRegisterObservationsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterListRegisterObservationsQueryKey({ query });
   return queryOptions<
-    EregisterListRegisterObservationsStatus200,
-    ResponseErrorConfig<
-      | EregisterListRegisterObservationsStatus401
-      | EregisterListRegisterObservationsStatus403
-      | EregisterListRegisterObservationsStatus422
-    >,
-    EregisterListRegisterObservationsStatus200,
+    RegisterObservationList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RegisterObservationList,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +75,13 @@ export function eregisterListRegisterObservationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/observations`
  * @description Returns SYNOP, METAR, and SPECI observations, newest first, optionally filtered by station, kind, QC state (comma separated, for example `draft,qc_pending`; `historical` is an imported archive record) and an observation time range (`observed_from` inclusive, `observed_to` exclusive, UTC), with `limit`/`offset` paging and the matching `total`. SYNOP rows carry the coded row, validation findings (each stored row is checked as saved, without the station's current pressure amounts) and who recorded them. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary List register observations
- * {@link /api/v1/eregister/observations}
  */
 export function useEregisterListRegisterObservations<
-  TData = EregisterListRegisterObservationsStatus200,
-  TQueryData = EregisterListRegisterObservationsStatus200,
+  TData = RegisterObservationList,
+  TQueryData = RegisterObservationList,
   TQueryKey extends QueryKey = EregisterListRegisterObservationsQueryKey,
 >(
   {
@@ -81,19 +94,24 @@ export function useEregisterListRegisterObservations<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EregisterListRegisterObservationsStatus200,
-        ResponseErrorConfig<
-          | EregisterListRegisterObservationsStatus401
-          | EregisterListRegisterObservationsStatus403
-          | EregisterListRegisterObservationsStatus422
-        >,
+        RegisterObservationList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +133,8 @@ export function useEregisterListRegisterObservations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EregisterListRegisterObservationsStatus401
-      | EregisterListRegisterObservationsStatus403
-      | EregisterListRegisterObservationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

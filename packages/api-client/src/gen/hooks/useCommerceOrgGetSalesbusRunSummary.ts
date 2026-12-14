@@ -11,45 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgGetSalesbusRunSummary } from "../clients/commerceOrgGetSalesbusRunSummary.js";
-import type {
-  CommerceOrgGetSalesbusRunSummaryOptions,
-  CommerceOrgGetSalesbusRunSummaryStatus200,
-  CommerceOrgGetSalesbusRunSummaryStatus400,
-  CommerceOrgGetSalesbusRunSummaryStatus401,
-  CommerceOrgGetSalesbusRunSummaryStatus403,
-  CommerceOrgGetSalesbusRunSummaryStatus404,
-  CommerceOrgGetSalesbusRunSummaryStatus422,
-} from "../models/CommerceOrgGetSalesbusRunSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusRunSummary } from "../models/SalesbusRunSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgGetSalesbusRunSummaryOptions = {
+  body?: never;
+  path: {
+    run_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgGetSalesbusRunSummaryQueryKey = ({
   path,
-}: Omit<CommerceOrgGetSalesbusRunSummaryOptions, "headers">) =>
+  headers,
+}: Omit<CommerceOrgGetSalesbusRunSummaryOptions, "headers"> & {
+  headers?: CommerceOrgGetSalesbusRunSummaryOptions["headers"];
+}) =>
   [
     { url: "/api/v1/commerce/org/salesbus/runs/:run_id/summary", params: path },
   ] as const;
 
-type CommerceOrgGetSalesbusRunSummaryQueryKey = ReturnType<
+export type CommerceOrgGetSalesbusRunSummaryQueryKey = ReturnType<
   typeof commerceOrgGetSalesbusRunSummaryQueryKey
 >;
 
 export function commerceOrgGetSalesbusRunSummaryQueryOptions(
   { path, headers }: CommerceOrgGetSalesbusRunSummaryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgGetSalesbusRunSummaryQueryKey({ path });
+  const queryKey = commerceOrgGetSalesbusRunSummaryQueryKey({ path, headers });
   return queryOptions<
-    CommerceOrgGetSalesbusRunSummaryStatus200,
+    SalesbusRunSummary,
     ResponseErrorConfig<
-      | CommerceOrgGetSalesbusRunSummaryStatus400
-      | CommerceOrgGetSalesbusRunSummaryStatus401
-      | CommerceOrgGetSalesbusRunSummaryStatus403
-      | CommerceOrgGetSalesbusRunSummaryStatus404
-      | CommerceOrgGetSalesbusRunSummaryStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgGetSalesbusRunSummaryStatus200,
+    SalesbusRunSummary,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +74,13 @@ export function commerceOrgGetSalesbusRunSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/salesbus/runs/{run_id}/summary`
  * @description End-of-day totals of a run: stops visited and skipped, totals by product and cash collected. Every total is the sum of the run's visits.
  * @summary Get van run summary
- * {@link /api/v1/commerce/org/salesbus/runs/:run_id/summary}
  */
 export function useCommerceOrgGetSalesbusRunSummary<
-  TData = CommerceOrgGetSalesbusRunSummaryStatus200,
-  TQueryData = CommerceOrgGetSalesbusRunSummaryStatus200,
+  TData = SalesbusRunSummary,
+  TQueryData = SalesbusRunSummary,
   TQueryKey extends QueryKey = CommerceOrgGetSalesbusRunSummaryQueryKey,
 >(
   {
@@ -89,13 +97,9 @@ export function useCommerceOrgGetSalesbusRunSummary<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgGetSalesbusRunSummaryStatus200,
+        SalesbusRunSummary,
         ResponseErrorConfig<
-          | CommerceOrgGetSalesbusRunSummaryStatus400
-          | CommerceOrgGetSalesbusRunSummaryStatus401
-          | CommerceOrgGetSalesbusRunSummaryStatus403
-          | CommerceOrgGetSalesbusRunSummaryStatus404
-          | CommerceOrgGetSalesbusRunSummaryStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +107,16 @@ export function useCommerceOrgGetSalesbusRunSummary<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +140,9 @@ export function useCommerceOrgGetSalesbusRunSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgGetSalesbusRunSummaryStatus400
-      | CommerceOrgGetSalesbusRunSummaryStatus401
-      | CommerceOrgGetSalesbusRunSummaryStatus403
-      | CommerceOrgGetSalesbusRunSummaryStatus404
-      | CommerceOrgGetSalesbusRunSummaryStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgCreateVenueOptions,
-  RewardsOrgCreateVenueResponses,
-} from "../models/RewardsOrgCreateVenue.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsVenueCreate } from "../models/RewardsVenueCreate.js";
+import type { RewardsVenuePublic } from "../models/RewardsVenuePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgCreateVenueResponses = {
+  "201": RewardsVenuePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/rewards/org/venues`
  * @description Creates a venue with its own signing secret, stored encrypted and never returned. Answers 503 when secret storage is not configured.
  * @summary Create a check-in venue
- * {@link /api/v1/rewards/org/venues}
  */
 export function rewardsOrgCreateVenue<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgCreateVenueOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RewardsVenueCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsOrgCreateVenueResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgCreateVenueResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgCreateVenueResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/org/venues",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsOrgCreateVenueResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

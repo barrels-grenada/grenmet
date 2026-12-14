@@ -11,29 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { monitoringReportClientError } from "../clients/monitoringReportClientError.js";
-import type {
-  MonitoringReportClientErrorOptions,
-  MonitoringReportClientErrorStatus204,
-  MonitoringReportClientErrorStatus413,
-  MonitoringReportClientErrorStatus422,
-  MonitoringReportClientErrorStatus429,
-} from "../models/MonitoringReportClientError.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClientErrorReport } from "../models/ClientErrorReport.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+
+type MonitoringReportClientErrorStatus429 = ApiError | ErrorMessage;
+
+type MonitoringReportClientErrorOptions = {
+  body: ClientErrorReport;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const monitoringReportClientErrorMutationKey = () =>
   [{ url: "/api/v1/monitoring/public/client-errors" }] as const;
 
 export function monitoringReportClientErrorMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = monitoringReportClientErrorMutationKey();
   return mutationOptions<
-    MonitoringReportClientErrorStatus204,
+    unknown,
     ResponseErrorConfig<
-      | MonitoringReportClientErrorStatus413
-      | MonitoringReportClientErrorStatus422
-      | MonitoringReportClientErrorStatus429
+      ApiError | ApiError | MonitoringReportClientErrorStatus429
     >,
     MonitoringReportClientErrorOptions,
     TContext
@@ -50,24 +56,31 @@ export function monitoringReportClientErrorMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/monitoring/public/client-errors`
  * @description Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body and echoes nothing.
  * @summary Report an error from a phone app
- * {@link /api/v1/monitoring/public/client-errors}
  */
 export function useMonitoringReportClientError<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      MonitoringReportClientErrorStatus204,
+      unknown,
       ResponseErrorConfig<
-        | MonitoringReportClientErrorStatus413
-        | MonitoringReportClientErrorStatus422
-        | MonitoringReportClientErrorStatus429
+        ApiError | ApiError | MonitoringReportClientErrorStatus429
       >,
       MonitoringReportClientErrorOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,22 +92,18 @@ export function useMonitoringReportClientError<TContext>(
   const baseOptions = monitoringReportClientErrorMutationOptions(
     config
   ) as UseMutationOptions<
-    MonitoringReportClientErrorStatus204,
+    unknown,
     ResponseErrorConfig<
-      | MonitoringReportClientErrorStatus413
-      | MonitoringReportClientErrorStatus422
-      | MonitoringReportClientErrorStatus429
+      ApiError | ApiError | MonitoringReportClientErrorStatus429
     >,
     MonitoringReportClientErrorOptions,
     TContext
   >;
 
   return useMutation<
-    MonitoringReportClientErrorStatus204,
+    unknown,
     ResponseErrorConfig<
-      | MonitoringReportClientErrorStatus413
-      | MonitoringReportClientErrorStatus422
-      | MonitoringReportClientErrorStatus429
+      ApiError | ApiError | MonitoringReportClientErrorStatus429
     >,
     MonitoringReportClientErrorOptions,
     TContext
@@ -106,11 +115,9 @@ export function useMonitoringReportClientError<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    MonitoringReportClientErrorStatus204,
+    unknown,
     ResponseErrorConfig<
-      | MonitoringReportClientErrorStatus413
-      | MonitoringReportClientErrorStatus422
-      | MonitoringReportClientErrorStatus429
+      ApiError | ApiError | MonitoringReportClientErrorStatus429
     >,
     MonitoringReportClientErrorOptions,
     TContext

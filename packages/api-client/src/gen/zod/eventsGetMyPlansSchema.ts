@@ -9,21 +9,32 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { plansPublicSchema } from "./plansPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PlansPublic
+ */
 export const eventsGetMyPlansStatus200Schema = plansPublicSchema;
 
-export const eventsGetMyPlansStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetMyPlansStatus401Schema = apiErrorSchema;
 
-export const eventsGetMyPlansStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetMyPlansStatus404Schema = apiErrorSchema;
 
-export const eventsGetMyPlansStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsGetMyPlansStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetmyplans
+ */
 export const eventsGetMyPlansStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

@@ -7,21 +7,31 @@ import * as z from "zod";
 import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingPublicBusinessSchema } from "./bookingPublicBusinessSchema.js";
 
+/**
+ * BookingPublicBusinessPage
+ */
 export const bookingPublicBusinessPageSchema = z.object({
+  /**
+   * Items
+   */
   items: z.array(bookingPublicBusinessSchema),
+  /**
+   * Page
+   */
   page: z.int().min(1),
-  has_more: z
-    .boolean()
-    .describe("True when a later page holds more businesses."),
-  categories: z
-    .array(z.string())
-    .describe(
-      "The distinct categories of every listed business, case folded, for the filter chips. Not narrowed by the search."
-    ),
-  types_available: z
-    .array(bookingBusinessTypeSchema)
-    .optional()
-    .describe(
-      "The business types that at least one listed business has, in the fixed list's order. Counts the same businesses the list shows; not narrowed by the search, category or type."
-    ),
+  /**
+   * Has More
+   * True when a later page holds more businesses.
+   */
+  has_more: z.boolean(),
+  /**
+   * Categories
+   * The distinct categories of every listed business, case folded, for the filter chips. Not narrowed by the search.
+   */
+  categories: z.array(z.string()),
+  /**
+   * Types Available
+   * The business types that at least one listed business has, in the fixed list's order. Counts the same businesses the list shows; not narrowed by the search, category or type.
+   */
+  types_available: z.array(bookingBusinessTypeSchema).optional(),
 });

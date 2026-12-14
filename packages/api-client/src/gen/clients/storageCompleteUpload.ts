@@ -4,29 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StorageCompleteUploadOptions,
-  StorageCompleteUploadResponses,
-} from "../models/StorageCompleteUpload.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { StoredFile } from "../models/StoredFile.js";
+
+type StorageCompleteUploadResponses = {
+  "200": StoredFile;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/storage/uploads/{upload_id}/complete`
  * @description Checks the object exists with the declared type and size, then marks it complete. At most 30 a minute per account (429 after that).
  * @summary Confirm an organisation upload
- * {@link /api/v1/storage/uploads/:upload_id/complete}
  */
 export function storageCompleteUpload<ThrowOnError extends boolean = true>(
-  options: Options<StorageCompleteUploadOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        upload_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StorageCompleteUploadResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StorageCompleteUploadResponses, ThrowOnError>
+  >(
+    apiClient<StorageCompleteUploadResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/storage/uploads/{upload_id}/complete",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StorageCompleteUploadResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

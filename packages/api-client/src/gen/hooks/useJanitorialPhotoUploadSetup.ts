@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialPhotoUploadSetup } from "../clients/janitorialPhotoUploadSetup.js";
-import type {
-  JanitorialPhotoUploadSetupStatus200,
-  JanitorialPhotoUploadSetupStatus401,
-  JanitorialPhotoUploadSetupStatus403,
-  JanitorialPhotoUploadSetupStatus422,
-  JanitorialPhotoUploadSetupStatus503,
-} from "../models/JanitorialPhotoUploadSetup.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PhotoUploadSetup } from "../models/PhotoUploadSetup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const janitorialPhotoUploadSetupQueryKey = () =>
   [{ url: "/api/v1/janitorial/me/photo-upload" }] as const;
 
-type JanitorialPhotoUploadSetupQueryKey = ReturnType<
+export type JanitorialPhotoUploadSetupQueryKey = ReturnType<
   typeof janitorialPhotoUploadSetupQueryKey
 >;
 
 export function janitorialPhotoUploadSetupQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialPhotoUploadSetupQueryKey();
   return queryOptions<
-    JanitorialPhotoUploadSetupStatus200,
+    PhotoUploadSetup,
     ResponseErrorConfig<
-      | JanitorialPhotoUploadSetupStatus401
-      | JanitorialPhotoUploadSetupStatus403
-      | JanitorialPhotoUploadSetupStatus422
-      | JanitorialPhotoUploadSetupStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    JanitorialPhotoUploadSetupStatus200,
+    PhotoUploadSetup,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function janitorialPhotoUploadSetupQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/me/photo-upload`
  * @description Returns whether the cleaner's contractor has an organisation to own uploads and its id, to send as X-Organisation when uploading with purpose janitorial-photo. When not ready, attaching a photo is refused (409).
  * @summary Check that I can upload photo proof
- * {@link /api/v1/janitorial/me/photo-upload}
  */
 export function useJanitorialPhotoUploadSetup<
-  TData = JanitorialPhotoUploadSetupStatus200,
-  TQueryData = JanitorialPhotoUploadSetupStatus200,
+  TData = PhotoUploadSetup,
+  TQueryData = PhotoUploadSetup,
   TQueryKey extends QueryKey = JanitorialPhotoUploadSetupQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        JanitorialPhotoUploadSetupStatus200,
+        PhotoUploadSetup,
         ResponseErrorConfig<
-          | JanitorialPhotoUploadSetupStatus401
-          | JanitorialPhotoUploadSetupStatus403
-          | JanitorialPhotoUploadSetupStatus422
-          | JanitorialPhotoUploadSetupStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useJanitorialPhotoUploadSetup<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +103,9 @@ export function useJanitorialPhotoUploadSetup<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialPhotoUploadSetupStatus401
-      | JanitorialPhotoUploadSetupStatus403
-      | JanitorialPhotoUploadSetupStatus422
-      | JanitorialPhotoUploadSetupStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

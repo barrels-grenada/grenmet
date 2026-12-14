@@ -11,35 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateShiftPattern } from "../clients/janitorialCreateShiftPattern.js";
-import type {
-  JanitorialCreateShiftPatternOptions,
-  JanitorialCreateShiftPatternStatus201,
-  JanitorialCreateShiftPatternStatus401,
-  JanitorialCreateShiftPatternStatus403,
-  JanitorialCreateShiftPatternStatus404,
-  JanitorialCreateShiftPatternStatus409,
-  JanitorialCreateShiftPatternStatus422,
-  JanitorialCreateShiftPatternStatus503,
-} from "../models/JanitorialCreateShiftPattern.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialShiftPattern } from "../models/JanitorialShiftPattern.js";
+import type { ShiftPatternCreate } from "../models/ShiftPatternCreate.js";
+
+type JanitorialCreateShiftPatternOptions = {
+  body: ShiftPatternCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateShiftPatternMutationKey = () =>
   [{ url: "/api/v1/janitorial/shift-patterns" }] as const;
 
 export function janitorialCreateShiftPatternMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateShiftPatternMutationKey();
   return mutationOptions<
-    JanitorialCreateShiftPatternStatus201,
+    JanitorialShiftPattern,
     ResponseErrorConfig<
-      | JanitorialCreateShiftPatternStatus401
-      | JanitorialCreateShiftPatternStatus403
-      | JanitorialCreateShiftPatternStatus404
-      | JanitorialCreateShiftPatternStatus409
-      | JanitorialCreateShiftPatternStatus422
-      | JanitorialCreateShiftPatternStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateShiftPatternOptions,
     TContext
@@ -56,27 +54,31 @@ export function janitorialCreateShiftPatternMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/shift-patterns`
  * @description Adds a named shift (start and end time) at a site. A shift ending before it starts runs past midnight.
  * @summary Add a shift pattern
- * {@link /api/v1/janitorial/shift-patterns}
  */
 export function useJanitorialCreateShiftPattern<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateShiftPatternStatus201,
+      JanitorialShiftPattern,
       ResponseErrorConfig<
-        | JanitorialCreateShiftPatternStatus401
-        | JanitorialCreateShiftPatternStatus403
-        | JanitorialCreateShiftPatternStatus404
-        | JanitorialCreateShiftPatternStatus409
-        | JanitorialCreateShiftPatternStatus422
-        | JanitorialCreateShiftPatternStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialCreateShiftPatternOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +90,18 @@ export function useJanitorialCreateShiftPattern<TContext>(
   const baseOptions = janitorialCreateShiftPatternMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateShiftPatternStatus201,
+    JanitorialShiftPattern,
     ResponseErrorConfig<
-      | JanitorialCreateShiftPatternStatus401
-      | JanitorialCreateShiftPatternStatus403
-      | JanitorialCreateShiftPatternStatus404
-      | JanitorialCreateShiftPatternStatus409
-      | JanitorialCreateShiftPatternStatus422
-      | JanitorialCreateShiftPatternStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateShiftPatternOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateShiftPatternStatus201,
+    JanitorialShiftPattern,
     ResponseErrorConfig<
-      | JanitorialCreateShiftPatternStatus401
-      | JanitorialCreateShiftPatternStatus403
-      | JanitorialCreateShiftPatternStatus404
-      | JanitorialCreateShiftPatternStatus409
-      | JanitorialCreateShiftPatternStatus422
-      | JanitorialCreateShiftPatternStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateShiftPatternOptions,
     TContext
@@ -121,14 +113,9 @@ export function useJanitorialCreateShiftPattern<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateShiftPatternStatus201,
+    JanitorialShiftPattern,
     ResponseErrorConfig<
-      | JanitorialCreateShiftPatternStatus401
-      | JanitorialCreateShiftPatternStatus403
-      | JanitorialCreateShiftPatternStatus404
-      | JanitorialCreateShiftPatternStatus409
-      | JanitorialCreateShiftPatternStatus422
-      | JanitorialCreateShiftPatternStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateShiftPatternOptions,
     TContext

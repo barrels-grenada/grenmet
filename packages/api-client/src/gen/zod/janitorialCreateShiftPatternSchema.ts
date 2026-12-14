@@ -8,26 +8,47 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialShiftPatternSchema } from "./janitorialShiftPatternSchema.js";
 import { shiftPatternCreateSchema } from "./shiftPatternCreateSchema.js";
 
+/**
+ * JanitorialShiftPattern
+ */
 export const janitorialCreateShiftPatternStatus201Schema =
   janitorialShiftPatternSchema;
 
-export const janitorialCreateShiftPatternStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateShiftPatternStatus401Schema = apiErrorSchema;
 
-export const janitorialCreateShiftPatternStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateShiftPatternStatus403Schema = apiErrorSchema;
 
-export const janitorialCreateShiftPatternStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateShiftPatternStatus404Schema = apiErrorSchema;
 
-export const janitorialCreateShiftPatternStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateShiftPatternStatus409Schema = apiErrorSchema;
 
-export const janitorialCreateShiftPatternStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateShiftPatternStatus422Schema = apiErrorSchema;
 
-export const janitorialCreateShiftPatternStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateShiftPatternStatus503Schema = apiErrorSchema;
 
 export const janitorialCreateShiftPatternResponseSchema =
   janitorialCreateShiftPatternStatus201Schema;
@@ -41,4 +62,7 @@ export const janitorialCreateShiftPatternErrorSchema = z.union([
   janitorialCreateShiftPatternStatus503Schema,
 ]);
 
+/**
+ * ShiftPatternCreate
+ */
 export const janitorialCreateShiftPatternBodySchema = shiftPatternCreateSchema;

@@ -6,10 +6,25 @@
 import * as z from "zod";
 import { nhcPrefillRequestPropertiesKindEnumSchema } from "./nhcPrefillRequestPropertiesKindEnumSchema.js";
 
+/**
+ * NhcPrefillRequest
+ */
 export const nhcPrefillRequestSchema = z.object({
   kind: nhcPrefillRequestPropertiesKindEnumSchema,
+  /**
+   * Edition Ids
+   */
   edition_ids: z.array(z.uuid()).min(1).max(30),
+  /**
+   * Point Job Ids
+   */
   point_job_ids: z.array(z.uuid()).max(20).optional(),
-  zone_id: z.union([z.string().max(20), z.null()]).optional(),
-  period_label: z.union([z.string().max(100), z.null()]).optional(),
+  /**
+   * Zone Id
+   */
+  zone_id: z.union([z.string().max(20), z.null().nullable()]).optional(),
+  /**
+   * Period Label
+   */
+  period_label: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

@@ -8,44 +8,62 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardsChallengePublicSchema } from "./rewardsChallengePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Challenge Id
+ */
 export const rewardsOrgResumeChallengePathChallengeIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgResumeChallengeHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * RewardsChallengePublic
+ * A community challenge with its collective progress. No individual identities.
+ */
 export const rewardsOrgResumeChallengeStatus200Schema =
-  rewardsChallengePublicSchema.describe(
-    "A community challenge with its collective progress. No individual identities."
-  );
+  rewardsChallengePublicSchema;
 
-export const rewardsOrgResumeChallengeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeChallengeStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgResumeChallengeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeChallengeStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgResumeChallengeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeChallengeStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgResumeChallengeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeChallengeStatus404Schema = apiErrorSchema;
 
-export const rewardsOrgResumeChallengeStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgResumeChallengeStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgResumeChallengeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgResumeChallengeResponseSchema =
   rewardsOrgResumeChallengeStatus200Schema;
@@ -60,14 +78,10 @@ export const rewardsOrgResumeChallengeErrorSchema = z.union([
 ]);
 
 export const rewardsOrgResumeChallengePathSchema = z.object({
-  challenge_id: z.uuid(),
+  challenge_id: rewardsOrgResumeChallengePathChallengeIdSchema,
 });
 
 export const rewardsOrgResumeChallengeHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgResumeChallengeHeaderXBarrelsOrganisationSchema,
 });

@@ -9,9 +9,7 @@ import type { RuleState } from "./RuleState.js";
 
 export type PayItemTotal = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   pay_item_id: string;
   code: string;
@@ -19,7 +17,6 @@ export type PayItemTotal = {
   unit: PayItemUnit;
   /**
    * @description PROVISIONAL until the organisation confirms the rule in writing.
-   * @type string
    */
   rule_state: RuleState;
   run_kind: PayRunKind;

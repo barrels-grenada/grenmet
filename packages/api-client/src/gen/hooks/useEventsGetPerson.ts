@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetPerson } from "../clients/eventsGetPerson.js";
-import type {
-  EventsGetPersonOptions,
-  EventsGetPersonStatus200,
-  EventsGetPersonStatus401,
-  EventsGetPersonStatus404,
-  EventsGetPersonStatus422,
-} from "../models/EventsGetPerson.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProfilePublic } from "../models/ProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetPersonOptions = {
+  body?: never;
+  path: {
+    handle: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsGetPersonQueryKey = ({
   path,
 }: Omit<EventsGetPersonOptions, "headers">) =>
   [{ url: "/api/v1/events/people/:handle", params: path }] as const;
 
-type EventsGetPersonQueryKey = ReturnType<typeof eventsGetPersonQueryKey>;
+export type EventsGetPersonQueryKey = ReturnType<
+  typeof eventsGetPersonQueryKey
+>;
 
 export function eventsGetPersonQueryOptions(
   { path }: EventsGetPersonOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetPersonQueryKey({ path });
   return queryOptions<
-    EventsGetPersonStatus200,
-    ResponseErrorConfig<
-      | EventsGetPersonStatus401
-      | EventsGetPersonStatus404
-      | EventsGetPersonStatus422
-    >,
-    EventsGetPersonStatus200,
+    ProfilePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ProfilePublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function eventsGetPersonQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/people/{handle}`
  * @description Respects profile visibility and blocks; restricted profiles show only name and headline.
  * @summary Get a member profile
- * {@link /api/v1/events/people/:handle}
  */
 export function useEventsGetPerson<
-  TData = EventsGetPersonStatus200,
-  TQueryData = EventsGetPersonStatus200,
+  TData = ProfilePublic,
+  TQueryData = ProfilePublic,
   TQueryKey extends QueryKey = EventsGetPersonQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useEventsGetPerson<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetPersonStatus200,
-        ResponseErrorConfig<
-          | EventsGetPersonStatus401
-          | EventsGetPersonStatus404
-          | EventsGetPersonStatus422
-        >,
+        ProfilePublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,14 +119,8 @@ export function useEventsGetPerson<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EventsGetPersonStatus401
-      | EventsGetPersonStatus404
-      | EventsGetPersonStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

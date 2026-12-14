@@ -7,16 +7,12 @@ import type { RewardsAchievementPublic } from "./RewardsAchievementPublic.js";
 
 export type CheckInPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   venue_name: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   local_date: string;
   stamps_credited: number;

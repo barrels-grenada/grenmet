@@ -8,18 +8,15 @@ import type { CaseRiskKind } from "./CaseRiskKind.js";
 export type CaseRiskAssessmentCreate = {
   /**
    * @description ``initial`` is before controls; ``residual`` is after them.
-   * @type string
    */
   kind: CaseRiskKind;
   /**
    * @minimum 1
    * @maximum 9
-   * @type integer
    */
   likelihood: number;
   /**
    * @pattern ^[A-Z]$
-   * @type string
    */
   severity: string;
   rationale?: string | null;

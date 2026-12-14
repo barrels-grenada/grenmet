@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogUpdateLogOptions,
-  OpslogUpdateLogResponses,
-} from "../models/OpslogUpdateLog.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogPublic } from "../models/OpsLogPublic.js";
+import type { OpsLogUpdate } from "../models/OpsLogUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogUpdateLogResponses = {
+  "200": OpsLogPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/opslog/org/logs/{log_id}`
  * @description Only the fields sent change. `archived: true` stops new writes.
  * @summary Change an operations log
- * {@link /api/v1/opslog/org/logs/:log_id}
  */
 export function opslogUpdateLog<ThrowOnError extends boolean = true>(
-  options: Options<OpslogUpdateLogOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OpsLogUpdate;
+      path: {
+        log_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogUpdateLogResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogUpdateLogResponses, ThrowOnError>>(
+    apiClient<OpslogUpdateLogResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/opslog/org/logs/{log_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogUpdateLogResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

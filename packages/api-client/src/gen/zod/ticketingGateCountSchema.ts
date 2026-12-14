@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingGateCount
+ */
 export const ticketingGateCountSchema = z.object({
+  /**
+   * Gate
+   */
   gate: z.string(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
 });

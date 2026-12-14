@@ -4,33 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgGetVenueQrTokenOptions,
-  RewardsOrgGetVenueQrTokenResponses,
-} from "../models/RewardsOrgGetVenueQrToken.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsQrTokenPublic } from "../models/RewardsQrTokenPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgGetVenueQrTokenResponses = {
+  "200": RewardsQrTokenPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/rewards/org/venues/{venue_id}/qr-token`
  * @description A signed code valid for about a minute (one window either side is tolerated). The display screen refetches it before it expires.
  * @summary Current check-in code for the venue display
- * {@link /api/v1/rewards/org/venues/:venue_id/qr-token}
  */
 export function rewardsOrgGetVenueQrToken<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgGetVenueQrTokenOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        venue_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<RewardsOrgGetVenueQrTokenResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgGetVenueQrTokenResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgGetVenueQrTokenResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/org/venues/{venue_id}/qr-token",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOrgGetVenueQrTokenResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

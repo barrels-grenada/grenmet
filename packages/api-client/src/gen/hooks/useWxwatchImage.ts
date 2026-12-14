@@ -11,34 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchImage } from "../clients/wxwatchImage.js";
-import type {
-  WxwatchImageOptions,
-  WxwatchImageResponse,
-  WxwatchImageStatus400,
-  WxwatchImageStatus404,
-  WxwatchImageStatus422,
-} from "../models/WxwatchImage.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchImageOptions = {
+  body?: never;
+  path: {
+    image_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type WxwatchImageResponse =
+  | unknown
+  | ApiError
+  | ApiError
+  | ValidationErrorResponse;
 
 export const wxwatchImageQueryKey = ({
   path,
 }: Omit<WxwatchImageOptions, "headers">) =>
   [{ url: "/api/v1/wxwatch/public/images/:image_id", params: path }] as const;
 
-type WxwatchImageQueryKey = ReturnType<typeof wxwatchImageQueryKey>;
+export type WxwatchImageQueryKey = ReturnType<typeof wxwatchImageQueryKey>;
 
 export function wxwatchImageQueryOptions(
   { path }: WxwatchImageOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchImageQueryKey({ path });
   return queryOptions<
     WxwatchImageResponse,
-    ResponseErrorConfig<
-      WxwatchImageStatus400 | WxwatchImageStatus404 | WxwatchImageStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     WxwatchImageResponse,
     typeof queryKey
   >({
@@ -55,9 +67,9 @@ export function wxwatchImageQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/public/images/{image_id}`
  * @description Image bytes for one GOES image listed by the latest endpoint: the archive file, or a 60-second signed redirect.
  * @summary Download a public satellite image
- * {@link /api/v1/wxwatch/public/images/:image_id}
  */
 export function useWxwatchImage<
   TData = WxwatchImageResponse,
@@ -73,16 +85,23 @@ export function useWxwatchImage<
     query?: Partial<
       QueryObserverOptions<
         WxwatchImageResponse,
-        ResponseErrorConfig<
-          WxwatchImageStatus400 | WxwatchImageStatus404 | WxwatchImageStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -101,12 +120,8 @@ export function useWxwatchImage<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      WxwatchImageStatus400 | WxwatchImageStatus404 | WxwatchImageStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

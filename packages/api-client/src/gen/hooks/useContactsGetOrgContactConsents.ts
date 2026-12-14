@@ -11,45 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { contactsGetOrgContactConsents } from "../clients/contactsGetOrgContactConsents.js";
-import type {
-  ContactsGetOrgContactConsentsOptions,
-  ContactsGetOrgContactConsentsStatus200,
-  ContactsGetOrgContactConsentsStatus400,
-  ContactsGetOrgContactConsentsStatus401,
-  ContactsGetOrgContactConsentsStatus403,
-  ContactsGetOrgContactConsentsStatus404,
-  ContactsGetOrgContactConsentsStatus422,
-} from "../models/ContactsGetOrgContactConsents.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactConsentHistoryPublic } from "../models/ContactConsentHistoryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsGetOrgContactConsentsOptions = {
+  body?: never;
+  path: {
+    contact_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const contactsGetOrgContactConsentsQueryKey = ({
   path,
-}: Omit<ContactsGetOrgContactConsentsOptions, "headers">) =>
+  headers,
+}: Omit<ContactsGetOrgContactConsentsOptions, "headers"> & {
+  headers?: ContactsGetOrgContactConsentsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/contacts/org/contacts/:contact_id/consents", params: path },
   ] as const;
 
-type ContactsGetOrgContactConsentsQueryKey = ReturnType<
+export type ContactsGetOrgContactConsentsQueryKey = ReturnType<
   typeof contactsGetOrgContactConsentsQueryKey
 >;
 
 export function contactsGetOrgContactConsentsQueryOptions(
   { path, headers }: ContactsGetOrgContactConsentsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = contactsGetOrgContactConsentsQueryKey({ path });
+  const queryKey = contactsGetOrgContactConsentsQueryKey({ path, headers });
   return queryOptions<
-    ContactsGetOrgContactConsentsStatus200,
+    ContactConsentHistoryPublic,
     ResponseErrorConfig<
-      | ContactsGetOrgContactConsentsStatus400
-      | ContactsGetOrgContactConsentsStatus401
-      | ContactsGetOrgContactConsentsStatus403
-      | ContactsGetOrgContactConsentsStatus404
-      | ContactsGetOrgContactConsentsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    ContactsGetOrgContactConsentsStatus200,
+    ContactConsentHistoryPublic,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +74,13 @@ export function contactsGetOrgContactConsentsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/contacts/org/contacts/{contact_id}/consents`
  * @description The current decision per purpose and every decision, oldest first.
  * @summary Get a contact's consent history
- * {@link /api/v1/contacts/org/contacts/:contact_id/consents}
  */
 export function useContactsGetOrgContactConsents<
-  TData = ContactsGetOrgContactConsentsStatus200,
-  TQueryData = ContactsGetOrgContactConsentsStatus200,
+  TData = ContactConsentHistoryPublic,
+  TQueryData = ContactConsentHistoryPublic,
   TQueryKey extends QueryKey = ContactsGetOrgContactConsentsQueryKey,
 >(
   {
@@ -89,13 +97,9 @@ export function useContactsGetOrgContactConsents<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        ContactsGetOrgContactConsentsStatus200,
+        ContactConsentHistoryPublic,
         ResponseErrorConfig<
-          | ContactsGetOrgContactConsentsStatus400
-          | ContactsGetOrgContactConsentsStatus401
-          | ContactsGetOrgContactConsentsStatus403
-          | ContactsGetOrgContactConsentsStatus404
-          | ContactsGetOrgContactConsentsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +107,16 @@ export function useContactsGetOrgContactConsents<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +140,9 @@ export function useContactsGetOrgContactConsents<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | ContactsGetOrgContactConsentsStatus400
-      | ContactsGetOrgContactConsentsStatus401
-      | ContactsGetOrgContactConsentsStatus403
-      | ContactsGetOrgContactConsentsStatus404
-      | ContactsGetOrgContactConsentsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

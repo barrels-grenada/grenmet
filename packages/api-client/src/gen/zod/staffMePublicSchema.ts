@@ -7,28 +7,75 @@ import * as z from "zod";
 import { staffMePublicPropertiesCmsAccessEnumSchema } from "./staffMePublicPropertiesCmsAccessEnumSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
-export const staffMePublicSchema = z
-  .object({
-    email: z.email(),
-    username: z.string(),
-    title: z.union([titleSchema, z.null()]).optional(),
-    first_name: z.string(),
-    middle_name: z.union([z.string(), z.null()]).optional(),
-    last_name: z.string(),
-    is_active: z.boolean().optional().default(true),
-    is_superuser: z.boolean().optional().default(false),
-    cms_access: staffMePublicPropertiesCmsAccessEnumSchema
-      .optional()
-      .default("none"),
-    registration_pending: z.boolean().optional().default(false),
-    staff_access_requested_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    id: z.uuid(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-    last_login_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    full_name: z.string(),
-    console_keys: z.array(z.string()),
-  })
-  .describe(
-    "``GET /auth/staff/me``: the signed-in staff account and its admin console keys."
-  );
+/**
+ * StaffMePublic
+ * ``GET /auth/staff/me``: the signed-in staff account and its admin console keys.
+ */
+export const staffMePublicSchema = z.object({
+  /**
+   * Email
+   */
+  email: z.email(),
+  /**
+   * Username
+   */
+  username: z.string(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
+  /**
+   * First Name
+   */
+  first_name: z.string(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
+  last_name: z.string(),
+  /**
+   * Is Active
+   */
+  is_active: z.boolean().optional().default(true),
+  /**
+   * Is Superuser
+   */
+  is_superuser: z.boolean().optional().default(false),
+  cms_access: staffMePublicPropertiesCmsAccessEnumSchema
+    .optional()
+    .default("none"),
+  /**
+   * Registration Pending
+   */
+  registration_pending: z.boolean().optional().default(false),
+  /**
+   * Staff Access Requested At
+   */
+  staff_access_requested_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
+   * Last Login At
+   */
+  last_login_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Full Name
+   */
+  full_name: z.string(),
+  /**
+   * Console Keys
+   */
+  console_keys: z.array(z.string()),
+});

@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesCreateCaseOptions,
-  CasesCreateCaseResponses,
-} from "../models/CasesCreateCase.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseCreate } from "../models/CaseCreate.js";
+import type { CaseDetail } from "../models/CaseDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesCreateCaseResponses = {
+  "201": CaseDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases`
  * @description A concern, or a case raised from another record (`source`, for example an incident the caller may see). References run per programme and year, such as `SAF-2026-0001`.
  * @summary Report a case
- * {@link /api/v1/cases/org/:programme/cases}
  */
 export function casesCreateCase<ThrowOnError extends boolean = true>(
-  options: Options<CasesCreateCaseOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CaseCreate;
+      path: {
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesCreateCaseResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CasesCreateCaseResponses, ThrowOnError>>(
+    apiClient<CasesCreateCaseResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CasesCreateCaseResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,6 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * Body_ticketingImportOrgTickets
+ */
 export const bodyTicketingImportOrgTicketsSchema = z.object({
-  file: z.instanceof(Blob).describe("The printer's ticket list (CSV)."),
+  /**
+   * File
+   * The printer's ticket list (CSV).
+   */
+  file: z.instanceof(Blob),
 });

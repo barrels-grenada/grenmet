@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsBlockMember } from "../clients/eventsBlockMember.js";
-import type {
-  EventsBlockMemberOptions,
-  EventsBlockMemberStatus204,
-  EventsBlockMemberStatus401,
-  EventsBlockMemberStatus404,
-  EventsBlockMemberStatus409,
-  EventsBlockMemberStatus422,
-  EventsBlockMemberStatus429,
-} from "../models/EventsBlockMember.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsBlockMemberStatus429 = ApiError | ErrorMessage;
+
+type EventsBlockMemberOptions = {
+  body?: never;
+  path: {
+    handle: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsBlockMemberMutationKey = () =>
   [{ url: "/api/v1/events/blocks/:handle" }] as const;
 
 export function eventsBlockMemberMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsBlockMemberMutationKey();
   return mutationOptions<
-    EventsBlockMemberStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsBlockMemberStatus401
-      | EventsBlockMemberStatus404
-      | EventsBlockMemberStatus409
-      | EventsBlockMemberStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsBlockMemberStatus429
     >,
     EventsBlockMemberOptions,
@@ -54,26 +62,35 @@ export function eventsBlockMemberMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/events/blocks/{handle}`
  * @description Hide each of you from the other and end any connection. Idempotent.
  * @summary Block a member
- * {@link /api/v1/events/blocks/:handle}
  */
 export function useEventsBlockMember<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsBlockMemberStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsBlockMemberStatus401
-        | EventsBlockMemberStatus404
-        | EventsBlockMemberStatus409
-        | EventsBlockMemberStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsBlockMemberStatus429
       >,
       EventsBlockMemberOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useEventsBlockMember<TContext>(
   const baseOptions = eventsBlockMemberMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsBlockMemberStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsBlockMemberStatus401
-      | EventsBlockMemberStatus404
-      | EventsBlockMemberStatus409
-      | EventsBlockMemberStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsBlockMemberStatus429
     >,
     EventsBlockMemberOptions,
@@ -98,12 +115,12 @@ export function useEventsBlockMember<TContext>(
   >;
 
   return useMutation<
-    EventsBlockMemberStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsBlockMemberStatus401
-      | EventsBlockMemberStatus404
-      | EventsBlockMemberStatus409
-      | EventsBlockMemberStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsBlockMemberStatus429
     >,
     EventsBlockMemberOptions,
@@ -116,12 +133,12 @@ export function useEventsBlockMember<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsBlockMemberStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsBlockMemberStatus401
-      | EventsBlockMemberStatus404
-      | EventsBlockMemberStatus409
-      | EventsBlockMemberStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsBlockMemberStatus429
     >,
     EventsBlockMemberOptions,

@@ -7,14 +7,33 @@ import * as z from "zod";
 import { overtimeBandPublicSchema } from "./overtimeBandPublicSchema.js";
 import { shiftHoursSummarySchema } from "./shiftHoursSummarySchema.js";
 
+/**
+ * TimesheetSummaryByShift
+ */
 export const timesheetSummaryByShiftSchema = z.object({
+  /**
+   * Timesheet Id
+   */
   timesheet_id: z.uuid(),
+  /**
+   * Shifts
+   */
   shifts: z.array(shiftHoursSummarySchema),
+  /**
+   * Grand Total Roster
+   */
   grand_total_roster: z.string(),
+  /**
+   * Grand Total Actual
+   */
   grand_total_actual: z.string(),
+  /**
+   * Grand Total Overtime
+   */
   grand_total_overtime: z.string(),
-  overtime_bands: z
-    .array(overtimeBandPublicSchema)
-    .optional()
-    .describe("Overtime hours by rate multiplier for the whole timesheet."),
+  /**
+   * Overtime Bands
+   * Overtime hours by rate multiplier for the whole timesheet.
+   */
+  overtime_bands: z.array(overtimeBandPublicSchema).optional(),
 });

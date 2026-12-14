@@ -11,38 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsAdminListFlags } from "../clients/rewardsAdminListFlags.js";
-import type {
-  RewardsAdminListFlagsOptions,
-  RewardsAdminListFlagsStatus200,
-  RewardsAdminListFlagsStatus401,
-  RewardsAdminListFlagsStatus403,
-  RewardsAdminListFlagsStatus422,
-} from "../models/RewardsAdminListFlags.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FlagPublic } from "../models/FlagPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsAdminListFlagsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    include_resolved?: boolean;
+  };
+  headers?: never;
+};
+
+type RewardsAdminListFlagsStatus200 = FlagPublic[];
 
 export const rewardsAdminListFlagsQueryKey = ({
   query,
 }: Omit<RewardsAdminListFlagsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/rewards/admin/flags" }, ...(query ? [query] : [])] as const;
 
-type RewardsAdminListFlagsQueryKey = ReturnType<
+export type RewardsAdminListFlagsQueryKey = ReturnType<
   typeof rewardsAdminListFlagsQueryKey
 >;
 
 export function rewardsAdminListFlagsQueryOptions(
   { query }: RewardsAdminListFlagsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsAdminListFlagsQueryKey({ query });
   return queryOptions<
     RewardsAdminListFlagsStatus200,
-    ResponseErrorConfig<
-      | RewardsAdminListFlagsStatus401
-      | RewardsAdminListFlagsStatus403
-      | RewardsAdminListFlagsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     RewardsAdminListFlagsStatus200,
     typeof queryKey
   >({
@@ -59,9 +66,9 @@ export function rewardsAdminListFlagsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/admin/flags`
  * @description Open suspicious-activity flags, newest first.
  * @summary List accounts flagged for review
- * {@link /api/v1/rewards/admin/flags}
  */
 export function useRewardsAdminListFlags<
   TData = RewardsAdminListFlagsStatus200,
@@ -79,18 +86,23 @@ export function useRewardsAdminListFlags<
     query?: Partial<
       QueryObserverOptions<
         RewardsAdminListFlagsStatus200,
-        ResponseErrorConfig<
-          | RewardsAdminListFlagsStatus401
-          | RewardsAdminListFlagsStatus403
-          | RewardsAdminListFlagsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +123,8 @@ export function useRewardsAdminListFlags<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsAdminListFlagsStatus401
-      | RewardsAdminListFlagsStatus403
-      | RewardsAdminListFlagsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

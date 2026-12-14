@@ -9,13 +9,17 @@ import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { exportFormatSchema } from "./exportFormatSchema.js";
 
-export const wxproductsExportProductsQueryStartSchema = z.iso
-  .datetime()
-  .describe("Inclusive start (with time zone)");
+/**
+ * Start
+ * Inclusive start (with time zone)
+ */
+export const wxproductsExportProductsQueryStartSchema = z.iso.datetime();
 
-export const wxproductsExportProductsQueryEndSchema = z.iso
-  .datetime()
-  .describe("Exclusive end (with time zone)");
+/**
+ * End
+ * Exclusive end (with time zone)
+ */
+export const wxproductsExportProductsQueryEndSchema = z.iso.datetime();
 
 export const wxproductsExportProductsQueryFormatSchema = exportFormatSchema
   .optional()
@@ -30,19 +34,37 @@ export const wxproductsExportProductsStatus200Schema = z.union([
   wxproductsExportProductsStatus200SchemaCsv,
 ]);
 
+/**
+ * AuthoringError
+ */
 export const wxproductsExportProductsStatus401Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsExportProductsStatus403Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsExportProductsStatus413Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsExportProductsStatus422Schema = authoringErrorSchema;
 
+/**
+ * Response 429 Wxproductsexportproducts
+ */
 export const wxproductsExportProductsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
 ]);
 
+/**
+ * AuthoringError
+ */
 export const wxproductsExportProductsStatus503Schema = authoringErrorSchema;
 
 export const wxproductsExportProductsResponseSchema =
@@ -58,7 +80,7 @@ export const wxproductsExportProductsErrorSchema = z.union([
 ]);
 
 export const wxproductsExportProductsQuerySchema = z.object({
-  start: z.iso.datetime().describe("Inclusive start (with time zone)"),
-  end: z.iso.datetime().describe("Exclusive end (with time zone)"),
-  format: exportFormatSchema.optional().default("csv"),
+  start: wxproductsExportProductsQueryStartSchema,
+  end: wxproductsExportProductsQueryEndSchema,
+  format: wxproductsExportProductsQueryFormatSchema,
 });

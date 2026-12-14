@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { billingGetInvoice } from "../clients/billingGetInvoice.js";
-import type {
-  BillingGetInvoiceOptions,
-  BillingGetInvoiceStatus200,
-  BillingGetInvoiceStatus401,
-  BillingGetInvoiceStatus403,
-  BillingGetInvoiceStatus404,
-  BillingGetInvoiceStatus422,
-} from "../models/BillingGetInvoice.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingGetInvoiceOptions = {
+  body?: never;
+  path: {
+    invoice_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const billingGetInvoiceQueryKey = ({
   path,
 }: Omit<BillingGetInvoiceOptions, "headers">) =>
   [{ url: "/api/v1/billing/invoices/:invoice_id", params: path }] as const;
 
-type BillingGetInvoiceQueryKey = ReturnType<typeof billingGetInvoiceQueryKey>;
+export type BillingGetInvoiceQueryKey = ReturnType<
+  typeof billingGetInvoiceQueryKey
+>;
 
 export function billingGetInvoiceQueryOptions(
   { path }: BillingGetInvoiceOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = billingGetInvoiceQueryKey({ path });
   return queryOptions<
-    BillingGetInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingGetInvoiceStatus401
-      | BillingGetInvoiceStatus403
-      | BillingGetInvoiceStatus404
-      | BillingGetInvoiceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BillingGetInvoiceStatus200,
+    InvoiceDetailPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +66,13 @@ export function billingGetInvoiceQueryOptions(
 }
 
 /**
+ * `GET /api/v1/billing/invoices/{invoice_id}`
  * @description One invoice with its lines and payments.
  * @summary Read an invoice
- * {@link /api/v1/billing/invoices/:invoice_id}
  */
 export function useBillingGetInvoice<
-  TData = BillingGetInvoiceStatus200,
-  TQueryData = BillingGetInvoiceStatus200,
+  TData = InvoiceDetailPublic,
+  TQueryData = InvoiceDetailPublic,
   TQueryKey extends QueryKey = BillingGetInvoiceQueryKey,
 >(
   {
@@ -78,12 +85,9 @@ export function useBillingGetInvoice<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BillingGetInvoiceStatus200,
+        InvoiceDetailPublic,
         ResponseErrorConfig<
-          | BillingGetInvoiceStatus401
-          | BillingGetInvoiceStatus403
-          | BillingGetInvoiceStatus404
-          | BillingGetInvoiceStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +95,16 @@ export function useBillingGetInvoice<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +124,9 @@ export function useBillingGetInvoice<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BillingGetInvoiceStatus401
-      | BillingGetInvoiceStatus403
-      | BillingGetInvoiceStatus404
-      | BillingGetInvoiceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

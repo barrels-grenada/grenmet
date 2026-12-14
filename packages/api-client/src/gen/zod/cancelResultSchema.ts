@@ -5,14 +5,44 @@
 
 import * as z from "zod";
 
+/**
+ * CancelResult
+ */
 export const cancelResultSchema = z.object({
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
+  /**
+   * Status
+   */
   status: z.enum(["cancelled"]),
+  /**
+   * Tickets Cancelled
+   */
   tickets_cancelled: z.int(),
+  /**
+   * Orders Refunded
+   */
   orders_refunded: z.int().optional().default(0),
+  /**
+   * Orders Queued
+   */
   orders_queued: z.int().optional().default(0),
+  /**
+   * Orders Kept
+   */
   orders_kept: z.int().optional().default(0),
+  /**
+   * Refunds Failed
+   */
   refunds_failed: z.int().optional().default(0),
+  /**
+   * Orders Released
+   */
   orders_released: z.int().optional().default(0),
+  /**
+   * Orders Pending
+   */
   orders_pending: z.int().optional().default(0),
 });

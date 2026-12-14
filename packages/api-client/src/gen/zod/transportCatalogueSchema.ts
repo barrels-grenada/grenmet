@@ -9,9 +9,24 @@ import { transportRouteSchema } from "./transportRouteSchema.js";
 import { transportShiftSchema } from "./transportShiftSchema.js";
 import { transportStopSchema } from "./transportStopSchema.js";
 
+/**
+ * TransportCatalogue
+ */
 export const transportCatalogueSchema = z.object({
+  /**
+   * Routes
+   */
   routes: z.array(transportRouteSchema),
+  /**
+   * Shifts
+   */
   shifts: z.array(transportShiftSchema),
+  /**
+   * Stops
+   */
   stops: z.array(transportStopSchema),
+  /**
+   * Calendars
+   */
   calendars: z.array(serviceCalendarViewSchema),
 });

@@ -11,17 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetPayrollExportSettings } from "../clients/hrGetPayrollExportSettings.js";
-import type {
-  HrGetPayrollExportSettingsOptions,
-  HrGetPayrollExportSettingsStatus200,
-  HrGetPayrollExportSettingsStatus400,
-  HrGetPayrollExportSettingsStatus401,
-  HrGetPayrollExportSettingsStatus403,
-  HrGetPayrollExportSettingsStatus404,
-  HrGetPayrollExportSettingsStatus409,
-  HrGetPayrollExportSettingsStatus422,
-} from "../models/HrGetPayrollExportSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayrollExportSettingsPublic } from "../models/PayrollExportSettingsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPayrollExportSettingsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    organisation_id: string;
+  };
+  headers?: never;
+};
 
 export const hrGetPayrollExportSettingsQueryKey = ({
   query,
@@ -31,28 +34,31 @@ export const hrGetPayrollExportSettingsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrGetPayrollExportSettingsQueryKey = ReturnType<
+export type HrGetPayrollExportSettingsQueryKey = ReturnType<
   typeof hrGetPayrollExportSettingsQueryKey
 >;
 
 export function hrGetPayrollExportSettingsQueryOptions(
   { query }: HrGetPayrollExportSettingsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetPayrollExportSettingsQueryKey({ query });
   return queryOptions<
-    HrGetPayrollExportSettingsStatus200,
+    PayrollExportSettingsPublic,
     ResponseErrorConfig<
-      | HrGetPayrollExportSettingsStatus400
-      | HrGetPayrollExportSettingsStatus401
-      | HrGetPayrollExportSettingsStatus403
-      | HrGetPayrollExportSettingsStatus404
-      | HrGetPayrollExportSettingsStatus409
-      | HrGetPayrollExportSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrGetPayrollExportSettingsStatus200,
+    PayrollExportSettingsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +74,13 @@ export function hrGetPayrollExportSettingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/export-settings`
  * @description Needs organisation-wide hr.payroll.export.
  * @summary Read bank and GL export settings
- * {@link /api/v1/hr/payroll/export-settings}
  */
 export function useHrGetPayrollExportSettings<
-  TData = HrGetPayrollExportSettingsStatus200,
-  TQueryData = HrGetPayrollExportSettingsStatus200,
+  TData = PayrollExportSettingsPublic,
+  TQueryData = PayrollExportSettingsPublic,
   TQueryKey extends QueryKey = HrGetPayrollExportSettingsQueryKey,
 >(
   {
@@ -87,14 +93,14 @@ export function useHrGetPayrollExportSettings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetPayrollExportSettingsStatus200,
+        PayrollExportSettingsPublic,
         ResponseErrorConfig<
-          | HrGetPayrollExportSettingsStatus400
-          | HrGetPayrollExportSettingsStatus401
-          | HrGetPayrollExportSettingsStatus403
-          | HrGetPayrollExportSettingsStatus404
-          | HrGetPayrollExportSettingsStatus409
-          | HrGetPayrollExportSettingsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -102,7 +108,16 @@ export function useHrGetPayrollExportSettings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,16 +140,14 @@ export function useHrGetPayrollExportSettings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetPayrollExportSettingsStatus400
-      | HrGetPayrollExportSettingsStatus401
-      | HrGetPayrollExportSettingsStatus403
-      | HrGetPayrollExportSettingsStatus404
-      | HrGetPayrollExportSettingsStatus409
-      | HrGetPayrollExportSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -9,13 +9,11 @@ export type CapPredefinedAreaCreate = {
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   name: string;
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   area_desc: string;
   geometry?: {
@@ -29,7 +27,6 @@ export type CapPredefinedAreaCreate = {
   geocodes?: CapNameValue[];
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_active?: boolean;
 };

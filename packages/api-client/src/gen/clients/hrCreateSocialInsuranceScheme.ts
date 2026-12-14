@@ -4,36 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateSocialInsuranceSchemeOptions,
-  HrCreateSocialInsuranceSchemeResponses,
-} from "../models/HrCreateSocialInsuranceScheme.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SocialInsuranceSchemeCreate } from "../models/SocialInsuranceSchemeCreate.js";
+import type { SocialInsuranceSchemePublic } from "../models/SocialInsuranceSchemePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateSocialInsuranceSchemeResponses = {
+  "201": SocialInsuranceSchemePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/social-insurance-schemes`
  * @description Employee and employer rates with monthly and weekly insurable ceilings. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Add a dated social insurance scheme
- * {@link /api/v1/hr/payroll/social-insurance-schemes}
  */
 export function hrCreateSocialInsuranceScheme<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<HrCreateSocialInsuranceSchemeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SocialInsuranceSchemeCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrCreateSocialInsuranceSchemeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrCreateSocialInsuranceSchemeResponses, ThrowOnError>
+  >(
+    apiClient<HrCreateSocialInsuranceSchemeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/social-insurance-schemes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrCreateSocialInsuranceSchemeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

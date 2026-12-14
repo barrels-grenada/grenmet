@@ -79,7 +79,7 @@ const REVIEW_LINE_START = /^[ \t]*security review:/iu;
 const LINE_WITH_ENDING = /[^\n]*\n|[^\n]+$/gu;
 const LINE_ENDING = /\r?\n$/u;
 // Scope text: one line, no parentheses needed, no control characters.
-const SCOPE = /^[^\n\r\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]{1,300}$/u;
+const SCOPE = /^[^\n\r\p{Cc}\u200b-\u200f\u2028\u2029]{1,300}$/u;
 // Text that would open a comment or fence and hide the rest of the body.
 const SCOPE_HIDES = /--|<!|```|~~~/u;
 const SCOPE_START = /^[ \t]*scope of that review:/iu;
@@ -132,7 +132,7 @@ function applyCarryFrom(options) {
   options.reviewedHead = options.carryFrom;
 }
 
-export function parseArgs(argv) {
+function readFlags(argv) {
   const options = {
     allowOtherRepo: false,
     carryOver: false,
@@ -147,12 +147,10 @@ export function parseArgs(argv) {
       options.number = Number(arg);
     else throw new Error(`unexpected argument '${clean(arg)}'`);
   }
-  if (options.number === undefined)
-    throw new Error("a pull request number is needed");
-  if (!REVIEWER.test(options.reviewer ?? ""))
-    throw new Error(
-      "--reviewer takes a role or tool name (letters, digits, '.', '_' or '-'), for example security-reviewer"
-    );
+  return options;
+}
+
+function checkKindAndScope(options) {
   options.kind ??= options.reviewer === "code-reviewer" ? "code" : "security";
   if (!(options.kind in KINDS))
     throw new Error("--kind takes security or code");
@@ -166,6 +164,17 @@ export function parseArgs(argv) {
     throw new Error(
       "--scope takes one line of plain text (300 characters at most)"
     );
+}
+
+export function parseArgs(argv) {
+  const options = readFlags(argv);
+  if (options.number === undefined)
+    throw new Error("a pull request number is needed");
+  if (!REVIEWER.test(options.reviewer ?? ""))
+    throw new Error(
+      "--reviewer takes a role or tool name (letters, digits, '.', '_' or '-'), for example security-reviewer"
+    );
+  checkKindAndScope(options);
   applyCarryFrom(options);
   if (!FULL_SHA.test(options.reviewedHead ?? ""))
     throw new Error("--reviewed-head takes the full 40-character sha");
@@ -190,8 +199,8 @@ export function parseArgs(argv) {
  * existing line is replaced, later ones are removed, and when there is none
  * the line is appended after a blank line. Line endings are kept.
  */
-export function rewriteBody(body, line, kind = "security", scope) {
-  const start = KINDS[kind].start;
+export function rewriteBody(body, line, kind, scope) {
+  const start = KINDS[kind ?? "security"].start;
   const scopeLine =
     scope === undefined ? null : `Scope of that review: ${scope.trim()}`;
   const text = String(body ?? "");
@@ -216,22 +225,32 @@ export function rewriteBody(body, line, kind = "security", scope) {
     }
     placed = true;
     index++;
-    // The scope paragraph of the replaced line (a blank line, then Scope of
-    // that review:) goes with it.
-    const blank = index < lines.length && lines[index].trim() === "";
-    const next = blank ? lines[index + 1] : undefined;
-    if (next !== undefined && !quoted[index + 1] && SCOPE_START.test(next)) {
-      removed.push(next.replace(LINE_ENDING, "").trim());
-      index += 2;
+    const skipped = scopeParagraphLength(lines, quoted, index);
+    if (skipped > 0) {
+      removed.push(lines[index + 1].replace(LINE_ENDING, "").trim());
+      index += skipped;
     }
   }
   if (placed) return { body: kept.join(""), removed };
+  return { body: appendLine(text, eol, line, scopeLine), removed };
+}
+
+/**
+ * The scope paragraph of a replaced line (a blank line, then "Scope of that
+ * review:") goes with it. Returns how many lines to skip, 0 when there is none.
+ */
+function scopeParagraphLength(lines, quoted, index) {
+  const blank = index < lines.length && lines[index].trim() === "";
+  const next = blank ? lines[index + 1] : undefined;
+  const isScope =
+    next !== undefined && !quoted[index + 1] && SCOPE_START.test(next);
+  return isScope ? 2 : 0;
+}
+
+function appendLine(text, eol, line, scopeLine) {
   const head = text === "" || LINE_ENDING.test(text) ? text : text + eol;
   const tail = scopeLine ? `${eol}${scopeLine}${eol}` : "";
-  return {
-    body: `${head}${head === "" ? "" : eol}${line}${eol}${tail}`,
-    removed,
-  };
+  return `${head}${head === "" ? "" : eol}${line}${eol}${tail}`;
 }
 
 function readPull(gh, number, repo) {

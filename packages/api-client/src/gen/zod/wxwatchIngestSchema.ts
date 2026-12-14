@@ -8,23 +8,33 @@ import { imageInputSchema } from "./imageInputSchema.js";
 import { imageResultSchema } from "./imageResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Authorization
+ */
 export const wxwatchIngestHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * ImageResult
+ */
 export const wxwatchIngestStatus200Schema = imageResultSchema;
 
-export const wxwatchIngestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchIngestStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchIngestResponseSchema = wxwatchIngestStatus200Schema;
 
 export const wxwatchIngestErrorSchema = wxwatchIngestStatus422Schema;
 
+/**
+ * ImageInput
+ */
 export const wxwatchIngestBodySchema = imageInputSchema;
 
 export const wxwatchIngestHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: wxwatchIngestHeaderAuthorizationSchema,
 });

@@ -6,15 +6,37 @@
 import * as z from "zod";
 import { notificationParamsSchema } from "./notificationParamsSchema.js";
 
+/**
+ * NotificationSettingUpdate
+ */
 export const notificationSettingUpdateSchema = z.object({
+  /**
+   * Enabled
+   */
   enabled: z.boolean(),
+  /**
+   * Email Enabled
+   */
   email_enabled: z.boolean(),
+  /**
+   * Recipient Roles
+   */
   recipient_roles: z.array(z.string()).max(10).optional(),
-  title_template: z.union([z.string().max(200), z.null()]).optional(),
-  body_template: z.union([z.string().max(1000), z.null()]).optional(),
-  params: notificationParamsSchema
-    .optional()
-    .describe(
-      "Tunable timings. Each event uses only the ones it lists as defaults."
-    ),
+  /**
+   * Title Template
+   */
+  title_template: z
+    .union([z.string().max(200), z.null().nullable()])
+    .optional(),
+  /**
+   * Body Template
+   */
+  body_template: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  /**
+   * NotificationParams
+   * Tunable timings. Each event uses only the ones it lists as defaults.
+   */
+  params: notificationParamsSchema.optional(),
 });

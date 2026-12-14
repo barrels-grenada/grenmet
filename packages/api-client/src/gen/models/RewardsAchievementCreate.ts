@@ -9,19 +9,16 @@ export type RewardsAchievementCreate = {
   /**
    * @minLength 2
    * @maxLength 60
-   * @type string
    */
   key: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @maxLength 500
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   rule_type: AchievementRule;

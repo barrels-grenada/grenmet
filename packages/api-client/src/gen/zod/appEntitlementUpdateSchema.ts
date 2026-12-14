@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * AppEntitlementUpdate
+ */
 export const appEntitlementUpdateSchema = z.object({
+  /**
+   * Enabled
+   */
   enabled: z.boolean(),
 });

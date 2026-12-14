@@ -7,30 +7,43 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Timesheet Id
+ */
 export const hrDeleteDraftTimesheetPathTimesheetIdSchema = z.uuid();
 
 export const hrDeleteDraftTimesheetStatus204Schema = z.unknown();
 
-export const hrDeleteDraftTimesheetStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteDraftTimesheetStatus400Schema = apiErrorSchema;
 
-export const hrDeleteDraftTimesheetStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteDraftTimesheetStatus401Schema = apiErrorSchema;
 
-export const hrDeleteDraftTimesheetStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteDraftTimesheetStatus403Schema = apiErrorSchema;
 
-export const hrDeleteDraftTimesheetStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteDraftTimesheetStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrDeleteDraftTimesheetStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrDeleteDraftTimesheetResponseSchema =
   hrDeleteDraftTimesheetStatus204Schema;
@@ -44,5 +57,5 @@ export const hrDeleteDraftTimesheetErrorSchema = z.union([
 ]);
 
 export const hrDeleteDraftTimesheetPathSchema = z.object({
-  timesheet_id: z.uuid(),
+  timesheet_id: hrDeleteDraftTimesheetPathTimesheetIdSchema,
 });

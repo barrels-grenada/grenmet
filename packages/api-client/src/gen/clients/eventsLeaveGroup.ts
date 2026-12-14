@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsLeaveGroupOptions,
-  EventsLeaveGroupResponses,
-} from "../models/EventsLeaveGroup.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsLeaveGroupResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `DELETE /api/v1/events/groups/{slug}/membership`
  * @description Leave a group or withdraw a join request. Idempotent.
  * @summary Leave a group
- * {@link /api/v1/events/groups/:slug/membership}
  */
 export function eventsLeaveGroup<ThrowOnError extends boolean = true>(
-  options: Options<EventsLeaveGroupOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsLeaveGroupResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsLeaveGroupResponses, ThrowOnError>>(
+    apiClient<EventsLeaveGroupResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/events/groups/{slug}/membership",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsLeaveGroupResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

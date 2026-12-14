@@ -4,29 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactSendDataRequestOptions,
-  ContactSendDataRequestResponses,
-} from "../models/ContactSendDataRequest.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactMessageAccepted } from "../models/ContactMessageAccepted.js";
+import type { DataRequestCreate } from "../models/DataRequestCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactSendDataRequestResponses = {
+  "202": ContactMessageAccepted;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/contact/data-requests`
  * @description Public GMS climate data request form. Stores the request, emails it to the configured inbox and sends the requester a confirmation. Verifies the Turnstile token when enforcement is enabled.
  * @summary Send a climate data request
- * {@link /api/v1/contact/data-requests}
  */
 export function contactSendDataRequest<ThrowOnError extends boolean = true>(
-  options: Options<ContactSendDataRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: DataRequestCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ContactSendDataRequestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactSendDataRequestResponses, ThrowOnError>
+  >(
+    apiClient<ContactSendDataRequestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/contact/data-requests",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ContactSendDataRequestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

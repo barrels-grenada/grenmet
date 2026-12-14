@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * MembershipRole
+ */
 export const membershipRoleSchema = z.enum(["owner", "admin", "member"]);

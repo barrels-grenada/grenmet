@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingEventOrganisationUpdate
+ */
 export const ticketingEventOrganisationUpdateSchema = z.object({
-  organisation_id: z
-    .union([z.string().max(100), z.null()])
-    .describe(
-      "The owning organisation, or null to take the event away from every organisation."
-    ),
+  /**
+   * Organisation Id
+   * The owning organisation, or null to take the event away from every organisation.
+   */
+  organisation_id: z.union([z.string().max(100), z.null().nullable()]),
 });

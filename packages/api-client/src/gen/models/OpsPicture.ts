@@ -8,9 +8,7 @@ import type { PictureSection } from "./PictureSection.js";
 export type OpsPicture = {
   organisation_id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   generated_at: string;
   sections: PictureSection[];

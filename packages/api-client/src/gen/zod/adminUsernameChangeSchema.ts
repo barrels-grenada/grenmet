@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * AdminUsernameChange
+ */
 export const adminUsernameChangeSchema = z.object({
+  /**
+   * Username
+   */
   username: z.string().min(1).max(64),
+  /**
+   * Reason
+   */
   reason: z.string().min(3).max(500),
 });

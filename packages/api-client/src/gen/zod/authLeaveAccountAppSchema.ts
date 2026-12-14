@@ -9,28 +9,41 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { appLeaveResultSchema } from "./appLeaveResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authLeaveAccountAppPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * AppLeaveResult
+ */
 export const authLeaveAccountAppStatus200Schema = appLeaveResultSchema;
 
-export const authLeaveAccountAppStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authLeaveAccountAppStatus401Schema = apiErrorSchema;
 
-export const authLeaveAccountAppStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authLeaveAccountAppStatus403Schema = apiErrorSchema;
 
-export const authLeaveAccountAppStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authLeaveAccountAppStatus404Schema = apiErrorSchema;
 
-export const authLeaveAccountAppStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authLeaveAccountAppStatus422Schema = validationErrorResponseSchema;
 
 export const authLeaveAccountAppResponseSchema =
   authLeaveAccountAppStatus200Schema;
@@ -42,8 +55,11 @@ export const authLeaveAccountAppErrorSchema = z.union([
   authLeaveAccountAppStatus422Schema,
 ]);
 
+/**
+ * AccountSessionRequest
+ */
 export const authLeaveAccountAppBodySchema = accountSessionRequestSchema;
 
 export const authLeaveAccountAppPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authLeaveAccountAppPathAppSchema,
 });

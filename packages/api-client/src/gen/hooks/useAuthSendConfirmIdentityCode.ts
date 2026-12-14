@@ -11,32 +11,26 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSendConfirmIdentityCode } from "../clients/authSendConfirmIdentityCode.js";
-import type {
-  AuthSendConfirmIdentityCodeStatus200,
-  AuthSendConfirmIdentityCodeStatus400,
-  AuthSendConfirmIdentityCodeStatus401,
-  AuthSendConfirmIdentityCodeStatus403,
-  AuthSendConfirmIdentityCodeStatus422,
-  AuthSendConfirmIdentityCodeStatus429,
-} from "../models/AuthSendConfirmIdentityCode.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authSendConfirmIdentityCodeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/confirm/code" }] as const;
 
 export function authSendConfirmIdentityCodeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSendConfirmIdentityCodeMutationKey();
   return mutationOptions<
-    AuthSendConfirmIdentityCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSendConfirmIdentityCodeStatus400
-      | AuthSendConfirmIdentityCodeStatus401
-      | AuthSendConfirmIdentityCodeStatus403
-      | AuthSendConfirmIdentityCodeStatus422
-      | AuthSendConfirmIdentityCodeStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     undefined,
     TContext
@@ -52,26 +46,31 @@ export function authSendConfirmIdentityCodeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/confirm/code`
  * @description For an account with no password: email a 6-digit code to the account address, to enter on the same page and send to `/me/confirm`. Limited per mailbox like sign-in codes.
  * @summary Send a code to confirm it's you
- * {@link /api/v1/auth/users/me/confirm/code}
  */
 export function useAuthSendConfirmIdentityCode<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSendConfirmIdentityCodeStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthSendConfirmIdentityCodeStatus400
-        | AuthSendConfirmIdentityCodeStatus401
-        | AuthSendConfirmIdentityCodeStatus403
-        | AuthSendConfirmIdentityCodeStatus422
-        | AuthSendConfirmIdentityCodeStatus429
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,26 +82,18 @@ export function useAuthSendConfirmIdentityCode<TContext>(
   const baseOptions = authSendConfirmIdentityCodeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSendConfirmIdentityCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSendConfirmIdentityCodeStatus400
-      | AuthSendConfirmIdentityCodeStatus401
-      | AuthSendConfirmIdentityCodeStatus403
-      | AuthSendConfirmIdentityCodeStatus422
-      | AuthSendConfirmIdentityCodeStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     undefined,
     TContext
   >;
 
   return useMutation<
-    AuthSendConfirmIdentityCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSendConfirmIdentityCodeStatus400
-      | AuthSendConfirmIdentityCodeStatus401
-      | AuthSendConfirmIdentityCodeStatus403
-      | AuthSendConfirmIdentityCodeStatus422
-      | AuthSendConfirmIdentityCodeStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     undefined,
     TContext
@@ -114,13 +105,9 @@ export function useAuthSendConfirmIdentityCode<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSendConfirmIdentityCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSendConfirmIdentityCodeStatus400
-      | AuthSendConfirmIdentityCodeStatus401
-      | AuthSendConfirmIdentityCodeStatus403
-      | AuthSendConfirmIdentityCodeStatus422
-      | AuthSendConfirmIdentityCodeStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     undefined,
     TContext

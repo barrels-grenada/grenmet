@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * GuidanceModel
+ */
 export const guidanceModelSchema = z.enum(["ifs", "aifs", "gfs"]);

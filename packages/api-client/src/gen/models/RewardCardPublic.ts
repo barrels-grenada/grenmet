@@ -5,13 +5,10 @@
 
 /**
  * @description One stamp card as the account holder sees it.
- * @type object
  */
 export type RewardCardPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   program_id: string;
   program_name: string;

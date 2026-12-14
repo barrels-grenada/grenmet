@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateNote } from "../clients/incidentsCreateNote.js";
-import type {
-  IncidentsCreateNoteOptions,
-  IncidentsCreateNoteStatus201,
-  IncidentsCreateNoteStatus400,
-  IncidentsCreateNoteStatus401,
-  IncidentsCreateNoteStatus403,
-  IncidentsCreateNoteStatus404,
-  IncidentsCreateNoteStatus409,
-  IncidentsCreateNoteStatus422,
-} from "../models/IncidentsCreateNote.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentNoteCreate } from "../models/IncidentNoteCreate.js";
+import type { IncidentNotePublic } from "../models/IncidentNotePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateNoteOptions = {
+  body: IncidentNoteCreate;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreateNoteMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents/:incident_id/notes" }] as const;
 
 export function incidentsCreateNoteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreateNoteMutationKey();
   return mutationOptions<
-    IncidentsCreateNoteStatus201,
+    IncidentNotePublic,
     ResponseErrorConfig<
-      | IncidentsCreateNoteStatus400
-      | IncidentsCreateNoteStatus401
-      | IncidentsCreateNoteStatus403
-      | IncidentsCreateNoteStatus404
-      | IncidentsCreateNoteStatus409
-      | IncidentsCreateNoteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateNoteOptions,
     TContext
@@ -58,27 +66,36 @@ export function incidentsCreateNoteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/notes`
  * @description Detail, correspondence or findings, kept apart from the timeline. A private note needs `incidents.incidents.private`.
  * @summary Add a note to an incident
- * {@link /api/v1/incidents/org/incidents/:incident_id/notes}
  */
 export function useIncidentsCreateNote<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreateNoteStatus201,
+      IncidentNotePublic,
       ResponseErrorConfig<
-        | IncidentsCreateNoteStatus400
-        | IncidentsCreateNoteStatus401
-        | IncidentsCreateNoteStatus403
-        | IncidentsCreateNoteStatus404
-        | IncidentsCreateNoteStatus409
-        | IncidentsCreateNoteStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreateNoteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useIncidentsCreateNote<TContext>(
   const baseOptions = incidentsCreateNoteMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreateNoteStatus201,
+    IncidentNotePublic,
     ResponseErrorConfig<
-      | IncidentsCreateNoteStatus400
-      | IncidentsCreateNoteStatus401
-      | IncidentsCreateNoteStatus403
-      | IncidentsCreateNoteStatus404
-      | IncidentsCreateNoteStatus409
-      | IncidentsCreateNoteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateNoteOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreateNoteStatus201,
+    IncidentNotePublic,
     ResponseErrorConfig<
-      | IncidentsCreateNoteStatus400
-      | IncidentsCreateNoteStatus401
-      | IncidentsCreateNoteStatus403
-      | IncidentsCreateNoteStatus404
-      | IncidentsCreateNoteStatus409
-      | IncidentsCreateNoteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateNoteOptions,
     TContext
@@ -123,14 +140,14 @@ export function useIncidentsCreateNote<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreateNoteStatus201,
+    IncidentNotePublic,
     ResponseErrorConfig<
-      | IncidentsCreateNoteStatus400
-      | IncidentsCreateNoteStatus401
-      | IncidentsCreateNoteStatus403
-      | IncidentsCreateNoteStatus404
-      | IncidentsCreateNoteStatus409
-      | IncidentsCreateNoteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateNoteOptions,
     TContext

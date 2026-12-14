@@ -10,25 +10,39 @@ import { organiserCreateSchema } from "./organiserCreateSchema.js";
 import { organiserPublicSchema } from "./organiserPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * OrganiserPublic
+ */
 export const eventsRequestOrganiserStatus201Schema = organiserPublicSchema;
 
-export const eventsRequestOrganiserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRequestOrganiserStatus401Schema = apiErrorSchema;
 
-export const eventsRequestOrganiserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRequestOrganiserStatus404Schema = apiErrorSchema;
 
-export const eventsRequestOrganiserStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRequestOrganiserStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsRequestOrganiserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsrequestorganiser
+ */
 export const eventsRequestOrganiserStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -45,4 +59,7 @@ export const eventsRequestOrganiserErrorSchema = z.union([
   eventsRequestOrganiserStatus429Schema,
 ]);
 
+/**
+ * OrganiserCreate
+ */
 export const eventsRequestOrganiserBodySchema = organiserCreateSchema;

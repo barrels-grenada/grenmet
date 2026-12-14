@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * AppEmailCodeVerify
+ */
 export const appEmailCodeVerifySchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Code
+   */
   code: z.string().regex(/^\d{6}$/),
-  totp_code: z.union([z.string().max(64), z.null()]).optional(),
+  /**
+   * Totp Code
+   */
+  totp_code: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

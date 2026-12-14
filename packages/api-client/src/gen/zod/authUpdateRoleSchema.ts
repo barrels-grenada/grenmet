@@ -9,26 +9,39 @@ import { rolePublicSchema } from "./rolePublicSchema.js";
 import { roleUpdateSchema } from "./roleUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Role Id
+ */
 export const authUpdateRolePathRoleIdSchema = z.uuid();
 
+/**
+ * RolePublic
+ */
 export const authUpdateRoleStatus200Schema = rolePublicSchema;
 
-export const authUpdateRoleStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateRoleStatus401Schema = apiErrorSchema;
 
-export const authUpdateRoleStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateRoleStatus403Schema = apiErrorSchema;
 
-export const authUpdateRoleStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateRoleStatus404Schema = apiErrorSchema;
 
-export const authUpdateRoleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authUpdateRoleStatus422Schema = validationErrorResponseSchema;
 
 export const authUpdateRoleResponseSchema = authUpdateRoleStatus200Schema;
 
@@ -39,8 +52,11 @@ export const authUpdateRoleErrorSchema = z.union([
   authUpdateRoleStatus422Schema,
 ]);
 
+/**
+ * RoleUpdate
+ */
 export const authUpdateRoleBodySchema = roleUpdateSchema;
 
 export const authUpdateRolePathSchema = z.object({
-  role_id: z.uuid(),
+  role_id: authUpdateRolePathRoleIdSchema,
 });

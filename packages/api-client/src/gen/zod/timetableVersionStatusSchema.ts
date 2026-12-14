@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * TimetableVersionStatus
+ */
 export const timetableVersionStatusSchema = z.enum([
   "draft",
   "published",

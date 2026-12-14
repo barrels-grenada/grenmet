@@ -11,16 +11,17 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateSocialInsuranceScheme } from "../clients/hrCreateSocialInsuranceScheme.js";
-import type {
-  HrCreateSocialInsuranceSchemeOptions,
-  HrCreateSocialInsuranceSchemeStatus201,
-  HrCreateSocialInsuranceSchemeStatus400,
-  HrCreateSocialInsuranceSchemeStatus401,
-  HrCreateSocialInsuranceSchemeStatus403,
-  HrCreateSocialInsuranceSchemeStatus404,
-  HrCreateSocialInsuranceSchemeStatus409,
-  HrCreateSocialInsuranceSchemeStatus422,
-} from "../models/HrCreateSocialInsuranceScheme.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SocialInsuranceSchemeCreate } from "../models/SocialInsuranceSchemeCreate.js";
+import type { SocialInsuranceSchemePublic } from "../models/SocialInsuranceSchemePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateSocialInsuranceSchemeOptions = {
+  body: SocialInsuranceSchemeCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateSocialInsuranceSchemeMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/social-insurance-schemes" }] as const;
@@ -29,19 +30,22 @@ export function hrCreateSocialInsuranceSchemeMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateSocialInsuranceSchemeMutationKey();
   return mutationOptions<
-    HrCreateSocialInsuranceSchemeStatus201,
+    SocialInsuranceSchemePublic,
     ResponseErrorConfig<
-      | HrCreateSocialInsuranceSchemeStatus400
-      | HrCreateSocialInsuranceSchemeStatus401
-      | HrCreateSocialInsuranceSchemeStatus403
-      | HrCreateSocialInsuranceSchemeStatus404
-      | HrCreateSocialInsuranceSchemeStatus409
-      | HrCreateSocialInsuranceSchemeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateSocialInsuranceSchemeOptions,
     TContext
@@ -58,27 +62,36 @@ export function hrCreateSocialInsuranceSchemeMutationOptions<
 }
 
 /**
+ * `POST /api/v1/hr/payroll/social-insurance-schemes`
  * @description Employee and employer rates with monthly and weekly insurable ceilings. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Add a dated social insurance scheme
- * {@link /api/v1/hr/payroll/social-insurance-schemes}
  */
 export function useHrCreateSocialInsuranceScheme<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateSocialInsuranceSchemeStatus201,
+      SocialInsuranceSchemePublic,
       ResponseErrorConfig<
-        | HrCreateSocialInsuranceSchemeStatus400
-        | HrCreateSocialInsuranceSchemeStatus401
-        | HrCreateSocialInsuranceSchemeStatus403
-        | HrCreateSocialInsuranceSchemeStatus404
-        | HrCreateSocialInsuranceSchemeStatus409
-        | HrCreateSocialInsuranceSchemeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreateSocialInsuranceSchemeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +103,28 @@ export function useHrCreateSocialInsuranceScheme<TContext>(
   const baseOptions = hrCreateSocialInsuranceSchemeMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateSocialInsuranceSchemeStatus201,
+    SocialInsuranceSchemePublic,
     ResponseErrorConfig<
-      | HrCreateSocialInsuranceSchemeStatus400
-      | HrCreateSocialInsuranceSchemeStatus401
-      | HrCreateSocialInsuranceSchemeStatus403
-      | HrCreateSocialInsuranceSchemeStatus404
-      | HrCreateSocialInsuranceSchemeStatus409
-      | HrCreateSocialInsuranceSchemeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateSocialInsuranceSchemeOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateSocialInsuranceSchemeStatus201,
+    SocialInsuranceSchemePublic,
     ResponseErrorConfig<
-      | HrCreateSocialInsuranceSchemeStatus400
-      | HrCreateSocialInsuranceSchemeStatus401
-      | HrCreateSocialInsuranceSchemeStatus403
-      | HrCreateSocialInsuranceSchemeStatus404
-      | HrCreateSocialInsuranceSchemeStatus409
-      | HrCreateSocialInsuranceSchemeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateSocialInsuranceSchemeOptions,
     TContext
@@ -123,14 +136,14 @@ export function useHrCreateSocialInsuranceScheme<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateSocialInsuranceSchemeStatus201,
+    SocialInsuranceSchemePublic,
     ResponseErrorConfig<
-      | HrCreateSocialInsuranceSchemeStatus400
-      | HrCreateSocialInsuranceSchemeStatus401
-      | HrCreateSocialInsuranceSchemeStatus403
-      | HrCreateSocialInsuranceSchemeStatus404
-      | HrCreateSocialInsuranceSchemeStatus409
-      | HrCreateSocialInsuranceSchemeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateSocialInsuranceSchemeOptions,
     TContext

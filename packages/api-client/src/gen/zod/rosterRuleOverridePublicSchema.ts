@@ -7,18 +7,53 @@ import * as z from "zod";
 import { ruleOverrideContextSchema } from "./ruleOverrideContextSchema.js";
 import { ruleViolationPublicSchema } from "./ruleViolationPublicSchema.js";
 
+/**
+ * RosterRuleOverridePublic
+ */
 export const rosterRuleOverridePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
-  context: ruleOverrideContextSchema.describe(
-    "Where a supervisor saved a change despite roster rule warnings."
-  ),
+  /**
+   * RuleOverrideContext
+   * Where a supervisor saved a change despite roster rule warnings.
+   */
+  context: ruleOverrideContextSchema,
+  /**
+   * Entity Type
+   */
   entity_type: z.string(),
+  /**
+   * Entity Id
+   */
   entity_id: z.string(),
+  /**
+   * Rule Codes
+   */
   rule_codes: z.array(z.string()),
+  /**
+   * Violations
+   */
   violations: z.array(ruleViolationPublicSchema),
+  /**
+   * Reason
+   */
   reason: z.string(),
+  /**
+   * Overridden By User Id
+   */
   overridden_by_user_id: z.uuid(),
+  /**
+   * Overridden By Name
+   */
   overridden_by_name: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

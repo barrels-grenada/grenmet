@@ -8,25 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { terminalUsersPublicSchema } from "./terminalUsersPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrListTerminalUsersQueryDepartmentIdSchema = z
   .string()
   .min(1)
   .max(64);
 
+/**
+ * TerminalUsersPublic
+ */
 export const hrListTerminalUsersStatus200Schema = terminalUsersPublicSchema;
 
-export const hrListTerminalUsersStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListTerminalUsersStatus401Schema = apiErrorSchema;
 
-export const hrListTerminalUsersStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListTerminalUsersStatus403Schema = apiErrorSchema;
 
-export const hrListTerminalUsersStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListTerminalUsersStatus422Schema = validationErrorResponseSchema;
 
 export const hrListTerminalUsersResponseSchema =
   hrListTerminalUsersStatus200Schema;
@@ -38,5 +49,5 @@ export const hrListTerminalUsersErrorSchema = z.union([
 ]);
 
 export const hrListTerminalUsersQuerySchema = z.object({
-  department_id: z.string().min(1).max(64),
+  department_id: hrListTerminalUsersQueryDepartmentIdSchema,
 });

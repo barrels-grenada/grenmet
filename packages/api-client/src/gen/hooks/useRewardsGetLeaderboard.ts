@@ -11,17 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsGetLeaderboard } from "../clients/rewardsGetLeaderboard.js";
-import type {
-  RewardsGetLeaderboardOptions,
-  RewardsGetLeaderboardStatus200,
-  RewardsGetLeaderboardStatus400,
-  RewardsGetLeaderboardStatus401,
-  RewardsGetLeaderboardStatus403,
-  RewardsGetLeaderboardStatus404,
-  RewardsGetLeaderboardStatus409,
-  RewardsGetLeaderboardStatus422,
-} from "../models/RewardsGetLeaderboard.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ChallengeMetric } from "../models/ChallengeMetric.js";
+import type { RewardsLeaderboardPublic } from "../models/RewardsLeaderboardPublic.js";
+import type { ScopeKind } from "../models/ScopeKind.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsGetLeaderboardOptions = {
+  body?: never;
+  path: {
+    scope_kind: ScopeKind;
+    scope_id: string;
+  };
+  query?: {
+    metric?: ChallengeMetric;
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const rewardsGetLeaderboardQueryKey = ({
   path,
@@ -35,28 +44,31 @@ export const rewardsGetLeaderboardQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type RewardsGetLeaderboardQueryKey = ReturnType<
+export type RewardsGetLeaderboardQueryKey = ReturnType<
   typeof rewardsGetLeaderboardQueryKey
 >;
 
 export function rewardsGetLeaderboardQueryOptions(
   { path, query }: RewardsGetLeaderboardOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsGetLeaderboardQueryKey({ path, query });
   return queryOptions<
-    RewardsGetLeaderboardStatus200,
+    RewardsLeaderboardPublic,
     ResponseErrorConfig<
-      | RewardsGetLeaderboardStatus400
-      | RewardsGetLeaderboardStatus401
-      | RewardsGetLeaderboardStatus403
-      | RewardsGetLeaderboardStatus404
-      | RewardsGetLeaderboardStatus409
-      | RewardsGetLeaderboardStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    RewardsGetLeaderboardStatus200,
+    RewardsLeaderboardPublic,
     typeof queryKey
   >({
     queryKey,
@@ -73,13 +85,13 @@ export function rewardsGetLeaderboardQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/leaderboards/{scope_kind}/{scope_id}`
  * @description Opted-in people ranked by a count of real-world actions (venue visits, trail stops, events attended), never by money. Up to 50 rows plus my own rank. Fewer than 10 opted-in people gives an empty board with a reason. Answers 404 while its feature flag is off.
  * @summary A leaderboard
- * {@link /api/v1/rewards/me/leaderboards/:scope_kind/:scope_id}
  */
 export function useRewardsGetLeaderboard<
-  TData = RewardsGetLeaderboardStatus200,
-  TQueryData = RewardsGetLeaderboardStatus200,
+  TData = RewardsLeaderboardPublic,
+  TQueryData = RewardsLeaderboardPublic,
   TQueryKey extends QueryKey = RewardsGetLeaderboardQueryKey,
 >(
   {
@@ -96,14 +108,14 @@ export function useRewardsGetLeaderboard<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        RewardsGetLeaderboardStatus200,
+        RewardsLeaderboardPublic,
         ResponseErrorConfig<
-          | RewardsGetLeaderboardStatus400
-          | RewardsGetLeaderboardStatus401
-          | RewardsGetLeaderboardStatus403
-          | RewardsGetLeaderboardStatus404
-          | RewardsGetLeaderboardStatus409
-          | RewardsGetLeaderboardStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -111,7 +123,16 @@ export function useRewardsGetLeaderboard<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,16 +155,14 @@ export function useRewardsGetLeaderboard<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsGetLeaderboardStatus400
-      | RewardsGetLeaderboardStatus401
-      | RewardsGetLeaderboardStatus403
-      | RewardsGetLeaderboardStatus404
-      | RewardsGetLeaderboardStatus409
-      | RewardsGetLeaderboardStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

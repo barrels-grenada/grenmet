@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { archiveEditionSchema } from "./archiveEditionSchema.js";
 
+/**
+ * ArchivePage
+ */
 export const archivePageSchema = z.object({
+  /**
+   * Items
+   */
   items: z.array(archiveEditionSchema),
+  /**
+   * Has More
+   */
   has_more: z.boolean(),
+  /**
+   * Offset
+   */
   offset: z.int(),
 });

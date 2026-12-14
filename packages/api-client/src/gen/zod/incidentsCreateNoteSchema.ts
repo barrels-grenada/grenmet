@@ -9,41 +9,59 @@ import { incidentNoteCreateSchema } from "./incidentNoteCreateSchema.js";
 import { incidentNotePublicSchema } from "./incidentNotePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Incident Id
+ */
 export const incidentsCreateNotePathIncidentIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsCreateNoteHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * IncidentNotePublic
+ */
 export const incidentsCreateNoteStatus201Schema = incidentNotePublicSchema;
 
-export const incidentsCreateNoteStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateNoteStatus400Schema = apiErrorSchema;
 
-export const incidentsCreateNoteStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateNoteStatus401Schema = apiErrorSchema;
 
-export const incidentsCreateNoteStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateNoteStatus403Schema = apiErrorSchema;
 
-export const incidentsCreateNoteStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateNoteStatus404Schema = apiErrorSchema;
 
-export const incidentsCreateNoteStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateNoteStatus409Schema = apiErrorSchema;
 
-export const incidentsCreateNoteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const incidentsCreateNoteStatus422Schema = validationErrorResponseSchema;
 
 export const incidentsCreateNoteResponseSchema =
   incidentsCreateNoteStatus201Schema;
@@ -57,17 +75,15 @@ export const incidentsCreateNoteErrorSchema = z.union([
   incidentsCreateNoteStatus422Schema,
 ]);
 
+/**
+ * IncidentNoteCreate
+ */
 export const incidentsCreateNoteBodySchema = incidentNoteCreateSchema;
 
 export const incidentsCreateNotePathSchema = z.object({
-  incident_id: z.string(),
+  incident_id: incidentsCreateNotePathIncidentIdSchema,
 });
 
 export const incidentsCreateNoteHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": incidentsCreateNoteHeaderXBarrelsOrganisationSchema,
 });

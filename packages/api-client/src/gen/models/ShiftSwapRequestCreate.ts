@@ -8,39 +8,30 @@ import type { SwapType } from "./SwapType.js";
 export type ShiftSwapRequestCreate = {
   signature_version?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   counterpart_user_id: string;
   department_id: string;
   /**
    * @default 'TEMPORARY'
-   * @type string | undefined
    */
   swap_type?: SwapType;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   source_date: string;
   /**
    * @minLength 1
    * @maxLength 10
-   * @type string
    */
   source_shift_code: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   target_date: string;
   /**
    * @minLength 1
    * @maxLength 10
-   * @type string
    */
   target_shift_code: string;
   effective_date?: string | null;
@@ -49,7 +40,6 @@ export type ShiftSwapRequestCreate = {
   co_approver_user_ids?: string[];
   /**
    * @default false
-   * @type boolean | undefined
    */
   as_draft?: boolean;
 };

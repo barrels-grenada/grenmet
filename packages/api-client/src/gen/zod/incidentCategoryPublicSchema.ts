@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { incidentChecklistItemPublicSchema } from "./incidentChecklistItemPublicSchema.js";
 
+/**
+ * IncidentCategoryPublic
+ */
 export const incidentCategoryPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
-  description: z.union([z.string(), z.null()]),
-  manager_user_id: z.union([z.uuid(), z.null()]),
-  archived_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Manager User Id
+   */
+  manager_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Archived At
+   */
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Checklist
+   */
   checklist: z.array(incidentChecklistItemPublicSchema),
 });

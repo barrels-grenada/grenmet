@@ -7,7 +7,6 @@ export type PlatformMemberRemove = {
   /**
    * @minLength 10
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

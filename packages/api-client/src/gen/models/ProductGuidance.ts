@@ -16,7 +16,6 @@ export type ProductGuidance = {
   /**
    * @maxLength 12000
    * @default ''
-   * @type string | undefined
    */
   local_assessment?: string;
 };

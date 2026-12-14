@@ -13,23 +13,19 @@ export type WarningCreate = {
    * @description ICAO indicator
    * @minLength 4
    * @maxLength 4
-   * @type string
    */
   aerodrome: string;
   /**
    * @description Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the
    * one a wind-shear warning is about.
-   * @type string
    */
   phenomenon: Phenomenon;
   /**
    * @default false
-   * @type boolean | undefined
    */
   observed?: boolean;
   /**
    * @default 'no_change'
-   * @type string | undefined
    */
   trend?: Trend;
   wind_speed_kt?: number | null;
@@ -38,15 +34,11 @@ export type WarningCreate = {
   runway?: string | null;
   remarks?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   valid_from: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   valid_to: string;
 };

@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateShiftOptions,
-  HrUpdateShiftResponses,
-} from "../models/HrUpdateShift.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftCatalogPublic } from "../models/ShiftCatalogPublic.js";
+import type { ShiftCatalogUpdate } from "../models/ShiftCatalogUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateShiftResponses = {
+  "200": ShiftCatalogPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/rosters/shifts/{code}`
  * @description Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Requires roster.manage permission.
  * @summary Update or deactivate shift type
- * {@link /api/v1/hr/rosters/shifts/:code}
  */
 export function hrUpdateShift<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateShiftOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ShiftCatalogUpdate;
+      path: {
+        code: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateShiftResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateShiftResponses, ThrowOnError>>(
+    apiClient<HrUpdateShiftResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/rosters/shifts/{code}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateShiftResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

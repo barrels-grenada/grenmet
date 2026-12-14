@@ -4,33 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListProviderOffersOptions,
-  BookingsListProviderOffersResponses,
-} from "../models/BookingsListProviderOffers.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProviderOffer } from "../models/BookingProviderOffer.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListProviderOffersResponses = {
+  "200": BookingProviderOffer[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/providers/{provider_id}/offers`
  * @description The services this provider charges or takes a different length for. A service with no override is not listed: the service's own values apply.
  * @summary List a provider's own prices and lengths
- * {@link /api/v1/bookings/org/providers/:provider_id/offers}
  */
 export function bookingsListProviderOffers<ThrowOnError extends boolean = true>(
-  options: Options<BookingsListProviderOffersOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        provider_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsListProviderOffersResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsListProviderOffersResponses, ThrowOnError>
+  >(
+    apiClient<BookingsListProviderOffersResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/providers/{provider_id}/offers",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsListProviderOffersResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

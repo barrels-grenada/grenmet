@@ -11,16 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsSetProviderOffer } from "../clients/bookingsSetProviderOffer.js";
-import type {
-  BookingsSetProviderOfferOptions,
-  BookingsSetProviderOfferStatus200,
-  BookingsSetProviderOfferStatus400,
-  BookingsSetProviderOfferStatus401,
-  BookingsSetProviderOfferStatus403,
-  BookingsSetProviderOfferStatus404,
-  BookingsSetProviderOfferStatus409,
-  BookingsSetProviderOfferStatus422,
-} from "../models/BookingsSetProviderOffer.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProviderOffer } from "../models/BookingProviderOffer.js";
+import type { BookingProviderOfferUpdate } from "../models/BookingProviderOfferUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsSetProviderOfferOptions = {
+  body: BookingProviderOfferUpdate;
+  path: {
+    provider_id: string;
+    service_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsSetProviderOfferMutationKey = () =>
   [
@@ -31,19 +37,22 @@ export const bookingsSetProviderOfferMutationKey = () =>
 
 export function bookingsSetProviderOfferMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsSetProviderOfferMutationKey();
   return mutationOptions<
-    BookingsSetProviderOfferStatus200,
+    BookingProviderOffer,
     ResponseErrorConfig<
-      | BookingsSetProviderOfferStatus400
-      | BookingsSetProviderOfferStatus401
-      | BookingsSetProviderOfferStatus403
-      | BookingsSetProviderOfferStatus404
-      | BookingsSetProviderOfferStatus409
-      | BookingsSetProviderOfferStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsSetProviderOfferOptions,
     TContext
@@ -62,27 +71,36 @@ export function bookingsSetProviderOfferMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/bookings/org/providers/{provider_id}/services/{service_id}/offer`
  * @description Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs. A member needs `bookings.provider_offers.set` (owners and admins hold it).
  * @summary Set a provider's own price or length for a service
- * {@link /api/v1/bookings/org/providers/:provider_id/services/:service_id/offer}
  */
 export function useBookingsSetProviderOffer<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsSetProviderOfferStatus200,
+      BookingProviderOffer,
       ResponseErrorConfig<
-        | BookingsSetProviderOfferStatus400
-        | BookingsSetProviderOfferStatus401
-        | BookingsSetProviderOfferStatus403
-        | BookingsSetProviderOfferStatus404
-        | BookingsSetProviderOfferStatus409
-        | BookingsSetProviderOfferStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsSetProviderOfferOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -94,28 +112,28 @@ export function useBookingsSetProviderOffer<TContext>(
   const baseOptions = bookingsSetProviderOfferMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsSetProviderOfferStatus200,
+    BookingProviderOffer,
     ResponseErrorConfig<
-      | BookingsSetProviderOfferStatus400
-      | BookingsSetProviderOfferStatus401
-      | BookingsSetProviderOfferStatus403
-      | BookingsSetProviderOfferStatus404
-      | BookingsSetProviderOfferStatus409
-      | BookingsSetProviderOfferStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsSetProviderOfferOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsSetProviderOfferStatus200,
+    BookingProviderOffer,
     ResponseErrorConfig<
-      | BookingsSetProviderOfferStatus400
-      | BookingsSetProviderOfferStatus401
-      | BookingsSetProviderOfferStatus403
-      | BookingsSetProviderOfferStatus404
-      | BookingsSetProviderOfferStatus409
-      | BookingsSetProviderOfferStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsSetProviderOfferOptions,
     TContext
@@ -127,14 +145,14 @@ export function useBookingsSetProviderOffer<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsSetProviderOfferStatus200,
+    BookingProviderOffer,
     ResponseErrorConfig<
-      | BookingsSetProviderOfferStatus400
-      | BookingsSetProviderOfferStatus401
-      | BookingsSetProviderOfferStatus403
-      | BookingsSetProviderOfferStatus404
-      | BookingsSetProviderOfferStatus409
-      | BookingsSetProviderOfferStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsSetProviderOfferOptions,
     TContext

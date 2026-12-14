@@ -9,17 +9,24 @@ import { pageFeedbackAcceptedSchema } from "./pageFeedbackAcceptedSchema.js";
 import { pageFeedbackCreateSchema } from "./pageFeedbackCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PageFeedbackAccepted
+ */
 export const feedbackSendPageFeedbackStatus202Schema =
   pageFeedbackAcceptedSchema;
 
-export const feedbackSendPageFeedbackStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const feedbackSendPageFeedbackStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const feedbackSendPageFeedbackStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const feedbackSendPageFeedbackResponseSchema =
   feedbackSendPageFeedbackStatus202Schema;
@@ -29,4 +36,7 @@ export const feedbackSendPageFeedbackErrorSchema = z.union([
   feedbackSendPageFeedbackStatus422Schema,
 ]);
 
+/**
+ * PageFeedbackCreate
+ */
 export const feedbackSendPageFeedbackBodySchema = pageFeedbackCreateSchema;

@@ -11,16 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListAssignments } from "../clients/hrListAssignments.js";
-import type {
-  HrListAssignmentsOptions,
-  HrListAssignmentsStatus200,
-  HrListAssignmentsStatus400,
-  HrListAssignmentsStatus401,
-  HrListAssignmentsStatus403,
-  HrListAssignmentsStatus404,
-  HrListAssignmentsStatus422,
-} from "../models/HrListAssignments.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { HrListAssignmentsParametersSchemaEnum } from "../models/HrListAssignmentsParametersSchemaEnum.js";
+import type { RosterCalendarPublic } from "../models/RosterCalendarPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListAssignmentsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    start: string;
+    end: string;
+    department_id?: string | null;
+    scope?: HrListAssignmentsParametersSchemaEnum;
+  };
+  headers?: never;
+};
 
 export const hrListAssignmentsQueryKey = ({
   query,
@@ -30,25 +38,26 @@ export const hrListAssignmentsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListAssignmentsQueryKey = ReturnType<typeof hrListAssignmentsQueryKey>;
+export type HrListAssignmentsQueryKey = ReturnType<
+  typeof hrListAssignmentsQueryKey
+>;
 
 export function hrListAssignmentsQueryOptions(
   { query }: HrListAssignmentsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListAssignmentsQueryKey({ query });
   return queryOptions<
-    HrListAssignmentsStatus200,
+    RosterCalendarPublic,
     ResponseErrorConfig<
-      | HrListAssignmentsStatus400
-      | HrListAssignmentsStatus401
-      | HrListAssignmentsStatus403
-      | HrListAssignmentsStatus404
-      | HrListAssignmentsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrListAssignmentsStatus200,
+    RosterCalendarPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +73,13 @@ export function hrListAssignmentsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/assignments`
  * @description Return rostered days between start and end, expanded to concrete local times, for the calendar. scope=me (the default) returns the caller's own assignments and needs no roster permission; scope=department returns the whole department's and requires roster.view. Draft periods are included only for callers with roster.manage. The range is capped at 92 days.
  * @summary List roster assignments for a date range
- * {@link /api/v1/hr/rosters/assignments}
  */
 export function useHrListAssignments<
-  TData = HrListAssignmentsStatus200,
-  TQueryData = HrListAssignmentsStatus200,
+  TData = RosterCalendarPublic,
+  TQueryData = RosterCalendarPublic,
   TQueryKey extends QueryKey = HrListAssignmentsQueryKey,
 >(
   {
@@ -83,13 +92,9 @@ export function useHrListAssignments<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListAssignmentsStatus200,
+        RosterCalendarPublic,
         ResponseErrorConfig<
-          | HrListAssignmentsStatus400
-          | HrListAssignmentsStatus401
-          | HrListAssignmentsStatus403
-          | HrListAssignmentsStatus404
-          | HrListAssignmentsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -97,7 +102,16 @@ export function useHrListAssignments<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,15 +133,9 @@ export function useHrListAssignments<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListAssignmentsStatus400
-      | HrListAssignmentsStatus401
-      | HrListAssignmentsStatus403
-      | HrListAssignmentsStatus404
-      | HrListAssignmentsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

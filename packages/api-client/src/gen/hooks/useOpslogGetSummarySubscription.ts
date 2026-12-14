@@ -11,20 +11,29 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { opslogGetSummarySubscription } from "../clients/opslogGetSummarySubscription.js";
-import type {
-  OpslogGetSummarySubscriptionOptions,
-  OpslogGetSummarySubscriptionStatus200,
-  OpslogGetSummarySubscriptionStatus400,
-  OpslogGetSummarySubscriptionStatus401,
-  OpslogGetSummarySubscriptionStatus403,
-  OpslogGetSummarySubscriptionStatus404,
-  OpslogGetSummarySubscriptionStatus422,
-} from "../models/OpslogGetSummarySubscription.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogSummarySubscription } from "../models/OpsLogSummarySubscription.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogGetSummarySubscriptionOptions = {
+  body?: never;
+  path: {
+    log_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogGetSummarySubscriptionQueryKey = ({
   path,
-}: Omit<OpslogGetSummarySubscriptionOptions, "headers">) =>
+  headers,
+}: Omit<OpslogGetSummarySubscriptionOptions, "headers"> & {
+  headers?: OpslogGetSummarySubscriptionOptions["headers"];
+}) =>
   [
     {
       url: "/api/v1/opslog/org/logs/:log_id/summary-subscription",
@@ -32,27 +41,26 @@ export const opslogGetSummarySubscriptionQueryKey = ({
     },
   ] as const;
 
-type OpslogGetSummarySubscriptionQueryKey = ReturnType<
+export type OpslogGetSummarySubscriptionQueryKey = ReturnType<
   typeof opslogGetSummarySubscriptionQueryKey
 >;
 
 export function opslogGetSummarySubscriptionQueryOptions(
   { path, headers }: OpslogGetSummarySubscriptionOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = opslogGetSummarySubscriptionQueryKey({ path });
+  const queryKey = opslogGetSummarySubscriptionQueryKey({ path, headers });
   return queryOptions<
-    OpslogGetSummarySubscriptionStatus200,
+    OpsLogSummarySubscription,
     ResponseErrorConfig<
-      | OpslogGetSummarySubscriptionStatus400
-      | OpslogGetSummarySubscriptionStatus401
-      | OpslogGetSummarySubscriptionStatus403
-      | OpslogGetSummarySubscriptionStatus404
-      | OpslogGetSummarySubscriptionStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OpslogGetSummarySubscriptionStatus200,
+    OpsLogSummarySubscription,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +77,13 @@ export function opslogGetSummarySubscriptionQueryOptions(
 }
 
 /**
+ * `GET /api/v1/opslog/org/logs/{log_id}/summary-subscription`
  * @description The daily summary goes out once a day by bell and email.
  * @summary Whether I get this log's daily summary
- * {@link /api/v1/opslog/org/logs/:log_id/summary-subscription}
  */
 export function useOpslogGetSummarySubscription<
-  TData = OpslogGetSummarySubscriptionStatus200,
-  TQueryData = OpslogGetSummarySubscriptionStatus200,
+  TData = OpsLogSummarySubscription,
+  TQueryData = OpsLogSummarySubscription,
   TQueryKey extends QueryKey = OpslogGetSummarySubscriptionQueryKey,
 >(
   {
@@ -92,13 +100,9 @@ export function useOpslogGetSummarySubscription<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OpslogGetSummarySubscriptionStatus200,
+        OpsLogSummarySubscription,
         ResponseErrorConfig<
-          | OpslogGetSummarySubscriptionStatus400
-          | OpslogGetSummarySubscriptionStatus401
-          | OpslogGetSummarySubscriptionStatus403
-          | OpslogGetSummarySubscriptionStatus404
-          | OpslogGetSummarySubscriptionStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -106,7 +110,16 @@ export function useOpslogGetSummarySubscription<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -130,15 +143,9 @@ export function useOpslogGetSummarySubscription<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OpslogGetSummarySubscriptionStatus400
-      | OpslogGetSummarySubscriptionStatus401
-      | OpslogGetSummarySubscriptionStatus403
-      | OpslogGetSummarySubscriptionStatus404
-      | OpslogGetSummarySubscriptionStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

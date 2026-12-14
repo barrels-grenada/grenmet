@@ -10,27 +10,46 @@ import { bookingWaitlistCodeSentSchema } from "./bookingWaitlistCodeSentSchema.j
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsRequestWaitlistCodePathSlugSchema = z.string().max(60);
 
+/**
+ * BookingWaitlistCodeSent
+ * The code request's answer. The same shape for every address.
+ */
 export const bookingsRequestWaitlistCodeStatus200Schema =
-  bookingWaitlistCodeSentSchema.describe(
-    "The code request's answer. The same shape for every address."
-  );
+  bookingWaitlistCodeSentSchema;
 
-export const bookingsRequestWaitlistCodeStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRequestWaitlistCodeStatus400Schema = apiErrorSchema;
 
-export const bookingsRequestWaitlistCodeStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRequestWaitlistCodeStatus404Schema = apiErrorSchema;
 
-export const bookingsRequestWaitlistCodeStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRequestWaitlistCodeStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsRequestWaitlistCodeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsrequestwaitlistcode
+ */
 export const bookingsRequestWaitlistCodeStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -50,11 +69,13 @@ export const bookingsRequestWaitlistCodeErrorSchema = z.union([
   bookingsRequestWaitlistCodeStatus503Schema,
 ]);
 
+/**
+ * BookingWaitlistCodeRequest
+ * Ask for the code that proves the address before joining the waitlist.
+ */
 export const bookingsRequestWaitlistCodeBodySchema =
-  bookingWaitlistCodeRequestSchema.describe(
-    "Ask for the code that proves the address before joining the waitlist."
-  );
+  bookingWaitlistCodeRequestSchema;
 
 export const bookingsRequestWaitlistCodePathSchema = z.object({
-  slug: z.string().max(60),
+  slug: bookingsRequestWaitlistCodePathSlugSchema,
 });

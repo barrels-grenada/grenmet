@@ -10,26 +10,40 @@ import { stepUpRequestCreatedSchema } from "./stepUpRequestCreatedSchema.js";
 import { stepUpRequestCreateSchema } from "./stepUpRequestCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * StepUpRequestCreated
+ */
 export const authCreateStepUpRequestStatus201Schema =
   stepUpRequestCreatedSchema;
 
-export const authCreateStepUpRequestStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateStepUpRequestStatus401Schema = apiErrorSchema;
 
-export const authCreateStepUpRequestStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateStepUpRequestStatus403Schema = apiErrorSchema;
 
-export const authCreateStepUpRequestStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateStepUpRequestStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authCreateStepUpRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authcreatestepuprequest
+ */
 export const authCreateStepUpRequestStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -46,4 +60,7 @@ export const authCreateStepUpRequestErrorSchema = z.union([
   authCreateStepUpRequestStatus429Schema,
 ]);
 
+/**
+ * StepUpRequestCreate
+ */
 export const authCreateStepUpRequestBodySchema = stepUpRequestCreateSchema;

@@ -7,30 +7,43 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Report Id
+ */
 export const hrDeleteStatusReportPathReportIdSchema = z.uuid();
 
 export const hrDeleteStatusReportStatus204Schema = z.unknown();
 
-export const hrDeleteStatusReportStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteStatusReportStatus400Schema = apiErrorSchema;
 
-export const hrDeleteStatusReportStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteStatusReportStatus401Schema = apiErrorSchema;
 
-export const hrDeleteStatusReportStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteStatusReportStatus403Schema = apiErrorSchema;
 
-export const hrDeleteStatusReportStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrDeleteStatusReportStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrDeleteStatusReportStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrDeleteStatusReportResponseSchema =
   hrDeleteStatusReportStatus204Schema;
@@ -44,5 +57,5 @@ export const hrDeleteStatusReportErrorSchema = z.union([
 ]);
 
 export const hrDeleteStatusReportPathSchema = z.object({
-  report_id: z.uuid(),
+  report_id: hrDeleteStatusReportPathReportIdSchema,
 });

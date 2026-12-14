@@ -4,36 +4,64 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgRecordSalesbusVisitOptions,
-  CommerceOrgRecordSalesbusVisitResponses,
-} from "../models/CommerceOrgRecordSalesbusVisit.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusVisitCreate } from "../models/SalesbusVisitCreate.js";
+import type { SalesbusVisitPublic } from "../models/SalesbusVisitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgRecordSalesbusVisitResponses = {
+  "200": unknown;
+  "201": SalesbusVisitPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/commerce/org/salesbus/runs/{run_id}/visits`
  * @description Records what was delivered or sold at a stop, the cash collected, or that the stop was skipped. The client ID makes a repeat safe: the same ID and body return the stored visit (200); a different body is 409 id_reused. A stop has one visit per run.
  * @summary Record stop visit
- * {@link /api/v1/commerce/org/salesbus/runs/:run_id/visits}
  */
 export function commerceOrgRecordSalesbusVisit<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CommerceOrgRecordSalesbusVisitOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SalesbusVisitCreate;
+      path: {
+        run_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CommerceOrgRecordSalesbusVisitResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgRecordSalesbusVisitResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgRecordSalesbusVisitResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/commerce/org/salesbus/runs/{run_id}/visits",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgRecordSalesbusVisitResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

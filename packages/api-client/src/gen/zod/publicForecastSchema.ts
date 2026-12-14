@@ -7,11 +7,31 @@ import * as z from "zod";
 import { forecastObservationSchema } from "./forecastObservationSchema.js";
 import { forecastPeriodSchema } from "./forecastPeriodSchema.js";
 
+/**
+ * PublicForecast
+ */
 export const publicForecastSchema = z.object({
+  /**
+   * As Of
+   */
   as_of: z.iso.datetime(),
+  /**
+   * Timezone
+   */
   timezone: z.enum(["America/Grenada"]).optional().default("America/Grenada"),
+  /**
+   * Base Date
+   */
   base_date: z.string(),
+  /**
+   * Periods
+   */
   periods: z.array(forecastPeriodSchema).min(5).max(5),
-  observation: z.union([forecastObservationSchema, z.null()]).optional(),
+  observation: z
+    .union([forecastObservationSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Today Issues
+   */
   today_issues: z.array(forecastPeriodSchema).optional(),
 });

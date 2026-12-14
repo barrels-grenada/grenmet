@@ -6,7 +6,6 @@
 export type BookingEmailProof = {
   /**
    * @description Send as `email_proof` when creating the booking.
-   * @type string
    */
   proof: string;
   expires_in_seconds: number;

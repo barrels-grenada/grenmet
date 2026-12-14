@@ -5,16 +5,37 @@
 
 import * as z from "zod";
 
-export const settlementCountsSchema = z
-  .object({
-    issued: z.int(),
-    claimed: z.int(),
-    admitted: z.int(),
-    waiting: z.int(),
-    cancelled: z.int(),
-    refunded: z.int(),
-    value_minor: z.int(),
-  })
-  .describe(
-    "Ticket counts. ``claimed`` is issued minus cancelled and refunded."
-  );
+/**
+ * SettlementCounts
+ * Ticket counts. ``claimed`` is issued minus cancelled and refunded.
+ */
+export const settlementCountsSchema = z.object({
+  /**
+   * Issued
+   */
+  issued: z.int(),
+  /**
+   * Claimed
+   */
+  claimed: z.int(),
+  /**
+   * Admitted
+   */
+  admitted: z.int(),
+  /**
+   * Waiting
+   */
+  waiting: z.int(),
+  /**
+   * Cancelled
+   */
+  cancelled: z.int(),
+  /**
+   * Refunded
+   */
+  refunded: z.int(),
+  /**
+   * Value Minor
+   */
+  value_minor: z.int(),
+});

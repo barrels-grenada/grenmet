@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { employeePaySummarySchema } from "./employeePaySummarySchema.js";
 
+/**
+ * PaySummaryPublic
+ */
 export const paySummaryPublicSchema = z.object({
+  /**
+   * Period Id
+   */
   period_id: z.uuid(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Provisional Figures
+   */
   provisional_figures: z.boolean(),
-  label: z.union([z.string(), z.null()]),
+  /**
+   * Label
+   */
+  label: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Blocking Tables
+   */
   blocking_tables: z.array(z.string()),
-  issue_approved_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Issue Approved At
+   */
+  issue_approved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Employees
+   */
   employees: z.array(employeePaySummarySchema),
 });

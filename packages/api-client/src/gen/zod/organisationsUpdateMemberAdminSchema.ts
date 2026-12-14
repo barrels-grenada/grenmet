@@ -9,29 +9,52 @@ import { memberPublicSchema } from "./memberPublicSchema.js";
 import { platformMemberRoleUpdateSchema } from "./platformMemberRoleUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsUpdateMemberAdminPathOrganisationIdSchema =
   z.string();
 
+/**
+ * Membership Id
+ */
 export const organisationsUpdateMemberAdminPathMembershipIdSchema = z.string();
 
+/**
+ * MemberPublic
+ */
 export const organisationsUpdateMemberAdminStatus200Schema = memberPublicSchema;
 
-export const organisationsUpdateMemberAdminStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberAdminStatus401Schema = apiErrorSchema;
 
-export const organisationsUpdateMemberAdminStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberAdminStatus403Schema = apiErrorSchema;
 
-export const organisationsUpdateMemberAdminStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberAdminStatus404Schema = apiErrorSchema;
 
-export const organisationsUpdateMemberAdminStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberAdminStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsUpdateMemberAdminStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsUpdateMemberAdminResponseSchema =
   organisationsUpdateMemberAdminStatus200Schema;
@@ -44,10 +67,13 @@ export const organisationsUpdateMemberAdminErrorSchema = z.union([
   organisationsUpdateMemberAdminStatus422Schema,
 ]);
 
+/**
+ * PlatformMemberRoleUpdate
+ */
 export const organisationsUpdateMemberAdminBodySchema =
   platformMemberRoleUpdateSchema;
 
 export const organisationsUpdateMemberAdminPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: organisationsUpdateMemberAdminPathOrganisationIdSchema,
+  membership_id: organisationsUpdateMemberAdminPathMembershipIdSchema,
 });

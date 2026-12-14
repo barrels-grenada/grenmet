@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapUpdatePredefinedAreaOptions,
-  CapUpdatePredefinedAreaResponses,
-} from "../models/CapUpdatePredefinedArea.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapPredefinedAreaPublic } from "../models/CapPredefinedAreaPublic.js";
+import type { CapPredefinedAreaUpdate } from "../models/CapPredefinedAreaUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapUpdatePredefinedAreaResponses = {
+  "200": CapPredefinedAreaPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/cap/areas/predefined/{area_id}`
  * @description Edits a saved geographic area. Alerts that already copied it keep their geometry. Needs `cap.areas.manage`.
  * @summary Update a predefined CAP area
- * {@link /api/v1/cap/areas/predefined/:area_id}
  */
 export function capUpdatePredefinedArea<ThrowOnError extends boolean = true>(
-  options: Options<CapUpdatePredefinedAreaOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapPredefinedAreaUpdate;
+      path: {
+        area_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapUpdatePredefinedAreaResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapUpdatePredefinedAreaResponses, ThrowOnError>
+  >(
+    apiClient<CapUpdatePredefinedAreaResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/cap/areas/predefined/{area_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapUpdatePredefinedAreaResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

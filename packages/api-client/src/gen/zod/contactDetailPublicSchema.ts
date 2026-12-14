@@ -6,16 +6,52 @@
 import * as z from "zod";
 import { contactConsentPublicSchema } from "./contactConsentPublicSchema.js";
 
+/**
+ * ContactDetailPublic
+ */
 export const contactDetailPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
-  email: z.union([z.string(), z.null()]),
-  name: z.union([z.string(), z.null()]),
-  phone: z.union([z.string(), z.null()]),
-  user_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Email
+   */
+  email: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Name
+   */
+  name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Phone
+   */
+  phone: z.union([z.string(), z.null().nullable()]),
+  /**
+   * User Id
+   */
+  user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Source
+   */
   source: z.string(),
-  erased_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Erased At
+   */
+  erased_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
+  /**
+   * Consents
+   */
   consents: z.array(contactConsentPublicSchema),
 });

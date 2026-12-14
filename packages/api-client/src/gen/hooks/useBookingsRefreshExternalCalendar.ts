@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsRefreshExternalCalendar } from "../clients/bookingsRefreshExternalCalendar.js";
-import type {
-  BookingsRefreshExternalCalendarOptions,
-  BookingsRefreshExternalCalendarStatus200,
-  BookingsRefreshExternalCalendarStatus400,
-  BookingsRefreshExternalCalendarStatus401,
-  BookingsRefreshExternalCalendarStatus403,
-  BookingsRefreshExternalCalendarStatus404,
-  BookingsRefreshExternalCalendarStatus409,
-  BookingsRefreshExternalCalendarStatus422,
-} from "../models/BookingsRefreshExternalCalendar.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ExternalCalendarFeedPublic } from "../models/ExternalCalendarFeedPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRefreshExternalCalendarOptions = {
+  body?: never;
+  path: {
+    feed_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsRefreshExternalCalendarMutationKey = () =>
   [
@@ -31,19 +35,22 @@ export function bookingsRefreshExternalCalendarMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsRefreshExternalCalendarMutationKey();
   return mutationOptions<
-    BookingsRefreshExternalCalendarStatus200,
+    ExternalCalendarFeedPublic,
     ResponseErrorConfig<
-      | BookingsRefreshExternalCalendarStatus400
-      | BookingsRefreshExternalCalendarStatus401
-      | BookingsRefreshExternalCalendarStatus403
-      | BookingsRefreshExternalCalendarStatus404
-      | BookingsRefreshExternalCalendarStatus409
-      | BookingsRefreshExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRefreshExternalCalendarOptions,
     TContext
@@ -61,27 +68,36 @@ export function bookingsRefreshExternalCalendarMutationOptions<
 }
 
 /**
+ * `POST /api/v1/bookings/org/external-calendars/{feed_id}/refresh`
  * @description Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute. A member needs `bookings.external_calendars.refresh` (owners and admins hold it).
  * @summary Refresh an external calendar now
- * {@link /api/v1/bookings/org/external-calendars/:feed_id/refresh}
  */
 export function useBookingsRefreshExternalCalendar<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsRefreshExternalCalendarStatus200,
+      ExternalCalendarFeedPublic,
       ResponseErrorConfig<
-        | BookingsRefreshExternalCalendarStatus400
-        | BookingsRefreshExternalCalendarStatus401
-        | BookingsRefreshExternalCalendarStatus403
-        | BookingsRefreshExternalCalendarStatus404
-        | BookingsRefreshExternalCalendarStatus409
-        | BookingsRefreshExternalCalendarStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsRefreshExternalCalendarOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,28 +109,28 @@ export function useBookingsRefreshExternalCalendar<TContext>(
   const baseOptions = bookingsRefreshExternalCalendarMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsRefreshExternalCalendarStatus200,
+    ExternalCalendarFeedPublic,
     ResponseErrorConfig<
-      | BookingsRefreshExternalCalendarStatus400
-      | BookingsRefreshExternalCalendarStatus401
-      | BookingsRefreshExternalCalendarStatus403
-      | BookingsRefreshExternalCalendarStatus404
-      | BookingsRefreshExternalCalendarStatus409
-      | BookingsRefreshExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRefreshExternalCalendarOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsRefreshExternalCalendarStatus200,
+    ExternalCalendarFeedPublic,
     ResponseErrorConfig<
-      | BookingsRefreshExternalCalendarStatus400
-      | BookingsRefreshExternalCalendarStatus401
-      | BookingsRefreshExternalCalendarStatus403
-      | BookingsRefreshExternalCalendarStatus404
-      | BookingsRefreshExternalCalendarStatus409
-      | BookingsRefreshExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRefreshExternalCalendarOptions,
     TContext
@@ -126,14 +142,14 @@ export function useBookingsRefreshExternalCalendar<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsRefreshExternalCalendarStatus200,
+    ExternalCalendarFeedPublic,
     ResponseErrorConfig<
-      | BookingsRefreshExternalCalendarStatus400
-      | BookingsRefreshExternalCalendarStatus401
-      | BookingsRefreshExternalCalendarStatus403
-      | BookingsRefreshExternalCalendarStatus404
-      | BookingsRefreshExternalCalendarStatus409
-      | BookingsRefreshExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRefreshExternalCalendarOptions,
     TContext

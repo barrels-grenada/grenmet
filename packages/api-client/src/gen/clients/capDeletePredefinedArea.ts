@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapDeletePredefinedAreaOptions,
-  CapDeletePredefinedAreaResponses,
-} from "../models/CapDeletePredefinedArea.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDeletePredefinedAreaResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/cap/areas/predefined/{area_id}`
  * @description Deletes a saved geographic area. Refused (409) while a published alert uses it. Needs `cap.areas.manage`.
  * @summary Delete a predefined CAP area
- * {@link /api/v1/cap/areas/predefined/:area_id}
  */
 export function capDeletePredefinedArea<ThrowOnError extends boolean = true>(
-  options: Options<CapDeletePredefinedAreaOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        area_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapDeletePredefinedAreaResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapDeletePredefinedAreaResponses, ThrowOnError>
+  >(
+    apiClient<CapDeletePredefinedAreaResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/cap/areas/predefined/{area_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapDeletePredefinedAreaResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListBusinessTemplates } from "../clients/bookingsListBusinessTemplates.js";
-import type {
-  BookingsListBusinessTemplatesStatus200,
-  BookingsListBusinessTemplatesStatus401,
-  BookingsListBusinessTemplatesStatus403,
-  BookingsListBusinessTemplatesStatus422,
-} from "../models/BookingsListBusinessTemplates.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStarterTemplate } from "../models/BookingStarterTemplate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListBusinessTemplatesStatus200 = BookingStarterTemplate[];
 
 export const bookingsListBusinessTemplatesQueryKey = () =>
   [{ url: "/api/v1/bookings/me/business-templates" }] as const;
 
-type BookingsListBusinessTemplatesQueryKey = ReturnType<
+export type BookingsListBusinessTemplatesQueryKey = ReturnType<
   typeof bookingsListBusinessTemplatesQueryKey
 >;
 
 export function bookingsListBusinessTemplatesQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsListBusinessTemplatesQueryKey();
   return queryOptions<
     BookingsListBusinessTemplatesStatus200,
-    ResponseErrorConfig<
-      | BookingsListBusinessTemplatesStatus401
-      | BookingsListBusinessTemplatesStatus403
-      | BookingsListBusinessTemplatesStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     BookingsListBusinessTemplatesStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function bookingsListBusinessTemplatesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/me/business-templates`
  * @description The fixed starter templates a sign-up can name: a short list of services with a suggested price in XCD minor units for each business type. Never a deposit or a policy. Needs a signed-in account.
  * @summary Starter templates for a new business
- * {@link /api/v1/bookings/me/business-templates}
  */
 export function useBookingsListBusinessTemplates<
   TData = BookingsListBusinessTemplatesStatus200,
@@ -67,18 +66,23 @@ export function useBookingsListBusinessTemplates<
     query?: Partial<
       QueryObserverOptions<
         BookingsListBusinessTemplatesStatus200,
-        ResponseErrorConfig<
-          | BookingsListBusinessTemplatesStatus401
-          | BookingsListBusinessTemplatesStatus403
-          | BookingsListBusinessTemplatesStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +100,8 @@ export function useBookingsListBusinessTemplates<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | BookingsListBusinessTemplatesStatus401
-      | BookingsListBusinessTemplatesStatus403
-      | BookingsListBusinessTemplatesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

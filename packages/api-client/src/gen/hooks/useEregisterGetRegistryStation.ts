@@ -11,41 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterGetRegistryStation } from "../clients/eregisterGetRegistryStation.js";
-import type {
-  EregisterGetRegistryStationOptions,
-  EregisterGetRegistryStationStatus200,
-  EregisterGetRegistryStationStatus401,
-  EregisterGetRegistryStationStatus403,
-  EregisterGetRegistryStationStatus404,
-  EregisterGetRegistryStationStatus422,
-} from "../models/EregisterGetRegistryStation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationRecord } from "../models/StationRecord.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterGetRegistryStationOptions = {
+  body?: never;
+  path: {
+    station_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterGetRegistryStationQueryKey = ({
   path,
 }: Omit<EregisterGetRegistryStationOptions, "headers">) =>
   [{ url: "/api/v1/eregister/stations/:station_id", params: path }] as const;
 
-type EregisterGetRegistryStationQueryKey = ReturnType<
+export type EregisterGetRegistryStationQueryKey = ReturnType<
   typeof eregisterGetRegistryStationQueryKey
 >;
 
 export function eregisterGetRegistryStationQueryOptions(
   { path }: EregisterGetRegistryStationOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterGetRegistryStationQueryKey({ path });
   return queryOptions<
-    EregisterGetRegistryStationStatus200,
+    StationRecord,
     ResponseErrorConfig<
-      | EregisterGetRegistryStationStatus401
-      | EregisterGetRegistryStationStatus403
-      | EregisterGetRegistryStationStatus404
-      | EregisterGetRegistryStationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    EregisterGetRegistryStationStatus200,
+    StationRecord,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function eregisterGetRegistryStationQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/stations/{station_id}`
  * @description One registry entry. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary Get a station
- * {@link /api/v1/eregister/stations/:station_id}
  */
 export function useEregisterGetRegistryStation<
-  TData = EregisterGetRegistryStationStatus200,
-  TQueryData = EregisterGetRegistryStationStatus200,
+  TData = StationRecord,
+  TQueryData = StationRecord,
   TQueryKey extends QueryKey = EregisterGetRegistryStationQueryKey,
 >(
   {
@@ -80,12 +85,9 @@ export function useEregisterGetRegistryStation<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EregisterGetRegistryStationStatus200,
+        StationRecord,
         ResponseErrorConfig<
-          | EregisterGetRegistryStationStatus401
-          | EregisterGetRegistryStationStatus403
-          | EregisterGetRegistryStationStatus404
-          | EregisterGetRegistryStationStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +95,16 @@ export function useEregisterGetRegistryStation<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +125,9 @@ export function useEregisterGetRegistryStation<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EregisterGetRegistryStationStatus401
-      | EregisterGetRegistryStationStatus403
-      | EregisterGetRegistryStationStatus404
-      | EregisterGetRegistryStationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

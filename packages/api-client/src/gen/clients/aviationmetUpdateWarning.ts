@@ -4,32 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AviationmetUpdateWarningOptions,
-  AviationmetUpdateWarningResponses,
-} from "../models/AviationmetUpdateWarning.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningDetail } from "../models/WarningDetail.js";
+import type { WarningUpdate } from "../models/WarningUpdate.js";
+
+type AviationmetUpdateWarningResponses = {
+  "200": WarningDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/aviationmet/org/warnings/{warning_id}`
  * @description Only a draft is edited, and only by the person who drafted it (403 otherwise); send the whole warning again.
  * @summary Edit a draft
- * {@link /api/v1/aviationmet/org/warnings/:warning_id}
  */
 export function aviationmetUpdateWarning<ThrowOnError extends boolean = true>(
-  options: Options<AviationmetUpdateWarningOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WarningUpdate;
+      path: {
+        warning_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AviationmetUpdateWarningResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AviationmetUpdateWarningResponses, ThrowOnError>
+  >(
+    apiClient<AviationmetUpdateWarningResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/aviationmet/org/warnings/{warning_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AviationmetUpdateWarningResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

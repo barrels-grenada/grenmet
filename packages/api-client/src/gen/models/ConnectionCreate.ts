@@ -6,7 +6,6 @@
 export type ConnectionCreate = {
   /**
    * @pattern ^[a-z0-9][a-z0-9-]{1,29}$
-   * @type string
    */
   handle: string;
 };

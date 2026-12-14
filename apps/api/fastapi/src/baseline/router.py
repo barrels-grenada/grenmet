@@ -1,14 +1,15 @@
 import uuid
 from collections.abc import Sequence
+from typing import Annotated
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import step_up
 from src.auth.access import require_admin
 from src.auth.models import User
 from src.auth.routers.governance import SETUP_RESPONSES
-from src.baseline import add_staff, catalogue, product_access, service
+from src.baseline import add_staff, catalogue, product_access, service, staff_record
 from src.baseline.console_guard import ConsoleGuard
 from src.baseline.dependencies import (
     AdminUser,
@@ -16,6 +17,7 @@ from src.baseline.dependencies import (
     HrOffboarder,
     HrRegistrationApprover,
     HrSetupUser,
+    HrStaffReader,
 )
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
@@ -33,6 +35,7 @@ from src.baseline.schemas import (
     StaffAddResult,
     StaffCard,
     StaffInput,
+    StaffRecord,
     StaffSetup,
 )
 from src.dependencies import CurrentUser, SessionDep, TokenDep
@@ -307,6 +310,49 @@ async def add_staff_member(
         current_user,
         body,
         console_guard=_console_guard(session, current_user, token),
+    )
+
+
+@registration_router.get(
+    "/org/staff",
+    response_model=list[StaffSetup],
+    summary="List the staff of an organisation",
+    status_code=200,
+    description="List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation.",
+)
+async def list_org_staff(
+    *,
+    session: SessionDep,
+    current_user: HrStaffReader,
+    organisation_id: Annotated[str, Query(min_length=1, max_length=100)],
+) -> list[StaffSetup]:
+    return await staff_record.list_for_organisation(
+        session, current_user, organisation_id
+    )
+
+
+@registration_router.get(
+    "/org/staff/{user_id}",
+    response_model=StaffRecord,
+    summary="Read one staff record",
+    status_code=200,
+    description="One staff member's record in the named organisation, with the department, grade and supervisor names resolved. Needs hr.staff.read held organisation-wide in that organisation. A person who is not on that organisation's staff, or an unknown id, is a 404 with the same message.",
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "Organisation or staff record not found",
+        }
+    },
+)
+async def read_org_staff_record(
+    *,
+    session: SessionDep,
+    current_user: HrStaffReader,
+    user_id: uuid.UUID,
+    organisation_id: Annotated[str, Query(min_length=1, max_length=100)],
+) -> StaffRecord:
+    return await staff_record.record_for_organisation(
+        session, current_user, organisation_id, user_id
     )
 
 

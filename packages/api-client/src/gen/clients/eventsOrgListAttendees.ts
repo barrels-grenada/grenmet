@@ -4,29 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsOrgListAttendeesOptions,
-  EventsOrgListAttendeesResponses,
-} from "../models/EventsOrgListAttendees.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgAttendeePropertiesStatusEnum } from "../models/OrgAttendeePropertiesStatusEnum.js";
+import type { PaginatedResponseOrgAttendee } from "../models/PaginatedResponseOrgAttendee.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgListAttendeesResponses = {
+  "200": PaginatedResponseOrgAttendee;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/org/events/{listing_id}/attendees`
  * @description Tickets for one of the organisation's events with holder, tier and door admission time.
  * @summary List an event's attendees
- * {@link /api/v1/events/org/events/:listing_id/attendees}
  */
 export function eventsOrgListAttendees<ThrowOnError extends boolean = true>(
-  options: Options<EventsOrgListAttendeesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        status?: OrgAttendeePropertiesStatusEnum | null;
+        tier_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsOrgListAttendeesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsOrgListAttendeesResponses, ThrowOnError>
+  >(
+    apiClient<EventsOrgListAttendeesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/org/events/{listing_id}/attendees",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsOrgListAttendeesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

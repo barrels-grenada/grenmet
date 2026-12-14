@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { nhcEditionPropertiesFamilyEnumSchema } from "./nhcEditionPropertiesFamilyEnumSchema.js";
 
+/**
+ * NhcPullRequest
+ */
 export const nhcPullRequestSchema = z.object({
+  /**
+   * Families
+   */
   families: z.array(nhcEditionPropertiesFamilyEnumSchema).min(1).max(4),
 });

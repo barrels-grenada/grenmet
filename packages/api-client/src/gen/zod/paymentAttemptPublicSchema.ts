@@ -7,10 +7,28 @@ import * as z from "zod";
 import { attemptStatusSchema } from "./attemptStatusSchema.js";
 import { providerKeySchema } from "./providerKeySchema.js";
 
+/**
+ * PaymentAttemptPublic
+ */
 export const paymentAttemptPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * ProviderKey
+   */
   provider: providerKeySchema,
+  /**
+   * AttemptStatus
+   */
   status: attemptStatusSchema,
-  failure_code: z.union([z.string(), z.null()]),
+  /**
+   * Failure Code
+   */
+  failure_code: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

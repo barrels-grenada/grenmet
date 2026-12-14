@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { janitorialSiteContractorSchema } from "./janitorialSiteContractorSchema.js";
 
+/**
+ * JanitorialSiteLinks
+ */
 export const janitorialSiteLinksSchema = z.object({
+  /**
+   * Siteid
+   */
   siteId: z.int(),
+  /**
+   * Sitecode
+   */
   siteCode: z.string(),
+  /**
+   * Revision
+   */
   revision: z.int(),
-  clientOrganisationId: z.union([z.string(), z.null()]),
-  clientOrganisationSlug: z.union([z.string(), z.null()]),
+  /**
+   * Clientorganisationid
+   */
+  clientOrganisationId: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Clientorganisationslug
+   */
+  clientOrganisationSlug: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Contractors
+   */
   contractors: z.array(janitorialSiteContractorSchema),
 });

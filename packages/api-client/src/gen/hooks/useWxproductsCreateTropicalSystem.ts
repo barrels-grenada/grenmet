@@ -11,15 +11,16 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxproductsCreateTropicalSystem } from "../clients/wxproductsCreateTropicalSystem.js";
-import type {
-  WxproductsCreateTropicalSystemOptions,
-  WxproductsCreateTropicalSystemStatus201,
-  WxproductsCreateTropicalSystemStatus401,
-  WxproductsCreateTropicalSystemStatus403,
-  WxproductsCreateTropicalSystemStatus409,
-  WxproductsCreateTropicalSystemStatus422,
-  WxproductsCreateTropicalSystemStatus503,
-} from "../models/WxproductsCreateTropicalSystem.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemCreate } from "../models/TropicalSystemCreate.js";
+import type { TropicalSystemRead } from "../models/TropicalSystemRead.js";
+
+type WxproductsCreateTropicalSystemOptions = {
+  body: TropicalSystemCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsCreateTropicalSystemMutationKey = () =>
   [{ url: "/api/v1/wxproducts/tropical-systems" }] as const;
@@ -28,18 +29,21 @@ export function wxproductsCreateTropicalSystemMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxproductsCreateTropicalSystemMutationKey();
   return mutationOptions<
-    WxproductsCreateTropicalSystemStatus201,
+    TropicalSystemRead,
     ResponseErrorConfig<
-      | WxproductsCreateTropicalSystemStatus401
-      | WxproductsCreateTropicalSystemStatus403
-      | WxproductsCreateTropicalSystemStatus409
-      | WxproductsCreateTropicalSystemStatus422
-      | WxproductsCreateTropicalSystemStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsCreateTropicalSystemOptions,
     TContext
@@ -56,26 +60,35 @@ export function wxproductsCreateTropicalSystemMutationOptions<
 }
 
 /**
+ * `POST /api/v1/wxproducts/tropical-systems`
  * @description Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.
  * @summary Start tracking a tropical system
- * {@link /api/v1/wxproducts/tropical-systems}
  */
 export function useWxproductsCreateTropicalSystem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxproductsCreateTropicalSystemStatus201,
+      TropicalSystemRead,
       ResponseErrorConfig<
-        | WxproductsCreateTropicalSystemStatus401
-        | WxproductsCreateTropicalSystemStatus403
-        | WxproductsCreateTropicalSystemStatus409
-        | WxproductsCreateTropicalSystemStatus422
-        | WxproductsCreateTropicalSystemStatus503
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
       >,
       WxproductsCreateTropicalSystemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,26 +100,26 @@ export function useWxproductsCreateTropicalSystem<TContext>(
   const baseOptions = wxproductsCreateTropicalSystemMutationOptions(
     config
   ) as UseMutationOptions<
-    WxproductsCreateTropicalSystemStatus201,
+    TropicalSystemRead,
     ResponseErrorConfig<
-      | WxproductsCreateTropicalSystemStatus401
-      | WxproductsCreateTropicalSystemStatus403
-      | WxproductsCreateTropicalSystemStatus409
-      | WxproductsCreateTropicalSystemStatus422
-      | WxproductsCreateTropicalSystemStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsCreateTropicalSystemOptions,
     TContext
   >;
 
   return useMutation<
-    WxproductsCreateTropicalSystemStatus201,
+    TropicalSystemRead,
     ResponseErrorConfig<
-      | WxproductsCreateTropicalSystemStatus401
-      | WxproductsCreateTropicalSystemStatus403
-      | WxproductsCreateTropicalSystemStatus409
-      | WxproductsCreateTropicalSystemStatus422
-      | WxproductsCreateTropicalSystemStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsCreateTropicalSystemOptions,
     TContext
@@ -118,13 +131,13 @@ export function useWxproductsCreateTropicalSystem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxproductsCreateTropicalSystemStatus201,
+    TropicalSystemRead,
     ResponseErrorConfig<
-      | WxproductsCreateTropicalSystemStatus401
-      | WxproductsCreateTropicalSystemStatus403
-      | WxproductsCreateTropicalSystemStatus409
-      | WxproductsCreateTropicalSystemStatus422
-      | WxproductsCreateTropicalSystemStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsCreateTropicalSystemOptions,
     TContext

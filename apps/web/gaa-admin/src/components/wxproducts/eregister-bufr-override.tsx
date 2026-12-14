@@ -1,11 +1,8 @@
 "use client";
 
 import {
-  type ApiError,
-  type EregisterValidationError,
   eregisterOverrideRegisterObservationBufr,
   type RegisterObservationRead,
-  type ValidationErrorResponse,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
@@ -36,7 +33,7 @@ export interface BufrOverrideRecord {
 
 interface OverrideResult {
   data?: RegisterObservationRead;
-  error?: ApiError | EregisterValidationError | ValidationErrorResponse;
+  error?: unknown;
   response?: Response;
 }
 

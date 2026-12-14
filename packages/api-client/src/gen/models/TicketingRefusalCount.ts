@@ -8,7 +8,6 @@ import type { TicketingRefusalCountPropertiesReasonEnum } from "./TicketingRefus
 export type TicketingRefusalCount = {
   /**
    * @description unknown also covers a barcode from another event and a typed number that is switched off for the gate: the scanner never tells them apart.
-   * @type string
    */
   reason: TicketingRefusalCountPropertiesReasonEnum;
   count: number;

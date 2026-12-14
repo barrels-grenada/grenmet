@@ -7,36 +7,58 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialShiftBoardSchema } from "./janitorialShiftBoardSchema.js";
 
+/**
+ * Site
+ */
 export const janitorialGetShiftBoardQuerySiteSchema = z
   .string()
   .regex(/^[A-Za-z]{3}$/);
 
+/**
+ * From
+ */
 export const janitorialGetShiftBoardQueryFromSchema = z.iso.date();
 
+/**
+ * To
+ */
 export const janitorialGetShiftBoardQueryToSchema = z.iso.date();
 
+/**
+ * JanitorialShiftBoard
+ */
 export const janitorialGetShiftBoardStatus200Schema =
   janitorialShiftBoardSchema;
 
-export const janitorialGetShiftBoardStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetShiftBoardStatus401Schema = apiErrorSchema;
 
-export const janitorialGetShiftBoardStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetShiftBoardStatus403Schema = apiErrorSchema;
 
-export const janitorialGetShiftBoardStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetShiftBoardStatus404Schema = apiErrorSchema;
 
-export const janitorialGetShiftBoardStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetShiftBoardStatus422Schema = apiErrorSchema;
 
-export const janitorialGetShiftBoardStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetShiftBoardStatus503Schema = apiErrorSchema;
 
 export const janitorialGetShiftBoardResponseSchema =
   janitorialGetShiftBoardStatus200Schema;
@@ -50,7 +72,7 @@ export const janitorialGetShiftBoardErrorSchema = z.union([
 ]);
 
 export const janitorialGetShiftBoardQuerySchema = z.object({
-  site: z.string().regex(/^[A-Za-z]{3}$/),
-  from: z.iso.date(),
-  to: z.iso.date(),
+  site: janitorialGetShiftBoardQuerySiteSchema,
+  from: janitorialGetShiftBoardQueryFromSchema,
+  to: janitorialGetShiftBoardQueryToSchema,
 });

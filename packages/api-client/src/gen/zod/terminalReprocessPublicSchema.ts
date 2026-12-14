@@ -6,10 +6,21 @@
 import * as z from "zod";
 import { terminalOutcomeCountsSchema } from "./terminalOutcomeCountsSchema.js";
 
+/**
+ * TerminalReprocessPublic
+ */
 export const terminalReprocessPublicSchema = z.object({
+  /**
+   * Processed
+   */
   processed: z.int(),
-  outcomes: terminalOutcomeCountsSchema.describe(
-    "How many punches ended in each outcome. Zero when none did."
-  ),
+  /**
+   * TerminalOutcomeCounts
+   * How many punches ended in each outcome. Zero when none did.
+   */
+  outcomes: terminalOutcomeCountsSchema,
+  /**
+   * Remaining
+   */
   remaining: z.int(),
 });

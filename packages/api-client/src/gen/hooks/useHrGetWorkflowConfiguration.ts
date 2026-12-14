@@ -11,35 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetWorkflowConfiguration } from "../clients/hrGetWorkflowConfiguration.js";
-import type {
-  HrGetWorkflowConfigurationStatus200,
-  HrGetWorkflowConfigurationStatus401,
-  HrGetWorkflowConfigurationStatus403,
-  HrGetWorkflowConfigurationStatus409,
-  HrGetWorkflowConfigurationStatus422,
-} from "../models/HrGetWorkflowConfiguration.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowConfigurationPublic } from "../models/WorkflowConfigurationPublic.js";
+
+type HrGetWorkflowConfigurationStatus200 = WorkflowConfigurationPublic[];
 
 export const hrGetWorkflowConfigurationQueryKey = () =>
   [{ url: "/api/v1/hr/setup/workflows" }] as const;
 
-type HrGetWorkflowConfigurationQueryKey = ReturnType<
+export type HrGetWorkflowConfigurationQueryKey = ReturnType<
   typeof hrGetWorkflowConfigurationQueryKey
 >;
 
 export function hrGetWorkflowConfigurationQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetWorkflowConfigurationQueryKey();
   return queryOptions<
     HrGetWorkflowConfigurationStatus200,
     ResponseErrorConfig<
-      | HrGetWorkflowConfigurationStatus401
-      | HrGetWorkflowConfigurationStatus403
-      | HrGetWorkflowConfigurationStatus409
-      | HrGetWorkflowConfigurationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrGetWorkflowConfigurationStatus200,
     typeof queryKey
@@ -56,9 +55,9 @@ export function hrGetWorkflowConfigurationQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/workflows`
  * @description Read active department templates with stage assignees and approval restrictions.
  * @summary Read workflow configuration
- * {@link /api/v1/hr/setup/workflows}
  */
 export function useHrGetWorkflowConfiguration<
   TData = HrGetWorkflowConfigurationStatus200,
@@ -70,10 +69,7 @@ export function useHrGetWorkflowConfiguration<
       QueryObserverOptions<
         HrGetWorkflowConfigurationStatus200,
         ResponseErrorConfig<
-          | HrGetWorkflowConfigurationStatus401
-          | HrGetWorkflowConfigurationStatus403
-          | HrGetWorkflowConfigurationStatus409
-          | HrGetWorkflowConfigurationStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +77,16 @@ export function useHrGetWorkflowConfiguration<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +105,9 @@ export function useHrGetWorkflowConfiguration<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetWorkflowConfigurationStatus401
-      | HrGetWorkflowConfigurationStatus403
-      | HrGetWorkflowConfigurationStatus409
-      | HrGetWorkflowConfigurationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

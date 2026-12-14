@@ -8,13 +8,10 @@ import type { ChallengeStatus } from "./ChallengeStatus.js";
 
 /**
  * @description A community challenge with its collective progress. No individual identities.
- * @type object
  */
 export type RewardsChallengePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string | null;
@@ -22,20 +19,15 @@ export type RewardsChallengePublic = {
   description: string;
   /**
    * @description Real-world action counts only. Never an amount of money.
-   * @type string
    */
   metric: ChallengeMetric;
   target_total: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   reward_description: string;

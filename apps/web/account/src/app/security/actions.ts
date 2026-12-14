@@ -73,9 +73,11 @@ function securityClient(accessToken: string) {
     signal: AbortSignal.timeout(10_000),
   }));
   client.interceptors.error.use((error) => {
-    const data: unknown = error.data;
+    // A failed call is a ResponseError (status, data); a network error or an
+    // abort has neither and falls through to the generic sentence.
+    const { status, data } = error as { status?: number; data?: unknown };
     if (
-      error.status === 403 &&
+      status === 403 &&
       typeof data === "object" &&
       data !== null &&
       "code" in data &&
@@ -83,7 +85,7 @@ function securityClient(accessToken: string) {
     ) {
       throw new ConfirmRequiredError(CONFIRM_FIRST);
     }
-    if (error.status === 429) {
+    if (status === 429) {
       throw new Error(TOO_MANY_ATTEMPTS);
     }
     throw new Error(

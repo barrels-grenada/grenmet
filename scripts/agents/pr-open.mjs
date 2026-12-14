@@ -59,7 +59,7 @@ export function usageError(message) {
   return Object.assign(new Error(message), { exit: EXIT_USAGE });
 }
 
-export function parseArgs(argv) {
+function readFlags(argv) {
   const opts = {
     author: "claude",
     base: "dev",
@@ -85,6 +85,11 @@ export function parseArgs(argv) {
     else if (flag === "--update") opts.update = takes(i++, flag);
     else throw usageError(`unknown argument ${flag}`);
   }
+  return opts;
+}
+
+export function parseArgs(argv) {
+  const opts = readFlags(argv);
   if (!FAMILIES.includes(opts.author))
     throw usageError(`--author must be one of ${FAMILIES.join(", ")}`);
   if (opts.update !== null) {

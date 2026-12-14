@@ -9,23 +9,35 @@ import { rosterRuleSetPublicSchema } from "./rosterRuleSetPublicSchema.js";
 import { rosterRuleSetUpdateSchema } from "./rosterRuleSetUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrPutOrganisationRuleSetPathOrganisationIdSchema = z.string();
 
+/**
+ * RosterRuleSetPublic
+ */
 export const hrPutOrganisationRuleSetStatus200Schema =
   rosterRuleSetPublicSchema;
 
-export const hrPutOrganisationRuleSetStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutOrganisationRuleSetStatus401Schema = apiErrorSchema;
 
-export const hrPutOrganisationRuleSetStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutOrganisationRuleSetStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrPutOrganisationRuleSetStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrPutOrganisationRuleSetResponseSchema =
   hrPutOrganisationRuleSetStatus200Schema;
@@ -36,11 +48,12 @@ export const hrPutOrganisationRuleSetErrorSchema = z.union([
   hrPutOrganisationRuleSetStatus422Schema,
 ]);
 
-export const hrPutOrganisationRuleSetBodySchema =
-  rosterRuleSetUpdateSchema.describe(
-    "Replace every rule value; a null limit disables that rule."
-  );
+/**
+ * RosterRuleSetUpdate
+ * Replace every rule value; a null limit disables that rule.
+ */
+export const hrPutOrganisationRuleSetBodySchema = rosterRuleSetUpdateSchema;
 
 export const hrPutOrganisationRuleSetPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: hrPutOrganisationRuleSetPathOrganisationIdSchema,
 });

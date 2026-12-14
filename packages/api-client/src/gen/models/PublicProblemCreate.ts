@@ -8,14 +8,12 @@ import type { CleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPrope
 export type PublicProblemCreate = {
   /**
    * @maxLength 100
-   * @type string
    */
   qrToken: string;
   category: CleanerProblemPropertiesCategoryEnum;
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   description: string;
   turnstileToken?: string | null;

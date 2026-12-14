@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgListVenuesOptions,
-  RewardsOrgListVenuesResponses,
-} from "../models/RewardsOrgListVenues.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsVenuePublic } from "../models/RewardsVenuePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgListVenuesResponses = {
+  "200": RewardsVenuePublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/org/venues`
  * @description Check-in venues of the organisation named in X-Barrels-Organisation.
  * @summary List my organisation's venues
- * {@link /api/v1/rewards/org/venues}
  */
 export function rewardsOrgListVenues<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgListVenuesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsOrgListVenuesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsOrgListVenuesResponses, ThrowOnError>>(
+    apiClient<RewardsOrgListVenuesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/org/venues",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsOrgListVenuesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

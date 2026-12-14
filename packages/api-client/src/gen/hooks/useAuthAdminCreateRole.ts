@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminCreateRole } from "../clients/authAdminCreateRole.js";
-import type {
-  AuthAdminCreateRoleOptions,
-  AuthAdminCreateRoleStatus201,
-  AuthAdminCreateRoleStatus401,
-  AuthAdminCreateRoleStatus403,
-  AuthAdminCreateRoleStatus422,
-} from "../models/AuthAdminCreateRole.js";
+import type { AdminRolePublic } from "../models/AdminRolePublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleCreate } from "../models/RoleCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminCreateRoleOptions = {
+  body: RoleCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminCreateRoleMutationKey = () =>
   [{ url: "/api/v1/auth/admin/roles" }] as const;
 
 export function authAdminCreateRoleMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminCreateRoleMutationKey();
   return mutationOptions<
-    AuthAdminCreateRoleStatus201,
-    ResponseErrorConfig<
-      | AuthAdminCreateRoleStatus401
-      | AuthAdminCreateRoleStatus403
-      | AuthAdminCreateRoleStatus422
-    >,
+    AdminRolePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthAdminCreateRoleOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function authAdminCreateRoleMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/admin/roles`
  * @description Superuser with an authenticator only. Audited as role_create.
  * @summary Create a role definition
- * {@link /api/v1/auth/admin/roles}
  */
 export function useAuthAdminCreateRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminCreateRoleStatus201,
-      ResponseErrorConfig<
-        | AuthAdminCreateRoleStatus401
-        | AuthAdminCreateRoleStatus403
-        | AuthAdminCreateRoleStatus422
-      >,
+      AdminRolePublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthAdminCreateRoleOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useAuthAdminCreateRole<TContext>(
   const baseOptions = authAdminCreateRoleMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminCreateRoleStatus201,
-    ResponseErrorConfig<
-      | AuthAdminCreateRoleStatus401
-      | AuthAdminCreateRoleStatus403
-      | AuthAdminCreateRoleStatus422
-    >,
+    AdminRolePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthAdminCreateRoleOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminCreateRoleStatus201,
-    ResponseErrorConfig<
-      | AuthAdminCreateRoleStatus401
-      | AuthAdminCreateRoleStatus403
-      | AuthAdminCreateRoleStatus422
-    >,
+    AdminRolePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthAdminCreateRoleOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useAuthAdminCreateRole<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminCreateRoleStatus201,
-    ResponseErrorConfig<
-      | AuthAdminCreateRoleStatus401
-      | AuthAdminCreateRoleStatus403
-      | AuthAdminCreateRoleStatus422
-    >,
+    AdminRolePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthAdminCreateRoleOptions,
     TContext
   >;

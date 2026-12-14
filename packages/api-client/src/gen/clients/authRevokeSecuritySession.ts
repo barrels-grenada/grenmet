@@ -4,33 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRevokeSecuritySessionOptions,
-  AuthRevokeSecuritySessionResponses,
-} from "../models/AuthRevokeSecuritySession.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRevokeSecuritySessionResponses = {
+  "200": Message;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/auth/users/me/security/sessions/{session_id}`
  * @description Revokes only a session owned by the authenticated user.
  * @summary Revoke one of your sessions
- * {@link /api/v1/auth/users/me/security/sessions/:session_id}
  */
 export function authRevokeSecuritySession<ThrowOnError extends boolean = true>(
-  options: Options<AuthRevokeSecuritySessionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        session_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthRevokeSecuritySessionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthRevokeSecuritySessionResponses, ThrowOnError>
+  >(
+    apiClient<AuthRevokeSecuritySessionResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/auth/users/me/security/sessions/{session_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthRevokeSecuritySessionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,18 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingCreateOrgPortalSession } from "../clients/billingCreateOrgPortalSession.js";
-import type {
-  BillingCreateOrgPortalSessionOptions,
-  BillingCreateOrgPortalSessionStatus201,
-  BillingCreateOrgPortalSessionStatus400,
-  BillingCreateOrgPortalSessionStatus401,
-  BillingCreateOrgPortalSessionStatus403,
-  BillingCreateOrgPortalSessionStatus404,
-  BillingCreateOrgPortalSessionStatus409,
-  BillingCreateOrgPortalSessionStatus422,
-  BillingCreateOrgPortalSessionStatus502,
-  BillingCreateOrgPortalSessionStatus503,
-} from "../models/BillingCreateOrgPortalSession.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BillingPortalSessionPublic } from "../models/BillingPortalSessionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingCreateOrgPortalSessionOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const billingCreateOrgPortalSessionMutationKey = () =>
   [{ url: "/api/v1/billing/org/portal-session" }] as const;
@@ -31,21 +31,24 @@ export function billingCreateOrgPortalSessionMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingCreateOrgPortalSessionMutationKey();
   return mutationOptions<
-    BillingCreateOrgPortalSessionStatus201,
+    BillingPortalSessionPublic,
     ResponseErrorConfig<
-      | BillingCreateOrgPortalSessionStatus400
-      | BillingCreateOrgPortalSessionStatus401
-      | BillingCreateOrgPortalSessionStatus403
-      | BillingCreateOrgPortalSessionStatus404
-      | BillingCreateOrgPortalSessionStatus409
-      | BillingCreateOrgPortalSessionStatus422
-      | BillingCreateOrgPortalSessionStatus502
-      | BillingCreateOrgPortalSessionStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     BillingCreateOrgPortalSessionOptions,
     TContext
@@ -62,29 +65,38 @@ export function billingCreateOrgPortalSessionMutationOptions<
 }
 
 /**
+ * `POST /api/v1/billing/org/portal-session`
  * @description Create a Stripe Customer Portal session for the organisation's own Stripe customer, so its admin or owner can cancel the plan, update the card and see invoices. Returns the Stripe URL; Stripe returns the customer to the organisation's studio plan page. Cancelling stops at the end of the paid period. 409 when the organisation has no billing account yet; 502 when the Stripe call fails (when Stripe rejects the portal configuration, the gateway finds or creates it and retries once; no other gateway retry exists, though the Stripe client itself retries connection errors and retryable server errors); 503 when billing is not configured or the Stripe key does not match the billing mode. Organisation admins and owners only, signed in with an account or the bookings studio session.
  * @summary Open the Stripe Customer Portal
- * {@link /api/v1/billing/org/portal-session}
  */
 export function useBillingCreateOrgPortalSession<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingCreateOrgPortalSessionStatus201,
+      BillingPortalSessionPublic,
       ResponseErrorConfig<
-        | BillingCreateOrgPortalSessionStatus400
-        | BillingCreateOrgPortalSessionStatus401
-        | BillingCreateOrgPortalSessionStatus403
-        | BillingCreateOrgPortalSessionStatus404
-        | BillingCreateOrgPortalSessionStatus409
-        | BillingCreateOrgPortalSessionStatus422
-        | BillingCreateOrgPortalSessionStatus502
-        | BillingCreateOrgPortalSessionStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | unknown
+        | unknown
       >,
       BillingCreateOrgPortalSessionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,32 +108,32 @@ export function useBillingCreateOrgPortalSession<TContext>(
   const baseOptions = billingCreateOrgPortalSessionMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingCreateOrgPortalSessionStatus201,
+    BillingPortalSessionPublic,
     ResponseErrorConfig<
-      | BillingCreateOrgPortalSessionStatus400
-      | BillingCreateOrgPortalSessionStatus401
-      | BillingCreateOrgPortalSessionStatus403
-      | BillingCreateOrgPortalSessionStatus404
-      | BillingCreateOrgPortalSessionStatus409
-      | BillingCreateOrgPortalSessionStatus422
-      | BillingCreateOrgPortalSessionStatus502
-      | BillingCreateOrgPortalSessionStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     BillingCreateOrgPortalSessionOptions,
     TContext
   >;
 
   return useMutation<
-    BillingCreateOrgPortalSessionStatus201,
+    BillingPortalSessionPublic,
     ResponseErrorConfig<
-      | BillingCreateOrgPortalSessionStatus400
-      | BillingCreateOrgPortalSessionStatus401
-      | BillingCreateOrgPortalSessionStatus403
-      | BillingCreateOrgPortalSessionStatus404
-      | BillingCreateOrgPortalSessionStatus409
-      | BillingCreateOrgPortalSessionStatus422
-      | BillingCreateOrgPortalSessionStatus502
-      | BillingCreateOrgPortalSessionStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     BillingCreateOrgPortalSessionOptions,
     TContext
@@ -133,16 +145,16 @@ export function useBillingCreateOrgPortalSession<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingCreateOrgPortalSessionStatus201,
+    BillingPortalSessionPublic,
     ResponseErrorConfig<
-      | BillingCreateOrgPortalSessionStatus400
-      | BillingCreateOrgPortalSessionStatus401
-      | BillingCreateOrgPortalSessionStatus403
-      | BillingCreateOrgPortalSessionStatus404
-      | BillingCreateOrgPortalSessionStatus409
-      | BillingCreateOrgPortalSessionStatus422
-      | BillingCreateOrgPortalSessionStatus502
-      | BillingCreateOrgPortalSessionStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
+      | unknown
     >,
     BillingCreateOrgPortalSessionOptions,
     TContext

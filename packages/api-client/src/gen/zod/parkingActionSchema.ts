@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * ParkingAction
+ */
 export const parkingActionSchema = z.enum([
   "NEW_PERMIT",
   "ANNUAL_RENEWAL",

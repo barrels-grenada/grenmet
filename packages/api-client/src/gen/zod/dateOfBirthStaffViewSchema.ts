@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * DateOfBirthStaffView
+ */
 export const dateOfBirthStaffViewSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
-  date_of_birth: z.union([z.iso.date(), z.null()]),
+  /**
+   * Date Of Birth
+   */
+  date_of_birth: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Kid Safe Defaults
+   */
   kid_safe_defaults: z.boolean(),
+  /**
+   * Date Of Birth Ever Set
+   */
   date_of_birth_ever_set: z.boolean(),
 });

@@ -9,32 +9,47 @@ import { checkInCreateSchema } from "./checkInCreateSchema.js";
 import { checkInPublicSchema } from "./checkInPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CheckInPublic
+ */
 export const rewardsCreateCheckInStatus201Schema = checkInPublicSchema;
 
-export const rewardsCreateCheckInStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateCheckInStatus400Schema = apiErrorSchema;
 
-export const rewardsCreateCheckInStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateCheckInStatus401Schema = apiErrorSchema;
 
-export const rewardsCreateCheckInStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateCheckInStatus403Schema = apiErrorSchema;
 
-export const rewardsCreateCheckInStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateCheckInStatus404Schema = apiErrorSchema;
 
-export const rewardsCreateCheckInStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateCheckInStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsCreateCheckInStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsCreateCheckInStatus503Schema = z.unknown();
 
@@ -51,4 +66,7 @@ export const rewardsCreateCheckInErrorSchema = z.union([
   rewardsCreateCheckInStatus503Schema,
 ]);
 
+/**
+ * CheckInCreate
+ */
 export const rewardsCreateCheckInBodySchema = checkInCreateSchema;

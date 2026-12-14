@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapExportStatisticsCsvOptions,
-  CapExportStatisticsCsvResponses,
-} from "../models/CapExportStatisticsCsv.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+
+type CapExportStatisticsCsvResponses = {
+  "200": string;
+  "401": ApiError;
+  "403": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `GET /api/v1/cap/statistics/export.csv`
  * @description The same counts as the statistics endpoint, as a spreadsheet-ready download (text/csv, UTF-8, columns table, key, label, count; the first data row is the total). Needs cap.alert.read.
  * @summary Export the warning statistics as CSV
- * {@link /api/v1/cap/statistics/export.csv}
  */
 export function capExportStatisticsCsv<ThrowOnError extends boolean = true>(
-  options: Options<CapExportStatisticsCsvOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        start?: string | null;
+        end?: string | null;
+        hazard?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapExportStatisticsCsvResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapExportStatisticsCsvResponses, ThrowOnError>
+  >(
+    apiClient<CapExportStatisticsCsvResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/statistics/export.csv",
-      security: [{ type: "oauth2" }],
-      responseType: "text",
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapExportStatisticsCsvResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

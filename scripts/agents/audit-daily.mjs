@@ -147,6 +147,83 @@ export function certificateDays(host, now = Date.now()) {
     socket.on("error", () => resolve(null));
   });
 }
+function parseEndpoint(raw) {
+  try {
+    const url = new URL(raw);
+    const unsafe =
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash;
+    return unsafe ? null : url;
+  } catch {
+    return null;
+  }
+}
+
+async function probeHealthy(url, fetchHttp) {
+  try {
+    const response = await fetchHttp(url, {
+      method: "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const healthy = response.ok;
+    await response.body?.cancel();
+    return healthy;
+  } catch {
+    /* The failed probe or exited process is handled by its result. */
+    return false;
+  }
+}
+
+function healthObservation(environment, index, healthy) {
+  return observation(
+    `health:${environment}:${index}`,
+    `${environment} health probe ${index} failed`,
+    healthy ? "pass" : "fail",
+    `HTTPS GET configured health/readiness endpoint ${index}`,
+    healthy
+      ? "HTTP response successful."
+      : "No successful HTTP response; response payload deliberately excluded.",
+    environment === "production" ? "high" : "normal",
+    "owner"
+  );
+}
+
+function certificateObservation(environment, index, days) {
+  return observation(
+    `certificate:${environment}:${index}`,
+    `${environment} certificate needs attention`,
+    days === null || days <= 21 ? "fail" : "pass",
+    `TLS certificate verification for configured endpoint ${index}`,
+    days === null
+      ? "Certificate verification unavailable."
+      : `Certificate valid for ${Math.floor(days)} more days.`,
+    "high",
+    "owner"
+  );
+}
+
+async function endpointObservations({
+  environment,
+  index,
+  raw,
+  now,
+  fetchHttp,
+  daysRemaining,
+}) {
+  const url = parseEndpoint(raw);
+  if (!url) return [gap(`${environment}-endpoint-${index}`)];
+  const healthy = await probeHealthy(url, fetchHttp);
+  const days = await daysRemaining(url.hostname, now);
+  return [
+    healthObservation(environment, index, healthy),
+    certificateObservation(environment, index, days),
+  ];
+}
+
 export async function daily({
   config,
   now = Date.now(),
@@ -158,59 +235,15 @@ export async function daily({
     const endpoints = config.endpoints?.[environment] ?? [];
     if (!endpoints.length) results.push(gap(`${environment}-health`));
     for (let index = 0; index < endpoints.length; index++) {
-      let url;
-      try {
-        url = new URL(endpoints[index]);
-        if (
-          url.protocol !== "https:" ||
-          url.username ||
-          url.password ||
-          url.search ||
-          url.hash
-        )
-          throw new Error("Only credential-free HTTPS endpoints are allowed");
-      } catch {
-        results.push(gap(`${environment}-endpoint-${index}`));
-        continue;
-      }
-      let healthy = false;
-      try {
-        const response = await fetchHttp(url, {
-          method: "GET",
-          redirect: "error",
-          signal: AbortSignal.timeout(15_000),
-        });
-        healthy = response.ok;
-        await response.body?.cancel();
-      } catch {
-        /* The failed probe or exited process is handled by its result. */
-      }
       results.push(
-        observation(
-          `health:${environment}:${index}`,
-          `${environment} health probe ${index} failed`,
-          healthy ? "pass" : "fail",
-          `HTTPS GET configured health/readiness endpoint ${index}`,
-          healthy
-            ? "HTTP response successful."
-            : "No successful HTTP response; response payload deliberately excluded.",
-          environment === "production" ? "high" : "normal",
-          "owner"
-        )
-      );
-      const days = await daysRemaining(url.hostname, now);
-      results.push(
-        observation(
-          `certificate:${environment}:${index}`,
-          `${environment} certificate needs attention`,
-          days === null || days <= 21 ? "fail" : "pass",
-          `TLS certificate verification for configured endpoint ${index}`,
-          days === null
-            ? "Certificate verification unavailable."
-            : `Certificate valid for ${Math.floor(days)} more days.`,
-          "high",
-          "owner"
-        )
+        ...(await endpointObservations({
+          environment,
+          index,
+          raw: endpoints[index],
+          now,
+          fetchHttp,
+          daysRemaining,
+        }))
       );
     }
   }

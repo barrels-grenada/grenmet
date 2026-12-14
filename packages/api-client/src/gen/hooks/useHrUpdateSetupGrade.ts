@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateSetupGrade } from "../clients/hrUpdateSetupGrade.js";
-import type {
-  HrUpdateSetupGradeOptions,
-  HrUpdateSetupGradeStatus200,
-  HrUpdateSetupGradeStatus401,
-  HrUpdateSetupGradeStatus403,
-  HrUpdateSetupGradeStatus404,
-  HrUpdateSetupGradeStatus409,
-  HrUpdateSetupGradeStatus422,
-} from "../models/HrUpdateSetupGrade.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GradeInput } from "../models/GradeInput.js";
+import type { GradeSetup } from "../models/GradeSetup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateSetupGradeOptions = {
+  body: GradeInput;
+  path: {
+    grade_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateSetupGradeMutationKey = () =>
   [{ url: "/api/v1/hr/setup/grades/:grade_id" }] as const;
 
 export function hrUpdateSetupGradeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateSetupGradeMutationKey();
   return mutationOptions<
-    HrUpdateSetupGradeStatus200,
+    GradeSetup,
     ResponseErrorConfig<
-      | HrUpdateSetupGradeStatus401
-      | HrUpdateSetupGradeStatus403
-      | HrUpdateSetupGradeStatus404
-      | HrUpdateSetupGradeStatus409
-      | HrUpdateSetupGradeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateSetupGradeOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateSetupGradeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/setup/grades/{grade_id}`
  * @description Create or update a grade. Grade codes are unique within a department. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Create or update a grade
- * {@link /api/v1/hr/setup/grades/:grade_id}
  */
 export function useHrUpdateSetupGrade<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateSetupGradeStatus200,
+      GradeSetup,
       ResponseErrorConfig<
-        | HrUpdateSetupGradeStatus401
-        | HrUpdateSetupGradeStatus403
-        | HrUpdateSetupGradeStatus404
-        | HrUpdateSetupGradeStatus409
-        | HrUpdateSetupGradeStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateSetupGradeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateSetupGrade<TContext>(
   const baseOptions = hrUpdateSetupGradeMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateSetupGradeStatus200,
+    GradeSetup,
     ResponseErrorConfig<
-      | HrUpdateSetupGradeStatus401
-      | HrUpdateSetupGradeStatus403
-      | HrUpdateSetupGradeStatus404
-      | HrUpdateSetupGradeStatus409
-      | HrUpdateSetupGradeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateSetupGradeOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateSetupGradeStatus200,
+    GradeSetup,
     ResponseErrorConfig<
-      | HrUpdateSetupGradeStatus401
-      | HrUpdateSetupGradeStatus403
-      | HrUpdateSetupGradeStatus404
-      | HrUpdateSetupGradeStatus409
-      | HrUpdateSetupGradeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateSetupGradeOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateSetupGrade<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateSetupGradeStatus200,
+    GradeSetup,
     ResponseErrorConfig<
-      | HrUpdateSetupGradeStatus401
-      | HrUpdateSetupGradeStatus403
-      | HrUpdateSetupGradeStatus404
-      | HrUpdateSetupGradeStatus409
-      | HrUpdateSetupGradeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateSetupGradeOptions,
     TContext

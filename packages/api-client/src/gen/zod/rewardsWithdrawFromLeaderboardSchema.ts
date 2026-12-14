@@ -11,23 +11,37 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const rewardsWithdrawFromLeaderboardPathScopeKindSchema =
   scopeKindSchema;
 
+/**
+ * Scope Id
+ */
 export const rewardsWithdrawFromLeaderboardPathScopeIdSchema = z.string();
 
 export const rewardsWithdrawFromLeaderboardStatus204Schema = z.unknown();
 
-export const rewardsWithdrawFromLeaderboardStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsWithdrawFromLeaderboardStatus401Schema = apiErrorSchema;
 
-export const rewardsWithdrawFromLeaderboardStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsWithdrawFromLeaderboardStatus403Schema = apiErrorSchema;
 
-export const rewardsWithdrawFromLeaderboardStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsWithdrawFromLeaderboardStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsWithdrawFromLeaderboardStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsWithdrawFromLeaderboardResponseSchema =
   rewardsWithdrawFromLeaderboardStatus204Schema;
@@ -40,6 +54,6 @@ export const rewardsWithdrawFromLeaderboardErrorSchema = z.union([
 ]);
 
 export const rewardsWithdrawFromLeaderboardPathSchema = z.object({
-  scope_kind: scopeKindSchema,
-  scope_id: z.string(),
+  scope_kind: rewardsWithdrawFromLeaderboardPathScopeKindSchema,
+  scope_id: rewardsWithdrawFromLeaderboardPathScopeIdSchema,
 });

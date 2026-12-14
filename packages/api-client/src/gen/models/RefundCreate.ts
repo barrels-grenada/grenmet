@@ -9,7 +9,6 @@ export type RefundCreate = {
   /**
    * @minimum 1
    * @maximum 100000000
-   * @type integer
    */
   amount_minor: number;
   method: RefundCreatePropertiesMethodEnum;

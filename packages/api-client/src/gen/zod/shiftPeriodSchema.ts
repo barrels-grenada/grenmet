@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ShiftPeriod
+ */
 export const shiftPeriodSchema = z.enum(["AM", "PM"]);

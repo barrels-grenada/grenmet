@@ -6,17 +6,36 @@
 import * as z from "zod";
 import { factorCategorySchema } from "./factorCategorySchema.js";
 
-export const contributingFactorPublicSchema = z
-  .object({
-    id: z.union([z.string(), z.null()]),
-    category: factorCategorySchema.describe(
-      "Categories of contributing factor, after ICAO Doc 9859 and the SHELL model."
-    ),
-    name: z.string(),
-    is_active: z.boolean(),
-    is_default_suggestion: z.boolean().optional().default(false),
-    updated_at: z.union([z.iso.datetime(), z.null()]),
-  })
-  .describe(
-    "A factor on the programme's list. Before anything is written, the list shows\nthe starting suggestions: they have no ``id``, cannot be chosen, and carry\n``is_default_suggestion`` true. Writing any factor or investigation stores them."
-  );
+/**
+ * ContributingFactorPublic
+ * A factor on the programme's list. Before anything is written, the list shows
+ * the starting suggestions: they have no ``id``, cannot be chosen, and carry
+ * ``is_default_suggestion`` true. Writing any factor or investigation stores them.
+ */
+export const contributingFactorPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * FactorCategory
+   * Categories of contributing factor, after ICAO Doc 9859 and the SHELL model.
+   */
+  category: factorCategorySchema,
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Is Active
+   */
+  is_active: z.boolean(),
+  /**
+   * Is Default Suggestion
+   */
+  is_default_suggestion: z.boolean().optional().default(false),
+  /**
+   * Updated At
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]),
+});

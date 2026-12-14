@@ -11,35 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialListMyVisits } from "../clients/janitorialListMyVisits.js";
-import type {
-  JanitorialListMyVisitsStatus200,
-  JanitorialListMyVisitsStatus401,
-  JanitorialListMyVisitsStatus403,
-  JanitorialListMyVisitsStatus422,
-  JanitorialListMyVisitsStatus503,
-} from "../models/JanitorialListMyVisits.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerVisit } from "../models/CleanerVisit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialListMyVisitsStatus200 = CleanerVisit[];
 
 export const janitorialListMyVisitsQueryKey = () =>
   [{ url: "/api/v1/janitorial/me/visits" }] as const;
 
-type JanitorialListMyVisitsQueryKey = ReturnType<
+export type JanitorialListMyVisitsQueryKey = ReturnType<
   typeof janitorialListMyVisitsQueryKey
 >;
 
 export function janitorialListMyVisitsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialListMyVisitsQueryKey();
   return queryOptions<
     JanitorialListMyVisitsStatus200,
     ResponseErrorConfig<
-      | JanitorialListMyVisitsStatus401
-      | JanitorialListMyVisitsStatus403
-      | JanitorialListMyVisitsStatus422
-      | JanitorialListMyVisitsStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     JanitorialListMyVisitsStatus200,
     typeof queryKey
@@ -56,9 +55,9 @@ export function janitorialListMyVisitsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/me/visits`
  * @description Returns the signed-in cleaner's own visits since local midnight yesterday (so an overnight shift keeps its finished areas) and every unfinished one, newest first.
  * @summary List my recent visits
- * {@link /api/v1/janitorial/me/visits}
  */
 export function useJanitorialListMyVisits<
   TData = JanitorialListMyVisitsStatus200,
@@ -70,10 +69,7 @@ export function useJanitorialListMyVisits<
       QueryObserverOptions<
         JanitorialListMyVisitsStatus200,
         ResponseErrorConfig<
-          | JanitorialListMyVisitsStatus401
-          | JanitorialListMyVisitsStatus403
-          | JanitorialListMyVisitsStatus422
-          | JanitorialListMyVisitsStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -81,7 +77,16 @@ export function useJanitorialListMyVisits<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +105,9 @@ export function useJanitorialListMyVisits<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialListMyVisitsStatus401
-      | JanitorialListMyVisitsStatus403
-      | JanitorialListMyVisitsStatus422
-      | JanitorialListMyVisitsStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

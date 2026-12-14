@@ -8,23 +8,33 @@ import { runInputSchema } from "./runInputSchema.js";
 import { runResultSchema } from "./runResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Authorization
+ */
 export const wxwatchStartRunHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * RunResult
+ */
 export const wxwatchStartRunStatus200Schema = runResultSchema;
 
-export const wxwatchStartRunStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchStartRunStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchStartRunResponseSchema = wxwatchStartRunStatus200Schema;
 
 export const wxwatchStartRunErrorSchema = wxwatchStartRunStatus422Schema;
 
+/**
+ * RunInput
+ */
 export const wxwatchStartRunBodySchema = runInputSchema;
 
 export const wxwatchStartRunHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: wxwatchStartRunHeaderAuthorizationSchema,
 });

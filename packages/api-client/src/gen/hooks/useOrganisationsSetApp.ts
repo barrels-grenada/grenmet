@@ -11,31 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsSetApp } from "../clients/organisationsSetApp.js";
-import type {
-  OrganisationsSetAppOptions,
-  OrganisationsSetAppStatus200,
-  OrganisationsSetAppStatus401,
-  OrganisationsSetAppStatus403,
-  OrganisationsSetAppStatus404,
-  OrganisationsSetAppStatus422,
-} from "../models/OrganisationsSetApp.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppEntitlementUpdate } from "../models/AppEntitlementUpdate.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsSetAppOptions = {
+  body: AppEntitlementUpdate;
+  path: {
+    organisation_id: string;
+    app_key: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsSetAppMutationKey = () =>
   [{ url: "/api/v1/organisations/:organisation_id/apps/:app_key" }] as const;
 
 export function organisationsSetAppMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsSetAppMutationKey();
   return mutationOptions<
-    OrganisationsSetAppStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsSetAppStatus401
-      | OrganisationsSetAppStatus403
-      | OrganisationsSetAppStatus404
-      | OrganisationsSetAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsSetAppOptions,
     TContext
@@ -53,25 +59,31 @@ export function organisationsSetAppMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Superuser only. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.
+ * `PUT /api/v1/organisations/{organisation_id}/apps/{app_key}`
+ * @description Needs `organisations.platform.manage`. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.
  * @summary Enable or disable an app for an organisation
- * {@link /api/v1/organisations/:organisation_id/apps/:app_key}
  */
 export function useOrganisationsSetApp<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsSetAppStatus200,
+      OrganisationAdminDetail,
       ResponseErrorConfig<
-        | OrganisationsSetAppStatus401
-        | OrganisationsSetAppStatus403
-        | OrganisationsSetAppStatus404
-        | OrganisationsSetAppStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsSetAppOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +95,18 @@ export function useOrganisationsSetApp<TContext>(
   const baseOptions = organisationsSetAppMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsSetAppStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsSetAppStatus401
-      | OrganisationsSetAppStatus403
-      | OrganisationsSetAppStatus404
-      | OrganisationsSetAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsSetAppOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsSetAppStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsSetAppStatus401
-      | OrganisationsSetAppStatus403
-      | OrganisationsSetAppStatus404
-      | OrganisationsSetAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsSetAppOptions,
     TContext
@@ -112,12 +118,9 @@ export function useOrganisationsSetApp<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsSetAppStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsSetAppStatus401
-      | OrganisationsSetAppStatus403
-      | OrganisationsSetAppStatus404
-      | OrganisationsSetAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsSetAppOptions,
     TContext

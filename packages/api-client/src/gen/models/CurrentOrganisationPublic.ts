@@ -8,7 +8,6 @@ import type { OrganisationSummary } from "./OrganisationSummary.js";
 
 /**
  * @description The organisation resolved from ``X-Barrels-Organisation`` and the caller's role.
- * @type object
  */
 export type CurrentOrganisationPublic = {
   organisation: OrganisationSummary;

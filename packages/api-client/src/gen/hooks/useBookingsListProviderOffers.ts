@@ -11,43 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListProviderOffers } from "../clients/bookingsListProviderOffers.js";
-import type {
-  BookingsListProviderOffersOptions,
-  BookingsListProviderOffersStatus200,
-  BookingsListProviderOffersStatus400,
-  BookingsListProviderOffersStatus401,
-  BookingsListProviderOffersStatus403,
-  BookingsListProviderOffersStatus404,
-  BookingsListProviderOffersStatus422,
-} from "../models/BookingsListProviderOffers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProviderOffer } from "../models/BookingProviderOffer.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListProviderOffersOptions = {
+  body?: never;
+  path: {
+    provider_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type BookingsListProviderOffersStatus200 = BookingProviderOffer[];
 
 export const bookingsListProviderOffersQueryKey = ({
   path,
-}: Omit<BookingsListProviderOffersOptions, "headers">) =>
+  headers,
+}: Omit<BookingsListProviderOffersOptions, "headers"> & {
+  headers?: BookingsListProviderOffersOptions["headers"];
+}) =>
   [
     { url: "/api/v1/bookings/org/providers/:provider_id/offers", params: path },
   ] as const;
 
-type BookingsListProviderOffersQueryKey = ReturnType<
+export type BookingsListProviderOffersQueryKey = ReturnType<
   typeof bookingsListProviderOffersQueryKey
 >;
 
 export function bookingsListProviderOffersQueryOptions(
   { path, headers }: BookingsListProviderOffersOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListProviderOffersQueryKey({ path });
+  const queryKey = bookingsListProviderOffersQueryKey({ path, headers });
   return queryOptions<
     BookingsListProviderOffersStatus200,
     ResponseErrorConfig<
-      | BookingsListProviderOffersStatus400
-      | BookingsListProviderOffersStatus401
-      | BookingsListProviderOffersStatus403
-      | BookingsListProviderOffersStatus404
-      | BookingsListProviderOffersStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsListProviderOffersStatus200,
     typeof queryKey
@@ -66,9 +76,9 @@ export function bookingsListProviderOffersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/providers/{provider_id}/offers`
  * @description The services this provider charges or takes a different length for. A service with no override is not listed: the service's own values apply.
  * @summary List a provider's own prices and lengths
- * {@link /api/v1/bookings/org/providers/:provider_id/offers}
  */
 export function useBookingsListProviderOffers<
   TData = BookingsListProviderOffersStatus200,
@@ -91,11 +101,7 @@ export function useBookingsListProviderOffers<
       QueryObserverOptions<
         BookingsListProviderOffersStatus200,
         ResponseErrorConfig<
-          | BookingsListProviderOffersStatus400
-          | BookingsListProviderOffersStatus401
-          | BookingsListProviderOffersStatus403
-          | BookingsListProviderOffersStatus404
-          | BookingsListProviderOffersStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +109,16 @@ export function useBookingsListProviderOffers<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +142,9 @@ export function useBookingsListProviderOffers<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListProviderOffersStatus400
-      | BookingsListProviderOffersStatus401
-      | BookingsListProviderOffersStatus403
-      | BookingsListProviderOffersStatus404
-      | BookingsListProviderOffersStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

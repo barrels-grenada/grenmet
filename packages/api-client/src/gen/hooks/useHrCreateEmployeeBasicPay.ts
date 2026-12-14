@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateEmployeeBasicPay } from "../clients/hrCreateEmployeeBasicPay.js";
-import type {
-  HrCreateEmployeeBasicPayOptions,
-  HrCreateEmployeeBasicPayStatus201,
-  HrCreateEmployeeBasicPayStatus400,
-  HrCreateEmployeeBasicPayStatus401,
-  HrCreateEmployeeBasicPayStatus403,
-  HrCreateEmployeeBasicPayStatus404,
-  HrCreateEmployeeBasicPayStatus409,
-  HrCreateEmployeeBasicPayStatus422,
-} from "../models/HrCreateEmployeeBasicPay.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeBasicPayCreate } from "../models/EmployeeBasicPayCreate.js";
+import type { EmployeeBasicPayPublic } from "../models/EmployeeBasicPayPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateEmployeeBasicPayOptions = {
+  body: EmployeeBasicPayCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateEmployeeBasicPayMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/basic-pay" }] as const;
 
 export function hrCreateEmployeeBasicPayMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateEmployeeBasicPayMutationKey();
   return mutationOptions<
-    HrCreateEmployeeBasicPayStatus201,
+    EmployeeBasicPayPublic,
     ResponseErrorConfig<
-      | HrCreateEmployeeBasicPayStatus400
-      | HrCreateEmployeeBasicPayStatus401
-      | HrCreateEmployeeBasicPayStatus403
-      | HrCreateEmployeeBasicPayStatus404
-      | HrCreateEmployeeBasicPayStatus409
-      | HrCreateEmployeeBasicPayStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateEmployeeBasicPayOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrCreateEmployeeBasicPayMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/basic-pay`
  * @description Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. Nobody sets their own. An hourly-paid person on a calendar longer than fortnightly needs an override reason.
  * @summary Record dated basic pay
- * {@link /api/v1/hr/payroll/basic-pay}
  */
 export function useHrCreateEmployeeBasicPay<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateEmployeeBasicPayStatus201,
+      EmployeeBasicPayPublic,
       ResponseErrorConfig<
-        | HrCreateEmployeeBasicPayStatus400
-        | HrCreateEmployeeBasicPayStatus401
-        | HrCreateEmployeeBasicPayStatus403
-        | HrCreateEmployeeBasicPayStatus404
-        | HrCreateEmployeeBasicPayStatus409
-        | HrCreateEmployeeBasicPayStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreateEmployeeBasicPayOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrCreateEmployeeBasicPay<TContext>(
   const baseOptions = hrCreateEmployeeBasicPayMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateEmployeeBasicPayStatus201,
+    EmployeeBasicPayPublic,
     ResponseErrorConfig<
-      | HrCreateEmployeeBasicPayStatus400
-      | HrCreateEmployeeBasicPayStatus401
-      | HrCreateEmployeeBasicPayStatus403
-      | HrCreateEmployeeBasicPayStatus404
-      | HrCreateEmployeeBasicPayStatus409
-      | HrCreateEmployeeBasicPayStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateEmployeeBasicPayOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateEmployeeBasicPayStatus201,
+    EmployeeBasicPayPublic,
     ResponseErrorConfig<
-      | HrCreateEmployeeBasicPayStatus400
-      | HrCreateEmployeeBasicPayStatus401
-      | HrCreateEmployeeBasicPayStatus403
-      | HrCreateEmployeeBasicPayStatus404
-      | HrCreateEmployeeBasicPayStatus409
-      | HrCreateEmployeeBasicPayStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateEmployeeBasicPayOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrCreateEmployeeBasicPay<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateEmployeeBasicPayStatus201,
+    EmployeeBasicPayPublic,
     ResponseErrorConfig<
-      | HrCreateEmployeeBasicPayStatus400
-      | HrCreateEmployeeBasicPayStatus401
-      | HrCreateEmployeeBasicPayStatus403
-      | HrCreateEmployeeBasicPayStatus404
-      | HrCreateEmployeeBasicPayStatus409
-      | HrCreateEmployeeBasicPayStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateEmployeeBasicPayOptions,
     TContext

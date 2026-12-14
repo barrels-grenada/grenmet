@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { shiftCatalogPublicSchema } from "./shiftCatalogPublicSchema.js";
 
+/**
+ * ShiftCatalogsPublic
+ */
 export const shiftCatalogsPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(shiftCatalogPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

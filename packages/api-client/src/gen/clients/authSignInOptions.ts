@@ -4,28 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthSignInOptionsOptions,
-  AuthSignInOptionsResponses,
-} from "../models/AuthSignInOptions.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyOptionsPublic } from "../models/PasskeyOptionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSignInOptionsResponses = {
+  "200": PasskeyOptionsPublic;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/sign-in/options`
  * @description Intentionally public: no account is known before the assertion verifies. Returns the options for navigator.credentials.get (discoverable credentials, user verification required) and a ceremony token the auth site keeps in a __Host- cookie (Secure, HttpOnly, SameSite=Lax) for five minutes. The challenge is single use.
  * @summary Start a passkey sign-in
- * {@link /api/v1/auth/passkeys/sign-in/options}
  */
 export function authSignInOptions<ThrowOnError extends boolean = true>(
-  options: Options<AuthSignInOptionsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthSignInOptionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthSignInOptionsResponses, ThrowOnError>>(
+    apiClient<AuthSignInOptionsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/sign-in/options",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthSignInOptionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

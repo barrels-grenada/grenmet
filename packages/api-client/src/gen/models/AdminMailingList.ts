@@ -5,7 +5,6 @@
 
 /**
  * @description One mailing list with how many addresses are in each state (admin zone).
- * @type object
  */
 export type AdminMailingList = {
   list_key: string;

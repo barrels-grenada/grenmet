@@ -7,7 +7,6 @@ export type SessionTokenRequest = {
   /**
    * @minLength 32
    * @maxLength 500
-   * @type string
    */
   session_token: string;
 };

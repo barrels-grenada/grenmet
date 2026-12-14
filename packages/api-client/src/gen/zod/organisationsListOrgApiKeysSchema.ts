@@ -8,48 +8,72 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { apiKeyListPublicSchema } from "./apiKeyListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const organisationsListOrgApiKeysQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const organisationsListOrgApiKeysQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsListOrgApiKeysHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ApiKeyListPublic
+ */
 export const organisationsListOrgApiKeysStatus200Schema =
   apiKeyListPublicSchema;
 
-export const organisationsListOrgApiKeysStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListOrgApiKeysStatus400Schema = apiErrorSchema;
 
-export const organisationsListOrgApiKeysStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListOrgApiKeysStatus401Schema = apiErrorSchema;
 
-export const organisationsListOrgApiKeysStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListOrgApiKeysStatus403Schema = apiErrorSchema;
 
-export const organisationsListOrgApiKeysStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListOrgApiKeysStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsListOrgApiKeysStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsListOrgApiKeysResponseSchema =
   organisationsListOrgApiKeysStatus200Schema;
@@ -63,27 +87,11 @@ export const organisationsListOrgApiKeysErrorSchema = z.union([
 ]);
 
 export const organisationsListOrgApiKeysQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: organisationsListOrgApiKeysQueryPageSchema,
+  size: organisationsListOrgApiKeysQuerySizeSchema,
 });
 
 export const organisationsListOrgApiKeysHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsListOrgApiKeysHeaderXBarrelsOrganisationSchema,
 });

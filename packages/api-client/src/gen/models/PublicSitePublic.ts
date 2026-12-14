@@ -5,7 +5,6 @@
 
 /**
  * @description What a public website needs to render its forms. Never holds a secret.
- * @type object
  */
 export type PublicSitePublic = {
   key: string;

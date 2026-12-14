@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetEffectiveAccess } from "../clients/authGetEffectiveAccess.js";
-import type {
-  AuthGetEffectiveAccessStatus200,
-  AuthGetEffectiveAccessStatus401,
-  AuthGetEffectiveAccessStatus403,
-  AuthGetEffectiveAccessStatus409,
-  AuthGetEffectiveAccessStatus422,
-} from "../models/AuthGetEffectiveAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EffectiveAccess } from "../models/EffectiveAccess.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authGetEffectiveAccessQueryKey = () =>
   [{ url: "/api/v1/auth/access/me" }] as const;
 
-type AuthGetEffectiveAccessQueryKey = ReturnType<
+export type AuthGetEffectiveAccessQueryKey = ReturnType<
   typeof authGetEffectiveAccessQueryKey
 >;
 
 export function authGetEffectiveAccessQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetEffectiveAccessQueryKey();
   return queryOptions<
-    AuthGetEffectiveAccessStatus200,
+    EffectiveAccess,
     ResponseErrorConfig<
-      | AuthGetEffectiveAccessStatus401
-      | AuthGetEffectiveAccessStatus403
-      | AuthGetEffectiveAccessStatus409
-      | AuthGetEffectiveAccessStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthGetEffectiveAccessStatus200,
+    EffectiveAccess,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function authGetEffectiveAccessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/access/me`
  * @description Read current role permissions. Superuser bypass is explicit; roles are evaluated using current assignment dates.
  * @summary Read effective access
- * {@link /api/v1/auth/access/me}
  */
 export function useAuthGetEffectiveAccess<
-  TData = AuthGetEffectiveAccessStatus200,
-  TQueryData = AuthGetEffectiveAccessStatus200,
+  TData = EffectiveAccess,
+  TQueryData = EffectiveAccess,
   TQueryKey extends QueryKey = AuthGetEffectiveAccessQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetEffectiveAccessStatus200,
+        EffectiveAccess,
         ResponseErrorConfig<
-          | AuthGetEffectiveAccessStatus401
-          | AuthGetEffectiveAccessStatus403
-          | AuthGetEffectiveAccessStatus409
-          | AuthGetEffectiveAccessStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useAuthGetEffectiveAccess<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +103,9 @@ export function useAuthGetEffectiveAccess<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthGetEffectiveAccessStatus401
-      | AuthGetEffectiveAccessStatus403
-      | AuthGetEffectiveAccessStatus409
-      | AuthGetEffectiveAccessStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

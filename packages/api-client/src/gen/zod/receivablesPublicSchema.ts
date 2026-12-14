@@ -7,13 +7,40 @@ import * as z from "zod";
 import { ageingBucketPublicSchema } from "./ageingBucketPublicSchema.js";
 import { receivableRowPublicSchema } from "./receivableRowPublicSchema.js";
 
+/**
+ * ReceivablesPublic
+ */
 export const receivablesPublicSchema = z.object({
+  /**
+   * As Of
+   */
   as_of: z.iso.date(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Total Outstanding Minor
+   */
   total_outstanding_minor: z.int(),
+  /**
+   * Buckets
+   */
   buckets: z.array(ageingBucketPublicSchema),
+  /**
+   * Data
+   */
   data: z.array(receivableRowPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

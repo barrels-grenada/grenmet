@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsOrgRecordManualPayment } from "../clients/eventsOrgRecordManualPayment.js";
-import type {
-  EventsOrgRecordManualPaymentOptions,
-  EventsOrgRecordManualPaymentStatus201,
-  EventsOrgRecordManualPaymentStatus400,
-  EventsOrgRecordManualPaymentStatus401,
-  EventsOrgRecordManualPaymentStatus403,
-  EventsOrgRecordManualPaymentStatus404,
-  EventsOrgRecordManualPaymentStatus409,
-  EventsOrgRecordManualPaymentStatus422,
-} from "../models/EventsOrgRecordManualPayment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgManualPaymentCreate } from "../models/OrgManualPaymentCreate.js";
+import type { OrgOrderDetail } from "../models/OrgOrderDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgRecordManualPaymentOptions = {
+  body: OrgManualPaymentCreate;
+  path: {
+    order_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const eventsOrgRecordManualPaymentMutationKey = () =>
   [{ url: "/api/v1/events/org/orders/:order_id/manual-payments" }] as const;
 
 export function eventsOrgRecordManualPaymentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsOrgRecordManualPaymentMutationKey();
   return mutationOptions<
-    EventsOrgRecordManualPaymentStatus201,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgRecordManualPaymentStatus400
-      | EventsOrgRecordManualPaymentStatus401
-      | EventsOrgRecordManualPaymentStatus403
-      | EventsOrgRecordManualPaymentStatus404
-      | EventsOrgRecordManualPaymentStatus409
-      | EventsOrgRecordManualPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgRecordManualPaymentOptions,
     TContext
@@ -58,27 +67,36 @@ export function eventsOrgRecordManualPaymentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/org/orders/{order_id}/manual-payments`
  * @description Staff received the money outside the card rail. The order must be `pending_payment`; it becomes `confirmed` and its tickets are issued now. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`). Recorded in the event's history.
  * @summary Record a cash or bank payment for an order
- * {@link /api/v1/events/org/orders/:order_id/manual-payments}
  */
 export function useEventsOrgRecordManualPayment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsOrgRecordManualPaymentStatus201,
+      OrgOrderDetail,
       ResponseErrorConfig<
-        | EventsOrgRecordManualPaymentStatus400
-        | EventsOrgRecordManualPaymentStatus401
-        | EventsOrgRecordManualPaymentStatus403
-        | EventsOrgRecordManualPaymentStatus404
-        | EventsOrgRecordManualPaymentStatus409
-        | EventsOrgRecordManualPaymentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       EventsOrgRecordManualPaymentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +108,28 @@ export function useEventsOrgRecordManualPayment<TContext>(
   const baseOptions = eventsOrgRecordManualPaymentMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsOrgRecordManualPaymentStatus201,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgRecordManualPaymentStatus400
-      | EventsOrgRecordManualPaymentStatus401
-      | EventsOrgRecordManualPaymentStatus403
-      | EventsOrgRecordManualPaymentStatus404
-      | EventsOrgRecordManualPaymentStatus409
-      | EventsOrgRecordManualPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgRecordManualPaymentOptions,
     TContext
   >;
 
   return useMutation<
-    EventsOrgRecordManualPaymentStatus201,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgRecordManualPaymentStatus400
-      | EventsOrgRecordManualPaymentStatus401
-      | EventsOrgRecordManualPaymentStatus403
-      | EventsOrgRecordManualPaymentStatus404
-      | EventsOrgRecordManualPaymentStatus409
-      | EventsOrgRecordManualPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgRecordManualPaymentOptions,
     TContext
@@ -123,14 +141,14 @@ export function useEventsOrgRecordManualPayment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsOrgRecordManualPaymentStatus201,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgRecordManualPaymentStatus400
-      | EventsOrgRecordManualPaymentStatus401
-      | EventsOrgRecordManualPaymentStatus403
-      | EventsOrgRecordManualPaymentStatus404
-      | EventsOrgRecordManualPaymentStatus409
-      | EventsOrgRecordManualPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgRecordManualPaymentOptions,
     TContext

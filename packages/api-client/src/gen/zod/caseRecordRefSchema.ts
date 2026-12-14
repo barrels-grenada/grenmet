@@ -5,13 +5,21 @@
 
 import * as z from "zod";
 
-export const caseRecordRefSchema = z
-  .object({
-    kind: z
-      .string()
-      .min(1)
-      .max(60)
-      .regex(/^[a-z_]+\.[a-z_]+$/),
-    id: z.string().min(1).max(100),
-  })
-  .describe("The record a case came from, for example ``incidents.incident``.");
+/**
+ * CaseRecordRef
+ * The record a case came from, for example ``incidents.incident``.
+ */
+export const caseRecordRefSchema = z.object({
+  /**
+   * Kind
+   */
+  kind: z
+    .string()
+    .min(1)
+    .max(60)
+    .regex(/^[a-z_]+\.[a-z_]+$/),
+  /**
+   * Id
+   */
+  id: z.string().min(1).max(100),
+});

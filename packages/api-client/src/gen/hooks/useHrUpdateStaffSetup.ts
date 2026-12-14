@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateStaffSetup } from "../clients/hrUpdateStaffSetup.js";
-import type {
-  HrUpdateStaffSetupOptions,
-  HrUpdateStaffSetupStatus200,
-  HrUpdateStaffSetupStatus400,
-  HrUpdateStaffSetupStatus401,
-  HrUpdateStaffSetupStatus403,
-  HrUpdateStaffSetupStatus404,
-  HrUpdateStaffSetupStatus409,
-  HrUpdateStaffSetupStatus422,
-} from "../models/HrUpdateStaffSetup.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { StaffInput } from "../models/StaffInput.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateStaffSetupOptions = {
+  body: StaffInput;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateStaffSetupMutationKey = () =>
   [{ url: "/api/v1/hr/setup/staff/:user_id" }] as const;
 
 export function hrUpdateStaffSetupMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateStaffSetupMutationKey();
   return mutationOptions<
-    HrUpdateStaffSetupStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrUpdateStaffSetupStatus400
-      | HrUpdateStaffSetupStatus401
-      | HrUpdateStaffSetupStatus403
-      | HrUpdateStaffSetupStatus404
-      | HrUpdateStaffSetupStatus409
-      | HrUpdateStaffSetupStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateStaffSetupOptions,
     TContext
@@ -57,27 +63,36 @@ export function hrUpdateStaffSetupMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/setup/staff/{user_id}`
  * @description Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility or alter role assignments. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Complete or update staff onboarding
- * {@link /api/v1/hr/setup/staff/:user_id}
  */
 export function useHrUpdateStaffSetup<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateStaffSetupStatus200,
+      Message,
       ResponseErrorConfig<
-        | HrUpdateStaffSetupStatus400
-        | HrUpdateStaffSetupStatus401
-        | HrUpdateStaffSetupStatus403
-        | HrUpdateStaffSetupStatus404
-        | HrUpdateStaffSetupStatus409
-        | HrUpdateStaffSetupStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrUpdateStaffSetupOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useHrUpdateStaffSetup<TContext>(
   const baseOptions = hrUpdateStaffSetupMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateStaffSetupStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrUpdateStaffSetupStatus400
-      | HrUpdateStaffSetupStatus401
-      | HrUpdateStaffSetupStatus403
-      | HrUpdateStaffSetupStatus404
-      | HrUpdateStaffSetupStatus409
-      | HrUpdateStaffSetupStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateStaffSetupOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateStaffSetupStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrUpdateStaffSetupStatus400
-      | HrUpdateStaffSetupStatus401
-      | HrUpdateStaffSetupStatus403
-      | HrUpdateStaffSetupStatus404
-      | HrUpdateStaffSetupStatus409
-      | HrUpdateStaffSetupStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateStaffSetupOptions,
     TContext
@@ -122,14 +137,14 @@ export function useHrUpdateStaffSetup<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateStaffSetupStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrUpdateStaffSetupStatus400
-      | HrUpdateStaffSetupStatus401
-      | HrUpdateStaffSetupStatus403
-      | HrUpdateStaffSetupStatus404
-      | HrUpdateStaffSetupStatus409
-      | HrUpdateStaffSetupStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateStaffSetupOptions,
     TContext

@@ -4,36 +4,64 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsRecordManualDepositOptions,
-  BookingsRecordManualDepositResponses,
-} from "../models/BookingsRecordManualDeposit.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingManualDepositCreate } from "../models/BookingManualDepositCreate.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRecordManualDepositResponses = {
+  "200": BookingStudioDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/manual-deposit`
  * @description Owner or admin records a deposit paid in cash, by bank transfer or by cheque. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking's deposit is captured through the payments manual rail, so `deposit_captured_minor` in the detail shows it and a `pending_payment` booking is confirmed. 409 when the booking has no deposit, is closed, its deposit is already paid, or an online payment is still open. Needs the `payments` entitlement too. API keys are not accepted.
  * @summary Record a deposit taken outside Stripe
- * {@link /api/v1/bookings/org/bookings/:booking_id/manual-deposit}
  */
 export function bookingsRecordManualDeposit<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsRecordManualDepositOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingManualDepositCreate;
+      path: {
+        booking_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsRecordManualDepositResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsRecordManualDepositResponses, ThrowOnError>
+  >(
+    apiClient<BookingsRecordManualDepositResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/bookings/{booking_id}/manual-deposit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsRecordManualDepositResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

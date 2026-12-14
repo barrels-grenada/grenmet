@@ -7,12 +7,16 @@ import * as z from "zod";
 import { approvalAuthorityUpdateSchema } from "./approvalAuthorityUpdateSchema.js";
 import { employmentUpdateSchema } from "./employmentUpdateSchema.js";
 
+/**
+ * EmploymentAdminUpdate
+ */
 export const employmentAdminUpdateSchema = z.object({
-  employment: z.union([employmentUpdateSchema, z.null()]).optional(),
+  employment: z.union([employmentUpdateSchema, z.null().nullable()]).optional(),
+  /**
+   * Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed. Accepted and ignored.
+   * @deprecated
+   */
   approval_authority: z
-    .union([approvalAuthorityUpdateSchema, z.null()])
-    .optional()
-    .describe(
-      "Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed. Accepted and ignored."
-    ),
+    .union([approvalAuthorityUpdateSchema, z.null().nullable()])
+    .optional(),
 });

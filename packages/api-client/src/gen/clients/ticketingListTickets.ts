@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingListTicketsOptions,
-  TicketingListTicketsResponses,
-} from "../models/TicketingListTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPage } from "../models/TicketingTicketPage.js";
+import type { TicketingTicketStatus } from "../models/TicketingTicketStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListTicketsResponses = {
+  "200": TicketingTicketPage;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/admin/events/{event_id}/tickets`
  * @description Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.
  * @summary List Printix tickets
- * {@link /api/v1/ticketing/admin/events/:event_id/tickets}
  */
 export function ticketingListTickets<ThrowOnError extends boolean = true>(
-  options: Options<TicketingListTicketsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: {
+        status?: TicketingTicketStatus | null;
+        admitted?: boolean | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingListTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<TicketingListTicketsResponses, ThrowOnError>>(
+    apiClient<TicketingListTicketsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/admin/events/{event_id}/tickets",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingListTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

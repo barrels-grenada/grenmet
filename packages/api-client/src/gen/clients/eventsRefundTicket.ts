@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsRefundTicketOptions,
-  EventsRefundTicketResponses,
-} from "../models/EventsRefundTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { RefundCreate } from "../models/RefundCreate.js";
+import type { RefundPublic } from "../models/RefundPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsRefundTicketResponses = {
+  "201": RefundPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/tickets/{ticket_id}/refund`
  * @description Record cash or bank money handed back for an outlet cash ticket. The ticket becomes refunded and can no longer be admitted. Online tickets are free and cannot be refunded.
  * @summary Record a manual refund
- * {@link /api/v1/events/manage/:listing_id/tickets/:ticket_id/refund}
  */
 export function eventsRefundTicket<ThrowOnError extends boolean = true>(
-  options: Options<EventsRefundTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RefundCreate;
+      path: {
+        listing_id: string;
+        ticket_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsRefundTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsRefundTicketResponses, ThrowOnError>>(
+    apiClient<EventsRefundTicketResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/{listing_id}/tickets/{ticket_id}/refund",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsRefundTicketResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

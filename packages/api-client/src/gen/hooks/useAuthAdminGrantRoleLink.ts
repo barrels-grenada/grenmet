@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminGrantRoleLink } from "../clients/authAdminGrantRoleLink.js";
-import type {
-  AuthAdminGrantRoleLinkOptions,
-  AuthAdminGrantRoleLinkStatus200,
-  AuthAdminGrantRoleLinkStatus401,
-  AuthAdminGrantRoleLinkStatus403,
-  AuthAdminGrantRoleLinkStatus404,
-  AuthAdminGrantRoleLinkStatus422,
-} from "../models/AuthAdminGrantRoleLink.js";
+import type { AdminRoleHolderGrant } from "../models/AdminRoleHolderGrant.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminGrantRoleLinkOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+    role_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminGrantRoleLinkMutationKey = () =>
   [{ url: "/api/v1/auth/admin/people/:user_id/roles/:role_id" }] as const;
 
 export function authAdminGrantRoleLinkMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminGrantRoleLinkMutationKey();
   return mutationOptions<
-    AuthAdminGrantRoleLinkStatus200,
+    AdminRoleHolderGrant,
     ResponseErrorConfig<
-      | AuthAdminGrantRoleLinkStatus401
-      | AuthAdminGrantRoleLinkStatus403
-      | AuthAdminGrantRoleLinkStatus404
-      | AuthAdminGrantRoleLinkStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminGrantRoleLinkOptions,
     TContext
@@ -52,25 +57,31 @@ export function authAdminGrantRoleLinkMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/auth/admin/people/{user_id}/roles/{role_id}`
  * @description Plain role link, the way console roles are granted (ADR-0070 section 1). Idempotent. Superuser with an authenticator only. Audited as role_grant.
  * @summary Grant a role to a person without an organisation
- * {@link /api/v1/auth/admin/people/:user_id/roles/:role_id}
  */
 export function useAuthAdminGrantRoleLink<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminGrantRoleLinkStatus200,
+      AdminRoleHolderGrant,
       ResponseErrorConfig<
-        | AuthAdminGrantRoleLinkStatus401
-        | AuthAdminGrantRoleLinkStatus403
-        | AuthAdminGrantRoleLinkStatus404
-        | AuthAdminGrantRoleLinkStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthAdminGrantRoleLinkOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +93,18 @@ export function useAuthAdminGrantRoleLink<TContext>(
   const baseOptions = authAdminGrantRoleLinkMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminGrantRoleLinkStatus200,
+    AdminRoleHolderGrant,
     ResponseErrorConfig<
-      | AuthAdminGrantRoleLinkStatus401
-      | AuthAdminGrantRoleLinkStatus403
-      | AuthAdminGrantRoleLinkStatus404
-      | AuthAdminGrantRoleLinkStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminGrantRoleLinkOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminGrantRoleLinkStatus200,
+    AdminRoleHolderGrant,
     ResponseErrorConfig<
-      | AuthAdminGrantRoleLinkStatus401
-      | AuthAdminGrantRoleLinkStatus403
-      | AuthAdminGrantRoleLinkStatus404
-      | AuthAdminGrantRoleLinkStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminGrantRoleLinkOptions,
     TContext
@@ -111,12 +116,9 @@ export function useAuthAdminGrantRoleLink<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminGrantRoleLinkStatus200,
+    AdminRoleHolderGrant,
     ResponseErrorConfig<
-      | AuthAdminGrantRoleLinkStatus401
-      | AuthAdminGrantRoleLinkStatus403
-      | AuthAdminGrantRoleLinkStatus404
-      | AuthAdminGrantRoleLinkStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminGrantRoleLinkOptions,
     TContext

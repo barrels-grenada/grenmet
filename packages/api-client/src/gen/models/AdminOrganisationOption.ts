@@ -5,7 +5,6 @@
 
 /**
  * @description Id and name only, for the organisation picker.
- * @type object
  */
 export type AdminOrganisationOption = {
   id: string;

@@ -5,16 +5,37 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingPairingCreated
+ */
 export const ticketingPairingCreatedSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Gate
+   */
   gate: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
   expires_at: z.iso.datetime(),
-  revoked_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Revoked At
+   */
+  revoked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Allow Typed Numbers
+   */
   allow_typed_numbers: z.boolean().optional().default(false),
-  secret: z
-    .string()
-    .describe(
-      "Shown once. Put it in the pairing QR code; it is never returned again."
-    ),
+  /**
+   * Secret
+   * Shown once. Put it in the pairing QR code; it is never returned again.
+   */
+  secret: z.string(),
 });

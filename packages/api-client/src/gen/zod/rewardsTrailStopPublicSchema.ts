@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * RewardsTrailStopPublic
+ */
 export const rewardsTrailStopPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Position
+   */
   position: z.int(),
+  /**
+   * Label
+   */
   label: z.string(),
-  venue_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Venue Id
+   */
+  venue_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Required Check In
+   */
   required_check_in: z.boolean(),
 });

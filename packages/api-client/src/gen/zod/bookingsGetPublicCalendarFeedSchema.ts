@@ -8,18 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Token
+ */
 export const bookingsGetPublicCalendarFeedPathTokenSchema = z.string();
 
 export const bookingsGetPublicCalendarFeedStatus200Schema = z.string();
 
-export const bookingsGetPublicCalendarFeedStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetPublicCalendarFeedStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetPublicCalendarFeedStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsgetpubliccalendarfeed
+ */
 export const bookingsGetPublicCalendarFeedStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -35,5 +46,5 @@ export const bookingsGetPublicCalendarFeedErrorSchema = z.union([
 ]);
 
 export const bookingsGetPublicCalendarFeedPathSchema = z.object({
-  token: z.string(),
+  token: bookingsGetPublicCalendarFeedPathTokenSchema,
 });

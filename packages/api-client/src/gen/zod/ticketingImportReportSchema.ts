@@ -6,36 +6,51 @@
 import * as z from "zod";
 import { ticketingImportIssueSchema } from "./ticketingImportIssueSchema.js";
 
+/**
+ * TicketingImportReport
+ */
 export const ticketingImportReportSchema = z.object({
+  /**
+   * Dry Run
+   */
   dry_run: z.boolean(),
-  applied: z
-    .boolean()
-    .describe(
-      "True only when every row was written. A file with any error writes nothing."
-    ),
-  rows: z.int().describe("Data rows read from the file, blank lines excluded."),
-  to_add: z.int().describe("Rows that a clean apply would write."),
+  /**
+   * Applied
+   * True only when every row was written. A file with any error writes nothing.
+   */
+  applied: z.boolean(),
+  /**
+   * Rows
+   * Data rows read from the file, blank lines excluded.
+   */
+  rows: z.int(),
+  /**
+   * To Add
+   * Rows that a clean apply would write.
+   */
+  to_add: z.int(),
+  /**
+   * Errors
+   */
   errors: z.array(ticketingImportIssueSchema),
-  errors_truncated: z
-    .boolean()
-    .describe("True when more than 100 problems were found."),
-  warnings: z
-    .array(z.string())
-    .describe(
-      "Checks that do not block the import but need the operator's attention."
-    ),
-  short_barcodes: z
-    .int()
-    .optional()
-    .default(0)
-    .describe(
-      "Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode is shorter than 12 characters. Offline scanning stays off for the event while this is above zero."
-    ),
-  barcode_equals_number: z
-    .int()
-    .optional()
-    .default(0)
-    .describe(
-      "Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode equals their printed number, including barcodes defaulted from the number. Offline scanning stays off for the event while this is above zero."
-    ),
+  /**
+   * Errors Truncated
+   * True when more than 100 problems were found.
+   */
+  errors_truncated: z.boolean(),
+  /**
+   * Warnings
+   * Checks that do not block the import but need the operator's attention.
+   */
+  warnings: z.array(z.string()),
+  /**
+   * Short Barcodes
+   * Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode is shorter than 12 characters. Offline scanning stays off for the event while this is above zero.
+   */
+  short_barcodes: z.int().optional().default(0),
+  /**
+   * Barcode Equals Number
+   * Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode equals their printed number, including barcodes defaulted from the number. Offline scanning stays off for the event while this is above zero.
+   */
+  barcode_equals_number: z.int().optional().default(0),
 });

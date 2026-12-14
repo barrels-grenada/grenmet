@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * SuperuserInvitationAccept
+ */
 export const superuserInvitationAcceptSchema = z.object({
+  /**
+   * Token
+   */
   token: z.string().min(32).max(256),
 });

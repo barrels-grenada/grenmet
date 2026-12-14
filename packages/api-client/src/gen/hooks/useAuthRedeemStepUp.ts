@@ -11,34 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRedeemStepUp } from "../clients/authRedeemStepUp.js";
-import type {
-  AuthRedeemStepUpOptions,
-  AuthRedeemStepUpStatus200,
-  AuthRedeemStepUpStatus400,
-  AuthRedeemStepUpStatus401,
-  AuthRedeemStepUpStatus403,
-  AuthRedeemStepUpStatus404,
-  AuthRedeemStepUpStatus422,
-  AuthRedeemStepUpStatus429,
-} from "../models/AuthRedeemStepUp.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { StepUpPublic } from "../models/StepUpPublic.js";
+import type { StepUpRequestRef } from "../models/StepUpRequestRef.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRedeemStepUpStatus429 = ApiError | ErrorMessage;
+
+type AuthRedeemStepUpOptions = {
+  body: StepUpRequestRef;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authRedeemStepUpMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/step-up/redeem" }] as const;
 
 export function authRedeemStepUpMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRedeemStepUpMutationKey();
   return mutationOptions<
-    AuthRedeemStepUpStatus200,
+    StepUpPublic,
     ResponseErrorConfig<
-      | AuthRedeemStepUpStatus400
-      | AuthRedeemStepUpStatus401
-      | AuthRedeemStepUpStatus403
-      | AuthRedeemStepUpStatus404
-      | AuthRedeemStepUpStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRedeemStepUpStatus429
     >,
     AuthRedeemStepUpOptions,
@@ -52,27 +59,36 @@ export function authRedeemStepUpMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/redeem`
  * @description Called by the admin app on the session that made the request. Works once, within five minutes, only for the same session and person, and only while the passkey that verified it is still active. Stamps the session's step-up for AUTH_STEP_UP_MAX_AGE_MINUTES. Every refusal uses the request up.
  * @summary Redeem a verified step-up request
- * {@link /api/v1/auth/passkeys/step-up/redeem}
  */
 export function useAuthRedeemStepUp<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRedeemStepUpStatus200,
+      StepUpPublic,
       ResponseErrorConfig<
-        | AuthRedeemStepUpStatus400
-        | AuthRedeemStepUpStatus401
-        | AuthRedeemStepUpStatus403
-        | AuthRedeemStepUpStatus404
-        | AuthRedeemStepUpStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthRedeemStepUpStatus429
       >,
       AuthRedeemStepUpOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,13 +100,13 @@ export function useAuthRedeemStepUp<TContext>(
   const baseOptions = authRedeemStepUpMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRedeemStepUpStatus200,
+    StepUpPublic,
     ResponseErrorConfig<
-      | AuthRedeemStepUpStatus400
-      | AuthRedeemStepUpStatus401
-      | AuthRedeemStepUpStatus403
-      | AuthRedeemStepUpStatus404
-      | AuthRedeemStepUpStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRedeemStepUpStatus429
     >,
     AuthRedeemStepUpOptions,
@@ -98,13 +114,13 @@ export function useAuthRedeemStepUp<TContext>(
   >;
 
   return useMutation<
-    AuthRedeemStepUpStatus200,
+    StepUpPublic,
     ResponseErrorConfig<
-      | AuthRedeemStepUpStatus400
-      | AuthRedeemStepUpStatus401
-      | AuthRedeemStepUpStatus403
-      | AuthRedeemStepUpStatus404
-      | AuthRedeemStepUpStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRedeemStepUpStatus429
     >,
     AuthRedeemStepUpOptions,
@@ -117,13 +133,13 @@ export function useAuthRedeemStepUp<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRedeemStepUpStatus200,
+    StepUpPublic,
     ResponseErrorConfig<
-      | AuthRedeemStepUpStatus400
-      | AuthRedeemStepUpStatus401
-      | AuthRedeemStepUpStatus403
-      | AuthRedeemStepUpStatus404
-      | AuthRedeemStepUpStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRedeemStepUpStatus429
     >,
     AuthRedeemStepUpOptions,

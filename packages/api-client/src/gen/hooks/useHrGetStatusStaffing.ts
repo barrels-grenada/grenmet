@@ -11,16 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetStatusStaffing } from "../clients/hrGetStatusStaffing.js";
-import type {
-  HrGetStatusStaffingOptions,
-  HrGetStatusStaffingStatus200,
-  HrGetStatusStaffingStatus400,
-  HrGetStatusStaffingStatus401,
-  HrGetStatusStaffingStatus403,
-  HrGetStatusStaffingStatus404,
-  HrGetStatusStaffingStatus422,
-} from "../models/HrGetStatusStaffing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusStaffingPublic } from "../models/StatusStaffingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetStatusStaffingOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    department_id: string;
+    report_date: string;
+    shift_code: string;
+  };
+  headers?: never;
+};
 
 export const hrGetStatusStaffingQueryKey = ({
   query,
@@ -30,27 +36,26 @@ export const hrGetStatusStaffingQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrGetStatusStaffingQueryKey = ReturnType<
+export type HrGetStatusStaffingQueryKey = ReturnType<
   typeof hrGetStatusStaffingQueryKey
 >;
 
 export function hrGetStatusStaffingQueryOptions(
   { query }: HrGetStatusStaffingOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetStatusStaffingQueryKey({ query });
   return queryOptions<
-    HrGetStatusStaffingStatus200,
+    StatusStaffingPublic,
     ResponseErrorConfig<
-      | HrGetStatusStaffingStatus400
-      | HrGetStatusStaffingStatus401
-      | HrGetStatusStaffingStatus403
-      | HrGetStatusStaffingStatus404
-      | HrGetStatusStaffingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetStatusStaffingStatus200,
+    StatusStaffingPublic,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +71,13 @@ export function hrGetStatusStaffingQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/status-reports/staffing`
  * @description Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission.
  * @summary Get planned shift staffing
- * {@link /api/v1/hr/status-reports/staffing}
  */
 export function useHrGetStatusStaffing<
-  TData = HrGetStatusStaffingStatus200,
-  TQueryData = HrGetStatusStaffingStatus200,
+  TData = StatusStaffingPublic,
+  TQueryData = StatusStaffingPublic,
   TQueryKey extends QueryKey = HrGetStatusStaffingQueryKey,
 >(
   {
@@ -85,13 +90,9 @@ export function useHrGetStatusStaffing<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetStatusStaffingStatus200,
+        StatusStaffingPublic,
         ResponseErrorConfig<
-          | HrGetStatusStaffingStatus400
-          | HrGetStatusStaffingStatus401
-          | HrGetStatusStaffingStatus403
-          | HrGetStatusStaffingStatus404
-          | HrGetStatusStaffingStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +100,16 @@ export function useHrGetStatusStaffing<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,15 +131,9 @@ export function useHrGetStatusStaffing<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetStatusStaffingStatus400
-      | HrGetStatusStaffingStatus401
-      | HrGetStatusStaffingStatus403
-      | HrGetStatusStaffingStatus404
-      | HrGetStatusStaffingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

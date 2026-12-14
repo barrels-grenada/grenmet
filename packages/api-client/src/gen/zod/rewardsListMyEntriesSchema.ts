@@ -8,36 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardEntryListPublicSchema } from "./rewardEntryListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const rewardsListMyEntriesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const rewardsListMyEntriesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * RewardEntryListPublic
+ */
 export const rewardsListMyEntriesStatus200Schema = rewardEntryListPublicSchema;
 
-export const rewardsListMyEntriesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListMyEntriesStatus401Schema = apiErrorSchema;
 
-export const rewardsListMyEntriesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListMyEntriesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsListMyEntriesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsListMyEntriesResponseSchema =
   rewardsListMyEntriesStatus200Schema;
@@ -49,18 +64,6 @@ export const rewardsListMyEntriesErrorSchema = z.union([
 ]);
 
 export const rewardsListMyEntriesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: rewardsListMyEntriesQueryPageSchema,
+  size: rewardsListMyEntriesQuerySizeSchema,
 });

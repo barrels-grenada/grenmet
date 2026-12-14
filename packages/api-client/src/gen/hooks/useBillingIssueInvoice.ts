@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingIssueInvoice } from "../clients/billingIssueInvoice.js";
-import type {
-  BillingIssueInvoiceOptions,
-  BillingIssueInvoiceStatus200,
-  BillingIssueInvoiceStatus401,
-  BillingIssueInvoiceStatus403,
-  BillingIssueInvoiceStatus404,
-  BillingIssueInvoiceStatus409,
-  BillingIssueInvoiceStatus422,
-} from "../models/BillingIssueInvoice.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { InvoiceIssueBody } from "../models/InvoiceIssueBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingIssueInvoiceOptions = {
+  body?: InvoiceIssueBody;
+  path: {
+    invoice_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const billingIssueInvoiceMutationKey = () =>
   [{ url: "/api/v1/billing/invoices/:invoice_id/issue" }] as const;
 
 export function billingIssueInvoiceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingIssueInvoiceMutationKey();
   return mutationOptions<
-    BillingIssueInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingIssueInvoiceStatus401
-      | BillingIssueInvoiceStatus403
-      | BillingIssueInvoiceStatus404
-      | BillingIssueInvoiceStatus409
-      | BillingIssueInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingIssueInvoiceOptions,
     TContext
@@ -55,26 +58,31 @@ export function billingIssueInvoiceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/billing/invoices/{invoice_id}/issue`
  * @description Assign the next gapless number, set the issue and due dates (net 30 by default), render and store the PDF, and email the customer through the outbox.
  * @summary Issue an invoice
- * {@link /api/v1/billing/invoices/:invoice_id/issue}
  */
 export function useBillingIssueInvoice<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingIssueInvoiceStatus200,
+      InvoiceDetailPublic,
       ResponseErrorConfig<
-        | BillingIssueInvoiceStatus401
-        | BillingIssueInvoiceStatus403
-        | BillingIssueInvoiceStatus404
-        | BillingIssueInvoiceStatus409
-        | BillingIssueInvoiceStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       BillingIssueInvoiceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useBillingIssueInvoice<TContext>(
   const baseOptions = billingIssueInvoiceMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingIssueInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingIssueInvoiceStatus401
-      | BillingIssueInvoiceStatus403
-      | BillingIssueInvoiceStatus404
-      | BillingIssueInvoiceStatus409
-      | BillingIssueInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingIssueInvoiceOptions,
     TContext
   >;
 
   return useMutation<
-    BillingIssueInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingIssueInvoiceStatus401
-      | BillingIssueInvoiceStatus403
-      | BillingIssueInvoiceStatus404
-      | BillingIssueInvoiceStatus409
-      | BillingIssueInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingIssueInvoiceOptions,
     TContext
@@ -117,13 +117,9 @@ export function useBillingIssueInvoice<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingIssueInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingIssueInvoiceStatus401
-      | BillingIssueInvoiceStatus403
-      | BillingIssueInvoiceStatus404
-      | BillingIssueInvoiceStatus409
-      | BillingIssueInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingIssueInvoiceOptions,
     TContext

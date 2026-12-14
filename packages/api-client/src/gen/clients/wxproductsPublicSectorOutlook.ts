@@ -4,34 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsPublicSectorOutlookOptions,
-  WxproductsPublicSectorOutlookResponses,
-} from "../models/WxproductsPublicSectorOutlook.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { SectorOutlook } from "../models/SectorOutlook.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsPublicSectorOutlookResponses = {
+  "200": SectorOutlook;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/wxproducts/public/sector-outlook`
  * @description GMS alerts and CAP warnings in force from today for the requested number of days, each with the sectors it affects. An item with no sectors affects everyone. `complete` is false when a source could not be read.
  * @summary Alerts and warnings for the coming days, by sector
- * {@link /api/v1/wxproducts/public/sector-outlook}
  */
 export function wxproductsPublicSectorOutlook<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsPublicSectorOutlookOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        days?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<WxproductsPublicSectorOutlookResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsPublicSectorOutlookResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsPublicSectorOutlookResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/public/sector-outlook",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsPublicSectorOutlookResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

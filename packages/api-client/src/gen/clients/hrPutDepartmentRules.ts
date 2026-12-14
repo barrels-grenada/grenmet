@@ -4,31 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrPutDepartmentRulesOptions,
-  HrPutDepartmentRulesResponses,
-} from "../models/HrPutDepartmentRules.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRulesPublic } from "../models/RosterRulesPublic.js";
+import type { RosterRulesUpdate } from "../models/RosterRulesUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPutDepartmentRulesResponses = {
+  "200": RosterRulesPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/rosters/departments/{department_id}/rules`
  * @description Deprecated: use PUT /departments/{department_id}/rule-set. Sets the department's consecutive-shift and weekly-hour limits on its rule set; min_rest_hours is ignored. Requires roster.rules.manage within the department scope.
  * @summary Set department roster rule limits (deprecated)
- * {@link /api/v1/hr/rosters/departments/:department_id/rules}
  * @deprecated
  */
 export function hrPutDepartmentRules<ThrowOnError extends boolean = true>(
-  options: Options<HrPutDepartmentRulesOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterRulesUpdate;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrPutDepartmentRulesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrPutDepartmentRulesResponses, ThrowOnError>>(
+    apiClient<HrPutDepartmentRulesResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/rosters/departments/{department_id}/rules",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrPutDepartmentRulesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

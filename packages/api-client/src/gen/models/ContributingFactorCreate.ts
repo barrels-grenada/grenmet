@@ -8,13 +8,11 @@ import type { FactorCategory } from "./FactorCategory.js";
 export type ContributingFactorCreate = {
   /**
    * @description Categories of contributing factor, after ICAO Doc 9859 and the SHELL model.
-   * @type string
    */
   category: FactorCategory;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
 };

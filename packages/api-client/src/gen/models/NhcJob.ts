@@ -9,17 +9,13 @@ import type { NhcJobPropertiesStatusEnum } from "./NhcJobPropertiesStatusEnum.js
 
 export type NhcJob = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   kind: NhcJobPropertiesKindEnum;
   status: NhcJobPropertiesStatusEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   started_at?: string | null;

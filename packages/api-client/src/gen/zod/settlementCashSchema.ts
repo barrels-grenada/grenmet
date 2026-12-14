@@ -5,15 +5,41 @@
 
 import * as z from "zod";
 
-export const settlementCashSchema = z
-  .object({
-    collected_minor: z.int(),
-    cash_refunds_minor: z.int(),
-    net_sales_minor: z.int(),
-    expected_minor: z.int(),
-    counted_minor: z.int(),
-    difference_minor: z.int(),
-    open_tills: z.int(),
-    closed_tills: z.int(),
-  })
-  .describe("Cash across every till. Difference counts closed tills only.");
+/**
+ * SettlementCash
+ * Cash across every till. Difference counts closed tills only.
+ */
+export const settlementCashSchema = z.object({
+  /**
+   * Collected Minor
+   */
+  collected_minor: z.int(),
+  /**
+   * Cash Refunds Minor
+   */
+  cash_refunds_minor: z.int(),
+  /**
+   * Net Sales Minor
+   */
+  net_sales_minor: z.int(),
+  /**
+   * Expected Minor
+   */
+  expected_minor: z.int(),
+  /**
+   * Counted Minor
+   */
+  counted_minor: z.int(),
+  /**
+   * Difference Minor
+   */
+  difference_minor: z.int(),
+  /**
+   * Open Tills
+   */
+  open_tills: z.int(),
+  /**
+   * Closed Tills
+   */
+  closed_tills: z.int(),
+});

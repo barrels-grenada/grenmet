@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsAdminListLedgerOptions,
-  PaymentsAdminListLedgerResponses,
-} from "../models/PaymentsAdminListLedger.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LedgerKind } from "../models/LedgerKind.js";
+import type { PaymentLedgerListPublic } from "../models/PaymentLedgerListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminListLedgerResponses = {
+  "200": PaymentLedgerListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/payments/admin/ledger`
  * @description Needs `payments.admin.read` (superusers hold it). The append-only ledger, newest first.
  * @summary List ledger entries
- * {@link /api/v1/payments/admin/ledger}
  */
 export function paymentsAdminListLedger<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsAdminListLedgerOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+        kind?: LedgerKind | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<PaymentsAdminListLedgerResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsAdminListLedgerResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsAdminListLedgerResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/admin/ledger",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PaymentsAdminListLedgerResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

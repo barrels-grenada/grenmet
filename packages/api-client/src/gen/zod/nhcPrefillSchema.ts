@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
+/**
+ * NhcPrefill
+ */
 export const nhcPrefillSchema = z.object({
+  /**
+   * ProductGuidance
+   */
   guidance: productGuidanceSchema,
+  /**
+   * Values
+   */
   values: z.record(z.string(), z.string()),
+  /**
+   * Notices
+   */
   notices: z.array(z.string()),
 });

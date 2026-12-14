@@ -9,24 +9,34 @@ import { signatureInputSchema } from "./signatureInputSchema.js";
 import { signaturePublicSchema } from "./signaturePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SignaturePublic
+ */
 export const hrSaveMySignatureStatus200Schema = signaturePublicSchema;
 
-export const hrSaveMySignatureStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveMySignatureStatus400Schema = apiErrorSchema;
 
-export const hrSaveMySignatureStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveMySignatureStatus401Schema = apiErrorSchema;
 
-export const hrSaveMySignatureStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveMySignatureStatus403Schema = apiErrorSchema;
 
-export const hrSaveMySignatureStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrSaveMySignatureStatus422Schema = validationErrorResponseSchema;
 
 export const hrSaveMySignatureResponseSchema = hrSaveMySignatureStatus200Schema;
 
@@ -37,4 +47,7 @@ export const hrSaveMySignatureErrorSchema = z.union([
   hrSaveMySignatureStatus422Schema,
 ]);
 
+/**
+ * SignatureInput
+ */
 export const hrSaveMySignatureBodySchema = signatureInputSchema;

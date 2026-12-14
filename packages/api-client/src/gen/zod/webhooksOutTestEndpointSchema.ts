@@ -7,39 +7,55 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { webhookTestResultSchema } from "./webhookTestResultSchema.js";
 
+/**
+ * Endpoint Id
+ */
 export const webhooksOutTestEndpointPathEndpointIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutTestEndpointHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const webhooksOutTestEndpointStatus200Schema =
-  webhookTestResultSchema.describe(
-    "Outcome of a synchronous ping. A failed ping does not count towards\nauto-disable."
-  );
+/**
+ * WebhookTestResult
+ * Outcome of a synchronous ping. A failed ping does not count towards
+ * auto-disable.
+ */
+export const webhooksOutTestEndpointStatus200Schema = webhookTestResultSchema;
 
-export const webhooksOutTestEndpointStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutTestEndpointStatus400Schema = apiErrorSchema;
 
-export const webhooksOutTestEndpointStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutTestEndpointStatus401Schema = apiErrorSchema;
 
-export const webhooksOutTestEndpointStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutTestEndpointStatus403Schema = apiErrorSchema;
 
-export const webhooksOutTestEndpointStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutTestEndpointStatus404Schema = apiErrorSchema;
 
-export const webhooksOutTestEndpointStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutTestEndpointStatus409Schema = apiErrorSchema;
 
 export const webhooksOutTestEndpointStatus422Schema = z.unknown();
 
@@ -56,14 +72,10 @@ export const webhooksOutTestEndpointErrorSchema = z.union([
 ]);
 
 export const webhooksOutTestEndpointPathSchema = z.object({
-  endpoint_id: z.string(),
+  endpoint_id: webhooksOutTestEndpointPathEndpointIdSchema,
 });
 
 export const webhooksOutTestEndpointHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutTestEndpointHeaderXBarrelsOrganisationSchema,
 });

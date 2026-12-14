@@ -10,15 +10,33 @@ import { capHazardGroupPublicSchema } from "./capHazardGroupPublicSchema.js";
 import { capParishPublicSchema } from "./capParishPublicSchema.js";
 import { capProductRulePublicSchema } from "./capProductRulePublicSchema.js";
 
-export const gmsCataloguePublicSchema = z
-  .object({
-    hazard_groups: z.array(capHazardGroupPublicSchema),
-    category_labels: z.array(capCategoryLabelPublicSchema),
-    parishes: z.array(capParishPublicSchema),
-    products: z.array(capProductRulePublicSchema),
-    colours: z.array(capColourRulePublicSchema),
-    geocode_name: z.string(),
-  })
-  .describe(
-    "GMS warning catalogue: hazard list, parish geocodes, product and colour rules."
-  );
+/**
+ * GmsCataloguePublic
+ * GMS warning catalogue: hazard list, parish geocodes, product and colour rules.
+ */
+export const gmsCataloguePublicSchema = z.object({
+  /**
+   * Hazard Groups
+   */
+  hazard_groups: z.array(capHazardGroupPublicSchema),
+  /**
+   * Category Labels
+   */
+  category_labels: z.array(capCategoryLabelPublicSchema),
+  /**
+   * Parishes
+   */
+  parishes: z.array(capParishPublicSchema),
+  /**
+   * Products
+   */
+  products: z.array(capProductRulePublicSchema),
+  /**
+   * Colours
+   */
+  colours: z.array(capColourRulePublicSchema),
+  /**
+   * Geocode Name
+   */
+  geocode_name: z.string(),
+});

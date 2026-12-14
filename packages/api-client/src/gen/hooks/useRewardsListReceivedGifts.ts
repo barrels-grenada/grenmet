@@ -11,35 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListReceivedGifts } from "../clients/rewardsListReceivedGifts.js";
-import type {
-  RewardsListReceivedGiftsStatus200,
-  RewardsListReceivedGiftsStatus401,
-  RewardsListReceivedGiftsStatus403,
-  RewardsListReceivedGiftsStatus404,
-  RewardsListReceivedGiftsStatus422,
-} from "../models/RewardsListReceivedGifts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsGiftPublic } from "../models/RewardsGiftPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListReceivedGiftsStatus200 = RewardsGiftPublic[];
 
 export const rewardsListReceivedGiftsQueryKey = () =>
   [{ url: "/api/v1/rewards/me/gifts/received" }] as const;
 
-type RewardsListReceivedGiftsQueryKey = ReturnType<
+export type RewardsListReceivedGiftsQueryKey = ReturnType<
   typeof rewardsListReceivedGiftsQueryKey
 >;
 
 export function rewardsListReceivedGiftsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListReceivedGiftsQueryKey();
   return queryOptions<
     RewardsListReceivedGiftsStatus200,
     ResponseErrorConfig<
-      | RewardsListReceivedGiftsStatus401
-      | RewardsListReceivedGiftsStatus403
-      | RewardsListReceivedGiftsStatus404
-      | RewardsListReceivedGiftsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsListReceivedGiftsStatus200,
     typeof queryKey
@@ -56,9 +55,9 @@ export function rewardsListReceivedGiftsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/gifts/received`
  * @description Reversed gifts are hidden, newest first. Answers 404 while its feature flag is off.
  * @summary Gifts I received
- * {@link /api/v1/rewards/me/gifts/received}
  */
 export function useRewardsListReceivedGifts<
   TData = RewardsListReceivedGiftsStatus200,
@@ -70,10 +69,7 @@ export function useRewardsListReceivedGifts<
       QueryObserverOptions<
         RewardsListReceivedGiftsStatus200,
         ResponseErrorConfig<
-          | RewardsListReceivedGiftsStatus401
-          | RewardsListReceivedGiftsStatus403
-          | RewardsListReceivedGiftsStatus404
-          | RewardsListReceivedGiftsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +77,16 @@ export function useRewardsListReceivedGifts<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +105,9 @@ export function useRewardsListReceivedGifts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsListReceivedGiftsStatus401
-      | RewardsListReceivedGiftsStatus403
-      | RewardsListReceivedGiftsStatus404
-      | RewardsListReceivedGiftsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

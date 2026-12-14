@@ -5,12 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * SendObservationRequest
+ */
 export const sendObservationRequestSchema = z.object({
-  resend: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Send again although this observation already went to the same target."
-    ),
+  /**
+   * Resend
+   * Send again although this observation already went to the same target.
+   */
+  resend: z.boolean().optional().default(false),
 });

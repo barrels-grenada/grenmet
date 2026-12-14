@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authDeleteRole } from "../clients/authDeleteRole.js";
-import type {
-  AuthDeleteRoleOptions,
-  AuthDeleteRoleStatus204,
-  AuthDeleteRoleStatus400,
-  AuthDeleteRoleStatus401,
-  AuthDeleteRoleStatus403,
-  AuthDeleteRoleStatus404,
-  AuthDeleteRoleStatus422,
-} from "../models/AuthDeleteRole.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthDeleteRoleOptions = {
+  body?: never;
+  path: {
+    role_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authDeleteRoleMutationKey = () =>
   [{ url: "/api/v1/auth/roles/:role_id" }] as const;
 
 export function authDeleteRoleMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authDeleteRoleMutationKey();
   return mutationOptions<
-    AuthDeleteRoleStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthDeleteRoleStatus400
-      | AuthDeleteRoleStatus401
-      | AuthDeleteRoleStatus403
-      | AuthDeleteRoleStatus404
-      | AuthDeleteRoleStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteRoleOptions,
     TContext
@@ -50,26 +51,31 @@ export function authDeleteRoleMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/roles/{role_id}`
  * @description Delete a role (superuser only; the admin console also needs a recent step-up). Fails while any user still holds the role.
  * @summary Delete role
- * {@link /api/v1/auth/roles/:role_id}
  */
 export function useAuthDeleteRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthDeleteRoleStatus204,
+      unknown,
       ResponseErrorConfig<
-        | AuthDeleteRoleStatus400
-        | AuthDeleteRoleStatus401
-        | AuthDeleteRoleStatus403
-        | AuthDeleteRoleStatus404
-        | AuthDeleteRoleStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthDeleteRoleOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,26 +87,18 @@ export function useAuthDeleteRole<TContext>(
   const baseOptions = authDeleteRoleMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthDeleteRoleStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthDeleteRoleStatus400
-      | AuthDeleteRoleStatus401
-      | AuthDeleteRoleStatus403
-      | AuthDeleteRoleStatus404
-      | AuthDeleteRoleStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteRoleOptions,
     TContext
   >;
 
   return useMutation<
-    AuthDeleteRoleStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthDeleteRoleStatus400
-      | AuthDeleteRoleStatus401
-      | AuthDeleteRoleStatus403
-      | AuthDeleteRoleStatus404
-      | AuthDeleteRoleStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteRoleOptions,
     TContext
@@ -112,13 +110,9 @@ export function useAuthDeleteRole<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthDeleteRoleStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthDeleteRoleStatus400
-      | AuthDeleteRoleStatus401
-      | AuthDeleteRoleStatus403
-      | AuthDeleteRoleStatus404
-      | AuthDeleteRoleStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteRoleOptions,
     TContext

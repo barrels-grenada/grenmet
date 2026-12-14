@@ -4,32 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsLoadHistoryOptions,
-  WxproductsLoadHistoryResponses,
-} from "../models/WxproductsLoadHistory.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ProductHistory } from "../models/ProductHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadHistoryResponses = {
+  "200": ProductHistory;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/products/{product_id}/history`
  * @description Returns up to 100 latest revisions for products the actor may author; never returns stored revision content.
  * @summary Load weather product history
- * {@link /api/v1/wxproducts/products/:product_id/history}
  */
 export function wxproductsLoadHistory<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsLoadHistoryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        product_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxproductsLoadHistoryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsLoadHistoryResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsLoadHistoryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/products/{product_id}/history",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxproductsLoadHistoryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

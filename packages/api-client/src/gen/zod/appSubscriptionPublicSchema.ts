@@ -7,18 +7,60 @@ import * as z from "zod";
 import { appSubscriptionChannelSchema } from "./appSubscriptionChannelSchema.js";
 import { appSubscriptionStatusSchema } from "./appSubscriptionStatusSchema.js";
 
+/**
+ * AppSubscriptionPublic
+ */
 export const appSubscriptionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * App Key
+   */
   app_key: z.string(),
+  /**
+   * Plan Key
+   */
   plan_key: z.string(),
+  /**
+   * AppSubscriptionChannel
+   */
   channel: appSubscriptionChannelSchema,
+  /**
+   * AppSubscriptionStatus
+   */
   status: appSubscriptionStatusSchema,
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
-  current_period_end: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Current Period End
+   */
+  current_period_end: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Cancel At Period End
+   */
   cancel_at_period_end: z.boolean(),
-  trial_end: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Trial End
+   */
+  trial_end: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Premium
+   */
   premium: z.boolean().optional().default(false),
-  bought_logins: z.union([z.int(), z.null()]).optional(),
+  /**
+   * Bought Logins
+   */
+  bought_logins: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

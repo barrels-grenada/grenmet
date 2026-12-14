@@ -7,34 +7,56 @@ import * as z from "zod";
 import { bookingPaymentSummarySchema } from "./bookingPaymentSummarySchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
-export const bookingMyBookingSchema = z
-  .object({
-    id: z.uuid(),
-    reference: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "The short reference the business quotes, such as BBB-1001. It does not open the booking; `manage_url` does."
-      ),
-    status: bookingStatusSchema,
-    starts_at: z.iso.datetime(),
-    ends_at: z.iso.datetime(),
-    service_name: z.string(),
-    business_name: z.string(),
-    business_slug: z.string(),
-    payment: z
-      .union([bookingPaymentSummarySchema, z.null()])
-      .optional()
-      .describe(
-        "What was paid when booking; null when nothing was due at booking (pay at the business)."
-      ),
-    manage_url: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "The booking's manage page (Reschedule, Cancel, Add to calendar), with a signed link that works until a week after the booking ends. Null once that window has passed or the stored link was cleared."
-      ),
-  })
-  .describe(
-    "One of the caller's bookings, with the business it is with. Carries no\nstored manage token, notes, or other customers' details; ``manage_url`` is a\nfreshly signed link to the booking's manage page, the same kind the booking\nemail carries."
-  );
+/**
+ * BookingMyBooking
+ * One of the caller's bookings, with the business it is with. Carries no
+ * stored manage token, notes, or other customers' details; ``manage_url`` is a
+ * freshly signed link to the booking's manage page, the same kind the booking
+ * email carries.
+ */
+export const bookingMyBookingSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Reference
+   * The short reference the business quotes, such as BBB-1001. It does not open the booking; `manage_url` does.
+   */
+  reference: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * BookingStatus
+   */
+  status: bookingStatusSchema,
+  /**
+   * Starts At
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
+  ends_at: z.iso.datetime(),
+  /**
+   * Service Name
+   */
+  service_name: z.string(),
+  /**
+   * Business Name
+   */
+  business_name: z.string(),
+  /**
+   * Business Slug
+   */
+  business_slug: z.string(),
+  /**
+   * What was paid when booking; null when nothing was due at booking (pay at the business).
+   */
+  payment: z
+    .union([bookingPaymentSummarySchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Manage Url
+   * The booking's manage page (Reschedule, Cancel, Add to calendar), with a signed link that works until a week after the booking ends. Null once that window has passed or the stored link was cleared.
+   */
+  manage_url: z.union([z.string(), z.null().nullable()]).optional(),
+});

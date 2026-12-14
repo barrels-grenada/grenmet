@@ -5,9 +5,7 @@
 
 export type CapAuditEventPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   alert_id?: string | null;
@@ -20,9 +18,7 @@ export type CapAuditEventPublic = {
     [key: string]: unknown;
   };
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

@@ -8,30 +8,45 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rosterPeriodPublicSchema } from "./rosterPeriodPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrClosePeriodPathPeriodIdSchema = z.uuid();
 
+/**
+ * RosterPeriodPublic
+ */
 export const hrClosePeriodStatus200Schema = rosterPeriodPublicSchema;
 
-export const hrClosePeriodStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePeriodStatus400Schema = apiErrorSchema;
 
-export const hrClosePeriodStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePeriodStatus401Schema = apiErrorSchema;
 
-export const hrClosePeriodStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePeriodStatus403Schema = apiErrorSchema;
 
-export const hrClosePeriodStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePeriodStatus404Schema = apiErrorSchema;
 
-export const hrClosePeriodStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrClosePeriodStatus422Schema = validationErrorResponseSchema;
 
 export const hrClosePeriodResponseSchema = hrClosePeriodStatus200Schema;
 
@@ -44,5 +59,5 @@ export const hrClosePeriodErrorSchema = z.union([
 ]);
 
 export const hrClosePeriodPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrClosePeriodPathPeriodIdSchema,
 });

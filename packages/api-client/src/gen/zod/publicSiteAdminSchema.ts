@@ -6,24 +6,66 @@
 import * as z from "zod";
 import { turnstileModeSchema } from "./turnstileModeSchema.js";
 
-export const publicSiteAdminSchema = z
-  .object({
-    id: z.string(),
-    organisation_id: z.string(),
-    key: z.string(),
-    name: z.string(),
-    site_url: z.union([z.string(), z.null()]).optional(),
-    contact_recipient: z.union([z.string(), z.null()]).optional(),
-    accepts_contact: z.boolean(),
-    accepts_subscriptions: z.boolean(),
-    turnstile_mode: turnstileModeSchema.describe(
-      "Bot check for one public site's forms.\n\n``inherit`` uses the global ``TURNSTILE_*`` settings, ``off`` skips the check\nand ``enforce`` requires the site's own secret (503 while it is unset)."
-    ),
-    turnstile_site_key: z.union([z.string(), z.null()]).optional(),
-    turnstile_secret_set: z.boolean(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-  })
-  .describe(
-    "A public site's settings for organisation admins and the control plane.\n\nThe Turnstile secret is write-only: only whether it is set is returned."
-  );
+/**
+ * PublicSiteAdmin
+ * A public site's settings for organisation admins and the control plane.
+ * The Turnstile secret is write-only: only whether it is set is returned.
+ */
+export const publicSiteAdminSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+  /**
+   * Key
+   */
+  key: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Site Url
+   */
+  site_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Contact Recipient
+   */
+  contact_recipient: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Accepts Contact
+   */
+  accepts_contact: z.boolean(),
+  /**
+   * Accepts Subscriptions
+   */
+  accepts_subscriptions: z.boolean(),
+  /**
+   * TurnstileMode
+   * Bot check for one public site's forms.
+   *
+   * ``inherit`` uses the global ``TURNSTILE_*`` settings, ``off`` skips the check
+   * and ``enforce`` requires the site's own secret (503 while it is unset).
+   */
+  turnstile_mode: turnstileModeSchema,
+  /**
+   * Turnstile Site Key
+   */
+  turnstile_site_key: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Turnstile Secret Set
+   */
+  turnstile_secret_set: z.boolean(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+});

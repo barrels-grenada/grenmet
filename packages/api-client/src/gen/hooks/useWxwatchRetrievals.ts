@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchRetrievals } from "../clients/wxwatchRetrievals.js";
-import type {
-  WxwatchRetrievalsOptions,
-  WxwatchRetrievalsStatus200,
-  WxwatchRetrievalsStatus401,
-  WxwatchRetrievalsStatus403,
-  WxwatchRetrievalsStatus404,
-  WxwatchRetrievalsStatus422,
-} from "../models/WxwatchRetrievals.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ArchiveHistory } from "../models/ArchiveHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchRetrievalsOptions = {
+  body?: never;
+  path: {
+    edition_id: string;
+  };
+  query?: {
+    offset?: number;
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const wxwatchRetrievalsQueryKey = ({
   path,
@@ -30,24 +38,26 @@ export const wxwatchRetrievalsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxwatchRetrievalsQueryKey = ReturnType<typeof wxwatchRetrievalsQueryKey>;
+export type WxwatchRetrievalsQueryKey = ReturnType<
+  typeof wxwatchRetrievalsQueryKey
+>;
 
 export function wxwatchRetrievalsQueryOptions(
   { path, query }: WxwatchRetrievalsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchRetrievalsQueryKey({ path, query });
   return queryOptions<
-    WxwatchRetrievalsStatus200,
+    ArchiveHistory,
     ResponseErrorConfig<
-      | WxwatchRetrievalsStatus401
-      | WxwatchRetrievalsStatus403
-      | WxwatchRetrievalsStatus404
-      | WxwatchRetrievalsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    WxwatchRetrievalsStatus200,
+    ArchiveHistory,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +74,13 @@ export function wxwatchRetrievalsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/archive/{edition_id}/retrievals`
  * @description Returns paginated retrieval history for one archived weather-image edition.
  * @summary List archive retrieval history
- * {@link /api/v1/wxwatch/archive/:edition_id/retrievals}
  */
 export function useWxwatchRetrievals<
-  TData = WxwatchRetrievalsStatus200,
-  TQueryData = WxwatchRetrievalsStatus200,
+  TData = ArchiveHistory,
+  TQueryData = ArchiveHistory,
   TQueryKey extends QueryKey = WxwatchRetrievalsQueryKey,
 >(
   {
@@ -87,12 +97,9 @@ export function useWxwatchRetrievals<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchRetrievalsStatus200,
+        ArchiveHistory,
         ResponseErrorConfig<
-          | WxwatchRetrievalsStatus401
-          | WxwatchRetrievalsStatus403
-          | WxwatchRetrievalsStatus404
-          | WxwatchRetrievalsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -100,7 +107,16 @@ export function useWxwatchRetrievals<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -123,14 +139,9 @@ export function useWxwatchRetrievals<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxwatchRetrievalsStatus401
-      | WxwatchRetrievalsStatus403
-      | WxwatchRetrievalsStatus404
-      | WxwatchRetrievalsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

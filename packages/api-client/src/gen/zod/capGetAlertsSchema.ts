@@ -9,40 +9,57 @@ import { capAlertListPublicSchema } from "./capAlertListPublicSchema.js";
 import { capLifecycleStateSchema } from "./capLifecycleStateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Lifecycle State
+ */
 export const capGetAlertsQueryLifecycleStateSchema = z
-  .union([capLifecycleStateSchema, z.null()])
+  .union([capLifecycleStateSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const capGetAlertsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const capGetAlertsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * CapAlertListPublic
+ */
 export const capGetAlertsStatus200Schema = capAlertListPublicSchema;
 
-export const capGetAlertsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetAlertsStatus401Schema = apiErrorSchema;
 
-export const capGetAlertsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetAlertsStatus403Schema = apiErrorSchema;
 
-export const capGetAlertsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetAlertsStatus422Schema = validationErrorResponseSchema;
 
 export const capGetAlertsResponseSchema = capGetAlertsStatus200Schema;
 
@@ -53,19 +70,7 @@ export const capGetAlertsErrorSchema = z.union([
 ]);
 
 export const capGetAlertsQuerySchema = z.object({
-  lifecycle_state: z.union([capLifecycleStateSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  lifecycle_state: capGetAlertsQueryLifecycleStateSchema,
+  page: capGetAlertsQueryPageSchema,
+  size: capGetAlertsQuerySizeSchema,
 });

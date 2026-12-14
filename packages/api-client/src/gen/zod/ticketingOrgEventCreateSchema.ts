@@ -5,14 +5,22 @@
 
 import * as z from "zod";
 
-export const ticketingOrgEventCreateSchema = z
-  .object({
-    name: z.string().min(1).max(120),
-    event_date: z.iso.date(),
-    closes_at: z.iso
-      .datetime()
-      .describe("When the event closes at the gate. Sent with a timezone."),
-  })
-  .describe(
-    "An organiser's new event. The organisation is the caller's, never sent."
-  );
+/**
+ * TicketingOrgEventCreate
+ * An organiser's new event. The organisation is the caller's, never sent.
+ */
+export const ticketingOrgEventCreateSchema = z.object({
+  /**
+   * Name
+   */
+  name: z.string().min(1).max(120),
+  /**
+   * Event Date
+   */
+  event_date: z.iso.date(),
+  /**
+   * Closes At
+   * When the event closes at the gate. Sent with a timezone.
+   */
+  closes_at: z.iso.datetime(),
+});

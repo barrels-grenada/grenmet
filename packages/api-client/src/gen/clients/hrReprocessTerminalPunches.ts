@@ -4,34 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrReprocessTerminalPunchesOptions,
-  HrReprocessTerminalPunchesResponses,
-} from "../models/HrReprocessTerminalPunches.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TerminalReprocessPublic } from "../models/TerminalReprocessPublic.js";
+import type { TerminalReprocessRequest } from "../models/TerminalReprocessRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrReprocessTerminalPunchesResponses = {
+  "200": TerminalReprocessPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/attendance/terminal-punches/reprocess`
  * @description Runs the import decisions again for a department's UNMAPPED and NO_SHIFT punches, after a device mapping or roster change. Requires roster.manage in the department scope.
  * @summary Decide held terminal punches again
- * {@link /api/v1/hr/attendance/terminal-punches/reprocess}
  */
 export function hrReprocessTerminalPunches<ThrowOnError extends boolean = true>(
-  options: Options<HrReprocessTerminalPunchesOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TerminalReprocessRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrReprocessTerminalPunchesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrReprocessTerminalPunchesResponses, ThrowOnError>
+  >(
+    apiClient<HrReprocessTerminalPunchesResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/attendance/terminal-punches/reprocess",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrReprocessTerminalPunchesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

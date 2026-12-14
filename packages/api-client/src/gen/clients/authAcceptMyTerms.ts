@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAcceptMyTermsOptions,
-  AuthAcceptMyTermsResponses,
-} from "../models/AuthAcceptMyTerms.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TermsAccept } from "../models/TermsAccept.js";
+import type { TermsStatus } from "../models/TermsStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAcceptMyTermsResponses = {
+  "200": TermsStatus;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/terms`
  * @description Record that the signed-in person agrees to the current Terms and Privacy Notice. The body names the versions the screen showed; they must be the current ones, otherwise 409 (the page changed while it was open: reload and agree again). Agreeing again to the versions already agreed to records nothing new. Needs an account sign-in; a registration awaiting staff approval is fine.
  * @summary Agree to the current Terms and Privacy Notice
- * {@link /api/v1/auth/users/me/terms}
  */
 export function authAcceptMyTerms<ThrowOnError extends boolean = true>(
-  options: Options<AuthAcceptMyTermsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TermsAccept;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAcceptMyTermsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAcceptMyTermsResponses, ThrowOnError>>(
+    apiClient<AuthAcceptMyTermsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/terms",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAcceptMyTermsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

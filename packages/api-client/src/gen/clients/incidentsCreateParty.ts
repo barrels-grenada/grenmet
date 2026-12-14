@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsCreatePartyOptions,
-  IncidentsCreatePartyResponses,
-} from "../models/IncidentsCreateParty.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentPartyCreate } from "../models/IncidentPartyCreate.js";
+import type { IncidentPartyPublic } from "../models/IncidentPartyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreatePartyResponses = {
+  "201": IncidentPartyPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/parties`
  * @description Contact details and injury notes are personal data: they are returned only to holders of `incidents.incidents.private`. A closed incident refuses (409).
  * @summary Add a person involved or a witness
- * {@link /api/v1/incidents/org/incidents/:incident_id/parties}
  */
 export function incidentsCreateParty<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsCreatePartyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentPartyCreate;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsCreatePartyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<IncidentsCreatePartyResponses, ThrowOnError>>(
+    apiClient<IncidentsCreatePartyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/incidents/{incident_id}/parties",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsCreatePartyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

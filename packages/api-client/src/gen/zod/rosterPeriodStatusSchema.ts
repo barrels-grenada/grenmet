@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * RosterPeriodStatus
+ */
 export const rosterPeriodStatusSchema = z.enum([
   "DRAFT",
   "PUBLISHED",

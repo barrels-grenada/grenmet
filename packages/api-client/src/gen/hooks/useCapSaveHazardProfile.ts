@@ -11,30 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capSaveHazardProfile } from "../clients/capSaveHazardProfile.js";
-import type {
-  CapSaveHazardProfileOptions,
-  CapSaveHazardProfileStatus201,
-  CapSaveHazardProfileStatus401,
-  CapSaveHazardProfileStatus403,
-  CapSaveHazardProfileStatus422,
-} from "../models/CapSaveHazardProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapProfilePublic } from "../models/CapProfilePublic.js";
+import type { CapProfileSave } from "../models/CapProfileSave.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapSaveHazardProfileOptions = {
+  body: CapProfileSave;
+  path: {
+    key: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capSaveHazardProfileMutationKey = () =>
   [{ url: "/api/v1/cap/hazard-profiles/:key/versions" }] as const;
 
 export function capSaveHazardProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capSaveHazardProfileMutationKey();
   return mutationOptions<
-    CapSaveHazardProfileStatus201,
-    ResponseErrorConfig<
-      | CapSaveHazardProfileStatus401
-      | CapSaveHazardProfileStatus403
-      | CapSaveHazardProfileStatus422
-    >,
+    CapProfilePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapSaveHazardProfileOptions,
     TContext
   >({
@@ -51,24 +56,29 @@ export function capSaveHazardProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/hazard-profiles/{key}/versions`
  * @description Creates a new version of a named CAP hazard profile for later alert drafting and review.
  * @summary Save a CAP hazard profile version
- * {@link /api/v1/cap/hazard-profiles/:key/versions}
  */
 export function useCapSaveHazardProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapSaveHazardProfileStatus201,
-      ResponseErrorConfig<
-        | CapSaveHazardProfileStatus401
-        | CapSaveHazardProfileStatus403
-        | CapSaveHazardProfileStatus422
-      >,
+      CapProfilePublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       CapSaveHazardProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,23 +90,15 @@ export function useCapSaveHazardProfile<TContext>(
   const baseOptions = capSaveHazardProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    CapSaveHazardProfileStatus201,
-    ResponseErrorConfig<
-      | CapSaveHazardProfileStatus401
-      | CapSaveHazardProfileStatus403
-      | CapSaveHazardProfileStatus422
-    >,
+    CapProfilePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapSaveHazardProfileOptions,
     TContext
   >;
 
   return useMutation<
-    CapSaveHazardProfileStatus201,
-    ResponseErrorConfig<
-      | CapSaveHazardProfileStatus401
-      | CapSaveHazardProfileStatus403
-      | CapSaveHazardProfileStatus422
-    >,
+    CapProfilePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapSaveHazardProfileOptions,
     TContext
   >(
@@ -107,12 +109,8 @@ export function useCapSaveHazardProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapSaveHazardProfileStatus201,
-    ResponseErrorConfig<
-      | CapSaveHazardProfileStatus401
-      | CapSaveHazardProfileStatus403
-      | CapSaveHazardProfileStatus422
-    >,
+    CapProfilePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapSaveHazardProfileOptions,
     TContext
   >;

@@ -5,23 +5,43 @@
 
 import * as z from "zod";
 
-export const bookingStudioCreateSchema = z
-  .object({
-    service_id: z.uuid(),
-    provider_id: z.uuid(),
-    starts_at: z.iso.datetime(),
-    customer_name: z.string().min(1).max(120),
-    customer_email: z.union([z.email().max(254), z.null()]).optional(),
-    customer_phone: z.union([z.string().max(40), z.null()]).optional(),
-    notes: z.union([z.string().max(1000), z.null()]).optional(),
-    send_confirmation: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "Email the customer a confirmation with a manage link. Needs `customer_email`; off by default so re-entering existing appointments does not mail anyone."
-      ),
-  })
-  .describe(
-    "A booking the business enters itself: phone, walk-in or a re-entered\nappointment. Sent with an `Idempotency-Key` header."
-  );
+/**
+ * BookingStudioCreate
+ * A booking the business enters itself: phone, walk-in or a re-entered
+ * appointment. Sent with an `Idempotency-Key` header.
+ */
+export const bookingStudioCreateSchema = z.object({
+  /**
+   * Service Id
+   */
+  service_id: z.uuid(),
+  /**
+   * Provider Id
+   */
+  provider_id: z.uuid(),
+  /**
+   * Starts At
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Customer Name
+   */
+  customer_name: z.string().min(1).max(120),
+  /**
+   * Customer Email
+   */
+  customer_email: z.union([z.email().max(254), z.null().nullable()]).optional(),
+  /**
+   * Customer Phone
+   */
+  customer_phone: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Send Confirmation
+   * Email the customer a confirmation with a manage link. Needs `customer_email`; off by default so re-entering existing appointments does not mail anyone.
+   */
+  send_confirmation: z.boolean().optional().default(false),
+});

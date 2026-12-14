@@ -7,7 +7,6 @@ export type Token = {
   access_token: string;
   /**
    * @default 'bearer'
-   * @type string | undefined
    */
   token_type?: string;
 };

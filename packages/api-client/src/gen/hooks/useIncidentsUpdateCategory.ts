@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsUpdateCategory } from "../clients/incidentsUpdateCategory.js";
-import type {
-  IncidentsUpdateCategoryOptions,
-  IncidentsUpdateCategoryStatus200,
-  IncidentsUpdateCategoryStatus400,
-  IncidentsUpdateCategoryStatus401,
-  IncidentsUpdateCategoryStatus403,
-  IncidentsUpdateCategoryStatus404,
-  IncidentsUpdateCategoryStatus409,
-  IncidentsUpdateCategoryStatus422,
-} from "../models/IncidentsUpdateCategory.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCategoryPublic } from "../models/IncidentCategoryPublic.js";
+import type { IncidentCategoryUpdate } from "../models/IncidentCategoryUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsUpdateCategoryOptions = {
+  body: IncidentCategoryUpdate;
+  path: {
+    category_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsUpdateCategoryMutationKey = () =>
   [{ url: "/api/v1/incidents/org/categories/:category_id" }] as const;
 
 export function incidentsUpdateCategoryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsUpdateCategoryMutationKey();
   return mutationOptions<
-    IncidentsUpdateCategoryStatus200,
+    IncidentCategoryPublic,
     ResponseErrorConfig<
-      | IncidentsUpdateCategoryStatus400
-      | IncidentsUpdateCategoryStatus401
-      | IncidentsUpdateCategoryStatus403
-      | IncidentsUpdateCategoryStatus404
-      | IncidentsUpdateCategoryStatus409
-      | IncidentsUpdateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsUpdateCategoryOptions,
     TContext
@@ -58,27 +66,36 @@ export function incidentsUpdateCategoryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/incidents/org/categories/{category_id}`
  * @description Only the fields sent change. `archived: true` stops new use.
  * @summary Change an incident category
- * {@link /api/v1/incidents/org/categories/:category_id}
  */
 export function useIncidentsUpdateCategory<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsUpdateCategoryStatus200,
+      IncidentCategoryPublic,
       ResponseErrorConfig<
-        | IncidentsUpdateCategoryStatus400
-        | IncidentsUpdateCategoryStatus401
-        | IncidentsUpdateCategoryStatus403
-        | IncidentsUpdateCategoryStatus404
-        | IncidentsUpdateCategoryStatus409
-        | IncidentsUpdateCategoryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsUpdateCategoryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useIncidentsUpdateCategory<TContext>(
   const baseOptions = incidentsUpdateCategoryMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsUpdateCategoryStatus200,
+    IncidentCategoryPublic,
     ResponseErrorConfig<
-      | IncidentsUpdateCategoryStatus400
-      | IncidentsUpdateCategoryStatus401
-      | IncidentsUpdateCategoryStatus403
-      | IncidentsUpdateCategoryStatus404
-      | IncidentsUpdateCategoryStatus409
-      | IncidentsUpdateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsUpdateCategoryOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsUpdateCategoryStatus200,
+    IncidentCategoryPublic,
     ResponseErrorConfig<
-      | IncidentsUpdateCategoryStatus400
-      | IncidentsUpdateCategoryStatus401
-      | IncidentsUpdateCategoryStatus403
-      | IncidentsUpdateCategoryStatus404
-      | IncidentsUpdateCategoryStatus409
-      | IncidentsUpdateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsUpdateCategoryOptions,
     TContext
@@ -123,14 +140,14 @@ export function useIncidentsUpdateCategory<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsUpdateCategoryStatus200,
+    IncidentCategoryPublic,
     ResponseErrorConfig<
-      | IncidentsUpdateCategoryStatus400
-      | IncidentsUpdateCategoryStatus401
-      | IncidentsUpdateCategoryStatus403
-      | IncidentsUpdateCategoryStatus404
-      | IncidentsUpdateCategoryStatus409
-      | IncidentsUpdateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsUpdateCategoryOptions,
     TContext

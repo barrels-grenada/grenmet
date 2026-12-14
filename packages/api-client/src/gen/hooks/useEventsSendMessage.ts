@@ -11,32 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsSendMessage } from "../clients/eventsSendMessage.js";
-import type {
-  EventsSendMessageOptions,
-  EventsSendMessageStatus201,
-  EventsSendMessageStatus401,
-  EventsSendMessageStatus403,
-  EventsSendMessageStatus404,
-  EventsSendMessageStatus422,
-  EventsSendMessageStatus429,
-} from "../models/EventsSendMessage.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { MessageCreate } from "../models/MessageCreate.js";
+import type { MessagePublic } from "../models/MessagePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsSendMessageStatus429 = ApiError | ErrorMessage;
+
+type EventsSendMessageOptions = {
+  body: MessageCreate;
+  path: {
+    thread_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsSendMessageMutationKey = () =>
   [{ url: "/api/v1/events/threads/:thread_id/messages" }] as const;
 
 export function eventsSendMessageMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsSendMessageMutationKey();
   return mutationOptions<
-    EventsSendMessageStatus201,
+    MessagePublic,
     ResponseErrorConfig<
-      | EventsSendMessageStatus401
-      | EventsSendMessageStatus403
-      | EventsSendMessageStatus404
-      | EventsSendMessageStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSendMessageStatus429
     >,
     EventsSendMessageOptions,
@@ -55,26 +65,35 @@ export function eventsSendMessageMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/threads/{thread_id}/messages`
  * @description Post to a conversation. The messaging rule is re-checked on every send.
  * @summary Send a message
- * {@link /api/v1/events/threads/:thread_id/messages}
  */
 export function useEventsSendMessage<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsSendMessageStatus201,
+      MessagePublic,
       ResponseErrorConfig<
-        | EventsSendMessageStatus401
-        | EventsSendMessageStatus403
-        | EventsSendMessageStatus404
-        | EventsSendMessageStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsSendMessageStatus429
       >,
       EventsSendMessageOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,12 +105,12 @@ export function useEventsSendMessage<TContext>(
   const baseOptions = eventsSendMessageMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsSendMessageStatus201,
+    MessagePublic,
     ResponseErrorConfig<
-      | EventsSendMessageStatus401
-      | EventsSendMessageStatus403
-      | EventsSendMessageStatus404
-      | EventsSendMessageStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSendMessageStatus429
     >,
     EventsSendMessageOptions,
@@ -99,12 +118,12 @@ export function useEventsSendMessage<TContext>(
   >;
 
   return useMutation<
-    EventsSendMessageStatus201,
+    MessagePublic,
     ResponseErrorConfig<
-      | EventsSendMessageStatus401
-      | EventsSendMessageStatus403
-      | EventsSendMessageStatus404
-      | EventsSendMessageStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSendMessageStatus429
     >,
     EventsSendMessageOptions,
@@ -117,12 +136,12 @@ export function useEventsSendMessage<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsSendMessageStatus201,
+    MessagePublic,
     ResponseErrorConfig<
-      | EventsSendMessageStatus401
-      | EventsSendMessageStatus403
-      | EventsSendMessageStatus404
-      | EventsSendMessageStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSendMessageStatus429
     >,
     EventsSendMessageOptions,

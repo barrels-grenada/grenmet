@@ -14,12 +14,10 @@ export type FlightBoardResponse = {
   fetched_at?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_sample?: boolean;
   /**
    * @default []
-   * @type array | undefined
    */
   rows?: FlightRow[];
 };

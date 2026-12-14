@@ -4,28 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  FeatureEvaluatePublicOptions,
-  FeatureEvaluatePublicResponses,
-} from "../models/FeatureEvaluatePublic.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { FeatureFlagEvaluation } from "../models/FeatureFlagEvaluation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureEvaluatePublicResponses = {
+  "200": FeatureFlagEvaluation;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/feature-flags/public/evaluate`
  * @description No authentication. Flag key to on/off for the requested keys (comma separated, at most 20). The visitor is anonymous, so only environment rules and the everyone audience can be on. Unknown and non-exposed keys are absent. Cacheable for 30 seconds; callers should cache about 60 seconds and treat 429 or any error as flag off.
  * @summary Evaluate client-visible flags for an anonymous visitor
- * {@link /api/v1/feature-flags/public/evaluate}
  */
 export function featureEvaluatePublic<ThrowOnError extends boolean = true>(
-  options: Options<FeatureEvaluatePublicOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        keys: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<FeatureEvaluatePublicResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<FeatureEvaluatePublicResponses, ThrowOnError>
+  >(
+    apiClient<FeatureEvaluatePublicResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/feature-flags/public/evaluate",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<FeatureEvaluatePublicResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

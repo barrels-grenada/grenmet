@@ -11,15 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListTickets } from "../clients/ticketingListTickets.js";
-import type {
-  TicketingListTicketsOptions,
-  TicketingListTicketsStatus200,
-  TicketingListTicketsStatus401,
-  TicketingListTicketsStatus403,
-  TicketingListTicketsStatus404,
-  TicketingListTicketsStatus422,
-} from "../models/TicketingListTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPage } from "../models/TicketingTicketPage.js";
+import type { TicketingTicketStatus } from "../models/TicketingTicketStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListTicketsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: {
+    status?: TicketingTicketStatus | null;
+    admitted?: boolean | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const ticketingListTicketsQueryKey = ({
   path,
@@ -30,26 +41,26 @@ export const ticketingListTicketsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type TicketingListTicketsQueryKey = ReturnType<
+export type TicketingListTicketsQueryKey = ReturnType<
   typeof ticketingListTicketsQueryKey
 >;
 
 export function ticketingListTicketsQueryOptions(
   { path, query }: TicketingListTicketsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = ticketingListTicketsQueryKey({ path, query });
   return queryOptions<
-    TicketingListTicketsStatus200,
+    TicketingTicketPage,
     ResponseErrorConfig<
-      | TicketingListTicketsStatus401
-      | TicketingListTicketsStatus403
-      | TicketingListTicketsStatus404
-      | TicketingListTicketsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TicketingListTicketsStatus200,
+    TicketingTicketPage,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +77,13 @@ export function ticketingListTicketsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/admin/events/{event_id}/tickets`
  * @description Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.
  * @summary List Printix tickets
- * {@link /api/v1/ticketing/admin/events/:event_id/tickets}
  */
 export function useTicketingListTickets<
-  TData = TicketingListTicketsStatus200,
-  TQueryData = TicketingListTicketsStatus200,
+  TData = TicketingTicketPage,
+  TQueryData = TicketingTicketPage,
   TQueryKey extends QueryKey = TicketingListTicketsQueryKey,
 >(
   {
@@ -89,12 +100,9 @@ export function useTicketingListTickets<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingListTicketsStatus200,
+        TicketingTicketPage,
         ResponseErrorConfig<
-          | TicketingListTicketsStatus401
-          | TicketingListTicketsStatus403
-          | TicketingListTicketsStatus404
-          | TicketingListTicketsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -102,7 +110,16 @@ export function useTicketingListTickets<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,14 +142,9 @@ export function useTicketingListTickets<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingListTicketsStatus401
-      | TicketingListTicketsStatus403
-      | TicketingListTicketsStatus404
-      | TicketingListTicketsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -8,24 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { workflowTemplatesPublicSchema } from "./workflowTemplatesPublicSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrGetTemplatesQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * WorkflowTemplatesPublic
+ */
 export const hrGetTemplatesStatus200Schema = workflowTemplatesPublicSchema;
 
-export const hrGetTemplatesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTemplatesStatus401Schema = apiErrorSchema;
 
-export const hrGetTemplatesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTemplatesStatus403Schema = apiErrorSchema;
 
-export const hrGetTemplatesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetTemplatesStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetTemplatesResponseSchema = hrGetTemplatesStatus200Schema;
 
@@ -36,5 +47,5 @@ export const hrGetTemplatesErrorSchema = z.union([
 ]);
 
 export const hrGetTemplatesQuerySchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
+  department_id: hrGetTemplatesQueryDepartmentIdSchema,
 });

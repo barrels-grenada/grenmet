@@ -7,8 +7,20 @@ import * as z from "zod";
 import { jsonValueSchema } from "./jsonValueSchema.js";
 import { nhcEditionSchema } from "./nhcEditionSchema.js";
 
+/**
+ * NhcContent
+ */
 export const nhcContentSchema = z.object({
+  /**
+   * NhcEdition
+   */
   edition: nhcEditionSchema,
-  text: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Text
+   */
+  text: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Decoded
+   */
   decoded: z.record(z.string(), jsonValueSchema),
 });

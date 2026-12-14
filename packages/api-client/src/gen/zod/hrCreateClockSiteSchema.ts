@@ -9,26 +9,35 @@ import { clockSiteCreateSchema } from "./clockSiteCreateSchema.js";
 import { clockSiteIssuedSchema } from "./clockSiteIssuedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const hrCreateClockSiteStatus201Schema = clockSiteIssuedSchema.describe(
-  "Returned only when a site is created or its token rotated."
-);
+/**
+ * ClockSiteIssued
+ * Returned only when a site is created or its token rotated.
+ */
+export const hrCreateClockSiteStatus201Schema = clockSiteIssuedSchema;
 
-export const hrCreateClockSiteStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateClockSiteStatus401Schema = apiErrorSchema;
 
-export const hrCreateClockSiteStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateClockSiteStatus403Schema = apiErrorSchema;
 
-export const hrCreateClockSiteStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateClockSiteStatus404Schema = apiErrorSchema;
 
-export const hrCreateClockSiteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreateClockSiteStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreateClockSiteResponseSchema = hrCreateClockSiteStatus201Schema;
 
@@ -39,4 +48,7 @@ export const hrCreateClockSiteErrorSchema = z.union([
   hrCreateClockSiteStatus422Schema,
 ]);
 
+/**
+ * ClockSiteCreate
+ */
 export const hrCreateClockSiteBodySchema = clockSiteCreateSchema;

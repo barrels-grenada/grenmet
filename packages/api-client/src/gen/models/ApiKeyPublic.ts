@@ -15,9 +15,7 @@ export type ApiKeyPublic = {
   revoked_at?: string | null;
   rotated_from_id?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

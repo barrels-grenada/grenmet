@@ -5,29 +5,22 @@
 
 export type BookingWaitlistCodeConfirm = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   wanted_on: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   customer_email: string;
   /**
    * @minLength 6
    * @maxLength 6
    * @pattern ^[0-9]{6}$
-   * @type string
    */
   code: string;
 };

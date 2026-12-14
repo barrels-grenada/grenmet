@@ -107,14 +107,27 @@ DOMAIN = Domain(
         PermissionDef(
             "organisations.api_keys.read",
             "See the API keys of any organisation in the admin console (names, scopes and last use; never the secret)",
+            risk="elevated",
         ),
         PermissionDef(
             "organisations.api_keys.revoke",
             "Revoke an organisation's API key in the admin console; needs two-step sign-in",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.platform.read",
+            "See every organisation, its members and apps in the admin console",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.sites.manage",
+            "Create and edit public sites, including their Turnstile secrets, in the admin console",
+            risk="elevated",
         ),
         PermissionDef(
             "organisations.platform.manage",
             "Manage organisations across the platform in the admin console: status, apps and verification",
+            risk="elevated",
         ),
         PermissionDef(
             "moderation.organisers.read",

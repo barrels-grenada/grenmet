@@ -5,18 +5,54 @@
 
 import * as z from "zod";
 
+/**
+ * SocialInsuranceSchemeCreate
+ */
 export const socialInsuranceSchemeCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Code
+   */
   code: z.string().min(1).max(40),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * Employee Rate
+   */
   employee_rate: z.union([z.number().min(0).max(1), z.string()]),
+  /**
+   * Employer Rate
+   */
   employer_rate: z.union([z.number().min(0).max(1), z.string()]),
+  /**
+   * Monthly Ceiling Minor
+   */
   monthly_ceiling_minor: z.int().min(0).max(10000000000),
+  /**
+   * Weekly Ceiling Minor
+   */
   weekly_ceiling_minor: z.int().min(0).max(10000000000),
+  /**
+   * Fortnightly Ceiling Minor
+   */
   fortnightly_ceiling_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_note: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Source Note
+   */
+  source_note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

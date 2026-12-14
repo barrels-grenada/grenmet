@@ -5,13 +5,25 @@
 
 import * as z from "zod";
 
-export const rewardsSummaryAppPublicSchema = z
-  .object({
-    key: z.string(),
-    label: z.string(),
-    points: z.int(),
-    actions: z.int(),
-  })
-  .describe(
-    "Points and action count from one Barrels app (zero when nothing happened)."
-  );
+/**
+ * RewardsSummaryAppPublic
+ * Points and action count from one Barrels app (zero when nothing happened).
+ */
+export const rewardsSummaryAppPublicSchema = z.object({
+  /**
+   * Key
+   */
+  key: z.string(),
+  /**
+   * Label
+   */
+  label: z.string(),
+  /**
+   * Points
+   */
+  points: z.int(),
+  /**
+   * Actions
+   */
+  actions: z.int(),
+});

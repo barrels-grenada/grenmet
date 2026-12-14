@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpspictureGetPictureOptions,
-  OpspictureGetPictureResponses,
-} from "../models/OpspictureGetPicture.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsPicture } from "../models/OpsPicture.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpspictureGetPictureResponses = {
+  "200": OpsPicture;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/opspicture/org/picture`
  * @description Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings, open incidents and the ops log. A section whose product the organisation has not switched on, or whose source module's read permission the caller lacks (the ops log), is returned empty with enabled false.
  * @summary Current operations picture
- * {@link /api/v1/opspicture/org/picture}
  */
 export function opspictureGetPicture<ThrowOnError extends boolean = true>(
-  options: Options<OpspictureGetPictureOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<OpspictureGetPictureResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpspictureGetPictureResponses, ThrowOnError>>(
+    apiClient<OpspictureGetPictureResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/opspicture/org/picture",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpspictureGetPictureResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

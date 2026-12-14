@@ -9,41 +9,59 @@ import { opsLogEntryPublicSchema } from "./opsLogEntryPublicSchema.js";
 import { opsLogEntryUpdateSchema } from "./opsLogEntryUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Entry Id
+ */
 export const opslogUpdateEntryPathEntryIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogUpdateEntryHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * OpsLogEntryPublic
+ */
 export const opslogUpdateEntryStatus200Schema = opsLogEntryPublicSchema;
 
-export const opslogUpdateEntryStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogUpdateEntryStatus400Schema = apiErrorSchema;
 
-export const opslogUpdateEntryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogUpdateEntryStatus401Schema = apiErrorSchema;
 
-export const opslogUpdateEntryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogUpdateEntryStatus403Schema = apiErrorSchema;
 
-export const opslogUpdateEntryStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogUpdateEntryStatus404Schema = apiErrorSchema;
 
-export const opslogUpdateEntryStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogUpdateEntryStatus409Schema = apiErrorSchema;
 
-export const opslogUpdateEntryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const opslogUpdateEntryStatus422Schema = validationErrorResponseSchema;
 
 export const opslogUpdateEntryResponseSchema = opslogUpdateEntryStatus200Schema;
 
@@ -56,19 +74,16 @@ export const opslogUpdateEntryErrorSchema = z.union([
   opslogUpdateEntryStatus422Schema,
 ]);
 
-export const opslogUpdateEntryBodySchema = opsLogEntryUpdateSchema.describe(
-  "Only the fields sent change. The earlier values stay in the history."
-);
+/**
+ * OpsLogEntryUpdate
+ * Only the fields sent change. The earlier values stay in the history.
+ */
+export const opslogUpdateEntryBodySchema = opsLogEntryUpdateSchema;
 
 export const opslogUpdateEntryPathSchema = z.object({
-  entry_id: z.string(),
+  entry_id: opslogUpdateEntryPathEntryIdSchema,
 });
 
 export const opslogUpdateEntryHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": opslogUpdateEntryHeaderXBarrelsOrganisationSchema,
 });

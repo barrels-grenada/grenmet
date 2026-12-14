@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { workflowTypeSchema } from "./workflowTypeSchema.js";
 
+/**
+ * WorkflowTemplateCreate
+ */
 export const workflowTemplateCreateSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * WorkflowType
+   */
   workflow_type: workflowTypeSchema,
+  /**
+   * Name
+   */
   name: z.string().min(2).max(150),
 });

@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresSubmitRequisitionOptions,
-  StoresSubmitRequisitionResponses,
-} from "../models/StoresSubmitRequisition.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresSubmitRequisitionResponses = {
+  "200": RequisitionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/requisitions/{requisition_id}/submit`
  * @description Requester only.
  * @summary Submit a draft requisition
- * {@link /api/v1/stores/requisitions/:requisition_id/submit}
  */
 export function storesSubmitRequisition<ThrowOnError extends boolean = true>(
-  options: Options<StoresSubmitRequisitionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        requisition_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresSubmitRequisitionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresSubmitRequisitionResponses, ThrowOnError>
+  >(
+    apiClient<StoresSubmitRequisitionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/requisitions/{requisition_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresSubmitRequisitionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

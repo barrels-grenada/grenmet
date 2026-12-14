@@ -9,27 +9,47 @@ import { connectFeePublicSchema } from "./connectFeePublicSchema.js";
 import { connectPlatformFeeUpdateSchema } from "./connectPlatformFeeUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const paymentsAdminSetPlatformFeePathOrganisationIdSchema = z.string();
 
+/**
+ * ConnectFeePublic
+ */
 export const paymentsAdminSetPlatformFeeStatus200Schema =
   connectFeePublicSchema;
 
-export const paymentsAdminSetPlatformFeeStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminSetPlatformFeeStatus400Schema = apiErrorSchema;
 
-export const paymentsAdminSetPlatformFeeStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminSetPlatformFeeStatus401Schema = apiErrorSchema;
 
-export const paymentsAdminSetPlatformFeeStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminSetPlatformFeeStatus403Schema = apiErrorSchema;
 
-export const paymentsAdminSetPlatformFeeStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminSetPlatformFeeStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsAdminSetPlatformFeeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsAdminSetPlatformFeeResponseSchema =
   paymentsAdminSetPlatformFeeStatus200Schema;
@@ -42,9 +62,12 @@ export const paymentsAdminSetPlatformFeeErrorSchema = z.union([
   paymentsAdminSetPlatformFeeStatus422Schema,
 ]);
 
+/**
+ * ConnectPlatformFeeUpdate
+ */
 export const paymentsAdminSetPlatformFeeBodySchema =
   connectPlatformFeeUpdateSchema;
 
 export const paymentsAdminSetPlatformFeePathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: paymentsAdminSetPlatformFeePathOrganisationIdSchema,
 });

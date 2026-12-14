@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsRotateApiKey } from "../clients/organisationsRotateApiKey.js";
-import type {
-  OrganisationsRotateApiKeyOptions,
-  OrganisationsRotateApiKeyStatus201,
-  OrganisationsRotateApiKeyStatus400,
-  OrganisationsRotateApiKeyStatus401,
-  OrganisationsRotateApiKeyStatus403,
-  OrganisationsRotateApiKeyStatus404,
-  OrganisationsRotateApiKeyStatus409,
-  OrganisationsRotateApiKeyStatus422,
-} from "../models/OrganisationsRotateApiKey.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyCreated } from "../models/ApiKeyCreated.js";
+import type { ApiKeyRotate } from "../models/ApiKeyRotate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsRotateApiKeyOptions = {
+  body: ApiKeyRotate;
+  path: {
+    key_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsRotateApiKeyMutationKey = () =>
   [{ url: "/api/v1/organisations/org/api-keys/:key_id/rotate" }] as const;
 
 export function organisationsRotateApiKeyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsRotateApiKeyMutationKey();
   return mutationOptions<
-    OrganisationsRotateApiKeyStatus201,
+    ApiKeyCreated,
     ResponseErrorConfig<
-      | OrganisationsRotateApiKeyStatus400
-      | OrganisationsRotateApiKeyStatus401
-      | OrganisationsRotateApiKeyStatus403
-      | OrganisationsRotateApiKeyStatus404
-      | OrganisationsRotateApiKeyStatus409
-      | OrganisationsRotateApiKeyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRotateApiKeyOptions,
     TContext
@@ -58,27 +66,36 @@ export function organisationsRotateApiKeyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/organisations/org/api-keys/{key_id}/rotate`
  * @description Issues a successor with the same name and scopes and returns its secret once. The old key stops working after `overlap_hours` (default 24; 0 revokes it now). 409 when the key is already revoked or expired.
  * @summary Rotate an API key
- * {@link /api/v1/organisations/org/api-keys/:key_id/rotate}
  */
 export function useOrganisationsRotateApiKey<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsRotateApiKeyStatus201,
+      ApiKeyCreated,
       ResponseErrorConfig<
-        | OrganisationsRotateApiKeyStatus400
-        | OrganisationsRotateApiKeyStatus401
-        | OrganisationsRotateApiKeyStatus403
-        | OrganisationsRotateApiKeyStatus404
-        | OrganisationsRotateApiKeyStatus409
-        | OrganisationsRotateApiKeyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OrganisationsRotateApiKeyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useOrganisationsRotateApiKey<TContext>(
   const baseOptions = organisationsRotateApiKeyMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsRotateApiKeyStatus201,
+    ApiKeyCreated,
     ResponseErrorConfig<
-      | OrganisationsRotateApiKeyStatus400
-      | OrganisationsRotateApiKeyStatus401
-      | OrganisationsRotateApiKeyStatus403
-      | OrganisationsRotateApiKeyStatus404
-      | OrganisationsRotateApiKeyStatus409
-      | OrganisationsRotateApiKeyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRotateApiKeyOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsRotateApiKeyStatus201,
+    ApiKeyCreated,
     ResponseErrorConfig<
-      | OrganisationsRotateApiKeyStatus400
-      | OrganisationsRotateApiKeyStatus401
-      | OrganisationsRotateApiKeyStatus403
-      | OrganisationsRotateApiKeyStatus404
-      | OrganisationsRotateApiKeyStatus409
-      | OrganisationsRotateApiKeyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRotateApiKeyOptions,
     TContext
@@ -123,14 +140,14 @@ export function useOrganisationsRotateApiKey<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsRotateApiKeyStatus201,
+    ApiKeyCreated,
     ResponseErrorConfig<
-      | OrganisationsRotateApiKeyStatus400
-      | OrganisationsRotateApiKeyStatus401
-      | OrganisationsRotateApiKeyStatus403
-      | OrganisationsRotateApiKeyStatus404
-      | OrganisationsRotateApiKeyStatus409
-      | OrganisationsRotateApiKeyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRotateApiKeyOptions,
     TContext

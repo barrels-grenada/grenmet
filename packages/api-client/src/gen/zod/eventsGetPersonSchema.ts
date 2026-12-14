@@ -8,24 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { profilePublicSchema } from "./profilePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Handle
+ */
 export const eventsGetPersonPathHandleSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{1,29}$/);
 
+/**
+ * ProfilePublic
+ */
 export const eventsGetPersonStatus200Schema = profilePublicSchema;
 
-export const eventsGetPersonStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetPersonStatus401Schema = apiErrorSchema;
 
-export const eventsGetPersonStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetPersonStatus404Schema = apiErrorSchema;
 
-export const eventsGetPersonStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsGetPersonStatus422Schema = validationErrorResponseSchema;
 
 export const eventsGetPersonResponseSchema = eventsGetPersonStatus200Schema;
 
@@ -36,5 +47,5 @@ export const eventsGetPersonErrorSchema = z.union([
 ]);
 
 export const eventsGetPersonPathSchema = z.object({
-  handle: z.string().regex(/^[a-z0-9][a-z0-9-]{1,29}$/),
+  handle: eventsGetPersonPathHandleSchema,
 });

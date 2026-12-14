@@ -8,7 +8,6 @@ export type ConnectPlatformFeeUpdate = {
    * @description The Barrels fee in basis points (100 = 1%). Capped by the platform setting; New Zealand only.
    * @minimum 0
    * @maximum 10000
-   * @type integer
    */
   platform_fee_bps: number;
 };

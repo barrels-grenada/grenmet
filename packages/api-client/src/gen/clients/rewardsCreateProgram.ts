@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsCreateProgramOptions,
-  RewardsCreateProgramResponses,
-} from "../models/RewardsCreateProgram.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProgramCreate } from "../models/ProgramCreate.js";
+import type { ProgramPublic } from "../models/ProgramPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsCreateProgramResponses = {
+  "201": ProgramPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/programs`
  * @description An organisation admin or owner configures a stamp card: N stamps earn a reward, one stamp per qualifying admission at this organiser.
  * @summary Create a stamp card programme
- * {@link /api/v1/rewards/programs}
  */
 export function rewardsCreateProgram<ThrowOnError extends boolean = true>(
-  options: Options<RewardsCreateProgramOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProgramCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsCreateProgramResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsCreateProgramResponses, ThrowOnError>>(
+    apiClient<RewardsCreateProgramResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/programs",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsCreateProgramResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

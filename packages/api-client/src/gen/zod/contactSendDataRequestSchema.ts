@@ -9,17 +9,24 @@ import { contactMessageAcceptedSchema } from "./contactMessageAcceptedSchema.js"
 import { dataRequestCreateSchema } from "./dataRequestCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ContactMessageAccepted
+ */
 export const contactSendDataRequestStatus202Schema =
   contactMessageAcceptedSchema;
 
-export const contactSendDataRequestStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactSendDataRequestStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const contactSendDataRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const contactSendDataRequestResponseSchema =
   contactSendDataRequestStatus202Schema;
@@ -29,4 +36,7 @@ export const contactSendDataRequestErrorSchema = z.union([
   contactSendDataRequestStatus422Schema,
 ]);
 
+/**
+ * DataRequestCreate
+ */
 export const contactSendDataRequestBodySchema = dataRequestCreateSchema;

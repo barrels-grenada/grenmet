@@ -6,16 +6,45 @@
 import * as z from "zod";
 import { opsLogEditRuleSchema } from "./opsLogEditRuleSchema.js";
 
+/**
+ * OpsLogPublic
+ */
 export const opsLogPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
-  description: z.union([z.string(), z.null()]),
-  edit_rule: opsLogEditRuleSchema.describe(
-    "What may change after an entry is written."
-  ),
-  edit_window_minutes: z.union([z.int(), z.null()]),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * OpsLogEditRule
+   * What may change after an entry is written.
+   */
+  edit_rule: opsLogEditRuleSchema,
+  /**
+   * Edit Window Minutes
+   */
+  edit_window_minutes: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Automatic Entries
+   */
   automatic_entries: z.boolean(),
-  archived_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Archived At
+   */
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

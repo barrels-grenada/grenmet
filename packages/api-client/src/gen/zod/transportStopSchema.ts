@@ -5,15 +5,41 @@
 
 import * as z from "zod";
 
+/**
+ * TransportStop
+ */
 export const transportStopSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
-  code: z.union([z.string(), z.null()]),
+  /**
+   * Code
+   */
+  code: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Name
+   */
   name: z.string(),
-  landmark: z.union([z.string(), z.null()]),
-  latitude: z.union([z.number(), z.null()]),
-  longitude: z.union([z.number(), z.null()]),
+  /**
+   * Landmark
+   */
+  landmark: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Latitude
+   */
+  latitude: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Longitude
+   */
+  longitude: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Active
+   */
   active: z.boolean(),
-  routeNumbers: z
-    .array(z.int())
-    .describe("Routes serving this stop in the current timetable"),
+  /**
+   * Routenumbers
+   * Routes serving this stop in the current timetable
+   */
+  routeNumbers: z.array(z.int()),
 });

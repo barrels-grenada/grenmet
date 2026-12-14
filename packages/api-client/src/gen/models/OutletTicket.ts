@@ -8,9 +8,7 @@ import type { RefundPublic } from "./RefundPublic.js";
 
 export type OutletTicket = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   code: string;
@@ -22,7 +20,6 @@ export type OutletTicket = {
   refund?: RefundPublic | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   can_refund?: boolean;
 };

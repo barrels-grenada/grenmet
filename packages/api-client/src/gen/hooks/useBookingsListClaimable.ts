@@ -11,15 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListClaimable } from "../clients/bookingsListClaimable.js";
-import type {
-  BookingsListClaimableOptions,
-  BookingsListClaimableStatus200,
-  BookingsListClaimableStatus401,
-  BookingsListClaimableStatus403,
-  BookingsListClaimableStatus422,
-  BookingsListClaimableStatus429,
-} from "../models/BookingsListClaimable.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingClaimableList } from "../models/BookingClaimableList.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListClaimableOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
+
+type BookingsListClaimableStatus429 = ApiError | ErrorMessage;
 
 export const bookingsListClaimableQueryKey = ({
   query,
@@ -29,26 +38,29 @@ export const bookingsListClaimableQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsListClaimableQueryKey = ReturnType<
+export type BookingsListClaimableQueryKey = ReturnType<
   typeof bookingsListClaimableQueryKey
 >;
 
 export function bookingsListClaimableQueryOptions(
   { query }: BookingsListClaimableOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsListClaimableQueryKey({ query });
   return queryOptions<
-    BookingsListClaimableStatus200,
+    BookingClaimableList,
     ResponseErrorConfig<
-      | BookingsListClaimableStatus401
-      | BookingsListClaimableStatus403
-      | BookingsListClaimableStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsListClaimableStatus429
     >,
-    BookingsListClaimableStatus200,
+    BookingClaimableList,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +76,13 @@ export function bookingsListClaimableQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/me/claimable`
  * @description Bookings made under the signed-in person's VERIFIED account email address (past or upcoming: there is no time filter) whose business record of them is not linked to any account (ADR-0058 decision 1). Matching is the exact address only, never name or phone. A record that is erased, unlinked by an email change, left by a deleted account or held by another account is not listed. Newest first; page with `page` and `size`. Needs the account app's session or an account token with the usual MFA rules. 403 `email_verification_required` while the email is unverified. Returns no email addresses.
  * @summary Guest bookings I can claim
- * {@link /api/v1/bookings/me/claimable}
  */
 export function useBookingsListClaimable<
-  TData = BookingsListClaimableStatus200,
-  TQueryData = BookingsListClaimableStatus200,
+  TData = BookingClaimableList,
+  TQueryData = BookingClaimableList,
   TQueryKey extends QueryKey = BookingsListClaimableQueryKey,
 >(
   {
@@ -83,11 +95,11 @@ export function useBookingsListClaimable<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsListClaimableStatus200,
+        BookingClaimableList,
         ResponseErrorConfig<
-          | BookingsListClaimableStatus401
-          | BookingsListClaimableStatus403
-          | BookingsListClaimableStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | BookingsListClaimableStatus429
         >,
         TData,
@@ -96,7 +108,16 @@ export function useBookingsListClaimable<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,14 +139,12 @@ export function useBookingsListClaimable<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListClaimableStatus401
-      | BookingsListClaimableStatus403
-      | BookingsListClaimableStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsListClaimableStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

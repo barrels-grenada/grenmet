@@ -6,7 +6,17 @@
 import * as z from "zod";
 import { bookingAgendaItemSchema } from "./bookingAgendaItemSchema.js";
 
+/**
+ * BookingAgendaDay
+ */
 export const bookingAgendaDaySchema = z.object({
-  day: z.iso.date().describe("Local date in the profile's timezone."),
+  /**
+   * Day
+   * Local date in the profile's timezone.
+   */
+  day: z.iso.date(),
+  /**
+   * Bookings
+   */
   bookings: z.array(bookingAgendaItemSchema),
 });

@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * AdminPersonOrganisation
+ */
 export const adminPersonOrganisationSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Membership Role
+   */
   membership_role: z.string(),
+  /**
+   * Membership Status
+   */
   membership_status: z.string(),
 });

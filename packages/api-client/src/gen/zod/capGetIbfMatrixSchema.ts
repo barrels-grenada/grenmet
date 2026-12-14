@@ -8,26 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ibfMatrixPublicSchema } from "./ibfMatrixPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Kind
+ */
 export const capGetIbfMatrixQueryKindSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,39}$/);
 
-export const capGetIbfMatrixStatus200Schema = ibfMatrixPublicSchema.describe(
-  "The grid a forecaster reads for one hazard kind."
-);
+/**
+ * IbfMatrixPublic
+ * The grid a forecaster reads for one hazard kind.
+ */
+export const capGetIbfMatrixStatus200Schema = ibfMatrixPublicSchema;
 
-export const capGetIbfMatrixStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetIbfMatrixStatus401Schema = apiErrorSchema;
 
-export const capGetIbfMatrixStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetIbfMatrixStatus403Schema = apiErrorSchema;
 
-export const capGetIbfMatrixStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetIbfMatrixStatus422Schema = validationErrorResponseSchema;
 
 export const capGetIbfMatrixResponseSchema = capGetIbfMatrixStatus200Schema;
 
@@ -38,5 +48,5 @@ export const capGetIbfMatrixErrorSchema = z.union([
 ]);
 
 export const capGetIbfMatrixQuerySchema = z.object({
-  kind: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+  kind: capGetIbfMatrixQueryKindSchema,
 });

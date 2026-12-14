@@ -4,29 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ProfileImagesGetMineOptions,
-  ProfileImagesGetMineResponses,
-} from "../models/ProfileImagesGetMine.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProfileImagePublic } from "../models/ProfileImagePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ProfileImagesGetMineResponses = {
+  "200": ProfileImagePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/profile-images/me`
  * @description 404 when you have no photo. Read the image itself through GET /profile-images/org/{user_id} with your own user id.
  * @summary Get your profile photo details
- * {@link /api/v1/profile-images/me}
  */
 export function profileImagesGetMine<ThrowOnError extends boolean = true>(
-  options: Options<ProfileImagesGetMineOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<ProfileImagesGetMineResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<ProfileImagesGetMineResponses, ThrowOnError>>(
+    apiClient<ProfileImagesGetMineResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/profile-images/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ProfileImagesGetMineResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -9,10 +9,28 @@ import { guidanceGraphicSchema } from "./guidanceGraphicSchema.js";
 import { guidanceSourceSchema } from "./guidanceSourceSchema.js";
 import { guidanceSystemSchema } from "./guidanceSystemSchema.js";
 
+/**
+ * ProductGuidance
+ */
 export const productGuidanceSchema = z.strictObject({
+  /**
+   * Sources
+   */
   sources: z.array(guidanceSourceSchema).max(30).optional(),
+  /**
+   * Systems
+   */
   systems: z.array(guidanceSystemSchema).max(30).optional(),
+  /**
+   * Facts
+   */
   facts: z.array(guidanceFactSchema).max(100).optional(),
+  /**
+   * Graphics
+   */
   graphics: z.array(guidanceGraphicSchema).max(10).optional(),
+  /**
+   * Local Assessment
+   */
   local_assessment: z.string().max(12000).optional().default(""),
 });

@@ -5,19 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * ApiKeyRotate
+ */
 export const apiKeyRotateSchema = z.object({
-  overlap_hours: z
-    .int()
-    .min(0)
-    .max(720)
-    .optional()
-    .default(24)
-    .describe("How long the old key keeps working. 0 revokes it immediately."),
-  expires_in_days: z
-    .int()
-    .min(1)
-    .max(365)
-    .optional()
-    .default(90)
-    .describe("Lifetime of the new key in days."),
+  /**
+   * Overlap Hours
+   * How long the old key keeps working. 0 revokes it immediately.
+   */
+  overlap_hours: z.int().min(0).max(720).optional().default(24),
+  /**
+   * Expires In Days
+   * Lifetime of the new key in days.
+   */
+  expires_in_days: z.int().min(1).max(365).optional().default(90),
 });

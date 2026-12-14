@@ -11,16 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsCreateInvitation } from "../clients/organisationsCreateInvitation.js";
-import type {
-  OrganisationsCreateInvitationOptions,
-  OrganisationsCreateInvitationStatus201,
-  OrganisationsCreateInvitationStatus400,
-  OrganisationsCreateInvitationStatus401,
-  OrganisationsCreateInvitationStatus403,
-  OrganisationsCreateInvitationStatus404,
-  OrganisationsCreateInvitationStatus409,
-  OrganisationsCreateInvitationStatus422,
-} from "../models/OrganisationsCreateInvitation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvitationCreate } from "../models/InvitationCreate.js";
+import type { InvitationPublic } from "../models/InvitationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsCreateInvitationOptions = {
+  body: InvitationCreate;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsCreateInvitationMutationKey = () =>
   [{ url: "/api/v1/organisations/:organisation_id/invitations" }] as const;
@@ -29,19 +34,22 @@ export function organisationsCreateInvitationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsCreateInvitationMutationKey();
   return mutationOptions<
-    OrganisationsCreateInvitationStatus201,
+    InvitationPublic,
     ResponseErrorConfig<
-      | OrganisationsCreateInvitationStatus400
-      | OrganisationsCreateInvitationStatus401
-      | OrganisationsCreateInvitationStatus403
-      | OrganisationsCreateInvitationStatus404
-      | OrganisationsCreateInvitationStatus409
-      | OrganisationsCreateInvitationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsCreateInvitationOptions,
     TContext
@@ -60,27 +68,36 @@ export function organisationsCreateInvitationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/organisations/{organisation_id}/invitations`
  * @description Emails a single-use link, valid for 7 days. Admins invite members and admins; only owners invite owners. Inviting the same address again replaces the pending invitation. 409 when the person is already a member. 402 `LOGINS_REQUIRED` (with a `reason`) when a Bookings business has no paid login for another person (past due, or no subscription).
  * @summary Invite someone to the organisation
- * {@link /api/v1/organisations/:organisation_id/invitations}
  */
 export function useOrganisationsCreateInvitation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsCreateInvitationStatus201,
+      InvitationPublic,
       ResponseErrorConfig<
-        | OrganisationsCreateInvitationStatus400
-        | OrganisationsCreateInvitationStatus401
-        | OrganisationsCreateInvitationStatus403
-        | OrganisationsCreateInvitationStatus404
-        | OrganisationsCreateInvitationStatus409
-        | OrganisationsCreateInvitationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OrganisationsCreateInvitationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +109,28 @@ export function useOrganisationsCreateInvitation<TContext>(
   const baseOptions = organisationsCreateInvitationMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsCreateInvitationStatus201,
+    InvitationPublic,
     ResponseErrorConfig<
-      | OrganisationsCreateInvitationStatus400
-      | OrganisationsCreateInvitationStatus401
-      | OrganisationsCreateInvitationStatus403
-      | OrganisationsCreateInvitationStatus404
-      | OrganisationsCreateInvitationStatus409
-      | OrganisationsCreateInvitationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsCreateInvitationOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsCreateInvitationStatus201,
+    InvitationPublic,
     ResponseErrorConfig<
-      | OrganisationsCreateInvitationStatus400
-      | OrganisationsCreateInvitationStatus401
-      | OrganisationsCreateInvitationStatus403
-      | OrganisationsCreateInvitationStatus404
-      | OrganisationsCreateInvitationStatus409
-      | OrganisationsCreateInvitationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsCreateInvitationOptions,
     TContext
@@ -125,14 +142,14 @@ export function useOrganisationsCreateInvitation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsCreateInvitationStatus201,
+    InvitationPublic,
     ResponseErrorConfig<
-      | OrganisationsCreateInvitationStatus400
-      | OrganisationsCreateInvitationStatus401
-      | OrganisationsCreateInvitationStatus403
-      | OrganisationsCreateInvitationStatus404
-      | OrganisationsCreateInvitationStatus409
-      | OrganisationsCreateInvitationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsCreateInvitationOptions,
     TContext

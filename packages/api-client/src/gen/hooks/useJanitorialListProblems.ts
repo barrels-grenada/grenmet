@@ -11,39 +11,50 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialListProblems } from "../clients/janitorialListProblems.js";
-import type {
-  JanitorialListProblemsOptions,
-  JanitorialListProblemsStatus200,
-  JanitorialListProblemsStatus401,
-  JanitorialListProblemsStatus403,
-  JanitorialListProblemsStatus422,
-  JanitorialListProblemsStatus503,
-} from "../models/JanitorialListProblems.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerProblemPropertiesStatusEnum } from "../models/CleanerProblemPropertiesStatusEnum.js";
+import type { SupervisorProblem } from "../models/SupervisorProblem.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialListProblemsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    status?: CleanerProblemPropertiesStatusEnum | null;
+    buildingId?: number | null;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: never;
+};
+
+type JanitorialListProblemsStatus200 = SupervisorProblem[];
 
 export const janitorialListProblemsQueryKey = ({
   query,
 }: Omit<JanitorialListProblemsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/janitorial/problems" }, ...(query ? [query] : [])] as const;
 
-type JanitorialListProblemsQueryKey = ReturnType<
+export type JanitorialListProblemsQueryKey = ReturnType<
   typeof janitorialListProblemsQueryKey
 >;
 
 export function janitorialListProblemsQueryOptions(
   { query }: JanitorialListProblemsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialListProblemsQueryKey({ query });
   return queryOptions<
     JanitorialListProblemsStatus200,
     ResponseErrorConfig<
-      | JanitorialListProblemsStatus401
-      | JanitorialListProblemsStatus403
-      | JanitorialListProblemsStatus422
-      | JanitorialListProblemsStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     JanitorialListProblemsStatus200,
     typeof queryKey
@@ -61,9 +72,9 @@ export function janitorialListProblemsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/problems`
  * @description Returns problem reports for the buildings the caller holds grants for (every building for janitorial.scope.manage), newest first, from cleaners and from the public QR labels. Needs janitorial.shifts.manage.
  * @summary List problem reports for my buildings
- * {@link /api/v1/janitorial/problems}
  */
 export function useJanitorialListProblems<
   TData = JanitorialListProblemsStatus200,
@@ -82,10 +93,7 @@ export function useJanitorialListProblems<
       QueryObserverOptions<
         JanitorialListProblemsStatus200,
         ResponseErrorConfig<
-          | JanitorialListProblemsStatus401
-          | JanitorialListProblemsStatus403
-          | JanitorialListProblemsStatus422
-          | JanitorialListProblemsStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -93,7 +101,16 @@ export function useJanitorialListProblems<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +132,9 @@ export function useJanitorialListProblems<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialListProblemsStatus401
-      | JanitorialListProblemsStatus403
-      | JanitorialListProblemsStatus422
-      | JanitorialListProblemsStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -7,13 +7,11 @@ export type CapResourcePublic = {
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   resource_desc: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   mime_type: string;
   size?: number | null;
@@ -21,9 +19,7 @@ export type CapResourcePublic = {
   deref_uri?: string | null;
   digest?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   sequence: number;

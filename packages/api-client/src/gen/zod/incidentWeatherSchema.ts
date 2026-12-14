@@ -5,11 +5,25 @@
 
 import * as z from "zod";
 
-export const incidentWeatherSchema = z
-  .object({
-    station: z.string(),
-    observed_at: z.union([z.iso.datetime(), z.null()]),
-    report: z.string(),
-    source: z.string(),
-  })
-  .describe("The aerodrome weather report nearest the incident's time.");
+/**
+ * IncidentWeather
+ * The aerodrome weather report nearest the incident's time.
+ */
+export const incidentWeatherSchema = z.object({
+  /**
+   * Station
+   */
+  station: z.string(),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Report
+   */
+  report: z.string(),
+  /**
+   * Source
+   */
+  source: z.string(),
+});

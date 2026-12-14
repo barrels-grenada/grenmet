@@ -5,9 +5,7 @@
 
 export type DerivationResult = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
 };

@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { orgAttendeeSchema } from "./orgAttendeeSchema.js";
 
+/**
+ * PaginatedResponse[OrgAttendee]
+ */
 export const paginatedResponseOrgAttendeeSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(orgAttendeeSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
+  /**
+   * Total Pages
+   */
   total_pages: z.int().optional().default(1),
 });

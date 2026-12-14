@@ -11,17 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsStartWipayTestCheckout } from "../clients/paymentsStartWipayTestCheckout.js";
-import type {
-  PaymentsStartWipayTestCheckoutOptions,
-  PaymentsStartWipayTestCheckoutStatus201,
-  PaymentsStartWipayTestCheckoutStatus400,
-  PaymentsStartWipayTestCheckoutStatus401,
-  PaymentsStartWipayTestCheckoutStatus403,
-  PaymentsStartWipayTestCheckoutStatus404,
-  PaymentsStartWipayTestCheckoutStatus409,
-  PaymentsStartWipayTestCheckoutStatus422,
-  PaymentsStartWipayTestCheckoutStatus503,
-} from "../models/PaymentsStartWipayTestCheckout.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentCheckoutPublic } from "../models/PaymentCheckoutPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsStartWipayTestCheckoutOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const paymentsStartWipayTestCheckoutMutationKey = () =>
   [
@@ -32,20 +33,23 @@ export function paymentsStartWipayTestCheckoutMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsStartWipayTestCheckoutMutationKey();
   return mutationOptions<
-    PaymentsStartWipayTestCheckoutStatus201,
+    PaymentCheckoutPublic,
     ResponseErrorConfig<
-      | PaymentsStartWipayTestCheckoutStatus400
-      | PaymentsStartWipayTestCheckoutStatus401
-      | PaymentsStartWipayTestCheckoutStatus403
-      | PaymentsStartWipayTestCheckoutStatus404
-      | PaymentsStartWipayTestCheckoutStatus409
-      | PaymentsStartWipayTestCheckoutStatus422
-      | PaymentsStartWipayTestCheckoutStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     PaymentsStartWipayTestCheckoutOptions,
     TContext
@@ -62,28 +66,37 @@ export function paymentsStartWipayTestCheckoutMutationOptions<
 }
 
 /**
+ * `POST /api/v1/payments/org/merchant-accounts/wipay/test-checkout`
  * @description Creates a sandbox checkout of 1.00 XCD with no booking or customer. Its verified success records the sandbox proof that live approval needs. The account must be set to sandbox and enabled.
  * @summary Start the business's WiPay sandbox test checkout
- * {@link /api/v1/payments/org/merchant-accounts/wipay/test-checkout}
  */
 export function usePaymentsStartWipayTestCheckout<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsStartWipayTestCheckoutStatus201,
+      PaymentCheckoutPublic,
       ResponseErrorConfig<
-        | PaymentsStartWipayTestCheckoutStatus400
-        | PaymentsStartWipayTestCheckoutStatus401
-        | PaymentsStartWipayTestCheckoutStatus403
-        | PaymentsStartWipayTestCheckoutStatus404
-        | PaymentsStartWipayTestCheckoutStatus409
-        | PaymentsStartWipayTestCheckoutStatus422
-        | PaymentsStartWipayTestCheckoutStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | unknown
       >,
       PaymentsStartWipayTestCheckoutOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,30 +108,30 @@ export function usePaymentsStartWipayTestCheckout<TContext>(
   const baseOptions = paymentsStartWipayTestCheckoutMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsStartWipayTestCheckoutStatus201,
+    PaymentCheckoutPublic,
     ResponseErrorConfig<
-      | PaymentsStartWipayTestCheckoutStatus400
-      | PaymentsStartWipayTestCheckoutStatus401
-      | PaymentsStartWipayTestCheckoutStatus403
-      | PaymentsStartWipayTestCheckoutStatus404
-      | PaymentsStartWipayTestCheckoutStatus409
-      | PaymentsStartWipayTestCheckoutStatus422
-      | PaymentsStartWipayTestCheckoutStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     PaymentsStartWipayTestCheckoutOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsStartWipayTestCheckoutStatus201,
+    PaymentCheckoutPublic,
     ResponseErrorConfig<
-      | PaymentsStartWipayTestCheckoutStatus400
-      | PaymentsStartWipayTestCheckoutStatus401
-      | PaymentsStartWipayTestCheckoutStatus403
-      | PaymentsStartWipayTestCheckoutStatus404
-      | PaymentsStartWipayTestCheckoutStatus409
-      | PaymentsStartWipayTestCheckoutStatus422
-      | PaymentsStartWipayTestCheckoutStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     PaymentsStartWipayTestCheckoutOptions,
     TContext
@@ -130,15 +143,15 @@ export function usePaymentsStartWipayTestCheckout<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsStartWipayTestCheckoutStatus201,
+    PaymentCheckoutPublic,
     ResponseErrorConfig<
-      | PaymentsStartWipayTestCheckoutStatus400
-      | PaymentsStartWipayTestCheckoutStatus401
-      | PaymentsStartWipayTestCheckoutStatus403
-      | PaymentsStartWipayTestCheckoutStatus404
-      | PaymentsStartWipayTestCheckoutStatus409
-      | PaymentsStartWipayTestCheckoutStatus422
-      | PaymentsStartWipayTestCheckoutStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     PaymentsStartWipayTestCheckoutOptions,
     TContext

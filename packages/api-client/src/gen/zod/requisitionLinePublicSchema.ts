@@ -5,14 +5,44 @@
 
 import * as z from "zod";
 
+/**
+ * RequisitionLinePublic
+ */
 export const requisitionLinePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Item Id
+   */
   item_id: z.uuid(),
+  /**
+   * Sku
+   */
   sku: z.string(),
+  /**
+   * Item Name
+   */
   item_name: z.string(),
+  /**
+   * Category
+   */
   category: z.string(),
+  /**
+   * Unit
+   */
   unit: z.string(),
+  /**
+   * Requested Quantity
+   */
   requested_quantity: z.int(),
-  approved_quantity: z.union([z.int(), z.null()]),
+  /**
+   * Approved Quantity
+   */
+  approved_quantity: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Delivered Quantity
+   */
   delivered_quantity: z.int(),
 });

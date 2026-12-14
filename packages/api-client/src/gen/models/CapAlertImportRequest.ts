@@ -8,13 +8,11 @@ import type { CapAlertImportRequestPropertiesSourceEnum } from "./CapAlertImport
 export type CapAlertImportRequest = {
   /**
    * @default 'xml'
-   * @type string | undefined
    */
   source?: CapAlertImportRequestPropertiesSourceEnum;
   /**
    * @minLength 1
    * @maxLength 5242880
-   * @type string
    */
   value: string;
 };

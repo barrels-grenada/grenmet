@@ -10,13 +10,20 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authRecoverPasswordStatus200Schema = messageSchema;
 
-export const authRecoverPasswordStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authRecoverPasswordStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authrecoverpassword
+ */
 export const authRecoverPasswordStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -30,4 +37,7 @@ export const authRecoverPasswordErrorSchema = z.union([
   authRecoverPasswordStatus429Schema,
 ]);
 
+/**
+ * EmailRequest
+ */
 export const authRecoverPasswordBodySchema = emailRequestSchema;

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * TransportWeekday
+ */
 export const transportWeekdaySchema = z.enum([
   "monday",
   "tuesday",

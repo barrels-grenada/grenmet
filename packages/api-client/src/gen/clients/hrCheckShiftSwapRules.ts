@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCheckShiftSwapRulesOptions,
-  HrCheckShiftSwapRulesResponses,
-} from "../models/HrCheckShiftSwapRules.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRuleCheckPublic } from "../models/ShiftSwapRuleCheckPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCheckShiftSwapRulesResponses = {
+  "200": ShiftSwapRuleCheckPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/shift-swaps/{shift_swap_id}/rule-check`
  * @description Return the roster rule breaches this exchange would introduce for the two employees, and short notice for each exchanged date. Final approval of an exchange with breaches needs a rule_override_reason. Available to the two employees and to holders of roster.view in the department scope.
  * @summary Check a shift exchange against department roster rules
- * {@link /api/v1/hr/shift-swaps/:shift_swap_id/rule-check}
  */
 export function hrCheckShiftSwapRules<ThrowOnError extends boolean = true>(
-  options: Options<HrCheckShiftSwapRulesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        shift_swap_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCheckShiftSwapRulesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrCheckShiftSwapRulesResponses, ThrowOnError>
+  >(
+    apiClient<HrCheckShiftSwapRulesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/shift-swaps/{shift_swap_id}/rule-check",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCheckShiftSwapRulesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

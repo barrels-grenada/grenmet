@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ClockPunchApprove
+ */
 export const clockPunchApproveSchema = z.object({
-  note: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

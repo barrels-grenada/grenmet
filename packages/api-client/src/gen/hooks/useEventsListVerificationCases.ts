@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListVerificationCases } from "../clients/eventsListVerificationCases.js";
-import type {
-  EventsListVerificationCasesOptions,
-  EventsListVerificationCasesStatus200,
-  EventsListVerificationCasesStatus401,
-  EventsListVerificationCasesStatus403,
-  EventsListVerificationCasesStatus404,
-  EventsListVerificationCasesStatus422,
-} from "../models/EventsListVerificationCases.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VerificationCaseList } from "../models/VerificationCaseList.js";
+import type { VerificationStatus } from "../models/VerificationStatus.js";
+
+type EventsListVerificationCasesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    status?: VerificationStatus;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const eventsListVerificationCasesQueryKey = ({
   query,
@@ -29,26 +37,26 @@ export const eventsListVerificationCasesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EventsListVerificationCasesQueryKey = ReturnType<
+export type EventsListVerificationCasesQueryKey = ReturnType<
   typeof eventsListVerificationCasesQueryKey
 >;
 
 export function eventsListVerificationCasesQueryOptions(
   { query }: EventsListVerificationCasesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListVerificationCasesQueryKey({ query });
   return queryOptions<
-    EventsListVerificationCasesStatus200,
+    VerificationCaseList,
     ResponseErrorConfig<
-      | EventsListVerificationCasesStatus401
-      | EventsListVerificationCasesStatus403
-      | EventsListVerificationCasesStatus404
-      | EventsListVerificationCasesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    EventsListVerificationCasesStatus200,
+    VerificationCaseList,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +72,13 @@ export function eventsListVerificationCasesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/admin/moderation/organisers`
  * @description Organisers by verification status (default `pending`), oldest request first. Moderators and superusers.
  * @summary List organiser verification cases
- * {@link /api/v1/admin/moderation/organisers}
  */
 export function useEventsListVerificationCases<
-  TData = EventsListVerificationCasesStatus200,
-  TQueryData = EventsListVerificationCasesStatus200,
+  TData = VerificationCaseList,
+  TQueryData = VerificationCaseList,
   TQueryKey extends QueryKey = EventsListVerificationCasesQueryKey,
 >(
   {
@@ -83,12 +91,9 @@ export function useEventsListVerificationCases<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsListVerificationCasesStatus200,
+        VerificationCaseList,
         ResponseErrorConfig<
-          | EventsListVerificationCasesStatus401
-          | EventsListVerificationCasesStatus403
-          | EventsListVerificationCasesStatus404
-          | EventsListVerificationCasesStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +101,16 @@ export function useEventsListVerificationCases<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,14 +133,9 @@ export function useEventsListVerificationCases<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsListVerificationCasesStatus401
-      | EventsListVerificationCasesStatus403
-      | EventsListVerificationCasesStatus404
-      | EventsListVerificationCasesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

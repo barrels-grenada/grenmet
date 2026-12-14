@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { contactsUpsertOrgContact } from "../clients/contactsUpsertOrgContact.js";
-import type {
-  ContactsUpsertOrgContactOptions,
-  ContactsUpsertOrgContactStatus200,
-  ContactsUpsertOrgContactStatus400,
-  ContactsUpsertOrgContactStatus401,
-  ContactsUpsertOrgContactStatus403,
-  ContactsUpsertOrgContactStatus404,
-  ContactsUpsertOrgContactStatus409,
-  ContactsUpsertOrgContactStatus422,
-} from "../models/ContactsUpsertOrgContact.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactCreate } from "../models/ContactCreate.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsUpsertOrgContactOptions = {
+  body: ContactCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const contactsUpsertOrgContactMutationKey = () =>
   [{ url: "/api/v1/contacts/org/contacts" }] as const;
 
 export function contactsUpsertOrgContactMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = contactsUpsertOrgContactMutationKey();
   return mutationOptions<
-    ContactsUpsertOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsUpsertOrgContactStatus400
-      | ContactsUpsertOrgContactStatus401
-      | ContactsUpsertOrgContactStatus403
-      | ContactsUpsertOrgContactStatus404
-      | ContactsUpsertOrgContactStatus409
-      | ContactsUpsertOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsUpsertOrgContactOptions,
     TContext
@@ -57,27 +63,36 @@ export function contactsUpsertOrgContactMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/contacts/org/contacts`
  * @description Idempotent on the email address: an existing contact is returned with blank details filled in. Recorded with source `manual`.
  * @summary Add or update a contact by email
- * {@link /api/v1/contacts/org/contacts}
  */
 export function useContactsUpsertOrgContact<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ContactsUpsertOrgContactStatus200,
+      ContactDetailPublic,
       ResponseErrorConfig<
-        | ContactsUpsertOrgContactStatus400
-        | ContactsUpsertOrgContactStatus401
-        | ContactsUpsertOrgContactStatus403
-        | ContactsUpsertOrgContactStatus404
-        | ContactsUpsertOrgContactStatus409
-        | ContactsUpsertOrgContactStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       ContactsUpsertOrgContactOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useContactsUpsertOrgContact<TContext>(
   const baseOptions = contactsUpsertOrgContactMutationOptions(
     config
   ) as UseMutationOptions<
-    ContactsUpsertOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsUpsertOrgContactStatus400
-      | ContactsUpsertOrgContactStatus401
-      | ContactsUpsertOrgContactStatus403
-      | ContactsUpsertOrgContactStatus404
-      | ContactsUpsertOrgContactStatus409
-      | ContactsUpsertOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsUpsertOrgContactOptions,
     TContext
   >;
 
   return useMutation<
-    ContactsUpsertOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsUpsertOrgContactStatus400
-      | ContactsUpsertOrgContactStatus401
-      | ContactsUpsertOrgContactStatus403
-      | ContactsUpsertOrgContactStatus404
-      | ContactsUpsertOrgContactStatus409
-      | ContactsUpsertOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsUpsertOrgContactOptions,
     TContext
@@ -122,14 +137,14 @@ export function useContactsUpsertOrgContact<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ContactsUpsertOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsUpsertOrgContactStatus400
-      | ContactsUpsertOrgContactStatus401
-      | ContactsUpsertOrgContactStatus403
-      | ContactsUpsertOrgContactStatus404
-      | ContactsUpsertOrgContactStatus409
-      | ContactsUpsertOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsUpsertOrgContactOptions,
     TContext

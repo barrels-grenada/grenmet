@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { organisationCatalogueSchema } from "./organisationCatalogueSchema.js";
 
+/**
+ * OrganisationPreview
+ */
 export const organisationPreviewSchema = z.object({
+  /**
+   * OrganisationCatalogue
+   */
   catalogue: organisationCatalogueSchema,
+  /**
+   * Missing Departments
+   */
   missing_departments: z.array(z.string()).optional(),
+  /**
+   * Missing Units
+   */
   missing_units: z.array(z.string()).optional(),
+  /**
+   * Missing Positions
+   */
   missing_positions: z.array(z.string()).optional(),
+  /**
+   * Conflicts
+   */
   conflicts: z.array(z.string()).optional(),
+  /**
+   * Gms Staff By Grade
+   */
   gms_staff_by_grade: z.record(z.string(), z.int()).optional(),
+  /**
+   * Gms Differences
+   */
   gms_differences: z.array(z.string()).optional(),
 });

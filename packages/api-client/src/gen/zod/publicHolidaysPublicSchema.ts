@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { publicHolidayPublicSchema } from "./publicHolidayPublicSchema.js";
 
+/**
+ * PublicHolidaysPublic
+ */
 export const publicHolidaysPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(publicHolidayPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

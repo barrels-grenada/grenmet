@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * PayRunKind
+ */
 export const payRunKindSchema = z.enum(["REGULAR", "ADJUSTMENT"]);

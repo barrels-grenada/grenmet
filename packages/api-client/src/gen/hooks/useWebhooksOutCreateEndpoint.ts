@@ -11,35 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { webhooksOutCreateEndpoint } from "../clients/webhooksOutCreateEndpoint.js";
-import type {
-  WebhooksOutCreateEndpointOptions,
-  WebhooksOutCreateEndpointStatus201,
-  WebhooksOutCreateEndpointStatus400,
-  WebhooksOutCreateEndpointStatus401,
-  WebhooksOutCreateEndpointStatus403,
-  WebhooksOutCreateEndpointStatus404,
-  WebhooksOutCreateEndpointStatus409,
-  WebhooksOutCreateEndpointStatus422,
-} from "../models/WebhooksOutCreateEndpoint.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookEndpointCreate } from "../models/WebhookEndpointCreate.js";
+import type { WebhookEndpointCreated } from "../models/WebhookEndpointCreated.js";
+
+type WebhooksOutCreateEndpointOptions = {
+  body: WebhookEndpointCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const webhooksOutCreateEndpointMutationKey = () =>
   [{ url: "/api/v1/webhooks-out/org/endpoints" }] as const;
 
 export function webhooksOutCreateEndpointMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = webhooksOutCreateEndpointMutationKey();
   return mutationOptions<
-    WebhooksOutCreateEndpointStatus201,
+    WebhookEndpointCreated,
     ResponseErrorConfig<
-      | WebhooksOutCreateEndpointStatus400
-      | WebhooksOutCreateEndpointStatus401
-      | WebhooksOutCreateEndpointStatus403
-      | WebhooksOutCreateEndpointStatus404
-      | WebhooksOutCreateEndpointStatus409
-      | WebhooksOutCreateEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutCreateEndpointOptions,
     TContext
@@ -57,27 +57,31 @@ export function webhooksOutCreateEndpointMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/webhooks-out/org/endpoints`
  * @description https only; the host must resolve to public addresses. The response holds the signing secret (`whsec_...`) once: store it, it is never shown again.
  * @summary Register a webhook endpoint
- * {@link /api/v1/webhooks-out/org/endpoints}
  */
 export function useWebhooksOutCreateEndpoint<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WebhooksOutCreateEndpointStatus201,
+      WebhookEndpointCreated,
       ResponseErrorConfig<
-        | WebhooksOutCreateEndpointStatus400
-        | WebhooksOutCreateEndpointStatus401
-        | WebhooksOutCreateEndpointStatus403
-        | WebhooksOutCreateEndpointStatus404
-        | WebhooksOutCreateEndpointStatus409
-        | WebhooksOutCreateEndpointStatus422
+        ApiError | ApiError | ApiError | ApiError | ApiError | unknown
       >,
       WebhooksOutCreateEndpointOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +93,18 @@ export function useWebhooksOutCreateEndpoint<TContext>(
   const baseOptions = webhooksOutCreateEndpointMutationOptions(
     config
   ) as UseMutationOptions<
-    WebhooksOutCreateEndpointStatus201,
+    WebhookEndpointCreated,
     ResponseErrorConfig<
-      | WebhooksOutCreateEndpointStatus400
-      | WebhooksOutCreateEndpointStatus401
-      | WebhooksOutCreateEndpointStatus403
-      | WebhooksOutCreateEndpointStatus404
-      | WebhooksOutCreateEndpointStatus409
-      | WebhooksOutCreateEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutCreateEndpointOptions,
     TContext
   >;
 
   return useMutation<
-    WebhooksOutCreateEndpointStatus201,
+    WebhookEndpointCreated,
     ResponseErrorConfig<
-      | WebhooksOutCreateEndpointStatus400
-      | WebhooksOutCreateEndpointStatus401
-      | WebhooksOutCreateEndpointStatus403
-      | WebhooksOutCreateEndpointStatus404
-      | WebhooksOutCreateEndpointStatus409
-      | WebhooksOutCreateEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutCreateEndpointOptions,
     TContext
@@ -122,14 +116,9 @@ export function useWebhooksOutCreateEndpoint<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WebhooksOutCreateEndpointStatus201,
+    WebhookEndpointCreated,
     ResponseErrorConfig<
-      | WebhooksOutCreateEndpointStatus400
-      | WebhooksOutCreateEndpointStatus401
-      | WebhooksOutCreateEndpointStatus403
-      | WebhooksOutCreateEndpointStatus404
-      | WebhooksOutCreateEndpointStatus409
-      | WebhooksOutCreateEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutCreateEndpointOptions,
     TContext

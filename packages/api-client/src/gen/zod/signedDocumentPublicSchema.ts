@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * SignedDocumentPublic
+ */
 export const signedDocumentPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Entity Type
+   */
   entity_type: z.string(),
+  /**
+   * Entity Id
+   */
   entity_id: z.uuid(),
+  /**
+   * Revision
+   */
   revision: z.int().optional().default(1),
-  supersedes_document_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Supersedes Document Id
+   */
+  supersedes_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Signer Name
+   */
   signer_name: z.string(),
+  /**
+   * Signed At
+   */
   signed_at: z.iso.datetime(),
+  /**
+   * Sha256
+   */
   sha256: z.string(),
 });

@@ -7,19 +7,49 @@ import * as z from "zod";
 import { entryKindSchema } from "./entryKindSchema.js";
 import { entryStatusSchema } from "./entryStatusSchema.js";
 
-export const rewardsOrgEntryPublicSchema = z
-  .object({
-    id: z.uuid(),
-    program_id: z.uuid(),
-    program_name: z.string(),
-    kind: entryKindSchema,
-    amount: z.int(),
-    status: entryStatusSchema,
-    source_type: z.union([z.string(), z.null()]),
-    reason: z.union([z.string(), z.null()]),
-    created_at: z.iso.datetime(),
-    settled_at: z.union([z.iso.datetime(), z.null()]),
-  })
-  .describe(
-    "A ledger entry as the funding organisation sees it: no account identity."
-  );
+/**
+ * RewardsOrgEntryPublic
+ * A ledger entry as the funding organisation sees it: no account identity.
+ */
+export const rewardsOrgEntryPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Program Id
+   */
+  program_id: z.uuid(),
+  /**
+   * Program Name
+   */
+  program_name: z.string(),
+  /**
+   * EntryKind
+   */
+  kind: entryKindSchema,
+  /**
+   * Amount
+   */
+  amount: z.int(),
+  /**
+   * EntryStatus
+   */
+  status: entryStatusSchema,
+  /**
+   * Source Type
+   */
+  source_type: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Settled At
+   */
+  settled_at: z.union([z.iso.datetime(), z.null().nullable()]),
+});

@@ -4,35 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListExternalCalendarsOptions,
-  BookingsListExternalCalendarsResponses,
-} from "../models/BookingsListExternalCalendars.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ExternalCalendarFeedPublic } from "../models/ExternalCalendarFeedPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListExternalCalendarsResponses = {
+  "200": ExternalCalendarFeedPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/external-calendars`
  * @description Each provider's external ICS calendar: when it last read, whether it is stale, and how many recurring series it could not expand. The address shows its host only.
  * @summary List external calendars
- * {@link /api/v1/bookings/org/external-calendars}
  */
 export function bookingsListExternalCalendars<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsListExternalCalendarsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsListExternalCalendarsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsListExternalCalendarsResponses, ThrowOnError>
+  >(
+    apiClient<BookingsListExternalCalendarsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/external-calendars",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsListExternalCalendarsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

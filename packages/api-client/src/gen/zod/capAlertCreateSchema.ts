@@ -10,19 +10,64 @@ import { capReferenceCreateSchema } from "./capReferenceCreateSchema.js";
 import { capScopeSchema } from "./capScopeSchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
 
+/**
+ * CapAlertCreate
+ */
 export const capAlertCreateSchema = z.object({
-  identifier: z.union([z.string().max(255), z.null()]).optional(),
-  sender: z.union([z.string().max(255), z.null()]).optional(),
-  sent: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Identifier
+   */
+  identifier: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Sender
+   */
+  sender: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Sent
+   */
+  sent: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * CapStatus
+   */
   status: capStatusSchema.optional().default("Draft"),
+  /**
+   * CapMessageType
+   */
   msg_type: capMessageTypeSchema.optional().default("Alert"),
-  source: z.union([z.string().max(255), z.null()]).optional(),
+  /**
+   * Source
+   */
+  source: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * CapScope
+   */
   scope: capScopeSchema.optional().default("Public"),
-  restriction: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Restriction
+   */
+  restriction: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Addresses
+   */
   addresses: z.array(z.string()).optional(),
+  /**
+   * Codes
+   */
   codes: z.array(z.string()).optional(),
-  note: z.union([z.string().max(2000), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * References
+   */
   references: z.array(capReferenceCreateSchema).optional(),
+  /**
+   * Incidents
+   */
   incidents: z.array(z.string()).optional(),
+  /**
+   * Info
+   */
   info: z.array(capInfoCreateSchema).optional(),
 });

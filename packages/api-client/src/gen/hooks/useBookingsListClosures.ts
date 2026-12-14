@@ -11,44 +11,56 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListClosures } from "../clients/bookingsListClosures.js";
-import type {
-  BookingsListClosuresOptions,
-  BookingsListClosuresStatus200,
-  BookingsListClosuresStatus400,
-  BookingsListClosuresStatus401,
-  BookingsListClosuresStatus403,
-  BookingsListClosuresStatus404,
-  BookingsListClosuresStatus422,
-} from "../models/BookingsListClosures.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingClosurePublic } from "../models/BookingClosurePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListClosuresOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    ends_on_from?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type BookingsListClosuresStatus200 = BookingClosurePublic[];
 
 export const bookingsListClosuresQueryKey = ({
   query,
-}: Omit<BookingsListClosuresOptions, "headers"> = {}) =>
+  headers,
+}: Omit<BookingsListClosuresOptions, "headers"> & {
+  headers?: BookingsListClosuresOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/bookings/org/closures" },
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsListClosuresQueryKey = ReturnType<
+export type BookingsListClosuresQueryKey = ReturnType<
   typeof bookingsListClosuresQueryKey
 >;
 
 export function bookingsListClosuresQueryOptions(
   { query, headers }: BookingsListClosuresOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListClosuresQueryKey({ query });
+  const queryKey = bookingsListClosuresQueryKey({ query, headers });
   return queryOptions<
     BookingsListClosuresStatus200,
     ResponseErrorConfig<
-      | BookingsListClosuresStatus400
-      | BookingsListClosuresStatus401
-      | BookingsListClosuresStatus403
-      | BookingsListClosuresStatus404
-      | BookingsListClosuresStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsListClosuresStatus200,
     typeof queryKey
@@ -67,9 +79,9 @@ export function bookingsListClosuresQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/closures`
  * @description Days the business is closed for every provider, earliest first. Pass `ends_on_from` to list only closures that have not yet ended.
  * @summary List whole-business closures
- * {@link /api/v1/bookings/org/closures}
  */
 export function useBookingsListClosures<
   TData = BookingsListClosuresStatus200,
@@ -92,11 +104,7 @@ export function useBookingsListClosures<
       QueryObserverOptions<
         BookingsListClosuresStatus200,
         ResponseErrorConfig<
-          | BookingsListClosuresStatus400
-          | BookingsListClosuresStatus401
-          | BookingsListClosuresStatus403
-          | BookingsListClosuresStatus404
-          | BookingsListClosuresStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +112,16 @@ export function useBookingsListClosures<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +144,9 @@ export function useBookingsListClosures<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListClosuresStatus400
-      | BookingsListClosuresStatus401
-      | BookingsListClosuresStatus403
-      | BookingsListClosuresStatus404
-      | BookingsListClosuresStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

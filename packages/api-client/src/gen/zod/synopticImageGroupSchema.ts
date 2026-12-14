@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { synopticSlotsSchema } from "./synopticSlotsSchema.js";
 
+/**
+ * SynopticImageGroup
+ */
 export const synopticImageGroupSchema = z.object({
+  /**
+   * Productkey
+   */
   productKey: z.string().optional().default(""),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * SynopticSlots
+   */
   synopticImages: synopticSlotsSchema,
 });

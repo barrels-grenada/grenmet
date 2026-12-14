@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 
-export const baseUnitSchema = z
-  .enum(["each", "kg", "g", "l", "ml"])
-  .describe(
-    "The unit a product is counted in. Quantities arrive with the stock slice."
-  );
+/**
+ * BaseUnit
+ * The unit a product is counted in. Quantities arrive with the stock slice.
+ */
+export const baseUnitSchema = z.enum(["each", "kg", "g", "l", "ml"]);

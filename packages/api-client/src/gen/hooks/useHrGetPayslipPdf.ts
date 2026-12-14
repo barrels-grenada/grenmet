@@ -11,18 +11,19 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetPayslipPdf } from "../clients/hrGetPayslipPdf.js";
-import type {
-  HrGetPayslipPdfOptions,
-  HrGetPayslipPdfStatus200,
-  HrGetPayslipPdfStatus400,
-  HrGetPayslipPdfStatus401,
-  HrGetPayslipPdfStatus403,
-  HrGetPayslipPdfStatus404,
-  HrGetPayslipPdfStatus409,
-  HrGetPayslipPdfStatus422,
-  HrGetPayslipPdfStatus429,
-} from "../models/HrGetPayslipPdf.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPayslipPdfOptions = {
+  body?: never;
+  path: {
+    payslip_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetPayslipPdfQueryKey = ({
   path,
@@ -31,27 +32,32 @@ export const hrGetPayslipPdfQueryKey = ({
     { url: "/api/v1/hr/payroll/payslips/:payslip_id/pdf", params: path },
   ] as const;
 
-type HrGetPayslipPdfQueryKey = ReturnType<typeof hrGetPayslipPdfQueryKey>;
+export type HrGetPayslipPdfQueryKey = ReturnType<
+  typeof hrGetPayslipPdfQueryKey
+>;
 
 export function hrGetPayslipPdfQueryOptions(
   { path }: HrGetPayslipPdfOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetPayslipPdfQueryKey({ path });
   return queryOptions<
-    HrGetPayslipPdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | HrGetPayslipPdfStatus400
-      | HrGetPayslipPdfStatus401
-      | HrGetPayslipPdfStatus403
-      | HrGetPayslipPdfStatus404
-      | HrGetPayslipPdfStatus409
-      | HrGetPayslipPdfStatus422
-      | HrGetPayslipPdfStatus429
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
-    HrGetPayslipPdfStatus200,
+    Blob,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +73,13 @@ export function hrGetPayslipPdfQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/payslips/{payslip_id}/pdf`
  * @description Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification. Rate limited per user. Sent private and never cached or sniffed.
  * @summary Download a payslip PDF
- * {@link /api/v1/hr/payroll/payslips/:payslip_id/pdf}
  */
 export function useHrGetPayslipPdf<
-  TData = HrGetPayslipPdfStatus200,
-  TQueryData = HrGetPayslipPdfStatus200,
+  TData = Blob,
+  TQueryData = Blob,
   TQueryKey extends QueryKey = HrGetPayslipPdfQueryKey,
 >(
   {
@@ -86,15 +92,15 @@ export function useHrGetPayslipPdf<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetPayslipPdfStatus200,
+        Blob,
         ResponseErrorConfig<
-          | HrGetPayslipPdfStatus400
-          | HrGetPayslipPdfStatus401
-          | HrGetPayslipPdfStatus403
-          | HrGetPayslipPdfStatus404
-          | HrGetPayslipPdfStatus409
-          | HrGetPayslipPdfStatus422
-          | HrGetPayslipPdfStatus429
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
+          | ApiError
         >,
         TData,
         TQueryData,
@@ -102,7 +108,16 @@ export function useHrGetPayslipPdf<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,17 +137,15 @@ export function useHrGetPayslipPdf<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetPayslipPdfStatus400
-      | HrGetPayslipPdfStatus401
-      | HrGetPayslipPdfStatus403
-      | HrGetPayslipPdfStatus404
-      | HrGetPayslipPdfStatus409
-      | HrGetPayslipPdfStatus422
-      | HrGetPayslipPdfStatus429
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

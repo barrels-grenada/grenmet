@@ -8,23 +8,65 @@ import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemP
 import { tropicalSystemPublicPropertiesStatusEnumSchema } from "./tropicalSystemPublicPropertiesStatusEnumSchema.js";
 import { tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema } from "./tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema.js";
 
+/**
+ * TropicalSystemRead
+ */
 export const tropicalSystemReadSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Season
+   */
   season: z.int(),
+  /**
+   * Sequence
+   */
   sequence: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
   feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
-  nhc_storm_id: z.union([z.string(), z.null()]),
-  nhc_invest_id: z.union([z.string(), z.null()]),
+  /**
+   * Nhc Storm Id
+   */
+  nhc_storm_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Nhc Invest Id
+   */
+  nhc_invest_id: z.union([z.string(), z.null().nullable()]),
   status: tropicalSystemPublicPropertiesStatusEnumSchema,
+  /**
+   * Closed Reason
+   */
   closed_reason: z.union([
     tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema,
-    z.null(),
+    z.null().nullable(),
   ]),
-  continued_as_id: z.union([z.uuid(), z.null()]),
-  first_issued_at: z.union([z.iso.datetime(), z.null()]),
-  last_issued_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Continued As Id
+   */
+  continued_as_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * First Issued At
+   */
+  first_issued_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Last Issued At
+   */
+  last_issued_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetPredefinedAreasOptions,
-  CapGetPredefinedAreasResponses,
-} from "../models/CapGetPredefinedAreas.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapPredefinedAreaPublic } from "../models/CapPredefinedAreaPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetPredefinedAreasResponses = {
+  "200": CapPredefinedAreaPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/areas/predefined`
  * @description Returns predefined geographic areas available for selection in CAP alerts.
  * @summary List predefined CAP areas
- * {@link /api/v1/cap/areas/predefined}
  */
 export function capGetPredefinedAreas<ThrowOnError extends boolean = true>(
-  options: Options<CapGetPredefinedAreasOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetPredefinedAreasResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapGetPredefinedAreasResponses, ThrowOnError>
+  >(
+    apiClient<CapGetPredefinedAreasResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/areas/predefined",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetPredefinedAreasResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

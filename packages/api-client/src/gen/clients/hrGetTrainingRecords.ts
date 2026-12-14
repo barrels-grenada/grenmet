@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetTrainingRecordsOptions,
-  HrGetTrainingRecordsResponses,
-} from "../models/HrGetTrainingRecords.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TrainingRecordList } from "../models/TrainingRecordList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTrainingRecordsResponses = {
+  "200": TrainingRecordList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/training-records`
  * @description Own history or history within active training read/manage grants. Scope is applied before pagination.
  * @summary Read employee training history
- * {@link /api/v1/hr/training-records}
  */
 export function hrGetTrainingRecords<ThrowOnError extends boolean = true>(
-  options: Options<HrGetTrainingRecordsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        organisation_id: string;
+        user_id?: string | null;
+        include_archived?: boolean;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetTrainingRecordsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetTrainingRecordsResponses, ThrowOnError>>(
+    apiClient<HrGetTrainingRecordsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/training-records",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetTrainingRecordsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

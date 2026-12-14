@@ -9,60 +9,85 @@ import { bodyTicketingImportOrgTicketsSchema } from "./bodyTicketingImportOrgTic
 import { ticketingImportReportSchema } from "./ticketingImportReportSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingImportOrgTicketsPathEventIdSchema = z.uuid();
 
+/**
+ * Dry Run
+ * Check only. Writes nothing when true.
+ */
 export const ticketingImportOrgTicketsQueryDryRunSchema = z
   .boolean()
   .optional()
-  .default(true)
-  .describe("Check only. Writes nothing when true.");
+  .default(true);
 
+/**
+ * Allow Number As Barcode
+ * Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag.
+ */
 export const ticketingImportOrgTicketsQueryAllowNumberAsBarcodeSchema = z
   .boolean()
   .optional()
-  .default(false)
-  .describe(
-    "Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag."
-  );
+  .default(false);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.
+ */
 export const ticketingImportOrgTicketsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * TicketingImportReport
+ */
 export const ticketingImportOrgTicketsStatus200Schema =
   ticketingImportReportSchema;
 
-export const ticketingImportOrgTicketsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportOrgTicketsStatus400Schema = apiErrorSchema;
 
-export const ticketingImportOrgTicketsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportOrgTicketsStatus401Schema = apiErrorSchema;
 
-export const ticketingImportOrgTicketsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportOrgTicketsStatus403Schema = apiErrorSchema;
 
-export const ticketingImportOrgTicketsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportOrgTicketsStatus404Schema = apiErrorSchema;
 
-export const ticketingImportOrgTicketsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportOrgTicketsStatus409Schema = apiErrorSchema;
 
-export const ticketingImportOrgTicketsStatus413Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportOrgTicketsStatus413Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingImportOrgTicketsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingImportOrgTicketsResponseSchema =
   ticketingImportOrgTicketsStatus200Schema;
@@ -77,33 +102,23 @@ export const ticketingImportOrgTicketsErrorSchema = z.union([
   ticketingImportOrgTicketsStatus422Schema,
 ]);
 
+/**
+ * Body_ticketingImportOrgTickets
+ */
 export const ticketingImportOrgTicketsBodySchema =
   bodyTicketingImportOrgTicketsSchema;
 
 export const ticketingImportOrgTicketsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingImportOrgTicketsPathEventIdSchema,
 });
 
 export const ticketingImportOrgTicketsQuerySchema = z.object({
-  dry_run: z
-    .boolean()
-    .optional()
-    .default(true)
-    .describe("Check only. Writes nothing when true."),
-  allow_number_as_barcode: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag."
-    ),
+  dry_run: ticketingImportOrgTicketsQueryDryRunSchema,
+  allow_number_as_barcode:
+    ticketingImportOrgTicketsQueryAllowNumberAsBarcodeSchema,
 });
 
 export const ticketingImportOrgTicketsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-    ),
+  "X-Barrels-Organisation":
+    ticketingImportOrgTicketsHeaderXBarrelsOrganisationSchema,
 });

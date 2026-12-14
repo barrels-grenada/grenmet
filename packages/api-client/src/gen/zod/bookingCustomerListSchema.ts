@@ -6,13 +6,26 @@
 import * as z from "zod";
 import { bookingCustomerListItemSchema } from "./bookingCustomerListItemSchema.js";
 
-export const bookingCustomerListSchema = z
-  .object({
-    total: z.int(),
-    limit: z.int(),
-    offset: z.int(),
-    customers: z.array(bookingCustomerListItemSchema),
-  })
-  .describe(
-    "One page of the business's customers. `total` counts every match so a\nclient can page with `limit` and `offset`."
-  );
+/**
+ * BookingCustomerList
+ * One page of the business's customers. `total` counts every match so a
+ * client can page with `limit` and `offset`.
+ */
+export const bookingCustomerListSchema = z.object({
+  /**
+   * Total
+   */
+  total: z.int(),
+  /**
+   * Limit
+   */
+  limit: z.int(),
+  /**
+   * Offset
+   */
+  offset: z.int(),
+  /**
+   * Customers
+   */
+  customers: z.array(bookingCustomerListItemSchema),
+});

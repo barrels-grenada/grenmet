@@ -9,31 +9,50 @@ import { connectOnboardingLinkPublicSchema } from "./connectOnboardingLinkPublic
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsCreateConnectOnboardingLinkHeaderXBarrelsOrganisationSchema =
-  z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    );
+  z.union([z.string(), z.null().nullable()]).optional();
 
+/**
+ * ConnectOnboardingLinkPublic
+ */
 export const paymentsCreateConnectOnboardingLinkStatus200Schema =
   connectOnboardingLinkPublicSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const paymentsCreateConnectOnboardingLinkStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const paymentsCreateConnectOnboardingLinkStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const paymentsCreateConnectOnboardingLinkStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsCreateConnectOnboardingLinkStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Paymentscreateconnectonboardinglink
+ */
 export const paymentsCreateConnectOnboardingLinkStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -57,10 +76,6 @@ export const paymentsCreateConnectOnboardingLinkErrorSchema = z.union([
 ]);
 
 export const paymentsCreateConnectOnboardingLinkHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    paymentsCreateConnectOnboardingLinkHeaderXBarrelsOrganisationSchema,
 });

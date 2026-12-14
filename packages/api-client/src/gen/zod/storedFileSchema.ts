@@ -6,15 +6,45 @@
 import * as z from "zod";
 import { storedFilePropertiesStatusEnumSchema } from "./storedFilePropertiesStatusEnumSchema.js";
 
+/**
+ * StoredFile
+ */
 export const storedFileSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * App
+   */
   app: z.string(),
+  /**
+   * Purpose
+   */
   purpose: z.string(),
+  /**
+   * Content Type
+   */
   content_type: z.string(),
+  /**
+   * Size Bytes
+   */
   size_bytes: z.int(),
   status: storedFilePropertiesStatusEnumSchema,
-  public_path: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Public Path
+   */
+  public_path: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  completed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Completed At
+   */
+  completed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

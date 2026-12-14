@@ -4,31 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingUnvoidOrgTicketOptions,
-  TicketingUnvoidOrgTicketResponses,
-} from "../models/TicketingUnvoidOrgTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPublic } from "../models/TicketingTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingUnvoidOrgTicketResponses = {
+  "200": TicketingTicketPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/org/tickets/{ticket_id}/unvoid`
  * @description Makes a void ticket valid again. Refused after the event closes. Needs ticketing.events.manage.
  * @summary Restore a void ticket of my organisation's event
- * {@link /api/v1/ticketing/org/tickets/:ticket_id/unvoid}
  */
 export function ticketingUnvoidOrgTicket<ThrowOnError extends boolean = true>(
-  options: Options<TicketingUnvoidOrgTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        ticket_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingUnvoidOrgTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingUnvoidOrgTicketResponses, ThrowOnError>
+  >(
+    apiClient<TicketingUnvoidOrgTicketResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/org/tickets/{ticket_id}/unvoid",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingUnvoidOrgTicketResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

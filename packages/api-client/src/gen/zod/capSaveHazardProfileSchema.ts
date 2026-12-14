@@ -9,24 +9,36 @@ import { capProfilePublicSchema } from "./capProfilePublicSchema.js";
 import { capProfileSaveSchema } from "./capProfileSaveSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Key
+ */
 export const capSaveHazardProfilePathKeySchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,99}$/);
 
+/**
+ * CapProfilePublic
+ */
 export const capSaveHazardProfileStatus201Schema = capProfilePublicSchema;
 
-export const capSaveHazardProfileStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capSaveHazardProfileStatus401Schema = apiErrorSchema;
 
-export const capSaveHazardProfileStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capSaveHazardProfileStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capSaveHazardProfileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capSaveHazardProfileResponseSchema =
   capSaveHazardProfileStatus201Schema;
@@ -37,8 +49,11 @@ export const capSaveHazardProfileErrorSchema = z.union([
   capSaveHazardProfileStatus422Schema,
 ]);
 
+/**
+ * CapProfileSave
+ */
 export const capSaveHazardProfileBodySchema = capProfileSaveSchema;
 
 export const capSaveHazardProfilePathSchema = z.object({
-  key: z.string().regex(/^[a-z][a-z0-9-]{0,99}$/),
+  key: capSaveHazardProfilePathKeySchema,
 });

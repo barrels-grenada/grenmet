@@ -40,19 +40,7 @@ const transport = createClient({
             : undefined,
       }
     );
-    return {
-      data: await response.json(),
-      status: response.status,
-      statusText: response.statusText,
-      contentType: response.headers.get("content-type") ?? undefined,
-      headers: response.headers,
-      request: new Request(
-        config.authApiBaseUrl +
-          config.authApiPrefix +
-          request.url.replace(API_PREFIX, "")
-      ),
-      response,
-    };
+    return response;
   },
 });
 export const googleStart = (body: AccountGoogleStart) =>

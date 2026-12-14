@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { clockPunchPendingPublicSchema } from "./clockPunchPendingPublicSchema.js";
 
+/**
+ * ClockPunchesPublic
+ */
 export const clockPunchesPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(clockPunchPendingPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

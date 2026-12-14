@@ -8,40 +8,58 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { customerListPublicSchema } from "./customerListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Q
+ */
 export const billingListCustomersQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const billingListCustomersQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const billingListCustomersQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * CustomerListPublic
+ */
 export const billingListCustomersStatus200Schema = customerListPublicSchema;
 
-export const billingListCustomersStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingListCustomersStatus401Schema = apiErrorSchema;
 
-export const billingListCustomersStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingListCustomersStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingListCustomersStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingListCustomersResponseSchema =
   billingListCustomersStatus200Schema;
@@ -53,19 +71,7 @@ export const billingListCustomersErrorSchema = z.union([
 ]);
 
 export const billingListCustomersQuerySchema = z.object({
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: billingListCustomersQueryQSchema,
+  page: billingListCustomersQueryPageSchema,
+  size: billingListCustomersQuerySizeSchema,
 });

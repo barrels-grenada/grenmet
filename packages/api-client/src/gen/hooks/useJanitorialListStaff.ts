@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialListStaff } from "../clients/janitorialListStaff.js";
-import type {
-  JanitorialListStaffStatus200,
-  JanitorialListStaffStatus401,
-  JanitorialListStaffStatus403,
-  JanitorialListStaffStatus422,
-  JanitorialListStaffStatus503,
-} from "../models/JanitorialListStaff.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialStaffList } from "../models/JanitorialStaffList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const janitorialListStaffQueryKey = () =>
   [{ url: "/api/v1/janitorial/staff" }] as const;
 
-type JanitorialListStaffQueryKey = ReturnType<
+export type JanitorialListStaffQueryKey = ReturnType<
   typeof janitorialListStaffQueryKey
 >;
 
 export function janitorialListStaffQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialListStaffQueryKey();
   return queryOptions<
-    JanitorialListStaffStatus200,
+    JanitorialStaffList,
     ResponseErrorConfig<
-      | JanitorialListStaffStatus401
-      | JanitorialListStaffStatus403
-      | JanitorialListStaffStatus422
-      | JanitorialListStaffStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    JanitorialListStaffStatus200,
+    JanitorialStaffList,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function janitorialListStaffQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/staff`
  * @description Returns the cleaning contractor(s) and staff, with names and emails from Barrels Login.
  * @summary List the contractor and cleaning staff
- * {@link /api/v1/janitorial/staff}
  */
 export function useJanitorialListStaff<
-  TData = JanitorialListStaffStatus200,
-  TQueryData = JanitorialListStaffStatus200,
+  TData = JanitorialStaffList,
+  TQueryData = JanitorialStaffList,
   TQueryKey extends QueryKey = JanitorialListStaffQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        JanitorialListStaffStatus200,
+        JanitorialStaffList,
         ResponseErrorConfig<
-          | JanitorialListStaffStatus401
-          | JanitorialListStaffStatus403
-          | JanitorialListStaffStatus422
-          | JanitorialListStaffStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useJanitorialListStaff<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +102,9 @@ export function useJanitorialListStaff<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialListStaffStatus401
-      | JanitorialListStaffStatus403
-      | JanitorialListStaffStatus422
-      | JanitorialListStaffStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

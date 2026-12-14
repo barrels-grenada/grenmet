@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * MovementKind
+ */
 export const movementKindSchema = z.enum(["RECEIPT", "ISSUE", "ADJUSTMENT"]);

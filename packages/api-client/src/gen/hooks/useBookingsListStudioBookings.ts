@@ -11,44 +11,55 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListStudioBookings } from "../clients/bookingsListStudioBookings.js";
-import type {
-  BookingsListStudioBookingsOptions,
-  BookingsListStudioBookingsStatus200,
-  BookingsListStudioBookingsStatus400,
-  BookingsListStudioBookingsStatus401,
-  BookingsListStudioBookingsStatus403,
-  BookingsListStudioBookingsStatus404,
-  BookingsListStudioBookingsStatus422,
-} from "../models/BookingsListStudioBookings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingAgendaItem } from "../models/BookingAgendaItem.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListStudioBookingsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    starts_from: string;
+    ends_before: string;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type BookingsListStudioBookingsStatus200 = BookingAgendaItem[];
 
 export const bookingsListStudioBookingsQueryKey = ({
   query,
-}: Omit<BookingsListStudioBookingsOptions, "headers">) =>
+  headers,
+}: Omit<BookingsListStudioBookingsOptions, "headers"> & {
+  headers?: BookingsListStudioBookingsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/bookings/org/bookings" },
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsListStudioBookingsQueryKey = ReturnType<
+export type BookingsListStudioBookingsQueryKey = ReturnType<
   typeof bookingsListStudioBookingsQueryKey
 >;
 
 export function bookingsListStudioBookingsQueryOptions(
   { query, headers }: BookingsListStudioBookingsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListStudioBookingsQueryKey({ query });
+  const queryKey = bookingsListStudioBookingsQueryKey({ query, headers });
   return queryOptions<
     BookingsListStudioBookingsStatus200,
     ResponseErrorConfig<
-      | BookingsListStudioBookingsStatus400
-      | BookingsListStudioBookingsStatus401
-      | BookingsListStudioBookingsStatus403
-      | BookingsListStudioBookingsStatus404
-      | BookingsListStudioBookingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsListStudioBookingsStatus200,
     typeof queryKey
@@ -67,9 +78,9 @@ export function bookingsListStudioBookingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/bookings`
  * @description The agenda: bookings overlapping the range, earliest first. The range may span at most 62 days (422 beyond that).
  * @summary List bookings in a period
- * {@link /api/v1/bookings/org/bookings}
  */
 export function useBookingsListStudioBookings<
   TData = BookingsListStudioBookingsStatus200,
@@ -92,11 +103,7 @@ export function useBookingsListStudioBookings<
       QueryObserverOptions<
         BookingsListStudioBookingsStatus200,
         ResponseErrorConfig<
-          | BookingsListStudioBookingsStatus400
-          | BookingsListStudioBookingsStatus401
-          | BookingsListStudioBookingsStatus403
-          | BookingsListStudioBookingsStatus404
-          | BookingsListStudioBookingsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +111,16 @@ export function useBookingsListStudioBookings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -128,15 +144,9 @@ export function useBookingsListStudioBookings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListStudioBookingsStatus400
-      | BookingsListStudioBookingsStatus401
-      | BookingsListStudioBookingsStatus403
-      | BookingsListStudioBookingsStatus404
-      | BookingsListStudioBookingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

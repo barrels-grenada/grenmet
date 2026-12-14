@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingGetReceivablesOptions,
-  BillingGetReceivablesResponses,
-} from "../models/BillingGetReceivables.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ReceivablesPublic } from "../models/ReceivablesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingGetReceivablesResponses = {
+  "200": ReceivablesPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/billing/receivables`
  * @description Open invoices with the outstanding balance, ageing buckets (current, 1-30, 31-60, 61-90, over 90 days past due) and a paginated list.
  * @summary Receivables and ageing
- * {@link /api/v1/billing/receivables}
  */
 export function billingGetReceivables<ThrowOnError extends boolean = true>(
-  options: Options<BillingGetReceivablesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<BillingGetReceivablesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BillingGetReceivablesResponses, ThrowOnError>
+  >(
+    apiClient<BillingGetReceivablesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/billing/receivables",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingGetReceivablesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

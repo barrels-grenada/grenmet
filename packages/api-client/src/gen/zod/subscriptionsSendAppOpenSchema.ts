@@ -9,26 +9,40 @@ import { appOpenRequestSchema } from "./appOpenRequestSchema.js";
 import { appOpenResultSchema } from "./appOpenResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App Id
+ */
 export const subscriptionsSendAppOpenPathAppIdSchema = z.string().max(40);
 
+/**
+ * AppOpenResult
+ */
 export const subscriptionsSendAppOpenStatus200Schema = appOpenResultSchema;
 
-export const subscriptionsSendAppOpenStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSendAppOpenStatus401Schema = apiErrorSchema;
 
-export const subscriptionsSendAppOpenStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSendAppOpenStatus403Schema = apiErrorSchema;
 
-export const subscriptionsSendAppOpenStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSendAppOpenStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsSendAppOpenStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsSendAppOpenResponseSchema =
   subscriptionsSendAppOpenStatus200Schema;
@@ -40,10 +54,12 @@ export const subscriptionsSendAppOpenErrorSchema = z.union([
   subscriptionsSendAppOpenStatus422Schema,
 ]);
 
-export const subscriptionsSendAppOpenBodySchema = appOpenRequestSchema.describe(
-  'Now open" mail for a launched app. Defaults to a dry run (counts only).'
-);
+/**
+ * AppOpenRequest
+ * Now open" mail for a launched app. Defaults to a dry run (counts only).
+ */
+export const subscriptionsSendAppOpenBodySchema = appOpenRequestSchema;
 
 export const subscriptionsSendAppOpenPathSchema = z.object({
-  app_id: z.string().max(40),
+  app_id: subscriptionsSendAppOpenPathAppIdSchema,
 });

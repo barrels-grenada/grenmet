@@ -5,44 +5,68 @@
 
 import * as z from "zod";
 
-export const bookingPublicCreateSchema = z
-  .object({
-    service_id: z.uuid(),
-    provider_id: z
-      .union([z.uuid(), z.null()])
-      .optional()
-      .describe("Omit to let the business pick any free provider."),
-    starts_at: z.iso
-      .datetime()
-      .describe("A start time from the availability list."),
-    customer_name: z.string().min(1).max(120),
-    customer_email: z.email().max(254),
-    customer_phone: z.union([z.string().max(40), z.null()]).optional(),
-    notes: z.union([z.string().max(1000), z.null()]).optional(),
-    add_on_ids: z
-      .array(z.uuid())
-      .max(5)
-      .optional()
-      .describe(
-        "Add-ons to book with the service, from the storefront's `add_ons`. Prices and lengths are read on the server."
-      ),
-    marketing_consent: z.boolean().optional().default(false),
-    rebook_reminder: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "The customer ticked the box to be emailed a reminder to book again (`rebook_after_days` of the service). Ignored when the service offers none."
-      ),
-    email_proof: z
-      .union([z.string().max(1024), z.null()])
-      .optional()
-      .describe(
-        "Proof from `confirm-email-code`. Needed when a deposit is due, when the address is already a contact of the business, or when Cloudflare cannot be reached (then it is the only check), unless a signed-in account already vouches for `customer_email`. Bound to this email, service and start time; single use."
-      ),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
-    website: z.union([z.string().max(200), z.null()]).optional(),
-  })
-  .describe(
-    "A customer's booking request. Sent with an `Idempotency-Key` header."
-  );
+/**
+ * BookingPublicCreate
+ * A customer's booking request. Sent with an `Idempotency-Key` header.
+ */
+export const bookingPublicCreateSchema = z.object({
+  /**
+   * Service Id
+   */
+  service_id: z.uuid(),
+  /**
+   * Provider Id
+   * Omit to let the business pick any free provider.
+   */
+  provider_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Starts At
+   * A start time from the availability list.
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Customer Name
+   */
+  customer_name: z.string().min(1).max(120),
+  /**
+   * Customer Email
+   */
+  customer_email: z.email().max(254),
+  /**
+   * Customer Phone
+   */
+  customer_phone: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Add On Ids
+   * Add-ons to book with the service, from the storefront's `add_ons`. Prices and lengths are read on the server.
+   */
+  add_on_ids: z.array(z.uuid()).max(5).optional(),
+  /**
+   * Marketing Consent
+   */
+  marketing_consent: z.boolean().optional().default(false),
+  /**
+   * Rebook Reminder
+   * The customer ticked the box to be emailed a reminder to book again (`rebook_after_days` of the service). Ignored when the service offers none.
+   */
+  rebook_reminder: z.boolean().optional().default(false),
+  /**
+   * Email Proof
+   * Proof from `confirm-email-code`. Needed when a deposit is due, when the address is already a contact of the business, or when Cloudflare cannot be reached (then it is the only check), unless a signed-in account already vouches for `customer_email`. Bound to this email, service and start time; single use.
+   */
+  email_proof: z.union([z.string().max(1024), z.null().nullable()]).optional(),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
+  /**
+   * Website
+   */
+  website: z.union([z.string().max(200), z.null().nullable()]).optional(),
+});

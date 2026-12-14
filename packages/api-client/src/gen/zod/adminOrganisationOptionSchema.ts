@@ -5,9 +5,17 @@
 
 import * as z from "zod";
 
-export const adminOrganisationOptionSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-  })
-  .describe("Id and name only, for the organisation picker.");
+/**
+ * AdminOrganisationOption
+ * Id and name only, for the organisation picker.
+ */
+export const adminOrganisationOptionSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+});

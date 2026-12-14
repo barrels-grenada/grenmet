@@ -8,25 +8,21 @@ export type UploadRequest = {
    * @description App key, e.g. events.
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   app: string;
   /**
    * @description e.g. organiser-logo, listing-image.
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   purpose: string;
   /**
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   content_type: string;
   /**
    * @description Exact size of the file in bytes.
-   * @type integer
    */
   size_bytes: number;
 };

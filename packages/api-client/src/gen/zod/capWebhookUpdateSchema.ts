@@ -6,12 +6,18 @@
 import * as z from "zod";
 import { capIntegrationStatusSchema } from "./capIntegrationStatusSchema.js";
 
-export const capWebhookUpdateSchema = z
-  .object({
-    name: z.union([z.string().min(1).max(255), z.null()]).optional(),
-    url: z.union([z.string().min(1).max(1000), z.null()]).optional(),
-    status: z.union([capIntegrationStatusSchema, z.null()]).optional(),
-  })
-  .describe(
-    "Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here."
-  );
+/**
+ * CapWebhookUpdate
+ * Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here.
+ */
+export const capWebhookUpdateSchema = z.object({
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(255), z.null().nullable()]).optional(),
+  /**
+   * Url
+   */
+  url: z.union([z.string().min(1).max(1000), z.null().nullable()]).optional(),
+  status: z.union([capIntegrationStatusSchema, z.null().nullable()]).optional(),
+});

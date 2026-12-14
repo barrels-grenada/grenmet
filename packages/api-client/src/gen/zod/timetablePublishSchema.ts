@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * TimetablePublish
+ */
 export const timetablePublishSchema = z.object({
+  /**
+   * Effectivedate
+   */
   effectiveDate: z.iso.date(),
 });

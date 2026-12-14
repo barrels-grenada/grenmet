@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgSetFavouriteOptions,
-  CommerceOrgSetFavouriteResponses,
-} from "../models/CommerceOrgSetFavourite.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FavouriteSet } from "../models/FavouriteSet.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgSetFavouriteResponses = {
+  "200": ProductPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/commerce/org/products/{product_id}/favourite`
  * @description Puts the product on the favourites grid at a position (1 is first).
  * @summary Set favourite
- * {@link /api/v1/commerce/org/products/:product_id/favourite}
  */
 export function commerceOrgSetFavourite<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgSetFavouriteOptions, ThrowOnError>
+  options: Options<
+    {
+      body: FavouriteSet;
+      path: {
+        product_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgSetFavouriteResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgSetFavouriteResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgSetFavouriteResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/commerce/org/products/{product_id}/favourite",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgSetFavouriteResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

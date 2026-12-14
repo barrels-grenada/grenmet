@@ -6,8 +6,13 @@
 import * as z from "zod";
 import { bookingWorkingPeriodInSchema } from "./bookingWorkingPeriodInSchema.js";
 
-export const bookingWorkingHoursUpdateSchema = z
-  .object({
-    periods: z.array(bookingWorkingPeriodInSchema).max(70),
-  })
-  .describe("The provider's complete weekly plan; replaces what was there.");
+/**
+ * BookingWorkingHoursUpdate
+ * The provider's complete weekly plan; replaces what was there.
+ */
+export const bookingWorkingHoursUpdateSchema = z.object({
+  /**
+   * Periods
+   */
+  periods: z.array(bookingWorkingPeriodInSchema).max(70),
+});

@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgUpdateTrailOptions,
-  RewardsOrgUpdateTrailResponses,
-} from "../models/RewardsOrgUpdateTrail.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsTrailPublic } from "../models/RewardsTrailPublic.js";
+import type { RewardsTrailUpdate } from "../models/RewardsTrailUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgUpdateTrailResponses = {
+  "200": RewardsTrailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/rewards/org/trails/{trail_id}`
  * @description Rename, change the active window, or activate or archive a trail.
  * @summary Update a trail
- * {@link /api/v1/rewards/org/trails/:trail_id}
  */
 export function rewardsOrgUpdateTrail<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgUpdateTrailOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RewardsTrailUpdate;
+      path: {
+        trail_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsOrgUpdateTrailResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgUpdateTrailResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgUpdateTrailResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/rewards/org/trails/{trail_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsOrgUpdateTrailResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

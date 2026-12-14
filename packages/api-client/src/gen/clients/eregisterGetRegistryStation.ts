@@ -4,38 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterGetRegistryStationOptions,
-  EregisterGetRegistryStationResponses,
-} from "../models/EregisterGetRegistryStation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationRecord } from "../models/StationRecord.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterGetRegistryStationResponses = {
+  "200": StationRecord;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/eregister/stations/{station_id}`
  * @description One registry entry. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary Get a station
- * {@link /api/v1/eregister/stations/:station_id}
  */
 export function eregisterGetRegistryStation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterGetRegistryStationOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        station_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterGetRegistryStationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterGetRegistryStationResponses, ThrowOnError>
+  >(
+    apiClient<EregisterGetRegistryStationResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/stations/{station_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterGetRegistryStationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

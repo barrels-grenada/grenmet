@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { incidentCategoryPublicSchema } from "./incidentCategoryPublicSchema.js";
 
+/**
+ * IncidentCategoryList
+ */
 export const incidentCategoryListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(incidentCategoryPublicSchema),
 });

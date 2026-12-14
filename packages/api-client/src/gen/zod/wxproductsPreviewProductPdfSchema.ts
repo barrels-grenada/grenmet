@@ -9,11 +9,31 @@ import { productPreviewBodySchema } from "./productPreviewBodySchema.js";
 
 export const wxproductsPreviewProductPdfStatus200Schema = z.instanceof(Blob);
 
+/**
+ * AuthoringError
+ */
 export const wxproductsPreviewProductPdfStatus401Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsPreviewProductPdfStatus403Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsPreviewProductPdfStatus422Schema = authoringErrorSchema;
+
+export const wxproductsPreviewProductPdfStatus200HeadersSchema = z.object({
+  /**
+   * Number of pages the sheet rendered to.
+   */
+  "X-Sheet-Pages": z.int().optional(),
+  /**
+   * Present only when the sheet runs past its designed page count; plain-language advice to shorten the longest text.
+   */
+  "X-Sheet-Warning": z.string().optional(),
+});
 
 export const wxproductsPreviewProductPdfResponseSchema =
   wxproductsPreviewProductPdfStatus200Schema;
@@ -24,7 +44,8 @@ export const wxproductsPreviewProductPdfErrorSchema = z.union([
   wxproductsPreviewProductPdfStatus422Schema,
 ]);
 
-export const wxproductsPreviewProductPdfBodySchema =
-  productPreviewBodySchema.describe(
-    "A draft product to validate or render as a PDF preview, discriminated by kind."
-  );
+/**
+ * ProductPreviewBody
+ * A draft product to validate or render as a PDF preview, discriminated by kind.
+ */
+export const wxproductsPreviewProductPdfBodySchema = productPreviewBodySchema;

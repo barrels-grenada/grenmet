@@ -7,10 +7,22 @@ import * as z from "zod";
 import { outlookValuesDraftSchema } from "./outlookValuesDraftSchema.js";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
+/**
+ * OutlookProductPreviewInput
+ */
 export const outlookProductPreviewInputSchema = z.strictObject({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
+  /**
+   * OutlookValuesDraft
+   */
   values: outlookValuesDraftSchema,
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(0),
+  /**
+   * Changesummary
+   */
   changeSummary: z.string().max(1000),
   kind: z.enum(["outlook"]),
 });

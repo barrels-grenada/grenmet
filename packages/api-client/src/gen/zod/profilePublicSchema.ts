@@ -10,17 +10,50 @@ import { groupSummarySchema } from "./groupSummarySchema.js";
 import { myProfilePropertiesIntentsItemsEnumSchema } from "./myProfilePropertiesIntentsItemsEnumSchema.js";
 import { profilePublicPropertiesConnectionStateEnumSchema } from "./profilePublicPropertiesConnectionStateEnumSchema.js";
 
+/**
+ * ProfilePublic
+ */
 export const profilePublicSchema = z.object({
+  /**
+   * Handle
+   */
   handle: z.string(),
+  /**
+   * Display Name
+   */
   display_name: z.string(),
+  /**
+   * Headline
+   */
   headline: z.string(),
   parish: groupDetailPropertiesParishEnumSchema,
+  /**
+   * Restricted
+   */
   restricted: z.boolean(),
-  bio: z.union([z.string(), z.null()]),
+  /**
+   * Bio
+   */
+  bio: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Interests
+   */
   interests: z.array(groupDetailPropertiesCategoryEnumSchema),
+  /**
+   * Intents
+   */
   intents: z.array(myProfilePropertiesIntentsItemsEnumSchema),
+  /**
+   * Groups
+   */
   groups: z.array(groupSummarySchema),
   connection_state: profilePublicPropertiesConnectionStateEnumSchema,
+  /**
+   * Can Message
+   */
   can_message: z.boolean(),
-  direct_thread_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Direct Thread Id
+   */
+  direct_thread_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

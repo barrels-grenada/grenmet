@@ -4,34 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsRecordWipayRefundOptions,
-  PaymentsRecordWipayRefundResponses,
-} from "../models/PaymentsRecordWipayRefund.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentRefundPublic } from "../models/PaymentRefundPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WiPayRefundRecord } from "../models/WiPayRefundRecord.js";
+
+type PaymentsRecordWipayRefundResponses = {
+  "201": PaymentRefundPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/payments/org/intents/{intent_id}/wipay-refunds`
  * @description WiPay has no refund API: the business refunds in its WiPay dashboard and this records it. The WiPay reference is the idempotency key, so a repeat of the same refund is answered with the first record. Refused when the total would exceed what was captured (422), when the reference is recorded with another amount, day or payment (409), and for any payment that is not a WiPay payment (409).
  * @summary Record a WiPay refund made in the WiPay dashboard
- * {@link /api/v1/payments/org/intents/:intent_id/wipay-refunds}
  */
 export function paymentsRecordWipayRefund<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsRecordWipayRefundOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WiPayRefundRecord;
+      path: {
+        intent_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<PaymentsRecordWipayRefundResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsRecordWipayRefundResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsRecordWipayRefundResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/org/intents/{intent_id}/wipay-refunds",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsRecordWipayRefundResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

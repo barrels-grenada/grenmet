@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capDraftFromHazardProfile } from "../clients/capDraftFromHazardProfile.js";
-import type {
-  CapDraftFromHazardProfileOptions,
-  CapDraftFromHazardProfileStatus201,
-  CapDraftFromHazardProfileStatus401,
-  CapDraftFromHazardProfileStatus403,
-  CapDraftFromHazardProfileStatus404,
-  CapDraftFromHazardProfileStatus422,
-} from "../models/CapDraftFromHazardProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { CapProfileDraftRequest } from "../models/CapProfileDraftRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDraftFromHazardProfileOptions = {
+  body: CapProfileDraftRequest;
+  path: {
+    profile_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capDraftFromHazardProfileMutationKey = () =>
   [{ url: "/api/v1/cap/hazard-profiles/:profile_id/draft" }] as const;
 
 export function capDraftFromHazardProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capDraftFromHazardProfileMutationKey();
   return mutationOptions<
-    CapDraftFromHazardProfileStatus201,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapDraftFromHazardProfileStatus401
-      | CapDraftFromHazardProfileStatus403
-      | CapDraftFromHazardProfileStatus404
-      | CapDraftFromHazardProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDraftFromHazardProfileOptions,
     TContext
@@ -53,25 +58,31 @@ export function capDraftFromHazardProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/hazard-profiles/{profile_id}/draft`
  * @description Creates a new CAP alert draft using the selected hazard profile and supplied event details.
  * @summary Draft an alert from a CAP hazard profile
- * {@link /api/v1/cap/hazard-profiles/:profile_id/draft}
  */
 export function useCapDraftFromHazardProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapDraftFromHazardProfileStatus201,
+      CapAlertPublic,
       ResponseErrorConfig<
-        | CapDraftFromHazardProfileStatus401
-        | CapDraftFromHazardProfileStatus403
-        | CapDraftFromHazardProfileStatus404
-        | CapDraftFromHazardProfileStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapDraftFromHazardProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useCapDraftFromHazardProfile<TContext>(
   const baseOptions = capDraftFromHazardProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    CapDraftFromHazardProfileStatus201,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapDraftFromHazardProfileStatus401
-      | CapDraftFromHazardProfileStatus403
-      | CapDraftFromHazardProfileStatus404
-      | CapDraftFromHazardProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDraftFromHazardProfileOptions,
     TContext
   >;
 
   return useMutation<
-    CapDraftFromHazardProfileStatus201,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapDraftFromHazardProfileStatus401
-      | CapDraftFromHazardProfileStatus403
-      | CapDraftFromHazardProfileStatus404
-      | CapDraftFromHazardProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDraftFromHazardProfileOptions,
     TContext
@@ -112,12 +117,9 @@ export function useCapDraftFromHazardProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapDraftFromHazardProfileStatus201,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapDraftFromHazardProfileStatus401
-      | CapDraftFromHazardProfileStatus403
-      | CapDraftFromHazardProfileStatus404
-      | CapDraftFromHazardProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDraftFromHazardProfileOptions,
     TContext

@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { organisationAdminPublicSchema } from "./organisationAdminPublicSchema.js";
 
+/**
+ * OrganisationAdminListPublic
+ */
 export const organisationAdminListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(organisationAdminPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

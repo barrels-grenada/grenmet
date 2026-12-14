@@ -8,34 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { teamCapabilitiesPublicSchema } from "./teamCapabilitiesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsMyTeamCapabilitiesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * TeamCapabilitiesPublic
+ * What the caller may do on the Team screen.
+ */
 export const organisationsMyTeamCapabilitiesStatus200Schema =
-  teamCapabilitiesPublicSchema.describe(
-    "What the caller may do on the Team screen."
-  );
+  teamCapabilitiesPublicSchema;
 
-export const organisationsMyTeamCapabilitiesStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsMyTeamCapabilitiesStatus400Schema = apiErrorSchema;
 
-export const organisationsMyTeamCapabilitiesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsMyTeamCapabilitiesStatus401Schema = apiErrorSchema;
 
-export const organisationsMyTeamCapabilitiesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsMyTeamCapabilitiesStatus403Schema = apiErrorSchema;
 
-export const organisationsMyTeamCapabilitiesStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsMyTeamCapabilitiesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsMyTeamCapabilitiesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsMyTeamCapabilitiesResponseSchema =
   organisationsMyTeamCapabilitiesStatus200Schema;
@@ -49,10 +66,6 @@ export const organisationsMyTeamCapabilitiesErrorSchema = z.union([
 ]);
 
 export const organisationsMyTeamCapabilitiesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsMyTeamCapabilitiesHeaderXBarrelsOrganisationSchema,
 });

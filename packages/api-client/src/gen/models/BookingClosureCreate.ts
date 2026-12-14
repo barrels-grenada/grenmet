@@ -8,14 +8,12 @@ export type BookingClosureCreate = {
    * @description First closed day, the business's local date.
    *
    * Format: `date`
-   * @type string
    */
   starts_on: string;
   /**
    * @description Last closed day, inclusive, local date.
    *
    * Format: `date`
-   * @type string
    */
   ends_on: string;
   reason?: string | null;

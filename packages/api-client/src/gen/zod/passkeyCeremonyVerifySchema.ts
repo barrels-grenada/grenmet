@@ -5,11 +5,18 @@
 
 import * as z from "zod";
 
-export const passkeyCeremonyVerifySchema = z
-  .object({
-    ceremony_token: z.string().min(32).max(256),
-    credential: z
-      .looseObject({})
-      .describe("The credential the browser returned from credentials.get()."),
-  })
-  .describe("The browser's answer to a second-step ceremony.");
+/**
+ * PasskeyCeremonyVerify
+ * The browser's answer to a second-step ceremony.
+ */
+export const passkeyCeremonyVerifySchema = z.object({
+  /**
+   * Ceremony Token
+   */
+  ceremony_token: z.string().min(32).max(256),
+  /**
+   * Credential
+   * The credential the browser returned from credentials.get().
+   */
+  credential: z.looseObject({}),
+});

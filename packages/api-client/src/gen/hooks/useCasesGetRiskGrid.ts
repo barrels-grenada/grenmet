@@ -11,41 +11,51 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { casesGetRiskGrid } from "../clients/casesGetRiskGrid.js";
-import type {
-  CasesGetRiskGridOptions,
-  CasesGetRiskGridStatus200,
-  CasesGetRiskGridStatus400,
-  CasesGetRiskGridStatus401,
-  CasesGetRiskGridStatus403,
-  CasesGetRiskGridStatus404,
-  CasesGetRiskGridStatus422,
-} from "../models/CasesGetRiskGrid.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseRiskGridPublic } from "../models/CaseRiskGridPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesGetRiskGridOptions = {
+  body?: never;
+  path: {
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesGetRiskGridQueryKey = ({
   path,
-}: Omit<CasesGetRiskGridOptions, "headers">) =>
+  headers,
+}: Omit<CasesGetRiskGridOptions, "headers"> & {
+  headers?: CasesGetRiskGridOptions["headers"];
+}) =>
   [{ url: "/api/v1/cases/org/:programme/risk-grid", params: path }] as const;
 
-type CasesGetRiskGridQueryKey = ReturnType<typeof casesGetRiskGridQueryKey>;
+export type CasesGetRiskGridQueryKey = ReturnType<
+  typeof casesGetRiskGridQueryKey
+>;
 
 export function casesGetRiskGridQueryOptions(
   { path, headers }: CasesGetRiskGridOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = casesGetRiskGridQueryKey({ path });
+  const queryKey = casesGetRiskGridQueryKey({ path, headers });
   return queryOptions<
-    CasesGetRiskGridStatus200,
+    CaseRiskGridPublic,
     ResponseErrorConfig<
-      | CasesGetRiskGridStatus400
-      | CasesGetRiskGridStatus401
-      | CasesGetRiskGridStatus403
-      | CasesGetRiskGridStatus404
-      | CasesGetRiskGridStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CasesGetRiskGridStatus200,
+    CaseRiskGridPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +72,13 @@ export function casesGetRiskGridQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cases/org/{programme}/risk-grid`
  * @description Likelihood against severity, and the band of every cell. Until the organisation sets its own, this is the ICAO Doc 9859 example grid.
  * @summary Read the programme's risk grid
- * {@link /api/v1/cases/org/:programme/risk-grid}
  */
 export function useCasesGetRiskGrid<
-  TData = CasesGetRiskGridStatus200,
-  TQueryData = CasesGetRiskGridStatus200,
+  TData = CaseRiskGridPublic,
+  TQueryData = CaseRiskGridPublic,
   TQueryKey extends QueryKey = CasesGetRiskGridQueryKey,
 >(
   {
@@ -85,13 +95,9 @@ export function useCasesGetRiskGrid<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CasesGetRiskGridStatus200,
+        CaseRiskGridPublic,
         ResponseErrorConfig<
-          | CasesGetRiskGridStatus400
-          | CasesGetRiskGridStatus401
-          | CasesGetRiskGridStatus403
-          | CasesGetRiskGridStatus404
-          | CasesGetRiskGridStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +105,16 @@ export function useCasesGetRiskGrid<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +137,9 @@ export function useCasesGetRiskGrid<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CasesGetRiskGridStatus400
-      | CasesGetRiskGridStatus401
-      | CasesGetRiskGridStatus403
-      | CasesGetRiskGridStatus404
-      | CasesGetRiskGridStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

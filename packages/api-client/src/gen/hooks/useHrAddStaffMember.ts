@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrAddStaffMember } from "../clients/hrAddStaffMember.js";
-import type {
-  HrAddStaffMemberOptions,
-  HrAddStaffMemberStatus200,
-  HrAddStaffMemberStatus401,
-  HrAddStaffMemberStatus403,
-  HrAddStaffMemberStatus404,
-  HrAddStaffMemberStatus409,
-  HrAddStaffMemberStatus422,
-} from "../models/HrAddStaffMember.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StaffAddInput } from "../models/StaffAddInput.js";
+import type { StaffAddResult } from "../models/StaffAddResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrAddStaffMemberOptions = {
+  body: StaffAddInput;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrAddStaffMemberMutationKey = () =>
   [{ url: "/api/v1/hr/org/staff" }] as const;
 
 export function hrAddStaffMemberMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrAddStaffMemberMutationKey();
   return mutationOptions<
-    HrAddStaffMemberStatus200,
+    StaffAddResult,
     ResponseErrorConfig<
-      | HrAddStaffMemberStatus401
-      | HrAddStaffMemberStatus403
-      | HrAddStaffMemberStatus404
-      | HrAddStaffMemberStatus409
-      | HrAddStaffMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrAddStaffMemberOptions,
     TContext
@@ -50,26 +51,31 @@ export function hrAddStaffMemberMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/org/staff`
  * @description Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.
  * @summary Add a staff member in one step
- * {@link /api/v1/hr/org/staff}
  */
 export function useHrAddStaffMember<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrAddStaffMemberStatus200,
+      StaffAddResult,
       ResponseErrorConfig<
-        | HrAddStaffMemberStatus401
-        | HrAddStaffMemberStatus403
-        | HrAddStaffMemberStatus404
-        | HrAddStaffMemberStatus409
-        | HrAddStaffMemberStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrAddStaffMemberOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,26 +87,18 @@ export function useHrAddStaffMember<TContext>(
   const baseOptions = hrAddStaffMemberMutationOptions(
     config
   ) as UseMutationOptions<
-    HrAddStaffMemberStatus200,
+    StaffAddResult,
     ResponseErrorConfig<
-      | HrAddStaffMemberStatus401
-      | HrAddStaffMemberStatus403
-      | HrAddStaffMemberStatus404
-      | HrAddStaffMemberStatus409
-      | HrAddStaffMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrAddStaffMemberOptions,
     TContext
   >;
 
   return useMutation<
-    HrAddStaffMemberStatus200,
+    StaffAddResult,
     ResponseErrorConfig<
-      | HrAddStaffMemberStatus401
-      | HrAddStaffMemberStatus403
-      | HrAddStaffMemberStatus404
-      | HrAddStaffMemberStatus409
-      | HrAddStaffMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrAddStaffMemberOptions,
     TContext
@@ -112,13 +110,9 @@ export function useHrAddStaffMember<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrAddStaffMemberStatus200,
+    StaffAddResult,
     ResponseErrorConfig<
-      | HrAddStaffMemberStatus401
-      | HrAddStaffMemberStatus403
-      | HrAddStaffMemberStatus404
-      | HrAddStaffMemberStatus409
-      | HrAddStaffMemberStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrAddStaffMemberOptions,
     TContext

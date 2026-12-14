@@ -9,31 +9,47 @@ import { accessRequestPublicSchema } from "./accessRequestPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Request Id
+ */
 export const modelsDecideAccessRequestPathRequestIdSchema = z.uuid();
 
+/**
+ * AccessRequestPublic
+ */
 export const modelsDecideAccessRequestStatus200Schema =
   accessRequestPublicSchema;
 
-export const modelsDecideAccessRequestStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsDecideAccessRequestStatus401Schema = apiErrorSchema;
 
-export const modelsDecideAccessRequestStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsDecideAccessRequestStatus403Schema = apiErrorSchema;
 
-export const modelsDecideAccessRequestStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsDecideAccessRequestStatus404Schema = apiErrorSchema;
 
-export const modelsDecideAccessRequestStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsDecideAccessRequestStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const modelsDecideAccessRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const modelsDecideAccessRequestResponseSchema =
   modelsDecideAccessRequestStatus200Schema;
@@ -46,8 +62,11 @@ export const modelsDecideAccessRequestErrorSchema = z.union([
   modelsDecideAccessRequestStatus422Schema,
 ]);
 
+/**
+ * AccessRequestDecide
+ */
 export const modelsDecideAccessRequestBodySchema = accessRequestDecideSchema;
 
 export const modelsDecideAccessRequestPathSchema = z.object({
-  request_id: z.uuid(),
+  request_id: modelsDecideAccessRequestPathRequestIdSchema,
 });

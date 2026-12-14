@@ -6,7 +6,6 @@
 /**
  * @description The proof this account needs: its password, or the ``email_code`` mailed to it
  * when it has none, and ``code`` (an authenticator code) when two-step is on.
- * @type object
  */
 export type ConfirmIdentity = {
   password?: string | null;

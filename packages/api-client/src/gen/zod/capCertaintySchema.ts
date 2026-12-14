@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapCertainty
+ */
 export const capCertaintySchema = z.enum([
   "Observed",
   "Likely",

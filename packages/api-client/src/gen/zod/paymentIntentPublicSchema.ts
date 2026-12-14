@@ -7,18 +7,62 @@ import * as z from "zod";
 import { intentStatusSchema } from "./intentStatusSchema.js";
 import { providerKeySchema } from "./providerKeySchema.js";
 
+/**
+ * PaymentIntentPublic
+ */
 export const paymentIntentPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * IntentStatus
+   */
   status: intentStatusSchema,
+  /**
+   * ProviderKey
+   */
   provider: providerKeySchema,
+  /**
+   * Source Type
+   */
   source_type: z.string(),
-  source_id: z.union([z.string(), z.null()]),
+  /**
+   * Source Id
+   */
+  source_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Metadata
+   */
   metadata: z.record(z.string(), z.union([z.string(), z.int(), z.boolean()])),
-  captured_minor: z.int().describe("Money collected so far."),
-  refunded_minor: z.int().describe("Money handed back or being handed back."),
+  /**
+   * Captured Minor
+   * Money collected so far.
+   */
+  captured_minor: z.int(),
+  /**
+   * Refunded Minor
+   * Money handed back or being handed back.
+   */
+  refunded_minor: z.int(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

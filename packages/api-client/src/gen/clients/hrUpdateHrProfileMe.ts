@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateHrProfileMeOptions,
-  HrUpdateHrProfileMeResponses,
-} from "../models/HrUpdateHrProfileMe.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserProfilePublic } from "../models/UserProfilePublic.js";
+import type { UserProfileUpdateMe } from "../models/UserProfileUpdateMe.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateHrProfileMeResponses = {
+  "200": UserProfilePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/profile/me`
  * @description Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown in place of the account number until a number is saved. Blank removes the number. `identity.phone` shows that value. The GMS portal keeps sending `profile.phone`. #2732.
  * @summary Update my HR profile
- * {@link /api/v1/hr/profile/me}
  */
 export function hrUpdateHrProfileMe<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateHrProfileMeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UserProfileUpdateMe;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateHrProfileMeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateHrProfileMeResponses, ThrowOnError>>(
+    apiClient<HrUpdateHrProfileMeResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/profile/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateHrProfileMeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

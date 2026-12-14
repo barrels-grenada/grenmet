@@ -8,24 +8,38 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { stationRecordListSchema } from "./stationRecordListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Include Inactive
+ */
 export const eregisterListRegistryStationsQueryIncludeInactiveSchema = z
   .boolean()
   .optional()
   .default(true);
 
+/**
+ * StationRecordList
+ */
 export const eregisterListRegistryStationsStatus200Schema =
   stationRecordListSchema;
 
-export const eregisterListRegistryStationsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterListRegistryStationsStatus401Schema = apiErrorSchema;
 
-export const eregisterListRegistryStationsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterListRegistryStationsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eregisterListRegistryStationsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eregisterListRegistryStationsResponseSchema =
   eregisterListRegistryStationsStatus200Schema;
@@ -37,5 +51,5 @@ export const eregisterListRegistryStationsErrorSchema = z.union([
 ]);
 
 export const eregisterListRegistryStationsQuerySchema = z.object({
-  include_inactive: z.boolean().optional().default(true),
+  include_inactive: eregisterListRegistryStationsQueryIncludeInactiveSchema,
 });

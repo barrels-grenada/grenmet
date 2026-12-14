@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetSettings } from "../clients/bookingsGetSettings.js";
-import type {
-  BookingsGetSettingsOptions,
-  BookingsGetSettingsStatus200,
-  BookingsGetSettingsStatus400,
-  BookingsGetSettingsStatus401,
-  BookingsGetSettingsStatus403,
-  BookingsGetSettingsStatus404,
-  BookingsGetSettingsStatus422,
-} from "../models/BookingsGetSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingSettings } from "../models/BookingSettings.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const bookingsGetSettingsQueryKey = () =>
-  [{ url: "/api/v1/bookings/org/settings" }] as const;
+type BookingsGetSettingsOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type BookingsGetSettingsQueryKey = ReturnType<
+export const bookingsGetSettingsQueryKey = ({
+  headers,
+}: Omit<BookingsGetSettingsOptions, "headers"> & {
+  headers?: BookingsGetSettingsOptions["headers"];
+} = {}) => [{ url: "/api/v1/bookings/org/settings" }] as const;
+
+export type BookingsGetSettingsQueryKey = ReturnType<
   typeof bookingsGetSettingsQueryKey
 >;
 
 export function bookingsGetSettingsQueryOptions(
   { headers }: BookingsGetSettingsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetSettingsQueryKey();
+  const queryKey = bookingsGetSettingsQueryKey({ headers });
   return queryOptions<
-    BookingsGetSettingsStatus200,
+    BookingSettings,
     ResponseErrorConfig<
-      | BookingsGetSettingsStatus400
-      | BookingsGetSettingsStatus401
-      | BookingsGetSettingsStatus403
-      | BookingsGetSettingsStatus404
-      | BookingsGetSettingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BookingsGetSettingsStatus200,
+    BookingSettings,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function bookingsGetSettingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/settings`
  * @description The profile, services, providers (with the services they offer and weekly hours) and whether deposits can be collected, in one call.
  * @summary Get my booking settings
- * {@link /api/v1/bookings/org/settings}
  */
 export function useBookingsGetSettings<
-  TData = BookingsGetSettingsStatus200,
-  TQueryData = BookingsGetSettingsStatus200,
+  TData = BookingSettings,
+  TQueryData = BookingSettings,
   TQueryKey extends QueryKey = BookingsGetSettingsQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useBookingsGetSettings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetSettingsStatus200,
+        BookingSettings,
         ResponseErrorConfig<
-          | BookingsGetSettingsStatus400
-          | BookingsGetSettingsStatus401
-          | BookingsGetSettingsStatus403
-          | BookingsGetSettingsStatus404
-          | BookingsGetSettingsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useBookingsGetSettings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,7 +114,8 @@ export function useBookingsGetSettings<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? bookingsGetSettingsQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? bookingsGetSettingsQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -115,15 +127,9 @@ export function useBookingsGetSettings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetSettingsStatus400
-      | BookingsGetSettingsStatus401
-      | BookingsGetSettingsStatus403
-      | BookingsGetSettingsStatus404
-      | BookingsGetSettingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  UtilsTestEmailOptions,
-  UtilsTestEmailResponses,
-} from "../models/UtilsTestEmail.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type UtilsTestEmailResponses = {
+  "201": Message;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/utils/test-email/`
  * @description Sends a test email to the requested address. This administrative endpoint requires an active superuser.
  * @summary Send a test email
- * {@link /api/v1/utils/test-email/}
  */
 export function utilsTestEmail<ThrowOnError extends boolean = true>(
-  options: Options<UtilsTestEmailOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        email_to: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<UtilsTestEmailResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<UtilsTestEmailResponses, ThrowOnError>>(
+    apiClient<UtilsTestEmailResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/utils/test-email/",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<UtilsTestEmailResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

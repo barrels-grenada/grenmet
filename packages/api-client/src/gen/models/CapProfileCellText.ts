@@ -9,7 +9,6 @@ import type { CapProfileCellTextPropertiesLikelihoodEnum } from "./CapProfileCel
 /**
  * @description Wording for one cell of the matrix, replacing the defaults built from the
  * impact level and the colour.
- * @type object
  */
 export type CapProfileCellText = {
   likelihood: CapProfileCellTextPropertiesLikelihoodEnum;
@@ -18,7 +17,6 @@ export type CapProfileCellText = {
   /**
    * @maxLength 10000
    * @default ''
-   * @type string | undefined
    */
   response?: string;
 };

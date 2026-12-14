@@ -7,16 +7,52 @@ import * as z from "zod";
 import { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 import { trailKindSchema } from "./trailKindSchema.js";
 
+/**
+ * PassportTrailPublic
+ */
 export const passportTrailPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * TrailKind
+   */
   kind: trailKindSchema,
-  organisation_id: z.union([z.string(), z.null()]),
-  starts_on: z.union([z.iso.date(), z.null()]),
-  ends_on: z.union([z.iso.date(), z.null()]),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Starts On
+   */
+  starts_on: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Ends On
+   */
+  ends_on: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Stops
+   */
   stops: z.array(passportStopPublicSchema),
+  /**
+   * Stamped
+   */
   stamped: z.int(),
+  /**
+   * Required
+   */
   required: z.int(),
+  /**
+   * Completed
+   */
   completed: z.boolean(),
 });

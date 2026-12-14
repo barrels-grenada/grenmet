@@ -8,28 +8,52 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { contractorUpdateSchema } from "./contractorUpdateSchema.js";
 import { janitorialContractorSchema } from "./janitorialContractorSchema.js";
 
+/**
+ * Contractor Id
+ */
 export const janitorialUpdateContractorPathContractorIdSchema = z.uuid();
 
+/**
+ * JanitorialContractor
+ */
 export const janitorialUpdateContractorStatus200Schema =
   janitorialContractorSchema;
 
-export const janitorialUpdateContractorStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateContractorStatus401Schema = apiErrorSchema;
 
-export const janitorialUpdateContractorStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateContractorStatus403Schema = apiErrorSchema;
 
-export const janitorialUpdateContractorStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateContractorStatus404Schema = apiErrorSchema;
 
-export const janitorialUpdateContractorStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateContractorStatus409Schema = apiErrorSchema;
 
-export const janitorialUpdateContractorStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateContractorStatus422Schema = apiErrorSchema;
 
-export const janitorialUpdateContractorStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateContractorStatus503Schema = apiErrorSchema;
 
 export const janitorialUpdateContractorResponseSchema =
   janitorialUpdateContractorStatus200Schema;
@@ -43,8 +67,11 @@ export const janitorialUpdateContractorErrorSchema = z.union([
   janitorialUpdateContractorStatus503Schema,
 ]);
 
+/**
+ * ContractorUpdate
+ */
 export const janitorialUpdateContractorBodySchema = contractorUpdateSchema;
 
 export const janitorialUpdateContractorPathSchema = z.object({
-  contractor_id: z.uuid(),
+  contractor_id: janitorialUpdateContractorPathContractorIdSchema,
 });

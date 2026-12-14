@@ -6,7 +6,6 @@
 export type AccountGoogleStart = {
   /**
    * @pattern ^[a-f0-9]{64}$
-   * @type string
    */
   browser_binding: string;
   terms_version?: string | null;

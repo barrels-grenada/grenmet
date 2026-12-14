@@ -5,7 +5,6 @@
 
 /**
  * @description What the auth page shows before the person approves.
- * @type object
  */
 export type StepUpRequestInfo = {
   app_label: string;

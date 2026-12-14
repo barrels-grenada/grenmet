@@ -8,26 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { employeeDocumentPublicSchema } from "./employeeDocumentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Document Id
+ */
 export const hrGetDocumentPathDocumentIdSchema = z.uuid();
 
+/**
+ * EmployeeDocumentPublic
+ */
 export const hrGetDocumentStatus200Schema = employeeDocumentPublicSchema;
 
-export const hrGetDocumentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDocumentStatus401Schema = apiErrorSchema;
 
-export const hrGetDocumentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDocumentStatus403Schema = apiErrorSchema;
 
-export const hrGetDocumentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDocumentStatus404Schema = apiErrorSchema;
 
-export const hrGetDocumentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetDocumentStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetDocumentResponseSchema = hrGetDocumentStatus200Schema;
 
@@ -39,5 +52,5 @@ export const hrGetDocumentErrorSchema = z.union([
 ]);
 
 export const hrGetDocumentPathSchema = z.object({
-  document_id: z.uuid(),
+  document_id: hrGetDocumentPathDocumentIdSchema,
 });

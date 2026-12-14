@@ -5,13 +5,17 @@
 
 import * as z from "zod";
 
+/**
+ * NewPassword
+ */
 export const newPasswordSchema = z.object({
+  /**
+   * Token
+   */
   token: z.string(),
-  new_password: z
-    .string()
-    .min(12)
-    .max(128)
-    .describe(
-      "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
-    ),
+  /**
+   * New Password
+   * At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
+   */
+  new_password: z.string().min(12).max(128),
 });

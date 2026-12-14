@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrExportPayPeriodCsv } from "../clients/hrExportPayPeriodCsv.js";
-import type {
-  HrExportPayPeriodCsvOptions,
-  HrExportPayPeriodCsvStatus200,
-  HrExportPayPeriodCsvStatus400,
-  HrExportPayPeriodCsvStatus401,
-  HrExportPayPeriodCsvStatus403,
-  HrExportPayPeriodCsvStatus404,
-  HrExportPayPeriodCsvStatus409,
-  HrExportPayPeriodCsvStatus422,
-} from "../models/HrExportPayPeriodCsv.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrExportPayPeriodCsvOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrExportPayPeriodCsvMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id/export.csv" }] as const;
 
 export function hrExportPayPeriodCsvMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrExportPayPeriodCsvMutationKey();
   return mutationOptions<
-    HrExportPayPeriodCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportPayPeriodCsvStatus400
-      | HrExportPayPeriodCsvStatus401
-      | HrExportPayPeriodCsvStatus403
-      | HrExportPayPeriodCsvStatus404
-      | HrExportPayPeriodCsvStatus409
-      | HrExportPayPeriodCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportPayPeriodCsvOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrExportPayPeriodCsvMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/export.csv`
  * @description Quantities only, one row per line, with a provisional flag. Needs organisation-wide hr.payroll.export and a session verified with two-step verification. Every export is recorded in the change history.
  * @summary Export a pay period as CSV
- * {@link /api/v1/hr/payroll/periods/:period_id/export.csv}
  */
 export function useHrExportPayPeriodCsv<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrExportPayPeriodCsvStatus200,
+      string,
       ResponseErrorConfig<
-        | HrExportPayPeriodCsvStatus400
-        | HrExportPayPeriodCsvStatus401
-        | HrExportPayPeriodCsvStatus403
-        | HrExportPayPeriodCsvStatus404
-        | HrExportPayPeriodCsvStatus409
-        | HrExportPayPeriodCsvStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrExportPayPeriodCsvOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrExportPayPeriodCsv<TContext>(
   const baseOptions = hrExportPayPeriodCsvMutationOptions(
     config
   ) as UseMutationOptions<
-    HrExportPayPeriodCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportPayPeriodCsvStatus400
-      | HrExportPayPeriodCsvStatus401
-      | HrExportPayPeriodCsvStatus403
-      | HrExportPayPeriodCsvStatus404
-      | HrExportPayPeriodCsvStatus409
-      | HrExportPayPeriodCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportPayPeriodCsvOptions,
     TContext
   >;
 
   return useMutation<
-    HrExportPayPeriodCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportPayPeriodCsvStatus400
-      | HrExportPayPeriodCsvStatus401
-      | HrExportPayPeriodCsvStatus403
-      | HrExportPayPeriodCsvStatus404
-      | HrExportPayPeriodCsvStatus409
-      | HrExportPayPeriodCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportPayPeriodCsvOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrExportPayPeriodCsv<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrExportPayPeriodCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportPayPeriodCsvStatus400
-      | HrExportPayPeriodCsvStatus401
-      | HrExportPayPeriodCsvStatus403
-      | HrExportPayPeriodCsvStatus404
-      | HrExportPayPeriodCsvStatus409
-      | HrExportPayPeriodCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportPayPeriodCsvOptions,
     TContext

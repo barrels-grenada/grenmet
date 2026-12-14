@@ -5,10 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * PasskeyRegisterVerify
+ */
 export const passkeyRegisterVerifySchema = z.object({
+  /**
+   * Ceremony Token
+   */
   ceremony_token: z.string().min(32).max(256),
-  credential: z
-    .looseObject({})
-    .describe("The credential the browser returned from credentials.create()."),
-  nickname: z.union([z.string().max(60), z.null()]).optional(),
+  /**
+   * Credential
+   * The credential the browser returned from credentials.create().
+   */
+  credential: z.looseObject({}),
+  /**
+   * Nickname
+   */
+  nickname: z.union([z.string().max(60), z.null().nullable()]).optional(),
 });

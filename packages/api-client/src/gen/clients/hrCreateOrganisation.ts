@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateOrganisationOptions,
-  HrCreateOrganisationResponses,
-} from "../models/HrCreateOrganisation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationCreate } from "../models/OrganisationCreate.js";
+import type { OrganisationPublic } from "../models/OrganisationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateOrganisationResponses = {
+  "201": OrganisationPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/organisations`
  * @description Registration of an employer identity; needs `hr.organisations.create` (superusers hold it). Does not grant membership, app access or enable other modules.
  * @summary Register an HR organisation
- * {@link /api/v1/hr/organisations}
  */
 export function hrCreateOrganisation<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateOrganisationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrganisationCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateOrganisationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateOrganisationResponses, ThrowOnError>>(
+    apiClient<HrCreateOrganisationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/organisations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateOrganisationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

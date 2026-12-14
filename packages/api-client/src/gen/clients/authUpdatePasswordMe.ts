@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthUpdatePasswordMeOptions,
-  AuthUpdatePasswordMeResponses,
-} from "../models/AuthUpdatePasswordMe.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { UpdatePassword } from "../models/UpdatePassword.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdatePasswordMeResponses = {
+  "200": Message;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PATCH /api/v1/auth/users/me/password`
  * @description Change password for the currently authenticated user. Needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`). This session stays signed in; every other session ends. A current_password sent is still checked.
  * @summary Change current user password
- * {@link /api/v1/auth/users/me/password}
  */
 export function authUpdatePasswordMe<ThrowOnError extends boolean = true>(
-  options: Options<AuthUpdatePasswordMeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UpdatePassword;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthUpdatePasswordMeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthUpdatePasswordMeResponses, ThrowOnError>>(
+    apiClient<AuthUpdatePasswordMeResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/auth/users/me/password",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthUpdatePasswordMeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

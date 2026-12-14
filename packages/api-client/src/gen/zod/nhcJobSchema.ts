@@ -8,13 +8,36 @@ import { jsonValueSchema } from "./jsonValueSchema.js";
 import { nhcJobPropertiesKindEnumSchema } from "./nhcJobPropertiesKindEnumSchema.js";
 import { nhcJobPropertiesStatusEnumSchema } from "./nhcJobPropertiesStatusEnumSchema.js";
 
+/**
+ * NhcJob
+ */
 export const nhcJobSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
   kind: nhcJobPropertiesKindEnumSchema,
   status: nhcJobPropertiesStatusEnumSchema,
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  started_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  finished_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  result: z.union([z.record(z.string(), jsonValueSchema), z.null()]).optional(),
-  error: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Started At
+   */
+  started_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Finished At
+   */
+  finished_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Result
+   */
+  result: z
+    .union([z.record(z.string(), jsonValueSchema), z.null().nullable()])
+    .optional(),
+  /**
+   * Error
+   */
+  error: z.union([z.string(), z.null().nullable()]).optional(),
 });

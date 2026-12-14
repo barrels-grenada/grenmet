@@ -9,50 +9,66 @@ import { saleCreateSchema } from "./saleCreateSchema.js";
 import { salePublicSchema } from "./salePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgCreateSaleHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const commerceOrgCreateSaleHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
 export const commerceOrgCreateSaleStatus200Schema = z.unknown();
 
-export const commerceOrgCreateSaleStatus201Schema = salePublicSchema.describe(
-  "A receipt. A void carries negative amounts and names the sale it reverses."
-);
+/**
+ * SalePublic
+ * A receipt. A void carries negative amounts and names the sale it reverses.
+ */
+export const commerceOrgCreateSaleStatus201Schema = salePublicSchema;
 
-export const commerceOrgCreateSaleStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSaleStatus400Schema = apiErrorSchema;
 
-export const commerceOrgCreateSaleStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSaleStatus401Schema = apiErrorSchema;
 
-export const commerceOrgCreateSaleStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSaleStatus403Schema = apiErrorSchema;
 
-export const commerceOrgCreateSaleStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSaleStatus404Schema = apiErrorSchema;
 
-export const commerceOrgCreateSaleStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSaleStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgCreateSaleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgCreateSaleResponseSchema = z.union([
   commerceOrgCreateSaleStatus200Schema,
@@ -68,21 +84,15 @@ export const commerceOrgCreateSaleErrorSchema = z.union([
   commerceOrgCreateSaleStatus422Schema,
 ]);
 
-export const commerceOrgCreateSaleBodySchema = saleCreateSchema.describe(
-  "A completed cash sale. ``id`` is the client's ID: a retry with the same body\nreturns the stored sale (200); a different body is refused (409 id_reused)."
-);
+/**
+ * SaleCreate
+ * A completed cash sale. ``id`` is the client's ID: a retry with the same body
+ * returns the stored sale (200); a different body is refused (409 id_reused).
+ */
+export const commerceOrgCreateSaleBodySchema = saleCreateSchema;
 
 export const commerceOrgCreateSaleHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgCreateSaleHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": commerceOrgCreateSaleHeaderIdempotencyKeySchema,
 });

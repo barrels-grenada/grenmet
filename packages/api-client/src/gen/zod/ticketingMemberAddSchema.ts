@@ -6,13 +6,25 @@
 import * as z from "zod";
 import { ticketingAccessSchema } from "./ticketingAccessSchema.js";
 
-export const ticketingMemberAddSchema = z
-  .object({
-    user_id: z.union([z.uuid(), z.null()]).optional(),
-    email: z.union([z.email(), z.null()]).optional(),
-    access: ticketingAccessSchema,
-    reason: z.string().min(10).max(500),
-  })
-  .describe(
-    "Add an existing account to the organisation with a Printix access."
-  );
+/**
+ * TicketingMemberAdd
+ * Add an existing account to the organisation with a Printix access.
+ */
+export const ticketingMemberAddSchema = z.object({
+  /**
+   * User Id
+   */
+  user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Email
+   */
+  email: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * TicketingAccess
+   */
+  access: ticketingAccessSchema,
+  /**
+   * Reason
+   */
+  reason: z.string().min(10).max(500),
+});

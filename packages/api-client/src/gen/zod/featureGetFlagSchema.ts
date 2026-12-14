@@ -8,26 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { featureFlagAdminSchema } from "./featureFlagAdminSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Flag Id
+ */
 export const featureGetFlagPathFlagIdSchema = z.string().min(1).max(100);
 
+/**
+ * FeatureFlagAdmin
+ */
 export const featureGetFlagStatus200Schema = featureFlagAdminSchema;
 
-export const featureGetFlagStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureGetFlagStatus401Schema = apiErrorSchema;
 
-export const featureGetFlagStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureGetFlagStatus403Schema = apiErrorSchema;
 
-export const featureGetFlagStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureGetFlagStatus404Schema = apiErrorSchema;
 
-export const featureGetFlagStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const featureGetFlagStatus422Schema = validationErrorResponseSchema;
 
 export const featureGetFlagResponseSchema = featureGetFlagStatus200Schema;
 
@@ -39,5 +52,5 @@ export const featureGetFlagErrorSchema = z.union([
 ]);
 
 export const featureGetFlagPathSchema = z.object({
-  flag_id: z.string().min(1).max(100),
+  flag_id: featureGetFlagPathFlagIdSchema,
 });

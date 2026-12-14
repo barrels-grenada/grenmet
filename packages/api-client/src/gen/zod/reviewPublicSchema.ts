@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * ReviewPublic
+ */
 export const reviewPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Assignment Id
+   */
   assignment_id: z.uuid(),
+  /**
+   * Subject Id
+   */
   subject_id: z.uuid(),
+  /**
+   * Reviewer Id
+   */
   reviewer_id: z.uuid(),
+  /**
+   * Decision
+   */
   decision: z.string(),
+  /**
+   * Reason
+   */
   reason: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

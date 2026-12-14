@@ -4,37 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TransportCreateRouteEntryOptions,
-  TransportCreateRouteEntryResponses,
-} from "../models/TransportCreateRouteEntry.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportRoute } from "../models/TransportRoute.js";
+import type { TransportRouteInput } from "../models/TransportRouteInput.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportCreateRouteEntryResponses = {
+  "201": TransportRoute;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/transport/routes`
  * @description Adds a route to the registry. Route numbers are unique.
  * @summary Create a route
- * {@link /api/v1/transport/routes}
  */
 export function transportCreateRouteEntry<ThrowOnError extends boolean = true>(
-  options: Options<TransportCreateRouteEntryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TransportRouteInput;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TransportCreateRouteEntryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TransportCreateRouteEntryResponses, ThrowOnError>
+  >(
+    apiClient<TransportCreateRouteEntryResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/transport/routes",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TransportCreateRouteEntryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

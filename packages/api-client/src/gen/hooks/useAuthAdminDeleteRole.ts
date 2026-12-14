@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminDeleteRole } from "../clients/authAdminDeleteRole.js";
-import type {
-  AuthAdminDeleteRoleOptions,
-  AuthAdminDeleteRoleStatus204,
-  AuthAdminDeleteRoleStatus400,
-  AuthAdminDeleteRoleStatus401,
-  AuthAdminDeleteRoleStatus403,
-  AuthAdminDeleteRoleStatus404,
-  AuthAdminDeleteRoleStatus422,
-} from "../models/AuthAdminDeleteRole.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminDeleteRoleOptions = {
+  body?: never;
+  path: {
+    role_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminDeleteRoleMutationKey = () =>
   [{ url: "/api/v1/auth/admin/roles/:role_id" }] as const;
 
 export function authAdminDeleteRoleMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminDeleteRoleMutationKey();
   return mutationOptions<
-    AuthAdminDeleteRoleStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthAdminDeleteRoleStatus400
-      | AuthAdminDeleteRoleStatus401
-      | AuthAdminDeleteRoleStatus403
-      | AuthAdminDeleteRoleStatus404
-      | AuthAdminDeleteRoleStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminDeleteRoleOptions,
     TContext
@@ -54,26 +55,31 @@ export function authAdminDeleteRoleMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/admin/roles/{role_id}`
  * @description Fails while anyone still holds the role. Superuser with an authenticator only. Audited as role_delete.
  * @summary Delete a role definition
- * {@link /api/v1/auth/admin/roles/:role_id}
  */
 export function useAuthAdminDeleteRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminDeleteRoleStatus204,
+      unknown,
       ResponseErrorConfig<
-        | AuthAdminDeleteRoleStatus400
-        | AuthAdminDeleteRoleStatus401
-        | AuthAdminDeleteRoleStatus403
-        | AuthAdminDeleteRoleStatus404
-        | AuthAdminDeleteRoleStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthAdminDeleteRoleOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useAuthAdminDeleteRole<TContext>(
   const baseOptions = authAdminDeleteRoleMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminDeleteRoleStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthAdminDeleteRoleStatus400
-      | AuthAdminDeleteRoleStatus401
-      | AuthAdminDeleteRoleStatus403
-      | AuthAdminDeleteRoleStatus404
-      | AuthAdminDeleteRoleStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminDeleteRoleOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminDeleteRoleStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthAdminDeleteRoleStatus400
-      | AuthAdminDeleteRoleStatus401
-      | AuthAdminDeleteRoleStatus403
-      | AuthAdminDeleteRoleStatus404
-      | AuthAdminDeleteRoleStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminDeleteRoleOptions,
     TContext
@@ -116,13 +114,9 @@ export function useAuthAdminDeleteRole<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminDeleteRoleStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthAdminDeleteRoleStatus400
-      | AuthAdminDeleteRoleStatus401
-      | AuthAdminDeleteRoleStatus403
-      | AuthAdminDeleteRoleStatus404
-      | AuthAdminDeleteRoleStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminDeleteRoleOptions,
     TContext

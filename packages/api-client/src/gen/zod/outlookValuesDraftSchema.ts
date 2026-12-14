@@ -5,26 +5,80 @@
 
 import * as z from "zod";
 
+/**
+ * OutlookValuesDraft
+ */
 export const outlookValuesDraftSchema = z.strictObject({
+  /**
+   * Issuedat
+   */
   issuedAt: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), z.null()])
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      z.null().nullable(),
+    ])
     .optional(),
+  /**
+   * Validfrom
+   */
   validFrom: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), z.null()])
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      z.null().nullable(),
+    ])
     .optional(),
+  /**
+   * Validto
+   */
   validTo: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), z.null()])
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      z.null().nullable(),
+    ])
     .optional(),
-  validity: z.union([z.string(), z.null()]).optional(),
-  area: z.union([z.string(), z.null()]).optional(),
-  forecaster: z.union([z.string(), z.null()]).optional(),
-  source: z.union([z.string(), z.null()]).optional(),
-  specialInterest: z.union([z.string(), z.null()]).optional(),
-  systems: z.union([z.string(), z.null()]).optional(),
-  formation: z.union([z.string(), z.null()]).optional(),
-  formationChance48h: z.union([z.string(), z.null()]).optional(),
-  formationChance7d: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Validity
+   */
+  validity: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Area
+   */
+  area: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Forecaster
+   */
+  forecaster: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Source
+   */
+  source: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Specialinterest
+   */
+  specialInterest: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Systems
+   */
+  systems: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Formation
+   */
+  formation: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Formationchance48H
+   */
+  formationChance48h: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Formationchance7D
+   */
+  formationChance7d: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Nextupdate
+   */
   nextUpdate: z
-    .union([z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), z.null()])
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      z.null().nullable(),
+    ])
     .optional(),
 });

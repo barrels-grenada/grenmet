@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
-export const superuserActionReasonSchema = z
-  .object({
-    reason: z.string().min(10).max(500),
-  })
-  .describe(
-    "Why a superuser is using an admin power; stored in the audit trail."
-  );
+/**
+ * SuperuserActionReason
+ * Why a superuser is using an admin power; stored in the audit trail.
+ */
+export const superuserActionReasonSchema = z.object({
+  /**
+   * Reason
+   */
+  reason: z.string().min(10).max(500),
+});

@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { bookingExceptionKindSchema } from "./bookingExceptionKindSchema.js";
 
+/**
+ * BookingExceptionPublic
+ */
 export const bookingExceptionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Provider Id
+   */
   provider_id: z.uuid(),
+  /**
+   * BookingExceptionKind
+   */
   kind: bookingExceptionKindSchema,
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
-  reason: z.union([z.string(), z.null()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
 });

@@ -11,47 +11,61 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsOrgListAttendees } from "../clients/eventsOrgListAttendees.js";
-import type {
-  EventsOrgListAttendeesOptions,
-  EventsOrgListAttendeesStatus200,
-  EventsOrgListAttendeesStatus400,
-  EventsOrgListAttendeesStatus401,
-  EventsOrgListAttendeesStatus403,
-  EventsOrgListAttendeesStatus404,
-  EventsOrgListAttendeesStatus422,
-} from "../models/EventsOrgListAttendees.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgAttendeePropertiesStatusEnum } from "../models/OrgAttendeePropertiesStatusEnum.js";
+import type { PaginatedResponseOrgAttendee } from "../models/PaginatedResponseOrgAttendee.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgListAttendeesOptions = {
+  body?: never;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    status?: OrgAttendeePropertiesStatusEnum | null;
+    tier_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const eventsOrgListAttendeesQueryKey = ({
   path,
   query,
-}: Omit<EventsOrgListAttendeesOptions, "headers">) =>
+  headers,
+}: Omit<EventsOrgListAttendeesOptions, "headers"> & {
+  headers?: EventsOrgListAttendeesOptions["headers"];
+}) =>
   [
     { url: "/api/v1/events/org/events/:listing_id/attendees", params: path },
     ...(query ? [query] : []),
   ] as const;
 
-type EventsOrgListAttendeesQueryKey = ReturnType<
+export type EventsOrgListAttendeesQueryKey = ReturnType<
   typeof eventsOrgListAttendeesQueryKey
 >;
 
 export function eventsOrgListAttendeesQueryOptions(
   { path, query, headers }: EventsOrgListAttendeesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = eventsOrgListAttendeesQueryKey({ path, query });
+  const queryKey = eventsOrgListAttendeesQueryKey({ path, query, headers });
   return queryOptions<
-    EventsOrgListAttendeesStatus200,
+    PaginatedResponseOrgAttendee,
     ResponseErrorConfig<
-      | EventsOrgListAttendeesStatus400
-      | EventsOrgListAttendeesStatus401
-      | EventsOrgListAttendeesStatus403
-      | EventsOrgListAttendeesStatus404
-      | EventsOrgListAttendeesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    EventsOrgListAttendeesStatus200,
+    PaginatedResponseOrgAttendee,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +83,13 @@ export function eventsOrgListAttendeesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/org/events/{listing_id}/attendees`
  * @description Tickets for one of the organisation's events with holder, tier and door admission time.
  * @summary List an event's attendees
- * {@link /api/v1/events/org/events/:listing_id/attendees}
  */
 export function useEventsOrgListAttendees<
-  TData = EventsOrgListAttendeesStatus200,
-  TQueryData = EventsOrgListAttendeesStatus200,
+  TData = PaginatedResponseOrgAttendee,
+  TQueryData = PaginatedResponseOrgAttendee,
   TQueryKey extends QueryKey = EventsOrgListAttendeesQueryKey,
 >(
   {
@@ -96,13 +110,9 @@ export function useEventsOrgListAttendees<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsOrgListAttendeesStatus200,
+        PaginatedResponseOrgAttendee,
         ResponseErrorConfig<
-          | EventsOrgListAttendeesStatus400
-          | EventsOrgListAttendeesStatus401
-          | EventsOrgListAttendeesStatus403
-          | EventsOrgListAttendeesStatus404
-          | EventsOrgListAttendeesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -110,7 +120,16 @@ export function useEventsOrgListAttendees<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,15 +153,9 @@ export function useEventsOrgListAttendees<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsOrgListAttendeesStatus400
-      | EventsOrgListAttendeesStatus401
-      | EventsOrgListAttendeesStatus403
-      | EventsOrgListAttendeesStatus404
-      | EventsOrgListAttendeesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

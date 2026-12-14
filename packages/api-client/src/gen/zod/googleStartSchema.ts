@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * GoogleStart
+ */
 export const googleStartSchema = z.object({
+  /**
+   * Browser Binding
+   */
   browser_binding: z.string().regex(/^[a-f0-9]{64}$/),
 });

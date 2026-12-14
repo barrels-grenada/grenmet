@@ -4,29 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthResetPasswordOptions,
-  AuthResetPasswordResponses,
-} from "../models/AuthResetPassword.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { NewPassword } from "../models/NewPassword.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthResetPasswordResponses = {
+  "200": Message;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/password/reset`
  * @description Reset password.
  * @summary Reset Password
- * {@link /api/v1/auth/password/reset}
  */
 export function authResetPassword<ThrowOnError extends boolean = true>(
-  options: Options<AuthResetPasswordOptions, ThrowOnError>
+  options: Options<
+    {
+      body: NewPassword;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthResetPasswordResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthResetPasswordResponses, ThrowOnError>>(
+    apiClient<AuthResetPasswordResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/password/reset",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthResetPasswordResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

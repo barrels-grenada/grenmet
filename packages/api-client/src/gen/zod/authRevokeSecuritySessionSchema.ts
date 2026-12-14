@@ -8,26 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Session Id
+ */
 export const authRevokeSecuritySessionPathSessionIdSchema = z.uuid();
 
+/**
+ * Message
+ */
 export const authRevokeSecuritySessionStatus200Schema = messageSchema;
 
-export const authRevokeSecuritySessionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeSecuritySessionStatus401Schema = apiErrorSchema;
 
-export const authRevokeSecuritySessionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeSecuritySessionStatus403Schema = apiErrorSchema;
 
-export const authRevokeSecuritySessionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeSecuritySessionStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authRevokeSecuritySessionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authRevokeSecuritySessionResponseSchema =
   authRevokeSecuritySessionStatus200Schema;
@@ -40,5 +54,5 @@ export const authRevokeSecuritySessionErrorSchema = z.union([
 ]);
 
 export const authRevokeSecuritySessionPathSchema = z.object({
-  session_id: z.uuid(),
+  session_id: authRevokeSecuritySessionPathSessionIdSchema,
 });

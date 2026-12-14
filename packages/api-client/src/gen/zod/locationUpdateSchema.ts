@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * LocationUpdate
+ */
 export const locationUpdateSchema = z.object({
-  name: z.union([z.string().max(150), z.null()]).optional(),
-  is_active: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string().max(150), z.null().nullable()]).optional(),
+  /**
+   * Is Active
+   */
+  is_active: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

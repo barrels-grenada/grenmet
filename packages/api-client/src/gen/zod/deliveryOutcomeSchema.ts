@@ -7,8 +7,14 @@ import * as z from "zod";
 import { deliveryOutcomePropertiesOutcomeEnumSchema } from "./deliveryOutcomePropertiesOutcomeEnumSchema.js";
 import { deliveryOutcomePropertiesPlatformEnumSchema } from "./deliveryOutcomePropertiesPlatformEnumSchema.js";
 
+/**
+ * DeliveryOutcome
+ */
 export const deliveryOutcomeSchema = z.object({
   platform: deliveryOutcomePropertiesPlatformEnumSchema,
+  /**
+   * Status
+   */
   status: z.string(),
   outcome: deliveryOutcomePropertiesOutcomeEnumSchema,
 });

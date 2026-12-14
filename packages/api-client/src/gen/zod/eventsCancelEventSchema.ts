@@ -10,36 +10,57 @@ import { cancelResultSchema } from "./cancelResultSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Listing Id
+ */
 export const eventsCancelEventPathListingIdSchema = z.uuid();
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsCancelEventQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * CancelResult
+ */
 export const eventsCancelEventStatus200Schema = cancelResultSchema;
 
-export const eventsCancelEventStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCancelEventStatus401Schema = apiErrorSchema;
 
-export const eventsCancelEventStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCancelEventStatus403Schema = apiErrorSchema;
 
-export const eventsCancelEventStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCancelEventStatus404Schema = apiErrorSchema;
 
-export const eventsCancelEventStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCancelEventStatus409Schema = apiErrorSchema;
 
-export const eventsCancelEventStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsCancelEventStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventscancelevent
+ */
 export const eventsCancelEventStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -56,15 +77,15 @@ export const eventsCancelEventErrorSchema = z.union([
   eventsCancelEventStatus429Schema,
 ]);
 
+/**
+ * CancelEvent
+ */
 export const eventsCancelEventBodySchema = cancelEventSchema;
 
 export const eventsCancelEventPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsCancelEventPathListingIdSchema,
 });
 
 export const eventsCancelEventQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsCancelEventQueryOrganiserSchema,
 });

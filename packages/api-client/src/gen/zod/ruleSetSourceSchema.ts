@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
-export const ruleSetSourceSchema = z
-  .enum(["DEFAULT", "ORGANISATION", "DEPARTMENT"])
-  .describe("Where an effective rule set comes from.");
+/**
+ * RuleSetSource
+ * Where an effective rule set comes from.
+ */
+export const ruleSetSourceSchema = z.enum([
+  "DEFAULT",
+  "ORGANISATION",
+  "DEPARTMENT",
+]);

@@ -9,43 +9,59 @@ import { guidanceModelSchema } from "./guidanceModelSchema.js";
 import { meteogramPublicSchema } from "./meteogramPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const modelsGetMeteogramQueryPointSchema = z
-  .string()
-  .max(40)
-  .describe("Point key, e.g. `mbia`.");
+/**
+ * Point
+ * Point key, e.g. `mbia`.
+ */
+export const modelsGetMeteogramQueryPointSchema = z.string().max(40);
 
-export const modelsGetMeteogramQueryModelSchema =
-  guidanceModelSchema.describe("Model to read.");
+/**
+ * Model to read.
+ */
+export const modelsGetMeteogramQueryModelSchema = guidanceModelSchema;
 
+/**
+ * X-Barrels-Organisation
+ * Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.
+ */
 export const modelsGetMeteogramHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * MeteogramPublic
+ */
 export const modelsGetMeteogramStatus200Schema = meteogramPublicSchema;
 
-export const modelsGetMeteogramStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetMeteogramStatus400Schema = apiErrorSchema;
 
-export const modelsGetMeteogramStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetMeteogramStatus401Schema = apiErrorSchema;
 
-export const modelsGetMeteogramStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetMeteogramStatus403Schema = apiErrorSchema;
 
-export const modelsGetMeteogramStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetMeteogramStatus404Schema = apiErrorSchema;
 
-export const modelsGetMeteogramStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const modelsGetMeteogramStatus422Schema = validationErrorResponseSchema;
 
 export const modelsGetMeteogramResponseSchema =
   modelsGetMeteogramStatus200Schema;
@@ -59,15 +75,10 @@ export const modelsGetMeteogramErrorSchema = z.union([
 ]);
 
 export const modelsGetMeteogramQuerySchema = z.object({
-  point: z.string().max(40).describe("Point key, e.g. `mbia`."),
-  model: guidanceModelSchema.describe("Model to read."),
+  point: modelsGetMeteogramQueryPointSchema,
+  model: modelsGetMeteogramQueryModelSchema,
 });
 
 export const modelsGetMeteogramHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
-    ),
+  "X-Barrels-Organisation": modelsGetMeteogramHeaderXBarrelsOrganisationSchema,
 });

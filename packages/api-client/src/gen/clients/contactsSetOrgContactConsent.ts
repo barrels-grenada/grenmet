@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactsSetOrgContactConsentOptions,
-  ContactsSetOrgContactConsentResponses,
-} from "../models/ContactsSetOrgContactConsent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactConsentPublic } from "../models/ContactConsentPublic.js";
+import type { ContactConsentSet } from "../models/ContactConsentSet.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsSetOrgContactConsentResponses = {
+  "201": ContactConsentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/contacts/org/contacts/{contact_id}/consents`
  * @description Appends a grant or revocation; earlier decisions are kept. A consent recorded here is always sourced `manual` (staff-recorded); any `source` in the body is ignored.
  * @summary Record a consent decision
- * {@link /api/v1/contacts/org/contacts/:contact_id/consents}
  */
 export function contactsSetOrgContactConsent<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<ContactsSetOrgContactConsentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContactConsentSet;
+      path: {
+        contact_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<ContactsSetOrgContactConsentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactsSetOrgContactConsentResponses, ThrowOnError>
+  >(
+    apiClient<ContactsSetOrgContactConsentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/contacts/org/contacts/{contact_id}/consents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ContactsSetOrgContactConsentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

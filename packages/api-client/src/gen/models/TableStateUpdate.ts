@@ -8,13 +8,11 @@ import type { TableState } from "./TableState.js";
 export type TableStateUpdate = {
   /**
    * @description PROVISIONAL tables can be previewed but never approved for issue.
-   * @type string
    */
   rule_state: TableState;
   /**
    * @minLength 3
    * @maxLength 200
-   * @type string
    */
   note: string;
 };

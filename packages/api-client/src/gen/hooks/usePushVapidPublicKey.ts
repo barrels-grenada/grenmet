@@ -11,27 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { pushVapidPublicKey } from "../clients/pushVapidPublicKey.js";
-import type {
-  PushVapidPublicKeyStatus200,
-  PushVapidPublicKeyStatus422,
-} from "../models/PushVapidPublicKey.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VapidPublicKey } from "../models/VapidPublicKey.js";
 
 export const pushVapidPublicKeyQueryKey = () =>
   [{ url: "/api/v1/push/vapid-public-key" }] as const;
 
-type PushVapidPublicKeyQueryKey = ReturnType<typeof pushVapidPublicKeyQueryKey>;
+export type PushVapidPublicKeyQueryKey = ReturnType<
+  typeof pushVapidPublicKeyQueryKey
+>;
 
 export function pushVapidPublicKeyQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = pushVapidPublicKeyQueryKey();
   return queryOptions<
-    PushVapidPublicKeyStatus200,
-    ResponseErrorConfig<PushVapidPublicKeyStatus422>,
-    PushVapidPublicKeyStatus200,
+    VapidPublicKey,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    VapidPublicKey,
     typeof queryKey
   >({
     queryKey,
@@ -46,27 +50,36 @@ export function pushVapidPublicKeyQueryOptions(
 }
 
 /**
+ * `GET /api/v1/push/vapid-public-key`
  * @description Returns the VAPID public key a browser needs to subscribe, or `enabled: false` when browser notifications are not configured.
  * @summary Get the Web Push public key
- * {@link /api/v1/push/vapid-public-key}
  */
 export function usePushVapidPublicKey<
-  TData = PushVapidPublicKeyStatus200,
-  TQueryData = PushVapidPublicKeyStatus200,
+  TData = VapidPublicKey,
+  TQueryData = VapidPublicKey,
   TQueryKey extends QueryKey = PushVapidPublicKeyQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PushVapidPublicKeyStatus200,
-        ResponseErrorConfig<PushVapidPublicKeyStatus422>,
+        VapidPublicKey,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,12 +94,9 @@ export function usePushVapidPublicKey<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<PushVapidPublicKeyStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

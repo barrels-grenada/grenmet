@@ -5,13 +5,10 @@
 
 /**
  * @description The account's code start: also carries the Turnstile token (#959).
- * @type object
  */
 export type AccountEmailCodeStart = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   first_name?: string | null;

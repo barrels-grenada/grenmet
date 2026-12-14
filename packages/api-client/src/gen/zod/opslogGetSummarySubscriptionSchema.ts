@@ -8,36 +8,56 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { opsLogSummarySubscriptionSchema } from "./opsLogSummarySubscriptionSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Log Id
+ */
 export const opslogGetSummarySubscriptionPathLogIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogGetSummarySubscriptionHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * OpsLogSummarySubscription
+ * Whether you get this log's daily summary (bell and email).
+ */
 export const opslogGetSummarySubscriptionStatus200Schema =
-  opsLogSummarySubscriptionSchema.describe(
-    "Whether you get this log's daily summary (bell and email)."
-  );
+  opsLogSummarySubscriptionSchema;
 
-export const opslogGetSummarySubscriptionStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogGetSummarySubscriptionStatus400Schema = apiErrorSchema;
 
-export const opslogGetSummarySubscriptionStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogGetSummarySubscriptionStatus401Schema = apiErrorSchema;
 
-export const opslogGetSummarySubscriptionStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogGetSummarySubscriptionStatus403Schema = apiErrorSchema;
 
-export const opslogGetSummarySubscriptionStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogGetSummarySubscriptionStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const opslogGetSummarySubscriptionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const opslogGetSummarySubscriptionResponseSchema =
   opslogGetSummarySubscriptionStatus200Schema;
@@ -51,14 +71,10 @@ export const opslogGetSummarySubscriptionErrorSchema = z.union([
 ]);
 
 export const opslogGetSummarySubscriptionPathSchema = z.object({
-  log_id: z.string(),
+  log_id: opslogGetSummarySubscriptionPathLogIdSchema,
 });
 
 export const opslogGetSummarySubscriptionHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    opslogGetSummarySubscriptionHeaderXBarrelsOrganisationSchema,
 });

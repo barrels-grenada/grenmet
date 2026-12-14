@@ -12,7 +12,6 @@ export type RequisitionCreate = {
   /**
    * @description Submit for approval immediately instead of saving a draft
    * @default false
-   * @type boolean | undefined
    */
   submit?: boolean;
 };

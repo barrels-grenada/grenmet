@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetTrainingEmployeesOptions,
-  HrGetTrainingEmployeesResponses,
-} from "../models/HrGetTrainingEmployees.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TrainingEmployeeList } from "../models/TrainingEmployeeList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTrainingEmployeesResponses = {
+  "200": TrainingEmployeeList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/training-employees`
  * @description Scoped employee search for training history. Employees can find themselves; managers can find employees within their active grants.
  * @summary Find employees within training access
- * {@link /api/v1/hr/training-employees}
  */
 export function hrGetTrainingEmployees<ThrowOnError extends boolean = true>(
-  options: Options<HrGetTrainingEmployeesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        organisation_id: string;
+        search?: string;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetTrainingEmployeesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetTrainingEmployeesResponses, ThrowOnError>
+  >(
+    apiClient<HrGetTrainingEmployeesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/training-employees",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetTrainingEmployeesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

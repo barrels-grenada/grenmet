@@ -8,29 +8,52 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payPeriodDetailSchema } from "./payPeriodDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrApprovePayPeriodForIssuePathPeriodIdSchema = z.uuid();
 
+/**
+ * PayPeriodDetail
+ */
 export const hrApprovePayPeriodForIssueStatus200Schema = payPeriodDetailSchema;
 
-export const hrApprovePayPeriodForIssueStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApprovePayPeriodForIssueStatus400Schema = apiErrorSchema;
 
-export const hrApprovePayPeriodForIssueStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApprovePayPeriodForIssueStatus401Schema = apiErrorSchema;
 
-export const hrApprovePayPeriodForIssueStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApprovePayPeriodForIssueStatus403Schema = apiErrorSchema;
 
-export const hrApprovePayPeriodForIssueStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApprovePayPeriodForIssueStatus404Schema = apiErrorSchema;
 
-export const hrApprovePayPeriodForIssueStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApprovePayPeriodForIssueStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrApprovePayPeriodForIssueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrApprovePayPeriodForIssueResponseSchema =
   hrApprovePayPeriodForIssueStatus200Schema;
@@ -45,5 +68,5 @@ export const hrApprovePayPeriodForIssueErrorSchema = z.union([
 ]);
 
 export const hrApprovePayPeriodForIssuePathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrApprovePayPeriodForIssuePathPeriodIdSchema,
 });

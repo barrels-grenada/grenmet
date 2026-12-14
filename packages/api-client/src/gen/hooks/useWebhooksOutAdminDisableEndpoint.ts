@@ -11,16 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { webhooksOutAdminDisableEndpoint } from "../clients/webhooksOutAdminDisableEndpoint.js";
-import type {
-  WebhooksOutAdminDisableEndpointOptions,
-  WebhooksOutAdminDisableEndpointStatus200,
-  WebhooksOutAdminDisableEndpointStatus400,
-  WebhooksOutAdminDisableEndpointStatus401,
-  WebhooksOutAdminDisableEndpointStatus403,
-  WebhooksOutAdminDisableEndpointStatus404,
-  WebhooksOutAdminDisableEndpointStatus409,
-  WebhooksOutAdminDisableEndpointStatus422,
-} from "../models/WebhooksOutAdminDisableEndpoint.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookAdminDisable } from "../models/WebhookAdminDisable.js";
+import type { WebhookEndpointPublic } from "../models/WebhookEndpointPublic.js";
+
+type WebhooksOutAdminDisableEndpointOptions = {
+  body: WebhookAdminDisable;
+  path: {
+    endpoint_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const webhooksOutAdminDisableEndpointMutationKey = () =>
   [
@@ -31,19 +33,17 @@ export function webhooksOutAdminDisableEndpointMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = webhooksOutAdminDisableEndpointMutationKey();
   return mutationOptions<
-    WebhooksOutAdminDisableEndpointStatus200,
+    WebhookEndpointPublic,
     ResponseErrorConfig<
-      | WebhooksOutAdminDisableEndpointStatus400
-      | WebhooksOutAdminDisableEndpointStatus401
-      | WebhooksOutAdminDisableEndpointStatus403
-      | WebhooksOutAdminDisableEndpointStatus404
-      | WebhooksOutAdminDisableEndpointStatus409
-      | WebhooksOutAdminDisableEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutAdminDisableEndpointOptions,
     TContext
@@ -61,27 +61,31 @@ export function webhooksOutAdminDisableEndpointMutationOptions<
 }
 
 /**
+ * `POST /api/v1/webhooks-out/admin/endpoints/{endpoint_id}/disable`
  * @description Needs `webhooks.admin.disable` (superusers hold it). Stops deliveries and emails the organisation's admins.
  * @summary Disable a webhook endpoint
- * {@link /api/v1/webhooks-out/admin/endpoints/:endpoint_id/disable}
  */
 export function useWebhooksOutAdminDisableEndpoint<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WebhooksOutAdminDisableEndpointStatus200,
+      WebhookEndpointPublic,
       ResponseErrorConfig<
-        | WebhooksOutAdminDisableEndpointStatus400
-        | WebhooksOutAdminDisableEndpointStatus401
-        | WebhooksOutAdminDisableEndpointStatus403
-        | WebhooksOutAdminDisableEndpointStatus404
-        | WebhooksOutAdminDisableEndpointStatus409
-        | WebhooksOutAdminDisableEndpointStatus422
+        ApiError | ApiError | ApiError | ApiError | ApiError | unknown
       >,
       WebhooksOutAdminDisableEndpointOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,28 +97,18 @@ export function useWebhooksOutAdminDisableEndpoint<TContext>(
   const baseOptions = webhooksOutAdminDisableEndpointMutationOptions(
     config
   ) as UseMutationOptions<
-    WebhooksOutAdminDisableEndpointStatus200,
+    WebhookEndpointPublic,
     ResponseErrorConfig<
-      | WebhooksOutAdminDisableEndpointStatus400
-      | WebhooksOutAdminDisableEndpointStatus401
-      | WebhooksOutAdminDisableEndpointStatus403
-      | WebhooksOutAdminDisableEndpointStatus404
-      | WebhooksOutAdminDisableEndpointStatus409
-      | WebhooksOutAdminDisableEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutAdminDisableEndpointOptions,
     TContext
   >;
 
   return useMutation<
-    WebhooksOutAdminDisableEndpointStatus200,
+    WebhookEndpointPublic,
     ResponseErrorConfig<
-      | WebhooksOutAdminDisableEndpointStatus400
-      | WebhooksOutAdminDisableEndpointStatus401
-      | WebhooksOutAdminDisableEndpointStatus403
-      | WebhooksOutAdminDisableEndpointStatus404
-      | WebhooksOutAdminDisableEndpointStatus409
-      | WebhooksOutAdminDisableEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutAdminDisableEndpointOptions,
     TContext
@@ -126,14 +120,9 @@ export function useWebhooksOutAdminDisableEndpoint<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WebhooksOutAdminDisableEndpointStatus200,
+    WebhookEndpointPublic,
     ResponseErrorConfig<
-      | WebhooksOutAdminDisableEndpointStatus400
-      | WebhooksOutAdminDisableEndpointStatus401
-      | WebhooksOutAdminDisableEndpointStatus403
-      | WebhooksOutAdminDisableEndpointStatus404
-      | WebhooksOutAdminDisableEndpointStatus409
-      | WebhooksOutAdminDisableEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutAdminDisableEndpointOptions,
     TContext

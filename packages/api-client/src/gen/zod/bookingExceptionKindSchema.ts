@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * BookingExceptionKind
+ */
 export const bookingExceptionKindSchema = z.enum(["time_off", "extra_hours"]);

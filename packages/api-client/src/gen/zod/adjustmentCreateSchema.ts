@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * AdjustmentCreate
+ */
 export const adjustmentCreateSchema = z.object({
+  /**
+   * Account Id
+   */
   account_id: z.uuid(),
+  /**
+   * Program Id
+   */
   program_id: z.uuid(),
+  /**
+   * Amount
+   */
   amount: z.int().min(-1000).max(1000),
+  /**
+   * Reason
+   */
   reason: z.string().min(3).max(500),
 });

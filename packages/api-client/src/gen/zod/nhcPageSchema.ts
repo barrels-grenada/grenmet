@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { nhcEditionSchema } from "./nhcEditionSchema.js";
 
+/**
+ * NhcPage
+ */
 export const nhcPageSchema = z.object({
+  /**
+   * Items
+   */
   items: z.array(nhcEditionSchema),
+  /**
+   * Has More
+   */
   has_more: z.boolean(),
+  /**
+   * Offset
+   */
   offset: z.int(),
 });

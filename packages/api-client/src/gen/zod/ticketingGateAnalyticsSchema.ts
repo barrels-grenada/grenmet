@@ -6,27 +6,50 @@
 import * as z from "zod";
 import { ticketingGatePhoneSchema } from "./ticketingGatePhoneSchema.js";
 
+/**
+ * TicketingGateAnalytics
+ */
 export const ticketingGateAnalyticsSchema = z.object({
+  /**
+   * Gate
+   */
   gate: z.string(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
-  refused: z.int().describe("Scans that did not admit anyone."),
-  scans: z.int().describe("Admitted plus refused."),
-  typed_scans: z.int().describe("Scans made by typing a printed number."),
-  typed_share: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe(
-      "Typed scans divided by scans, 0 to 1. Empty when the gate has no scans."
-    ),
-  admitted_share: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe(
-      "This gate's share of everyone let in, 0 to 1. Empty when nobody is in."
-    ),
-  last_scan_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe("The most recent scan of any phone at this gate."),
+  /**
+   * Refused
+   * Scans that did not admit anyone.
+   */
+  refused: z.int(),
+  /**
+   * Scans
+   * Admitted plus refused.
+   */
+  scans: z.int(),
+  /**
+   * Typed Scans
+   * Scans made by typing a printed number.
+   */
+  typed_scans: z.int(),
+  /**
+   * Typed Share
+   * Typed scans divided by scans, 0 to 1. Empty when the gate has no scans.
+   */
+  typed_share: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Admitted Share
+   * This gate's share of everyone let in, 0 to 1. Empty when nobody is in.
+   */
+  admitted_share: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Last Scan At
+   * The most recent scan of any phone at this gate.
+   */
+  last_scan_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Phones
+   */
   phones: z.array(ticketingGatePhoneSchema),
 });

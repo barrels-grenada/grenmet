@@ -8,23 +8,29 @@ import { accountProfilePublicSchema } from "./accountProfilePublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authGetMyProfileStatus200Schema =
-  accountProfilePublicSchema.describe(
-    "The signed-in person's own profile fields, for the account app's checklist."
-  );
+/**
+ * AccountProfilePublic
+ * The signed-in person's own profile fields, for the account app's checklist.
+ */
+export const authGetMyProfileStatus200Schema = accountProfilePublicSchema;
 
-export const authGetMyProfileStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetMyProfileStatus401Schema = apiErrorSchema;
 
-export const authGetMyProfileStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetMyProfileStatus403Schema = apiErrorSchema;
 
-export const authGetMyProfileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGetMyProfileStatus422Schema = validationErrorResponseSchema;
 
 export const authGetMyProfileResponseSchema = authGetMyProfileStatus200Schema;
 

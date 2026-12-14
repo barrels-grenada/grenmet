@@ -11,41 +11,52 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetStaffSetup } from "../clients/hrGetStaffSetup.js";
-import type {
-  HrGetStaffSetupOptions,
-  HrGetStaffSetupStatus200,
-  HrGetStaffSetupStatus400,
-  HrGetStaffSetupStatus401,
-  HrGetStaffSetupStatus403,
-  HrGetStaffSetupStatus404,
-  HrGetStaffSetupStatus409,
-  HrGetStaffSetupStatus422,
-} from "../models/HrGetStaffSetup.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StaffSetup } from "../models/StaffSetup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetStaffSetupOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+    unassigned?: boolean;
+  };
+  headers?: never;
+};
+
+type HrGetStaffSetupStatus200 = StaffSetup[];
 
 export const hrGetStaffSetupQueryKey = ({
   query,
 }: Omit<HrGetStaffSetupOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/setup/staff" }, ...(query ? [query] : [])] as const;
 
-type HrGetStaffSetupQueryKey = ReturnType<typeof hrGetStaffSetupQueryKey>;
+export type HrGetStaffSetupQueryKey = ReturnType<
+  typeof hrGetStaffSetupQueryKey
+>;
 
 export function hrGetStaffSetupQueryOptions(
   { query }: HrGetStaffSetupOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetStaffSetupQueryKey({ query });
   return queryOptions<
     HrGetStaffSetupStatus200,
     ResponseErrorConfig<
-      | HrGetStaffSetupStatus400
-      | HrGetStaffSetupStatus401
-      | HrGetStaffSetupStatus403
-      | HrGetStaffSetupStatus404
-      | HrGetStaffSetupStatus409
-      | HrGetStaffSetupStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrGetStaffSetupStatus200,
     typeof queryKey
@@ -63,9 +74,9 @@ export function hrGetStaffSetupQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/staff`
  * @description Review staff onboarding for a selected organisation or eligible unassigned accounts. Omitted organisation context retains the superuser-only legacy list. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Review staff onboarding
- * {@link /api/v1/hr/setup/staff}
  */
 export function useHrGetStaffSetup<
   TData = HrGetStaffSetupStatus200,
@@ -84,12 +95,12 @@ export function useHrGetStaffSetup<
       QueryObserverOptions<
         HrGetStaffSetupStatus200,
         ResponseErrorConfig<
-          | HrGetStaffSetupStatus400
-          | HrGetStaffSetupStatus401
-          | HrGetStaffSetupStatus403
-          | HrGetStaffSetupStatus404
-          | HrGetStaffSetupStatus409
-          | HrGetStaffSetupStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -97,7 +108,16 @@ export function useHrGetStaffSetup<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,16 +139,14 @@ export function useHrGetStaffSetup<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetStaffSetupStatus400
-      | HrGetStaffSetupStatus401
-      | HrGetStaffSetupStatus403
-      | HrGetStaffSetupStatus404
-      | HrGetStaffSetupStatus409
-      | HrGetStaffSetupStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

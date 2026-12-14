@@ -8,30 +8,44 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timesheetPrefillPublicSchema } from "./timesheetPrefillPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period
+ * Calendar month, YYYY-MM
+ */
 export const hrGetTimesheetPrefillQueryPeriodSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}$/)
-  .describe("Calendar month, YYYY-MM");
+  .regex(/^\d{4}-\d{2}$/);
 
+/**
+ * TimesheetPrefillPublic
+ */
 export const hrGetTimesheetPrefillStatus200Schema =
   timesheetPrefillPublicSchema;
 
-export const hrGetTimesheetPrefillStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTimesheetPrefillStatus400Schema = apiErrorSchema;
 
-export const hrGetTimesheetPrefillStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTimesheetPrefillStatus401Schema = apiErrorSchema;
 
-export const hrGetTimesheetPrefillStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTimesheetPrefillStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetTimesheetPrefillStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetTimesheetPrefillResponseSchema =
   hrGetTimesheetPrefillStatus200Schema;
@@ -44,8 +58,5 @@ export const hrGetTimesheetPrefillErrorSchema = z.union([
 ]);
 
 export const hrGetTimesheetPrefillQuerySchema = z.object({
-  period: z
-    .string()
-    .regex(/^\d{4}-\d{2}$/)
-    .describe("Calendar month, YYYY-MM"),
+  period: hrGetTimesheetPrefillQueryPeriodSchema,
 });

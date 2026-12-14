@@ -5,24 +5,18 @@
 
 export type ProductUnitPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   name: string;
   units_per_unit: number;
   barcode: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

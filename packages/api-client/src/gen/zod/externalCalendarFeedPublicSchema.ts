@@ -5,38 +5,62 @@
 
 import * as z from "zod";
 
-export const externalCalendarFeedPublicSchema = z
-  .object({
-    id: z.uuid(),
-    provider_id: z.uuid(),
-    url_masked: z
-      .string()
-      .describe("The https host; the path and query are hidden."),
-    enabled: z.boolean(),
-    stale_after_minutes: z.int(),
-    last_attempt_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    last_success_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    last_error: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "Short code: unsafe_url, fetch_failed or not_calendar. Never remote text."
-      ),
-    recurring_skipped: z
-      .int()
-      .describe(
-        "Recurring series in the last read that could not be expanded in full (an unsupported rule, or the feed's occurrence limit). Their first occurrence still blocks slots; the rest may not."
-      ),
-    invalid_events: z
-      .int()
-      .describe(
-        "Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots."
-      ),
-    stale: z
-      .boolean()
-      .describe(
-        "True when this enabled feed's last successful read is older than its stale window, or it has never succeeded. Only enabled feeds can be stale or block slots; the last known busy time still blocks slots while stale."
-      ),
-    created_at: z.iso.datetime(),
-  })
-  .describe("Studio's view of a feed. The address shows its host only.");
+/**
+ * ExternalCalendarFeedPublic
+ * Studio's view of a feed. The address shows its host only.
+ */
+export const externalCalendarFeedPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Provider Id
+   */
+  provider_id: z.uuid(),
+  /**
+   * Url Masked
+   * The https host; the path and query are hidden.
+   */
+  url_masked: z.string(),
+  /**
+   * Enabled
+   */
+  enabled: z.boolean(),
+  /**
+   * Stale After Minutes
+   */
+  stale_after_minutes: z.int(),
+  /**
+   * Last Attempt At
+   */
+  last_attempt_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Last Success At
+   */
+  last_success_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Last Error
+   * Short code: unsafe_url, fetch_failed or not_calendar. Never remote text.
+   */
+  last_error: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Recurring Skipped
+   * Recurring series in the last read that could not be expanded in full (an unsupported rule, or the feed's occurrence limit). Their first occurrence still blocks slots; the rest may not.
+   */
+  recurring_skipped: z.int(),
+  /**
+   * Invalid Events
+   * Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots.
+   */
+  invalid_events: z.int(),
+  /**
+   * Stale
+   * True when this enabled feed's last successful read is older than its stale window, or it has never succeeded. Only enabled feeds can be stale or block slots; the last known busy time still blocks slots while stale.
+   */
+  stale: z.boolean(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+});

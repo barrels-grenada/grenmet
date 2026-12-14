@@ -4,28 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetStorefrontOptions,
-  BookingsGetStorefrontResponses,
-} from "../models/BookingsGetStorefront.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStorefront } from "../models/BookingStorefront.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetStorefrontResponses = {
+  "200": BookingStorefront;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/public/{slug}`
  * @description Active services and providers for a public booking page. Unknown and disabled pages both answer 404. A business's old address, for 90 days after it moved, answers with its current page: `slug` is the new address, so redirect to it. A paused business answers 200 with `accepting_bookings: false`, its contact details and nothing to book.
  * @summary Get a business's booking page
- * {@link /api/v1/bookings/public/:slug}
  */
 export function bookingsGetStorefront<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetStorefrontOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsGetStorefrontResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetStorefrontResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetStorefrontResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/public/{slug}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsGetStorefrontResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

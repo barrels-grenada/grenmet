@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateTaxTable } from "../clients/hrCreateTaxTable.js";
-import type {
-  HrCreateTaxTableOptions,
-  HrCreateTaxTableStatus201,
-  HrCreateTaxTableStatus400,
-  HrCreateTaxTableStatus401,
-  HrCreateTaxTableStatus403,
-  HrCreateTaxTableStatus404,
-  HrCreateTaxTableStatus409,
-  HrCreateTaxTableStatus422,
-} from "../models/HrCreateTaxTable.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TaxTableCreate } from "../models/TaxTableCreate.js";
+import type { TaxTablePublic } from "../models/TaxTablePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateTaxTableOptions = {
+  body: TaxTableCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateTaxTableMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/tax-tables" }] as const;
 
 export function hrCreateTaxTableMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateTaxTableMutationKey();
   return mutationOptions<
-    HrCreateTaxTableStatus201,
+    TaxTablePublic,
     ResponseErrorConfig<
-      | HrCreateTaxTableStatus400
-      | HrCreateTaxTableStatus401
-      | HrCreateTaxTableStatus403
-      | HrCreateTaxTableStatus404
-      | HrCreateTaxTableStatus409
-      | HrCreateTaxTableStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateTaxTableOptions,
     TContext
@@ -52,27 +56,36 @@ export function hrCreateTaxTableMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/tax-tables`
  * @description Annual allowance and bands (the last band has no limit). Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Add a dated income tax table
- * {@link /api/v1/hr/payroll/tax-tables}
  */
 export function useHrCreateTaxTable<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateTaxTableStatus201,
+      TaxTablePublic,
       ResponseErrorConfig<
-        | HrCreateTaxTableStatus400
-        | HrCreateTaxTableStatus401
-        | HrCreateTaxTableStatus403
-        | HrCreateTaxTableStatus404
-        | HrCreateTaxTableStatus409
-        | HrCreateTaxTableStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreateTaxTableOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,28 +97,28 @@ export function useHrCreateTaxTable<TContext>(
   const baseOptions = hrCreateTaxTableMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateTaxTableStatus201,
+    TaxTablePublic,
     ResponseErrorConfig<
-      | HrCreateTaxTableStatus400
-      | HrCreateTaxTableStatus401
-      | HrCreateTaxTableStatus403
-      | HrCreateTaxTableStatus404
-      | HrCreateTaxTableStatus409
-      | HrCreateTaxTableStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateTaxTableOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateTaxTableStatus201,
+    TaxTablePublic,
     ResponseErrorConfig<
-      | HrCreateTaxTableStatus400
-      | HrCreateTaxTableStatus401
-      | HrCreateTaxTableStatus403
-      | HrCreateTaxTableStatus404
-      | HrCreateTaxTableStatus409
-      | HrCreateTaxTableStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateTaxTableOptions,
     TContext
@@ -117,14 +130,14 @@ export function useHrCreateTaxTable<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateTaxTableStatus201,
+    TaxTablePublic,
     ResponseErrorConfig<
-      | HrCreateTaxTableStatus400
-      | HrCreateTaxTableStatus401
-      | HrCreateTaxTableStatus403
-      | HrCreateTaxTableStatus404
-      | HrCreateTaxTableStatus409
-      | HrCreateTaxTableStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateTaxTableOptions,
     TContext

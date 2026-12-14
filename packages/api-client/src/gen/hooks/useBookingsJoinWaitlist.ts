@@ -11,37 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsJoinWaitlist } from "../clients/bookingsJoinWaitlist.js";
-import type {
-  BookingsJoinWaitlistOptions,
-  BookingsJoinWaitlistStatus201,
-  BookingsJoinWaitlistStatus400,
-  BookingsJoinWaitlistStatus403,
-  BookingsJoinWaitlistStatus404,
-  BookingsJoinWaitlistStatus409,
-  BookingsJoinWaitlistStatus422,
-  BookingsJoinWaitlistStatus429,
-  BookingsJoinWaitlistStatus503,
-} from "../models/BookingsJoinWaitlist.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistJoin } from "../models/BookingWaitlistJoin.js";
+import type { BookingWaitlistReceipt } from "../models/BookingWaitlistReceipt.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsJoinWaitlistStatus429 = ApiError | ErrorMessage;
+
+type BookingsJoinWaitlistOptions = {
+  body: BookingWaitlistJoin;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsJoinWaitlistMutationKey = () =>
   [{ url: "/api/v1/bookings/public/:slug/waitlist" }] as const;
 
 export function bookingsJoinWaitlistMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsJoinWaitlistMutationKey();
   return mutationOptions<
-    BookingsJoinWaitlistStatus201,
+    BookingWaitlistReceipt,
     ResponseErrorConfig<
-      | BookingsJoinWaitlistStatus400
-      | BookingsJoinWaitlistStatus403
-      | BookingsJoinWaitlistStatus404
-      | BookingsJoinWaitlistStatus409
-      | BookingsJoinWaitlistStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsJoinWaitlistStatus429
-      | BookingsJoinWaitlistStatus503
+      | unknown
     >,
     BookingsJoinWaitlistOptions,
     TContext
@@ -59,28 +67,37 @@ export function bookingsJoinWaitlistMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/waitlist`
  * @description Asks to be told when a time opens for one service on one date, optionally one provider and a part of the day. Needs `email_proof` (or a signed-in account that vouches for the email). Joining again for the same service and date returns the entry already held. A business with the waitlist off, or a customer with three active entries, answers 409 with a `code` (`WAITLIST_CLOSED`, `WAITLIST_FULL`); so does a day with no working hours for the service (or a whole-business closure), `WAITLIST_DAY_CLOSED`. Turnstile is always required. The receipt is the same whether or not the address is a customer.
  * @summary Join the waitlist for a day
- * {@link /api/v1/bookings/public/:slug/waitlist}
  */
 export function useBookingsJoinWaitlist<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsJoinWaitlistStatus201,
+      BookingWaitlistReceipt,
       ResponseErrorConfig<
-        | BookingsJoinWaitlistStatus400
-        | BookingsJoinWaitlistStatus403
-        | BookingsJoinWaitlistStatus404
-        | BookingsJoinWaitlistStatus409
-        | BookingsJoinWaitlistStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | BookingsJoinWaitlistStatus429
-        | BookingsJoinWaitlistStatus503
+        | unknown
       >,
       BookingsJoinWaitlistOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,30 +109,30 @@ export function useBookingsJoinWaitlist<TContext>(
   const baseOptions = bookingsJoinWaitlistMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsJoinWaitlistStatus201,
+    BookingWaitlistReceipt,
     ResponseErrorConfig<
-      | BookingsJoinWaitlistStatus400
-      | BookingsJoinWaitlistStatus403
-      | BookingsJoinWaitlistStatus404
-      | BookingsJoinWaitlistStatus409
-      | BookingsJoinWaitlistStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsJoinWaitlistStatus429
-      | BookingsJoinWaitlistStatus503
+      | unknown
     >,
     BookingsJoinWaitlistOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsJoinWaitlistStatus201,
+    BookingWaitlistReceipt,
     ResponseErrorConfig<
-      | BookingsJoinWaitlistStatus400
-      | BookingsJoinWaitlistStatus403
-      | BookingsJoinWaitlistStatus404
-      | BookingsJoinWaitlistStatus409
-      | BookingsJoinWaitlistStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsJoinWaitlistStatus429
-      | BookingsJoinWaitlistStatus503
+      | unknown
     >,
     BookingsJoinWaitlistOptions,
     TContext
@@ -127,15 +144,15 @@ export function useBookingsJoinWaitlist<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsJoinWaitlistStatus201,
+    BookingWaitlistReceipt,
     ResponseErrorConfig<
-      | BookingsJoinWaitlistStatus400
-      | BookingsJoinWaitlistStatus403
-      | BookingsJoinWaitlistStatus404
-      | BookingsJoinWaitlistStatus409
-      | BookingsJoinWaitlistStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsJoinWaitlistStatus429
-      | BookingsJoinWaitlistStatus503
+      | unknown
     >,
     BookingsJoinWaitlistOptions,
     TContext

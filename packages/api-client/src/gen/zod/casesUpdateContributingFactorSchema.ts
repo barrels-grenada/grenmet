@@ -9,49 +9,77 @@ import { contributingFactorPublicSchema } from "./contributingFactorPublicSchema
 import { contributingFactorUpdateSchema } from "./contributingFactorUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Factor Id
+ * A factor id.
+ */
 export const casesUpdateContributingFactorPathFactorIdSchema = z
   .string()
   .max(20)
-  .regex(/^cfa_[0-9a-f]{16}$/)
-  .describe("A factor id.");
+  .regex(/^cfa_[0-9a-f]{16}$/);
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesUpdateContributingFactorPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesUpdateContributingFactorHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ContributingFactorPublic
+ * A factor on the programme's list. Before anything is written, the list shows
+ * the starting suggestions: they have no ``id``, cannot be chosen, and carry
+ * ``is_default_suggestion`` true. Writing any factor or investigation stores them.
+ */
 export const casesUpdateContributingFactorStatus200Schema =
-  contributingFactorPublicSchema.describe(
-    "A factor on the programme's list. Before anything is written, the list shows\nthe starting suggestions: they have no ``id``, cannot be chosen, and carry\n``is_default_suggestion`` true. Writing any factor or investigation stores them."
-  );
+  contributingFactorPublicSchema;
 
-export const casesUpdateContributingFactorStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateContributingFactorStatus400Schema = apiErrorSchema;
 
-export const casesUpdateContributingFactorStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateContributingFactorStatus401Schema = apiErrorSchema;
 
-export const casesUpdateContributingFactorStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateContributingFactorStatus403Schema = apiErrorSchema;
 
-export const casesUpdateContributingFactorStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateContributingFactorStatus404Schema = apiErrorSchema;
 
-export const casesUpdateContributingFactorStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesUpdateContributingFactorStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const casesUpdateContributingFactorStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const casesUpdateContributingFactorResponseSchema =
   casesUpdateContributingFactorStatus200Schema;
@@ -65,29 +93,20 @@ export const casesUpdateContributingFactorErrorSchema = z.union([
   casesUpdateContributingFactorStatus422Schema,
 ]);
 
+/**
+ * ContributingFactorUpdate
+ * Only the fields sent change. A retired factor (``is_active`` false) stays on
+ * the investigations that chose it but cannot be chosen again.
+ */
 export const casesUpdateContributingFactorBodySchema =
-  contributingFactorUpdateSchema.describe(
-    "Only the fields sent change. A retired factor (``is_active`` false) stays on\nthe investigations that chose it but cannot be chosen again."
-  );
+  contributingFactorUpdateSchema;
 
 export const casesUpdateContributingFactorPathSchema = z.object({
-  factor_id: z
-    .string()
-    .max(20)
-    .regex(/^cfa_[0-9a-f]{16}$/)
-    .describe("A factor id."),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  factor_id: casesUpdateContributingFactorPathFactorIdSchema,
+  programme: casesUpdateContributingFactorPathProgrammeSchema,
 });
 
 export const casesUpdateContributingFactorHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesUpdateContributingFactorHeaderXBarrelsOrganisationSchema,
 });

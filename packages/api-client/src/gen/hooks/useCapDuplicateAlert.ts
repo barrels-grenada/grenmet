@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capDuplicateAlert } from "../clients/capDuplicateAlert.js";
-import type {
-  CapDuplicateAlertOptions,
-  CapDuplicateAlertStatus200,
-  CapDuplicateAlertStatus401,
-  CapDuplicateAlertStatus403,
-  CapDuplicateAlertStatus404,
-  CapDuplicateAlertStatus422,
-} from "../models/CapDuplicateAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDuplicateAlertOptions = {
+  body?: never;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capDuplicateAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/duplicate" }] as const;
 
 export function capDuplicateAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capDuplicateAlertMutationKey();
   return mutationOptions<
-    CapDuplicateAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapDuplicateAlertStatus401
-      | CapDuplicateAlertStatus403
-      | CapDuplicateAlertStatus404
-      | CapDuplicateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDuplicateAlertOptions,
     TContext
@@ -52,25 +56,31 @@ export function capDuplicateAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/duplicate`
  * @description Creates a new draft by copying the selected CAP alert and its editable information.
  * @summary Duplicate a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/duplicate}
  */
 export function useCapDuplicateAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapDuplicateAlertStatus200,
+      CapAlertPublic,
       ResponseErrorConfig<
-        | CapDuplicateAlertStatus401
-        | CapDuplicateAlertStatus403
-        | CapDuplicateAlertStatus404
-        | CapDuplicateAlertStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapDuplicateAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function useCapDuplicateAlert<TContext>(
   const baseOptions = capDuplicateAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapDuplicateAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapDuplicateAlertStatus401
-      | CapDuplicateAlertStatus403
-      | CapDuplicateAlertStatus404
-      | CapDuplicateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDuplicateAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapDuplicateAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapDuplicateAlertStatus401
-      | CapDuplicateAlertStatus403
-      | CapDuplicateAlertStatus404
-      | CapDuplicateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDuplicateAlertOptions,
     TContext
@@ -111,12 +115,9 @@ export function useCapDuplicateAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapDuplicateAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapDuplicateAlertStatus401
-      | CapDuplicateAlertStatus403
-      | CapDuplicateAlertStatus404
-      | CapDuplicateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDuplicateAlertOptions,
     TContext

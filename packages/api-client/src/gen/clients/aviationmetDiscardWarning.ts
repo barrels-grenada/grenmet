@@ -4,33 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AviationmetDiscardWarningOptions,
-  AviationmetDiscardWarningResponses,
-} from "../models/AviationmetDiscardWarning.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningDetail } from "../models/WarningDetail.js";
+
+type AviationmetDiscardWarningResponses = {
+  "200": WarningDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/aviationmet/org/warnings/{warning_id}/discard`
  * @description Sets a draft aside; the record is kept with status `discarded`. Only the person who drafted it may (403 otherwise), and only while it is a draft (409 once checked, issued or ended). Discarding an amendment draft lets the issued warning be amended again.
  * @summary Discard a draft
- * {@link /api/v1/aviationmet/org/warnings/:warning_id/discard}
  */
 export function aviationmetDiscardWarning<ThrowOnError extends boolean = true>(
-  options: Options<AviationmetDiscardWarningOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        warning_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AviationmetDiscardWarningResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AviationmetDiscardWarningResponses, ThrowOnError>
+  >(
+    apiClient<AviationmetDiscardWarningResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/aviationmet/org/warnings/{warning_id}/discard",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AviationmetDiscardWarningResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

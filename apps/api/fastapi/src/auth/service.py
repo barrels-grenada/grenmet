@@ -960,6 +960,7 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     # contact_phone is cleared with a Core statement in delete_user (an ORM change here
     # would write the old number into the account_contact audit history).
     user.email_verified_at = None
+    user.email_first_at = None
     user.email_verification_required = False
     user.password_setup_pending = False
     user.registration_pending = False
@@ -984,6 +985,7 @@ async def delete_user(
     user: User,
     actor: User | None = None,
     erase_business_contacts: bool = False,
+    expired_unverified: bool = False,
 ) -> None:
     """Anonymise an account instead of deleting its row (ADR-0058 section 7, #1375).
 
@@ -1000,6 +1002,10 @@ async def delete_user(
     2026): they stay, unlinked, under a pseudonymous ``former_user_id`` so a later
     erasure request reaches them. ``erase_business_contacts`` (the person's opt-in)
     erases them now instead.
+
+    ``expired_unverified`` is the email-first expiry (#3976): the address was never proven,
+    so no "account deleted" notice is sent to it, and a mailing-list row the mailbox owner
+    confirmed is kept.
     """
     from src.audit import service as audit
     from src.auth.app_service import revoke_access_material
@@ -1105,7 +1111,9 @@ async def delete_user(
     from src.organisations import members as organisation_members
     from src.subscriptions import service as subscription_service
 
-    await subscription_service.erase_for_deleted_account(session, email=user.email)
+    await subscription_service.erase_for_deleted_account(
+        session, email=user.email, keep_confirmed=expired_unverified
+    )
     await organisation_members.erase_open_invitations_to(session, email=user.email)
     await superuser_invitation.erase_open_to(session, email=user.email)
     # One last notice to the address (#1629). Queued after the log was cleared so the
@@ -1115,17 +1123,18 @@ async def delete_user(
     from src.auth import email_cards
     from src.notifications import outbox_handlers
 
-    notice = email_cards.account_deleted()
-    await outbox_handlers.enqueue_email(
-        session,
-        to_email=user.email,
-        subject=notice.subject,
-        dedupe_key=f"account-deleted:{user_id}",
-        transactional=True,
-        template=layout.CARD_TEMPLATE,
-        props=layout.to_props(notice),
-        log_as=placeholders.placeholder_email(token),
-    )
+    if not expired_unverified:
+        notice = email_cards.account_deleted()
+        await outbox_handlers.enqueue_email(
+            session,
+            to_email=user.email,
+            subject=notice.subject,
+            dedupe_key=f"account-deleted:{user_id}",
+            transactional=True,
+            template=layout.CARD_TEMPLATE,
+            props=layout.to_props(notice),
+            log_as=placeholders.placeholder_email(token),
+        )
     await session.execute(
         update(StaffCredential)
         .where(StaffCredential.user_id == user_id, StaffCredential.revoked_at.is_(None))

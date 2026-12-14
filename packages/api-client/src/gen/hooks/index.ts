@@ -222,10 +222,20 @@ export {
   useAuthChooseMyUsername,
 } from "./useAuthChooseMyUsername.js";
 export {
+  authChooseNewsletterMutationKey,
+  authChooseNewsletterMutationOptions,
+  useAuthChooseNewsletter,
+} from "./useAuthChooseNewsletter.js";
+export {
   authConfirmActivationMutationKey,
   authConfirmActivationMutationOptions,
   useAuthConfirmActivation,
 } from "./useAuthConfirmActivation.js";
+export {
+  authConfirmEmailVerificationMutationKey,
+  authConfirmEmailVerificationMutationOptions,
+  useAuthConfirmEmailVerification,
+} from "./useAuthConfirmEmailVerification.js";
 export {
   authConfirmIdentityMeMutationKey,
   authConfirmIdentityMeMutationOptions,
@@ -303,6 +313,11 @@ export {
   useAuthEmailConfirm,
 } from "./useAuthEmailConfirm.js";
 export {
+  authEmailFirstStartMutationKey,
+  authEmailFirstStartMutationOptions,
+  useAuthEmailFirstStart,
+} from "./useAuthEmailFirstStart.js";
+export {
   authEmailRequestMutationKey,
   authEmailRequestMutationOptions,
   useAuthEmailRequest,
@@ -360,6 +375,12 @@ export {
   authGetMyUsernameQueryOptions,
   useAuthGetMyUsername,
 } from "./useAuthGetMyUsername.js";
+export type { AuthGetNewsletterQueryKey } from "./useAuthGetNewsletter.js";
+export {
+  authGetNewsletterQueryKey,
+  authGetNewsletterQueryOptions,
+  useAuthGetNewsletter,
+} from "./useAuthGetNewsletter.js";
 export type { AuthGetOnboardingStatusQueryKey } from "./useAuthGetOnboardingStatus.js";
 export {
   authGetOnboardingStatusQueryKey,
@@ -565,6 +586,11 @@ export {
   authReplaceRecoveryCodesMutationOptions,
   useAuthReplaceRecoveryCodes,
 } from "./useAuthReplaceRecoveryCodes.js";
+export {
+  authRequestEmailVerificationMutationKey,
+  authRequestEmailVerificationMutationOptions,
+  useAuthRequestEmailVerification,
+} from "./useAuthRequestEmailVerification.js";
 export {
   authRequestStaffAccessMutationKey,
   authRequestStaffAccessMutationOptions,

@@ -149,6 +149,13 @@ class User(Base):
     onboarding_skipped_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Set when the account was created by entering only an email (#3976, email-first
+    # sign-up). While it is set and ``email_verified_at`` is empty the account is
+    # limited (``src/auth/email_first.py``); verifying the email lifts the limit, and
+    # an account never verified is anonymised after ``AUTH_EMAIL_FIRST_EXPIRY_DAYS``.
+    email_first_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
     email_verification_required: Mapped[bool] = mapped_column(default=False)
     password_setup_pending: Mapped[bool] = mapped_column(default=False)
     registration_pending: Mapped[bool] = mapped_column(default=False)
@@ -185,6 +192,11 @@ class User(Base):
     sessions: Mapped[list[Session]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+
+    @property
+    def email_limited(self) -> bool:
+        """True for an email-first account whose email is not yet verified (#3976)."""
+        return self.email_first_at is not None and self.email_verified_at is None
 
     @property
     def full_name(self) -> str:

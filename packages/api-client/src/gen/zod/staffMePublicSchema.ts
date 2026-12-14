@@ -49,6 +49,16 @@ export const staffMePublicSchema = z.object({
    */
   registration_pending: z.boolean().optional().default(false),
   /**
+   * Email Verified At
+   */
+  email_verified_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Email Limited
+   */
+  email_limited: z.boolean().optional().default(false),
+  /**
    * Staff Access Requested At
    */
   staff_access_requested_at: z

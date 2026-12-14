@@ -54,8 +54,12 @@ def is_staff_eligible(user: User, *, superuser_only: bool = False) -> bool:
     superuser-only app such as barrels-admin (ADR-0059 rule 5). GAA and GMS staff
     apps are unchanged."""
     if not user.is_active or (
-        user.password_setup_pending and user.email_verified_at is None
+        user.password_setup_pending
+        and user.email_verified_at is None
+        and user.email_first_at is None
     ):
+        return False
+    if user.email_limited:
         return False
     if superuser_only and user.is_superuser:
         return True
@@ -72,8 +76,14 @@ async def is_eligible_for_app(
     affect app-scoped access.
     """
     if not user.is_active or (
-        user.password_setup_pending and user.email_verified_at is None
+        user.password_setup_pending
+        and user.email_verified_at is None
+        and user.email_first_at is None
     ):
+        return False
+    # An email-first account that has not verified its email reaches the Account home
+    # only (#3976); every other app is closed to it until the email is verified.
+    if user.email_limited and app_key != "account":
         return False
     if user.is_superuser:
         return True
@@ -113,7 +123,12 @@ async def eligible_user_ids_for_app(
         u
         for u in users
         if u.is_active
-        and not (u.password_setup_pending and u.email_verified_at is None)
+        and not (
+            u.password_setup_pending
+            and u.email_verified_at is None
+            and u.email_first_at is None
+        )
+        and not (u.email_limited and app_key != "account")
     ]
     eligible = {u.id for u in open_users if u.is_superuser}
     rest = [u for u in open_users if not u.is_superuser]

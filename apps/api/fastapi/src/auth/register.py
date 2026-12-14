@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="auth",
@@ -22,11 +22,21 @@ DOMAIN = Domain(
         Mount("auth.browser", "src.auth.browser:router"),
         Mount("auth.onboarding", "src.auth.onboarding_router:router"),
         Mount("auth.modern", "src.auth.modern:router"),
+        Mount("auth.email_first", "src.auth.email_first_router:router"),
+        Mount("auth.email_first_me", "src.auth.email_first_router:users_router"),
         Mount("auth.passkeys", "src.auth.passkeys.router:router"),
         Mount("auth.app", "src.auth.app_router:router"),
         Mount("auth.account_apps", "src.auth.app_router:account_router"),
         Mount("auth.role_configuration", "src.auth.routers.governance:roles_router"),
         Mount("auth.governance", "src.auth.routers.governance:router"),
+    ),
+    jobs=(
+        # Email-first accounts never verified are anonymised after
+        # EMAIL_FIRST_EXPIRY_DAYS, 00:40 Grenada (UTC-4); idempotent (#3976).
+        WorkerJob(
+            "src.auth.jobs:expire_unverified_email_first_accounts",
+            cron={"hour": 4, "minute": 40},
+        ),
     ),
     # Published through the outbox by ``profile_completed.py`` (#3796).
     events=(

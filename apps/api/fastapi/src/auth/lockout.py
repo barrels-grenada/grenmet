@@ -262,6 +262,15 @@ email_code_ip_limit = LoginLockout(
     window_seconds=3600,
     prefix="codeip",
 )
+# Email-first sign-up starts (#3976): ten per client address per hour, whatever the
+# outcome, so the new-versus-known difference costs the same to probe either way.
+email_first_ip_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=10,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="emailfirst",
+)
 # New accounts created through Google (#2513): ten per client address per hour.
 google_signup_ip_limit = LoginLockout(
     redis_url=redis_config.REDIS_URL,

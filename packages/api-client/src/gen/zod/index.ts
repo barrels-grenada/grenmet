@@ -633,6 +633,16 @@ export {
   authChooseMyUsernameStatus429Schema,
 } from "./authChooseMyUsernameSchema.js";
 export {
+  authChooseNewsletterBodySchema,
+  authChooseNewsletterErrorSchema,
+  authChooseNewsletterResponseSchema,
+  authChooseNewsletterStatus200Schema,
+  authChooseNewsletterStatus401Schema,
+  authChooseNewsletterStatus403Schema,
+  authChooseNewsletterStatus422Schema,
+  authChooseNewsletterStatus429Schema,
+} from "./authChooseNewsletterSchema.js";
+export {
   authConfirmActivationBodySchema,
   authConfirmActivationErrorSchema,
   authConfirmActivationResponseSchema,
@@ -640,6 +650,17 @@ export {
   authConfirmActivationStatus400Schema,
   authConfirmActivationStatus422Schema,
 } from "./authConfirmActivationSchema.js";
+export {
+  authConfirmEmailVerificationBodySchema,
+  authConfirmEmailVerificationErrorSchema,
+  authConfirmEmailVerificationResponseSchema,
+  authConfirmEmailVerificationStatus200Schema,
+  authConfirmEmailVerificationStatus400Schema,
+  authConfirmEmailVerificationStatus401Schema,
+  authConfirmEmailVerificationStatus403Schema,
+  authConfirmEmailVerificationStatus422Schema,
+  authConfirmEmailVerificationStatus429Schema,
+} from "./authConfirmEmailVerificationSchema.js";
 export {
   authConfirmIdentityMeBodySchema,
   authConfirmIdentityMeErrorSchema,
@@ -793,6 +814,16 @@ export {
   authEmailConfirmStatus422Schema,
 } from "./authEmailConfirmSchema.js";
 export {
+  authEmailFirstStartBodySchema,
+  authEmailFirstStartErrorSchema,
+  authEmailFirstStartResponseSchema,
+  authEmailFirstStartStatus200Schema,
+  authEmailFirstStartStatus400Schema,
+  authEmailFirstStartStatus404Schema,
+  authEmailFirstStartStatus422Schema,
+  authEmailFirstStartStatus429Schema,
+} from "./authEmailFirstStartSchema.js";
+export {
   authEmailRequestBodySchema,
   authEmailRequestErrorSchema,
   authEmailRequestResponseSchema,
@@ -876,6 +907,14 @@ export {
   authGetMyUsernameStatus403Schema,
   authGetMyUsernameStatus422Schema,
 } from "./authGetMyUsernameSchema.js";
+export {
+  authGetNewsletterErrorSchema,
+  authGetNewsletterResponseSchema,
+  authGetNewsletterStatus200Schema,
+  authGetNewsletterStatus401Schema,
+  authGetNewsletterStatus403Schema,
+  authGetNewsletterStatus422Schema,
+} from "./authGetNewsletterSchema.js";
 export {
   authGetOnboardingStatusErrorSchema,
   authGetOnboardingStatusPathSchema,
@@ -1263,6 +1302,15 @@ export {
   authReplaceRecoveryCodesStatus422Schema,
   authReplaceRecoveryCodesStatus429Schema,
 } from "./authReplaceRecoveryCodesSchema.js";
+export {
+  authRequestEmailVerificationErrorSchema,
+  authRequestEmailVerificationResponseSchema,
+  authRequestEmailVerificationStatus200Schema,
+  authRequestEmailVerificationStatus401Schema,
+  authRequestEmailVerificationStatus403Schema,
+  authRequestEmailVerificationStatus422Schema,
+  authRequestEmailVerificationStatus429Schema,
+} from "./authRequestEmailVerificationSchema.js";
 export {
   authRequestStaffAccessErrorSchema,
   authRequestStaffAccessResponseSchema,
@@ -4959,8 +5007,12 @@ export { editionAssetSchema } from "./editionAssetSchema.js";
 export { effectiveAccessSchema } from "./effectiveAccessSchema.js";
 export { emailChangeCodeRequestSchema } from "./emailChangeCodeRequestSchema.js";
 export { emailConfirmSchema } from "./emailConfirmSchema.js";
+export { emailFirstResultPropertiesStatusEnumSchema } from "./emailFirstResultPropertiesStatusEnumSchema.js";
+export { emailFirstResultSchema } from "./emailFirstResultSchema.js";
+export { emailFirstStartSchema } from "./emailFirstStartSchema.js";
 export { emailOutboxBacklogSchema } from "./emailOutboxBacklogSchema.js";
 export { emailRequestSchema } from "./emailRequestSchema.js";
+export { emailVerificationConfirmSchema } from "./emailVerificationConfirmSchema.js";
 export { emergencyContactPublicSchema } from "./emergencyContactPublicSchema.js";
 export { emergencyContactUpdateSchema } from "./emergencyContactUpdateSchema.js";
 export { employeeBasicPayCreateSchema } from "./employeeBasicPayCreateSchema.js";
@@ -10082,6 +10134,9 @@ export { myProfilePropertiesVisibilityEnumSchema } from "./myProfilePropertiesVi
 export { myProfileSchema } from "./myProfileSchema.js";
 export { networkPublicSchema } from "./networkPublicSchema.js";
 export { newPasswordSchema } from "./newPasswordSchema.js";
+export { newsletterChoiceSchema } from "./newsletterChoiceSchema.js";
+export { newsletterStatusPropertiesStatusEnumSchema } from "./newsletterStatusPropertiesStatusEnumSchema.js";
+export { newsletterStatusSchema } from "./newsletterStatusSchema.js";
 export { newsletterTestAcceptedSchema } from "./newsletterTestAcceptedSchema.js";
 export { newsletterTestRequestSchema } from "./newsletterTestRequestSchema.js";
 export { nhcAssetSchema } from "./nhcAssetSchema.js";

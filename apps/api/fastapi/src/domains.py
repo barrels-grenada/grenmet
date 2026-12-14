@@ -139,6 +139,7 @@ if TYPE_CHECKING:
 # Every router of the app, in mount order.
 MOUNT_ORDER: tuple[str, ...] = (
     "auth.login",
+    "auth.email_first_me",
     "auth.users",
     "auth.twofa",
     "auth.roles",
@@ -212,6 +213,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "events.staff",
     "auth.onboarding",
     "auth.modern",
+    "auth.email_first",
     "auth.passkeys",
     "auth.app",
     "auth.account_apps",

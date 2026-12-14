@@ -489,7 +489,9 @@ async def _hash_unless_taken(
     return None if taken is not None else address_hash
 
 
-async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int:
+async def erase_for_deleted_account(
+    session: AsyncSession, *, email: str, keep_confirmed: bool = False
+) -> int:
     """End every mailing-list subscription of a deleted account's address (#1629,
     owner decision 29 Nov 2026). Runs in the caller's transaction; does not commit.
 
@@ -500,7 +502,9 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
     cleared, and its dates stay as they are (#2093). When a sibling row in the same
     list already holds that hash, the legacy row is cleared without a hash rather than
     deleted, so its dates survive and the deletion transaction does not fail (#2237).
-    A row already clean is left alone. Returns the number of rows changed."""
+    A row already clean is left alone. ``keep_confirmed`` leaves a confirmed row as it is
+    (used when an email-first account that never verified expires, #3976). Returns the
+    number of rows changed."""
     clean = notification_service.normalise_email(email)
     address_hash = hash_email(clean)
     rows = (
@@ -536,8 +540,53 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
                     row.email_hash = await _hash_unless_taken(session, row)
                 row.email = None
                 changed += 1
+        elif keep_confirmed:
+            # An expired email-first account (#3976): the person opted in and
+            # confirmed from their own mailbox, so that consent record stays.
+            continue
         else:
             await _mark_unsubscribed(session, row, now)
             changed += 1
         await session.flush()
     return changed
+
+
+async def address_status(
+    session: AsyncSession, *, list_key: str, email: str
+) -> SubscriptionStatus | None:
+    """Where one address stands on one list (the signed-in person's own address)."""
+    clean = notification_service.normalise_email(email)
+    row = await session.scalar(
+        select(ListSubscription).where(
+            ListSubscription.list_key == list_key,
+            or_(
+                ListSubscription.email_hash == hash_email(clean),
+                ListSubscription.email == clean,
+            ),
+        )
+    )
+    return None if row is None else SubscriptionStatus(row.status)
+
+
+async def opt_out(session: AsyncSession, *, list_key: str, email: str) -> None:
+    """Stop one list for the signed-in person's own address: a pending row is deleted
+    (never consented), a confirmed one is unsubscribed. Commits."""
+    clean = notification_service.normalise_email(email)
+    row = await session.scalar(
+        select(ListSubscription)
+        .where(
+            ListSubscription.list_key == list_key,
+            or_(
+                ListSubscription.email_hash == hash_email(clean),
+                ListSubscription.email == clean,
+            ),
+        )
+        .with_for_update()
+    )
+    if row is None or row.status == SubscriptionStatus.UNSUBSCRIBED.value:
+        return
+    if row.status == SubscriptionStatus.PENDING.value:
+        await session.delete(row)
+    else:
+        await _mark_unsubscribed(session, row, utc_now())
+    await session.commit()

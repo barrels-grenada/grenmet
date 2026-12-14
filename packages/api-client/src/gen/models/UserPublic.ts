@@ -32,6 +32,11 @@ export type UserPublic = {
    * @default false
    */
   registration_pending?: boolean;
+  email_verified_at?: string | null;
+  /**
+   * @default false
+   */
+  email_limited?: boolean;
   staff_access_requested_at?: string | null;
   /**
    * Format: `uuid`

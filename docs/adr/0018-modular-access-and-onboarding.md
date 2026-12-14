@@ -50,3 +50,7 @@ model still permits one employer per work account; concurrent employments and
 structured site registries remain future decisions. Department delegation, MFA
 and HR workflow hardening are being developed in isolated worktrees; they are not
 complete until combined local checks and authenticated staging acceptance pass.
+
+## Amendment, 14 Dec 2026 (#3976, owner decision: email-first sign-up)
+
+Entering an email creates the Barrels account at once, unverified. Such an account (`user.email_first_at` set, no `email_verified_at`) is **limited** until the email is verified: it reaches the Account home, its own profile checklist, terms, the verify prompt and the newsletter choice, and nothing else (no apps, roles, payments, deposits, organisations or personal-data writes). This is a narrow exception to "email verification never gates access"; every other unverified account (admin-created, admin-activated, older self-registered) is unchanged, and the staff, owner/admin and deposit gates still apply to everyone. Unverified accounts expire after 30 days. The new-versus-known address difference is an open owner decision (`docs/api/auth-decisions.md`), so the route ships switched off (`EMAIL_FIRST_SIGNUP_ENABLED`).

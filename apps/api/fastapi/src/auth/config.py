@@ -58,6 +58,12 @@ class AuthConfig(BaseSettings):
     # phone app calls them (ADR-0086 step 5, #3777); Events and the other web apps are
     # not public clients and are never affected.
     PUBLIC_CLIENT_EMAIL_CODE_ENABLED: bool = True
+    # Email-first sign-up (#3976): entering an email creates a limited, unverified
+    # account and signs the person straight in. Off by default: a new address and a
+    # known one get different replies, which the owner must accept first.
+    EMAIL_FIRST_SIGNUP_ENABLED: bool = False
+    # Days an email-first account may stay unverified before it is anonymised.
+    EMAIL_FIRST_EXPIRY_DAYS: int = Field(default=30, ge=1, le=365)
     # Refuse a new password found in a known breach (src/auth/breached_passwords.py,
     # #2422). Unset: on in production only, off in local and staging.
     BREACH_CHECK_ENABLED: bool | None = None

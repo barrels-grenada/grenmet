@@ -60,7 +60,7 @@ from src.auth.audit_events import (
 )
 from src.auth.config import auth_settings
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
-from src.auth.email_verification import is_admin_activated
+from src.auth.email_verification import EmailNotVerifiedError, is_admin_activated
 from src.auth.lockout import (
     email_code_cooldown,
     email_code_ip_limit,
@@ -367,7 +367,9 @@ def _may_self_grant(user: User) -> bool:
     403 with no link and no audit row.
     """
     return user.is_active and not (
-        user.password_setup_pending and user.email_verified_at is None
+        user.password_setup_pending
+        and user.email_verified_at is None
+        and user.email_first_at is None
     )
 
 
@@ -1033,6 +1035,14 @@ HANDOFF_TTL_MINUTES = 1
 HANDOFF_EXPIRED = "That sign-in link expired or was already used. Try again."
 
 
+def _require_verified_for_app(app: AppDefinition, user: User) -> None:
+    """A limited (email-first, not yet verified) account opens the Account home only
+    (#3976): every other app, staff apps included, answers 403 ``email_verification_required``
+    before any code, role, join or access request."""
+    if user.email_limited and app.key != ACCOUNT_APP_KEY:
+        raise EmailNotVerifiedError(f"open {app.label}")
+
+
 def _require_sso(app: AppDefinition) -> None:
     if app.sso:
         return
@@ -1135,6 +1145,7 @@ async def handoff_start(
     if app.public_client:
         pkce = _public_client_binding(app, body)
     account, user = await _account_session_user(session, body.session_token)
+    _require_verified_for_app(app, user)
     _require_fresh_login(app, account)
     join_on_redeem = False
     if app.scope == "staff":
@@ -1263,6 +1274,7 @@ async def _redeem_handoff(
     user = await service.get_user_by_id(session=session, user_id=user_id)
     if user is None or not user.is_active:
         raise AppException(HANDOFF_EXPIRED, 400)
+    _require_verified_for_app(app, user)
     try:
         source_id = uuid.UUID(str(data.get("source_session_id", "")))
     except ValueError:

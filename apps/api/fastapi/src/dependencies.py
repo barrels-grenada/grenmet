@@ -253,6 +253,16 @@ OWN_ACCOUNT_APPS = ("account",)
 async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
     """The caller's own account, from an account token or an account-app session.
 
+    A limited (email-first, unverified) account is refused; the one route that
+    admits it uses ``get_own_account_user_limited_ok``."""
+    return await _own_account_user(session, token, limited_ok=False)
+
+
+async def _own_account_user(
+    session: SessionDep, token: TokenDep, *, limited_ok: bool
+) -> User:
+    """The caller's own account, from an account token or an account-app session.
+
     For the few routes the account app calls about the caller's own account
     (profile photo). An app-scoped token is accepted only from an app in
     ``OWN_ACCOUNT_APPS`` and only while the person may use that app; every other
@@ -270,6 +280,7 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
         user_id,
         allow_unapproved=app is not None,
         session_app=app,
+        limited_ok=limited_ok,
     )
     from src.auth.privileged_mfa import require_privileged_mfa
 
@@ -288,7 +299,11 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
 
 
 async def _own_account_any_user(
-    session: SessionDep, token: TokenDep, allowed_apps: tuple[str, ...]
+    session: SessionDep,
+    token: TokenDep,
+    allowed_apps: tuple[str, ...],
+    *,
+    limited_ok: bool = False,
 ) -> User:
     app = _token_app_claim(token)
     if app is not None and app not in allowed_apps:
@@ -300,6 +315,7 @@ async def _own_account_any_user(
         user_id,
         allow_unapproved=True,
         session_app=app,
+        limited_ok=limited_ok,
     )
     if app is None:
         return user
@@ -308,6 +324,20 @@ async def _own_account_any_user(
     if not await is_eligible_for_app(session=session, user=user, app_key=app):
         raise _unauthorized("Sign in to this app to continue")
     return user
+
+
+async def get_own_account_limited_ok_user(session: SessionDep, token: TokenDep) -> User:
+    """``get_own_account_any_user`` for the few routes a limited (email-first, not yet
+    verified) account may call: read own account, terms, verify the email, the
+    newsletter choice (#3976). Every other route keeps refusing it."""
+    return await _own_account_any_user(
+        session, token, OWN_ACCOUNT_APPS, limited_ok=True
+    )
+
+
+async def get_own_account_user_limited_ok(session: SessionDep, token: TokenDep) -> User:
+    """``get_own_account_user`` for reading the profile checklist as a limited account."""
+    return await _own_account_user(session, token, limited_ok=True)
 
 
 async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User:
@@ -371,8 +401,13 @@ async def get_authenticated_user(
     *,
     allow_unapproved: bool = False,
     session_app: str | None = None,
+    limited_ok: bool = False,
 ) -> User:
     """Apply the same live account and role checks for every credential type.
+
+    ``limited_ok`` lets an email-first account that has not verified its email through
+    (#3976); without it such an account is refused (403 ``email_verification_required``),
+    so a route is closed to it unless it opts in.
 
     ``session_app`` is the app claim of the token the caller validated (``None`` for
     an account token). It stamps how the actor signed in, once per request."""
@@ -392,13 +427,21 @@ async def get_authenticated_user(
         raise _unauthorized(ERROR_INVALID_CREDENTIALS)
     if not user.is_active:
         raise _unauthorized(ERROR_INACTIVE_USER)
+    if user.email_limited and not limited_ok:
+        from src.auth.email_first import require_not_limited
+
+        require_not_limited(user)
     if (
         user.registration_pending
         and not allow_unapproved
         and not _superuser_only_app_session(user, session_app)
     ):
         raise AuthorizationError("Your registration is awaiting administrator approval")
-    if user.password_setup_pending and user.email_verified_at is None:
+    if (
+        user.password_setup_pending
+        and user.email_verified_at is None
+        and user.email_first_at is None
+    ):
         raise AuthorizationError("Finish account activation before continuing")
     from sqlalchemy.orm.attributes import set_committed_value
 
@@ -420,6 +463,8 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 AccountUser = Annotated[User, Depends(get_account_user)]
 OwnAccountUser = Annotated[User, Depends(get_own_account_user)]
 OwnAccountAnyUser = Annotated[User, Depends(get_own_account_any_user)]
+OwnAccountLimitedOkUser = Annotated[User, Depends(get_own_account_limited_ok_user)]
+OwnAccountUserLimitedOk = Annotated[User, Depends(get_own_account_user_limited_ok)]
 ConfirmIdentityUser = Annotated[User, Depends(get_confirm_identity_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -454,6 +499,19 @@ async def remember_own_account_any_limit(
 
 
 RateLimitedOwnAccountAnyUser = Annotated[User, Depends(remember_own_account_any_limit)]
+
+
+async def remember_own_account_limited_ok_limit(
+    request: Request, current_user: OwnAccountLimitedOkUser
+) -> User:
+    """``OwnAccountLimitedOkUser`` that also keys the route's rate limit on the account."""
+    remember_account(request, current_user.id)
+    return current_user
+
+
+RateLimitedOwnAccountLimitedOkUser = Annotated[
+    User, Depends(remember_own_account_limited_ok_limit)
+]
 
 
 async def remember_confirm_identity_limit(

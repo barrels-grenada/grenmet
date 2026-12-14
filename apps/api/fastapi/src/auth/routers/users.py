@@ -66,9 +66,12 @@ from src.dependencies import (
     ConfirmIdentityUser,
     CurrentUser,
     OwnAccountAnyUser,
+    OwnAccountLimitedOkUser,
     OwnAccountUser,
+    OwnAccountUserLimitedOk,
     RateLimitedConfirmIdentityUser,
     RateLimitedOwnAccountAnyUser,
+    RateLimitedOwnAccountLimitedOkUser,
     RateLimitedOwnAccountUser,
     SessionDep,
     TokenDep,
@@ -195,7 +198,7 @@ async def _deliver_welcome_email(*, email_to: str) -> None:
         status.HTTP_200_OK: {"description": "Current user returned"},
     },
 )
-async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
+async def read_user_me(current_user: OwnAccountLimitedOkUser) -> Any:
     """
     Get current user.
     """
@@ -294,7 +297,7 @@ def _account_profile(user: User) -> AccountProfilePublic:
         status.HTTP_200_OK: {"description": "Profile returned"},
     },
 )
-async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
+async def read_my_profile(*, current_user: OwnAccountUserLimitedOk) -> Any:
     return _account_profile(current_user)
 
 
@@ -390,7 +393,9 @@ async def _terms_status(session: SessionDep, user: User) -> TermsStatus:
         status.HTTP_200_OK: {"description": "Terms status returned"},
     },
 )
-async def read_my_terms(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
+async def read_my_terms(
+    *, session: SessionDep, current_user: OwnAccountLimitedOkUser
+) -> Any:
     return await _terms_status(session, current_user)
 
 
@@ -424,7 +429,7 @@ async def accept_my_terms(
     request: Request,
     session: SessionDep,
     body: TermsAccept,
-    current_user: RateLimitedOwnAccountAnyUser,
+    current_user: RateLimitedOwnAccountLimitedOkUser,
 ) -> Any:
     _ = request  # the rate limiter reads it
     if (body.terms_version, body.privacy_version) != (

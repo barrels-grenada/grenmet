@@ -368,6 +368,11 @@ class AddPassword(BaseModel):
 class UserPublic(UserBase):
     cms_access: Literal["none", "writer", "publisher"] = "none"
     registration_pending: bool = False
+    #: When the email was verified; null until then (#3976).
+    email_verified_at: UtcDateTime | None = None
+    #: True for an email-first account that has not verified its email: limited
+    #: access until it does (#3976, ``src/auth/email_first.py``).
+    email_limited: bool = False
     #: When this account asked for staff access (ADR-0017); null if never.
     staff_access_requested_at: UtcDateTime | None = None
     id: uuid.UUID

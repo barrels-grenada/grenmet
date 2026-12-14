@@ -33,6 +33,7 @@ export type { AuthGetEffectiveAccessQueryKey } from "./hooks/useAuthGetEffective
 export type { AuthGetMyProfileQueryKey } from "./hooks/useAuthGetMyProfile.js";
 export type { AuthGetMyTermsQueryKey } from "./hooks/useAuthGetMyTerms.js";
 export type { AuthGetMyUsernameQueryKey } from "./hooks/useAuthGetMyUsername.js";
+export type { AuthGetNewsletterQueryKey } from "./hooks/useAuthGetNewsletter.js";
 export type { AuthGetOnboardingStatusQueryKey } from "./hooks/useAuthGetOnboardingStatus.js";
 export type { AuthGetPermissionQueryKey } from "./hooks/useAuthGetPermission.js";
 export type { AuthGetPermissionsQueryKey } from "./hooks/useAuthGetPermissions.js";
@@ -949,8 +950,12 @@ export type { EditionAsset } from "./models/EditionAsset.js";
 export type { EffectiveAccess } from "./models/EffectiveAccess.js";
 export type { EmailChangeCodeRequest } from "./models/EmailChangeCodeRequest.js";
 export type { EmailConfirm } from "./models/EmailConfirm.js";
+export type { EmailFirstResult } from "./models/EmailFirstResult.js";
+export type { EmailFirstResultPropertiesStatusEnum } from "./models/EmailFirstResultPropertiesStatusEnum.js";
+export type { EmailFirstStart } from "./models/EmailFirstStart.js";
 export type { EmailOutboxBacklog } from "./models/EmailOutboxBacklog.js";
 export type { EmailRequest } from "./models/EmailRequest.js";
+export type { EmailVerificationConfirm } from "./models/EmailVerificationConfirm.js";
 export type { EmergencyContactPublic } from "./models/EmergencyContactPublic.js";
 export type { EmergencyContactUpdate } from "./models/EmergencyContactUpdate.js";
 export type { EmployeeBasicPayCreate } from "./models/EmployeeBasicPayCreate.js";
@@ -1221,6 +1226,9 @@ export type { MyProfilePropertiesIntentsItemsEnum } from "./models/MyProfileProp
 export type { MyProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
 export type { NetworkPublic } from "./models/NetworkPublic.js";
 export type { NewPassword } from "./models/NewPassword.js";
+export type { NewsletterChoice } from "./models/NewsletterChoice.js";
+export type { NewsletterStatus } from "./models/NewsletterStatus.js";
+export type { NewsletterStatusPropertiesStatusEnum } from "./models/NewsletterStatusPropertiesStatusEnum.js";
 export type { NewsletterTestAccepted } from "./models/NewsletterTestAccepted.js";
 export type { NewsletterTestRequest } from "./models/NewsletterTestRequest.js";
 export type { NhcAsset } from "./models/NhcAsset.js";
@@ -2104,7 +2112,9 @@ export { authAppPhoneLinkStart } from "./clients/authAppPhoneLinkStart.js";
 export { authAppPhoneLinkVerify } from "./clients/authAppPhoneLinkVerify.js";
 export { authBrowserSession } from "./clients/authBrowserSession.js";
 export { authChooseMyUsername } from "./clients/authChooseMyUsername.js";
+export { authChooseNewsletter } from "./clients/authChooseNewsletter.js";
 export { authConfirmActivation } from "./clients/authConfirmActivation.js";
+export { authConfirmEmailVerification } from "./clients/authConfirmEmailVerification.js";
 export { authConfirmIdentityMe } from "./clients/authConfirmIdentityMe.js";
 export { authCreateOnboardingAccount } from "./clients/authCreateOnboardingAccount.js";
 export { authCreatePermission } from "./clients/authCreatePermission.js";
@@ -2120,6 +2130,7 @@ export { authDeleteUser } from "./clients/authDeleteUser.js";
 export { authDeleteUserMe } from "./clients/authDeleteUserMe.js";
 export { authDescribeStepUp } from "./clients/authDescribeStepUp.js";
 export { authEmailConfirm } from "./clients/authEmailConfirm.js";
+export { authEmailFirstStart } from "./clients/authEmailFirstStart.js";
 export { authEmailRequest } from "./clients/authEmailRequest.js";
 export { authExchangeSessionForAccessToken } from "./clients/authExchangeSessionForAccessToken.js";
 export { authGetAccessReviews } from "./clients/authGetAccessReviews.js";
@@ -2130,6 +2141,7 @@ export { authGetEffectiveAccess } from "./clients/authGetEffectiveAccess.js";
 export { authGetMyProfile } from "./clients/authGetMyProfile.js";
 export { authGetMyTerms } from "./clients/authGetMyTerms.js";
 export { authGetMyUsername } from "./clients/authGetMyUsername.js";
+export { authGetNewsletter } from "./clients/authGetNewsletter.js";
 export { authGetOnboardingStatus } from "./clients/authGetOnboardingStatus.js";
 export { authGetPermission } from "./clients/authGetPermission.js";
 export { authGetPermissions } from "./clients/authGetPermissions.js";
@@ -2168,6 +2180,7 @@ export { authRegisterVerify } from "./clients/authRegisterVerify.js";
 export { authRemovePasskey } from "./clients/authRemovePasskey.js";
 export { authRenamePasskey } from "./clients/authRenamePasskey.js";
 export { authReplaceRecoveryCodes } from "./clients/authReplaceRecoveryCodes.js";
+export { authRequestEmailVerification } from "./clients/authRequestEmailVerification.js";
 export { authRequestStaffAccess } from "./clients/authRequestStaffAccess.js";
 export { authResetPassword } from "./clients/authResetPassword.js";
 export { authResetPasswordAndSignIn } from "./clients/authResetPasswordAndSignIn.js";
@@ -3322,10 +3335,20 @@ export {
   useAuthChooseMyUsername,
 } from "./hooks/useAuthChooseMyUsername.js";
 export {
+  authChooseNewsletterMutationKey,
+  authChooseNewsletterMutationOptions,
+  useAuthChooseNewsletter,
+} from "./hooks/useAuthChooseNewsletter.js";
+export {
   authConfirmActivationMutationKey,
   authConfirmActivationMutationOptions,
   useAuthConfirmActivation,
 } from "./hooks/useAuthConfirmActivation.js";
+export {
+  authConfirmEmailVerificationMutationKey,
+  authConfirmEmailVerificationMutationOptions,
+  useAuthConfirmEmailVerification,
+} from "./hooks/useAuthConfirmEmailVerification.js";
 export {
   authConfirmIdentityMeMutationKey,
   authConfirmIdentityMeMutationOptions,
@@ -3402,6 +3425,11 @@ export {
   useAuthEmailConfirm,
 } from "./hooks/useAuthEmailConfirm.js";
 export {
+  authEmailFirstStartMutationKey,
+  authEmailFirstStartMutationOptions,
+  useAuthEmailFirstStart,
+} from "./hooks/useAuthEmailFirstStart.js";
+export {
   authEmailRequestMutationKey,
   authEmailRequestMutationOptions,
   useAuthEmailRequest,
@@ -3451,6 +3479,11 @@ export {
   authGetMyUsernameQueryOptions,
   useAuthGetMyUsername,
 } from "./hooks/useAuthGetMyUsername.js";
+export {
+  authGetNewsletterQueryKey,
+  authGetNewsletterQueryOptions,
+  useAuthGetNewsletter,
+} from "./hooks/useAuthGetNewsletter.js";
 export {
   authGetOnboardingStatusQueryKey,
   authGetOnboardingStatusQueryOptions,
@@ -3641,6 +3674,11 @@ export {
   authReplaceRecoveryCodesMutationOptions,
   useAuthReplaceRecoveryCodes,
 } from "./hooks/useAuthReplaceRecoveryCodes.js";
+export {
+  authRequestEmailVerificationMutationKey,
+  authRequestEmailVerificationMutationOptions,
+  useAuthRequestEmailVerification,
+} from "./hooks/useAuthRequestEmailVerification.js";
 export {
   authRequestStaffAccessMutationKey,
   authRequestStaffAccessMutationOptions,
@@ -8447,6 +8485,7 @@ export { deliveryOutcomePropertiesPlatformEnum } from "./models/DeliveryOutcomeP
 export { deliveryStatus } from "./models/DeliveryStatus.js";
 export { documentCategory } from "./models/DocumentCategory.js";
 export { documentSensitivity } from "./models/DocumentSensitivity.js";
+export { emailFirstResultPropertiesStatusEnum } from "./models/EmailFirstResultPropertiesStatusEnum.js";
 export { employmentStatus } from "./models/EmploymentStatus.js";
 export { employmentType } from "./models/EmploymentType.js";
 export { endpointStatus } from "./models/EndpointStatus.js";
@@ -8512,6 +8551,7 @@ export { merchantEnvironment } from "./models/MerchantEnvironment.js";
 export { movementKind } from "./models/MovementKind.js";
 export { myProfilePropertiesIntentsItemsEnum } from "./models/MyProfilePropertiesIntentsItemsEnum.js";
 export { myProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
+export { newsletterStatusPropertiesStatusEnum } from "./models/NewsletterStatusPropertiesStatusEnum.js";
 export { nhcEditionPropertiesFamilyEnum } from "./models/NhcEditionPropertiesFamilyEnum.js";
 export { nhcEditionPropertiesKindEnum } from "./models/NhcEditionPropertiesKindEnum.js";
 export { nhcJobPropertiesKindEnum } from "./models/NhcJobPropertiesKindEnum.js";
@@ -9280,6 +9320,16 @@ export {
   authChooseMyUsernameStatus429Schema,
 } from "./zod/authChooseMyUsernameSchema.js";
 export {
+  authChooseNewsletterBodySchema,
+  authChooseNewsletterErrorSchema,
+  authChooseNewsletterResponseSchema,
+  authChooseNewsletterStatus200Schema,
+  authChooseNewsletterStatus401Schema,
+  authChooseNewsletterStatus403Schema,
+  authChooseNewsletterStatus422Schema,
+  authChooseNewsletterStatus429Schema,
+} from "./zod/authChooseNewsletterSchema.js";
+export {
   authConfirmActivationBodySchema,
   authConfirmActivationErrorSchema,
   authConfirmActivationResponseSchema,
@@ -9287,6 +9337,17 @@ export {
   authConfirmActivationStatus400Schema,
   authConfirmActivationStatus422Schema,
 } from "./zod/authConfirmActivationSchema.js";
+export {
+  authConfirmEmailVerificationBodySchema,
+  authConfirmEmailVerificationErrorSchema,
+  authConfirmEmailVerificationResponseSchema,
+  authConfirmEmailVerificationStatus200Schema,
+  authConfirmEmailVerificationStatus400Schema,
+  authConfirmEmailVerificationStatus401Schema,
+  authConfirmEmailVerificationStatus403Schema,
+  authConfirmEmailVerificationStatus422Schema,
+  authConfirmEmailVerificationStatus429Schema,
+} from "./zod/authConfirmEmailVerificationSchema.js";
 export {
   authConfirmIdentityMeBodySchema,
   authConfirmIdentityMeErrorSchema,
@@ -9440,6 +9501,16 @@ export {
   authEmailConfirmStatus422Schema,
 } from "./zod/authEmailConfirmSchema.js";
 export {
+  authEmailFirstStartBodySchema,
+  authEmailFirstStartErrorSchema,
+  authEmailFirstStartResponseSchema,
+  authEmailFirstStartStatus200Schema,
+  authEmailFirstStartStatus400Schema,
+  authEmailFirstStartStatus404Schema,
+  authEmailFirstStartStatus422Schema,
+  authEmailFirstStartStatus429Schema,
+} from "./zod/authEmailFirstStartSchema.js";
+export {
   authEmailRequestBodySchema,
   authEmailRequestErrorSchema,
   authEmailRequestResponseSchema,
@@ -9523,6 +9594,14 @@ export {
   authGetMyUsernameStatus403Schema,
   authGetMyUsernameStatus422Schema,
 } from "./zod/authGetMyUsernameSchema.js";
+export {
+  authGetNewsletterErrorSchema,
+  authGetNewsletterResponseSchema,
+  authGetNewsletterStatus200Schema,
+  authGetNewsletterStatus401Schema,
+  authGetNewsletterStatus403Schema,
+  authGetNewsletterStatus422Schema,
+} from "./zod/authGetNewsletterSchema.js";
 export {
   authGetOnboardingStatusErrorSchema,
   authGetOnboardingStatusPathSchema,
@@ -9908,6 +9987,15 @@ export {
   authReplaceRecoveryCodesStatus422Schema,
   authReplaceRecoveryCodesStatus429Schema,
 } from "./zod/authReplaceRecoveryCodesSchema.js";
+export {
+  authRequestEmailVerificationErrorSchema,
+  authRequestEmailVerificationResponseSchema,
+  authRequestEmailVerificationStatus200Schema,
+  authRequestEmailVerificationStatus401Schema,
+  authRequestEmailVerificationStatus403Schema,
+  authRequestEmailVerificationStatus422Schema,
+  authRequestEmailVerificationStatus429Schema,
+} from "./zod/authRequestEmailVerificationSchema.js";
 export {
   authRequestStaffAccessErrorSchema,
   authRequestStaffAccessResponseSchema,
@@ -13606,8 +13694,12 @@ export { editionAssetSchema } from "./zod/editionAssetSchema.js";
 export { effectiveAccessSchema } from "./zod/effectiveAccessSchema.js";
 export { emailChangeCodeRequestSchema } from "./zod/emailChangeCodeRequestSchema.js";
 export { emailConfirmSchema } from "./zod/emailConfirmSchema.js";
+export { emailFirstResultPropertiesStatusEnumSchema } from "./zod/emailFirstResultPropertiesStatusEnumSchema.js";
+export { emailFirstResultSchema } from "./zod/emailFirstResultSchema.js";
+export { emailFirstStartSchema } from "./zod/emailFirstStartSchema.js";
 export { emailOutboxBacklogSchema } from "./zod/emailOutboxBacklogSchema.js";
 export { emailRequestSchema } from "./zod/emailRequestSchema.js";
+export { emailVerificationConfirmSchema } from "./zod/emailVerificationConfirmSchema.js";
 export { emergencyContactPublicSchema } from "./zod/emergencyContactPublicSchema.js";
 export { emergencyContactUpdateSchema } from "./zod/emergencyContactUpdateSchema.js";
 export { employeeBasicPayCreateSchema } from "./zod/employeeBasicPayCreateSchema.js";
@@ -18729,6 +18821,9 @@ export { myProfilePropertiesVisibilityEnumSchema } from "./zod/myProfileProperti
 export { myProfileSchema } from "./zod/myProfileSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
 export { newPasswordSchema } from "./zod/newPasswordSchema.js";
+export { newsletterChoiceSchema } from "./zod/newsletterChoiceSchema.js";
+export { newsletterStatusPropertiesStatusEnumSchema } from "./zod/newsletterStatusPropertiesStatusEnumSchema.js";
+export { newsletterStatusSchema } from "./zod/newsletterStatusSchema.js";
 export { newsletterTestAcceptedSchema } from "./zod/newsletterTestAcceptedSchema.js";
 export { newsletterTestRequestSchema } from "./zod/newsletterTestRequestSchema.js";
 export { nhcAssetSchema } from "./zod/nhcAssetSchema.js";

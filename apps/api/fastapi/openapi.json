@@ -736,6 +736,316 @@
         ]
       }
     },
+    "/api/v1/auth/users/me/email-verification/code": {
+      "post": {
+        "tags": [
+          "email-first"
+        ],
+        "summary": "Send a code to verify my email",
+        "description": "Mail a 6-digit code to the account's own address. The same reply whether or not one was sent (already verified, a limit). Open to a limited account.",
+        "operationId": "authRequestEmailVerification",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authrequestemailverification"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/users/me/email-verification/confirm": {
+      "post": {
+        "tags": [
+          "email-first"
+        ],
+        "summary": "Verify my email with the emailed code",
+        "description": "Check the emailed code and verify the address; the account's limit ends. Five wrong guesses lock the code. Open to a limited account.",
+        "operationId": "authConfirmEmailVerification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerificationConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong or expired code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authconfirmemailverification"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/users/me/newsletter": {
+      "get": {
+        "tags": [
+          "email-first"
+        ],
+        "summary": "Get my newsletter choice",
+        "description": "Where the account's own address stands on the Barrels newsletter: none, pending (confirmation mail sent) or confirmed. Open to a limited account.",
+        "operationId": "authGetNewsletter",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "email-first"
+        ],
+        "summary": "Choose the newsletter",
+        "description": "`opt_in: true` sends a confirmation mail to the account's own address; the newsletter goes only once it is confirmed (double opt-in). `false` stops it. Open to a limited account.",
+        "operationId": "authChooseNewsletter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authchoosenewsletter"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/users": {
       "get": {
         "tags": [
@@ -79794,6 +80104,86 @@
         }
       }
     },
+    "/api/v1/auth/email-first/start": {
+      "post": {
+        "tags": [
+          "email-first"
+        ],
+        "summary": "Enter an email to open a Barrels account",
+        "description": "Email-first sign-up (#3976). A new address creates an unverified account at once and signs the person in (`status: signed_in`, with the session); the account is limited until the email is verified. A known address is never signed in here: it gets the ordinary emailed sign-in code (`status: code_sent`, the same reply as a limit or a refused address). The Terms and Privacy versions are needed whatever the address. `newsletter_opt_in` is an unticked choice that only sends the double opt-in mail. Turnstile is required on every call while AUTH_TURNSTILE_SECRET_KEY is set. 404 while EMAIL_FIRST_SIGNUP_ENABLED is off.",
+        "operationId": "authEmailFirstStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailFirstStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailFirstResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not agreed to the Terms, or Turnstile failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Email-first sign-up is switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authemailfirststart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/passkeys/sign-in/options": {
       "post": {
         "tags": [
@@ -123234,6 +123624,89 @@
         ],
         "title": "EmailConfirm"
       },
+      "EmailFirstResult": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/EmailFirstResultPropertiesStatusEnum"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "login": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLoginResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "EmailFirstResult",
+        "description": "``signed_in``: a new limited account and its session. ``code_sent``: anything\nelse (a known address, a limit, a refused address); a code may have been mailed."
+      },
+      "EmailFirstStart": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
+          },
+          "newsletter_opt_in": {
+            "type": "boolean",
+            "title": "Newsletter Opt In",
+            "default": false
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "EmailFirstStart"
+      },
       "EmailOutboxBacklog": {
         "properties": {
           "pending": {
@@ -123280,6 +123753,20 @@
           "email"
         ],
         "title": "EmailRequest"
+      },
+      "EmailVerificationConfirm": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "EmailVerificationConfirm"
       },
       "EmergencyContactPublic": {
         "properties": {
@@ -135414,6 +135901,41 @@
           "new_password"
         ],
         "title": "NewPassword"
+      },
+      "NewsletterChoice": {
+        "properties": {
+          "opt_in": {
+            "type": "boolean",
+            "title": "Opt In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opt_in"
+        ],
+        "title": "NewsletterChoice"
+      },
+      "NewsletterStatus": {
+        "properties": {
+          "list_key": {
+            "type": "string",
+            "title": "List Key"
+          },
+          "list_name": {
+            "type": "string",
+            "title": "List Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NewsletterStatusPropertiesStatusEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "list_key",
+          "list_name",
+          "status"
+        ],
+        "title": "NewsletterStatus"
       },
       "NewsletterTestAccepted": {
         "properties": {
@@ -157603,6 +158125,23 @@
             "title": "Registration Pending",
             "default": false
           },
+          "email_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Verified At"
+          },
+          "email_limited": {
+            "type": "boolean",
+            "title": "Email Limited",
+            "default": false
+          },
           "staff_access_requested_at": {
             "anyOf": [
               {
@@ -168646,6 +169185,23 @@
             "title": "Registration Pending",
             "default": false
           },
+          "email_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Verified At"
+          },
+          "email_limited": {
+            "type": "boolean",
+            "title": "Email Limited",
+            "default": false
+          },
           "staff_access_requested_at": {
             "anyOf": [
               {
@@ -172696,6 +173252,13 @@
           "unchanged"
         ]
       },
+      "EmailFirstResultPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "signed_in",
+          "code_sent"
+        ]
+      },
       "EventCategoryNodePropertiesAppliesToItemsEnum": {
         "type": "string",
         "enum": [
@@ -173008,6 +173571,14 @@
         "enum": [
           "public",
           "connections"
+        ]
+      },
+      "NewsletterStatusPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "none",
+          "pending",
+          "confirmed"
         ]
       },
       "NhcEditionPropertiesFamilyEnum": {

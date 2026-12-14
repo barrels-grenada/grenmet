@@ -1,0 +1,314 @@
+import type { TrainingEmployeePublic } from "@barrelsgd/api-client";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
+import { AddTrainingRecord } from "@/components/add-training-record";
+import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
+import { OrganisationPage } from "@/components/organisation-page";
+import {
+  loadTrainingEmployees,
+  loadTrainingRecords,
+  TRAINING_PAGE_SIZE,
+} from "@/lib/hr-training";
+import { formatRecordDate } from "@/lib/my-record-format";
+
+export const metadata: Metadata = {
+  title: "Training",
+};
+
+export const dynamic = "force-dynamic";
+
+interface TrainingProps {
+  params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{
+    archived?: string;
+    page?: string;
+    person?: string;
+    search?: string;
+  }>;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+function pickPage(raw: string | undefined): number {
+  const page = Number(raw);
+  return Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
+}
+
+function href(slug: string, params: Record<string, string | undefined>): Route {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value) {
+      query.set(key, value);
+    }
+  }
+  const text = query.toString();
+  const suffix = text ? `?${text}` : "";
+  return `/${slug}/training${suffix}` as Route;
+}
+
+/**
+ * Training records at `/<orgSlug>/training`: find a person in the training
+ * scope, read their history and add a record. FastAPI decides who is listed and
+ * who may add. Archiving a wrong record stays in the staff portal.
+ */
+export default async function TrainingPage({
+  params,
+  searchParams,
+}: TrainingProps) {
+  const { orgSlug } = await params;
+  const query = await searchParams;
+  const gate = await openMyScreen(orgSlug, "training");
+  if (!gate.ready) {
+    return gate.page;
+  }
+  const { accessToken, organisation, organisations } = gate;
+  const search = (query.search ?? "").trim().slice(0, 100);
+  const page = pickPage(query.page);
+  const people = await loadTrainingEmployees(
+    accessToken,
+    organisation.id,
+    search,
+    page
+  );
+  const personId = query.person && UUID.test(query.person) ? query.person : "";
+  const records = personId
+    ? await loadTrainingRecords(
+        accessToken,
+        organisation.id,
+        personId,
+        query.archived === "1"
+      )
+    : null;
+
+  return (
+    <OrganisationPage>
+      <MyScreenHeader
+        count={organisations.length}
+        organisationName={organisation.name}
+        title="Training"
+      >
+        <p className="text-muted-foreground text-sm">
+          Training outcomes recorded by HR. Completion does not certify
+          competency for a duty.
+        </p>
+      </MyScreenHeader>
+      {people.ok ? (
+        <>
+          <form
+            action={`/${organisation.slug}/training`}
+            className="flex flex-wrap items-end gap-3"
+            method="get"
+          >
+            <label>
+              Find an employee
+              <input
+                className="border-input bg-background block rounded-md border p-2 text-sm"
+                defaultValue={search}
+                maxLength={100}
+                name="search"
+                placeholder="Search by name"
+              />
+            </label>
+            <button
+              className="bg-primary text-primary-foreground inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium"
+              type="submit"
+            >
+              Search
+            </button>
+          </form>
+          <People
+            count={people.value.count}
+            page={page}
+            people={people.value.data}
+            personId={personId}
+            search={search}
+            slug={organisation.slug}
+          />
+          {personId && records ? (
+            <History
+              archived={query.archived === "1"}
+              canCreate={
+                people.value.data.find((p) => p.user_id === personId)
+                  ?.can_create ?? false
+              }
+              personId={personId}
+              personName={
+                people.value.data.find((p) => p.user_id === personId)?.name
+              }
+              query={{ page: query.page, search: query.search }}
+              records={records}
+              slug={organisation.slug}
+            />
+          ) : null}
+        </>
+      ) : (
+        <Unavailable notGranted={people.reason === "not-granted"} />
+      )}
+    </OrganisationPage>
+  );
+}
+
+function Unavailable({ notGranted }: { notGranted: boolean }) {
+  if (notGranted) {
+    return (
+      <p className="text-muted-foreground">
+        Training records are open only to people given training access in this
+        organisation. Ask the owner of this organisation if you need it.
+      </p>
+    );
+  }
+  return (
+    <p className="text-muted-foreground" role="alert">
+      We could not load the employees just now. Refresh the page to try again.
+    </p>
+  );
+}
+
+function People({
+  count,
+  page,
+  people,
+  personId,
+  search,
+  slug,
+}: {
+  count: number;
+  page: number;
+  people: TrainingEmployeePublic[];
+  personId: string;
+  search: string;
+  slug: string;
+}) {
+  const pages = Math.max(1, Math.ceil(count / TRAINING_PAGE_SIZE));
+  return (
+    <section aria-labelledby="training-people-heading" className="space-y-3">
+      <h2 className="text-lg font-semibold" id="training-people-heading">
+        Employees
+      </h2>
+      <p className="text-muted-foreground text-sm">
+        Only employees within your training access are listed.
+      </p>
+      {people.length === 0 ? (
+        <p className="text-muted-foreground">No matching employees.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {people.map((person) => (
+            <li key={person.user_id}>
+              <Link
+                aria-current={person.user_id === personId ? "true" : undefined}
+                className="border-input aria-[current=true]:bg-muted inline-flex min-h-11 items-center rounded-md border px-3 text-sm"
+                href={href(slug, {
+                  page: page > 1 ? String(page) : undefined,
+                  person: person.user_id,
+                  search,
+                })}
+              >
+                {person.name} · {person.department_id}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <nav
+        aria-label="Employee pages"
+        className="flex items-center gap-4 text-sm"
+      >
+        {page > 1 ? (
+          <Link
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+            href={href(slug, { page: String(page - 1), search })}
+          >
+            Previous employees
+          </Link>
+        ) : null}
+        <span>
+          Page {page} of {pages}
+        </span>
+        {page < pages ? (
+          <Link
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+            href={href(slug, { page: String(page + 1), search })}
+          >
+            Next employees
+          </Link>
+        ) : null}
+      </nav>
+    </section>
+  );
+}
+
+function History({
+  archived,
+  canCreate,
+  personId,
+  personName,
+  query,
+  records,
+  slug,
+}: {
+  archived: boolean;
+  canCreate: boolean;
+  personId: string;
+  personName: string | undefined;
+  records: Awaited<ReturnType<typeof loadTrainingRecords>>;
+  query: { page?: string; search?: string };
+  slug: string;
+}) {
+  const base = { ...query, person: personId };
+  return (
+    <section aria-labelledby="training-history-heading" className="space-y-3">
+      <h2 className="text-xl font-medium" id="training-history-heading">
+        {personName ? `${personName}: training history` : "Training history"}
+      </h2>
+      <Link
+        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+        href={href(slug, { ...base, archived: archived ? undefined : "1" })}
+      >
+        {archived ? "Hide archived records" : "Include archived records"}
+      </Link>
+      {records.ok ? (
+        <>
+          {records.value.data.length === 0 ? (
+            <p className="text-muted-foreground">No training records found.</p>
+          ) : (
+            <ul className="divide-border divide-y rounded-lg border">
+              {records.value.data.map((record) => (
+                <li className="space-y-0.5 px-4 py-3 text-sm" key={record.id}>
+                  <p className="font-medium">{record.course_name}</p>
+                  <p className="text-muted-foreground">
+                    {record.provider} · {formatRecordDate(record.completed_on)}{" "}
+                    · {record.result}
+                    {record.expires_on
+                      ? ` · expires ${formatRecordDate(record.expires_on)}`
+                      : ""}
+                  </p>
+                  {record.archived_at ? (
+                    <p className="text-muted-foreground">
+                      Archived
+                      {record.archive_reason
+                        ? `: ${record.archive_reason}`
+                        : ""}
+                    </p>
+                  ) : null}
+                  {record.notes ? <p>{record.notes}</p> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-muted-foreground text-sm">
+            To archive a wrong record, use the staff portal.
+          </p>
+        </>
+      ) : (
+        <p className="text-muted-foreground" role="alert">
+          {records.reason === "not-granted"
+            ? "You cannot see this person's training history."
+            : "We could not load the training history just now. Refresh the page to try again."}
+        </p>
+      )}
+      {canCreate ? (
+        <AddTrainingRecord orgSlug={slug} userId={personId} />
+      ) : null}
+    </section>
+  );
+}

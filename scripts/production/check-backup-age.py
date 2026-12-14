@@ -28,8 +28,8 @@ FILE_ARCHIVES = WEATHER_STORES - {"surface-postgres", "elasticsearch", "minio"}
 def require_encrypted(marker, names, everything=False):
     """Listed archives are age files and no plaintext archive remains (#3486).
 
-    The plaintext-suffix rule looks at batch-root keys only: a MinIO object copy under
-    minio/ may legitimately end in .tar.gz or .sqlite.
+    The plaintext-suffix rule looks at batch-root keys only: anything under
+    elasticsearch/ or minio/ is plaintext and rejected (#3678).
     """
     keys = [item["key"] for item in marker["artifacts"]]
     plain = (".tar.gz", ".sqlite", ".dump")
@@ -39,6 +39,8 @@ def require_encrypted(marker, names, everything=False):
             root_level and key.endswith(plain)
         ):
             raise ValueError("Backup contains an unencrypted archive")
+    if any(key.split("/")[3:4] in (["elasticsearch"], ["minio"]) for key in keys):
+        raise ValueError("Backup contains unencrypted snapshot or object copies")
     for name in names:
         if not any(key.endswith(f"/{name}") for key in keys):
             raise ValueError("Encrypted archive is missing")
@@ -95,7 +97,7 @@ def check_marker(marker, environment, kind, now):
         require_encrypted(
             marker,
             [f"{name}.tar.gz.age" for name in sorted(FILE_ARCHIVES)]
-            + ["surface.dump.age"],
+            + ["surface.dump.age", "elasticsearch.tar.gz.age", "minio.tar.gz.age"],
         )
     elif kind in {"objects", "sutron"}:
         if marker["kind"] != kind or not isinstance(marker["artifacts"], list):

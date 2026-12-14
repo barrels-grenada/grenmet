@@ -79,6 +79,39 @@ def encrypt_file(source, destination, path=None, allow_empty=False):
     return destination
 
 
+def encrypt_tree(tree, destination, path=None):
+    """Stream ``tar -cz`` of ``tree`` into age: no plaintext archive is written (#3678)."""
+    recipients = require_age(path)
+    tree, destination = Path(tree), Path(destination)
+    if not tree.is_dir():
+        raise AgeError("Nothing to encrypt: the directory is missing")
+    partial = destination.with_name(destination.name + ".partial")
+    partial.unlink(missing_ok=True)
+    tar = subprocess.Popen(
+        ["tar", "-czf", "-", "-C", str(tree.parent), tree.name],
+        stdout=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+    )
+    try:
+        age = subprocess.run(
+            ["age", "-R", str(recipients), "-o", str(partial)],
+            stdin=tar.stdout,
+        )
+        tar.stdout.close()
+        if tar.wait() != 0 or age.returncode != 0:
+            raise AgeError("tar or age failed to encrypt the directory")
+        if not partial.stat().st_size or not is_age_file(partial):
+            raise AgeError("age did not produce an encrypted file")
+        partial.chmod(0o600)
+        partial.replace(destination)
+    finally:
+        if tar.poll() is None:
+            tar.kill()
+            tar.wait()
+        partial.unlink(missing_ok=True)
+    return destination
+
+
 def main(argv):
     try:
         if argv[1:2] == ["check"] and len(argv) == 2:

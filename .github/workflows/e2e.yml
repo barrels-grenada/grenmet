@@ -239,10 +239,10 @@ jobs:
           --filter=@barrelsgd/web-gms
 
       - name: Build the gate scanner app under test
-        # Vite bakes the API address into the files at build time (apps/pwa/printix).
+        # Vite bakes the API address into the files at build time (apps/pwa/scan).
         env:
           VITE_API_URL: http://127.0.0.1:8000
-        run: pnpm --filter @barrelsgd/pwa-printix run build
+        run: pnpm --filter @barrelsgd/pwa-scan run build
 
       - name: Read the Playwright version
         id: playwright
@@ -322,11 +322,11 @@ jobs:
           SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
         run: pnpm --filter @barrelsgd/web-gms run test:e2e $SMOKE_ARGS
 
-      - name: Journeys - events scanner (scan twice)
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',printix,') }}
+      - name: Journeys - Barrels Scan (scan twice)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',scan,') }}
         env:
           SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
-        run: pnpm --filter @barrelsgd/pwa-printix run test:e2e $SMOKE_ARGS
+        run: pnpm --filter @barrelsgd/pwa-scan run test:e2e $SMOKE_ARGS
 
       - name: Journeys - salesbus (driver's day)
         # Never ran before #3067. The API is answered by the test, so it needs no stack.

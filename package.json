@@ -31,7 +31,7 @@
     "dev:web:elections": "turbo run dev --filter=@barrelsgd/web-elections",
     "dev:web:babydoll": "turbo run dev --filter=@barrelsgd/web-babydoll",
     "dev:web:commit": "turbo run dev --filter=@barrelsgd/web-commit",
-    "dev:pwa:printix": "turbo run dev --filter=@barrelsgd/pwa-printix",
+    "dev:pwa:scan": "turbo run dev --filter=@barrelsgd/pwa-scan",
     "dev:pwa:shopkeeper": "turbo run dev --filter=@barrelsgd/pwa-shopkeeper",
     "dev:pwa:salesbus": "turbo run dev --filter=@barrelsgd/pwa-salesbus",
     "dev:pwa:janitor": "turbo run dev --filter=@barrelsgd/pwa-janitor",

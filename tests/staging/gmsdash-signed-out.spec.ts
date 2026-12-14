@@ -1,9 +1,4 @@
-import { GMSDASH_ACCESS_USE } from "./access-headers";
 import { expect, host, test } from "./staging";
-
-// gmsdash.staging sits behind Cloudflare Access (#3638): send the service token
-// to that host only, and record no trace, screenshot or video (access-headers.ts).
-test.use(GMSDASH_ACCESS_USE);
 
 const AUTH_HOST_URL = /^https:\/\/auth\./u;
 

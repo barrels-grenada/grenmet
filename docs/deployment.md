@@ -792,6 +792,20 @@ Settings the projects share (`<app>` is `shopkeeper`, `salesbus` or `janitor`):
 | Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`, `barrels-janitor`), the production branch is `main` and preview deployments are off for every branch (checked through the Pages API, 9 Dec 2026); keep it that way. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
 | Build watch paths | `apps/pwa/<app>/**`, `packages/pwa-kit/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
 
+**Staging password gate (#3638).** Traefik's gate covers only the hosts it serves, so the
+three staging Pages apps and the scanner (`scan.staging.barrels.gd`) had none and answered
+200 to anyone. The build step `pwa-kit-staging-gate` (`packages/pwa-kit/scripts/staging-gate.mjs`)
+now adds `out/_worker.js` to a staging build only (Pages branch `staging`, or `STAGING_GATE=1`
+for the scanner's direct upload): basic auth with the realm "GrenMet staging", plus
+`X-Robots-Tag: noindex, nofollow` on every response and in `out/_headers`. A `main` build gets
+neither, so production stays open. The step refuses a gated build that calls the production API.
+Owner step: in each of `barrels-janitor-staging`, `barrels-salesbus-staging`,
+`barrels-shopkeeper-staging` and `barrels-scan-staging`, add the encrypted variable
+`STAGING_BASIC_AUTH` (`user:password`, several entries comma-separated, no comma inside a
+password; the `STAGING_PROBE_CREDENTIALS` value works) in the Production environment, then
+redeploy. Unset, the host answers 503 (closed, never open). Probes and smoke checks send the
+same credentials. Test: `packages/pwa-kit/scripts/staging-gate.test.mjs`.
+
 How a build gets its environment:
 
 - **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).

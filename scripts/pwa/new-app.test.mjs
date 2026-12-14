@@ -31,8 +31,9 @@ const CAMERA_OFF = /camera=\(\)/u;
 const WASM_ALLOWED = /wasm-unsafe-eval/u;
 const COPIES_ZXING = /copy-zxing/u;
 const SCANNER_BUILD =
-  "pwa-kit-copy-zxing && next build && pwa-kit-pages-headers";
-const PLAIN_BUILD = "next build && pwa-kit-pages-headers";
+  "pwa-kit-copy-zxing && next build && pwa-kit-pages-headers && pwa-kit-staging-gate";
+const PLAIN_BUILD =
+  "next build && pwa-kit-pages-headers && pwa-kit-staging-gate";
 const SCRIPT_SRC_INLINE =
   /Content-Security-Policy:.*script-src[^;]*'unsafe-inline'/u;
 const DEV_SCRIPT = /^pwa-kit-copy-zxing && next dev .*--port 3099$/u;

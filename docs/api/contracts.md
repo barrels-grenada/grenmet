@@ -1438,7 +1438,7 @@ thing again: it notices the worker being down, not one job failing.
 
 `POST /api/v1/monitoring/public/client-errors` (`monitoringReportClientError`) is the
 public, anonymous, cookie-less intake for errors the phone apps catch (Barrels Scan first; `events-scanner` from #2851).
-Body is strict JSON (`extra` refused): `app` (`ClientErrorApp`: `printix` or `events-scanner`, wire values kept until the API slice), `area` (short code), `error_class`
+Body is strict JSON (`extra` refused): `app` (`ClientErrorApp`: `events-scanner` is what Barrels Scan sends; `printix` is the retired value, still accepted until the API slice), `area` (short code), `error_class`
 (class name), optional `digest` (hex) and `release`, `occurred_at` (within the last 24 h,
 not in the future), `count` (1 to 50 coalesced repeats). Over 2 KB is 413, a broken rule
 is 422 with no echo, 30 a minute and 300 an hour per address is 429 (the shared

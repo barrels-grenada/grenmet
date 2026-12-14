@@ -25,4 +25,4 @@
 
 ## Browser journey seed
 
-`e2e_seed.py` (local only) seeds the gate scanner journey event, ticket and fixed placeholder pairing; `e2e-api.sh prepare` runs it. Journey: `apps/pwa/printix/e2e` (#3073). Test: `tests/ticketing/test_e2e_seed.py`.
+`e2e_seed.py` (local only) seeds the gate scanner journey event, ticket and fixed placeholder pairing; `e2e-api.sh prepare` runs it. Journey: `apps/pwa/scan/e2e` (#3073). Test: `tests/ticketing/test_e2e_seed.py`.

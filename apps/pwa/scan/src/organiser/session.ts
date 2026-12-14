@@ -18,17 +18,21 @@ import {
 import { reportError } from "@/lib/report-error";
 import { invalidResponse, isHttpError, sessionEnded } from "@/organiser/errors";
 
+// The key names below keep their earlier prefix on purpose: a person signed in
+// in an open tab would be signed out by a rename. Storage names are not shown to
+// anyone; they move with the next storage migration (#2851).
+
 /** The only sessionStorage key for the session token. */
-export const SESSION_STORAGE_KEY = "scan-organiser.session";
+export const SESSION_STORAGE_KEY = "printix-organiser.session";
 /** The organisation the person chose in this tab. An id, never a secret. */
-export const ORGANISATION_STORAGE_KEY = "scan-organiser.organisation";
+export const ORGANISATION_STORAGE_KEY = "printix-organiser.organisation";
 
 /**
  * Set by Sign out, cleared by the next sign-in (ADR-0086): while it is set the
  * round trip asks auth.barrels.gd for a fresh credential (`prompt=login`), so the
  * next person on a shared laptop cannot continue as the last. Not a secret.
  */
-export const FRESH_SIGN_IN_KEY = "scan-organiser.fresh-sign-in";
+export const FRESH_SIGN_IN_KEY = "printix-organiser.fresh-sign-in";
 
 /** Renew this long before the access token ends, so no call starts with a dying token. */
 const RENEW_MARGIN_MS = 60_000;

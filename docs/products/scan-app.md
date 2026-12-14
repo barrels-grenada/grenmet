@@ -14,14 +14,15 @@ Port **3064** (local dev only). A React app built with Vite (app-first, no
 Next.js: owner decision, 16 Nov 2026), written to `out/` as files only.
 Entry page `index.html`, start file `src/main.tsx`, install manifest
 `public/manifest.webmanifest`, Inter shipped in `public/fonts/` (SIL Open Font
-License). Live at `https://scan.barrels.gd` (Cloudflare Pages
-project `barrels-scan`, direct upload of `out/`. Build with the API
-address, then upload: `VITE_API_URL=https://api.barrels.gd pnpm --filter
-@barrelsgd/pwa-scan build`, then from `apps/pwa/scan`
-`wrangler pages deploy out --project-name barrels-scan --branch main`. A
-build without `VITE_API_URL` shows "not connected" and checks nothing;
-create Pages projects through the Cloudflare API, since `wrangler pages
-project create` now tries to convert the app to a Worker). See "Address and API
+License). Served at `https://scan.barrels.gd`, still from the old Pages project
+`printix-scanner` until the first build of the new project is live. Hosting is
+Cloudflare Pages Git builds: `barrels-scan` (branch `main`) and `barrels-scan-staging`
+(branch `staging`), build command `pnpm install --frozen-lockfile --filter
+'@barrelsgd/pwa-scan...' && pnpm --filter '@barrelsgd/pwa-scan^...' run --if-present build
+&& pnpm --filter @barrelsgd/pwa-scan build`, output `apps/pwa/scan/out`, variables
+`VITE_API_URL`, `VITE_AUTH_URL`, `NODE_VERSION=24`, `SKIP_DEPENDENCY_INSTALL=1`. A build
+without `VITE_API_URL` shows "not connected" and checks nothing. The manual `wrangler`
+upload is gone; the old projects retire after the custom domains move. See "Address and API
 origin" below. Response headers live in `public/_headers`. Lane spec:
 `docs/design/scan.md`. Rehearsal and event-day steps: `docs/archive/scan-rehearsal-checklist.md`. Decision record: `docs/adr/0060-printix-ticket-registry-and-pairing-auth.md`.
 
@@ -98,19 +99,17 @@ in `public/icons/` are placeholders until final Barrels Scan artwork is supplied
   `vite.config.ts`; tested), so the committed file stays production-only. A local API on
   `http://localhost` only works with `pnpm dev:pwa:scan` (or `vite preview`), which send no
   `_headers` CSP.
-- **Staging copy** (`https://scan.staging.barrels.gd`; it answered 200 on 8 Dec 2026, so
-  the DNS record exists; the steps below are kept for a rebuild). The origin is already in `BACKEND_CORS_ORIGINS`
-  (`infra/docker/staging.env`) and the API's `PRINTIX_APP_URL` is `https://scan.${BASE_DOMAIN}`
-  (`docker-compose.deploy.yml`). Steps for a rebuild:
-  1. Create Pages project `barrels-scan-staging` through the Cloudflare API (production
-     branch `main`).
-  2. `STAGING_GATE=1 VITE_API_URL=https://api.staging.barrels.gd VITE_AUTH_URL=https://auth.staging.barrels.gd pnpm --filter @barrelsgd/pwa-scan build`,
-     then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`, and that `out/_worker.js` exists (the staging password gate, see `docs/deployment.md`). Set secret `STAGING_BASIC_AUTH` on the project.
-  3. From `apps/pwa/scan`: `wrangler pages deploy out --project-name barrels-scan-staging
-     --branch main`. Add custom domain `scan.staging.barrels.gd` to the project.
-  4. The DNS record (already in place): CNAME `scan.staging` to
-     `barrels-scan-staging.pages.dev`, proxied.
-  Never upload a staging build to `barrels-scan` (production).
+- **Staging copy** (`https://scan.staging.barrels.gd`, still served by the old project
+  `printix-scanner-staging` until the first build of `barrels-scan-staging` is live). The origin is already in
+  `BACKEND_CORS_ORIGINS` (`infra/docker/staging.env`) and the API's `PRINTIX_APP_URL` is
+  `https://scan.${BASE_DOMAIN}` (`docker-compose.deploy.yml`). `barrels-scan-staging` is Git-connected
+  (production branch `staging`) with the same build command as above and the staging API and auth
+  addresses in `VITE_API_URL` and `VITE_AUTH_URL`. The staging password gate turns on by itself
+  (`CF_PAGES_BRANCH=staging` sets `STAGING_GATE`, see `docs/deployment.md`); set secret
+  `STAGING_BASIC_AUTH` on the project. After the first build, check `out/_headers` names
+  `https://api.staging.barrels.gd` and not `api.barrels.gd`, and that `out/_worker.js` exists. Then move
+  the custom domain `scan.staging.barrels.gd` (CNAME `scan.staging` to `barrels-scan-staging.pages.dev`,
+  proxied) and retire `printix-scanner-staging`.
 
 ## Offline (ADR-0060, offline amendment)
 
@@ -202,7 +201,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
   while signed in is ignored (tests: "a crafted sign-in link"). The scanner stays
   privileged: app scope, an authenticator checked at sign-in, 12-hour sessions
   and `sessionStorage`. Sign out revokes the session, then (online) opens
-  `auth.barrels.gd/signed-out?app=ticketing&device=1`; `scan-organiser.fresh-sign-in`
+  `auth.barrels.gd/signed-out?app=ticketing&device=1`; `printix-organiser.fresh-sign-in`
   (`localStorage`, not a secret, so a new tab sees it too) makes the next sign-in send `prompt=login`.
   The build setting `VITE_AUTH_URL` is the sign-in site (default
   `https://auth.barrels.gd`; staging builds set `https://auth.staging.barrels.gd`).
@@ -217,7 +216,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
 - **Session rules** (`session.ts`, `OrganiserSession`):
   - The access token is in memory only. It is renewed when it is within a minute
     of `access_token_expires_at`, and once on a 401 (then the call is retried once).
-  - The session token is in `sessionStorage` under `scan-organiser.session`.
+  - The session token is in `sessionStorage` under `printix-organiser.session`.
     Sign-in writes nothing else there. Each refresh replaces it.
   - Refreshes are serialised: concurrent callers share one request, and a caller
     holding an already replaced token does not refresh again.
@@ -238,11 +237,11 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
   - Sign-out revokes the session on the server, then clears memory and
     `sessionStorage` even if that call fails (the failure is reported).
   - Nothing goes in IndexedDB, the service worker cache or a URL, and nothing in
-    `localStorage` except the not-secret `scan-organiser.fresh-sign-in` flag
+    `localStorage` except the not-secret `printix-organiser.fresh-sign-in` flag
     that Sign out sets and the next sign-in clears. Sign-in itself writes nothing
     to `localStorage` (a test checks this).
   - The chosen organisation id is kept in `sessionStorage` under
-    `scan-organiser.organisation`, per tab.
+    `printix-organiser.organisation`, per tab.
 - **Screens** (`organiser-app.tsx`): choose an organisation (none: "no Barrels Scan role
   yet"; one: opened straight away; several: a picker, with "Switch organisation"
   afterwards), events (paged 50, with the person's role; empty state), one event

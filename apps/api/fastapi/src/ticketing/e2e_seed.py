@@ -36,7 +36,7 @@ GATE = "Journey gate"
 TICKET_NUMBER = "901"
 TICKET_BARCODE = "e2e-ticket-barcode-0901"
 # A placeholder, never a credential. The scanner app only accepts a pairing secret
-# of 43 or more URL-safe characters (apps/pwa/printix/src/lib/pairing.ts).
+# of 43 or more URL-safe characters (apps/pwa/scan/src/lib/pairing.ts).
 PAIRING_SECRET = "e2e-gate-pairing-secret-0000000000000000001"
 _CLOSES_IN = timedelta(days=30)
 

@@ -8,8 +8,12 @@ this app does all gate scanning. Address `https://scan.barrels.gd` is kept.
 Port **3064** (local dev only). React app built with Vite (app-first, no Next.js,
 owner decision 16 Nov 2026), written to `out/` as files only. Entry `index.html`,
 start `src/main.tsx`, manifest `public/manifest.webmanifest`, response headers
-`public/_headers`. Hosted on Cloudflare Pages project `barrels-scan` (direct
-upload of `out/`; build with `VITE_API_URL=https://api.barrels.gd`; a build
+`public/_headers`. Hosted on Cloudflare Pages: `barrels-scan` (branch `main`) and
+`barrels-scan-staging` (branch `staging`), both Git-connected and built from the
+repository (no manual upload; `STAGING_GATE` comes from `CF_PAGES_BRANCH=staging`).
+Until the first new build is live the domains still sit on the old projects
+`printix-scanner` and `printix-scanner-staging`, which retire after the domain
+move. Build with `VITE_API_URL=https://api.barrels.gd`; a build
 without it shows "not connected" and checks nothing). Deploy, staging copy and
 CORS steps: `docs/products/scan-app.md`. Lane spec
 `docs/design/scan.md`; event-day steps
@@ -49,8 +53,8 @@ that screen.
   `<origin>/organiser`, authenticator checked there, 12-hour cap kept, scope `app`).
   The return address is scrubbed before any request and only this tab's own attempt
   is redeemed. The access token is in memory
-  only, the session token in `sessionStorage` (`scan-organiser.session`), nothing
-  in `localStorage` (except the not-secret `scan-organiser.fresh-sign-in` flag set by Sign out), IndexedDB, the service worker cache or a URL. A refresh the
+  only, the session token in `sessionStorage` (`printix-organiser.session`), nothing
+  in `localStorage` (except the not-secret `printix-organiser.fresh-sign-in` flag set by Sign out), IndexedDB, the service worker cache or a URL. A refresh the
   server refuses ends the session; a lost refresh response also signs the person
   out (server revokes the old token first). The server is the only judge of a
   rule; gate leads get no event-writing controls. A QR code for a new gate code is
@@ -58,8 +62,8 @@ that screen.
   A closed event offers no void, restore, import, new code or close.
 - **Hosting:** `out/` must contain no `404.html` (Pages would not serve
   `index.html` for `/organiser`). The CSP `connect-src` names `api.barrels.gd`
-  only (the build rewrites it from an https `VITE_API_URL`); never upload a
-  staging build to `barrels-scan`.
+  only (the build rewrites it from an https `VITE_API_URL`); never build
+  staging from `main`.
 - **Rules:** everything stays in the browser, no server code. `src/env.ts` is the
   only reader of `import.meta.env`. The camera needs https or `localhost`. Dark
   only; controls at least 44 px; inputs 16 px or more. Errors go to the API intake

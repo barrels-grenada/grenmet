@@ -444,9 +444,9 @@ describe("choosing an organisation", () => {
     expect(
       screen.queryByRole("button", { name: "Switch organisation" })
     ).toBeNull();
-    expect(window.sessionStorage.getItem("scan-organiser.organisation")).toBe(
-      HARBOUR.id
-    );
+    expect(
+      window.sessionStorage.getItem("printix-organiser.organisation")
+    ).toBe(HARBOUR.id);
   });
 
   it("says there is no Barrels Scan role when the person has no organisation", async () => {
@@ -475,9 +475,9 @@ describe("choosing an organisation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: HARBOUR_BUTTON }));
     await screen.findByText(ROLE_ORGANISER);
-    expect(window.sessionStorage.getItem("scan-organiser.organisation")).toBe(
-      HARBOUR.id
-    );
+    expect(
+      window.sessionStorage.getItem("printix-organiser.organisation")
+    ).toBe(HARBOUR.id);
   });
 
   it("sends the organisation header with each event call, and the bearer token", async () => {

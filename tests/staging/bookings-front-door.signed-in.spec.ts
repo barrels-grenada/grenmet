@@ -10,29 +10,36 @@ const AUTH_HOST = /^https:\/\/auth\./u;
 const BOOKINGS_HOST = /^https:\/\/bookings\./u;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
-test("a person signs in to Bookings through auth and returns to the studio", async ({
-  page,
-  account,
-  requireAccount,
-  stagingDomain,
-}) => {
-  // The release gate sets STAGING_REQUIRE_ACCOUNT=1: a missing account fails.
-  if (!account && requireAccount) {
-    throw new Error(
-      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
+test.describe("Bookings, signed in through the front door", {
+  tag: "@journey-bookings-front-door-signed-in",
+}, () => {
+  test("a person signs in to Bookings through auth and returns to the studio", async ({
+    page,
+    account,
+    requireAccount,
+    stagingDomain,
+  }) => {
+    // The release gate sets STAGING_REQUIRE_ACCOUNT=1: a missing account fails.
+    if (!account && requireAccount) {
+      throw new Error(
+        "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
+      );
+    }
+    test.skip(
+      !account,
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
     );
-  }
-  test.skip(!account, "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set");
-  if (!account) return;
+    if (!account) return;
 
-  await page.goto(host(stagingDomain, "bookings", "/studio"));
-  await expect(page).toHaveURL(AUTH_HOST);
-  await signInWithPassword(page, account);
-  await expect(page).toHaveURL(BOOKINGS_HOST, { timeout: 30_000 });
-  await expect(page.getByRole("main")).toBeVisible();
-  await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
-  const cookies = await page.context().cookies();
-  expect(cookies.some((cookie) => cookie.name === "bookings_session")).toBe(
-    true
-  );
+    await page.goto(host(stagingDomain, "bookings", "/studio"));
+    await expect(page).toHaveURL(AUTH_HOST);
+    await signInWithPassword(page, account);
+    await expect(page).toHaveURL(BOOKINGS_HOST, { timeout: 30_000 });
+    await expect(page.getByRole("main")).toBeVisible();
+    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    const cookies = await page.context().cookies();
+    expect(cookies.some((cookie) => cookie.name === "bookings_session")).toBe(
+      true
+    );
+  });
 });

@@ -35,7 +35,11 @@ test.describe("Bookings, the front door", {
     await page.goto(host(stagingDomain, "bookings", "/signin"));
     await expect(page).toHaveURL(AUTH_SIGN_IN);
     expect(
-      requested.some((url) => AUTH_CONTINUE.test(url)),
+      requested.some(
+        (url) =>
+          AUTH_CONTINUE.test(url) &&
+          new URL(url).searchParams.get("app") === "bookings"
+      ),
       "the hand-off went through auth /continue"
     ).toBe(true);
   });

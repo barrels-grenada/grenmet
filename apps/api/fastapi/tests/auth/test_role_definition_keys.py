@@ -23,7 +23,7 @@ from tests.auth.test_sign_in_setup import mfa_headers
 from tests.factories import make_role_with_permission, make_user
 
 BASE = "/api/v1/auth/admin/roles"
-MISSING = str(uuid.uuid4())
+MISSING = "00000000-0000-4000-8000-000000000b30"
 CREATE = "auth.roles.create"
 UPDATE = "auth.roles.update"
 DELETE = "auth.roles.delete"

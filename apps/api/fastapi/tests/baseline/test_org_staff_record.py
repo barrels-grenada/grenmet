@@ -291,6 +291,8 @@ async def test_list_read_writes_one_audit_entry(
     assert row.organisation_id == OWN_ORG
     assert row.changes[0]["new"]["count"] == len(response.json())
     assert row.changes[0]["new"]["key"] == KEY
+    assert row.actor_session == "account"
+    assert row.actor_app is None
 
 
 @pytest.mark.asyncio
@@ -349,3 +351,47 @@ async def test_refused_and_missing_reads_write_no_audit_entry(
     ] == [404, 404, 404, 403]
     assert await _read_rows(db_async, reader) == []
     assert await _read_rows(db_async, no_key) == []
+
+
+@pytest.mark.asyncio
+async def test_legacy_setup_list_with_organisation_writes_an_audit_entry(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    await _employee(db_async)
+    manager = await _reader(db_async, key="hr.setup.manage")
+
+    response = await async_client.get(
+        f"/api/v1/hr/setup/staff?organisation_id={OWN_ORG}", headers=_headers(manager)
+    )
+
+    assert response.status_code == 200
+    rows = await _read_rows(db_async, manager)
+    assert len(rows) == 1
+    assert rows[0].action == "read"
+    assert rows[0].entity_id == OWN_ORG
+    assert rows[0].organisation_id == OWN_ORG
+    assert rows[0].changes[0]["new"]["count"] == len(response.json())
+    assert rows[0].changes[0]["new"]["key"] == "hr.setup.manage"
+    assert rows[0].actor_session == "account"
+
+
+@pytest.mark.asyncio
+async def test_refused_legacy_setup_list_writes_no_audit_entry(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    manager = await _reader(db_async, key="hr.setup.manage")
+    reader = await _reader(db_async)
+
+    foreign = await async_client.get(
+        f"/api/v1/hr/setup/staff?organisation_id={FOREIGN_ORG}",
+        headers=_headers(manager),
+    )
+    no_permission = await async_client.get(
+        f"/api/v1/hr/setup/staff?organisation_id={OWN_ORG}", headers=_headers(reader)
+    )
+
+    assert [foreign.status_code, no_permission.status_code] == [404, 403]
+    assert await _read_rows(db_async, manager) == []
+    assert await _read_rows(db_async, reader) == []

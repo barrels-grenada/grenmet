@@ -31,6 +31,7 @@ def _audit_read(
     *,
     entity_id: str,
     count: int,
+    key: str = READ_KEY,
 ) -> None:
     """Stage the audit row for one served read; the caller commits it (#3899).
 
@@ -49,7 +50,7 @@ def _audit_read(
             {
                 "field": "detail",
                 "old": None,
-                "new": {"key": READ_KEY, "count": count},
+                "new": {"key": key, "count": count},
                 "sensitive": False,
             }
         ],
@@ -63,11 +64,29 @@ async def list_for_organisation(
         session, actor, organisation_id, key=READ_KEY
     )
     rows = await service.list_staff(session, organisation_id)
+    await audit_list_read(session, actor, organisation_id, count=len(rows))
+    return rows
+
+
+async def audit_list_read(
+    session: AsyncSession,
+    actor: User,
+    organisation_id: str,
+    *,
+    count: int,
+    key: str = READ_KEY,
+) -> None:
+    """Record and commit one organisation list read, after the caller's permission
+    check passed. The legacy ``GET /hr/setup/staff`` shares it (#3899)."""
     _audit_read(
-        session, actor, organisation_id, entity_id=organisation_id, count=len(rows)
+        session,
+        actor,
+        organisation_id,
+        entity_id=organisation_id,
+        count=count,
+        key=key,
     )
     await session.commit()
-    return rows
 
 
 async def record_for_organisation(

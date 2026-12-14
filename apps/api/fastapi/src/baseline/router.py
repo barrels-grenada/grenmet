@@ -86,7 +86,18 @@ async def read_staff_setup(
     unassigned: bool = False,
 ) -> list[StaffSetup]:
     await service.require_setup_organisation(session, current_user, organisation_id)
-    return await service.list_staff(session, organisation_id, unassigned=unassigned)
+    rows = await service.list_staff(session, organisation_id, unassigned=unassigned)
+    if organisation_id is not None:
+        # The same staff list the audited org-zone read serves, so it is audited too
+        # (#3899); the unassigned and legacy no-organisation lists have no organisation.
+        await staff_record.audit_list_read(
+            session,
+            current_user,
+            organisation_id,
+            count=len(rows),
+            key=service.HR_SETUP_KEY,
+        )
+    return rows
 
 
 @router.put(

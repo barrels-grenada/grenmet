@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -130,6 +131,15 @@ def backup(config, lock_held=False):
                         raise ValueError("Invalid bucket name")
                     run(["aws", "s3", "sync", f"s3://{name}", str(root / "minio" / name), "--endpoint-url", minio_endpoint, "--only-show-errors"], env=minio_env)
                 (root / "minio-buckets.json").write_text(json.dumps(buckets))
+                # Snapshots and object copies are archived and encrypted too (#3678); the
+                # plaintext trees are removed so only ciphertext reaches the upload.
+                for tree in ("elasticsearch", "minio"):
+                    try:
+                        run(["tar", "-czf", str(root / f"{tree}.tar.gz"), "-C", str(root), tree])
+                        age_backup.encrypt_file(root / f"{tree}.tar.gz", root / f"{tree}.tar.gz.age")
+                    finally:
+                        (root / f"{tree}.tar.gz").unlink(missing_ok=True)
+                        shutil.rmtree(root / tree, ignore_errors=True)
                 for name, archive in archives.items():
                     mount = f"type={archive['type']},source={archive['source']},target=/source,readonly"
                     args = ["docker", "run", "--rm", "--network=none", "--mount", mount, "--entrypoint", "tar", helper, "-czf", "-", "-C", "/source"]

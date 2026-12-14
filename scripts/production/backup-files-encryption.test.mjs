@@ -296,10 +296,9 @@ m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 now = datetime.datetime.now(datetime.timezone.utc)
 def weather(names):
     return {"environment": "production", "completed_at": now.isoformat(), "stores": sorted(m.WEATHER_STORES), "artifacts": [{"key": "production/weather/b/" + n} for n in names]}
-good = [n + ".tar.gz.age" for n in sorted(m.FILE_ARCHIVES)] + ["surface.dump.age", "minio-buckets.json"]
+good = [n + ".tar.gz.age" for n in sorted(m.FILE_ARCHIVES)] + ["surface.dump.age", "elasticsearch.tar.gz.age", "minio.tar.gz.age", "minio-buckets.json"]
 m.check_marker(weather(good), "production", "weather", now)
-m.check_marker(weather(good + ["minio/bucket/export.tar.gz"]), "production", "weather", now)
-for bad in [good[:-3] + good[-2:], [n for n in good if n != "surface.dump.age"], [n.removesuffix(".age") if n.startswith("grafana") else n for n in good]]:
+for bad in [good + ["minio/bucket/export.tar.gz"], good + ["elasticsearch/index-0"], [n for n in good if n != "minio.tar.gz.age"], good[:-3] + good[-2:], [n for n in good if n != "surface.dump.age"], [n.removesuffix(".age") if n.startswith("grafana") else n for n in good]]:
     try:
         m.check_marker(weather(bad), "production", "weather", now)
     except ValueError:
@@ -320,4 +319,56 @@ else:
     { cwd: ROOT, encoding: "utf8" }
   );
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("weather elasticsearch and minio trees round trip through tar, age and untar", {
+  skip: hasAge ? false : "age and age-keygen are not installed",
+}, () => {
+  const work = mkdtempSync(join(tmpdir(), "weather-tree-"));
+  try {
+    const tree = join(work, "minio", "bucket");
+    mkdirSync(tree, { recursive: true });
+    writeFileSync(join(tree, "obs.json"), SECRET);
+    const identity = join(work, "identity.txt");
+    const keygen = spawnSync("age-keygen", ["-o", identity], { encoding: "utf8" });
+    const recipients = join(work, "recipients.txt");
+    writeFileSync(recipients, `${PUBLIC_KEY.exec(keygen.stderr)[1]}\n`);
+    const result = spawnSync(
+      "python3",
+      [
+        "-I",
+        "-c",
+        `
+import importlib.util, os, subprocess
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("a", "scripts/production/age_backup.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+root = Path(os.environ["WORK"])
+subprocess.run(["tar", "-czf", str(root / "minio.tar.gz"), "-C", str(root), "minio"], check=True)
+out = m.encrypt_file(root / "minio.tar.gz", root / "minio.tar.gz.age", Path(os.environ["RECIPIENTS"]))
+assert m.is_age_file(out)
+`,
+      ],
+      { cwd: ROOT, encoding: "utf8", env: { PATH: process.env.PATH, WORK: work, RECIPIENTS: recipients } }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const encrypted = readFileSync(join(work, "minio.tar.gz.age"));
+    assert.ok(!encrypted.includes(SECRET));
+    const restored = join(work, "restored");
+    mkdirSync(restored);
+    assert.equal(spawnSync("age", ["-d", "-i", identity, "-o", join(restored, "m.tar.gz"), join(work, "minio.tar.gz.age")]).status, 0);
+    assert.equal(spawnSync("tar", ["-xzf", join(restored, "m.tar.gz"), "-C", restored]).status, 0);
+    assert.equal(readFileSync(join(restored, "minio", "bucket", "obs.json"), "utf8"), SECRET);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("weather backup encrypts the elasticsearch and minio trees before upload", () => {
+  const source = readFileSync(join(ROOT, "scripts/production/weather-backup.py"), "utf8");
+  const tree = source.indexOf('for tree in ("elasticsearch", "minio")');
+  const sync = source.indexOf('"s3", "sync", str(root)');
+  assert.ok(tree > 0 && sync > tree);
+  assert.match(source, /age_backup\.encrypt_file\(root \/ f"\{tree\}\.tar\.gz"/u);
+  assert.match(source, /shutil\.rmtree\(root \/ tree/u);
 });

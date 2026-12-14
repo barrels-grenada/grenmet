@@ -14,7 +14,10 @@ vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve(mockCookies),
 }));
 vi.mock("@/lib/env", () => ({
-  env: { AUTH_APP_URL: "https://auth.staging.barrels.gd" },
+  env: {
+    AUTH_APP_URL: "https://auth.staging.barrels.gd",
+    NODE_ENV: "production",
+  },
 }));
 vi.mock("@/lib/modern-auth", () => ({
   googleComplete: vi
@@ -25,7 +28,13 @@ vi.mock("@/lib/modern-auth", () => ({
     session_token: "session-token",
     session_expires_at: "2030-01-01T00:00:00Z",
   }),
-  modernCookieOptions: {},
+  modernCookieOptions: {
+    httpOnly: true,
+    maxAge: 600,
+    path: "/",
+    sameSite: "lax",
+    secure: true,
+  },
 }));
 vi.mock("@/lib/session", () => ({ writeSessionCookie: vi.fn() }));
 vi.mock("@/lib/return-to", () => ({
@@ -68,7 +77,11 @@ function redirectTarget(response: Response): URL {
 }
 
 function expectBindingCleared() {
-  expect(mockCookies.delete).toHaveBeenCalledWith("google_binding");
+  expect(mockCookies.delete).toHaveBeenCalledWith({
+    name: "__Host-google_binding",
+    path: "/",
+    secure: true,
+  });
 }
 
 beforeEach(() => {
@@ -80,7 +93,7 @@ afterEach(() => vi.clearAllMocks());
 
 function cookiesByName(returnTo?: string) {
   mockCookies.get.mockImplementation((name?: string) => {
-    if (name === "google_binding") return { value: "binding" };
+    if (name === "__Host-google_binding") return { value: "binding" };
     return name === "google_return" && returnTo
       ? { value: returnTo }
       : undefined;
@@ -145,7 +158,7 @@ it("sends a person with an authenticator to the code page and signs nobody in", 
   expect(mockCookies.set).toHaveBeenCalledWith(
     "google_challenge",
     "two-step-challenge",
-    {}
+    expect.anything()
   );
   expect(googleFinish).not.toHaveBeenCalled();
   expect(writeSessionCookie).not.toHaveBeenCalled();
@@ -314,4 +327,13 @@ it("goes straight to the return address when no offer is due (has a passkey, or 
   expect(response.headers.get("location")).toBe(
     "https://auth.staging.barrels.gd/continue?app=docs"
   );
+});
+
+it("ignores a bare google_binding planted by a sibling subdomain (#3133)", async () => {
+  mockCookies.get.mockImplementation((name?: string) =>
+    name === "google_binding" ? { value: "planted" } : undefined
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("expired");
+  expect(googleComplete).not.toHaveBeenCalled();
 });

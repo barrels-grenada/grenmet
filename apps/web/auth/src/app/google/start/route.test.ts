@@ -10,7 +10,13 @@ vi.mock("@/lib/modern-auth", () => ({
   googleStart: vi
     .fn()
     .mockResolvedValue({ authorization_url: "https://accounts.google.test/" }),
-  modernCookieOptions: {},
+  modernCookieOptions: {
+    httpOnly: true,
+    maxAge: 600,
+    path: "/",
+    sameSite: "lax",
+    secure: true,
+  },
 }));
 
 vi.mock("@/lib/terms-versions", () => ({
@@ -24,6 +30,8 @@ import { googleStart } from "@/lib/modern-auth";
 import { currentTermsVersions } from "@/lib/terms-versions";
 import { GET } from "./route";
 
+const HEX_64 = /^[0-9a-f]{64}$/u;
+
 afterEach(() => vi.clearAllMocks());
 
 it("remembers a safe return address across the Google round trip", async () => {
@@ -35,7 +43,7 @@ it("remembers a safe return address across the Google round trip", async () => {
   expect(jar.set).toHaveBeenCalledWith(
     "google_return",
     "/continue?app=events",
-    {}
+    expect.anything()
   );
 });
 
@@ -72,4 +80,14 @@ it("still starts Google sign-in, with no versions, when the API cannot give them
   expect(googleStart).toHaveBeenCalledWith({
     browser_binding: expect.any(String),
   });
+});
+
+it("plants the binding as a __Host- cookie, with no Domain (#3133)", async () => {
+  await GET(new NextRequest("https://auth.barrels.gd/google/start"));
+  expect(jar.set).toHaveBeenCalledWith(
+    "__Host-google_binding",
+    expect.stringMatching(HEX_64),
+    expect.objectContaining({ path: "/", secure: true, httpOnly: true })
+  );
+  expect(jar.set.mock.calls[0]?.[2]).not.toHaveProperty("domain");
 });

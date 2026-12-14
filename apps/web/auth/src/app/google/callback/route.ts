@@ -7,6 +7,7 @@ import {
   failureForOutcome,
   type GoogleSignInFailure,
 } from "@/lib/google-failure";
+import { hostCookieDeletion, hostCookieName } from "@/lib/host-cookie";
 import {
   googleComplete,
   googleFinish,
@@ -30,7 +31,11 @@ function failureRedirect(reason: GoogleSignInFailure): NextResponse {
 
 export async function GET(request: NextRequest) {
   const jar = await cookies();
-  const binding = jar.get("google_binding")?.value;
+  // Only the `__Host-` cookie counts: honouring the old bare name would let a sibling
+  // subdomain plant a binding (#3133). A sign-in begun before this deploy lands on the
+  // "expired" page once; the 10-minute binding makes that a retry, not a loss.
+  const binding = jar.get(hostCookieName("google_binding"))?.value;
+  jar.delete(hostCookieDeletion("google_binding"));
   jar.delete("google_binding");
   const params = request.nextUrl.searchParams;
   const code = params.get("code");

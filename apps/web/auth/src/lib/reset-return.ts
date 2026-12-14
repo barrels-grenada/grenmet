@@ -3,6 +3,7 @@ import "server-only";
 import type { Route } from "next";
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { hostCookieName } from "./host-cookie";
 import { getSafeReturnTo } from "./return-to";
 
 /**
@@ -24,7 +25,7 @@ export async function rememberResetReturn(
   const safe = getSafeReturnTo(returnTo);
   if (!safe || safe.length > MAX_LENGTH) return;
   const jar = await cookies();
-  jar.set(COOKIE_NAME, safe, {
+  jar.set(hostCookieName(COOKIE_NAME), safe, {
     httpOnly: true,
     maxAge: LIFETIME_SECONDS,
     path: "/",
@@ -36,14 +37,19 @@ export async function rememberResetReturn(
 /** Read the remembered address, validated, and forget it. */
 export async function takeResetReturn(): Promise<Route | null> {
   const jar = await cookies();
-  const stored = jar.get(COOKIE_NAME)?.value;
+  const name = hostCookieName(COOKIE_NAME);
+  // A link requested before the rename left the bare name: honour it for this
+  // release. It is safe to read because the value is re-validated below.
+  const stored = jar.get(name)?.value ?? jar.get(COOKIE_NAME)?.value;
   if (stored === undefined) return null;
-  jar.set(COOKIE_NAME, "", {
-    httpOnly: true,
-    maxAge: 0,
-    path: "/",
-    sameSite: "lax",
-    secure: env.NODE_ENV === "production",
-  });
+  for (const cookieName of new Set([name, COOKIE_NAME])) {
+    jar.set(cookieName, "", {
+      httpOnly: true,
+      maxAge: 0,
+      path: "/",
+      sameSite: "lax",
+      secure: env.NODE_ENV === "production",
+    });
+  }
   return getSafeReturnTo(stored);
 }

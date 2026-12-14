@@ -112,3 +112,99 @@ slice 1 starts, the owner may approve a shorter sunset, recorded on #2851.
 - Cloudflare Pages projects cannot be renamed, so `events-scanner` and
   `events-scanner-staging` are new projects and `scan.barrels.gd` moves to the new
   one; the old project is deleted later. These are owner actions.
+
+## Amendment 1 (14 Dec 2026, #3786, child of #3242): Events owns the one ticket list
+
+Owner decision on #3000 (9 Dec 2026): one ticket list per event, owned by Events;
+the Events Scanner reads and scans it and keeps no list of its own. This reverses
+the direction of [ADR-0064](0064-one-ticket-registry-for-all-tickets.md), which made
+`printix.ticket` the registry that Events writes into. Slice 5 ("Events integration")
+is rewritten as the steps below. The separate `ticketing` product of Option B stays:
+pairings, gate sign-in, scan caps, offline rules and retention are unchanged and
+stay in `src/ticketing`. Only the ticket list and the admission record move. Option
+A's permission-widening objection still holds, so Events organisers gain no scanner
+keys; the Scanner reaches Events tickets only through a hook (below), never by
+importing Events tables (#2873 module walls). This amendment is the shape only: no
+data moves and nothing is deleted until the build children run.
+
+### Shape of the registry (`events.tickets` and `events.admissions`)
+
+All changes are additive or loosen a constraint, so they are safe on a live table.
+
+| Column | Change | Why |
+| --- | --- | --- |
+| `tickets.source` | new, text, `NOT NULL DEFAULT 'sold'`, check in (`sold`, `comp`, `imported`) | `sold` = paid or free claim through an order; `comp` = issued by an organiser or staff with no payment; `imported` = loaded from CSV, including tickets copied from the Scanner |
+| `tickets.printed_number` | new, nullable, unique per listing where not null | the number printed on a paper ticket |
+| `tickets.barcode_value` | new, nullable, unique per listing where not null | the value a printed barcode carries; moved tickets keep it unchanged so printed tickets still scan |
+| `tickets.order_id`, `tickets.tier_id` | become nullable | comp and imported tickets have no order; check: `source = 'sold'` requires both |
+| `tickets.code` | unchanged: random, globally unique, QR token `BT1.<code>.<hmac>` | the Events QR keeps working. Moved tickets get a fresh `code`; their old value lives in `barcode_value`, so no printed code is lost and none can collide across events |
+| `admissions.gate`, `admissions.pairing_id` | new, nullable | the Scanner records which gate and pairing admitted |
+| `admissions.admitted_by` | becomes nullable; check: `admitted_by` or `pairing_id` is set | a pairing is not a user |
+
+Statuses stay `valid`, `cancelled` (Scanner `void` maps to `cancelled`, and
+`cancelled_at` is set). Admission stays once per ticket: unique `admissions.ticket_id`,
+written by `INSERT ... ON CONFLICT DO NOTHING RETURNING` (or the existing locked row),
+never read-then-write. Scan resolution order: `(listing_id, barcode_value)`, then the
+`BT1.` QR token, then (typed numbers only, per pairing flag) `printed_number`. A value
+from another event is `unknown`, as today. `scan_log` stays in `ticketing` (it belongs
+to pairings) and gains a nullable `events_ticket_id` (no cross-schema FK; checked in
+the hook), populated for new scans and by the copy for old ones.
+
+### Event mapping
+
+A `ticketing.event` becomes tickets of one `events.listings` row. Add nullable
+`ticketing.event.listing_id` (additive). The copy needs it set; an admin or the copy
+script sets it for each event that has tickets. A ticketing event that has no Events
+listing is mapped by an admin first (create the listing, or choose one); it is never
+guessed, and an unmapped event is skipped and reported, not dropped. Organiser
+ownership is already aligned: `ticketing.event.organisation_id` equals the listing's
+organisation.
+
+### The hook (module walls, #2873)
+
+`src/events/door_hooks.py` exposes the only entry points `ticketing` may call:
+`resolve_ticket(listing_id, value, typed)`, `admit(ticket_id, pairing_id, gate,
+scanned_at)`, `list_offline_tickets(listing_id)`, `export_rows(listing_id)`, plus
+`create_comp`/`import_rows` for Events. `ticketing` imports the hook, not
+`events.models`. Outcomes and error codes (`admitted`, `already_admitted`, `void`,
+`unknown`, `event_closed`) do not change, so the phone app and its API contract stay
+as they are. Events' own door admission and the Scanner write the same `admissions`
+row, so a ticket admitted by either shows as admitted in both.
+
+### Moving existing tickets (build child, one-off and re-runnable)
+
+1. Expand (additive migration): the columns above and `ticketing.event.listing_id`.
+2. Copy per mapped event, in one transaction, idempotent on
+   `(listing_id, barcode_value)`: insert `source='imported'`, keep `printed_number`
+   and `barcode_value`, map `void` to `cancelled`, and if `admitted_at` is set insert
+   the admission with the original `admitted_at`, `gate` and `pairing_id`. Re-point
+   `scan_log.events_ticket_id` by ticket id. The old rows are not touched.
+3. Verify: per event, ticket count, admitted count and the set of barcodes match; a
+   printed ticket and an admitted ticket are scanned through the hook in a test.
+4. Switch per event (a flag on `ticketing.event`): scans, offline list, export and
+   pairing read Events through the hook. Rollback is flipping the flag back; the old
+   rows are still there and any admission made meanwhile is copied back by the same
+   script run in reverse for that event.
+5. Retire: only after every event is switched and verified, and with owner approval
+   on a release night, the Scanner's `ticket` table is archived and dropped (the
+   destructive step, with C1/C2, not part of this amendment). The owner's rule from
+   6 Dec holds: existing Scanner data is kept until then.
+
+### Offline copy and sync back
+
+The phone's offline list is `list_offline_tickets`: the same keyed HMAC of
+`barcode_value` per pairing, so no barcode leaves the server. The 12-character
+minimum and the "differs from the printed number" rule apply to `barcode_value`; a
+QR-token-only ticket (a sold one) is offered offline by the hash of its `BT1` token.
+Sync back (`offline-admissions`) goes through `admit`: the first writer wins on the
+unique `ticket_id`; a late offline row for a ticket already admitted, by another
+gate or by the Events door, is an `offline_conflict` in the scan log and the summary,
+exactly as now. The close-time rule uses the listing's end and the event's
+`closed_at`. `client_ref` keeps idempotency in `scan_log`. An old phone build keeps
+working because the routes and payloads do not change.
+
+### Build children (not in this amendment)
+
+Expand migration and models; hook plus Scanner switch behind the per-event flag; Events
+CSV import and comp tickets; one-off copy script; journey test for a sold and an
+imported ticket (second scan refused for both); retirement (owner-approved).

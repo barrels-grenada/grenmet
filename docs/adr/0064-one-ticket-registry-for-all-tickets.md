@@ -1,6 +1,6 @@
 # ADR-0064: One ticket registry for every ticket, with Barrels Events as a shop
 
-Amended by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (Printix renamed to the Barrels Events Scanner; names and compatibility only).
+Amended by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (Printix renamed to the Barrels Events Scanner; names and compatibility only). The registry direction is reversed by ADR-0076 amendment 1 (#3786): Events owns the ticket list.
 
 ## Status
 

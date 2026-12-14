@@ -222,7 +222,12 @@ policy (`inherit`, `off`, or `enforce` with the site's own encrypted secret).
 `GET /api/v1/organisations/public/sites/{site_key}` (`organisationsGetPublicSite`)
 returns what a site needs to render its forms (name, accepted forms, Turnstile
 site key), never a secret. Superusers manage sites through
-`/api/v1/organisations/admin/sites`; organisation admins read theirs through
+`/api/v1/organisations/admin/sites` (listing needs `organisations.platform.read`,
+create and update `organisations.sites.manage`; superusers hold both). The other
+organisation control-plane routes (`POST /api/v1/organisations`, `PATCH
+/api/v1/organisations/{organisation_id}`, verify, unverify, apps) need
+`organisations.platform.manage` and the reads `organisations.platform.read`;
+member writes under `/{organisation_id}/admin/members` stay superuser-only; organisation admins read theirs through
 `GET /api/v1/organisations/org/sites`.
 
 - `POST /api/v1/contact/public/{site_key}/messages`

@@ -24,7 +24,7 @@ type OrganisationsRevokeAdminApiKeyResponses = {
 
 /**
  * `POST /api/v1/organisations/admin/api-keys/{key_id}/revoke`
- * @description Control plane, superuser only. Takes effect immediately; idempotent.
+ * @description Control plane, needs a platform key. Takes effect immediately; idempotent.
  * @summary Revoke any organisation's API key
  */
 export function organisationsRevokeAdminApiKey<

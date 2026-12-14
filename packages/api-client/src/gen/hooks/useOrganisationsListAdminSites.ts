@@ -68,7 +68,7 @@ export function organisationsListAdminSitesQueryOptions(
 
 /**
  * `GET /api/v1/organisations/admin/sites`
- * @description Control plane, superuser only: every public site, or one organisation's with `organisation_id`.
+ * @description Control plane, needs a platform key: every public site, or one organisation's with `organisation_id`.
  * @summary List public sites
  */
 export function useOrganisationsListAdminSites<

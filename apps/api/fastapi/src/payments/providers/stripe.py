@@ -82,6 +82,11 @@ def require_test_key(secret_key: str | None) -> str:
     return secret_key
 
 
+#: Largest timestamp read from a signature header; a longer number is refused
+#: before the tolerance arithmetic (an absurd value must be a 400, not a 500).
+_MAX_TIMESTAMP = 10**12
+
+
 def sign_payload(secret: str, timestamp: int, body: bytes) -> str:
     """The ``v1`` signature Stripe computes: HMAC-SHA256 of ``t.payload``."""
     signed = f"{timestamp}.".encode() + body
@@ -115,6 +120,8 @@ def verify_signature(
                 timestamp = int(value)
             except ValueError:
                 raise InvalidCallbackError() from None
+            if abs(timestamp) > _MAX_TIMESTAMP:
+                raise InvalidCallbackError()
         elif name == "v1":
             candidates.append(value)
     if timestamp is None or not candidates:
@@ -122,7 +129,11 @@ def verify_signature(
     if abs(now - timestamp) > tolerance_seconds:
         raise InvalidCallbackError()
     expected = sign_payload(secret, timestamp, body)
-    if not any(hmac.compare_digest(expected, candidate) for candidate in candidates):
+    expected_bytes = expected.encode()
+    if not any(
+        hmac.compare_digest(expected_bytes, candidate.encode())
+        for candidate in candidates
+    ):
         raise InvalidCallbackError()
 
 

@@ -8,6 +8,8 @@ import stripe
 from stripe import RequestOptions
 
 from src import provider_health
+from src.payments.exceptions import InvalidCallbackError
+from src.payments.providers.stripe import verify_event
 from src.utils.secret_value import secret_value
 
 from .config import BillingConfig, billing_settings
@@ -23,6 +25,8 @@ from .exceptions import (
     InvalidStripeWebhookError,
 )
 
+#: Stripe's own default signature tolerance, as the SDK's construct_event used.
+WEBHOOK_TOLERANCE_SECONDS = 300
 LIVE_KEY_REFUSAL = "Live mode is on: only a live Stripe key is accepted"
 LIVE_EVENT_REFUSAL = "Live mode is on: only live-mode Stripe events are accepted"
 
@@ -475,18 +479,23 @@ class StripeSdkGateway:
             raise BillingNotConfiguredError()
 
         try:
-            event = stripe.Webhook.construct_event(
+            event_data = verify_event(
+                {"stripe-signature": signature},
                 payload,
-                signature,
                 webhook_secret,
+                tolerance_seconds=WEBHOOK_TOLERANCE_SECONDS,
+                now=time.time(),
             )
-        except (ValueError, stripe.SignatureVerificationError) as exc:
+        except InvalidCallbackError as exc:
             raise InvalidStripeWebhookError() from exc
-        event_data: dict[str, Any] = event.to_dict()
         data = event_data.get("data", {})
         data_object = data.get("object", {}) if isinstance(data, dict) else {}
         object_id = data_object.get("id") if isinstance(data_object, dict) else None
         created = event_data.get("created")
+        event_id = event_data.get("id")
+        event_type = event_data.get("type")
+        if not isinstance(event_id, str) or not isinstance(event_type, str):
+            raise InvalidStripeWebhookError()
         livemode = event_data.get("livemode")
         # Checked after the signature, before anything is written: a test event is
         # refused in live mode and a live event is refused in test mode (ADR-0065).
@@ -497,7 +506,7 @@ class StripeSdkGateway:
             logger.warning(
                 "Stripe event refused: its mode does not match the billing mode",
                 extra={
-                    "stripe_event_type": event.type,
+                    "stripe_event_type": event_type,
                     "live_enabled": self._config.STRIPE_LIVE_ENABLED,
                 },
             )
@@ -507,8 +516,8 @@ class StripeSdkGateway:
                 else "Only Stripe test mode is permitted"
             )
         return WebhookEventResult(
-            id=event.id,
-            type=event.type,
+            id=event_id,
+            type=event_type,
             object_id=object_id if isinstance(object_id, str) else None,
             created=created if isinstance(created, int) else 0,
             data_object=data_object if isinstance(data_object, dict) else {},

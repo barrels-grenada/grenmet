@@ -11,35 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsAdminListBalances } from "../clients/paymentsAdminListBalances.js";
-import type {
-  PaymentsAdminListBalancesStatus200,
-  PaymentsAdminListBalancesStatus401,
-  PaymentsAdminListBalancesStatus403,
-  PaymentsAdminListBalancesStatus422,
-} from "../models/PaymentsAdminListBalances.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentBalanceListPublic } from "../models/PaymentBalanceListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const paymentsAdminListBalancesQueryKey = () =>
   [{ url: "/api/v1/payments/admin/balances" }] as const;
 
-type PaymentsAdminListBalancesQueryKey = ReturnType<
+export type PaymentsAdminListBalancesQueryKey = ReturnType<
   typeof paymentsAdminListBalancesQueryKey
 >;
 
 export function paymentsAdminListBalancesQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = paymentsAdminListBalancesQueryKey();
   return queryOptions<
-    PaymentsAdminListBalancesStatus200,
-    ResponseErrorConfig<
-      | PaymentsAdminListBalancesStatus401
-      | PaymentsAdminListBalancesStatus403
-      | PaymentsAdminListBalancesStatus422
-    >,
-    PaymentsAdminListBalancesStatus200,
+    PaymentBalanceListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaymentBalanceListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function paymentsAdminListBalancesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/admin/balances`
  * @description Needs `payments.admin.read` (superusers hold it). Ledger balances per organisation and currency.
  * @summary What Barrels holds for each organisation
- * {@link /api/v1/payments/admin/balances}
  */
 export function usePaymentsAdminListBalances<
-  TData = PaymentsAdminListBalancesStatus200,
-  TQueryData = PaymentsAdminListBalancesStatus200,
+  TData = PaymentBalanceListPublic,
+  TQueryData = PaymentBalanceListPublic,
   TQueryKey extends QueryKey = PaymentsAdminListBalancesQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsAdminListBalancesStatus200,
-        ResponseErrorConfig<
-          | PaymentsAdminListBalancesStatus401
-          | PaymentsAdminListBalancesStatus403
-          | PaymentsAdminListBalancesStatus422
-        >,
+        PaymentBalanceListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +98,8 @@ export function usePaymentsAdminListBalances<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | PaymentsAdminListBalancesStatus401
-      | PaymentsAdminListBalancesStatus403
-      | PaymentsAdminListBalancesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

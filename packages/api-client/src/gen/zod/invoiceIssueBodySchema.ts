@@ -6,8 +6,11 @@
 import * as z from "zod";
 import { invoiceIssueSchema } from "./invoiceIssueSchema.js";
 
-export const invoiceIssueBodySchema = z
-  .union([invoiceIssueSchema, z.null()])
-  .describe(
-    "Optional issue request. An absent body and null are both accepted."
-  );
+/**
+ * InvoiceIssueBody
+ * Optional issue request. An absent body and null are both accepted.
+ */
+export const invoiceIssueBodySchema = z.union([
+  invoiceIssueSchema,
+  z.null().nullable(),
+]);

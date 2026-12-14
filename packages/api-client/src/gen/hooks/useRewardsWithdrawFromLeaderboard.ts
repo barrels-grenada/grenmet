@@ -11,14 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsWithdrawFromLeaderboard } from "../clients/rewardsWithdrawFromLeaderboard.js";
-import type {
-  RewardsWithdrawFromLeaderboardOptions,
-  RewardsWithdrawFromLeaderboardStatus204,
-  RewardsWithdrawFromLeaderboardStatus401,
-  RewardsWithdrawFromLeaderboardStatus403,
-  RewardsWithdrawFromLeaderboardStatus404,
-  RewardsWithdrawFromLeaderboardStatus422,
-} from "../models/RewardsWithdrawFromLeaderboard.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ScopeKind } from "../models/ScopeKind.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsWithdrawFromLeaderboardOptions = {
+  body?: never;
+  path: {
+    scope_kind: ScopeKind;
+    scope_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const rewardsWithdrawFromLeaderboardMutationKey = () =>
   [
@@ -29,17 +34,17 @@ export function rewardsWithdrawFromLeaderboardMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsWithdrawFromLeaderboardMutationKey();
   return mutationOptions<
-    RewardsWithdrawFromLeaderboardStatus204,
+    unknown,
     ResponseErrorConfig<
-      | RewardsWithdrawFromLeaderboardStatus401
-      | RewardsWithdrawFromLeaderboardStatus403
-      | RewardsWithdrawFromLeaderboardStatus404
-      | RewardsWithdrawFromLeaderboardStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsWithdrawFromLeaderboardOptions,
     TContext
@@ -56,25 +61,31 @@ export function rewardsWithdrawFromLeaderboardMutationOptions<
 }
 
 /**
+ * `DELETE /api/v1/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}`
  * @description Removes me from the board immediately. Idempotent, and never behind a feature flag, so consent can always be withdrawn.
  * @summary Withdraw from a leaderboard
- * {@link /api/v1/rewards/me/leaderboard-opt-ins/:scope_kind/:scope_id}
  */
 export function useRewardsWithdrawFromLeaderboard<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsWithdrawFromLeaderboardStatus204,
+      unknown,
       ResponseErrorConfig<
-        | RewardsWithdrawFromLeaderboardStatus401
-        | RewardsWithdrawFromLeaderboardStatus403
-        | RewardsWithdrawFromLeaderboardStatus404
-        | RewardsWithdrawFromLeaderboardStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       RewardsWithdrawFromLeaderboardOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,24 +97,18 @@ export function useRewardsWithdrawFromLeaderboard<TContext>(
   const baseOptions = rewardsWithdrawFromLeaderboardMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsWithdrawFromLeaderboardStatus204,
+    unknown,
     ResponseErrorConfig<
-      | RewardsWithdrawFromLeaderboardStatus401
-      | RewardsWithdrawFromLeaderboardStatus403
-      | RewardsWithdrawFromLeaderboardStatus404
-      | RewardsWithdrawFromLeaderboardStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsWithdrawFromLeaderboardOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsWithdrawFromLeaderboardStatus204,
+    unknown,
     ResponseErrorConfig<
-      | RewardsWithdrawFromLeaderboardStatus401
-      | RewardsWithdrawFromLeaderboardStatus403
-      | RewardsWithdrawFromLeaderboardStatus404
-      | RewardsWithdrawFromLeaderboardStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsWithdrawFromLeaderboardOptions,
     TContext
@@ -115,12 +120,9 @@ export function useRewardsWithdrawFromLeaderboard<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsWithdrawFromLeaderboardStatus204,
+    unknown,
     ResponseErrorConfig<
-      | RewardsWithdrawFromLeaderboardStatus401
-      | RewardsWithdrawFromLeaderboardStatus403
-      | RewardsWithdrawFromLeaderboardStatus404
-      | RewardsWithdrawFromLeaderboardStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsWithdrawFromLeaderboardOptions,
     TContext

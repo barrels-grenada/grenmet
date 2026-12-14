@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetAuditOptions,
-  CapGetAuditResponses,
-} from "../models/CapGetAudit.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAuditEventListPublic } from "../models/CapAuditEventListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetAuditResponses = {
+  "200": CapAuditEventListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/audit`
  * @description Returns a paginated audit trail for CAP activity, optionally filtered to one alert.
  * @summary List CAP audit events
- * {@link /api/v1/cap/audit}
  */
 export function capGetAudit<ThrowOnError extends boolean = true>(
-  options: Options<CapGetAuditOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        alert_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetAuditResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetAuditResponses, ThrowOnError>>(
+    apiClient<CapGetAuditResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/audit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetAuditResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

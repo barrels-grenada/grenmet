@@ -51,7 +51,10 @@ from src.auth.apps import (
     require_method,
 )
 from src.auth.audit_events import (
+    GOOGLE_SIGN_IN,
+    HANDOFF_SIGN_IN,
     PASSWORD_SIGN_IN,
+    RefusedSignInAudit,
     record_auth_event,
     record_failed_sign_in,
 )
@@ -378,6 +381,7 @@ async def _session_response(
     mfa_source_session: LoginSession | None = None,
     email_code_verified_at: datetime | None = None,
     signed_in_at: datetime | None = None,
+    audit_action: str | None = None,
 ) -> SessionLoginResponse:
     # Staff apps (ADR-0017) keep the staff gate and mint ordinary staff tokens.
     staff = app.scope == "staff"
@@ -441,6 +445,18 @@ async def _session_response(
         app=None if staff else app.key,
         db_session=db_session,
     )
+    if audit_action is not None:
+        # Google and the handoff say how the person got in (#3139); the other methods
+        # write their own row.
+        await record_auth_event(
+            session,
+            user,
+            audit_action,
+            method="google" if audit_action == GOOGLE_SIGN_IN else "handoff",
+            app=app.key,
+            session_id=db_session.id,
+            commit=True,
+        )
     return SessionLoginResponse(
         access_token=access_token,
         access_token_expires_at=expires,
@@ -857,8 +873,10 @@ async def google_complete(
             first_name=claims.get("given_name"),
             last_name=claims.get("family_name"),
         )
-    if not user.is_active or user.email.lower() != email:
-        raise AppException("This Google account can't sign in here.", 403)
+    async with RefusedSignInAudit(session, method="google", app=app.key) as audit:
+        audit.user_id = user.id
+        if not user.is_active or user.email.lower() != email:
+            raise AppException("This Google account can't sign in here.", 403)
     token = await modern_service.issue(
         session,
         f"gl:{app.key}",
@@ -875,18 +893,24 @@ async def google_finish(
     require_method(app, "google")
     challenge = await modern_service.consume(session, body.challenge, f"gl:{app.key}")
     user = await session.get(User, challenge.user_id)
-    if user is None or not user.is_active or user.email != challenge.data["email"]:
-        raise AppException("Account unavailable", 403)
+    audit = RefusedSignInAudit(session, method="google", app=app.key)
+    audit.user_id = user.id if user else None
+    async with audit:
+        if user is None or not user.is_active or user.email != challenge.data["email"]:
+            raise AppException("Account unavailable", 403)
     # Google proved the mailbox: retire what an unproven registration was given
     # before any authenticator is demanded, as an email code does.
     await _retire_unverified_password(session, user)
+    # A wrong code is audited as a factor failure by `_require_totp`; the refusals
+    # around it are audited here.
     await _require_totp(session, user, body.totp_code)
-    await _require_app_authenticator(session, app, user)
-    identity = await session.get(
-        ExternalIdentity, (challenge.data["subject"], "google")
-    )
-    if identity is not None and identity.user_id != user.id:
-        raise AppException("Google account is already linked", 409)
+    async with audit:
+        await _require_app_authenticator(session, app, user)
+        identity = await session.get(
+            ExternalIdentity, (challenge.data["subject"], "google")
+        )
+        if identity is not None and identity.user_id != user.id:
+            raise AppException("Google account is already linked", 409)
     if identity is None:
         session.add(
             ExternalIdentity(
@@ -896,14 +920,16 @@ async def google_finish(
     user.email_verified_at = user.email_verified_at or utc_now()
     session.add(user)
     await session.commit()
-    await ensure_member(session, user, app)
-    return await _session_response(
-        request,
-        session,
-        user,
-        app,
-        mfa_verified_at=utc_now() if user.totp_enabled else None,
-    )
+    async with audit:
+        await ensure_member(session, user, app)
+        return await _session_response(
+            request,
+            session,
+            user,
+            app,
+            mfa_verified_at=utc_now() if user.totp_enabled else None,
+            audit_action=GOOGLE_SIGN_IN,
+        )
 
 
 # --- Phone and WhatsApp (linked accounts only; off until a provider is chosen) --
@@ -1173,7 +1199,24 @@ async def handoff_redeem(
     app: AppDefinition,
     body: AppHandoffRedeem,
 ) -> SessionLoginResponse:
-    """Exchange a handoff code for a new session in this app only."""
+    """Exchange a handoff code for a new session in this app only.
+
+    Success and refusal are audited (#3139); a refusal before the code names an
+    account (wrong app secret, unknown or spent code) writes nothing."""
+    async with RefusedSignInAudit(session, method="handoff", app=app.key) as audit:
+        return await _redeem_handoff(
+            request=request, session=session, app=app, body=body, audit=audit
+        )
+
+
+async def _redeem_handoff(
+    *,
+    request: Request,
+    session: AsyncSession,
+    app: AppDefinition,
+    body: AppHandoffRedeem,
+    audit: RefusedSignInAudit,
+) -> SessionLoginResponse:
     from src.dependencies import OWN_ACCOUNT_APPS
 
     _require_sso(app)
@@ -1192,6 +1235,8 @@ async def handoff_redeem(
     except AppException:
         raise AppException(HANDOFF_EXPIRED, 400) from None
     data, user_id = challenge.data, challenge.user_id
+    # From here the account is known, so a refusal is audited by the caller.
+    audit.user_id = user_id
     # The code is spent even when it doesn't match, so it can't be retried.
     await session.commit()
     matches = data.get("app") == app.key and secrets.compare_digest(
@@ -1267,6 +1312,7 @@ async def handoff_redeem(
             source.email_code_verified_at if app.key in OWN_ACCOUNT_APPS else None
         ),
         signed_in_at=original_sign_in,
+        audit_action=HANDOFF_SIGN_IN,
     )
 
 

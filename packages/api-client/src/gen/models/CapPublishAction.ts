@@ -5,13 +5,11 @@
 
 /**
  * @description Publish request. An imported alert needs ``confirm_imported`` (409 without it).
- * @type object
  */
 export type CapPublishAction = {
   note?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   confirm_imported?: boolean;
 };

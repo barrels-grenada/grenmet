@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsDeleteException } from "../clients/bookingsDeleteException.js";
-import type {
-  BookingsDeleteExceptionOptions,
-  BookingsDeleteExceptionStatus204,
-  BookingsDeleteExceptionStatus400,
-  BookingsDeleteExceptionStatus401,
-  BookingsDeleteExceptionStatus403,
-  BookingsDeleteExceptionStatus404,
-  BookingsDeleteExceptionStatus409,
-  BookingsDeleteExceptionStatus422,
-} from "../models/BookingsDeleteException.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsDeleteExceptionOptions = {
+  body?: never;
+  path: {
+    exception_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsDeleteExceptionMutationKey = () =>
   [{ url: "/api/v1/bookings/org/exceptions/:exception_id" }] as const;
 
 export function bookingsDeleteExceptionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsDeleteExceptionMutationKey();
   return mutationOptions<
-    BookingsDeleteExceptionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteExceptionStatus400
-      | BookingsDeleteExceptionStatus401
-      | BookingsDeleteExceptionStatus403
-      | BookingsDeleteExceptionStatus404
-      | BookingsDeleteExceptionStatus409
-      | BookingsDeleteExceptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteExceptionOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsDeleteExceptionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/bookings/org/exceptions/{exception_id}`
  * @description Delete one dated exception. A member needs `bookings.exceptions.delete` (owners and admins hold it).
  * @summary Remove time off or extra hours
- * {@link /api/v1/bookings/org/exceptions/:exception_id}
  */
 export function useBookingsDeleteException<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsDeleteExceptionStatus204,
+      unknown,
       ResponseErrorConfig<
-        | BookingsDeleteExceptionStatus400
-        | BookingsDeleteExceptionStatus401
-        | BookingsDeleteExceptionStatus403
-        | BookingsDeleteExceptionStatus404
-        | BookingsDeleteExceptionStatus409
-        | BookingsDeleteExceptionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsDeleteExceptionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsDeleteException<TContext>(
   const baseOptions = bookingsDeleteExceptionMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsDeleteExceptionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteExceptionStatus400
-      | BookingsDeleteExceptionStatus401
-      | BookingsDeleteExceptionStatus403
-      | BookingsDeleteExceptionStatus404
-      | BookingsDeleteExceptionStatus409
-      | BookingsDeleteExceptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteExceptionOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsDeleteExceptionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteExceptionStatus400
-      | BookingsDeleteExceptionStatus401
-      | BookingsDeleteExceptionStatus403
-      | BookingsDeleteExceptionStatus404
-      | BookingsDeleteExceptionStatus409
-      | BookingsDeleteExceptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteExceptionOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsDeleteException<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsDeleteExceptionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteExceptionStatus400
-      | BookingsDeleteExceptionStatus401
-      | BookingsDeleteExceptionStatus403
-      | BookingsDeleteExceptionStatus404
-      | BookingsDeleteExceptionStatus409
-      | BookingsDeleteExceptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteExceptionOptions,
     TContext

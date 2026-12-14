@@ -4,33 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsDeleteMemberOptions,
-  OrganisationsDeleteMemberResponses,
-} from "../models/OrganisationsDeleteMember.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MemberEventsAccessRevokedPublic } from "../models/MemberEventsAccessRevokedPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsDeleteMemberResponses = {
+  "200": MemberEventsAccessRevokedPublic;
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/organisations/{organisation_id}/members/{membership_id}`
  * @description An account session ends the person's membership in the whole organisation (204). An Events app session ends only their Events access in this organisation: live events-* roles here and grants they issued for Events here. The membership, other products, other organisations and their Events sign-in stay, and the answer is 200 with `scope` `events`. Only owners remove owners; 409 when it would leave the organisation without an owner.
  * @summary Remove a member, or end their Events access
- * {@link /api/v1/organisations/:organisation_id/members/:membership_id}
  */
 export function organisationsDeleteMember<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsDeleteMemberOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+        membership_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsDeleteMemberResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsDeleteMemberResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsDeleteMemberResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/organisations/{organisation_id}/members/{membership_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsDeleteMemberResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

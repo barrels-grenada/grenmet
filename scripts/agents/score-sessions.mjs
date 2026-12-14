@@ -321,30 +321,47 @@ function parseArgs(argv) {
   return options;
 }
 
-function main() {
-  const { command, flags, values } = parseArgs(process.argv.slice(2));
-  const store = values.store ?? STORE;
-  if (command === "report") {
-    const days = Number(values.days ?? 30);
-    const since = Date.now() - days * DAY_MS;
-    const records = readStore(store).filter(
-      (r) => Date.parse(r.session_end ?? r.date) >= since
-    );
-    const summary = summarizeScores(records);
-    console.log(
-      flags.has("json")
-        ? JSON.stringify(summary, null, 2)
-        : formatSummary(summary)
-    );
-    return;
-  }
-  if (command !== "run") throw new Error("command must be run or report");
-  const judge = values.judge ?? "claude";
-  const model =
-    values.model ?? (judge === "claude" ? DEFAULT_MODEL : undefined);
+function reportCommand(store, values, flags) {
+  const days = Number(values.days ?? 30);
+  const since = Date.now() - days * DAY_MS;
+  const records = readStore(store).filter(
+    (r) => Date.parse(r.session_end ?? r.date) >= since
+  );
+  const summary = summarizeScores(records);
+  console.log(
+    flags.has("json")
+      ? JSON.stringify(summary, null, 2)
+      : formatSummary(summary)
+  );
+}
+
+function pickScorers(values) {
   let scorers = loadScorers(values.scorers ?? SCORERS_DIR);
   if (values.scorer) scorers = scorers.filter((s) => s.name === values.scorer);
   if (scorers.length === 0) throw new Error("no scorer matched");
+  return scorers;
+}
+
+function scoreOne({ judge, model, values, store, scorer, session, label }) {
+  const verdict = runJudge({
+    judge,
+    judgeCmd: values["judge-cmd"],
+    model,
+    prompt: buildJudgePrompt(scorer, digest(session)),
+  });
+  mkdirSync(dirname(store), { recursive: true });
+  appendFileSync(
+    store,
+    `${JSON.stringify(scoreRecord({ judgeModel: model ?? judge, scorer, session, verdict }))}\n`
+  );
+  console.log(`  ${verdict.verdict.padEnd(4)} ${label}`);
+}
+
+function runCommand(store, values, flags) {
+  const judge = values.judge ?? "claude";
+  const model =
+    values.model ?? (judge === "claude" ? DEFAULT_MODEL : undefined);
+  const scorers = pickScorers(values);
   const done = new Set(
     readStore(store).map((r) => `${r.session}:${r.scorer}:${r.scorer_version}`)
   );
@@ -365,18 +382,7 @@ function main() {
       continue;
     }
     try {
-      const verdict = runJudge({
-        judge,
-        judgeCmd: values["judge-cmd"],
-        model,
-        prompt: buildJudgePrompt(scorer, digest(session)),
-      });
-      mkdirSync(dirname(store), { recursive: true });
-      appendFileSync(
-        store,
-        `${JSON.stringify(scoreRecord({ judgeModel: model ?? judge, scorer, session, verdict }))}\n`
-      );
-      console.log(`  ${verdict.verdict.padEnd(4)} ${label}`);
+      scoreOne({ judge, model, values, store, scorer, session, label });
     } catch (error) {
       failed += 1;
       console.error(
@@ -386,6 +392,14 @@ function main() {
       if (failed >= 2) throw new Error("judge failed twice; stopping");
     }
   }
+}
+
+function main() {
+  const { command, flags, values } = parseArgs(process.argv.slice(2));
+  const store = values.store ?? STORE;
+  if (command === "report") return reportCommand(store, values, flags);
+  if (command !== "run") throw new Error("command must be run or report");
+  return runCommand(store, values, flags);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

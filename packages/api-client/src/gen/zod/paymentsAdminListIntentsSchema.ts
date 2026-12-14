@@ -9,45 +9,66 @@ import { intentStatusSchema } from "./intentStatusSchema.js";
 import { paymentIntentListPublicSchema } from "./paymentIntentListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const paymentsAdminListIntentsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Status
+ */
 export const paymentsAdminListIntentsQueryStatusSchema = z
-  .union([intentStatusSchema, z.null()])
+  .union([intentStatusSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const paymentsAdminListIntentsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const paymentsAdminListIntentsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaymentIntentListPublic
+ */
 export const paymentsAdminListIntentsStatus200Schema =
   paymentIntentListPublicSchema;
 
-export const paymentsAdminListIntentsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminListIntentsStatus401Schema = apiErrorSchema;
 
-export const paymentsAdminListIntentsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminListIntentsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsAdminListIntentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsAdminListIntentsResponseSchema =
   paymentsAdminListIntentsStatus200Schema;
@@ -59,20 +80,8 @@ export const paymentsAdminListIntentsErrorSchema = z.union([
 ]);
 
 export const paymentsAdminListIntentsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  status: z.union([intentStatusSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  organisation_id: paymentsAdminListIntentsQueryOrganisationIdSchema,
+  status: paymentsAdminListIntentsQueryStatusSchema,
+  page: paymentsAdminListIntentsQueryPageSchema,
+  size: paymentsAdminListIntentsQuerySizeSchema,
 });

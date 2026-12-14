@@ -206,6 +206,8 @@ function readValidationErrors(value: unknown): ValidationErrorItem[] {
 }
 
 interface AuthApiErrorBody {
+  /** The parsed JSON error body, when there was one. Callers validate what they read. */
+  body?: unknown;
   code: string | undefined;
   detail: string;
   errors: ValidationErrorItem[];
@@ -236,12 +238,12 @@ async function readErrorBody(
       const errors = readValidationErrors(payload.errors);
       const code = readErrorCode(payload);
       if (typeof payload.detail === "string" && payload.detail.trim()) {
-        return { code, detail: payload.detail, errors };
+        return { body: payload, code, detail: payload.detail, errors };
       }
       const sentence = sentenceFromValidationErrors(
         Array.isArray(payload.detail) ? payload.detail : payload.errors
       );
-      if (sentence) return { code, detail: sentence, errors };
+      if (sentence) return { body: payload, code, detail: sentence, errors };
     } catch {
       // Fall back to raw text below.
     }
@@ -278,11 +280,11 @@ export async function authApiFormFetch<T>(
 
   if (!response.ok) {
     const fallbackMessage = `Auth request failed (${response.status})`;
-    const { code, detail, errors } = await readErrorBody(
+    const { body, code, detail, errors } = await readErrorBody(
       response,
       fallbackMessage
     );
-    throw new AuthApiError(response.status, detail, errors, code);
+    throw new AuthApiError(response.status, detail, errors, code, body);
   }
 
   return parser.parse(await response.json());
@@ -321,11 +323,11 @@ export async function authApiFetchResponse(
 
   if (!response.ok) {
     const fallbackMessage = `Auth request failed (${response.status})`;
-    const { code, detail, errors } = await readErrorBody(
+    const { body, code, detail, errors } = await readErrorBody(
       response,
       fallbackMessage
     );
-    throw new AuthApiError(response.status, detail, errors, code);
+    throw new AuthApiError(response.status, detail, errors, code, body);
   }
 
   return response;

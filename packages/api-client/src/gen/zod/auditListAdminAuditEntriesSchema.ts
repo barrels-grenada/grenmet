@@ -8,34 +8,58 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { auditEntryAdminPageSchema } from "./auditEntryAdminPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Actor Id
+ */
 export const auditListAdminAuditEntriesQueryActorIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Action
+ */
 export const auditListAdminAuditEntriesQueryActionSchema = z
-  .union([z.string().max(20), z.null()])
+  .union([z.string().max(20), z.null().nullable()])
   .optional();
 
+/**
+ * Entity Type
+ */
 export const auditListAdminAuditEntriesQueryEntityTypeSchema = z
-  .union([z.string().max(60), z.null()])
+  .union([z.string().max(60), z.null().nullable()])
   .optional();
 
+/**
+ * Organisation Id
+ */
 export const auditListAdminAuditEntriesQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Created From
+ */
 export const auditListAdminAuditEntriesQueryCreatedFromSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
+/**
+ * Created To
+ */
 export const auditListAdminAuditEntriesQueryCreatedToSchema = z
-  .union([z.iso.datetime(), z.null()])
+  .union([z.iso.datetime(), z.null().nullable()])
   .optional();
 
+/**
+ * Cursor
+ */
 export const auditListAdminAuditEntriesQueryCursorSchema = z
-  .union([z.string().max(500), z.null()])
+  .union([z.string().max(500), z.null().nullable()])
   .optional();
 
+/**
+ * Limit
+ */
 export const auditListAdminAuditEntriesQueryLimitSchema = z
   .int()
   .min(1)
@@ -43,21 +67,31 @@ export const auditListAdminAuditEntriesQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * AuditEntryAdminPage
+ * One keyset page, newest first. ``next_cursor`` is opaque; null on the last page.
+ */
 export const auditListAdminAuditEntriesStatus200Schema =
-  auditEntryAdminPageSchema.describe(
-    "One keyset page, newest first. ``next_cursor`` is opaque; null on the last page."
-  );
+  auditEntryAdminPageSchema;
 
-export const auditListAdminAuditEntriesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const auditListAdminAuditEntriesStatus401Schema = apiErrorSchema;
 
-export const auditListAdminAuditEntriesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const auditListAdminAuditEntriesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const auditListAdminAuditEntriesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const auditListAdminAuditEntriesResponseSchema =
   auditListAdminAuditEntriesStatus200Schema;
@@ -69,12 +103,12 @@ export const auditListAdminAuditEntriesErrorSchema = z.union([
 ]);
 
 export const auditListAdminAuditEntriesQuerySchema = z.object({
-  actor_id: z.union([z.uuid(), z.null()]).optional(),
-  action: z.union([z.string().max(20), z.null()]).optional(),
-  entity_type: z.union([z.string().max(60), z.null()]).optional(),
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  created_from: z.union([z.iso.datetime(), z.null()]).optional(),
-  created_to: z.union([z.iso.datetime(), z.null()]).optional(),
-  cursor: z.union([z.string().max(500), z.null()]).optional(),
-  limit: z.int().min(1).max(200).optional().default(50),
+  actor_id: auditListAdminAuditEntriesQueryActorIdSchema,
+  action: auditListAdminAuditEntriesQueryActionSchema,
+  entity_type: auditListAdminAuditEntriesQueryEntityTypeSchema,
+  organisation_id: auditListAdminAuditEntriesQueryOrganisationIdSchema,
+  created_from: auditListAdminAuditEntriesQueryCreatedFromSchema,
+  created_to: auditListAdminAuditEntriesQueryCreatedToSchema,
+  cursor: auditListAdminAuditEntriesQueryCursorSchema,
+  limit: auditListAdminAuditEntriesQueryLimitSchema,
 });

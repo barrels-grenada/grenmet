@@ -5,13 +5,11 @@
 
 /**
  * @description Why an investigation goes back to draft. Kept on the record.
- * @type object
  */
 export type InvestigationReturn = {
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   reason: string;
 };

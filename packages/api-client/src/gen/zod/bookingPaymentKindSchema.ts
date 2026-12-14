@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * BookingPaymentKind
+ */
 export const bookingPaymentKindSchema = z.enum(["deposit", "payment"]);

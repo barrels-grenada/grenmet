@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentChecklistItemCreate
+ */
 export const incidentChecklistItemCreateSchema = z.object({
+  /**
+   * Label
+   */
   label: z.string().min(1).max(200),
+  /**
+   * Required
+   */
   required: z.boolean().optional().default(false),
+  /**
+   * Position
+   */
   position: z.int().min(0).max(1000).optional().default(0),
 });

@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetUserByIdOptions,
-  AuthGetUserByIdResponses,
-} from "../models/AuthGetUserById.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetUserByIdResponses = {
+  "200": UserPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/users/{user_id}`
  * @description Return yourself or a user within active management scope. Scoped managers cannot read platform administrator accounts.
  * @summary Get user by ID
- * {@link /api/v1/auth/users/:user_id}
  */
 export function authGetUserById<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetUserByIdOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGetUserByIdResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGetUserByIdResponses, ThrowOnError>>(
+    apiClient<AuthGetUserByIdResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/users/{user_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetUserByIdResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

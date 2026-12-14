@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSaveWorkflowConfiguration } from "../clients/hrSaveWorkflowConfiguration.js";
-import type {
-  HrSaveWorkflowConfigurationOptions,
-  HrSaveWorkflowConfigurationStatus200,
-  HrSaveWorkflowConfigurationStatus401,
-  HrSaveWorkflowConfigurationStatus403,
-  HrSaveWorkflowConfigurationStatus409,
-  HrSaveWorkflowConfigurationStatus422,
-} from "../models/HrSaveWorkflowConfiguration.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowConfigurationInput } from "../models/WorkflowConfigurationInput.js";
+import type { WorkflowConfigurationPublic } from "../models/WorkflowConfigurationPublic.js";
+
+type HrSaveWorkflowConfigurationOptions = {
+  body: WorkflowConfigurationInput;
+  path: {
+    template_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSaveWorkflowConfigurationMutationKey = () =>
   [{ url: "/api/v1/hr/setup/workflows/:template_id" }] as const;
 
 export function hrSaveWorkflowConfigurationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSaveWorkflowConfigurationMutationKey();
   return mutationOptions<
-    HrSaveWorkflowConfigurationStatus200,
+    WorkflowConfigurationPublic,
     ResponseErrorConfig<
-      | HrSaveWorkflowConfigurationStatus401
-      | HrSaveWorkflowConfigurationStatus403
-      | HrSaveWorkflowConfigurationStatus409
-      | HrSaveWorkflowConfigurationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSaveWorkflowConfigurationOptions,
     TContext
@@ -53,25 +58,31 @@ export function hrSaveWorkflowConfigurationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/setup/workflows/{template_id}`
  * @description Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved.
  * @summary Configure future workflows
- * {@link /api/v1/hr/setup/workflows/:template_id}
  */
 export function useHrSaveWorkflowConfiguration<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSaveWorkflowConfigurationStatus200,
+      WorkflowConfigurationPublic,
       ResponseErrorConfig<
-        | HrSaveWorkflowConfigurationStatus401
-        | HrSaveWorkflowConfigurationStatus403
-        | HrSaveWorkflowConfigurationStatus409
-        | HrSaveWorkflowConfigurationStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrSaveWorkflowConfigurationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useHrSaveWorkflowConfiguration<TContext>(
   const baseOptions = hrSaveWorkflowConfigurationMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSaveWorkflowConfigurationStatus200,
+    WorkflowConfigurationPublic,
     ResponseErrorConfig<
-      | HrSaveWorkflowConfigurationStatus401
-      | HrSaveWorkflowConfigurationStatus403
-      | HrSaveWorkflowConfigurationStatus409
-      | HrSaveWorkflowConfigurationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSaveWorkflowConfigurationOptions,
     TContext
   >;
 
   return useMutation<
-    HrSaveWorkflowConfigurationStatus200,
+    WorkflowConfigurationPublic,
     ResponseErrorConfig<
-      | HrSaveWorkflowConfigurationStatus401
-      | HrSaveWorkflowConfigurationStatus403
-      | HrSaveWorkflowConfigurationStatus409
-      | HrSaveWorkflowConfigurationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSaveWorkflowConfigurationOptions,
     TContext
@@ -112,12 +117,9 @@ export function useHrSaveWorkflowConfiguration<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSaveWorkflowConfigurationStatus200,
+    WorkflowConfigurationPublic,
     ResponseErrorConfig<
-      | HrSaveWorkflowConfigurationStatus401
-      | HrSaveWorkflowConfigurationStatus403
-      | HrSaveWorkflowConfigurationStatus409
-      | HrSaveWorkflowConfigurationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSaveWorkflowConfigurationOptions,
     TContext

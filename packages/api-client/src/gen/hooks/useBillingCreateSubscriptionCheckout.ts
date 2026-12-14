@@ -11,14 +11,9 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingCreateSubscriptionCheckout } from "../clients/billingCreateSubscriptionCheckout.js";
-import type {
-  BillingCreateSubscriptionCheckoutStatus201,
-  BillingCreateSubscriptionCheckoutStatus401,
-  BillingCreateSubscriptionCheckoutStatus403,
-  BillingCreateSubscriptionCheckoutStatus422,
-  BillingCreateSubscriptionCheckoutStatus502,
-  BillingCreateSubscriptionCheckoutStatus503,
-} from "../models/BillingCreateSubscriptionCheckout.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CheckoutSessionPublic } from "../models/CheckoutSessionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const billingCreateSubscriptionCheckoutMutationKey = () =>
   [{ url: "/api/v1/billing/checkout-sessions" }] as const;
@@ -27,18 +22,17 @@ export function billingCreateSubscriptionCheckoutMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingCreateSubscriptionCheckoutMutationKey();
   return mutationOptions<
-    BillingCreateSubscriptionCheckoutStatus201,
+    CheckoutSessionPublic,
     ResponseErrorConfig<
-      | BillingCreateSubscriptionCheckoutStatus401
-      | BillingCreateSubscriptionCheckoutStatus403
-      | BillingCreateSubscriptionCheckoutStatus422
-      | BillingCreateSubscriptionCheckoutStatus502
-      | BillingCreateSubscriptionCheckoutStatus503
+      ApiError | ApiError | ValidationErrorResponse | unknown | unknown
     >,
     undefined,
     TContext
@@ -54,26 +48,31 @@ export function billingCreateSubscriptionCheckoutMutationOptions<
 }
 
 /**
+ * `POST /api/v1/billing/checkout-sessions`
  * @description Create a Stripe-hosted Checkout Session for the current user. Test mode only: refused with 503 while live mode is on (ADR-0065). Not an app subscription; use POST /billing/org/subscriptions/checkout.
  * @summary Create subscription Checkout Session
- * {@link /api/v1/billing/checkout-sessions}
  */
 export function useBillingCreateSubscriptionCheckout<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingCreateSubscriptionCheckoutStatus201,
+      CheckoutSessionPublic,
       ResponseErrorConfig<
-        | BillingCreateSubscriptionCheckoutStatus401
-        | BillingCreateSubscriptionCheckoutStatus403
-        | BillingCreateSubscriptionCheckoutStatus422
-        | BillingCreateSubscriptionCheckoutStatus502
-        | BillingCreateSubscriptionCheckoutStatus503
+        ApiError | ApiError | ValidationErrorResponse | unknown | unknown
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +85,18 @@ export function useBillingCreateSubscriptionCheckout<TContext>(
   const baseOptions = billingCreateSubscriptionCheckoutMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingCreateSubscriptionCheckoutStatus201,
+    CheckoutSessionPublic,
     ResponseErrorConfig<
-      | BillingCreateSubscriptionCheckoutStatus401
-      | BillingCreateSubscriptionCheckoutStatus403
-      | BillingCreateSubscriptionCheckoutStatus422
-      | BillingCreateSubscriptionCheckoutStatus502
-      | BillingCreateSubscriptionCheckoutStatus503
+      ApiError | ApiError | ValidationErrorResponse | unknown | unknown
     >,
     undefined,
     TContext
   >;
 
   return useMutation<
-    BillingCreateSubscriptionCheckoutStatus201,
+    CheckoutSessionPublic,
     ResponseErrorConfig<
-      | BillingCreateSubscriptionCheckoutStatus401
-      | BillingCreateSubscriptionCheckoutStatus403
-      | BillingCreateSubscriptionCheckoutStatus422
-      | BillingCreateSubscriptionCheckoutStatus502
-      | BillingCreateSubscriptionCheckoutStatus503
+      ApiError | ApiError | ValidationErrorResponse | unknown | unknown
     >,
     undefined,
     TContext
@@ -117,13 +108,9 @@ export function useBillingCreateSubscriptionCheckout<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingCreateSubscriptionCheckoutStatus201,
+    CheckoutSessionPublic,
     ResponseErrorConfig<
-      | BillingCreateSubscriptionCheckoutStatus401
-      | BillingCreateSubscriptionCheckoutStatus403
-      | BillingCreateSubscriptionCheckoutStatus422
-      | BillingCreateSubscriptionCheckoutStatus502
-      | BillingCreateSubscriptionCheckoutStatus503
+      ApiError | ApiError | ValidationErrorResponse | unknown | unknown
     >,
     undefined,
     TContext

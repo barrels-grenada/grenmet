@@ -11,27 +11,28 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchReady } from "../clients/wxwatchReady.js";
-import type {
-  WxwatchReadyStatus204,
-  WxwatchReadyStatus422,
-} from "../models/WxwatchReady.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const wxwatchReadyQueryKey = () =>
   [{ url: "/api/v1/wxwatch/ready" }] as const;
 
-type WxwatchReadyQueryKey = ReturnType<typeof wxwatchReadyQueryKey>;
+export type WxwatchReadyQueryKey = ReturnType<typeof wxwatchReadyQueryKey>;
 
 export function wxwatchReadyQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchReadyQueryKey();
   return queryOptions<
-    WxwatchReadyStatus204,
-    ResponseErrorConfig<WxwatchReadyStatus422>,
-    WxwatchReadyStatus204,
+    unknown,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    unknown,
     typeof queryKey
   >({
     queryKey,
@@ -46,27 +47,36 @@ export function wxwatchReadyQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/ready`
  * @description Availability only; no image metadata or database details are exposed.
  * @summary Ready
- * {@link /api/v1/wxwatch/ready}
  */
 export function useWxwatchReady<
-  TData = WxwatchReadyStatus204,
-  TQueryData = WxwatchReadyStatus204,
+  TData = unknown,
+  TQueryData = unknown,
   TQueryKey extends QueryKey = WxwatchReadyQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchReadyStatus204,
-        ResponseErrorConfig<WxwatchReadyStatus422>,
+        unknown,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,11 +91,9 @@ export function useWxwatchReady<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<TData, ResponseErrorConfig<WxwatchReadyStatus422>> & {
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
     queryKey: TQueryKey;
   };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -450,3 +450,55 @@ def test_0007_downgrade_removes_the_revision_guards(
             ).scalar_one()
             == 0
         )
+
+
+def test_downgrade_fills_a_missing_actor_name_from_the_user_id(
+    fresh_weather_engine: Engine,
+) -> None:
+    """Rows saved with an id only (NULL name) survive 0008 and 0007 downgrades (#3423)."""
+    migrate(fresh_weather_engine)
+    product, draft = uuid4(), uuid4()
+    with fresh_weather_engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO authored_products(id,kind,draft,revision) "
+                "VALUES (:id,'morning','{}',1)"
+            ),
+            {"id": product},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO authored_product_revisions (product_id, revision, "
+                "action, content, actor_id, change_summary) "
+                "VALUES (:id, 1, 'draft', '{}', 'user-1', 's')"
+            ),
+            {"id": product},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO aviation_drafts(id,kind,station,content,revision,"
+                "actor_id,updated_at) VALUES (:id,'METAR','TGPY','{}',1,'user-1',now())"
+            ),
+            {"id": draft},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO aviation_draft_revisions(draft_id,revision,content,"
+                "actor_id,recorded_at) VALUES (:id,1,'{}','user-1',now())"
+            ),
+            {"id": draft},
+        )
+    config = Config(str(ROOT / "src/wxproducts/alembic.ini"))
+    config.attributes["expected_database"] = fresh_weather_engine.url.database
+    with fresh_weather_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "wxproducts_0006")
+    with fresh_weather_engine.connect() as connection:
+        for table in (
+            sql_table("authored_product_revisions", column("actor_name")),
+            sql_table("aviation_drafts", column("actor_name")),
+            sql_table("aviation_draft_revisions", column("actor_name")),
+        ):
+            assert (
+                connection.execute(select(table.c.actor_name)).scalar_one() == "user-1"
+            )

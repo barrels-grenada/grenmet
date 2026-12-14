@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingVoidInvoice } from "../clients/billingVoidInvoice.js";
-import type {
-  BillingVoidInvoiceOptions,
-  BillingVoidInvoiceStatus200,
-  BillingVoidInvoiceStatus401,
-  BillingVoidInvoiceStatus403,
-  BillingVoidInvoiceStatus404,
-  BillingVoidInvoiceStatus409,
-  BillingVoidInvoiceStatus422,
-} from "../models/BillingVoidInvoice.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { InvoiceVoid } from "../models/InvoiceVoid.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingVoidInvoiceOptions = {
+  body: InvoiceVoid;
+  path: {
+    invoice_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const billingVoidInvoiceMutationKey = () =>
   [{ url: "/api/v1/billing/invoices/:invoice_id/void" }] as const;
 
 export function billingVoidInvoiceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingVoidInvoiceMutationKey();
   return mutationOptions<
-    BillingVoidInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingVoidInvoiceStatus401
-      | BillingVoidInvoiceStatus403
-      | BillingVoidInvoiceStatus404
-      | BillingVoidInvoiceStatus409
-      | BillingVoidInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingVoidInvoiceOptions,
     TContext
@@ -55,26 +58,31 @@ export function billingVoidInvoiceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/billing/invoices/{invoice_id}/void`
  * @description Void an issued invoice with no payments. The reason is required and audited; the number is never reused.
  * @summary Void an issued invoice
- * {@link /api/v1/billing/invoices/:invoice_id/void}
  */
 export function useBillingVoidInvoice<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingVoidInvoiceStatus200,
+      InvoiceDetailPublic,
       ResponseErrorConfig<
-        | BillingVoidInvoiceStatus401
-        | BillingVoidInvoiceStatus403
-        | BillingVoidInvoiceStatus404
-        | BillingVoidInvoiceStatus409
-        | BillingVoidInvoiceStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       BillingVoidInvoiceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useBillingVoidInvoice<TContext>(
   const baseOptions = billingVoidInvoiceMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingVoidInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingVoidInvoiceStatus401
-      | BillingVoidInvoiceStatus403
-      | BillingVoidInvoiceStatus404
-      | BillingVoidInvoiceStatus409
-      | BillingVoidInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingVoidInvoiceOptions,
     TContext
   >;
 
   return useMutation<
-    BillingVoidInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingVoidInvoiceStatus401
-      | BillingVoidInvoiceStatus403
-      | BillingVoidInvoiceStatus404
-      | BillingVoidInvoiceStatus409
-      | BillingVoidInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingVoidInvoiceOptions,
     TContext
@@ -117,13 +117,9 @@ export function useBillingVoidInvoice<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingVoidInvoiceStatus200,
+    InvoiceDetailPublic,
     ResponseErrorConfig<
-      | BillingVoidInvoiceStatus401
-      | BillingVoidInvoiceStatus403
-      | BillingVoidInvoiceStatus404
-      | BillingVoidInvoiceStatus409
-      | BillingVoidInvoiceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingVoidInvoiceOptions,
     TContext

@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrReturnPayPeriod } from "../clients/hrReturnPayPeriod.js";
-import type {
-  HrReturnPayPeriodOptions,
-  HrReturnPayPeriodStatus200,
-  HrReturnPayPeriodStatus400,
-  HrReturnPayPeriodStatus401,
-  HrReturnPayPeriodStatus403,
-  HrReturnPayPeriodStatus404,
-  HrReturnPayPeriodStatus409,
-  HrReturnPayPeriodStatus422,
-} from "../models/HrReturnPayPeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { PayPeriodReturn } from "../models/PayPeriodReturn.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrReturnPayPeriodOptions = {
+  body: PayPeriodReturn;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrReturnPayPeriodMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id/return" }] as const;
 
 export function hrReturnPayPeriodMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrReturnPayPeriodMutationKey();
   return mutationOptions<
-    HrReturnPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrReturnPayPeriodStatus400
-      | HrReturnPayPeriodStatus401
-      | HrReturnPayPeriodStatus403
-      | HrReturnPayPeriodStatus404
-      | HrReturnPayPeriodStatus409
-      | HrReturnPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrReturnPayPeriodOptions,
     TContext
@@ -57,27 +63,36 @@ export function hrReturnPayPeriodMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/return`
  * @description Needs organisation-wide hr.payroll.approve and a reason; never someone who submitted the period, added lines to it, has their own pay in it, or changed a pay profile or shift-worker default it relies on. The period reopens for changes.
  * @summary Return a pay period to the preparer
- * {@link /api/v1/hr/payroll/periods/:period_id/return}
  */
 export function useHrReturnPayPeriod<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrReturnPayPeriodStatus200,
+      PayPeriodDetail,
       ResponseErrorConfig<
-        | HrReturnPayPeriodStatus400
-        | HrReturnPayPeriodStatus401
-        | HrReturnPayPeriodStatus403
-        | HrReturnPayPeriodStatus404
-        | HrReturnPayPeriodStatus409
-        | HrReturnPayPeriodStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrReturnPayPeriodOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useHrReturnPayPeriod<TContext>(
   const baseOptions = hrReturnPayPeriodMutationOptions(
     config
   ) as UseMutationOptions<
-    HrReturnPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrReturnPayPeriodStatus400
-      | HrReturnPayPeriodStatus401
-      | HrReturnPayPeriodStatus403
-      | HrReturnPayPeriodStatus404
-      | HrReturnPayPeriodStatus409
-      | HrReturnPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrReturnPayPeriodOptions,
     TContext
   >;
 
   return useMutation<
-    HrReturnPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrReturnPayPeriodStatus400
-      | HrReturnPayPeriodStatus401
-      | HrReturnPayPeriodStatus403
-      | HrReturnPayPeriodStatus404
-      | HrReturnPayPeriodStatus409
-      | HrReturnPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrReturnPayPeriodOptions,
     TContext
@@ -122,14 +137,14 @@ export function useHrReturnPayPeriod<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrReturnPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrReturnPayPeriodStatus400
-      | HrReturnPayPeriodStatus401
-      | HrReturnPayPeriodStatus403
-      | HrReturnPayPeriodStatus404
-      | HrReturnPayPeriodStatus409
-      | HrReturnPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrReturnPayPeriodOptions,
     TContext

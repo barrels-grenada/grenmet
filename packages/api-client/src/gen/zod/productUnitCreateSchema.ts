@@ -5,11 +5,26 @@
 
 import * as z from "zod";
 
+/**
+ * ProductUnitCreate
+ */
 export const productUnitCreateSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(60),
+  /**
+   * Units Per Unit
+   */
   units_per_unit: z.int().min(1).max(1000000),
+  /**
+   * Barcode
+   */
   barcode: z
-    .union([z.string().regex(/^[0-9A-Za-z.\-]{4,32}$/), z.null()])
+    .union([z.string().regex(/^[0-9A-Za-z.\-]{4,32}$/), z.null().nullable()])
     .optional(),
 });

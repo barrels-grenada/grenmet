@@ -11,12 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { subscriptionsConfirmSubscription } from "../clients/subscriptionsConfirmSubscription.js";
-import type {
-  SubscriptionsConfirmSubscriptionOptions,
-  SubscriptionsConfirmSubscriptionResponse,
-  SubscriptionsConfirmSubscriptionStatus422,
-} from "../models/SubscriptionsConfirmSubscription.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsConfirmSubscriptionOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    token: string;
+  };
+  headers?: never;
+};
+
+type SubscriptionsConfirmSubscriptionResponse =
+  | unknown
+  | ValidationErrorResponse;
 
 export const subscriptionsConfirmSubscriptionQueryKey = ({
   query,
@@ -26,20 +36,23 @@ export const subscriptionsConfirmSubscriptionQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type SubscriptionsConfirmSubscriptionQueryKey = ReturnType<
+export type SubscriptionsConfirmSubscriptionQueryKey = ReturnType<
   typeof subscriptionsConfirmSubscriptionQueryKey
 >;
 
 export function subscriptionsConfirmSubscriptionQueryOptions(
   { query }: SubscriptionsConfirmSubscriptionOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = subscriptionsConfirmSubscriptionQueryKey({ query });
   return queryOptions<
     SubscriptionsConfirmSubscriptionResponse,
-    ResponseErrorConfig<SubscriptionsConfirmSubscriptionStatus422>,
+    ResponseErrorConfig<ValidationErrorResponse>,
     SubscriptionsConfirmSubscriptionResponse,
     typeof queryKey
   >({
@@ -56,9 +69,9 @@ export function subscriptionsConfirmSubscriptionQueryOptions(
 }
 
 /**
+ * `GET /api/v1/subscriptions/confirm`
  * @description Follows the emailed confirmation link, then redirects to the list's site with a result in the query string.
  * @summary Confirm a subscription
- * {@link /api/v1/subscriptions/confirm}
  */
 export function useSubscriptionsConfirmSubscription<
   TData = SubscriptionsConfirmSubscriptionResponse,
@@ -76,14 +89,23 @@ export function useSubscriptionsConfirmSubscription<
     query?: Partial<
       QueryObserverOptions<
         SubscriptionsConfirmSubscriptionResponse,
-        ResponseErrorConfig<SubscriptionsConfirmSubscriptionStatus422>,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,12 +125,9 @@ export function useSubscriptionsConfirmSubscription<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<SubscriptionsConfirmSubscriptionStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

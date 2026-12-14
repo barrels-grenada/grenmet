@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capImportAlert } from "../clients/capImportAlert.js";
-import type {
-  CapImportAlertOptions,
-  CapImportAlertStatus201,
-  CapImportAlertStatus401,
-  CapImportAlertStatus403,
-  CapImportAlertStatus422,
-} from "../models/CapImportAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertImportRequest } from "../models/CapAlertImportRequest.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapImportAlertOptions = {
+  body: CapAlertImportRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const capImportAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/import" }] as const;
 
 export function capImportAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capImportAlertMutationKey();
   return mutationOptions<
-    CapImportAlertStatus201,
-    ResponseErrorConfig<
-      | CapImportAlertStatus401
-      | CapImportAlertStatus403
-      | CapImportAlertStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapImportAlertOptions,
     TContext
   >({
@@ -46,24 +49,29 @@ export function capImportAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/import`
  * @description Fetches or parses CAP XML from the supplied source and creates an alert draft. Needs `cap.alert.import`. The endpoint is rate limited.
  * @summary Import a CAP alert from a URL or pasted XML
- * {@link /api/v1/cap/alerts/import}
  */
 export function useCapImportAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapImportAlertStatus201,
-      ResponseErrorConfig<
-        | CapImportAlertStatus401
-        | CapImportAlertStatus403
-        | CapImportAlertStatus422
-      >,
+      CapAlertPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       CapImportAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +83,15 @@ export function useCapImportAlert<TContext>(
   const baseOptions = capImportAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapImportAlertStatus201,
-    ResponseErrorConfig<
-      | CapImportAlertStatus401
-      | CapImportAlertStatus403
-      | CapImportAlertStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapImportAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapImportAlertStatus201,
-    ResponseErrorConfig<
-      | CapImportAlertStatus401
-      | CapImportAlertStatus403
-      | CapImportAlertStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapImportAlertOptions,
     TContext
   >(
@@ -102,12 +102,8 @@ export function useCapImportAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapImportAlertStatus201,
-    ResponseErrorConfig<
-      | CapImportAlertStatus401
-      | CapImportAlertStatus403
-      | CapImportAlertStatus422
-    >,
+    CapAlertPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapImportAlertOptions,
     TContext
   >;

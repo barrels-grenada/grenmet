@@ -5,13 +5,25 @@
 
 import * as z from "zod";
 
-export const opsLogEntryUpdateSchema = z
-  .object({
-    text: z.union([z.string().min(1).max(5000), z.null()]).optional(),
-    occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    category_id: z.union([z.string().max(100), z.null()]).optional(),
-    location: z.union([z.string().max(200), z.null()]).optional(),
-  })
-  .describe(
-    "Only the fields sent change. The earlier values stay in the history."
-  );
+/**
+ * OpsLogEntryUpdate
+ * Only the fields sent change. The earlier values stay in the history.
+ */
+export const opsLogEntryUpdateSchema = z.object({
+  /**
+   * Text
+   */
+  text: z.union([z.string().min(1).max(5000), z.null().nullable()]).optional(),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Category Id
+   */
+  category_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Location
+   */
+  location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+});

@@ -7,27 +7,44 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Start Date
+ */
 export const paymentsAdminGetReconciliationCsvQueryStartDateSchema =
   z.iso.date();
 
+/**
+ * End Date
+ */
 export const paymentsAdminGetReconciliationCsvQueryEndDateSchema = z.iso.date();
 
+/**
+ * Organisation Id
+ */
 export const paymentsAdminGetReconciliationCsvQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
 export const paymentsAdminGetReconciliationCsvStatus200Schema = z.string();
 
-export const paymentsAdminGetReconciliationCsvStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminGetReconciliationCsvStatus401Schema = apiErrorSchema;
 
-export const paymentsAdminGetReconciliationCsvStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminGetReconciliationCsvStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsAdminGetReconciliationCsvStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsAdminGetReconciliationCsvResponseSchema =
   paymentsAdminGetReconciliationCsvStatus200Schema;
@@ -39,7 +56,7 @@ export const paymentsAdminGetReconciliationCsvErrorSchema = z.union([
 ]);
 
 export const paymentsAdminGetReconciliationCsvQuerySchema = z.object({
-  start_date: z.iso.date(),
-  end_date: z.iso.date(),
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  start_date: paymentsAdminGetReconciliationCsvQueryStartDateSchema,
+  end_date: paymentsAdminGetReconciliationCsvQueryEndDateSchema,
+  organisation_id: paymentsAdminGetReconciliationCsvQueryOrganisationIdSchema,
 });

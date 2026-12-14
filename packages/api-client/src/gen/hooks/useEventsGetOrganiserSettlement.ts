@@ -11,17 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetOrganiserSettlement } from "../clients/eventsGetOrganiserSettlement.js";
-import type {
-  EventsGetOrganiserSettlementOptions,
-  EventsGetOrganiserSettlementStatus200,
-  EventsGetOrganiserSettlementStatus401,
-  EventsGetOrganiserSettlementStatus403,
-  EventsGetOrganiserSettlementStatus404,
-  EventsGetOrganiserSettlementStatus409,
-  EventsGetOrganiserSettlementStatus422,
-  EventsGetOrganiserSettlementStatus429,
-} from "../models/EventsGetOrganiserSettlement.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SettlementOverview } from "../models/SettlementOverview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetOrganiserSettlementOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
+
+type EventsGetOrganiserSettlementStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetOrganiserSettlementQueryKey = ({
   query,
@@ -31,28 +37,31 @@ export const eventsGetOrganiserSettlementQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EventsGetOrganiserSettlementQueryKey = ReturnType<
+export type EventsGetOrganiserSettlementQueryKey = ReturnType<
   typeof eventsGetOrganiserSettlementQueryKey
 >;
 
 export function eventsGetOrganiserSettlementQueryOptions(
   { query }: EventsGetOrganiserSettlementOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetOrganiserSettlementQueryKey({ query });
   return queryOptions<
-    EventsGetOrganiserSettlementStatus200,
+    SettlementOverview,
     ResponseErrorConfig<
-      | EventsGetOrganiserSettlementStatus401
-      | EventsGetOrganiserSettlementStatus403
-      | EventsGetOrganiserSettlementStatus404
-      | EventsGetOrganiserSettlementStatus409
-      | EventsGetOrganiserSettlementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetOrganiserSettlementStatus429
     >,
-    EventsGetOrganiserSettlementStatus200,
+    SettlementOverview,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +77,13 @@ export function eventsGetOrganiserSettlementQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/manage/settlement`
  * @description One summary row per ticketed event: issued, claimed, admitted, cancelled and cash, with a count of discrepancies.
  * @summary Settlement across my events
- * {@link /api/v1/events/manage/settlement}
  */
 export function useEventsGetOrganiserSettlement<
-  TData = EventsGetOrganiserSettlementStatus200,
-  TQueryData = EventsGetOrganiserSettlementStatus200,
+  TData = SettlementOverview,
+  TQueryData = SettlementOverview,
   TQueryKey extends QueryKey = EventsGetOrganiserSettlementQueryKey,
 >(
   {
@@ -87,13 +96,13 @@ export function useEventsGetOrganiserSettlement<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetOrganiserSettlementStatus200,
+        SettlementOverview,
         ResponseErrorConfig<
-          | EventsGetOrganiserSettlementStatus401
-          | EventsGetOrganiserSettlementStatus403
-          | EventsGetOrganiserSettlementStatus404
-          | EventsGetOrganiserSettlementStatus409
-          | EventsGetOrganiserSettlementStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetOrganiserSettlementStatus429
         >,
         TData,
@@ -102,7 +111,16 @@ export function useEventsGetOrganiserSettlement<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,16 +143,14 @@ export function useEventsGetOrganiserSettlement<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetOrganiserSettlementStatus401
-      | EventsGetOrganiserSettlementStatus403
-      | EventsGetOrganiserSettlementStatus404
-      | EventsGetOrganiserSettlementStatus409
-      | EventsGetOrganiserSettlementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetOrganiserSettlementStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

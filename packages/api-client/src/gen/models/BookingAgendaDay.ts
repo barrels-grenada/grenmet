@@ -10,7 +10,6 @@ export type BookingAgendaDay = {
    * @description Local date in the profile's timezone.
    *
    * Format: `date`
-   * @type string
    */
   day: string;
   bookings: BookingAgendaItem[];

@@ -11,12 +11,17 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { subscriptionsUnsubscribeOneList } from "../clients/subscriptionsUnsubscribeOneList.js";
-import type {
-  SubscriptionsUnsubscribeOneListOptions,
-  SubscriptionsUnsubscribeOneListStatus200,
-  SubscriptionsUnsubscribeOneListStatus400,
-  SubscriptionsUnsubscribeOneListStatus422,
-} from "../models/SubscriptionsUnsubscribeOneList.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PreferencesUnsubscribeRequest } from "../models/PreferencesUnsubscribeRequest.js";
+import type { SubscriptionPreferences } from "../models/SubscriptionPreferences.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsUnsubscribeOneListOptions = {
+  body: PreferencesUnsubscribeRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const subscriptionsUnsubscribeOneListMutationKey = () =>
   [{ url: "/api/v1/subscriptions/preferences/unsubscribe" }] as const;
@@ -25,16 +30,16 @@ export function subscriptionsUnsubscribeOneListMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = subscriptionsUnsubscribeOneListMutationKey();
   return mutationOptions<
-    SubscriptionsUnsubscribeOneListStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsUnsubscribeOneListStatus400
-      | SubscriptionsUnsubscribeOneListStatus422
-    >,
+    SubscriptionPreferences,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsUnsubscribeOneListOptions,
     TContext
   >({
@@ -50,23 +55,29 @@ export function subscriptionsUnsubscribeOneListMutationOptions<
 }
 
 /**
+ * `POST /api/v1/subscriptions/preferences/unsubscribe`
  * @description Stops `list_key` for the address behind `token` and returns the lists it is still confirmed on. Other lists and other addresses are never changed. A list the address is not on changes nothing. An invalid token gets the same 400 as `GET /subscriptions/preferences`.
  * @summary Stop one mailing list from an emailed link
- * {@link /api/v1/subscriptions/preferences/unsubscribe}
  */
 export function useSubscriptionsUnsubscribeOneList<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      SubscriptionsUnsubscribeOneListStatus200,
-      ResponseErrorConfig<
-        | SubscriptionsUnsubscribeOneListStatus400
-        | SubscriptionsUnsubscribeOneListStatus422
-      >,
+      SubscriptionPreferences,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       SubscriptionsUnsubscribeOneListOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,21 +89,15 @@ export function useSubscriptionsUnsubscribeOneList<TContext>(
   const baseOptions = subscriptionsUnsubscribeOneListMutationOptions(
     config
   ) as UseMutationOptions<
-    SubscriptionsUnsubscribeOneListStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsUnsubscribeOneListStatus400
-      | SubscriptionsUnsubscribeOneListStatus422
-    >,
+    SubscriptionPreferences,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsUnsubscribeOneListOptions,
     TContext
   >;
 
   return useMutation<
-    SubscriptionsUnsubscribeOneListStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsUnsubscribeOneListStatus400
-      | SubscriptionsUnsubscribeOneListStatus422
-    >,
+    SubscriptionPreferences,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsUnsubscribeOneListOptions,
     TContext
   >(
@@ -103,11 +108,8 @@ export function useSubscriptionsUnsubscribeOneList<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    SubscriptionsUnsubscribeOneListStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsUnsubscribeOneListStatus400
-      | SubscriptionsUnsubscribeOneListStatus422
-    >,
+    SubscriptionPreferences,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     SubscriptionsUnsubscribeOneListOptions,
     TContext
   >;

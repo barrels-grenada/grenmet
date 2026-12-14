@@ -7,19 +7,54 @@ import * as z from "zod";
 import { employmentStatusSchema } from "./employmentStatusSchema.js";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 import { hrMeLeaveBalancePublicSchema } from "./hrMeLeaveBalancePublicSchema.js";
+import { leaveTypeSchema } from "./leaveTypeSchema.js";
 
-export const hrMeEmploymentPublicSchema = z
-  .object({
-    organisation_id: z.string(),
-    status: employmentStatusSchema,
-    position: z.union([z.string(), z.null()]).optional(),
-    department_id: z.union([z.string(), z.null()]).optional(),
-    department_name: z.string(),
-    employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-    start_date: z.union([z.iso.date(), z.null()]).optional(),
-    end_date: z.union([z.iso.date(), z.null()]).optional(),
-    leave_balances: z.array(hrMeLeaveBalancePublicSchema),
-  })
-  .describe(
-    "The caller's own live employment in one organisation.\n\nLeave balances are held per person, not per organisation. A person has at\nmost one employment record, so the balances are those of this employment.\nThey are returned only while the caller has live employment in the\nrequested organisation."
-  );
+/**
+ * HrMeEmploymentPublic
+ * The caller's own live employment in one organisation.
+ * Leave balances are held per person, not per organisation. A person has at
+ * most one employment record, so the balances are those of this employment.
+ * They are returned only while the caller has live employment in the
+ * requested organisation.
+ */
+export const hrMeEmploymentPublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+  /**
+   * EmploymentStatus
+   */
+  status: employmentStatusSchema,
+  /**
+   * Position
+   */
+  position: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Department Id
+   */
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Department Name
+   */
+  department_name: z.string(),
+  employment_type: z
+    .union([employmentTypeSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Start Date
+   */
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * End Date
+   */
+  end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Leave Balances
+   */
+  leave_balances: z.array(hrMeLeaveBalancePublicSchema),
+  /**
+   * Leave Note Required Types
+   */
+  leave_note_required_types: z.array(leaveTypeSchema),
+});

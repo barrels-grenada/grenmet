@@ -8,19 +8,63 @@ import { phenomenonSchema } from "./phenomenonSchema.js";
 import { trendSchema } from "./trendSchema.js";
 import { warningKindSchema } from "./warningKindSchema.js";
 
+/**
+ * WarningCreate
+ */
 export const warningCreateSchema = z.object({
+  /**
+   * WarningKind
+   */
   kind: warningKindSchema,
-  aerodrome: z.string().min(4).max(4).describe("ICAO indicator"),
-  phenomenon: phenomenonSchema.describe(
-    "Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the\none a wind-shear warning is about."
-  ),
+  /**
+   * Aerodrome
+   * ICAO indicator
+   */
+  aerodrome: z.string().min(4).max(4),
+  /**
+   * Phenomenon
+   * Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the
+   * one a wind-shear warning is about.
+   */
+  phenomenon: phenomenonSchema,
+  /**
+   * Observed
+   */
   observed: z.boolean().optional().default(false),
+  /**
+   * Trend
+   */
   trend: trendSchema.optional().default("no_change"),
-  wind_speed_kt: z.union([z.int().min(0).max(250), z.null()]).optional(),
-  gust_kt: z.union([z.int().min(0).max(250), z.null()]).optional(),
-  wind_direction_deg: z.union([z.int().min(0).max(360), z.null()]).optional(),
-  runway: z.union([z.string().min(1).max(10), z.null()]).optional(),
-  remarks: z.union([z.string().max(300), z.null()]).optional(),
+  /**
+   * Wind Speed Kt
+   */
+  wind_speed_kt: z
+    .union([z.int().min(0).max(250), z.null().nullable()])
+    .optional(),
+  /**
+   * Gust Kt
+   */
+  gust_kt: z.union([z.int().min(0).max(250), z.null().nullable()]).optional(),
+  /**
+   * Wind Direction Deg
+   */
+  wind_direction_deg: z
+    .union([z.int().min(0).max(360), z.null().nullable()])
+    .optional(),
+  /**
+   * Runway
+   */
+  runway: z.union([z.string().min(1).max(10), z.null().nullable()]).optional(),
+  /**
+   * Remarks
+   */
+  remarks: z.union([z.string().max(300), z.null().nullable()]).optional(),
+  /**
+   * Valid From
+   */
   valid_from: z.iso.datetime(),
+  /**
+   * Valid To
+   */
   valid_to: z.iso.datetime(),
 });

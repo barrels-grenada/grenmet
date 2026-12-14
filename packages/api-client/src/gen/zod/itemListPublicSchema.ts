@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { itemPublicSchema } from "./itemPublicSchema.js";
 
+/**
+ * ItemListPublic
+ */
 export const itemListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(itemPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

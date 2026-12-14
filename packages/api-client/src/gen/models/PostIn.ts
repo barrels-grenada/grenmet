@@ -8,36 +8,30 @@ import type { DeliveryOutcomePropertiesPlatformEnum } from "./DeliveryOutcomePro
 
 /**
  * @description What the CMS sends when an editor approves a post for social.
- * @type object
  */
 export type PostIn = {
   /**
    * @pattern ^[a-z][a-z0-9-]{1,59}$
-   * @type string
    */
   collection: string;
   /**
    * @maxLength 200
    * @pattern ^[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*$
-   * @type string
    */
   slug: string;
   /**
    * @maxLength 2000
    * @pattern ^https://[^\s]{4,1990}$
-   * @type string
    */
   url: string;
   /**
    * @minLength 1
    * @maxLength 300
-   * @type string
    */
   title: string;
   /**
    * @maxLength 1000
    * @default ''
-   * @type string | undefined
    */
   summary?: string;
   captions: Captions;

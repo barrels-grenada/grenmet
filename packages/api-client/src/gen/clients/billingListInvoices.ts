@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingListInvoicesOptions,
-  BillingListInvoicesResponses,
-} from "../models/BillingListInvoices.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceListPublic } from "../models/InvoiceListPublic.js";
+import type { InvoiceStatus } from "../models/InvoiceStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingListInvoicesResponses = {
+  "200": InvoiceListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/billing/invoices`
  * @description Invoices newest first, filterable by status, customer, number or customer name, and overdue-only.
  * @summary List invoices
- * {@link /api/v1/billing/invoices}
  */
 export function billingListInvoices<ThrowOnError extends boolean = true>(
-  options: Options<BillingListInvoicesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        status?: InvoiceStatus | null;
+        customer_id?: string | null;
+        q?: string | null;
+        overdue?: boolean;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<BillingListInvoicesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BillingListInvoicesResponses, ThrowOnError>>(
+    apiClient<BillingListInvoicesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/billing/invoices",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingListInvoicesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

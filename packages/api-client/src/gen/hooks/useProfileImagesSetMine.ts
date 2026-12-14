@@ -11,39 +11,77 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { profileImagesSetMine } from "../clients/profileImagesSetMine.js";
-import type {
-  ProfileImagesSetMineOptions,
-  ProfileImagesSetMineStatus200,
-  ProfileImagesSetMineStatus401,
-  ProfileImagesSetMineStatus403,
-  ProfileImagesSetMineStatus413,
-  ProfileImagesSetMineStatus415,
-  ProfileImagesSetMineStatus422,
-  ProfileImagesSetMineStatus429,
-  ProfileImagesSetMineStatus503,
-} from "../models/ProfileImagesSetMine.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BinaryFile } from "../models/BinaryFile.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ProfileImagePublic } from "../models/ProfileImagePublic.js";
+
+type ProfileImagesSetMineStatus429 = ApiError | ErrorMessage;
+
+type ProfileImagesSetMineOptions =
+  | {
+      body: BinaryFile;
+      path?: never;
+      query?: never;
+      headers?: never;
+      contentType?:
+        | "image/jpeg"
+        | {
+            request: "image/jpeg";
+          };
+    }
+  | {
+      body: BinaryFile;
+      path?: never;
+      query?: never;
+      headers?: never;
+      contentType:
+        | "image/png"
+        | {
+            request: "image/png";
+          };
+    }
+  | {
+      body: BinaryFile;
+      path?: never;
+      query?: never;
+      headers?: never;
+      contentType:
+        | "image/webp"
+        | {
+            request: "image/webp";
+          };
+    };
 
 export const profileImagesSetMineMutationKey = () =>
   [{ url: "/api/v1/profile-images/me" }] as const;
 
 export function profileImagesSetMineMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
-  > & {
-    contentType?: { request?: "image/jpeg" | "image/png" | "image/webp" };
-  } = {}
+    Omit<
+      RequestConfig,
+      | "path"
+      | "query"
+      | "body"
+      | "headers"
+      | "cookies"
+      | "url"
+      | "contentType"
+      | "throwOnError"
+    >
+  > = {}
 ) {
   const mutationKey = profileImagesSetMineMutationKey();
   return mutationOptions<
-    ProfileImagesSetMineStatus200,
+    ProfileImagePublic,
     ResponseErrorConfig<
-      | ProfileImagesSetMineStatus401
-      | ProfileImagesSetMineStatus403
-      | ProfileImagesSetMineStatus413
-      | ProfileImagesSetMineStatus415
-      | ProfileImagesSetMineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | ProfileImagesSetMineStatus429
-      | ProfileImagesSetMineStatus503
+      | ApiError
     >,
     ProfileImagesSetMineOptions,
     TContext
@@ -54,37 +92,45 @@ export function profileImagesSetMineMutationOptions<TContext = unknown>(
         ...config,
         ...variables,
         throwOnError: true,
-      } as Parameters<typeof profileImagesSetMine<true>>[0]).unwrap();
+      }).unwrap();
     },
   });
 }
 
 /**
+ * `PUT /api/v1/profile-images/me`
  * @description Send the image itself as the request body with Content-Type image/jpeg, image/png or image/webp, up to 5 MB and 16 megapixels. The photo is turned upright, cropped square, stored as 64, 256 and 512 pixel WebP images, and its metadata (including GPS location) is removed. It is visible at once to people who share an organisation with you. At most 10 uploads a minute per person (429 after that).
  * @summary Upload or replace your profile photo
- * {@link /api/v1/profile-images/me}
  */
 export function useProfileImagesSetMine<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ProfileImagesSetMineStatus200,
+      ProfileImagePublic,
       ResponseErrorConfig<
-        | ProfileImagesSetMineStatus401
-        | ProfileImagesSetMineStatus403
-        | ProfileImagesSetMineStatus413
-        | ProfileImagesSetMineStatus415
-        | ProfileImagesSetMineStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | ProfileImagesSetMineStatus429
-        | ProfileImagesSetMineStatus503
+        | ApiError
       >,
       ProfileImagesSetMineOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
-    > & {
-      contentType?: { request?: "image/jpeg" | "image/png" | "image/webp" };
-    };
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "contentType"
+        | "throwOnError"
+      >
+    >;
   } = {}
 ) {
   const { mutation = {}, client: config = {} } = options ?? {};
@@ -95,30 +141,30 @@ export function useProfileImagesSetMine<TContext>(
   const baseOptions = profileImagesSetMineMutationOptions(
     config
   ) as UseMutationOptions<
-    ProfileImagesSetMineStatus200,
+    ProfileImagePublic,
     ResponseErrorConfig<
-      | ProfileImagesSetMineStatus401
-      | ProfileImagesSetMineStatus403
-      | ProfileImagesSetMineStatus413
-      | ProfileImagesSetMineStatus415
-      | ProfileImagesSetMineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | ProfileImagesSetMineStatus429
-      | ProfileImagesSetMineStatus503
+      | ApiError
     >,
     ProfileImagesSetMineOptions,
     TContext
   >;
 
   return useMutation<
-    ProfileImagesSetMineStatus200,
+    ProfileImagePublic,
     ResponseErrorConfig<
-      | ProfileImagesSetMineStatus401
-      | ProfileImagesSetMineStatus403
-      | ProfileImagesSetMineStatus413
-      | ProfileImagesSetMineStatus415
-      | ProfileImagesSetMineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | ProfileImagesSetMineStatus429
-      | ProfileImagesSetMineStatus503
+      | ApiError
     >,
     ProfileImagesSetMineOptions,
     TContext
@@ -130,15 +176,15 @@ export function useProfileImagesSetMine<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ProfileImagesSetMineStatus200,
+    ProfileImagePublic,
     ResponseErrorConfig<
-      | ProfileImagesSetMineStatus401
-      | ProfileImagesSetMineStatus403
-      | ProfileImagesSetMineStatus413
-      | ProfileImagesSetMineStatus415
-      | ProfileImagesSetMineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | ProfileImagesSetMineStatus429
-      | ProfileImagesSetMineStatus503
+      | ApiError
     >,
     ProfileImagesSetMineOptions,
     TContext

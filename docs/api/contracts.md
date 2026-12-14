@@ -28,7 +28,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Editing a deleted account (#2906, #3457).** An account that was deleted (anonymised) cannot be edited: `PATCH /api/v1/auth/users/me`, `PATCH /api/v1/auth/users/me/profile`, `PATCH /api/v1/auth/users/{user_id}` and `PATCH /api/v1/hr/profile/me` answer 409 "That account has been deleted." and change nothing. Every edit takes the account row lock first (after the active superusers when a superuser would be deactivated or demoted), so an edit and a deletion never interleave; the HR save takes it even when it sends no name.
 
-`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` also needs an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
+`GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` needs `auth.permissions.create` (elevated global key; a superuser holds it, no default role does; a non-superuser holder needs an MFA session, #3424 B3) and an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
 **Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
 
@@ -222,7 +222,12 @@ policy (`inherit`, `off`, or `enforce` with the site's own encrypted secret).
 `GET /api/v1/organisations/public/sites/{site_key}` (`organisationsGetPublicSite`)
 returns what a site needs to render its forms (name, accepted forms, Turnstile
 site key), never a secret. Superusers manage sites through
-`/api/v1/organisations/admin/sites`; organisation admins read theirs through
+`/api/v1/organisations/admin/sites` (listing needs `organisations.platform.read`,
+create and update `organisations.sites.manage`; superusers hold both). The other
+organisation control-plane routes (`POST /api/v1/organisations`, `PATCH
+/api/v1/organisations/{organisation_id}`, verify, unverify, apps) need
+`organisations.platform.manage` and the reads `organisations.platform.read`;
+member writes under `/{organisation_id}/admin/members` stay superuser-only; organisation admins read theirs through
 `GET /api/v1/organisations/org/sites`.
 
 - `POST /api/v1/contact/public/{site_key}/messages`
@@ -755,7 +760,7 @@ route. Only these self-service routes accept unapproved accounts (`AccountUser`)
 (`GET /setup/staff`) lists approved staff plus accounts that asked.
 HR setup under `/hr/setup/*` (staff, grades, policies, balances, catalogue,
 registration approval) is open to holders of `hr.setup.manage` for the organisation
-they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
+they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/hr/org/staff?organisation_id=` and `GET /api/v1/hr/org/staff/{user_id}?organisation_id=` (`hr.staff.read`, #3790) read the staff list and one staff record for hr.barrels.gd under the same per-organisation rule; a person outside the organisation is a 404. `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
 Superusers keep every organisation. Role bundles
@@ -2328,8 +2333,9 @@ HR operations continue to enforce their own permissions.
 
 `GET /api/v1/hr/me/employment?organisation_id=<id>` returns the caller's own live
 employment in that organisation: `status`, `position`, `department_id`, `department_name`,
-`employment_type`, `start_date`, `end_date` and `leave_balances` (`leave_type`,
-`balance_days`, for every type with a ledger entry). No permission key applies
+`employment_type`, `start_date`, `end_date`, `leave_balances` (`leave_type`,
+`balance_days`, for every type with a ledger entry) and `leave_note_required_types`
+(the leave types that need a reason, so staff forms read the rule from the API, #3725). No permission key applies
 because only the caller's record is read; there is no user parameter, and
 superusers get no shortcut. Leave balances are held per person, not per
 organisation. Each person has at most one employment record, so the balances
@@ -3925,6 +3931,12 @@ is no longer checked by any route, bundles still hold it).
 
 ## Admin console reads (`/auth/admin`, ADR-0070, #2311)
 
+- `POST /auth/admin/roles`, `PATCH`/`DELETE /auth/admin/roles/{role_id}`: need
+  `auth.roles.create`, `.update`, `.delete` (elevated global keys; a superuser holds
+  them, no default role does) and a fresh step-up; a non-superuser holder also needs an
+  MFA session (#3424 B3). A non-superuser holder is also refused (403) creating,
+  renaming to, renaming or deleting a role whose name a notification setting lists in
+  `recipient_roles`, so a key holder cannot redirect or drop notifications.
 - `GET /auth/admin/roles/{role_id}/holders`: superuser only. Plain links plus
   organisation assignments inside their effective window, in one SQL union with
   paging. A plain link has no recorded date, so `since` is null for it.

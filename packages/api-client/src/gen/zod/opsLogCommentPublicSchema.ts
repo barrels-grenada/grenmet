@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * OpsLogCommentPublic
+ */
 export const opsLogCommentPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Entry Id
+   */
   entry_id: z.string(),
+  /**
+   * Author Id
+   */
   author_id: z.uuid(),
-  author_name: z.union([z.string(), z.null()]),
+  /**
+   * Author Name
+   */
+  author_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Text
+   */
   text: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

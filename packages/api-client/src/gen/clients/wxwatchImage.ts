@@ -4,28 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchImageOptions,
-  WxwatchImageResponses,
-} from "../models/WxwatchImage.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchImageResponses = {
+  "307": unknown;
+  "400": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/wxwatch/public/images/{image_id}`
  * @description Image bytes for one GOES image listed by the latest endpoint: the archive file, or a 60-second signed redirect.
  * @summary Download a public satellite image
- * {@link /api/v1/wxwatch/public/images/:image_id}
  */
 export function wxwatchImage<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchImageOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        image_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchImageResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchImageResponses, ThrowOnError>>(
+    apiClient<WxwatchImageResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/public/images/{image_id}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchImageResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

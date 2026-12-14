@@ -11,17 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListEmployeeDeductions } from "../clients/hrListEmployeeDeductions.js";
-import type {
-  HrListEmployeeDeductionsOptions,
-  HrListEmployeeDeductionsStatus200,
-  HrListEmployeeDeductionsStatus400,
-  HrListEmployeeDeductionsStatus401,
-  HrListEmployeeDeductionsStatus403,
-  HrListEmployeeDeductionsStatus404,
-  HrListEmployeeDeductionsStatus409,
-  HrListEmployeeDeductionsStatus422,
-} from "../models/HrListEmployeeDeductions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDeductionsPublic } from "../models/EmployeeDeductionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListEmployeeDeductionsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    organisation_id: string;
+    user_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrListEmployeeDeductionsQueryKey = ({
   query,
@@ -31,28 +35,31 @@ export const hrListEmployeeDeductionsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListEmployeeDeductionsQueryKey = ReturnType<
+export type HrListEmployeeDeductionsQueryKey = ReturnType<
   typeof hrListEmployeeDeductionsQueryKey
 >;
 
 export function hrListEmployeeDeductionsQueryOptions(
   { query }: HrListEmployeeDeductionsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListEmployeeDeductionsQueryKey({ query });
   return queryOptions<
-    HrListEmployeeDeductionsStatus200,
+    EmployeeDeductionsPublic,
     ResponseErrorConfig<
-      | HrListEmployeeDeductionsStatus400
-      | HrListEmployeeDeductionsStatus401
-      | HrListEmployeeDeductionsStatus403
-      | HrListEmployeeDeductionsStatus404
-      | HrListEmployeeDeductionsStatus409
-      | HrListEmployeeDeductionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListEmployeeDeductionsStatus200,
+    EmployeeDeductionsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +75,13 @@ export function hrListEmployeeDeductionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/employee-deductions`
  * @description Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
  * @summary List employee deduction enrolments
- * {@link /api/v1/hr/payroll/employee-deductions}
  */
 export function useHrListEmployeeDeductions<
-  TData = HrListEmployeeDeductionsStatus200,
-  TQueryData = HrListEmployeeDeductionsStatus200,
+  TData = EmployeeDeductionsPublic,
+  TQueryData = EmployeeDeductionsPublic,
   TQueryKey extends QueryKey = HrListEmployeeDeductionsQueryKey,
 >(
   {
@@ -87,14 +94,14 @@ export function useHrListEmployeeDeductions<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListEmployeeDeductionsStatus200,
+        EmployeeDeductionsPublic,
         ResponseErrorConfig<
-          | HrListEmployeeDeductionsStatus400
-          | HrListEmployeeDeductionsStatus401
-          | HrListEmployeeDeductionsStatus403
-          | HrListEmployeeDeductionsStatus404
-          | HrListEmployeeDeductionsStatus409
-          | HrListEmployeeDeductionsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -102,7 +109,16 @@ export function useHrListEmployeeDeductions<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,16 +141,14 @@ export function useHrListEmployeeDeductions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListEmployeeDeductionsStatus400
-      | HrListEmployeeDeductionsStatus401
-      | HrListEmployeeDeductionsStatus403
-      | HrListEmployeeDeductionsStatus404
-      | HrListEmployeeDeductionsStatus409
-      | HrListEmployeeDeductionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * SecurityProof
+ */
 export const securityProofSchema = z.object({
-  password: z.union([z.string().max(128), z.null()]).optional(),
-  code: z.union([z.string().min(6).max(64), z.null()]).optional(),
-  email_code: z.union([z.string().max(16), z.null()]).optional(),
+  /**
+   * Password
+   */
+  password: z.union([z.string().max(128), z.null().nullable()]).optional(),
+  /**
+   * Code
+   */
+  code: z.union([z.string().min(6).max(64), z.null().nullable()]).optional(),
+  /**
+   * Email Code
+   */
+  email_code: z.union([z.string().max(16), z.null().nullable()]).optional(),
 });

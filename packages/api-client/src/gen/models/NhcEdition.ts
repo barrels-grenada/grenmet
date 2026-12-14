@@ -9,9 +9,7 @@ import type { NhcEditionPropertiesKindEnum } from "./NhcEditionPropertiesKindEnu
 
 export type NhcEdition = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   product_key: string;
@@ -26,9 +24,7 @@ export type NhcEdition = {
   valid_start?: string | null;
   valid_end?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   first_received_at: string;
   last_checked_at?: string | null;

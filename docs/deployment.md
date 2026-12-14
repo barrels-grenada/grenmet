@@ -331,6 +331,19 @@ journalctl -u actions.runner.* -n 50
 
 ---
 
+### Database scripts path
+
+`scripts/production/core.sh` (and the PostgreSQL major upgrade script) copy
+`infra/postgres/{init-databases,grant-api-runtime,grant-wxproducts-runtime}.sh` to
+`/opt/grenmet/infra/postgres` (override: `CORE_DB_SCRIPTS_DIR`), overwriting in place, and the
+db container mounts them from there, never from the runner workspace, which other workflows
+(the Database Backup sparse checkout) rewrite (#3917). Do this once on each core host, staging
+and production, before the change merges (`/opt/grenmet` already holds the monitoring revision;
+check whether it is a symlink first): `sudo install -d -o <runner user> -m 0755 /opt/grenmet/infra/postgres`.
+The first deploy after the change recreates the db container automatically because its mount
+sources changed. `pgdata` is a named volume and is kept, the init scripts only run on an empty
+volume, and the old app containers keep serving while the db restarts.
+
 ## Part 3 — First deploy to staging
 
 1. Run `pnpm fix`, `pnpm type-check`, and the pre-merge checks on `dev`.
@@ -576,7 +589,12 @@ Assess migration compatibility before reverting application code.
 
 ## Docs static export (Cloudflare Pages)
 
-`apps/web/docs` (docs.barrels.gd) is a static export (`output: "export"`), like Elections.
+`apps/web/docs` (docs.barrels.gd) is the one docs host and carries Barrels documentation
+only (#2908). The GAA and GMS documents (hurricane plan, department checklists, staff guides)
+are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `public/_redirects`
+sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
+keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
+The docs app is a static export (`output: "export"`), like Elections.
 Cloudflare Pages builds it; the DigitalOcean `web-docs` container keeps serving the same
 `out/` until its removal release.
 
@@ -786,6 +804,20 @@ Settings the projects share (`<app>` is `shopkeeper`, `salesbus` or `janitor`):
 | Preview deployments | None, so pull requests and other branches never build |
 | Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`, `barrels-janitor`), the production branch is `main` and preview deployments are off for every branch (checked through the Pages API, 9 Dec 2026); keep it that way. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
 | Build watch paths | `apps/pwa/<app>/**`, `packages/pwa-kit/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+
+**Staging password gate (#3638).** Traefik's gate covers only the hosts it serves, so the
+three staging Pages apps and the scanner (`scan.staging.barrels.gd`) had none and answered
+200 to anyone. The build step `pwa-kit-staging-gate` (`packages/pwa-kit/scripts/staging-gate.mjs`)
+now adds `out/_worker.js` to a staging build only (Pages branch `staging`, or `STAGING_GATE=1`
+for the scanner's direct upload): basic auth with the realm "GrenMet staging", plus
+`X-Robots-Tag: noindex, nofollow` on every response and in `out/_headers`. A `main` build gets
+neither, so production stays open. The step refuses a gated build that calls the production API.
+Owner step: in each of `barrels-janitor-staging`, `barrels-salesbus-staging`,
+`barrels-shopkeeper-staging` and `printix-scanner-staging`, add the encrypted variable
+`STAGING_BASIC_AUTH` (`user:password`, several entries comma-separated, no comma inside a
+password; the `STAGING_PROBE_CREDENTIALS` value works) in the Production environment, then
+redeploy. Unset, the host answers 503 (closed, never open). Probes and smoke checks send the
+same credentials. Test: `packages/pwa-kit/scripts/staging-gate.test.mjs`.
 
 How a build gets its environment:
 
@@ -1012,7 +1044,7 @@ the end of this section after a host change.
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | GMS Dashboard (`apps/web/gmsdash`) | 3013 | https://gmsdash.barrels.gd | https://gmsdash.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
-| Docs (`apps/web/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean | Live: 200; staging 401 |
 | MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | DigitalOcean | Live: 200; staging 401 |
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |

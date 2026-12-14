@@ -89,7 +89,7 @@ connection. `test_contract.py` fails if a listed path is not a reviewed GET, is
 an app-session route, an admin route or an export. The only writes are the
 sign-in and sign-out of the contract account's own session. The job fails (not
 skips) if the member secrets are missing, and a failure opens or updates one
-issue labelled `live-contract-production`; the next clean run closes it.
+issue labelled `live-contract-production`, but only after two failed nights in a row (one blip stays a red run with a note in the summary; `scripts/ci/contract-alert.mjs`, tests beside it). A failure while the issue is open adds a comment; the next clean run closes it.
 The tracking issue is found by that label and by author (the workflow's bot),
 so a label added by someone else never makes the job comment on or close another
 issue.

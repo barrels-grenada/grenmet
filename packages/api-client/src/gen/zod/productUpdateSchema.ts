@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ProductUpdate
+ */
 export const productUpdateSchema = z.object({
+  /**
+   * Zero Rated
+   */
   zero_rated: z.boolean(),
 });

@@ -5,12 +5,10 @@
 
 /**
  * @description Where the business's Stripe account stands.
- * @type object
  */
 export type ConnectStatusPublic = {
   /**
    * @description False until onboarding has started.
-   * @type boolean
    */
   connected: boolean;
   /**
@@ -22,18 +20,15 @@ export type ConnectStatusPublic = {
   details_submitted: boolean;
   /**
    * @description What Stripe still needs from the business (field names).
-   * @type array
    */
   requirements_due: string[];
   disabled_reason: string | null;
   /**
    * @description The Barrels platform fee on each card charge, in basis points.
-   * @type integer
    */
   platform_fee_bps: number;
   /**
    * @description True when Stripe was read just now; False when Stripe could not be read and the last stored state is shown.
-   * @type boolean
    */
   synced: boolean;
 };

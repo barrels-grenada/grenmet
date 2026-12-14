@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsCloseTillOptions,
-  EventsCloseTillResponses,
-} from "../models/EventsCloseTill.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TillClose } from "../models/TillClose.js";
+import type { TillPublic } from "../models/TillPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCloseTillResponses = {
+  "200": TillPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/outlet/till/close`
  * @description Record the counted cash. The response shows expected cash and the difference.
  * @summary Close my cash till
- * {@link /api/v1/events/manage/:listing_id/outlet/till/close}
  */
 export function eventsCloseTill<ThrowOnError extends boolean = true>(
-  options: Options<EventsCloseTillOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TillClose;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsCloseTillResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsCloseTillResponses, ThrowOnError>>(
+    apiClient<EventsCloseTillResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/{listing_id}/outlet/till/close",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsCloseTillResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

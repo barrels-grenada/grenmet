@@ -4,34 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesCreateRiskAssessmentOptions,
-  CasesCreateRiskAssessmentResponses,
-} from "../models/CasesCreateRiskAssessment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseRiskAssessmentCreate } from "../models/CaseRiskAssessmentCreate.js";
+import type { CaseRiskAssessmentPublic } from "../models/CaseRiskAssessmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesCreateRiskAssessmentResponses = {
+  "201": CaseRiskAssessmentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/risk-assessments`
  * @description `initial` before controls, `residual` after them. The band comes from the programme's grid. Assessments are never changed; assess again instead.
  * @summary Assess the risk of a case
- * {@link /api/v1/cases/org/:programme/cases/:case_id/risk-assessments}
  */
 export function casesCreateRiskAssessment<ThrowOnError extends boolean = true>(
-  options: Options<CasesCreateRiskAssessmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CaseRiskAssessmentCreate;
+      path: {
+        case_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CasesCreateRiskAssessmentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CasesCreateRiskAssessmentResponses, ThrowOnError>
+  >(
+    apiClient<CasesCreateRiskAssessmentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/risk-assessments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CasesCreateRiskAssessmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

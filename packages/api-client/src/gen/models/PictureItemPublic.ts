@@ -5,16 +5,13 @@
 
 /**
  * @description One thing in a section: a title and times only, never personal details.
- * @type object
  */
 export type PictureItemPublic = {
   id: string;
   title: string;
   severity: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   occurred_at: string;
   valid_until?: string | null;

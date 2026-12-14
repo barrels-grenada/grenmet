@@ -5,7 +5,6 @@
 
 /**
  * @description A single request validation failure.
- * @type object
  */
 export type ValidationErrorItem = {
   type: string;

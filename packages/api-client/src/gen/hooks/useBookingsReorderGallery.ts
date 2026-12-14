@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsReorderGallery } from "../clients/bookingsReorderGallery.js";
-import type {
-  BookingsReorderGalleryOptions,
-  BookingsReorderGalleryStatus200,
-  BookingsReorderGalleryStatus400,
-  BookingsReorderGalleryStatus401,
-  BookingsReorderGalleryStatus403,
-  BookingsReorderGalleryStatus404,
-  BookingsReorderGalleryStatus409,
-  BookingsReorderGalleryStatus422,
-} from "../models/BookingsReorderGallery.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingGalleryPhotoPublic } from "../models/BookingGalleryPhotoPublic.js";
+import type { BookingOrder } from "../models/BookingOrder.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsReorderGalleryStatus200 = BookingGalleryPhotoPublic[];
+
+type BookingsReorderGalleryOptions = {
+  body: BookingOrder;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsReorderGalleryMutationKey = () =>
   [{ url: "/api/v1/bookings/org/gallery/order" }] as const;
 
 export function bookingsReorderGalleryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsReorderGalleryMutationKey();
   return mutationOptions<
     BookingsReorderGalleryStatus200,
     ResponseErrorConfig<
-      | BookingsReorderGalleryStatus400
-      | BookingsReorderGalleryStatus401
-      | BookingsReorderGalleryStatus403
-      | BookingsReorderGalleryStatus404
-      | BookingsReorderGalleryStatus409
-      | BookingsReorderGalleryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReorderGalleryOptions,
     TContext
@@ -57,27 +65,36 @@ export function bookingsReorderGalleryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/bookings/org/gallery/order`
  * @description Set the gallery order: each photograph's `sort_order` becomes its position. Every id must be one of this business's photographs, else 404. A member needs `bookings.gallery.reorder` (owners and admins hold it).
  * @summary Reorder gallery photographs
- * {@link /api/v1/bookings/org/gallery/order}
  */
 export function useBookingsReorderGallery<TContext>(
   options: {
     mutation?: UseMutationOptions<
       BookingsReorderGalleryStatus200,
       ResponseErrorConfig<
-        | BookingsReorderGalleryStatus400
-        | BookingsReorderGalleryStatus401
-        | BookingsReorderGalleryStatus403
-        | BookingsReorderGalleryStatus404
-        | BookingsReorderGalleryStatus409
-        | BookingsReorderGalleryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsReorderGalleryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,12 +108,12 @@ export function useBookingsReorderGallery<TContext>(
   ) as UseMutationOptions<
     BookingsReorderGalleryStatus200,
     ResponseErrorConfig<
-      | BookingsReorderGalleryStatus400
-      | BookingsReorderGalleryStatus401
-      | BookingsReorderGalleryStatus403
-      | BookingsReorderGalleryStatus404
-      | BookingsReorderGalleryStatus409
-      | BookingsReorderGalleryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReorderGalleryOptions,
     TContext
@@ -105,12 +122,12 @@ export function useBookingsReorderGallery<TContext>(
   return useMutation<
     BookingsReorderGalleryStatus200,
     ResponseErrorConfig<
-      | BookingsReorderGalleryStatus400
-      | BookingsReorderGalleryStatus401
-      | BookingsReorderGalleryStatus403
-      | BookingsReorderGalleryStatus404
-      | BookingsReorderGalleryStatus409
-      | BookingsReorderGalleryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReorderGalleryOptions,
     TContext
@@ -124,12 +141,12 @@ export function useBookingsReorderGallery<TContext>(
   ) as UseMutationResult<
     BookingsReorderGalleryStatus200,
     ResponseErrorConfig<
-      | BookingsReorderGalleryStatus400
-      | BookingsReorderGalleryStatus401
-      | BookingsReorderGalleryStatus403
-      | BookingsReorderGalleryStatus404
-      | BookingsReorderGalleryStatus409
-      | BookingsReorderGalleryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReorderGalleryOptions,
     TContext

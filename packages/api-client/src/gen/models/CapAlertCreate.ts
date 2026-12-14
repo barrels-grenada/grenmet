@@ -15,18 +15,15 @@ export type CapAlertCreate = {
   sent?: string | null;
   /**
    * @default 'Draft'
-   * @type string | undefined
    */
   status?: CapStatus;
   /**
    * @default 'Alert'
-   * @type string | undefined
    */
   msg_type?: CapMessageType;
   source?: string | null;
   /**
    * @default 'Public'
-   * @type string | undefined
    */
   scope?: CapScope;
   restriction?: string | null;

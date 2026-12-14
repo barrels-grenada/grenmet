@@ -4,30 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsSellOutletTicketsOptions,
-  EventsSellOutletTicketsResponses,
-} from "../models/EventsSellOutletTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OutletSale } from "../models/OutletSale.js";
+import type { OutletSaleCreate } from "../models/OutletSaleCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsSellOutletTicketsResponses = {
+  "201": OutletSale;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/outlet/sales`
  * @description Issue tickets against the shared inventory and record the cash collected. Needs an open till. The buyer needs no account.
  * @summary Sell tickets for cash
- * {@link /api/v1/events/manage/:listing_id/outlet/sales}
  */
 export function eventsSellOutletTickets<ThrowOnError extends boolean = true>(
-  options: Options<EventsSellOutletTicketsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OutletSaleCreate;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsSellOutletTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsSellOutletTicketsResponses, ThrowOnError>
+  >(
+    apiClient<EventsSellOutletTicketsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/{listing_id}/outlet/sales",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsSellOutletTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -27,6 +27,7 @@ const EMPLOYMENT = {
   start_date: "2024-03-01",
   end_date: null,
   leave_balances: [{ leave_type: "VACATION", balance_days: "12.50" }],
+  leave_note_required_types: ["OTHER", "JURY_DUTY"],
 };
 
 const server = setupServer();
@@ -64,6 +65,7 @@ describe("loadMyEmployment", () => {
         status: "ACTIVE",
         position: "Forecaster",
         leave_balances: [{ leave_type: "VACATION", balance_days: "12.50" }],
+        leave_note_required_types: ["OTHER", "JURY_DUTY"],
       },
     });
     expect(reportError).not.toHaveBeenCalled();

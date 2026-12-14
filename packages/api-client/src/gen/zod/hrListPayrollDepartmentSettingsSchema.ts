@@ -8,32 +8,55 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payrollDepartmentSettingsPublicSchema } from "./payrollDepartmentSettingsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListPayrollDepartmentSettingsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * PayrollDepartmentSettingsPublic
+ */
 export const hrListPayrollDepartmentSettingsStatus200Schema =
   payrollDepartmentSettingsPublicSchema;
 
-export const hrListPayrollDepartmentSettingsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayrollDepartmentSettingsStatus400Schema = apiErrorSchema;
 
-export const hrListPayrollDepartmentSettingsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayrollDepartmentSettingsStatus401Schema = apiErrorSchema;
 
-export const hrListPayrollDepartmentSettingsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayrollDepartmentSettingsStatus403Schema = apiErrorSchema;
 
-export const hrListPayrollDepartmentSettingsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayrollDepartmentSettingsStatus404Schema = apiErrorSchema;
 
-export const hrListPayrollDepartmentSettingsStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayrollDepartmentSettingsStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListPayrollDepartmentSettingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListPayrollDepartmentSettingsResponseSchema =
   hrListPayrollDepartmentSettingsStatus200Schema;
@@ -48,5 +71,5 @@ export const hrListPayrollDepartmentSettingsErrorSchema = z.union([
 ]);
 
 export const hrListPayrollDepartmentSettingsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  organisation_id: hrListPayrollDepartmentSettingsQueryOrganisationIdSchema,
 });

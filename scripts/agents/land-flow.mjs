@@ -125,6 +125,44 @@ function pause(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+function positive(value, name) {
+  const parsed = Number(value);
+  if (!(Number.isFinite(parsed) && parsed > 0))
+    throw new Error(`${name} takes a positive number`);
+  return parsed;
+}
+
+// Flags that take the next argument: each sets its option from that value.
+const VALUE_OPTIONS = {
+  "--no-ui-check": (options, value) => {
+    const reason = (value ?? "").trim();
+    if (!reason || reason.startsWith("--"))
+      throw new Error('--no-ui-check takes a reason: --no-ui-check "<why>"');
+    options.noUiCheck = reason;
+  },
+  "--repo": (options, value) => {
+    options.repo = value ?? "";
+  },
+  "--tokens-file": (options, value) => {
+    options.tokensFile = resolve(value ?? "");
+  },
+  "--trust": (options, value) => {
+    options.trust = (value ?? "")
+      .split(",")
+      .map((login) => login.trim().toLowerCase())
+      .filter(Boolean);
+  },
+  "--worktree": (options, value) => {
+    options.worktree = resolve(value ?? "");
+  },
+  "--wait-minutes": (options, value) => {
+    options.waitMinutes = positive(value, "--wait-minutes");
+  },
+  "--poll-seconds": (options, value) => {
+    options.pollSeconds = positive(value, "--poll-seconds");
+  },
+};
+
 export function parseArgs(argv) {
   const options = {
     clean: true,
@@ -135,35 +173,12 @@ export function parseArgs(argv) {
     worktree: process.cwd(),
   };
   let number;
-  const positive = (value, name) => {
-    const parsed = Number(value);
-    if (!(Number.isFinite(parsed) && parsed > 0))
-      throw new Error(`${name} takes a positive number`);
-    return parsed;
-  };
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--no-clean") options.clean = false;
-    else if (arg === "--no-ui-check") {
-      const reason = (argv[++index] ?? "").trim();
-      if (!reason || reason.startsWith("--"))
-        throw new Error('--no-ui-check takes a reason: --no-ui-check "<why>"');
-      options.noUiCheck = reason;
-    } else if (arg === "--repo") options.repo = argv[++index] ?? "";
-    else if (arg === "--tokens-file")
-      options.tokensFile = resolve(argv[++index] ?? "");
-    else if (arg === "--trust")
-      options.trust = (argv[++index] ?? "")
-        .split(",")
-        .map((login) => login.trim().toLowerCase())
-        .filter(Boolean);
-    else if (arg === "--worktree")
-      options.worktree = resolve(argv[++index] ?? "");
-    else if (arg === "--wait-minutes")
-      options.waitMinutes = positive(argv[++index], "--wait-minutes");
-    else if (arg === "--poll-seconds")
-      options.pollSeconds = positive(argv[++index], "--poll-seconds");
+    else if (Object.hasOwn(VALUE_OPTIONS, arg))
+      VALUE_OPTIONS[arg](options, argv[++index]);
     else if (number === undefined && PR_NUMBER.test(arg)) number = Number(arg);
     else throw new Error(`unexpected argument '${clean(arg)}'`);
   }
@@ -590,6 +605,18 @@ function defaultGit(args, cwd) {
   return { status: result.status ?? 1, stdout: result.stdout ?? "" };
 }
 
+/** The repo root ("") and every app or package folder that may hold generated output. */
+function generatedRoots(path, kind, list) {
+  const roots = [""];
+  for (const parent of GENERATED_PARENTS) {
+    if (kind(join(path, parent)) !== "directory") continue;
+    for (const entry of list(join(path, parent)))
+      if (kind(join(path, parent, entry)) === "directory")
+        roots.push(join(parent, entry));
+  }
+  return roots;
+}
+
 /** Removes regenerable folders from a linked worktree with a clean tree. */
 export function cleanWorktree(
   path,
@@ -614,13 +641,7 @@ export function cleanWorktree(
   if (status.status !== 0 || status.stdout.trim() !== "")
     return { removed: [], why: "git status is not empty" };
   const removed = [];
-  const roots = [""];
-  for (const parent of GENERATED_PARENTS)
-    if (kind(join(path, parent)) === "directory")
-      for (const entry of list(join(path, parent)))
-        if (kind(join(path, parent, entry)) === "directory")
-          roots.push(join(parent, entry));
-  for (const root of roots)
+  for (const root of generatedRoots(path, kind, list))
     for (const name of GENERATED) {
       const target = join(path, root, name);
       if (!exists(target) || kind(target) !== "directory") continue;
@@ -758,49 +779,16 @@ function reviewWord(report) {
 
 const tidy = (lines) => lines.filter((line) => line.length > 0);
 
-export function run(
-  argv,
-  {
-    gh = defaultGh,
-    log = console.log,
-    wait = pause,
-    now = Date.now,
-    gate,
-    find,
-    land = landRun,
-    clean: cleaner = cleanWorktree,
-    planOf = loadDevPlan,
-  } = {}
-) {
-  const options = parseArgs(argv);
-  const started = now();
-  const say = (step, text) => log(`[${step}] ${text}`);
-  let ciRounds = 0;
-  let reviews = 0;
-  let head = "unknown";
-  let uiSkipped = false;
-  let uiState = "";
-  let uiNotRendered = "";
-  const finish = (code, outcome) => {
-    const seconds = Math.round((now() - started) / MS);
-    const skipped = uiSkipped
-      ? ` ui_check_skipped="${clean(options.noUiCheck, LINE_LIMIT).replaceAll('"', "'")}"`
-      : "";
-    log(
-      `LAND-SUMMARY pr=${options.number} head=${head} ci_rounds=${ciRounds} review_rounds=${reviews} wall=${seconds}s outcome=${outcome}${uiState ? ` ui_check="${uiState}"` : ""}${uiNotRendered ? ` ui_not_rendered="${uiNotRendered}"` : ""}${skipped}${options.dryRun ? " dry-run" : ""}`
-    );
-    return code;
-  };
-  if (options.dryRun)
-    say("plan", "dry run: nothing is posted, merged or removed");
-
-  // 1 and 2: CI.
-  const ci = waitForCi(gh, options, { now, wait });
+/** Step 1 and 2 waiting: a code to stop with, or undefined when CI finished. */
+function ciWaitStop(ctx) {
+  const { options, say, finish, state } = ctx;
+  const ci = waitForCi(ctx.gh, options, { now: ctx.now, wait: ctx.wait });
+  ctx.ci = ci;
   if (ci.state === "unreadable") {
     say("ci", "could not read the PR or its checks from GitHub");
     return finish(EXIT.WAIT, "unreadable");
   }
-  head = ci.head ?? head;
+  state.head = ci.head ?? state.head;
   if (ci.state === "closed") {
     say("ci", `the PR is ${clean(ci.state)}, not open`);
     return finish(EXIT.BLOCKED, "not-open");
@@ -812,120 +800,140 @@ export function run(
     );
     return finish(EXIT.WAIT, "ci-timeout");
   }
-  const comments = issueComments(gh, options.repo, options.number);
-  const me = json(gh, ["api", "user"])?.login;
-  reviews = reviewRounds(comments, trustedLogins(options, me));
-  if (ci.outcome === "fail") {
-    const trust = readTrust(gh, options.repo, options.number);
-    say("ci", `FAIL: ${ci.summary.failing.join(", ")}`);
-    if (trust === null) {
-      say(
-        "ci",
-        "cannot count repair rounds (account or commits unreadable); stop and report"
-      );
-      return finish(EXIT.STOP, "stop-and-report");
-    }
-    const round = ciRound(comments, head, trust);
-    ciRounds = round.round;
-    say("ci", DATA_NOTICE);
-    describeFailures(gh, options.repo, failedRunIds(ci.checks), say);
-    if (round.stop) {
-      say(
-        "ci",
-        `stop and report: ${MAX_REPAIR_ROUNDS} repair rounds are used and the head still fails`
-      );
-      return finish(EXIT.STOP, "stop-and-report");
-    }
-    if (!(round.recorded || options.dryRun)) {
-      const posted = gh([
-        "pr",
-        "comment",
-        String(options.number),
-        "--repo",
-        options.repo,
-        "--body",
-        `CI failed on this head; repair round ${round.round} of ${MAX_REPAIR_ROUNDS}.\n\n<!-- land-flow:ci-failed head=${head} -->`,
-      ]);
-      if (posted.status !== 0) {
-        say(
-          "ci",
-          "could not record the repair round on the PR; stop and report"
-        );
-        return finish(EXIT.STOP, "stop-and-report");
-      }
-    }
+}
+
+/** CI failed on this head: count and record the repair round, then stop. */
+function ciFailedStop(ctx) {
+  const { options, say, finish, state, gh, ci, comments } = ctx;
+  const trust = readTrust(gh, options.repo, options.number);
+  say("ci", `FAIL: ${ci.summary.failing.join(", ")}`);
+  if (trust === null) {
     say(
       "ci",
-      `repair round ${round.round} of ${MAX_REPAIR_ROUNDS}: fix, push, run land-flow again`
+      "cannot count repair rounds (account or commits unreadable); stop and report"
     );
-    return finish(EXIT.CI_FAILED, "ci-failed");
+    return finish(EXIT.STOP, "stop-and-report");
   }
-  ciRounds = failedHeads(
-    comments,
+  const round = ciRound(comments, state.head, trust);
+  state.ciRounds = round.round;
+  say("ci", DATA_NOTICE);
+  describeFailures(gh, options.repo, failedRunIds(ci.checks), say);
+  if (round.stop) {
+    say(
+      "ci",
+      `stop and report: ${MAX_REPAIR_ROUNDS} repair rounds are used and the head still fails`
+    );
+    return finish(EXIT.STOP, "stop-and-report");
+  }
+  if (!(round.recorded || options.dryRun)) {
+    const posted = gh([
+      "pr",
+      "comment",
+      String(options.number),
+      "--repo",
+      options.repo,
+      "--body",
+      `CI failed on this head; repair round ${round.round} of ${MAX_REPAIR_ROUNDS}.\n\n<!-- land-flow:ci-failed head=${state.head} -->`,
+    ]);
+    if (posted.status !== 0) {
+      say("ci", "could not record the repair round on the PR; stop and report");
+      return finish(EXIT.STOP, "stop-and-report");
+    }
+  }
+  say(
+    "ci",
+    `repair round ${round.round} of ${MAX_REPAIR_ROUNDS}: fix, push, run land-flow again`
+  );
+  return finish(EXIT.CI_FAILED, "ci-failed");
+}
+
+function ciStop(ctx) {
+  const { options, say, state, gh } = ctx;
+  const waited = ciWaitStop(ctx);
+  if (waited !== undefined) return waited;
+  const { ci } = ctx;
+  ctx.comments = issueComments(gh, options.repo, options.number);
+  ctx.me = json(gh, ["api", "user"])?.login;
+  state.reviews = reviewRounds(ctx.comments, trustedLogins(options, ctx.me));
+  if (ci.outcome === "fail") return ciFailedStop(ctx);
+  state.ciRounds = failedHeads(
+    ctx.comments,
     readTrust(gh, options.repo, options.number)
   ).size;
-  say("ci", `pass on ${head.slice(0, 12)} (${ci.summary.total} checks)`);
+  say("ci", `pass on ${state.head.slice(0, 12)} (${ci.summary.total} checks)`);
+}
 
-  // UI gate: a changed covered app needs a passing browser check for this head.
+/** The --no-ui-check override: post it on the PR; a code when that fails. */
+function uiOverrideStop(ctx, ui) {
+  const { options, say, finish, state, gh } = ctx;
+  state.uiSkipped = true;
+  say(
+    "ui",
+    `WARNING: UI check skipped (${clean(options.noUiCheck, LINE_LIMIT)}); would block: ${ui.reason}`
+  );
+  if (options.dryRun) return;
+  const posted = gh([
+    "pr",
+    "comment",
+    String(options.number),
+    "--repo",
+    options.repo,
+    "--body",
+    `UI check skipped with --no-ui-check on head ${state.head}: ${clean(options.noUiCheck, LINE_LIMIT)}\n\nWould have blocked: ${ui.reason}`,
+  ]);
+  if (posted.status !== 0) {
+    say("ui", "could not record the override on the PR; not merging");
+    return finish(EXIT.BLOCKED, "ui-override-unrecorded");
+  }
+}
+
+/** UI gate: a changed covered app needs a passing browser check for this head. */
+function uiStop(ctx, planOf) {
+  const { options, say, finish, state } = ctx;
   const ui = uiCheck(
-    gh,
+    ctx.gh,
     options.repo,
     options.number,
-    head,
-    comments,
+    state.head,
+    ctx.comments,
     planOf(options.worktree)
   );
   if (ui.uncovered.length > 0) {
-    uiState = `not-covered:${ui.uncovered.join(",")}`;
+    state.uiState = `not-covered:${ui.uncovered.join(",")}`;
     say("ui", `not covered: ${ui.uncovered.join(", ")}`);
   }
   if (ui.notRendered.length > 0) {
-    uiNotRendered = ui.notRendered.join(",");
+    state.uiNotRendered = ui.notRendered.join(",");
     say(
       "ui",
-      `not rendered (sign-in redirect, recorded not blocked): ${uiNotRendered}`
+      `not rendered (sign-in redirect, recorded not blocked): ${state.uiNotRendered}`
     );
   }
-  if (ui.status === "none")
+  if (ui.status === "none") {
     say("ui", "no UI files changed, no browser check needed");
-  else if (ui.status === "pass")
+    return;
+  }
+  if (ui.status === "pass") {
     say(
       "ui",
       ui.apps.length > 0
         ? `UI smoke passed on this head (${ui.apps.join(", ")})`
         : "no covered app changed"
     );
-  else if (options.noUiCheck) {
-    uiSkipped = true;
-    say(
-      "ui",
-      `WARNING: UI check skipped (${clean(options.noUiCheck, LINE_LIMIT)}); would block: ${ui.reason}`
-    );
-    if (!options.dryRun) {
-      const posted = gh([
-        "pr",
-        "comment",
-        String(options.number),
-        "--repo",
-        options.repo,
-        "--body",
-        `UI check skipped with --no-ui-check on head ${head}: ${clean(options.noUiCheck, LINE_LIMIT)}\n\nWould have blocked: ${ui.reason}`,
-      ]);
-      if (posted.status !== 0) {
-        say("ui", "could not record the override on the PR; not merging");
-        return finish(EXIT.BLOCKED, "ui-override-unrecorded");
-      }
-    }
-  } else {
-    say("ui", `blocked: ${ui.reason}`);
-    return finish(EXIT.BLOCKED, "ui-check-missing");
+    return;
   }
+  if (options.noUiCheck) return uiOverrideStop(ctx, ui);
+  say("ui", `blocked: ${ui.reason}`);
+  return finish(EXIT.BLOCKED, "ui-check-missing");
+}
 
-  // 3 and 4: bot comments, then the land.mjs verdict.
-  const loaded = loadPull(options.number, options.repo, gh, wait);
+/** Step 3 and 4: bot comments, then the land.mjs verdict. */
+function botsStop(ctx, find) {
+  const { options, say, finish, state, gh } = ctx;
+  const loaded = loadPull(options.number, options.repo, gh, ctx.wait);
   const report = evaluate(loaded, { find, repo: options.repo });
-  if (report.head !== ci.head) {
-    head = report.head ?? head;
+  if (report.head !== ctx.ci.head) {
+    state.head = report.head ?? state.head;
     say(
       "gates",
       "head changed while the flow ran; run it again on the new head"
@@ -933,8 +941,8 @@ export function run(
     return finish(EXIT.BLOCKED, "head-changed");
   }
   const bots = report.comments.lines;
-  const alerts = FULL_SHA.test(head)
-    ? codeScanning(gh, options.repo, options.number, head.toLowerCase())
+  const alerts = FULL_SHA.test(state.head)
+    ? codeScanning(gh, options.repo, options.number, state.head.toLowerCase())
     : null;
   say("bots", DATA_NOTICE);
   say(
@@ -952,29 +960,34 @@ export function run(
   );
   if (report.verdictKind !== "READY")
     return finish(report.exitCode, report.verdictKind.toLowerCase());
+}
 
-  // 4 and 5: review gate, then the pinned merge (land.mjs).
+/** Step 4 and 5: review gate, then the pinned merge (land.mjs). */
+function mergeStop(ctx, { find, gate, land }) {
+  const { options, say, finish, state } = ctx;
   const captured = [];
-  const landArgs = [
-    String(options.number),
-    "--repo",
-    options.repo,
-    options.dryRun ? "--gate" : "--merge",
-  ];
-  const code = land(landArgs, {
-    find,
-    gate,
-    gh,
-    log: (text) => captured.push(text),
-    wait,
-  });
+  const code = land(
+    [
+      String(options.number),
+      "--repo",
+      options.repo,
+      options.dryRun ? "--gate" : "--merge",
+    ],
+    {
+      find,
+      gate,
+      gh: ctx.gh,
+      log: (text) => captured.push(text),
+      wait: ctx.wait,
+    }
+  );
   const lines = captured.join("\n").split(LINE_BREAK);
   const gateLine = lines.find((line) => line.startsWith("Gate:"));
   say("gates", clean(gateLine ?? "Gate: no line", LINE_LIMIT));
   if (options.dryRun) {
     say(
       "merge",
-      `would run: gh pr merge ${options.number} --repo ${options.repo} --merge --match-head-commit ${head} (joins the merge queue when dev has one)`
+      `would run: gh pr merge ${options.number} --repo ${options.repo} --merge --match-head-commit ${state.head} (joins the merge queue when dev has one)`
     );
     say("dev", "would wait for the dev run of the merge commit");
     say("clean", `would clean ${options.worktree} if the dev run is clean`);
@@ -985,36 +998,49 @@ export function run(
   if (code === EXIT.WAIT && lines.at(-1)?.startsWith("QUEUED"))
     return finish(code, "queued");
   if (code !== EXIT.READY) return finish(code, "not-merged");
+}
 
-  // 5: the run record on the PR, then the dev run of the merge commit.
+/** Step 5: the run record on the PR. */
+function postRecord(ctx) {
+  const { options, say, state, gh } = ctx;
   const afterComments = issueComments(gh, options.repo, options.number);
   const tokens = readRoles(options.tokensFile);
   const record = {
-    browser_check: hasBrowserCheck(afterComments, head, gh, options.repo),
-    ci_rounds: ciRounds,
-    head,
+    browser_check: hasBrowserCheck(afterComments, state.head, gh, options.repo),
+    ci_rounds: state.ciRounds,
+    head: state.head,
     kind: "pr",
     pr: options.number,
-    review_rounds: reviews,
-    wall_seconds: Math.round((now() - started) / MS),
+    review_rounds: state.reviews,
+    wall_seconds: Math.round((ctx.now() - ctx.started) / MS),
     ...(tokens.roles ? { roles: tokens.roles } : {}),
   };
-  if (!me) say("record", "could not tell who is signed in to gh; not posted");
-  else if (FULL_SHA.test(head)) {
-    const posted = postPrRecord(
-      gh,
-      options,
-      record,
-      afterComments,
-      String(me).toLowerCase()
-    );
-    say(
-      "record",
-      posted.ok
-        ? `${posted.updated ? "updated" : "posted"} the run record on #${options.number} (tokens: ${tokens.roles ? "recorded" : `not recorded, ${tokens.why}`})`
-        : "could not post the run record; post it by hand"
-    );
-  } else say("record", "head unknown; not posted");
+  if (!ctx.me) {
+    say("record", "could not tell who is signed in to gh; not posted");
+    return;
+  }
+  if (!FULL_SHA.test(state.head)) {
+    say("record", "head unknown; not posted");
+    return;
+  }
+  const posted = postPrRecord(
+    gh,
+    options,
+    record,
+    afterComments,
+    String(ctx.me).toLowerCase()
+  );
+  say(
+    "record",
+    posted.ok
+      ? `${posted.updated ? "updated" : "posted"} the run record on #${options.number} (tokens: ${tokens.roles ? "recorded" : `not recorded, ${tokens.why}`})`
+      : "could not post the run record; post it by hand"
+  );
+}
+
+/** Step 5: the dev run of the merge commit; a code when dev is not clean. */
+function devStop(ctx) {
+  const { options, say, finish, gh } = ctx;
   const after = json(gh, [
     "pr",
     "view",
@@ -1029,7 +1055,7 @@ export function run(
     say("dev", "merged, but the merge commit could not be read; check dev");
     return finish(EXIT.MERGE_UNCONFIRMED, "merged-dev-unknown");
   }
-  const dev = waitForDev(gh, options, sha, { now, wait });
+  const dev = waitForDev(gh, options, sha, { now: ctx.now, wait: ctx.wait });
   if (dev.state === "timeout") {
     say("dev", `no finished dev run for ${sha.slice(0, 12)} yet; check dev`);
     return finish(EXIT.WAIT, "merged-dev-pending");
@@ -1049,18 +1075,90 @@ export function run(
     return finish(EXIT.DEV_FAILED, "merged-dev-failed");
   }
   say("dev", `clean on ${sha.slice(0, 12)}`);
+}
 
-  // 6: clean the worktree.
-  if (options.clean) {
-    const result = cleaner(options.worktree);
-    say(
-      "clean",
-      result.removed.length > 0
-        ? `removed ${result.removed.join(", ")}`
-        : `nothing removed (${result.why || "no regenerable folders"})`
+/** Step 6: clean the worktree. */
+function cleanStep(ctx, cleaner) {
+  const { options, say } = ctx;
+  if (!options.clean) {
+    say("clean", "skipped (--no-clean)");
+    return;
+  }
+  const result = cleaner(options.worktree);
+  say(
+    "clean",
+    result.removed.length > 0
+      ? `removed ${result.removed.join(", ")}`
+      : `nothing removed (${result.why || "no regenerable folders"})`
+  );
+}
+
+function startFlow(options, { gh, log, wait, now }) {
+  const started = now();
+  const state = {
+    ciRounds: 0,
+    head: "unknown",
+    reviews: 0,
+    uiNotRendered: "",
+    uiSkipped: false,
+    uiState: "",
+  };
+  const finish = (code, outcome) => {
+    const seconds = Math.round((now() - started) / MS);
+    const skipped = state.uiSkipped
+      ? ` ui_check_skipped="${clean(options.noUiCheck, LINE_LIMIT).replaceAll('"', "'")}"`
+      : "";
+    log(
+      `LAND-SUMMARY pr=${options.number} head=${state.head} ci_rounds=${state.ciRounds} review_rounds=${state.reviews} wall=${seconds}s outcome=${outcome}${state.uiState ? ` ui_check="${state.uiState}"` : ""}${state.uiNotRendered ? ` ui_not_rendered="${state.uiNotRendered}"` : ""}${skipped}${options.dryRun ? " dry-run" : ""}`
     );
-  } else say("clean", "skipped (--no-clean)");
-  return finish(EXIT.READY, "merged");
+    return code;
+  };
+  return {
+    options,
+    gh,
+    wait,
+    now,
+    started,
+    state,
+    finish,
+    say: (step, text) => log(`[${step}] ${text}`),
+  };
+}
+
+export function run(
+  argv,
+  {
+    gh = defaultGh,
+    log = console.log,
+    wait = pause,
+    now = Date.now,
+    gate,
+    find,
+    land = landRun,
+    clean: cleaner = cleanWorktree,
+    planOf = loadDevPlan,
+  } = {}
+) {
+  const options = parseArgs(argv);
+  const ctx = startFlow(options, { gh, log, wait, now });
+  if (options.dryRun)
+    ctx.say("plan", "dry run: nothing is posted, merged or removed");
+  const stops = [
+    () => ciStop(ctx),
+    () => uiStop(ctx, planOf),
+    () => botsStop(ctx, find),
+    () => mergeStop(ctx, { find, gate, land }),
+    () => {
+      postRecord(ctx);
+      return devStop(ctx);
+    },
+  ];
+  for (const step of stops) {
+    const code = step();
+    if (code !== undefined) return code;
+  }
+  cleanStep(ctx, cleaner);
+  return ctx.finish(EXIT.READY, "merged");
 }
 
 function invokedDirectly() {

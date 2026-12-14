@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * WorkflowAction
+ */
 export const workflowActionSchema = z.enum([
   "SUBMIT",
   "APPROVE",

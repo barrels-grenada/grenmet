@@ -11,24 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxwatchRegisterDerivation } from "../clients/wxwatchRegisterDerivation.js";
-import type {
-  WxwatchRegisterDerivationOptions,
-  WxwatchRegisterDerivationStatus200,
-  WxwatchRegisterDerivationStatus422,
-} from "../models/WxwatchRegisterDerivation.js";
+import type { DerivationInput } from "../models/DerivationInput.js";
+import type { DerivationResult } from "../models/DerivationResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchRegisterDerivationOptions = {
+  body: DerivationInput;
+  path?: never;
+  query?: never;
+  headers?: {
+    authorization?: string | null;
+  };
+};
 
 export const wxwatchRegisterDerivationMutationKey = () =>
   [{ url: "/api/v1/wxwatch/derivations" }] as const;
 
 export function wxwatchRegisterDerivationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxwatchRegisterDerivationMutationKey();
   return mutationOptions<
-    WxwatchRegisterDerivationStatus200,
-    ResponseErrorConfig<WxwatchRegisterDerivationStatus422>,
+    DerivationResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchRegisterDerivationOptions,
     TContext
   >({
@@ -45,20 +55,29 @@ export function wxwatchRegisterDerivationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxwatch/derivations`
  * @description Records a derived image relationship and provenance for an ingested weather asset.
  * @summary Register a derived weather image
- * {@link /api/v1/wxwatch/derivations}
  */
 export function useWxwatchRegisterDerivation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxwatchRegisterDerivationStatus200,
-      ResponseErrorConfig<WxwatchRegisterDerivationStatus422>,
+      DerivationResult,
+      ResponseErrorConfig<ValidationErrorResponse>,
       WxwatchRegisterDerivationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -70,15 +89,15 @@ export function useWxwatchRegisterDerivation<TContext>(
   const baseOptions = wxwatchRegisterDerivationMutationOptions(
     config
   ) as UseMutationOptions<
-    WxwatchRegisterDerivationStatus200,
-    ResponseErrorConfig<WxwatchRegisterDerivationStatus422>,
+    DerivationResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchRegisterDerivationOptions,
     TContext
   >;
 
   return useMutation<
-    WxwatchRegisterDerivationStatus200,
-    ResponseErrorConfig<WxwatchRegisterDerivationStatus422>,
+    DerivationResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchRegisterDerivationOptions,
     TContext
   >(
@@ -89,8 +108,8 @@ export function useWxwatchRegisterDerivation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxwatchRegisterDerivationStatus200,
-    ResponseErrorConfig<WxwatchRegisterDerivationStatus422>,
+    DerivationResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchRegisterDerivationOptions,
     TContext
   >;

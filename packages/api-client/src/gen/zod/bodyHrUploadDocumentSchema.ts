@@ -6,17 +6,61 @@
 import * as z from "zod";
 import { documentCategorySchema } from "./documentCategorySchema.js";
 
+/**
+ * Body_hrUploadDocument
+ */
 export const bodyHrUploadDocumentSchema = z.object({
-  file: z.instanceof(Blob).describe("The document to store"),
+  /**
+   * File
+   * The document to store
+   */
+  file: z.instanceof(Blob),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Title
+   */
   title: z.string().min(1).max(255),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * DocumentCategory
+   */
   category: documentCategorySchema.optional().default("OTHER"),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
-  issued_date: z.union([z.iso.date(), z.null()]).optional(),
-  expiry_date: z.union([z.iso.date(), z.null()]).optional(),
-  issuing_authority: z.union([z.string().max(255), z.null()]).optional(),
-  reference_number: z.union([z.string().max(120), z.null()]).optional(),
-  entity_type: z.union([z.string(), z.null()]).optional(),
-  entity_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Issued Date
+   */
+  issued_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Expiry Date
+   */
+  expiry_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Issuing Authority
+   */
+  issuing_authority: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  /**
+   * Reference Number
+   */
+  reference_number: z
+    .union([z.string().max(120), z.null().nullable()])
+    .optional(),
+  /**
+   * Entity Type
+   */
+  entity_type: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Entity Id
+   */
+  entity_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

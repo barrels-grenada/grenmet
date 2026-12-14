@@ -11,37 +11,42 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetGroup } from "../clients/eventsGetGroup.js";
-import type {
-  EventsGetGroupOptions,
-  EventsGetGroupStatus200,
-  EventsGetGroupStatus401,
-  EventsGetGroupStatus404,
-  EventsGetGroupStatus422,
-} from "../models/EventsGetGroup.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GroupDetail } from "../models/GroupDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetGroupOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsGetGroupQueryKey = ({
   path,
 }: Omit<EventsGetGroupOptions, "headers">) =>
   [{ url: "/api/v1/events/groups/:slug", params: path }] as const;
 
-type EventsGetGroupQueryKey = ReturnType<typeof eventsGetGroupQueryKey>;
+export type EventsGetGroupQueryKey = ReturnType<typeof eventsGetGroupQueryKey>;
 
 export function eventsGetGroupQueryOptions(
   { path }: EventsGetGroupOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetGroupQueryKey({ path });
   return queryOptions<
-    EventsGetGroupStatus200,
-    ResponseErrorConfig<
-      | EventsGetGroupStatus401
-      | EventsGetGroupStatus404
-      | EventsGetGroupStatus422
-    >,
-    EventsGetGroupStatus200,
+    GroupDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    GroupDetail,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +62,13 @@ export function eventsGetGroupQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/groups/{slug}`
  * @description Group with members, announcements, upcoming meetups and (for members) its chat.
  * @summary Get a group
- * {@link /api/v1/events/groups/:slug}
  */
 export function useEventsGetGroup<
-  TData = EventsGetGroupStatus200,
-  TQueryData = EventsGetGroupStatus200,
+  TData = GroupDetail,
+  TQueryData = GroupDetail,
   TQueryKey extends QueryKey = EventsGetGroupQueryKey,
 >(
   {
@@ -74,19 +79,24 @@ export function useEventsGetGroup<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetGroupStatus200,
-        ResponseErrorConfig<
-          | EventsGetGroupStatus401
-          | EventsGetGroupStatus404
-          | EventsGetGroupStatus422
-        >,
+        GroupDetail,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -105,14 +115,8 @@ export function useEventsGetGroup<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EventsGetGroupStatus401
-      | EventsGetGroupStatus404
-      | EventsGetGroupStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

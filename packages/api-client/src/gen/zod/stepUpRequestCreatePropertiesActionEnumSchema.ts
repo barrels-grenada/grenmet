@@ -5,14 +5,13 @@
 
 import * as z from "zod";
 
-export const stepUpRequestCreatePropertiesActionEnumSchema = z
-  .enum([
-    "change_access",
-    "change_users",
-    "change_secrets",
-    "move_money",
-    "other_admin",
-  ])
-  .describe(
-    "A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused."
-  );
+/**
+ * A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused.
+ */
+export const stepUpRequestCreatePropertiesActionEnumSchema = z.enum([
+  "change_access",
+  "change_users",
+  "change_secrets",
+  "move_money",
+  "other_admin",
+]);

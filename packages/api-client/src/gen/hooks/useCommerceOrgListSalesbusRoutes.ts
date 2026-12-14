@@ -11,46 +11,55 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgListSalesbusRoutes } from "../clients/commerceOrgListSalesbusRoutes.js";
-import type {
-  CommerceOrgListSalesbusRoutesOptions,
-  CommerceOrgListSalesbusRoutesStatus200,
-  CommerceOrgListSalesbusRoutesStatus400,
-  CommerceOrgListSalesbusRoutesStatus401,
-  CommerceOrgListSalesbusRoutesStatus403,
-  CommerceOrgListSalesbusRoutesStatus404,
-  CommerceOrgListSalesbusRoutesStatus422,
-} from "../models/CommerceOrgListSalesbusRoutes.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseSalesbusRoutePublic } from "../models/PaginatedResponseSalesbusRoutePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgListSalesbusRoutesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgListSalesbusRoutesQueryKey = ({
   query,
-}: Omit<CommerceOrgListSalesbusRoutesOptions, "headers"> = {}) =>
+  headers,
+}: Omit<CommerceOrgListSalesbusRoutesOptions, "headers"> & {
+  headers?: CommerceOrgListSalesbusRoutesOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/commerce/org/salesbus/routes" },
     ...(query ? [query] : []),
   ] as const;
 
-type CommerceOrgListSalesbusRoutesQueryKey = ReturnType<
+export type CommerceOrgListSalesbusRoutesQueryKey = ReturnType<
   typeof commerceOrgListSalesbusRoutesQueryKey
 >;
 
 export function commerceOrgListSalesbusRoutesQueryOptions(
   { query, headers }: CommerceOrgListSalesbusRoutesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgListSalesbusRoutesQueryKey({ query });
+  const queryKey = commerceOrgListSalesbusRoutesQueryKey({ query, headers });
   return queryOptions<
-    CommerceOrgListSalesbusRoutesStatus200,
+    PaginatedResponseSalesbusRoutePublic,
     ResponseErrorConfig<
-      | CommerceOrgListSalesbusRoutesStatus400
-      | CommerceOrgListSalesbusRoutesStatus401
-      | CommerceOrgListSalesbusRoutesStatus403
-      | CommerceOrgListSalesbusRoutesStatus404
-      | CommerceOrgListSalesbusRoutesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgListSalesbusRoutesStatus200,
+    PaginatedResponseSalesbusRoutePublic,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +76,13 @@ export function commerceOrgListSalesbusRoutesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/salesbus/routes`
  * @description The organisation's routes by name, each with its stops in order.
  * @summary List van routes
- * {@link /api/v1/commerce/org/salesbus/routes}
  */
 export function useCommerceOrgListSalesbusRoutes<
-  TData = CommerceOrgListSalesbusRoutesStatus200,
-  TQueryData = CommerceOrgListSalesbusRoutesStatus200,
+  TData = PaginatedResponseSalesbusRoutePublic,
+  TQueryData = PaginatedResponseSalesbusRoutePublic,
   TQueryKey extends QueryKey = CommerceOrgListSalesbusRoutesQueryKey,
 >(
   {
@@ -90,13 +99,9 @@ export function useCommerceOrgListSalesbusRoutes<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgListSalesbusRoutesStatus200,
+        PaginatedResponseSalesbusRoutePublic,
         ResponseErrorConfig<
-          | CommerceOrgListSalesbusRoutesStatus400
-          | CommerceOrgListSalesbusRoutesStatus401
-          | CommerceOrgListSalesbusRoutesStatus403
-          | CommerceOrgListSalesbusRoutesStatus404
-          | CommerceOrgListSalesbusRoutesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +109,16 @@ export function useCommerceOrgListSalesbusRoutes<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -128,15 +142,9 @@ export function useCommerceOrgListSalesbusRoutes<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgListSalesbusRoutesStatus400
-      | CommerceOrgListSalesbusRoutesStatus401
-      | CommerceOrgListSalesbusRoutesStatus403
-      | CommerceOrgListSalesbusRoutesStatus404
-      | CommerceOrgListSalesbusRoutesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

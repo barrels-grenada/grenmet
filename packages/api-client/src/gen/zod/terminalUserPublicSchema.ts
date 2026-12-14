@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * TerminalUserPublic
+ */
 export const terminalUserPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Device User Id
+   */
   device_user_id: z.string(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

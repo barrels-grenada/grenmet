@@ -7,33 +7,59 @@ import * as z from "zod";
 import { captionsSchema } from "./captionsSchema.js";
 import { deliveryOutcomePropertiesPlatformEnumSchema } from "./deliveryOutcomePropertiesPlatformEnumSchema.js";
 
-export const postInSchema = z
-  .object({
-    collection: z.string().regex(/^[a-z][a-z0-9-]{1,59}$/),
-    slug: z
-      .string()
-      .max(200)
-      .regex(/^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/),
-    url: z
-      .string()
-      .max(2000)
-      .regex(/^https:\/\/[^\s]{4,1990}$/),
-    title: z.string().min(1).max(300),
-    summary: z.string().max(1000).optional().default(""),
-    captions: captionsSchema,
-    platforms: z
-      .array(deliveryOutcomePropertiesPlatformEnumSchema)
-      .min(1)
-      .max(3),
-    publishAt: z.union([z.iso.datetime(), z.null()]).optional(),
-    imageUrl: z
-      .union([
-        z
-          .string()
-          .max(2000)
-          .regex(/^https:\/\/[^\s]{4,1990}$/),
-        z.null(),
-      ])
-      .optional(),
-  })
-  .describe("What the CMS sends when an editor approves a post for social.");
+/**
+ * PostIn
+ * What the CMS sends when an editor approves a post for social.
+ */
+export const postInSchema = z.object({
+  /**
+   * Collection
+   */
+  collection: z.string().regex(/^[a-z][a-z0-9-]{1,59}$/),
+  /**
+   * Slug
+   */
+  slug: z
+    .string()
+    .max(200)
+    .regex(/^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/),
+  /**
+   * Url
+   */
+  url: z
+    .string()
+    .max(2000)
+    .regex(/^https:\/\/[^\s]{4,1990}$/),
+  /**
+   * Title
+   */
+  title: z.string().min(1).max(300),
+  /**
+   * Summary
+   */
+  summary: z.string().max(1000).optional().default(""),
+  /**
+   * Captions
+   */
+  captions: captionsSchema,
+  /**
+   * Platforms
+   */
+  platforms: z.array(deliveryOutcomePropertiesPlatformEnumSchema).min(1).max(3),
+  /**
+   * Publishat
+   */
+  publishAt: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Imageurl
+   */
+  imageUrl: z
+    .union([
+      z
+        .string()
+        .max(2000)
+        .regex(/^https:\/\/[^\s]{4,1990}$/),
+      z.null().nullable(),
+    ])
+    .optional(),
+});

@@ -4,41 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  NotificationsMarkAllNotificationsReadOptions,
-  NotificationsMarkAllNotificationsReadResponses,
-} from "../models/NotificationsMarkAllNotificationsRead.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UnreadCountPublic } from "../models/UnreadCountPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsMarkAllNotificationsReadResponses = {
+  "200": UnreadCountPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/notifications/read-all`
  * @description Marks every unread notification of the signed-in person as read.
  * @summary Mark all notifications read
- * {@link /api/v1/notifications/read-all}
  */
 export function notificationsMarkAllNotificationsRead<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    NotificationsMarkAllNotificationsReadOptions,
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
     ThrowOnError
   > = {}
 ): Unwrappable<
   RequestResult<NotificationsMarkAllNotificationsReadResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<NotificationsMarkAllNotificationsReadResponses, ThrowOnError>
+  >(
+    apiClient<NotificationsMarkAllNotificationsReadResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/notifications/read-all",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        NotificationsMarkAllNotificationsReadResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

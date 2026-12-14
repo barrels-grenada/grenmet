@@ -11,36 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSecondStepVerify } from "../clients/authSecondStepVerify.js";
-import type {
-  AuthSecondStepVerifyOptions,
-  AuthSecondStepVerifyStatus200,
-  AuthSecondStepVerifyStatus400,
-  AuthSecondStepVerifyStatus401,
-  AuthSecondStepVerifyStatus403,
-  AuthSecondStepVerifyStatus404,
-  AuthSecondStepVerifyStatus409,
-  AuthSecondStepVerifyStatus422,
-  AuthSecondStepVerifyStatus429,
-} from "../models/AuthSecondStepVerify.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyCeremonyVerify } from "../models/PasskeyCeremonyVerify.js";
+import type { TwoStepPassed } from "../models/TwoStepPassed.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSecondStepVerifyStatus429 = ApiError | ErrorMessage;
+
+type AuthSecondStepVerifyOptions = {
+  body: PasskeyCeremonyVerify;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authSecondStepVerifyMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/second-step/verify" }] as const;
 
 export function authSecondStepVerifyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSecondStepVerifyMutationKey();
   return mutationOptions<
-    AuthSecondStepVerifyStatus200,
+    TwoStepPassed,
     ResponseErrorConfig<
-      | AuthSecondStepVerifyStatus400
-      | AuthSecondStepVerifyStatus401
-      | AuthSecondStepVerifyStatus403
-      | AuthSecondStepVerifyStatus404
-      | AuthSecondStepVerifyStatus409
-      | AuthSecondStepVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepVerifyStatus429
     >,
     AuthSecondStepVerifyOptions,
@@ -58,28 +64,37 @@ export function authSecondStepVerifyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/second-step/verify`
  * @description A passkey assertion with user verification gives this session its two-step stamp (method passkey). Another account's passkey, another session's ceremony, a replayed challenge, a wrong origin and missing user verification all give the same 400 and count on the factor lockout (429 when locked). An emailed code or password never gives the stamp.
  * @summary Finish the passkey second step
- * {@link /api/v1/auth/passkeys/second-step/verify}
  */
 export function useAuthSecondStepVerify<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSecondStepVerifyStatus200,
+      TwoStepPassed,
       ResponseErrorConfig<
-        | AuthSecondStepVerifyStatus400
-        | AuthSecondStepVerifyStatus401
-        | AuthSecondStepVerifyStatus403
-        | AuthSecondStepVerifyStatus404
-        | AuthSecondStepVerifyStatus409
-        | AuthSecondStepVerifyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthSecondStepVerifyStatus429
       >,
       AuthSecondStepVerifyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,14 +106,14 @@ export function useAuthSecondStepVerify<TContext>(
   const baseOptions = authSecondStepVerifyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSecondStepVerifyStatus200,
+    TwoStepPassed,
     ResponseErrorConfig<
-      | AuthSecondStepVerifyStatus400
-      | AuthSecondStepVerifyStatus401
-      | AuthSecondStepVerifyStatus403
-      | AuthSecondStepVerifyStatus404
-      | AuthSecondStepVerifyStatus409
-      | AuthSecondStepVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepVerifyStatus429
     >,
     AuthSecondStepVerifyOptions,
@@ -106,14 +121,14 @@ export function useAuthSecondStepVerify<TContext>(
   >;
 
   return useMutation<
-    AuthSecondStepVerifyStatus200,
+    TwoStepPassed,
     ResponseErrorConfig<
-      | AuthSecondStepVerifyStatus400
-      | AuthSecondStepVerifyStatus401
-      | AuthSecondStepVerifyStatus403
-      | AuthSecondStepVerifyStatus404
-      | AuthSecondStepVerifyStatus409
-      | AuthSecondStepVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepVerifyStatus429
     >,
     AuthSecondStepVerifyOptions,
@@ -126,14 +141,14 @@ export function useAuthSecondStepVerify<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSecondStepVerifyStatus200,
+    TwoStepPassed,
     ResponseErrorConfig<
-      | AuthSecondStepVerifyStatus400
-      | AuthSecondStepVerifyStatus401
-      | AuthSecondStepVerifyStatus403
-      | AuthSecondStepVerifyStatus404
-      | AuthSecondStepVerifyStatus409
-      | AuthSecondStepVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepVerifyStatus429
     >,
     AuthSecondStepVerifyOptions,

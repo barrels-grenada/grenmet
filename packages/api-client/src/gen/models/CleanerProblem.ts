@@ -9,9 +9,7 @@ import type { ProofPhoto } from "./ProofPhoto.js";
 
 export type CleanerProblem = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   areaId: number;
@@ -21,9 +19,7 @@ export type CleanerProblem = {
   description: string;
   status: CleanerProblemPropertiesStatusEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   reportedAt: string;
   resolvedAt: string | null;

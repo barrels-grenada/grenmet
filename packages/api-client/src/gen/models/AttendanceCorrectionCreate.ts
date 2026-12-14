@@ -5,41 +5,32 @@
 
 export type AttendanceCorrectionCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   roster_assignment_id: string;
   /**
    * @minimum 0
    * @default 0
-   * @type integer | undefined
    */
   expected_revision?: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   arrived_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   departed_at: string;
   /**
    * @minimum 0
    * @maximum 1440
    * @default 0
-   * @type integer | undefined
    */
   break_minutes?: number;
   notes?: string | null;
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   reason: string;
   /**

@@ -7,17 +7,26 @@ import * as z from "zod";
 import { ticketingEventPublicSchema } from "./ticketingEventPublicSchema.js";
 import { ticketingOfflineTicketSchema } from "./ticketingOfflineTicketSchema.js";
 
+/**
+ * TicketingOfflineList
+ */
 export const ticketingOfflineListSchema = z.object({
+  /**
+   * TicketingEventPublic
+   */
   event: ticketingEventPublicSchema,
-  generated_at: z.iso
-    .datetime()
-    .describe(
-      "When the server built this list. Admissions after it are not in it."
-    ),
-  hash_key: z
-    .string()
-    .describe(
-      "The key for barcode_hash, unique to this pairing. The phone hashes a scanned value (trimmed) with it to look the ticket up offline."
-    ),
+  /**
+   * Generated At
+   * When the server built this list. Admissions after it are not in it.
+   */
+  generated_at: z.iso.datetime(),
+  /**
+   * Hash Key
+   * The key for barcode_hash, unique to this pairing. The phone hashes a scanned value (trimmed) with it to look the ticket up offline.
+   */
+  hash_key: z.string(),
+  /**
+   * Tickets
+   */
   tickets: z.array(ticketingOfflineTicketSchema),
 });

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * AuthoringError
+ */
 export const authoringErrorSchema = z.object({
+  /**
+   * Detail
+   */
   detail: z.union([z.string(), z.array(z.looseObject({}))]),
 });

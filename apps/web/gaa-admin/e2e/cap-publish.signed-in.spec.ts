@@ -4,8 +4,9 @@ import {
   expect,
   test,
 } from "@playwright/test";
-import { newRunId, processEnv, storageStatePath } from "../../../../tests/kit";
+import { accountPool, newRunId, processEnv } from "../../../../tests/kit";
 import { CAP_ACCOUNT_INDEX, ORIGIN } from "./cap-accounts";
+import { freshStorageState } from "./fresh-session";
 import { isJourneyStack } from "./journey-stack";
 
 // A forecaster writes a warning, validates it, requests review, approves and
@@ -67,7 +68,10 @@ test("a warning is approved and published in the desk and reaches the public fee
     "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh)."
   );
   const context = await browser.newContext({
-    storageState: storageStatePath(CAP_ACCOUNT_INDEX),
+    storageState: await freshStorageState(
+      CAP_ACCOUNT_INDEX,
+      accountPool(processEnv)[0]
+    ),
   });
   const headline = `${HEADLINE_PREFIX} ${newRunId(processEnv)}`;
   let alertId: string | undefined;

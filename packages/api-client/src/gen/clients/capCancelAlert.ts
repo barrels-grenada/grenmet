@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapCancelAlertOptions,
-  CapCancelAlertResponses,
-} from "../models/CapCancelAlert.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertAction } from "../models/CapAlertAction.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCancelAlertResponses = {
+  "200": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/cancel`
  * @description Cancels the selected CAP alert and records the supplied workflow reason.
  * @summary Cancel a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/cancel}
  */
 export function capCancelAlert<ThrowOnError extends boolean = true>(
-  options: Options<CapCancelAlertOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapAlertAction;
+      path: {
+        alert_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapCancelAlertResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapCancelAlertResponses, ThrowOnError>>(
+    apiClient<CapCancelAlertResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts/{alert_id}/cancel",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapCancelAlertResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

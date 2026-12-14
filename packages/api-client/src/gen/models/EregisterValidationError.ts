@@ -7,12 +7,10 @@ import type { SynopValidationErrorDetail } from "./SynopValidationErrorDetail.js
 
 /**
  * @description 422 body when a SYNOP workbook fails validation on save, correct or accept.
- * @type object
  */
 export type EregisterValidationError = {
   /**
    * @description Why a SYNOP was refused: a summary and every issue, warnings included.
-   * @type object
    */
   detail: SynopValidationErrorDetail;
 };

@@ -7,7 +7,13 @@ import * as z from "zod";
 import { orgOrderCancelResultPropertiesRefundOutcomeEnumSchema } from "./orgOrderCancelResultPropertiesRefundOutcomeEnumSchema.js";
 import { orgOrderDetailSchema } from "./orgOrderDetailSchema.js";
 
+/**
+ * OrgOrderCancelResult
+ */
 export const orgOrderCancelResultSchema = z.object({
+  /**
+   * OrgOrderDetail
+   */
   order: orgOrderDetailSchema,
   refund_outcome: orgOrderCancelResultPropertiesRefundOutcomeEnumSchema,
 });

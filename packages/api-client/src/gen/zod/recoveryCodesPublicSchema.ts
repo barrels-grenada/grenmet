@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * RecoveryCodesPublic
+ */
 export const recoveryCodesPublicSchema = z.object({
+  /**
+   * Codes
+   */
   codes: z.array(z.string()),
 });

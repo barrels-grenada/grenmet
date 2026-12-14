@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsListMyEntriesOptions,
-  RewardsListMyEntriesResponses,
-} from "../models/RewardsListMyEntries.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardEntryListPublic } from "../models/RewardEntryListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMyEntriesResponses = {
+  "200": RewardEntryListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/entries`
  * @description The account's ledger entries, newest first.
  * @summary My rewards history
- * {@link /api/v1/rewards/me/entries}
  */
 export function rewardsListMyEntries<ThrowOnError extends boolean = true>(
-  options: Options<RewardsListMyEntriesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsListMyEntriesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsListMyEntriesResponses, ThrowOnError>>(
+    apiClient<RewardsListMyEntriesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/entries",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsListMyEntriesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

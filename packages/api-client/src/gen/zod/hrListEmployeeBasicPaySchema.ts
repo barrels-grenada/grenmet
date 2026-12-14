@@ -8,41 +8,62 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { employeeBasicPaysPublicSchema } from "./employeeBasicPaysPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListEmployeeBasicPayQueryOrganisationIdSchema = z
   .string()
   .max(100);
 
+/**
+ * User Id
+ */
 export const hrListEmployeeBasicPayQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * EmployeeBasicPaysPublic
+ */
 export const hrListEmployeeBasicPayStatus200Schema =
   employeeBasicPaysPublicSchema;
 
-export const hrListEmployeeBasicPayStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeBasicPayStatus400Schema = apiErrorSchema;
 
-export const hrListEmployeeBasicPayStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeBasicPayStatus401Schema = apiErrorSchema;
 
-export const hrListEmployeeBasicPayStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeBasicPayStatus403Schema = apiErrorSchema;
 
-export const hrListEmployeeBasicPayStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeBasicPayStatus404Schema = apiErrorSchema;
 
-export const hrListEmployeeBasicPayStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeBasicPayStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListEmployeeBasicPayStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListEmployeeBasicPayResponseSchema =
   hrListEmployeeBasicPayStatus200Schema;
@@ -57,6 +78,6 @@ export const hrListEmployeeBasicPayErrorSchema = z.union([
 ]);
 
 export const hrListEmployeeBasicPayQuerySchema = z.object({
-  organisation_id: z.string().max(100),
-  user_id: z.union([z.uuid(), z.null()]).optional(),
+  organisation_id: hrListEmployeeBasicPayQueryOrganisationIdSchema,
+  user_id: hrListEmployeeBasicPayQueryUserIdSchema,
 });

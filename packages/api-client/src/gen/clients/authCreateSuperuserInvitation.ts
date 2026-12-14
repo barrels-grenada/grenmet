@@ -4,36 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthCreateSuperuserInvitationOptions,
-  AuthCreateSuperuserInvitationResponses,
-} from "../models/AuthCreateSuperuserInvitation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SuperuserInvitationCreate } from "../models/SuperuserInvitationCreate.js";
+import type { SuperuserInvitationPublic } from "../models/SuperuserInvitationPublic.js";
+
+type AuthCreateSuperuserInvitationResponses = {
+  "201": SuperuserInvitationPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ApiError;
+  "429": ApiError;
+};
 
 /**
+ * `POST /api/v1/auth/superuser-invitations`
  * @description Superuser only, with an authenticator and a two-step sign-in. Emails a single-use link that works for 24 hours. The invitee must prove the address with an emailed code. The reason (10 to 500 characters) is written to the audit log. The token is never returned.
  * @summary Invite a Barrels superuser
- * {@link /api/v1/auth/superuser-invitations}
  */
 export function authCreateSuperuserInvitation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthCreateSuperuserInvitationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SuperuserInvitationCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthCreateSuperuserInvitationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthCreateSuperuserInvitationResponses, ThrowOnError>
+  >(
+    apiClient<AuthCreateSuperuserInvitationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/superuser-invitations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthCreateSuperuserInvitationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

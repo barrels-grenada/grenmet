@@ -11,7 +11,6 @@ export type WorkflowTemplateCreate = {
   /**
    * @minLength 2
    * @maxLength 150
-   * @type string
    */
   name: string;
 };

@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsUpdateOne } from "../clients/organisationsUpdateOne.js";
-import type {
-  OrganisationsUpdateOneOptions,
-  OrganisationsUpdateOneStatus200,
-  OrganisationsUpdateOneStatus401,
-  OrganisationsUpdateOneStatus403,
-  OrganisationsUpdateOneStatus404,
-  OrganisationsUpdateOneStatus409,
-  OrganisationsUpdateOneStatus422,
-} from "../models/OrganisationsUpdateOne.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { PlatformOrganisationUpdate } from "../models/PlatformOrganisationUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsUpdateOneOptions = {
+  body: PlatformOrganisationUpdate;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsUpdateOneMutationKey = () =>
   [{ url: "/api/v1/organisations/:organisation_id" }] as const;
 
 export function organisationsUpdateOneMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsUpdateOneMutationKey();
   return mutationOptions<
-    OrganisationsUpdateOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsUpdateOneStatus401
-      | OrganisationsUpdateOneStatus403
-      | OrganisationsUpdateOneStatus404
-      | OrganisationsUpdateOneStatus409
-      | OrganisationsUpdateOneStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateOneOptions,
     TContext
@@ -55,26 +58,31 @@ export function organisationsUpdateOneMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.
+ * `PATCH /api/v1/organisations/{organisation_id}`
+ * @description Needs `organisations.platform.manage`. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.
  * @summary Edit an organisation
- * {@link /api/v1/organisations/:organisation_id}
  */
 export function useOrganisationsUpdateOne<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsUpdateOneStatus200,
+      OrganisationAdminDetail,
       ResponseErrorConfig<
-        | OrganisationsUpdateOneStatus401
-        | OrganisationsUpdateOneStatus403
-        | OrganisationsUpdateOneStatus404
-        | OrganisationsUpdateOneStatus409
-        | OrganisationsUpdateOneStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsUpdateOneOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useOrganisationsUpdateOne<TContext>(
   const baseOptions = organisationsUpdateOneMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsUpdateOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsUpdateOneStatus401
-      | OrganisationsUpdateOneStatus403
-      | OrganisationsUpdateOneStatus404
-      | OrganisationsUpdateOneStatus409
-      | OrganisationsUpdateOneStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateOneOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsUpdateOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsUpdateOneStatus401
-      | OrganisationsUpdateOneStatus403
-      | OrganisationsUpdateOneStatus404
-      | OrganisationsUpdateOneStatus409
-      | OrganisationsUpdateOneStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateOneOptions,
     TContext
@@ -117,13 +117,9 @@ export function useOrganisationsUpdateOne<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsUpdateOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsUpdateOneStatus401
-      | OrganisationsUpdateOneStatus403
-      | OrganisationsUpdateOneStatus404
-      | OrganisationsUpdateOneStatus409
-      | OrganisationsUpdateOneStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateOneOptions,
     TContext

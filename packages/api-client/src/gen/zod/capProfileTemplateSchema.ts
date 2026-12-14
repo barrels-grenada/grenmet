@@ -6,9 +6,21 @@
 import * as z from "zod";
 import { capProfileDraftRequestPropertiesLevelEnumSchema } from "./capProfileDraftRequestPropertiesLevelEnumSchema.js";
 
+/**
+ * CapProfileTemplate
+ */
 export const capProfileTemplateSchema = z.object({
   level: capProfileDraftRequestPropertiesLevelEnumSchema,
+  /**
+   * Headline
+   */
   headline: z.string().max(500).optional().default(""),
+  /**
+   * Description
+   */
   description: z.string().max(10000).optional().default(""),
+  /**
+   * Instruction
+   */
   instruction: z.string().max(10000).optional().default(""),
 });

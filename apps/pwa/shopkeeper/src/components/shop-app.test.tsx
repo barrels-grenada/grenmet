@@ -127,6 +127,20 @@ describe("Shop Keeper sign-in at auth.barrels.gd", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it("sweeps expired sale and void records at app start and keeps fresh ones", async () => {
+    const old = JSON.stringify({ savedAt: Date.now() - 25 * 60 * 60 * 1000 });
+    const fresh = JSON.stringify({ savedAt: Date.now() - 1000 });
+    window.localStorage.setItem("shopkeeper.sale.u-1.b-1", old);
+    window.localStorage.setItem("shopkeeper.void.u-1.b-1.s-1", old);
+    window.localStorage.setItem("shopkeeper.sale.u-2.b-2", fresh);
+    routeFetch({});
+    render(<ShopApp />);
+    await screen.findByRole("heading", { name: "Sign in to Shop Keeper" });
+    expect(Object.keys(window.localStorage)).toEqual([
+      "shopkeeper.sale.u-2.b-2",
+    ]);
+  });
+
   it("sends the browser to auth with a challenge and the exact return address, and nothing secret in the link", async () => {
     // A tracking query on the page must not leak into the registered return address.
     window.history.replaceState(null, "", "/?utm_source=flyer");

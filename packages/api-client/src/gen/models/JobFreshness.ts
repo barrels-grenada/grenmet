@@ -7,10 +7,8 @@ import type { FeedStatus } from "./FeedStatus.js";
 
 /**
  * @description A scheduled worker job's last success, against the window its schedule allows.
- *
  * Shares ``FeedStatus`` with the feeds above: the five states mean the same thing
  * for a job, and renaming that enum would break the generated client.
- * @type object
  */
 export type JobFreshness = {
   name: string;
@@ -21,7 +19,6 @@ export type JobFreshness = {
    *
    * Shared with ``JobFreshness``. A job is never ``disabled``: every tracked job is
    * scheduled, and whether it alerts is a separate field.
-   * @type string
    */
   status: FeedStatus;
   alerts: boolean;

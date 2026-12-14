@@ -5,9 +5,7 @@
 
 export type StockLevelPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   item_id: string;
   sku: string;
@@ -15,9 +13,7 @@ export type StockLevelPublic = {
   category: string;
   unit: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   location_id: string;
   location_name: string;

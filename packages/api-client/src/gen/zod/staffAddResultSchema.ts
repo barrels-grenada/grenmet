@@ -5,15 +5,48 @@
 
 import * as z from "zod";
 
+/**
+ * StaffAddResult
+ */
 export const staffAddResultSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Email
+   */
   email: z.string(),
+  /**
+   * Account Created
+   */
   account_created: z.boolean(),
+  /**
+   * Approved
+   */
   approved: z.boolean(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Grade Id
+   */
   grade_id: z.string(),
+  /**
+   * Roles Granted
+   */
   roles_granted: z.array(z.string()),
+  /**
+   * Roles Already Held
+   */
   roles_already_held: z.array(z.string()),
+  /**
+   * Email Sent
+   */
   email_sent: z.boolean(),
+  /**
+   * Message
+   */
   message: z.string(),
 });

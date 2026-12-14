@@ -7,11 +7,21 @@ import * as z from "zod";
 import { awcCrosscheckReadSchema } from "./awcCrosscheckReadSchema.js";
 import { awcFailureReadSchema } from "./awcFailureReadSchema.js";
 
+/**
+ * AwcCrosscheckList
+ */
 export const awcCrosscheckListSchema = z.object({
+  /**
+   * Results
+   */
   results: z.array(awcCrosscheckReadSchema),
-  total: z.int().optional().default(0).describe("Matching rows before paging."),
-  last_failure: z
-    .union([awcFailureReadSchema, z.null()])
-    .optional()
-    .describe("The latest AWC fetch that produced no payload."),
+  /**
+   * Total
+   * Matching rows before paging.
+   */
+  total: z.int().optional().default(0),
+  /**
+   * The latest AWC fetch that produced no payload.
+   */
+  last_failure: z.union([awcFailureReadSchema, z.null().nullable()]).optional(),
 });

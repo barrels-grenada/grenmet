@@ -5,17 +5,21 @@
 
 import * as z from "zod";
 
-export const addPasswordSchema = z
-  .object({
-    new_password: z
-      .string()
-      .min(12)
-      .max(128)
-      .describe(
-        "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
-      ),
-    email_code: z.union([z.string().min(6).max(64), z.null()]).optional(),
-  })
-  .describe(
-    "The first password of a code-only account (#3078).\n\n``email_code`` is needed only when the session did not prove the mailbox lately."
-  );
+/**
+ * AddPassword
+ * The first password of a code-only account (#3078).
+ * ``email_code`` is needed only when the session did not prove the mailbox lately.
+ */
+export const addPasswordSchema = z.object({
+  /**
+   * New Password
+   * At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
+   */
+  new_password: z.string().min(12).max(128),
+  /**
+   * Email Code
+   */
+  email_code: z
+    .union([z.string().min(6).max(64), z.null().nullable()])
+    .optional(),
+});

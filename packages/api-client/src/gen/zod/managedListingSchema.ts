@@ -21,28 +21,88 @@ import { organiserPublicSchema } from "./organiserPublicSchema.js";
 import { personChipSchema } from "./personChipSchema.js";
 import { tierPublicSchema } from "./tierPublicSchema.js";
 
+/**
+ * ManagedListing
+ */
 export const managedListingSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
+  /**
+   * Summary
+   */
   summary: z.string(),
-  category: z.union([groupDetailPropertiesCategoryEnumSchema, z.null()]),
+  /**
+   * Category
+   */
+  category: z.union([
+    groupDetailPropertiesCategoryEnumSchema,
+    z.null().nullable(),
+  ]),
   parish: groupDetailPropertiesParishEnumSchema,
+  /**
+   * Venue
+   */
   venue: z.string(),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
   admission: listingCardPropertiesAdmissionEnumSchema,
-  price_from_minor: z.union([z.int(), z.null()]),
+  /**
+   * Price From Minor
+   */
+  price_from_minor: z.union([z.int(), z.null().nullable()]),
   currency: listingCardPropertiesCurrencyEnumSchema,
-  recurrence: z.union([z.string(), z.null()]),
+  /**
+   * Recurrence
+   */
+  recurrence: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Tags
+   */
   tags: z.array(z.string()),
+  /**
+   * Featured
+   */
   featured: z.boolean(),
-  image_file_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Image File Id
+   */
+  image_file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Organiser Slug
+   */
   organiser_slug: z.string(),
+  /**
+   * Going Count
+   */
   going_count: z.int(),
+  /**
+   * Going Preview
+   */
   going_preview: z.array(personChipSchema),
-  viewer_going: z.union([z.boolean(), z.null()]).optional(),
-  viewer_saved: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Viewer Going
+   */
+  viewer_going: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Viewer Saved
+   */
+  viewer_saved: z.union([z.boolean(), z.null().nullable()]).optional(),
   listing_type: eventCategoryNodePropertiesAppliesToItemsEnumSchema.optional(),
   access_type: listingCardPropertiesAccessTypeEnumSchema
     .optional()
@@ -53,18 +113,48 @@ export const managedListingSchema = z.object({
   booking_mode: listingCardPropertiesBookingModeEnumSchema
     .optional()
     .default("none"),
-  category_slug: z.union([z.string(), z.null()]).optional(),
-  subcategory_slug: z.union([z.string(), z.null()]).optional(),
-  external_ticket_url: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Category Slug
+   */
+  category_slug: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Subcategory Slug
+   */
+  subcategory_slug: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * External Ticket Url
+   */
+  external_ticket_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * Capacity
+   */
   capacity: z.int(),
+  /**
+   * OrganiserPublic
+   */
   organiser: organiserPublicSchema,
-  group: z.union([groupSummarySchema, z.null()]),
+  group: z.union([groupSummarySchema, z.null().nullable()]),
+  /**
+   * Tiers
+   */
   tiers: z.array(tierPublicSchema),
   refund_policy: listingDetailPropertiesRefundPolicyEnumSchema,
-  refund_cutoff_hours: z.union([z.int(), z.null()]),
+  /**
+   * Refund Cutoff Hours
+   */
+  refund_cutoff_hours: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Refund Cutoff Hours Effective
+   */
   refund_cutoff_hours_effective: z.int(),
   cancellation_fee_type: listingDetailPropertiesCancellationFeeTypeEnumSchema,
+  /**
+   * Cancellation Fee Value
+   */
   cancellation_fee_value: z.int(),
   status: listingUpsertPropertiesStatusEnumSchema.default("draft"),
   visibility: listingUpsertPropertiesVisibilityEnumSchema.default("public"),

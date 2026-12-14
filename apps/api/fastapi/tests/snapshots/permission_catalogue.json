@@ -144,6 +144,30 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
+    "auth.permissions.create": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
+    "auth.roles.create": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
+    "auth.roles.delete": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
     "auth.roles.read": {
       "binding": "global",
       "entitlement": "auth",
@@ -152,6 +176,14 @@
       "audit_reads": false,
       "description": "List the roles you may assign in the organisation you administer (never roles above your own access)"
     },
+    "auth.roles.update": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
     "aviationmet.team.manage": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -159,6 +191,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Give organisation members aviation met roles you hold yourself"
+    },
+    "aviationmet.warnings.amend": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: start an amendment of an issued warning (a new draft that supersedes it)"
     },
     "aviationmet.warnings.cancel": {
       "binding": "organisation",
@@ -1440,6 +1480,14 @@
       "audit_reads": false,
       "description": "Offboard a staff member in the organisation you administer: invalidate the credential and revoke access"
     },
+    "hr.staff.read": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": true,
+      "description": "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)"
+    },
     "hr.training.manage": {
       "binding": "global",
       "entitlement": "hr",
@@ -1747,7 +1795,7 @@
     "organisations.api_keys.read": {
       "binding": "global",
       "entitlement": "organisations",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "See the API keys of any organisation in the admin console (names, scopes and last use; never the secret)"
@@ -1755,7 +1803,7 @@
     "organisations.api_keys.revoke": {
       "binding": "global",
       "entitlement": "organisations",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
@@ -1763,10 +1811,26 @@
     "organisations.platform.manage": {
       "binding": "global",
       "entitlement": "organisations",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage organisations across the platform in the admin console: status, apps and verification"
+    },
+    "organisations.platform.read": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation, its members and apps in the admin console"
+    },
+    "organisations.sites.manage": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create and edit public sites, including their Turnstile secrets, in the admin console"
     },
     "parking.permit.create": {
       "binding": "global",
@@ -2657,7 +2721,9 @@
         "billing.manage",
         "organisations.api_keys.read",
         "organisations.api_keys.revoke",
-        "organisations.platform.manage"
+        "organisations.platform.manage",
+        "organisations.platform.read",
+        "organisations.sites.manage"
       ]
     },
     "console-developer": {
@@ -2923,6 +2989,7 @@
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
+        "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",

@@ -8,27 +8,95 @@ import { absenceReasonSchema } from "./absenceReasonSchema.js";
 import { requestStatusSchema } from "./requestStatusSchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
+/**
+ * AbsenteeReportPublic
+ */
 export const absenteeReportPublicSchema = z.object({
-  signed_document_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  workflow_status: z.union([workflowStatusSchema, z.null()]).optional(),
-  returned_reason: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Signed Document Id
+   */
+  signed_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  workflow_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Returned Reason
+   */
+  returned_reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Report Date
+   */
   report_date: z.iso.date(),
-  expected_shift_code: z.union([z.string(), z.null()]).optional(),
-  absence_start_time: z.union([z.string(), z.null()]).optional(),
-  absence_end_time: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Expected Shift Code
+   */
+  expected_shift_code: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Absence Start Time
+   */
+  absence_start_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Absence End Time
+   */
+  absence_end_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * AbsenceReason
+   */
   reason: absenceReasonSchema,
-  notes: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Contact Attempted
+   */
   contact_attempted: z.boolean(),
-  contact_method: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Contact Method
+   */
+  contact_method: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Replacement Arranged
+   */
   replacement_arranged: z.boolean(),
-  replacement_user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Replacement User Id
+   */
+  replacement_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * RequestStatus
+   */
   status: requestStatusSchema,
-  workflow_instance_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Workflow Instance Id
+   */
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Submitted By User Id
+   */
   submitted_by_user_id: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

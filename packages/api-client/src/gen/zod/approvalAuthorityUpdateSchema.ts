@@ -5,11 +5,35 @@
 
 import * as z from "zod";
 
-export const approvalAuthorityUpdateSchema = z
-  .object({
-    can_approve_leave: z.union([z.boolean(), z.null()]).optional(),
-    can_approve_shift_swap: z.union([z.boolean(), z.null()]).optional(),
-    can_approve_timesheets: z.union([z.boolean(), z.null()]).optional(),
-    can_approve_absentee_reports: z.union([z.boolean(), z.null()]).optional(),
-  })
-  .describe("Accepted and ignored (#3244): the flags are no longer written.");
+/**
+ * ApprovalAuthorityUpdate
+ * Accepted and ignored (#3244): the flags are no longer written.
+ */
+export const approvalAuthorityUpdateSchema = z.object({
+  /**
+   * Can Approve Leave
+   * @deprecated
+   */
+  can_approve_leave: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Can Approve Shift Swap
+   * @deprecated
+   */
+  can_approve_shift_swap: z
+    .union([z.boolean(), z.null().nullable()])
+    .optional(),
+  /**
+   * Can Approve Timesheets
+   * @deprecated
+   */
+  can_approve_timesheets: z
+    .union([z.boolean(), z.null().nullable()])
+    .optional(),
+  /**
+   * Can Approve Absentee Reports
+   * @deprecated
+   */
+  can_approve_absentee_reports: z
+    .union([z.boolean(), z.null().nullable()])
+    .optional(),
+});

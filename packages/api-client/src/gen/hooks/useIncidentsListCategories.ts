@@ -11,46 +11,54 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { incidentsListCategories } from "../clients/incidentsListCategories.js";
-import type {
-  IncidentsListCategoriesOptions,
-  IncidentsListCategoriesStatus200,
-  IncidentsListCategoriesStatus400,
-  IncidentsListCategoriesStatus401,
-  IncidentsListCategoriesStatus403,
-  IncidentsListCategoriesStatus404,
-  IncidentsListCategoriesStatus422,
-} from "../models/IncidentsListCategories.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCategoryList } from "../models/IncidentCategoryList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsListCategoriesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    include_archived?: boolean;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsListCategoriesQueryKey = ({
   query,
-}: Omit<IncidentsListCategoriesOptions, "headers"> = {}) =>
+  headers,
+}: Omit<IncidentsListCategoriesOptions, "headers"> & {
+  headers?: IncidentsListCategoriesOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/incidents/org/categories" },
     ...(query ? [query] : []),
   ] as const;
 
-type IncidentsListCategoriesQueryKey = ReturnType<
+export type IncidentsListCategoriesQueryKey = ReturnType<
   typeof incidentsListCategoriesQueryKey
 >;
 
 export function incidentsListCategoriesQueryOptions(
   { query, headers }: IncidentsListCategoriesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = incidentsListCategoriesQueryKey({ query });
+  const queryKey = incidentsListCategoriesQueryKey({ query, headers });
   return queryOptions<
-    IncidentsListCategoriesStatus200,
+    IncidentCategoryList,
     ResponseErrorConfig<
-      | IncidentsListCategoriesStatus400
-      | IncidentsListCategoriesStatus401
-      | IncidentsListCategoriesStatus403
-      | IncidentsListCategoriesStatus404
-      | IncidentsListCategoriesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    IncidentsListCategoriesStatus200,
+    IncidentCategoryList,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +75,13 @@ export function incidentsListCategoriesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/incidents/org/categories`
  * @description Each with its checklist. Archived ones only with `include_archived`.
  * @summary List incident categories
- * {@link /api/v1/incidents/org/categories}
  */
 export function useIncidentsListCategories<
-  TData = IncidentsListCategoriesStatus200,
-  TQueryData = IncidentsListCategoriesStatus200,
+  TData = IncidentCategoryList,
+  TQueryData = IncidentCategoryList,
   TQueryKey extends QueryKey = IncidentsListCategoriesQueryKey,
 >(
   {
@@ -90,13 +98,9 @@ export function useIncidentsListCategories<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        IncidentsListCategoriesStatus200,
+        IncidentCategoryList,
         ResponseErrorConfig<
-          | IncidentsListCategoriesStatus400
-          | IncidentsListCategoriesStatus401
-          | IncidentsListCategoriesStatus403
-          | IncidentsListCategoriesStatus404
-          | IncidentsListCategoriesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +108,16 @@ export function useIncidentsListCategories<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -128,15 +141,9 @@ export function useIncidentsListCategories<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | IncidentsListCategoriesStatus400
-      | IncidentsListCategoriesStatus401
-      | IncidentsListCategoriesStatus403
-      | IncidentsListCategoriesStatus404
-      | IncidentsListCategoriesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

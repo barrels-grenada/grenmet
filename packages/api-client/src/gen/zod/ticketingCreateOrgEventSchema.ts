@@ -9,32 +9,44 @@ import { ticketingEventPublicSchema } from "./ticketingEventPublicSchema.js";
 import { ticketingOrgEventCreateSchema } from "./ticketingOrgEventCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.
+ */
 export const ticketingCreateOrgEventHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * TicketingEventPublic
+ */
 export const ticketingCreateOrgEventStatus201Schema =
   ticketingEventPublicSchema;
 
-export const ticketingCreateOrgEventStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCreateOrgEventStatus400Schema = apiErrorSchema;
 
-export const ticketingCreateOrgEventStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCreateOrgEventStatus401Schema = apiErrorSchema;
 
-export const ticketingCreateOrgEventStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCreateOrgEventStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingCreateOrgEventStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingCreateOrgEventResponseSchema =
   ticketingCreateOrgEventStatus201Schema;
@@ -46,16 +58,13 @@ export const ticketingCreateOrgEventErrorSchema = z.union([
   ticketingCreateOrgEventStatus422Schema,
 ]);
 
-export const ticketingCreateOrgEventBodySchema =
-  ticketingOrgEventCreateSchema.describe(
-    "An organiser's new event. The organisation is the caller's, never sent."
-  );
+/**
+ * TicketingOrgEventCreate
+ * An organiser's new event. The organisation is the caller's, never sent.
+ */
+export const ticketingCreateOrgEventBodySchema = ticketingOrgEventCreateSchema;
 
 export const ticketingCreateOrgEventHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-    ),
+  "X-Barrels-Organisation":
+    ticketingCreateOrgEventHeaderXBarrelsOrganisationSchema,
 });

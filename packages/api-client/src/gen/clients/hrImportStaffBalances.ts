@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrImportStaffBalancesOptions,
-  HrImportStaffBalancesResponses,
-} from "../models/HrImportStaffBalances.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BalanceImportRequest } from "../models/BalanceImportRequest.js";
+import type { BalanceImportResult } from "../models/BalanceImportResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportStaffBalancesResponses = {
+  "200": BalanceImportResult;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/setup/staff/balances/import`
  * @description Reads a CSV with employee_number, leave_type and balance columns (other columns are ignored), checks every row, and posts through the leave ledger only when apply is true and every row is valid. Needs hr.setup.manage for the organisation named in the request; superusers may act for any organisation.
  * @summary Validate or apply opening leave balances from a CSV export
- * {@link /api/v1/hr/setup/staff/balances/import}
  */
 export function hrImportStaffBalances<ThrowOnError extends boolean = true>(
-  options: Options<HrImportStaffBalancesOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BalanceImportRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrImportStaffBalancesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrImportStaffBalancesResponses, ThrowOnError>
+  >(
+    apiClient<HrImportStaffBalancesResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/setup/staff/balances/import",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrImportStaffBalancesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

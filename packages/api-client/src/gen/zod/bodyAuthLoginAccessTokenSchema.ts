@@ -5,11 +5,34 @@
 
 import * as z from "zod";
 
+/**
+ * Body_authLoginAccessToken
+ */
 export const bodyAuthLoginAccessTokenSchema = z.object({
-  grant_type: z.union([z.string().regex(/^password$/), z.null()]).optional(),
+  /**
+   * Grant Type
+   */
+  grant_type: z
+    .union([z.string().regex(/^password$/), z.null().nullable()])
+    .optional(),
+  /**
+   * Username
+   */
   username: z.string(),
+  /**
+   * Password
+   */
   password: z.string(),
+  /**
+   * Scope
+   */
   scope: z.string().optional().default(""),
-  client_id: z.union([z.string(), z.null()]).optional(),
-  client_secret: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Client Id
+   */
+  client_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Client Secret
+   */
+  client_secret: z.union([z.string(), z.null().nullable()]).optional(),
 });

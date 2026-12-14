@@ -8,26 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialGrantSchema } from "./janitorialGrantSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Janitoriallistgrants
+ */
 export const janitorialListGrantsStatus200Schema = z.array(
   janitorialGrantSchema
 );
 
-export const janitorialListGrantsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListGrantsStatus401Schema = apiErrorSchema;
 
-export const janitorialListGrantsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListGrantsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialListGrantsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialListGrantsStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListGrantsStatus503Schema = apiErrorSchema;
 
 export const janitorialListGrantsResponseSchema =
   janitorialListGrantsStatus200Schema;

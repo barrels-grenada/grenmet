@@ -8,22 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { termsStatusSchema } from "./termsStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authGetMyTermsStatus200Schema = termsStatusSchema.describe(
-  "The current Terms and Privacy Notice versions and the account's agreement."
-);
+/**
+ * TermsStatus
+ * The current Terms and Privacy Notice versions and the account's agreement.
+ */
+export const authGetMyTermsStatus200Schema = termsStatusSchema;
 
-export const authGetMyTermsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetMyTermsStatus401Schema = apiErrorSchema;
 
-export const authGetMyTermsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetMyTermsStatus403Schema = apiErrorSchema;
 
-export const authGetMyTermsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGetMyTermsStatus422Schema = validationErrorResponseSchema;
 
 export const authGetMyTermsResponseSchema = authGetMyTermsStatus200Schema;
 

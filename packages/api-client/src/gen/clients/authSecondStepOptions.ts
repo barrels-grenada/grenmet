@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthSecondStepOptionsOptions,
-  AuthSecondStepOptionsResponses,
-} from "../models/AuthSecondStepOptions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyOptionsPublic } from "../models/PasskeyOptionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSecondStepOptionsResponses = {
+  "200": PasskeyOptionsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/second-step/options`
  * @description For privileged staff who are not superusers, on an account session opened by an emailed code, Google or a password that has not passed two-step. Returns the options for navigator.credentials.get (user verification required, only this person's passkeys) and a ceremony token bound to this person and session. 429 while the account is locked by repeated wrong answers (the budget of authenticator codes).
  * @summary Start the passkey second step
- * {@link /api/v1/auth/passkeys/second-step/options}
  */
 export function authSecondStepOptions<ThrowOnError extends boolean = true>(
-  options: Options<AuthSecondStepOptionsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthSecondStepOptionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthSecondStepOptionsResponses, ThrowOnError>
+  >(
+    apiClient<AuthSecondStepOptionsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/second-step/options",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthSecondStepOptionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

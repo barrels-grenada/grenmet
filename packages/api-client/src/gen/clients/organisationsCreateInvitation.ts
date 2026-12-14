@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsCreateInvitationOptions,
-  OrganisationsCreateInvitationResponses,
-} from "../models/OrganisationsCreateInvitation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvitationCreate } from "../models/InvitationCreate.js";
+import type { InvitationPublic } from "../models/InvitationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsCreateInvitationResponses = {
+  "201": InvitationPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/organisations/{organisation_id}/invitations`
  * @description Emails a single-use link, valid for 7 days. Admins invite members and admins; only owners invite owners. Inviting the same address again replaces the pending invitation. 409 when the person is already a member. 402 `LOGINS_REQUIRED` (with a `reason`) when a Bookings business has no paid login for another person (past due, or no subscription).
  * @summary Invite someone to the organisation
- * {@link /api/v1/organisations/:organisation_id/invitations}
  */
 export function organisationsCreateInvitation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsCreateInvitationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: InvitationCreate;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsCreateInvitationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsCreateInvitationResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsCreateInvitationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations/{organisation_id}/invitations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsCreateInvitationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

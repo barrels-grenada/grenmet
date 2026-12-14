@@ -88,6 +88,30 @@ const OPTIONAL = {
   usage: [],
 };
 
+const TOKEN_FIELDS = ["input_tokens", "output_tokens", "total_tokens"];
+
+// Problems with the optional fields of a run record; `at` prefixes each one.
+function optionalFieldProblems(entry, textFields, at = "") {
+  const problems = [];
+  for (const field of textFields)
+    if (entry[field] !== undefined && !isText(entry[field]))
+      problems.push(`${at}${field} must be a non-empty string`);
+  for (const field of TOKEN_FIELDS)
+    if (entry[field] !== undefined && !isCount(entry[field]))
+      problems.push(`${at}${field} must be a non-negative integer`);
+  return problems;
+}
+
+function runOptionalProblems(record) {
+  const problems = [];
+  if (record.pr !== undefined && !isCount(record.pr))
+    problems.push("pr must be a non-negative integer");
+  problems.push(
+    ...optionalFieldProblems(record, ["effort", "benchmark", "session"])
+  );
+  return problems;
+}
+
 // Returns a list of problems; an empty list means the record is valid.
 export function validateRecord(record) {
   if (record === null || typeof record !== "object")
@@ -104,19 +128,7 @@ export function validateRecord(record) {
   ]);
   for (const field of Object.keys(record))
     if (!known.has(field)) problems.push(`unknown field ${field}`);
-  if (record.kind === "run") {
-    if (record.pr !== undefined && !isCount(record.pr))
-      problems.push("pr must be a non-negative integer");
-    if (record.effort !== undefined && !isText(record.effort))
-      problems.push("effort must be a non-empty string");
-    if (record.benchmark !== undefined && !isText(record.benchmark))
-      problems.push("benchmark must be a non-empty string");
-    if (record.session !== undefined && !isText(record.session))
-      problems.push("session must be a non-empty string");
-    for (const field of ["input_tokens", "output_tokens", "total_tokens"])
-      if (record[field] !== undefined && !isCount(record[field]))
-        problems.push(`${field} must be a non-negative integer`);
-  }
+  if (record.kind === "run") problems.push(...runOptionalProblems(record));
   if (record.kind === "pr" && record.roles !== undefined)
     problems.push(...roleProblems(record.roles));
   return problems;
@@ -124,37 +136,27 @@ export function validateRecord(record) {
 
 // `roles` is a list of { role, model, effort?, input_tokens?, output_tokens?,
 // total_tokens? }. A missing token field means "not recorded", never zero.
+function roleEntryProblems(entry, index) {
+  const at = `roles[${index}]`;
+  if (entry === null || typeof entry !== "object")
+    return [`${at} must be an object`];
+  const problems = [];
+  if (!isText(entry.role))
+    problems.push(`${at}.role must be a non-empty string`);
+  if (!isText(entry.model))
+    problems.push(`${at}.model must be a non-empty string`);
+  problems.push(...optionalFieldProblems(entry, ["effort"], `${at}.`));
+  for (const field of Object.keys(entry))
+    if (!ROLE_FIELDS.has(field))
+      problems.push(`${at} has unknown field ${field}`);
+  return problems;
+}
+
+const ROLE_FIELDS = new Set(["role", "model", "effort", ...TOKEN_FIELDS]);
+
 function roleProblems(roles) {
   if (!Array.isArray(roles)) return ["roles must be a list"];
-  const problems = [];
-  const allowed = new Set([
-    "role",
-    "model",
-    "effort",
-    "input_tokens",
-    "output_tokens",
-    "total_tokens",
-  ]);
-  for (const [index, entry] of roles.entries()) {
-    const at = `roles[${index}]`;
-    if (entry === null || typeof entry !== "object") {
-      problems.push(`${at} must be an object`);
-      continue;
-    }
-    if (!isText(entry.role))
-      problems.push(`${at}.role must be a non-empty string`);
-    if (!isText(entry.model))
-      problems.push(`${at}.model must be a non-empty string`);
-    if (entry.effort !== undefined && !isText(entry.effort))
-      problems.push(`${at}.effort must be a non-empty string`);
-    for (const field of ["input_tokens", "output_tokens", "total_tokens"])
-      if (entry[field] !== undefined && !isCount(entry[field]))
-        problems.push(`${at}.${field} must be a non-negative integer`);
-    for (const field of Object.keys(entry))
-      if (!allowed.has(field))
-        problems.push(`${at} has unknown field ${field}`);
-  }
-  return problems;
+  return roles.flatMap((entry, index) => roleEntryProblems(entry, index));
 }
 
 function summary(record) {

@@ -4,36 +4,64 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsOrgRecordManualPaymentOptions,
-  EventsOrgRecordManualPaymentResponses,
-} from "../models/EventsOrgRecordManualPayment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgManualPaymentCreate } from "../models/OrgManualPaymentCreate.js";
+import type { OrgOrderDetail } from "../models/OrgOrderDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgRecordManualPaymentResponses = {
+  "201": OrgOrderDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/events/org/orders/{order_id}/manual-payments`
  * @description Staff received the money outside the card rail. The order must be `pending_payment`; it becomes `confirmed` and its tickets are issued now. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`). Recorded in the event's history.
  * @summary Record a cash or bank payment for an order
- * {@link /api/v1/events/org/orders/:order_id/manual-payments}
  */
 export function eventsOrgRecordManualPayment<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EventsOrgRecordManualPaymentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrgManualPaymentCreate;
+      path: {
+        order_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EventsOrgRecordManualPaymentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsOrgRecordManualPaymentResponses, ThrowOnError>
+  >(
+    apiClient<EventsOrgRecordManualPaymentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/org/orders/{order_id}/manual-payments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsOrgRecordManualPaymentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PayPeriodReturn
+ */
 export const payPeriodReturnSchema = z.object({
+  /**
+   * Comments
+   */
   comments: z.string().min(3).max(500),
 });

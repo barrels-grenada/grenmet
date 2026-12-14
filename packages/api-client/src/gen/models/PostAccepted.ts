@@ -8,7 +8,6 @@ import type { DeliveryOutcome } from "./DeliveryOutcome.js";
 export type PostAccepted = {
   /**
    * @default true
-   * @type boolean | undefined
    */
   ok?: boolean;
   deliveries: DeliveryOutcome[];

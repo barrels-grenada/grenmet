@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { frequencySchema } from "./frequencySchema.js";
 
+/**
+ * BundleItem
+ */
 export const bundleItemSchema = z.object({
+  /**
+   * Activity
+   */
   activity: z.string(),
+  /**
+   * Frequency
+   */
   frequency: frequencySchema,
 });

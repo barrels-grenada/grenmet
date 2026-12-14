@@ -5,9 +5,7 @@
 
 export type DocumentEmployeePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   name: string;

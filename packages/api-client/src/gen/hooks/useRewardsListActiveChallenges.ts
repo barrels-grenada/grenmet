@@ -11,35 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListActiveChallenges } from "../clients/rewardsListActiveChallenges.js";
-import type {
-  RewardsListActiveChallengesStatus200,
-  RewardsListActiveChallengesStatus401,
-  RewardsListActiveChallengesStatus403,
-  RewardsListActiveChallengesStatus404,
-  RewardsListActiveChallengesStatus422,
-} from "../models/RewardsListActiveChallenges.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsChallengePublic } from "../models/RewardsChallengePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListActiveChallengesStatus200 = RewardsChallengePublic[];
 
 export const rewardsListActiveChallengesQueryKey = () =>
   [{ url: "/api/v1/rewards/me/challenges" }] as const;
 
-type RewardsListActiveChallengesQueryKey = ReturnType<
+export type RewardsListActiveChallengesQueryKey = ReturnType<
   typeof rewardsListActiveChallengesQueryKey
 >;
 
 export function rewardsListActiveChallengesQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListActiveChallengesQueryKey();
   return queryOptions<
     RewardsListActiveChallengesStatus200,
     ResponseErrorConfig<
-      | RewardsListActiveChallengesStatus401
-      | RewardsListActiveChallengesStatus403
-      | RewardsListActiveChallengesStatus404
-      | RewardsListActiveChallengesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsListActiveChallengesStatus200,
     typeof queryKey
@@ -56,9 +55,9 @@ export function rewardsListActiveChallengesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/challenges`
  * @description Challenges running now with their collective progress. Aggregate only: no individual identities. Answers 404 while its feature flag is off.
  * @summary Active community challenges
- * {@link /api/v1/rewards/me/challenges}
  */
 export function useRewardsListActiveChallenges<
   TData = RewardsListActiveChallengesStatus200,
@@ -70,10 +69,7 @@ export function useRewardsListActiveChallenges<
       QueryObserverOptions<
         RewardsListActiveChallengesStatus200,
         ResponseErrorConfig<
-          | RewardsListActiveChallengesStatus401
-          | RewardsListActiveChallengesStatus403
-          | RewardsListActiveChallengesStatus404
-          | RewardsListActiveChallengesStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +77,16 @@ export function useRewardsListActiveChallenges<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +105,9 @@ export function useRewardsListActiveChallenges<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsListActiveChallengesStatus401
-      | RewardsListActiveChallengesStatus403
-      | RewardsListActiveChallengesStatus404
-      | RewardsListActiveChallengesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

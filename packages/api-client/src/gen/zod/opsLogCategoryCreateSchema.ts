@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * OpsLogCategoryCreate
+ */
 export const opsLogCategoryCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(80),
-  parent_id: z.union([z.string().max(100), z.null()]).optional(),
+  /**
+   * Parent Id
+   */
+  parent_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

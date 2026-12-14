@@ -11,14 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { contentListPosts } from "../clients/contentListPosts.js";
-import type {
-  ContentListPostsOptions,
-  ContentListPostsStatus200,
-  ContentListPostsStatus401,
-  ContentListPostsStatus403,
-  ContentListPostsStatus422,
-} from "../models/ContentListPosts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DeliveryAdminList } from "../models/DeliveryAdminList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContentListPostsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    slug?: string | null;
+    collection?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const contentListPostsQueryKey = ({
   query,
@@ -28,23 +37,24 @@ export const contentListPostsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type ContentListPostsQueryKey = ReturnType<typeof contentListPostsQueryKey>;
+export type ContentListPostsQueryKey = ReturnType<
+  typeof contentListPostsQueryKey
+>;
 
 export function contentListPostsQueryOptions(
   { query }: ContentListPostsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = contentListPostsQueryKey({ query });
   return queryOptions<
-    ContentListPostsStatus200,
-    ResponseErrorConfig<
-      | ContentListPostsStatus401
-      | ContentListPostsStatus403
-      | ContentListPostsStatus422
-    >,
-    ContentListPostsStatus200,
+    DeliveryAdminList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    DeliveryAdminList,
     typeof queryKey
   >({
     queryKey,
@@ -60,13 +70,13 @@ export function contentListPostsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/content-distribution/admin/posts`
  * @description One row per post and platform, newest first. status is pending, scheduled, posted (live on the platform; external_id is its id), dry_run_sent (not sent live; reason says why), skipped (not sent; reason says why), failed (the outbox is retrying; error says why) or dead (given up; error says why). Needs the social publishing permission.
  * @summary List social posts and their per-platform status
- * {@link /api/v1/content-distribution/admin/posts}
  */
 export function useContentListPosts<
-  TData = ContentListPostsStatus200,
-  TQueryData = ContentListPostsStatus200,
+  TData = DeliveryAdminList,
+  TQueryData = DeliveryAdminList,
   TQueryKey extends QueryKey = ContentListPostsQueryKey,
 >(
   {
@@ -79,19 +89,24 @@ export function useContentListPosts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        ContentListPostsStatus200,
-        ResponseErrorConfig<
-          | ContentListPostsStatus401
-          | ContentListPostsStatus403
-          | ContentListPostsStatus422
-        >,
+        DeliveryAdminList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,14 +127,8 @@ export function useContentListPosts<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | ContentListPostsStatus401
-      | ContentListPostsStatus403
-      | ContentListPostsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

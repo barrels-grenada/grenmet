@@ -10,17 +10,26 @@ import { sessionLoginRequestSchema } from "./sessionLoginRequestSchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SessionLoginResponse
+ */
 export const authLoginSessionStatus200Schema = sessionLoginResponseSchema;
 
-export const authLoginSessionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authLoginSessionStatus400Schema = apiErrorSchema;
 
-export const authLoginSessionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authLoginSessionStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authloginsession
+ */
 export const authLoginSessionStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -34,4 +43,7 @@ export const authLoginSessionErrorSchema = z.union([
   authLoginSessionStatus429Schema,
 ]);
 
+/**
+ * SessionLoginRequest
+ */
 export const authLoginSessionBodySchema = sessionLoginRequestSchema;

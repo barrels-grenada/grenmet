@@ -11,46 +11,57 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { contactsListOrgContacts } from "../clients/contactsListOrgContacts.js";
-import type {
-  ContactsListOrgContactsOptions,
-  ContactsListOrgContactsStatus200,
-  ContactsListOrgContactsStatus400,
-  ContactsListOrgContactsStatus401,
-  ContactsListOrgContactsStatus403,
-  ContactsListOrgContactsStatus404,
-  ContactsListOrgContactsStatus422,
-} from "../models/ContactsListOrgContacts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactListPublic } from "../models/ContactListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsListOrgContactsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string | null;
+    include_erased?: boolean;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const contactsListOrgContactsQueryKey = ({
   query,
-}: Omit<ContactsListOrgContactsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<ContactsListOrgContactsOptions, "headers"> & {
+  headers?: ContactsListOrgContactsOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/contacts/org/contacts" },
     ...(query ? [query] : []),
   ] as const;
 
-type ContactsListOrgContactsQueryKey = ReturnType<
+export type ContactsListOrgContactsQueryKey = ReturnType<
   typeof contactsListOrgContactsQueryKey
 >;
 
 export function contactsListOrgContactsQueryOptions(
   { query, headers }: ContactsListOrgContactsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = contactsListOrgContactsQueryKey({ query });
+  const queryKey = contactsListOrgContactsQueryKey({ query, headers });
   return queryOptions<
-    ContactsListOrgContactsStatus200,
+    ContactListPublic,
     ResponseErrorConfig<
-      | ContactsListOrgContactsStatus400
-      | ContactsListOrgContactsStatus401
-      | ContactsListOrgContactsStatus403
-      | ContactsListOrgContactsStatus404
-      | ContactsListOrgContactsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    ContactsListOrgContactsStatus200,
+    ContactListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +78,13 @@ export function contactsListOrgContactsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/contacts/org/contacts`
  * @description Paginated. `q` searches names, or matches an exact email address when it contains `@`. Erased contacts are hidden unless `include_erased` is true.
  * @summary List my organisation's contacts
- * {@link /api/v1/contacts/org/contacts}
  */
 export function useContactsListOrgContacts<
-  TData = ContactsListOrgContactsStatus200,
-  TQueryData = ContactsListOrgContactsStatus200,
+  TData = ContactListPublic,
+  TQueryData = ContactListPublic,
   TQueryKey extends QueryKey = ContactsListOrgContactsQueryKey,
 >(
   {
@@ -90,13 +101,9 @@ export function useContactsListOrgContacts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        ContactsListOrgContactsStatus200,
+        ContactListPublic,
         ResponseErrorConfig<
-          | ContactsListOrgContactsStatus400
-          | ContactsListOrgContactsStatus401
-          | ContactsListOrgContactsStatus403
-          | ContactsListOrgContactsStatus404
-          | ContactsListOrgContactsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +111,16 @@ export function useContactsListOrgContacts<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -128,15 +144,9 @@ export function useContactsListOrgContacts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | ContactsListOrgContactsStatus400
-      | ContactsListOrgContactsStatus401
-      | ContactsListOrgContactsStatus403
-      | ContactsListOrgContactsStatus404
-      | ContactsListOrgContactsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -11,16 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesUpdateContributingFactor } from "../clients/casesUpdateContributingFactor.js";
-import type {
-  CasesUpdateContributingFactorOptions,
-  CasesUpdateContributingFactorStatus200,
-  CasesUpdateContributingFactorStatus400,
-  CasesUpdateContributingFactorStatus401,
-  CasesUpdateContributingFactorStatus403,
-  CasesUpdateContributingFactorStatus404,
-  CasesUpdateContributingFactorStatus409,
-  CasesUpdateContributingFactorStatus422,
-} from "../models/CasesUpdateContributingFactor.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContributingFactorPublic } from "../models/ContributingFactorPublic.js";
+import type { ContributingFactorUpdate } from "../models/ContributingFactorUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesUpdateContributingFactorOptions = {
+  body: ContributingFactorUpdate;
+  path: {
+    factor_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesUpdateContributingFactorMutationKey = () =>
   [
@@ -31,19 +37,22 @@ export function casesUpdateContributingFactorMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesUpdateContributingFactorMutationKey();
   return mutationOptions<
-    CasesUpdateContributingFactorStatus200,
+    ContributingFactorPublic,
     ResponseErrorConfig<
-      | CasesUpdateContributingFactorStatus400
-      | CasesUpdateContributingFactorStatus401
-      | CasesUpdateContributingFactorStatus403
-      | CasesUpdateContributingFactorStatus404
-      | CasesUpdateContributingFactorStatus409
-      | CasesUpdateContributingFactorStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesUpdateContributingFactorOptions,
     TContext
@@ -62,27 +71,36 @@ export function casesUpdateContributingFactorMutationOptions<
 }
 
 /**
+ * `PATCH /api/v1/cases/org/{programme}/contributing-factors/{factor_id}`
  * @description Rename, recategorise or retire (`is_active` false). A retired factor stays on the investigations that chose it but cannot be newly chosen. Decided investigations keep the name they had at approval.
  * @summary Change a contributing factor
- * {@link /api/v1/cases/org/:programme/contributing-factors/:factor_id}
  */
 export function useCasesUpdateContributingFactor<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesUpdateContributingFactorStatus200,
+      ContributingFactorPublic,
       ResponseErrorConfig<
-        | CasesUpdateContributingFactorStatus400
-        | CasesUpdateContributingFactorStatus401
-        | CasesUpdateContributingFactorStatus403
-        | CasesUpdateContributingFactorStatus404
-        | CasesUpdateContributingFactorStatus409
-        | CasesUpdateContributingFactorStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesUpdateContributingFactorOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -94,28 +112,28 @@ export function useCasesUpdateContributingFactor<TContext>(
   const baseOptions = casesUpdateContributingFactorMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesUpdateContributingFactorStatus200,
+    ContributingFactorPublic,
     ResponseErrorConfig<
-      | CasesUpdateContributingFactorStatus400
-      | CasesUpdateContributingFactorStatus401
-      | CasesUpdateContributingFactorStatus403
-      | CasesUpdateContributingFactorStatus404
-      | CasesUpdateContributingFactorStatus409
-      | CasesUpdateContributingFactorStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesUpdateContributingFactorOptions,
     TContext
   >;
 
   return useMutation<
-    CasesUpdateContributingFactorStatus200,
+    ContributingFactorPublic,
     ResponseErrorConfig<
-      | CasesUpdateContributingFactorStatus400
-      | CasesUpdateContributingFactorStatus401
-      | CasesUpdateContributingFactorStatus403
-      | CasesUpdateContributingFactorStatus404
-      | CasesUpdateContributingFactorStatus409
-      | CasesUpdateContributingFactorStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesUpdateContributingFactorOptions,
     TContext
@@ -127,14 +145,14 @@ export function useCasesUpdateContributingFactor<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesUpdateContributingFactorStatus200,
+    ContributingFactorPublic,
     ResponseErrorConfig<
-      | CasesUpdateContributingFactorStatus400
-      | CasesUpdateContributingFactorStatus401
-      | CasesUpdateContributingFactorStatus403
-      | CasesUpdateContributingFactorStatus404
-      | CasesUpdateContributingFactorStatus409
-      | CasesUpdateContributingFactorStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesUpdateContributingFactorOptions,
     TContext

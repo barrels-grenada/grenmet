@@ -7,7 +7,6 @@ export type AccountSessionRequest = {
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   session_token: string;
 };

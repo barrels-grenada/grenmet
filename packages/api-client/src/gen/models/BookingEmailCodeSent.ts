@@ -6,13 +6,11 @@
 export type BookingEmailCodeSent = {
   /**
    * @description False when no step is needed (no deposit is due, or the signed-in account already vouches for the email); nothing was sent.
-   * @type boolean
    */
   required: boolean;
   /**
    * @description Code lifetime; 0 when `required` is false.
    * @default 0
-   * @type integer | undefined
    */
   expires_in_seconds?: number;
 };

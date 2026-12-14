@@ -4,31 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetCustomerNotesOptions,
-  BookingsGetCustomerNotesResponses,
-} from "../models/BookingsGetCustomerNotes.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCustomerNotes } from "../models/BookingCustomerNotes.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetCustomerNotesResponses = {
+  "200": BookingCustomerNotes;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/bookings/org/customers/{customer_id}/notes`
  * @description Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).
  * @summary Read the business's private notes about a customer
- * {@link /api/v1/bookings/org/customers/:customer_id/notes}
  */
 export function bookingsGetCustomerNotes<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetCustomerNotesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        customer_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsGetCustomerNotesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetCustomerNotesResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetCustomerNotesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/customers/{customer_id}/notes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetCustomerNotesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

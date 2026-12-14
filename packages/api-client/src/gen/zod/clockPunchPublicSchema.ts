@@ -7,15 +7,48 @@ import * as z from "zod";
 import { clockPunchKindSchema } from "./clockPunchKindSchema.js";
 import { clockPunchStatusSchema } from "./clockPunchStatusSchema.js";
 
+/**
+ * ClockPunchPublic
+ */
 export const clockPunchPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Roster Assignment Id
+   */
   roster_assignment_id: z.uuid(),
+  /**
+   * ClockPunchKind
+   */
   kind: clockPunchKindSchema,
+  /**
+   * Punched At
+   */
   punched_at: z.iso.datetime(),
+  /**
+   * ClockPunchStatus
+   */
   status: clockPunchStatusSchema,
-  reviewed_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  reviewed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  review_note: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Reviewed By User Id
+   */
+  reviewed_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Reviewed At
+   */
+  reviewed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Review Note
+   */
+  review_note: z.union([z.string(), z.null().nullable()]).optional(),
 });

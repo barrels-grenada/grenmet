@@ -11,39 +11,49 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsAdminListEvents } from "../clients/eventsAdminListEvents.js";
-import type {
-  EventsAdminListEventsOptions,
-  EventsAdminListEventsStatus200,
-  EventsAdminListEventsStatus401,
-  EventsAdminListEventsStatus403,
-  EventsAdminListEventsStatus422,
-} from "../models/EventsAdminListEvents.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseStaffEventRow } from "../models/PaginatedResponseStaffEventRow.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsAdminListEventsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    from?: string | null;
+    to?: string | null;
+    q?: string | null;
+    organiser_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const eventsAdminListEventsQueryKey = ({
   query,
 }: Omit<EventsAdminListEventsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/events/admin/events" }, ...(query ? [query] : [])] as const;
 
-type EventsAdminListEventsQueryKey = ReturnType<
+export type EventsAdminListEventsQueryKey = ReturnType<
   typeof eventsAdminListEventsQueryKey
 >;
 
 export function eventsAdminListEventsQueryOptions(
   { query }: EventsAdminListEventsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsAdminListEventsQueryKey({ query });
   return queryOptions<
-    EventsAdminListEventsStatus200,
-    ResponseErrorConfig<
-      | EventsAdminListEventsStatus401
-      | EventsAdminListEventsStatus403
-      | EventsAdminListEventsStatus422
-    >,
-    EventsAdminListEventsStatus200,
+    PaginatedResponseStaffEventRow,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaginatedResponseStaffEventRow,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +69,13 @@ export function eventsAdminListEventsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/admin/events`
  * @description Events of every organiser linked to an organisation, latest start first. Filter by start window (`from` inclusive, `to` exclusive), `q` (title or organiser name) and `organiser_id`.
  * @summary Find an organiser's event (staff)
- * {@link /api/v1/events/admin/events}
  */
 export function useEventsAdminListEvents<
-  TData = EventsAdminListEventsStatus200,
-  TQueryData = EventsAdminListEventsStatus200,
+  TData = PaginatedResponseStaffEventRow,
+  TQueryData = PaginatedResponseStaffEventRow,
   TQueryKey extends QueryKey = EventsAdminListEventsQueryKey,
 >(
   {
@@ -78,19 +88,24 @@ export function useEventsAdminListEvents<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsAdminListEventsStatus200,
-        ResponseErrorConfig<
-          | EventsAdminListEventsStatus401
-          | EventsAdminListEventsStatus403
-          | EventsAdminListEventsStatus422
-        >,
+        PaginatedResponseStaffEventRow,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +126,8 @@ export function useEventsAdminListEvents<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EventsAdminListEventsStatus401
-      | EventsAdminListEventsStatus403
-      | EventsAdminListEventsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

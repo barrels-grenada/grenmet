@@ -9,24 +9,34 @@ import { rosterCsvValidationRequestSchema } from "./rosterCsvValidationRequestSc
 import { rosterCsvValidationResponseSchema } from "./rosterCsvValidationResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RosterCsvValidationResponse
+ */
 export const hrValidateCsvStatus200Schema = rosterCsvValidationResponseSchema;
 
-export const hrValidateCsvStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrValidateCsvStatus400Schema = apiErrorSchema;
 
-export const hrValidateCsvStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrValidateCsvStatus401Schema = apiErrorSchema;
 
-export const hrValidateCsvStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrValidateCsvStatus403Schema = apiErrorSchema;
 
-export const hrValidateCsvStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrValidateCsvStatus422Schema = validationErrorResponseSchema;
 
 export const hrValidateCsvResponseSchema = hrValidateCsvStatus200Schema;
 
@@ -37,4 +47,7 @@ export const hrValidateCsvErrorSchema = z.union([
   hrValidateCsvStatus422Schema,
 ]);
 
+/**
+ * RosterCsvValidationRequest
+ */
 export const hrValidateCsvBodySchema = rosterCsvValidationRequestSchema;

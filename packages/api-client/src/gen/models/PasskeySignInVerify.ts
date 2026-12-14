@@ -7,12 +7,10 @@ export type PasskeySignInVerify = {
   /**
    * @minLength 32
    * @maxLength 256
-   * @type string
    */
   ceremony_token: string;
   /**
    * @description The credential the browser returned from credentials.get().
-   * @type object
    */
   credential: {
     [key: string]: unknown;

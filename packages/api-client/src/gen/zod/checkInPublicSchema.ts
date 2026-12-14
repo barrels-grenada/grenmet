@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { rewardsAchievementPublicSchema } from "./rewardsAchievementPublicSchema.js";
 
+/**
+ * CheckInPublic
+ */
 export const checkInPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Venue Name
+   */
   venue_name: z.string(),
+  /**
+   * Local Date
+   */
   local_date: z.iso.date(),
+  /**
+   * Stamps Credited
+   */
   stamps_credited: z.int(),
+  /**
+   * Achievements
+   */
   achievements: z.array(rewardsAchievementPublicSchema),
 });

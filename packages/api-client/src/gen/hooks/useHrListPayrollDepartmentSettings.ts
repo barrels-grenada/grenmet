@@ -11,17 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListPayrollDepartmentSettings } from "../clients/hrListPayrollDepartmentSettings.js";
-import type {
-  HrListPayrollDepartmentSettingsOptions,
-  HrListPayrollDepartmentSettingsStatus200,
-  HrListPayrollDepartmentSettingsStatus400,
-  HrListPayrollDepartmentSettingsStatus401,
-  HrListPayrollDepartmentSettingsStatus403,
-  HrListPayrollDepartmentSettingsStatus404,
-  HrListPayrollDepartmentSettingsStatus409,
-  HrListPayrollDepartmentSettingsStatus422,
-} from "../models/HrListPayrollDepartmentSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayrollDepartmentSettingsPublic } from "../models/PayrollDepartmentSettingsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPayrollDepartmentSettingsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrListPayrollDepartmentSettingsQueryKey = ({
   query,
@@ -31,28 +34,31 @@ export const hrListPayrollDepartmentSettingsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListPayrollDepartmentSettingsQueryKey = ReturnType<
+export type HrListPayrollDepartmentSettingsQueryKey = ReturnType<
   typeof hrListPayrollDepartmentSettingsQueryKey
 >;
 
 export function hrListPayrollDepartmentSettingsQueryOptions(
   { query }: HrListPayrollDepartmentSettingsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListPayrollDepartmentSettingsQueryKey({ query });
   return queryOptions<
-    HrListPayrollDepartmentSettingsStatus200,
+    PayrollDepartmentSettingsPublic,
     ResponseErrorConfig<
-      | HrListPayrollDepartmentSettingsStatus400
-      | HrListPayrollDepartmentSettingsStatus401
-      | HrListPayrollDepartmentSettingsStatus403
-      | HrListPayrollDepartmentSettingsStatus404
-      | HrListPayrollDepartmentSettingsStatus409
-      | HrListPayrollDepartmentSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListPayrollDepartmentSettingsStatus200,
+    PayrollDepartmentSettingsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +74,13 @@ export function hrListPayrollDepartmentSettingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/department-settings`
  * @description Whether each department's staff are shift workers by default.
  * @summary List payroll department settings
- * {@link /api/v1/hr/payroll/department-settings}
  */
 export function useHrListPayrollDepartmentSettings<
-  TData = HrListPayrollDepartmentSettingsStatus200,
-  TQueryData = HrListPayrollDepartmentSettingsStatus200,
+  TData = PayrollDepartmentSettingsPublic,
+  TQueryData = PayrollDepartmentSettingsPublic,
   TQueryKey extends QueryKey = HrListPayrollDepartmentSettingsQueryKey,
 >(
   {
@@ -87,14 +93,14 @@ export function useHrListPayrollDepartmentSettings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListPayrollDepartmentSettingsStatus200,
+        PayrollDepartmentSettingsPublic,
         ResponseErrorConfig<
-          | HrListPayrollDepartmentSettingsStatus400
-          | HrListPayrollDepartmentSettingsStatus401
-          | HrListPayrollDepartmentSettingsStatus403
-          | HrListPayrollDepartmentSettingsStatus404
-          | HrListPayrollDepartmentSettingsStatus409
-          | HrListPayrollDepartmentSettingsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -102,7 +108,16 @@ export function useHrListPayrollDepartmentSettings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,16 +140,14 @@ export function useHrListPayrollDepartmentSettings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListPayrollDepartmentSettingsStatus400
-      | HrListPayrollDepartmentSettingsStatus401
-      | HrListPayrollDepartmentSettingsStatus403
-      | HrListPayrollDepartmentSettingsStatus404
-      | HrListPayrollDepartmentSettingsStatus409
-      | HrListPayrollDepartmentSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

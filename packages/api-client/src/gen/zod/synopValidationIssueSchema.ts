@@ -6,9 +6,21 @@
 import * as z from "zod";
 import { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 
+/**
+ * SynopValidationIssue
+ */
 export const synopValidationIssueSchema = z.object({
+  /**
+   * Field
+   */
   field: z.string(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Message
+   */
   message: z.string(),
   severity: aviationIssuePropertiesSeverityEnumSchema.optional(),
 });

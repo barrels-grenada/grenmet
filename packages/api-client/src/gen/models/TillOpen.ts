@@ -7,7 +7,6 @@ export type TillOpen = {
   /**
    * @minimum 0
    * @maximum 100000000
-   * @type integer
    */
   opening_float_minor: number;
 };

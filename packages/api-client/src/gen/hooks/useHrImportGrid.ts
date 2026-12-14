@@ -11,35 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrImportGrid } from "../clients/hrImportGrid.js";
-import type {
-  HrImportGridOptions,
-  HrImportGridStatus200,
-  HrImportGridStatus400,
-  HrImportGridStatus401,
-  HrImportGridStatus403,
-  HrImportGridStatus404,
-  HrImportGridStatus409,
-  HrImportGridStatus422,
-} from "../models/HrImportGrid.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterGridImportRequest } from "../models/RosterGridImportRequest.js";
+import type { RosterGridImportResult } from "../models/RosterGridImportResult.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportGridOptions = {
+  body: RosterGridImportRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrImportGridMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/import-grid" }] as const;
 
 export function hrImportGridMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrImportGridMutationKey();
   return mutationOptions<
-    HrImportGridStatus200,
+    RosterGridImportResult,
     ResponseErrorConfig<
-      | HrImportGridStatus400
-      | HrImportGridStatus401
-      | HrImportGridStatus403
-      | HrImportGridStatus404
-      | HrImportGridStatus409
-      | HrImportGridStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrImportGridOptions,
     TContext
@@ -52,27 +57,36 @@ export function hrImportGridMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/import-grid`
  * @description Import a name×day grid CSV into a draft roster period (created or reused for the month). Blocked if any name is unmatched or any code invalid. Requires roster.manage permission.
  * @summary Import a grid roster
- * {@link /api/v1/hr/rosters/import-grid}
  */
 export function useHrImportGrid<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrImportGridStatus200,
+      RosterGridImportResult,
       ResponseErrorConfig<
-        | HrImportGridStatus400
-        | HrImportGridStatus401
-        | HrImportGridStatus403
-        | HrImportGridStatus404
-        | HrImportGridStatus409
-        | HrImportGridStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrImportGridOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,28 +95,28 @@ export function useHrImportGrid<TContext>(
   const mutationKey = mutationOptions.mutationKey ?? hrImportGridMutationKey();
 
   const baseOptions = hrImportGridMutationOptions(config) as UseMutationOptions<
-    HrImportGridStatus200,
+    RosterGridImportResult,
     ResponseErrorConfig<
-      | HrImportGridStatus400
-      | HrImportGridStatus401
-      | HrImportGridStatus403
-      | HrImportGridStatus404
-      | HrImportGridStatus409
-      | HrImportGridStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrImportGridOptions,
     TContext
   >;
 
   return useMutation<
-    HrImportGridStatus200,
+    RosterGridImportResult,
     ResponseErrorConfig<
-      | HrImportGridStatus400
-      | HrImportGridStatus401
-      | HrImportGridStatus403
-      | HrImportGridStatus404
-      | HrImportGridStatus409
-      | HrImportGridStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrImportGridOptions,
     TContext
@@ -114,14 +128,14 @@ export function useHrImportGrid<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrImportGridStatus200,
+    RosterGridImportResult,
     ResponseErrorConfig<
-      | HrImportGridStatus400
-      | HrImportGridStatus401
-      | HrImportGridStatus403
-      | HrImportGridStatus404
-      | HrImportGridStatus409
-      | HrImportGridStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrImportGridOptions,
     TContext

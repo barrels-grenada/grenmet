@@ -6,12 +6,10 @@
 export type TicketingOfflineAnalytics = {
   /**
    * @description Admissions made without a connection and sent to the server later.
-   * @type integer
    */
   synced_late: number;
   /**
    * @description Offline scans the server could not record as an admission: the ticket was already in, void, unknown or the event had closed.
-   * @type integer
    */
   conflicts: number;
   /**

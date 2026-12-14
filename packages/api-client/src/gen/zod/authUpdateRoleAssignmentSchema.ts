@@ -9,27 +9,41 @@ import { userRoleAssignmentPublicSchema } from "./userRoleAssignmentPublicSchema
 import { userRoleAssignmentUpdateSchema } from "./userRoleAssignmentUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Assignment Id
+ */
 export const authUpdateRoleAssignmentPathAssignmentIdSchema = z.uuid();
 
+/**
+ * UserRoleAssignmentPublic
+ */
 export const authUpdateRoleAssignmentStatus200Schema =
   userRoleAssignmentPublicSchema;
 
-export const authUpdateRoleAssignmentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateRoleAssignmentStatus401Schema = apiErrorSchema;
 
-export const authUpdateRoleAssignmentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateRoleAssignmentStatus403Schema = apiErrorSchema;
 
-export const authUpdateRoleAssignmentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateRoleAssignmentStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authUpdateRoleAssignmentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authUpdateRoleAssignmentResponseSchema =
   authUpdateRoleAssignmentStatus200Schema;
@@ -41,9 +55,12 @@ export const authUpdateRoleAssignmentErrorSchema = z.union([
   authUpdateRoleAssignmentStatus422Schema,
 ]);
 
+/**
+ * UserRoleAssignmentUpdate
+ */
 export const authUpdateRoleAssignmentBodySchema =
   userRoleAssignmentUpdateSchema;
 
 export const authUpdateRoleAssignmentPathSchema = z.object({
-  assignment_id: z.uuid(),
+  assignment_id: authUpdateRoleAssignmentPathAssignmentIdSchema,
 });

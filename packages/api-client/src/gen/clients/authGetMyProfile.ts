@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetMyProfileOptions,
-  AuthGetMyProfileResponses,
-} from "../models/AuthGetMyProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AccountProfilePublic } from "../models/AccountProfilePublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetMyProfileResponses = {
+  "200": AccountProfilePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/users/me/profile`
  * @description The signed-in person's own name, email and phone number, for the account app's profile checklist. Accepts an account token or the account app's session; other apps' tokens are refused.
  * @summary Get my profile
- * {@link /api/v1/auth/users/me/profile}
  */
 export function authGetMyProfile<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetMyProfileOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthGetMyProfileResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGetMyProfileResponses, ThrowOnError>>(
+    apiClient<AuthGetMyProfileResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/users/me/profile",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetMyProfileResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,27 +6,53 @@
 import * as z from "zod";
 import { turnstileModeSchema } from "./turnstileModeSchema.js";
 
-export const publicSiteUpdateSchema = z
-  .object({
-    name: z.union([z.string().min(1).max(255), z.null()]).optional(),
-    site_url: z
-      .union([
-        z
-          .string()
-          .max(255)
-          .regex(/^https?:\/\/[^/\s?#]+$/),
-        z.null(),
-      ])
-      .optional(),
-    contact_recipient: z.union([z.email(), z.null()]).optional(),
-    accepts_contact: z.union([z.boolean(), z.null()]).optional(),
-    accepts_subscriptions: z.union([z.boolean(), z.null()]).optional(),
-    turnstile_mode: z.union([turnstileModeSchema, z.null()]).optional(),
-    turnstile_site_key: z.union([z.string().max(255), z.null()]).optional(),
-    turnstile_secret: z
-      .union([z.string().min(1).max(255), z.null()])
-      .optional(),
-  })
-  .describe(
-    "Only the fields sent change. Send ``null`` to clear a nullable setting,\nincluding ``turnstile_secret``. The key and owner never change."
-  );
+/**
+ * PublicSiteUpdate
+ * Only the fields sent change. Send ``null`` to clear a nullable setting,
+ * including ``turnstile_secret``. The key and owner never change.
+ */
+export const publicSiteUpdateSchema = z.object({
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(255), z.null().nullable()]).optional(),
+  /**
+   * Site Url
+   */
+  site_url: z
+    .union([
+      z
+        .string()
+        .max(255)
+        .regex(/^https?:\/\/[^/\s?#]+$/),
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Contact Recipient
+   */
+  contact_recipient: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * Accepts Contact
+   */
+  accepts_contact: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Accepts Subscriptions
+   */
+  accepts_subscriptions: z.union([z.boolean(), z.null().nullable()]).optional(),
+  turnstile_mode: z
+    .union([turnstileModeSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Turnstile Site Key
+   */
+  turnstile_site_key: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  /**
+   * Turnstile Secret
+   */
+  turnstile_secret: z
+    .union([z.string().min(1).max(255), z.null().nullable()])
+    .optional(),
+});

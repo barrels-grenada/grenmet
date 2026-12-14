@@ -11,47 +11,57 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { opslogListCategories } from "../clients/opslogListCategories.js";
-import type {
-  OpslogListCategoriesOptions,
-  OpslogListCategoriesStatus200,
-  OpslogListCategoriesStatus400,
-  OpslogListCategoriesStatus401,
-  OpslogListCategoriesStatus403,
-  OpslogListCategoriesStatus404,
-  OpslogListCategoriesStatus422,
-} from "../models/OpslogListCategories.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCategoryList } from "../models/OpsLogCategoryList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogListCategoriesOptions = {
+  body?: never;
+  path: {
+    log_id: string;
+  };
+  query?: {
+    include_archived?: boolean;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogListCategoriesQueryKey = ({
   path,
   query,
-}: Omit<OpslogListCategoriesOptions, "headers">) =>
+  headers,
+}: Omit<OpslogListCategoriesOptions, "headers"> & {
+  headers?: OpslogListCategoriesOptions["headers"];
+}) =>
   [
     { url: "/api/v1/opslog/org/logs/:log_id/categories", params: path },
     ...(query ? [query] : []),
   ] as const;
 
-type OpslogListCategoriesQueryKey = ReturnType<
+export type OpslogListCategoriesQueryKey = ReturnType<
   typeof opslogListCategoriesQueryKey
 >;
 
 export function opslogListCategoriesQueryOptions(
   { path, query, headers }: OpslogListCategoriesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = opslogListCategoriesQueryKey({ path, query });
+  const queryKey = opslogListCategoriesQueryKey({ path, query, headers });
   return queryOptions<
-    OpslogListCategoriesStatus200,
+    OpsLogCategoryList,
     ResponseErrorConfig<
-      | OpslogListCategoriesStatus400
-      | OpslogListCategoriesStatus401
-      | OpslogListCategoriesStatus403
-      | OpslogListCategoriesStatus404
-      | OpslogListCategoriesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OpslogListCategoriesStatus200,
+    OpsLogCategoryList,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +79,13 @@ export function opslogListCategoriesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/opslog/org/logs/{log_id}/categories`
  * @description Up to three levels, shallowest first. `parent_id` links the tree.
  * @summary List a log's categories
- * {@link /api/v1/opslog/org/logs/:log_id/categories}
  */
 export function useOpslogListCategories<
-  TData = OpslogListCategoriesStatus200,
-  TQueryData = OpslogListCategoriesStatus200,
+  TData = OpsLogCategoryList,
+  TQueryData = OpsLogCategoryList,
   TQueryKey extends QueryKey = OpslogListCategoriesQueryKey,
 >(
   {
@@ -96,13 +106,9 @@ export function useOpslogListCategories<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OpslogListCategoriesStatus200,
+        OpsLogCategoryList,
         ResponseErrorConfig<
-          | OpslogListCategoriesStatus400
-          | OpslogListCategoriesStatus401
-          | OpslogListCategoriesStatus403
-          | OpslogListCategoriesStatus404
-          | OpslogListCategoriesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -110,7 +116,16 @@ export function useOpslogListCategories<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -134,15 +149,9 @@ export function useOpslogListCategories<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OpslogListCategoriesStatus400
-      | OpslogListCategoriesStatus401
-      | OpslogListCategoriesStatus403
-      | OpslogListCategoriesStatus404
-      | OpslogListCategoriesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

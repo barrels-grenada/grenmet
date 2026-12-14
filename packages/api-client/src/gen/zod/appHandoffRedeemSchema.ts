@@ -5,10 +5,27 @@
 
 import * as z from "zod";
 
+/**
+ * AppHandoffRedeem
+ */
 export const appHandoffRedeemSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().min(16).max(200),
+  /**
+   * State
+   */
   state: z.string().min(16).max(200),
-  client_secret: z.union([z.string().min(1).max(200), z.null()]).optional(),
+  /**
+   * Client Secret
+   */
+  client_secret: z
+    .union([z.string().min(1).max(200), z.null().nullable()])
+    .optional(),
+  /**
+   * Code Verifier
+   */
   code_verifier: z
     .union([
       z
@@ -16,8 +33,11 @@ export const appHandoffRedeemSchema = z.object({
         .min(43)
         .max(128)
         .regex(/^[A-Za-z0-9._~-]+$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
-  redirect_uri: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Redirect Uri
+   */
+  redirect_uri: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

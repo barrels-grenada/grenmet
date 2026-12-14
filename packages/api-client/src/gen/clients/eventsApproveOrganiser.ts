@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsApproveOrganiserOptions,
-  EventsApproveOrganiserResponses,
-} from "../models/EventsApproveOrganiser.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { VerificationApproval } from "../models/VerificationApproval.js";
+import type { VerificationCaseDetail } from "../models/VerificationCaseDetail.js";
+
+type EventsApproveOrganiserResponses = {
+  "200": VerificationCaseDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `POST /api/v1/admin/moderation/organisers/{organisation_id}/approve`
  * @description Needs `events.organisers.approve` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 403 for a member of the organisation; 409 when already verified, or when rejected and the caller is not a superuser.
  * @summary Approve an organiser
- * {@link /api/v1/admin/moderation/organisers/:organisation_id/approve}
  */
 export function eventsApproveOrganiser<ThrowOnError extends boolean = true>(
-  options: Options<EventsApproveOrganiserOptions, ThrowOnError>
+  options: Options<
+    {
+      body: VerificationApproval;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsApproveOrganiserResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsApproveOrganiserResponses, ThrowOnError>
+  >(
+    apiClient<EventsApproveOrganiserResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/admin/moderation/organisers/{organisation_id}/approve",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsApproveOrganiserResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

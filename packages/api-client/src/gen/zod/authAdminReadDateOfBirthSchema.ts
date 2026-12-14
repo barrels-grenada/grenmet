@@ -9,28 +9,45 @@ import { dateOfBirthStaffViewSchema } from "./dateOfBirthStaffViewSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminReadDateOfBirthPathUserIdSchema = z.uuid();
 
+/**
+ * DateOfBirthStaffView
+ */
 export const authAdminReadDateOfBirthStatus200Schema =
   dateOfBirthStaffViewSchema;
 
-export const authAdminReadDateOfBirthStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadDateOfBirthStatus401Schema = apiErrorSchema;
 
-export const authAdminReadDateOfBirthStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadDateOfBirthStatus403Schema = apiErrorSchema;
 
-export const authAdminReadDateOfBirthStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadDateOfBirthStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAdminReadDateOfBirthStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authadminreaddateofbirth
+ */
 export const authAdminReadDateOfBirthStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -48,5 +65,5 @@ export const authAdminReadDateOfBirthErrorSchema = z.union([
 ]);
 
 export const authAdminReadDateOfBirthPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminReadDateOfBirthPathUserIdSchema,
 });

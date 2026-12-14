@@ -5,12 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * EmployeePayProfileUpdate
+ */
 export const employeePayProfileUpdateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
-  calendar_id: z.union([z.uuid(), z.null()]).optional(),
-  shift_worker: z.union([z.boolean(), z.null()]).optional(),
-  payroll_reference: z.union([z.string().min(1).max(50), z.null()]).optional(),
+  /**
+   * Calendar Id
+   */
+  calendar_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Shift Worker
+   */
+  shift_worker: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Payroll Reference
+   */
+  payroll_reference: z
+    .union([z.string().min(1).max(50), z.null().nullable()])
+    .optional(),
+  /**
+   * Calendar Override Reason
+   */
   calendar_override_reason: z
-    .union([z.string().min(3).max(300), z.null()])
+    .union([z.string().min(3).max(300), z.null().nullable()])
     .optional(),
 });

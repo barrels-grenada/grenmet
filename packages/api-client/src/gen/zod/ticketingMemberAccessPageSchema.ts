@@ -6,12 +6,29 @@
 import * as z from "zod";
 import { ticketingMemberAccessSchema } from "./ticketingMemberAccessSchema.js";
 
+/**
+ * TicketingMemberAccessPage
+ */
 export const ticketingMemberAccessPageSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(ticketingMemberAccessSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
-  entitled: z
-    .boolean()
-    .describe("Whether the organisation has the Printix app turned on."),
+  /**
+   * Entitled
+   * Whether the organisation has the Printix app turned on.
+   */
+  entitled: z.boolean(),
 });

@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetMyProfile } from "../clients/authGetMyProfile.js";
-import type {
-  AuthGetMyProfileStatus200,
-  AuthGetMyProfileStatus401,
-  AuthGetMyProfileStatus403,
-  AuthGetMyProfileStatus422,
-} from "../models/AuthGetMyProfile.js";
+import type { AccountProfilePublic } from "../models/AccountProfilePublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authGetMyProfileQueryKey = () =>
   [{ url: "/api/v1/auth/users/me/profile" }] as const;
 
-type AuthGetMyProfileQueryKey = ReturnType<typeof authGetMyProfileQueryKey>;
+export type AuthGetMyProfileQueryKey = ReturnType<
+  typeof authGetMyProfileQueryKey
+>;
 
 export function authGetMyProfileQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetMyProfileQueryKey();
   return queryOptions<
-    AuthGetMyProfileStatus200,
-    ResponseErrorConfig<
-      | AuthGetMyProfileStatus401
-      | AuthGetMyProfileStatus403
-      | AuthGetMyProfileStatus422
-    >,
-    AuthGetMyProfileStatus200,
+    AccountProfilePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    AccountProfilePublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function authGetMyProfileQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/users/me/profile`
  * @description The signed-in person's own name, email and phone number, for the account app's profile checklist. Accepts an account token or the account app's session; other apps' tokens are refused.
  * @summary Get my profile
- * {@link /api/v1/auth/users/me/profile}
  */
 export function useAuthGetMyProfile<
-  TData = AuthGetMyProfileStatus200,
-  TQueryData = AuthGetMyProfileStatus200,
+  TData = AccountProfilePublic,
+  TQueryData = AccountProfilePublic,
   TQueryKey extends QueryKey = AuthGetMyProfileQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetMyProfileStatus200,
-        ResponseErrorConfig<
-          | AuthGetMyProfileStatus401
-          | AuthGetMyProfileStatus403
-          | AuthGetMyProfileStatus422
-        >,
+        AccountProfilePublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useAuthGetMyProfile<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthGetMyProfileStatus401
-      | AuthGetMyProfileStatus403
-      | AuthGetMyProfileStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

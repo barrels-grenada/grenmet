@@ -4,34 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutCreateEndpointOptions,
-  WebhooksOutCreateEndpointResponses,
-} from "../models/WebhooksOutCreateEndpoint.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookEndpointCreate } from "../models/WebhookEndpointCreate.js";
+import type { WebhookEndpointCreated } from "../models/WebhookEndpointCreated.js";
+
+type WebhooksOutCreateEndpointResponses = {
+  "201": WebhookEndpointCreated;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `POST /api/v1/webhooks-out/org/endpoints`
  * @description https only; the host must resolve to public addresses. The response holds the signing secret (`whsec_...`) once: store it, it is never shown again.
  * @summary Register a webhook endpoint
- * {@link /api/v1/webhooks-out/org/endpoints}
  */
 export function webhooksOutCreateEndpoint<ThrowOnError extends boolean = true>(
-  options: Options<WebhooksOutCreateEndpointOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WebhookEndpointCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WebhooksOutCreateEndpointResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutCreateEndpointResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutCreateEndpointResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/webhooks-out/org/endpoints",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WebhooksOutCreateEndpointResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

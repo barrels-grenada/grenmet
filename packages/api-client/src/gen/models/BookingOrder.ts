@@ -5,7 +5,6 @@
 
 /**
  * @description Ids of one kind in the order the business wants them listed.
- * @type object
  */
 export type BookingOrder = {
   ids: string[];

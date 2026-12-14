@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsGetIncidentOptions,
-  IncidentsGetIncidentResponses,
-} from "../models/IncidentsGetIncident.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsGetIncidentResponses = {
+  "200": IncidentDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/incidents/org/incidents/{incident_id}`
  * @description With its checklist, timeline and the notes you may see.
  * @summary Read an incident
- * {@link /api/v1/incidents/org/incidents/:incident_id}
  */
 export function incidentsGetIncident<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsGetIncidentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsGetIncidentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<IncidentsGetIncidentResponses, ThrowOnError>>(
+    apiClient<IncidentsGetIncidentResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/incidents/org/incidents/{incident_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsGetIncidentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

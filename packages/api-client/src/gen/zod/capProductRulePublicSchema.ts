@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * CapProductRulePublic
+ */
 export const capProductRulePublicSchema = z.object({
+  /**
+   * Key
+   */
   key: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Needs Colour
+   */
   needs_colour: z.boolean(),
 });

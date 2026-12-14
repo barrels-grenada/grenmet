@@ -12,6 +12,9 @@ import { verificationStatusSchema } from "./verificationStatusSchema.js";
 export const eventsListVerificationCasesQueryStatusSchema =
   verificationStatusSchema.optional().default("pending");
 
+/**
+ * Page
+ */
 export const eventsListVerificationCasesQueryPageSchema = z
   .int()
   .min(1)
@@ -19,6 +22,9 @@ export const eventsListVerificationCasesQueryPageSchema = z
   .optional()
   .default(1);
 
+/**
+ * Size
+ */
 export const eventsListVerificationCasesQuerySizeSchema = z
   .int()
   .min(1)
@@ -26,22 +32,36 @@ export const eventsListVerificationCasesQuerySizeSchema = z
   .optional()
   .default(25);
 
+/**
+ * VerificationCaseList
+ */
 export const eventsListVerificationCasesStatus200Schema =
   verificationCaseListSchema;
 
-export const eventsListVerificationCasesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListVerificationCasesStatus401Schema = apiErrorSchema;
 
-export const eventsListVerificationCasesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListVerificationCasesStatus403Schema = apiErrorSchema;
 
-export const eventsListVerificationCasesStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListVerificationCasesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsListVerificationCasesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eventsListVerificationCasesResponseSchema =
   eventsListVerificationCasesStatus200Schema;
@@ -54,7 +74,7 @@ export const eventsListVerificationCasesErrorSchema = z.union([
 ]);
 
 export const eventsListVerificationCasesQuerySchema = z.object({
-  status: verificationStatusSchema.optional().default("pending"),
-  page: z.int().min(1).max(1000000).optional().default(1),
-  size: z.int().min(1).max(100).optional().default(25),
+  status: eventsListVerificationCasesQueryStatusSchema,
+  page: eventsListVerificationCasesQueryPageSchema,
+  size: eventsListVerificationCasesQuerySizeSchema,
 });

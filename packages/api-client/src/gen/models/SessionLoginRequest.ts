@@ -5,22 +5,18 @@
 
 export type SessionLoginRequest = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**
    * @minLength 8
    * @maxLength 128
-   * @type string
    */
   password: string;
   /**
    * @minLength 1
    * @maxLength 50
    * @default 'web'
-   * @type string | undefined
    */
   client_type?: string;
   app_name?: string | null;

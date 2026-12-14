@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingCreatePairing } from "../clients/ticketingCreatePairing.js";
-import type {
-  TicketingCreatePairingOptions,
-  TicketingCreatePairingStatus201,
-  TicketingCreatePairingStatus401,
-  TicketingCreatePairingStatus403,
-  TicketingCreatePairingStatus404,
-  TicketingCreatePairingStatus409,
-  TicketingCreatePairingStatus422,
-} from "../models/TicketingCreatePairing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingPairingCreate } from "../models/TicketingPairingCreate.js";
+import type { TicketingPairingCreated } from "../models/TicketingPairingCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCreatePairingOptions = {
+  body: TicketingPairingCreate;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingCreatePairingMutationKey = () =>
   [{ url: "/api/v1/ticketing/admin/events/:event_id/pairings" }] as const;
 
 export function ticketingCreatePairingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingCreatePairingMutationKey();
   return mutationOptions<
-    TicketingCreatePairingStatus201,
+    TicketingPairingCreated,
     ResponseErrorConfig<
-      | TicketingCreatePairingStatus401
-      | TicketingCreatePairingStatus403
-      | TicketingCreatePairingStatus404
-      | TicketingCreatePairingStatus409
-      | TicketingCreatePairingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCreatePairingOptions,
     TContext
@@ -55,26 +58,31 @@ export function ticketingCreatePairingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/events/{event_id}/pairings`
  * @description Creates a pairing for one gate of one event. The response carries the secret once; it is not stored and never returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set. Needs a fresh step-up (403 `step_up_required`); revoking a pairing does not.
  * @summary Create a gate pairing
- * {@link /api/v1/ticketing/admin/events/:event_id/pairings}
  */
 export function useTicketingCreatePairing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingCreatePairingStatus201,
+      TicketingPairingCreated,
       ResponseErrorConfig<
-        | TicketingCreatePairingStatus401
-        | TicketingCreatePairingStatus403
-        | TicketingCreatePairingStatus404
-        | TicketingCreatePairingStatus409
-        | TicketingCreatePairingStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingCreatePairingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useTicketingCreatePairing<TContext>(
   const baseOptions = ticketingCreatePairingMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingCreatePairingStatus201,
+    TicketingPairingCreated,
     ResponseErrorConfig<
-      | TicketingCreatePairingStatus401
-      | TicketingCreatePairingStatus403
-      | TicketingCreatePairingStatus404
-      | TicketingCreatePairingStatus409
-      | TicketingCreatePairingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCreatePairingOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingCreatePairingStatus201,
+    TicketingPairingCreated,
     ResponseErrorConfig<
-      | TicketingCreatePairingStatus401
-      | TicketingCreatePairingStatus403
-      | TicketingCreatePairingStatus404
-      | TicketingCreatePairingStatus409
-      | TicketingCreatePairingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCreatePairingOptions,
     TContext
@@ -117,13 +117,9 @@ export function useTicketingCreatePairing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingCreatePairingStatus201,
+    TicketingPairingCreated,
     ResponseErrorConfig<
-      | TicketingCreatePairingStatus401
-      | TicketingCreatePairingStatus403
-      | TicketingCreatePairingStatus404
-      | TicketingCreatePairingStatus409
-      | TicketingCreatePairingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCreatePairingOptions,
     TContext

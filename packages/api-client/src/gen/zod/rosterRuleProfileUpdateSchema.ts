@@ -6,7 +6,13 @@
 import * as z from "zod";
 import { workerTypeSchema } from "./workerTypeSchema.js";
 
+/**
+ * RosterRuleProfileUpdate
+ */
 export const rosterRuleProfileUpdateSchema = z.object({
+  /**
+   * Union Covered
+   */
   union_covered: z.boolean(),
-  worker_type: z.union([workerTypeSchema, z.null()]).optional(),
+  worker_type: z.union([workerTypeSchema, z.null().nullable()]).optional(),
 });

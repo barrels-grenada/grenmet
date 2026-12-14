@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * RunResult
+ */
 export const runResultSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
 });

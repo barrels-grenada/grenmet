@@ -5,10 +5,25 @@
 
 import * as z from "zod";
 
+/**
+ * BookingWaitlistCodeConfirm
+ */
 export const bookingWaitlistCodeConfirmSchema = z.object({
+  /**
+   * Service Id
+   */
   service_id: z.uuid(),
+  /**
+   * Wanted On
+   */
   wanted_on: z.iso.date(),
+  /**
+   * Customer Email
+   */
   customer_email: z.email().max(254),
+  /**
+   * Code
+   */
   code: z
     .string()
     .min(6)

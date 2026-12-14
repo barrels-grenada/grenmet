@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { rolePublicSchema } from "./rolePublicSchema.js";
 
+/**
+ * RolesPublic
+ */
 export const rolesPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(rolePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

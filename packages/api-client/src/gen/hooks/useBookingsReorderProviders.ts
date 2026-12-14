@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsReorderProviders } from "../clients/bookingsReorderProviders.js";
-import type {
-  BookingsReorderProvidersOptions,
-  BookingsReorderProvidersStatus200,
-  BookingsReorderProvidersStatus400,
-  BookingsReorderProvidersStatus401,
-  BookingsReorderProvidersStatus403,
-  BookingsReorderProvidersStatus404,
-  BookingsReorderProvidersStatus409,
-  BookingsReorderProvidersStatus422,
-} from "../models/BookingsReorderProviders.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingOrder } from "../models/BookingOrder.js";
+import type { BookingProviderPublic } from "../models/BookingProviderPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsReorderProvidersStatus200 = BookingProviderPublic[];
+
+type BookingsReorderProvidersOptions = {
+  body: BookingOrder;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsReorderProvidersMutationKey = () =>
   [{ url: "/api/v1/bookings/org/providers/order" }] as const;
 
 export function bookingsReorderProvidersMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsReorderProvidersMutationKey();
   return mutationOptions<
     BookingsReorderProvidersStatus200,
     ResponseErrorConfig<
-      | BookingsReorderProvidersStatus400
-      | BookingsReorderProvidersStatus401
-      | BookingsReorderProvidersStatus403
-      | BookingsReorderProvidersStatus404
-      | BookingsReorderProvidersStatus409
-      | BookingsReorderProvidersStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReorderProvidersOptions,
     TContext
@@ -57,27 +65,36 @@ export function bookingsReorderProvidersMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/bookings/org/providers/order`
  * @description Set the provider order: each `sort_order` becomes its position.
  * @summary Reorder providers
- * {@link /api/v1/bookings/org/providers/order}
  */
 export function useBookingsReorderProviders<TContext>(
   options: {
     mutation?: UseMutationOptions<
       BookingsReorderProvidersStatus200,
       ResponseErrorConfig<
-        | BookingsReorderProvidersStatus400
-        | BookingsReorderProvidersStatus401
-        | BookingsReorderProvidersStatus403
-        | BookingsReorderProvidersStatus404
-        | BookingsReorderProvidersStatus409
-        | BookingsReorderProvidersStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsReorderProvidersOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,12 +108,12 @@ export function useBookingsReorderProviders<TContext>(
   ) as UseMutationOptions<
     BookingsReorderProvidersStatus200,
     ResponseErrorConfig<
-      | BookingsReorderProvidersStatus400
-      | BookingsReorderProvidersStatus401
-      | BookingsReorderProvidersStatus403
-      | BookingsReorderProvidersStatus404
-      | BookingsReorderProvidersStatus409
-      | BookingsReorderProvidersStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReorderProvidersOptions,
     TContext
@@ -105,12 +122,12 @@ export function useBookingsReorderProviders<TContext>(
   return useMutation<
     BookingsReorderProvidersStatus200,
     ResponseErrorConfig<
-      | BookingsReorderProvidersStatus400
-      | BookingsReorderProvidersStatus401
-      | BookingsReorderProvidersStatus403
-      | BookingsReorderProvidersStatus404
-      | BookingsReorderProvidersStatus409
-      | BookingsReorderProvidersStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReorderProvidersOptions,
     TContext
@@ -124,12 +141,12 @@ export function useBookingsReorderProviders<TContext>(
   ) as UseMutationResult<
     BookingsReorderProvidersStatus200,
     ResponseErrorConfig<
-      | BookingsReorderProvidersStatus400
-      | BookingsReorderProvidersStatus401
-      | BookingsReorderProvidersStatus403
-      | BookingsReorderProvidersStatus404
-      | BookingsReorderProvidersStatus409
-      | BookingsReorderProvidersStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReorderProvidersOptions,
     TContext

@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TaxMethod
+ */
 export const taxMethodSchema = z.enum(["ANNUALISED"]);

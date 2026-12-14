@@ -11,30 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxwatchFinishRun } from "../clients/wxwatchFinishRun.js";
-import type {
-  WxwatchFinishRunOptions,
-  WxwatchFinishRunStatus204,
-  WxwatchFinishRunStatus401,
-  WxwatchFinishRunStatus409,
-  WxwatchFinishRunStatus422,
-} from "../models/WxwatchFinishRun.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RunFinish } from "../models/RunFinish.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchFinishRunOptions = {
+  body: RunFinish;
+  path: {
+    run_id: string;
+  };
+  query?: never;
+  headers?: {
+    authorization?: string | null;
+  };
+};
 
 export const wxwatchFinishRunMutationKey = () =>
   [{ url: "/api/v1/wxwatch/runs/:run_id/finish" }] as const;
 
 export function wxwatchFinishRunMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxwatchFinishRunMutationKey();
   return mutationOptions<
-    WxwatchFinishRunStatus204,
-    ResponseErrorConfig<
-      | WxwatchFinishRunStatus401
-      | WxwatchFinishRunStatus409
-      | WxwatchFinishRunStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     WxwatchFinishRunOptions,
     TContext
   >({
@@ -52,24 +58,29 @@ export function wxwatchFinishRunMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxwatch/runs/{run_id}/finish`
  * @description Closes an active ingestion run with a finished or failed status.
  * @summary Finish an archive ingestion run
- * {@link /api/v1/wxwatch/runs/:run_id/finish}
  */
 export function useWxwatchFinishRun<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxwatchFinishRunStatus204,
-      ResponseErrorConfig<
-        | WxwatchFinishRunStatus401
-        | WxwatchFinishRunStatus409
-        | WxwatchFinishRunStatus422
-      >,
+      unknown,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       WxwatchFinishRunOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,23 +92,15 @@ export function useWxwatchFinishRun<TContext>(
   const baseOptions = wxwatchFinishRunMutationOptions(
     config
   ) as UseMutationOptions<
-    WxwatchFinishRunStatus204,
-    ResponseErrorConfig<
-      | WxwatchFinishRunStatus401
-      | WxwatchFinishRunStatus409
-      | WxwatchFinishRunStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     WxwatchFinishRunOptions,
     TContext
   >;
 
   return useMutation<
-    WxwatchFinishRunStatus204,
-    ResponseErrorConfig<
-      | WxwatchFinishRunStatus401
-      | WxwatchFinishRunStatus409
-      | WxwatchFinishRunStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     WxwatchFinishRunOptions,
     TContext
   >(
@@ -108,12 +111,8 @@ export function useWxwatchFinishRun<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxwatchFinishRunStatus204,
-    ResponseErrorConfig<
-      | WxwatchFinishRunStatus401
-      | WxwatchFinishRunStatus409
-      | WxwatchFinishRunStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     WxwatchFinishRunOptions,
     TContext
   >;

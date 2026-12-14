@@ -4,36 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsLoadObservationsOptions,
-  WxproductsLoadObservationsResponses,
-} from "../models/WxproductsLoadObservations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ObservationList } from "../models/ObservationList.js";
+import type { ObservationRecordPropertiesKindEnum } from "../models/ObservationRecordPropertiesKindEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadObservationsResponses = {
+  "200": ObservationList;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/wxproducts/observations`
  * @description Read-only compatibility view for SYNOP, METAR and SPECI. Original payloads and representation provenance are preserved.
  * @summary List time-aligned meteorological observations
- * {@link /api/v1/wxproducts/observations}
  */
 export function wxproductsLoadObservations<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsLoadObservationsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        kind: ObservationRecordPropertiesKindEnum;
+        station?: string | null;
+        start?: string | null;
+        end?: string | null;
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsLoadObservationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsLoadObservationsResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsLoadObservationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/observations",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsLoadObservationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -7,9 +7,7 @@ import type { TicketingTicketStatus } from "./TicketingTicketStatus.js";
 
 export type TicketingTicketPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   printed_number: string;

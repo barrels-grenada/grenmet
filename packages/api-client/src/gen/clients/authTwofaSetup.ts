@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthTwofaSetupOptions,
-  AuthTwofaSetupResponses,
-} from "../models/AuthTwofaSetup.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TwoFactorSetupResponse } from "../models/TwoFactorSetupResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthTwofaSetupResponses = {
+  "200": TwoFactorSetupResponse;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/security/2fa/setup`
  * @description Generate a new TOTP secret and provisioning URI. 2FA is not active until a code is confirmed via /auth/users/me/security/2fa/activate. For a privileged account a one-time code is emailed to the account, and activation needs it as email_code (email_code_required is true). Needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`).
  * @summary Begin 2FA enrollment
- * {@link /api/v1/auth/users/me/security/2fa/setup}
  */
 export function authTwofaSetup<ThrowOnError extends boolean = true>(
-  options: Options<AuthTwofaSetupOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthTwofaSetupResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthTwofaSetupResponses, ThrowOnError>>(
+    apiClient<AuthTwofaSetupResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/security/2fa/setup",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthTwofaSetupResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

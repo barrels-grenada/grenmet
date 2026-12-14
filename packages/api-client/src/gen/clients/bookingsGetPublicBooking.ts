@@ -4,30 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetPublicBookingOptions,
-  BookingsGetPublicBookingResponses,
-} from "../models/BookingsGetPublicBooking.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingPublicDetail } from "../models/BookingPublicDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetPublicBookingResponses = {
+  "200": BookingPublicDetail;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/public/bookings/{token}`
  * @description A customer's own booking. Unknown, expired, tampered and unentitled tokens all answer 404.
  * @summary Get a booking by its manage token
- * {@link /api/v1/bookings/public/bookings/:token}
  */
 export function bookingsGetPublicBooking<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetPublicBookingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        token: string;
+      };
+      query?: {
+        business?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsGetPublicBookingResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetPublicBookingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetPublicBookingResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/public/bookings/{token}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetPublicBookingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

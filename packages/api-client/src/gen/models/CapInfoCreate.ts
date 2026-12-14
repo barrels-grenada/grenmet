@@ -13,38 +13,32 @@ import type { CapUrgency } from "./CapUrgency.js";
 
 /**
  * @description Save-time checks. They run on what a forecaster types, not on stored rows.
- * @type object
  */
 export type CapInfoCreate = {
   /**
    * @minLength 2
    * @maxLength 35
    * @default 'en'
-   * @type string | undefined
    */
   language?: string;
   categories?: CapCategory[];
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   event: string;
   event_codes?: CapNameValue[];
   response_types?: string[];
   /**
    * @default 'Expected'
-   * @type string | undefined
    */
   urgency?: CapUrgency;
   /**
    * @default 'Moderate'
-   * @type string | undefined
    */
   severity?: CapSeverity;
   /**
    * @default 'Likely'
-   * @type string | undefined
    */
   certainty?: CapCertainty;
   audience?: string | null;
@@ -55,13 +49,11 @@ export type CapInfoCreate = {
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   headline: string;
   /**
    * @minLength 1
    * @maxLength 4000
-   * @type string
    */
   description: string;
   instruction?: string | null;

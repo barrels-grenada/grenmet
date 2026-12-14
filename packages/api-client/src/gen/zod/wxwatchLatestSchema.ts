@@ -7,38 +7,35 @@ import * as z from "zod";
 import { publicSatelliteLatestSchema } from "./publicSatelliteLatestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product
+ */
 export const wxwatchLatestQueryProductSchema = z
   .union([
     z
       .string()
       .max(100)
       .regex(/^[A-Za-z0-9_. :-]+$/),
-    z.null(),
+    z.null().nullable(),
   ])
   .optional();
 
-export const wxwatchLatestStatus200Schema =
-  publicSatelliteLatestSchema.describe(
-    "The newest image per GOES product; empty when nothing has been ingested."
-  );
+/**
+ * PublicSatelliteLatest
+ * The newest image per GOES product; empty when nothing has been ingested.
+ */
+export const wxwatchLatestStatus200Schema = publicSatelliteLatestSchema;
 
-export const wxwatchLatestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchLatestStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchLatestResponseSchema = wxwatchLatestStatus200Schema;
 
 export const wxwatchLatestErrorSchema = wxwatchLatestStatus422Schema;
 
 export const wxwatchLatestQuerySchema = z.object({
-  product: z
-    .union([
-      z
-        .string()
-        .max(100)
-        .regex(/^[A-Za-z0-9_. :-]+$/),
-      z.null(),
-    ])
-    .optional(),
+  product: wxwatchLatestQueryProductSchema,
 });

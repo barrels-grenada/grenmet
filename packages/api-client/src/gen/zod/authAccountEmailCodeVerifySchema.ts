@@ -10,20 +10,34 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SessionLoginResponse
+ */
 export const authAccountEmailCodeVerifyStatus200Schema =
   sessionLoginResponseSchema;
 
-export const authAccountEmailCodeVerifyStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAccountEmailCodeVerifyStatus400Schema = apiErrorSchema;
 
-export const authAccountEmailCodeVerifyStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAccountEmailCodeVerifyStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAccountEmailCodeVerifyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authaccountemailcodeverify
+ */
 export const authAccountEmailCodeVerifyStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -39,4 +53,7 @@ export const authAccountEmailCodeVerifyErrorSchema = z.union([
   authAccountEmailCodeVerifyStatus429Schema,
 ]);
 
+/**
+ * AppEmailCodeVerify
+ */
 export const authAccountEmailCodeVerifyBodySchema = appEmailCodeVerifySchema;

@@ -6,12 +6,16 @@
 import * as z from "zod";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Capgetactivemap
+ */
 export const capGetActiveMapStatus200Schema = z.looseObject({});
 
-export const capGetActiveMapStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetActiveMapStatus422Schema = validationErrorResponseSchema;
 
 export const capGetActiveMapResponseSchema = capGetActiveMapStatus200Schema;
 

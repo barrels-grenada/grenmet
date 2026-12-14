@@ -5,7 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * VerificationApproval
+ */
 export const verificationApprovalSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z
     .string()
     .min(3)

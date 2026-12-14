@@ -11,31 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { environmentGetAir } from "../clients/environmentGetAir.js";
-import type {
-  EnvironmentGetAirOptions,
-  EnvironmentGetAirStatus200,
-  EnvironmentGetAirStatus422,
-} from "../models/EnvironmentGetAir.js";
+import type { AirResponse } from "../models/AirResponse.js";
+import type { EnvironmentGetMarineParametersSchemaEnum } from "../models/EnvironmentGetMarineParametersSchemaEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EnvironmentGetAirOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    point?: EnvironmentGetMarineParametersSchemaEnum;
+  };
+  headers?: never;
+};
 
 export const environmentGetAirQueryKey = ({
   query,
 }: Omit<EnvironmentGetAirOptions, "headers"> = {}) =>
   [{ url: "/api/v1/environment/air" }, ...(query ? [query] : [])] as const;
 
-type EnvironmentGetAirQueryKey = ReturnType<typeof environmentGetAirQueryKey>;
+export type EnvironmentGetAirQueryKey = ReturnType<
+  typeof environmentGetAirQueryKey
+>;
 
 export function environmentGetAirQueryOptions(
   { query }: EnvironmentGetAirOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = environmentGetAirQueryKey({ query });
   return queryOptions<
-    EnvironmentGetAirStatus200,
-    ResponseErrorConfig<EnvironmentGetAirStatus422>,
-    EnvironmentGetAirStatus200,
+    AirResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    AirResponse,
     typeof queryKey
   >({
     queryKey,
@@ -51,13 +64,13 @@ export function environmentGetAirQueryOptions(
 }
 
 /**
+ * `GET /api/v1/environment/air`
  * @description Public. UV index (step-mean) and dust aerosol optical depth at 550 nm from the Copernicus Atmosphere Monitoring Service global forecast. External data, not a GMS product. `available` is false when CAMS credentials are unset or nothing has been fetched.
  * @summary UV index and Saharan dust forecast for a Grenada point
- * {@link /api/v1/environment/air}
  */
 export function useEnvironmentGetAir<
-  TData = EnvironmentGetAirStatus200,
-  TQueryData = EnvironmentGetAirStatus200,
+  TData = AirResponse,
+  TQueryData = AirResponse,
   TQueryKey extends QueryKey = EnvironmentGetAirQueryKey,
 >(
   {
@@ -70,15 +83,24 @@ export function useEnvironmentGetAir<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EnvironmentGetAirStatus200,
-        ResponseErrorConfig<EnvironmentGetAirStatus422>,
+        AirResponse,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,12 +119,9 @@ export function useEnvironmentGetAir<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<EnvironmentGetAirStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

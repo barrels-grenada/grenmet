@@ -6,11 +6,25 @@
 import * as z from "zod";
 import { caseRiskKindSchema } from "./caseRiskKindSchema.js";
 
+/**
+ * CaseRiskAssessmentCreate
+ */
 export const caseRiskAssessmentCreateSchema = z.object({
-  kind: caseRiskKindSchema.describe(
-    "``initial`` is before controls; ``residual`` is after them."
-  ),
+  /**
+   * CaseRiskKind
+   * ``initial`` is before controls; ``residual`` is after them.
+   */
+  kind: caseRiskKindSchema,
+  /**
+   * Likelihood
+   */
   likelihood: z.int().min(1).max(9),
+  /**
+   * Severity
+   */
   severity: z.string().regex(/^[A-Z]$/),
-  rationale: z.union([z.string().max(10000), z.null()]).optional(),
+  /**
+   * Rationale
+   */
+  rationale: z.union([z.string().max(10000), z.null().nullable()]).optional(),
 });

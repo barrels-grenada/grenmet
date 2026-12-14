@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * AdminUsernameResult
+ */
 export const adminUsernameResultSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Username
+   */
   username: z.string(),
+  /**
+   * Previous Username
+   */
   previous_username: z.string(),
+  /**
+   * Previous Held Until
+   */
   previous_held_until: z.iso.datetime(),
 });

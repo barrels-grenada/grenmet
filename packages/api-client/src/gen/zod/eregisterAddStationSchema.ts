@@ -8,25 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { stationCreateSchema } from "./stationCreateSchema.js";
 import { stationRecordSchema } from "./stationRecordSchema.js";
 
-export const eregisterAddStationStatus201Schema = stationRecordSchema.describe(
-  "One station in the observation station registry (ADR-0032)."
-);
+/**
+ * StationRecord
+ * One station in the observation station registry (ADR-0032).
+ */
+export const eregisterAddStationStatus201Schema = stationRecordSchema;
 
-export const eregisterAddStationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterAddStationStatus401Schema = apiErrorSchema;
 
-export const eregisterAddStationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterAddStationStatus403Schema = apiErrorSchema;
 
-export const eregisterAddStationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterAddStationStatus404Schema = apiErrorSchema;
 
-export const eregisterAddStationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterAddStationStatus409Schema = apiErrorSchema;
 
 export const eregisterAddStationStatus422Schema = z.unknown();
 
@@ -41,6 +51,8 @@ export const eregisterAddStationErrorSchema = z.union([
   eregisterAddStationStatus422Schema,
 ]);
 
-export const eregisterAddStationBodySchema = stationCreateSchema.describe(
-  "Add a station. An automatic station never has observer hours."
-);
+/**
+ * StationCreate
+ * Add a station. An automatic station never has observer hours.
+ */
+export const eregisterAddStationBodySchema = stationCreateSchema;

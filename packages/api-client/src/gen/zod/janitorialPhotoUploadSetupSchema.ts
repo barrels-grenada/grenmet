@@ -8,21 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PhotoUploadSetup
+ */
 export const janitorialPhotoUploadSetupStatus200Schema = photoUploadSetupSchema;
 
-export const janitorialPhotoUploadSetupStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialPhotoUploadSetupStatus401Schema = apiErrorSchema;
 
-export const janitorialPhotoUploadSetupStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialPhotoUploadSetupStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialPhotoUploadSetupStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialPhotoUploadSetupStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialPhotoUploadSetupStatus503Schema = apiErrorSchema;
 
 export const janitorialPhotoUploadSetupResponseSchema =
   janitorialPhotoUploadSetupStatus200Schema;

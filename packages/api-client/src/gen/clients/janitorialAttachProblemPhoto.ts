@@ -4,39 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialAttachProblemPhotoOptions,
-  JanitorialAttachProblemPhotoResponses,
-} from "../models/JanitorialAttachProblemPhoto.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PhotoAttach } from "../models/PhotoAttach.js";
+import type { ProofPhoto } from "../models/ProofPhoto.js";
+
+type JanitorialAttachProblemPhotoResponses = {
+  "201": ProofPhoto;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/me/problems/{problem_id}/photos`
  * @description Attaches a finished storage upload (purpose janitorial-photo, owned by the contractor's organisation) to a problem the cleaner reported. At most 5 per report. Another cleaner's report is a 404; a contractor with no organisation recorded is a 409.
  * @summary Attach a photo to my problem report
- * {@link /api/v1/janitorial/me/problems/:problem_id/photos}
  */
 export function janitorialAttachProblemPhoto<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<JanitorialAttachProblemPhotoOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PhotoAttach;
+      path: {
+        problem_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<JanitorialAttachProblemPhotoResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialAttachProblemPhotoResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialAttachProblemPhotoResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/me/problems/{problem_id}/photos",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialAttachProblemPhotoResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

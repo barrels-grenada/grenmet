@@ -5,17 +5,23 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingGatePhone
+ */
 export const ticketingGatePhoneSchema = z.object({
-  id: z.uuid().describe("The gate code (pairing) this phone scans with."),
-  last_scan_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe(
-      "When this phone last scanned at the gate (the phone's own time for a scan made offline). Empty if it has never scanned."
-    ),
-  active: z
-    .boolean()
-    .describe(
-      "True while its gate code is neither cancelled nor past its expiry."
-    ),
+  /**
+   * Id
+   * The gate code (pairing) this phone scans with.
+   */
+  id: z.uuid(),
+  /**
+   * Last Scan At
+   * When this phone last scanned at the gate (the phone's own time for a scan made offline). Empty if it has never scanned.
+   */
+  last_scan_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Active
+   * True while its gate code is neither cancelled nor past its expiry.
+   */
+  active: z.boolean(),
 });

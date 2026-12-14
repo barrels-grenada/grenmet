@@ -4,33 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactsListAdminContactsOptions,
-  ContactsListAdminContactsResponses,
-} from "../models/ContactsListAdminContacts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactListPublic } from "../models/ContactListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsListAdminContactsResponses = {
+  "200": ContactListPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/contacts/admin/contacts`
  * @description Needs `contacts.admin.read` (superusers hold it). Filter by `organisation_id`; same search as the organisation list.
  * @summary List contacts across organisations
- * {@link /api/v1/contacts/admin/contacts}
  */
 export function contactsListAdminContacts<ThrowOnError extends boolean = true>(
-  options: Options<ContactsListAdminContactsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+        q?: string | null;
+        include_erased?: boolean;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<ContactsListAdminContactsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactsListAdminContactsResponses, ThrowOnError>
+  >(
+    apiClient<ContactsListAdminContactsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/contacts/admin/contacts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ContactsListAdminContactsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,11 +6,29 @@
 import * as z from "zod";
 import { shiftPatternSchema } from "./shiftPatternSchema.js";
 
+/**
+ * RosterPreferencesUpdate
+ */
 export const rosterPreferencesUpdateSchema = z.object({
-  default_shift_pattern: z.union([shiftPatternSchema, z.null()]).optional(),
-  preferred_shifts: z.union([z.array(z.string()), z.null()]).optional(),
-  restricted_shifts: z.union([z.array(z.string()), z.null()]).optional(),
+  default_shift_pattern: z
+    .union([shiftPatternSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Preferred Shifts
+   */
+  preferred_shifts: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
+  /**
+   * Restricted Shifts
+   */
+  restricted_shifts: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
+  /**
+   * Max Night Shifts Per Month
+   */
   max_night_shifts_per_month: z
-    .union([z.int().min(0).max(31), z.null()])
+    .union([z.int().min(0).max(31), z.null().nullable()])
     .optional(),
 });

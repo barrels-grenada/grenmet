@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * SignatureInput
+ */
 export const signatureInputSchema = z.object({
+  /**
+   * Image Data Url
+   */
   image_data_url: z.string().max(350000),
 });

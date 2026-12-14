@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsUnverifyOne } from "../clients/organisationsUnverifyOne.js";
-import type {
-  OrganisationsUnverifyOneOptions,
-  OrganisationsUnverifyOneStatus200,
-  OrganisationsUnverifyOneStatus401,
-  OrganisationsUnverifyOneStatus403,
-  OrganisationsUnverifyOneStatus404,
-  OrganisationsUnverifyOneStatus409,
-  OrganisationsUnverifyOneStatus422,
-} from "../models/OrganisationsUnverifyOne.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VerificationDecision } from "../models/VerificationDecision.js";
+
+type OrganisationsUnverifyOneOptions = {
+  body: VerificationDecision;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsUnverifyOneMutationKey = () =>
   [{ url: "/api/v1/organisations/:organisation_id/unverify" }] as const;
 
 export function organisationsUnverifyOneMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsUnverifyOneMutationKey();
   return mutationOptions<
-    OrganisationsUnverifyOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsUnverifyOneStatus401
-      | OrganisationsUnverifyOneStatus403
-      | OrganisationsUnverifyOneStatus404
-      | OrganisationsUnverifyOneStatus409
-      | OrganisationsUnverifyOneStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUnverifyOneOptions,
     TContext
@@ -55,26 +58,31 @@ export function organisationsUnverifyOneMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Superuser only. Clears verified_at and records the reason. Needs a fresh step-up (403 `step_up_required`). 409 when the organisation is not verified.
+ * `POST /api/v1/organisations/{organisation_id}/unverify`
+ * @description Needs `organisations.platform.manage`. Clears verified_at and records the reason. Needs a fresh step-up (403 `step_up_required`). 409 when the organisation is not verified.
  * @summary Remove an organisation's verification
- * {@link /api/v1/organisations/:organisation_id/unverify}
  */
 export function useOrganisationsUnverifyOne<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsUnverifyOneStatus200,
+      OrganisationAdminDetail,
       ResponseErrorConfig<
-        | OrganisationsUnverifyOneStatus401
-        | OrganisationsUnverifyOneStatus403
-        | OrganisationsUnverifyOneStatus404
-        | OrganisationsUnverifyOneStatus409
-        | OrganisationsUnverifyOneStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsUnverifyOneOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useOrganisationsUnverifyOne<TContext>(
   const baseOptions = organisationsUnverifyOneMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsUnverifyOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsUnverifyOneStatus401
-      | OrganisationsUnverifyOneStatus403
-      | OrganisationsUnverifyOneStatus404
-      | OrganisationsUnverifyOneStatus409
-      | OrganisationsUnverifyOneStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUnverifyOneOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsUnverifyOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsUnverifyOneStatus401
-      | OrganisationsUnverifyOneStatus403
-      | OrganisationsUnverifyOneStatus404
-      | OrganisationsUnverifyOneStatus409
-      | OrganisationsUnverifyOneStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUnverifyOneOptions,
     TContext
@@ -117,13 +117,9 @@ export function useOrganisationsUnverifyOne<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsUnverifyOneStatus200,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsUnverifyOneStatus401
-      | OrganisationsUnverifyOneStatus403
-      | OrganisationsUnverifyOneStatus404
-      | OrganisationsUnverifyOneStatus409
-      | OrganisationsUnverifyOneStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUnverifyOneOptions,
     TContext

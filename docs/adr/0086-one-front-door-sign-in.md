@@ -123,6 +123,12 @@ trip and is removed on the first read of any return. Shop Keeper, Janitor and
 the Events Scanner follow the same rule when they switch, except the Events
 Scanner, which stays at 12 hours (privileged) and keeps `sessionStorage`.
 
+Shop Keeper's possibly-recorded sale (request body, basket, cash typed; no token, no customer
+details) is also in `localStorage`, under `shopkeeper.sale.<user>.<business>` (owner decision,
+14 Dec 2026, #3778): an app restart must not lose the record that lets the till ask the server
+about the same idempotency key. It expires after 24 hours and is removed on a definite server
+answer and on sign-out (same exposure class as the session token above).
+
 ## Sign-out on a shared phone: `prompt=login`
 
 Sign out in a phone app ends only that app's session, but `auth.barrels.gd`
@@ -174,9 +180,9 @@ Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
 `max_age`, `prompt=login`) and Google's passkey guidance.
 
 1. **Session lengths are set per app.** Janitor and Shop Keeper: at most 24 hours
-   from sign-in (the AAL2 ceiling) and 4 hours unused (`max_session_hours`,
+   from sign-in (the owner's ceiling) and 4 hours unused (`max_session_hours`,
    `max_idle_minutes`). The Events Scanner stays at 12 hours and the privileged
-   30-minute idle timeout. Salesbus keeps the everyday lengths. Built in #3832 (open at the time of writing).
+   30-minute idle timeout. Salesbus keeps the everyday lengths. Built in #3832.
 2. **Step-up is checked by the privileged tool itself.** A staff tool or the Events
    Scanner never opens on a long-lived account session just because one exists.
    The account session's `auth_time` is when its credential was presented
@@ -187,12 +193,19 @@ Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
    has aged. The refusal is a 403 with the stable code `fresh_login_required`;
    `auth.barrels.gd` answers it by sending the person to sign in again (the same
    `reauth` screen as the second-step case) and back to `/continue`. The
-   check guards the handoff only: it is made where the app session is minted,
-   and the screen only makes it convenient. **Known gap:** a copied account-session
-   cookie can still be refreshed into an account access token that staff routes
-   accept, without a handoff. Closing it (refuse account tokens on staff routes, or
-   check `auth_time` there) is a separate change; CMS, which is not staff scope,
-   has no freshness check yet and is an owner policy question. Everyday apps keep
+   check is made where the app session is minted, and the screen only makes it
+   convenient. Staff routes check `auth_time` themselves too (#3842): the bearer
+   path (`CurrentUser`) and the browser-cookie path (`browser.get_cookie_user`,
+   behind `BrowserUser` and `CookieUser`) accept an account session (the hub's, a
+   password sign-in's, anything that is not a staff app's own session) only while
+   its sign-in is under 10 minutes old, with the same 403 `fresh_login_required`.
+   So a copied account-session secret, refreshed into an access token or sent as
+   the browser cookie, opens staff routes only within those 10 minutes. Routes
+   on other dependencies (own-account `AccountUser`/`OwnAccount*`, organisation
+   callers, app-scoped `app_user`) do not apply this rule. A staff app's own session was fresh at its handoff and
+   lives its normal length; the caller's-own-account routes are unaffected. CMS,
+   which is not staff scope, has no freshness check yet and is an owner policy
+   question (follow-up issue). Everyday apps keep
    "Continue as <name>" (decision 3). Built for staff apps and the scanner (#3630).
 3. **Sign-out depends on the device (decision e, not built).**
    - *Shared device* (a till, a cleaner's phone): signing out ends the shared

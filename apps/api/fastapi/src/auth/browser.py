@@ -11,7 +11,12 @@ from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBea
 from src.auth.exceptions import SignInAgainError
 from src.auth.session_policy import is_background_request
 from src.config import settings
-from src.dependencies import SessionDep, get_authenticated_user, get_current_user
+from src.dependencies import (
+    SessionDep,
+    get_authenticated_user,
+    get_current_user,
+    require_fresh_staff_session,
+)
 from src.exceptions import AuthenticationError, AuthorizationError
 from src.models import BaseModel
 from src.openapi_responses import UNAUTHENTICATED
@@ -51,6 +56,9 @@ async def get_cookie_user(
     # mirroring get_current_user's refusal of app-claim tokens.
     if stored is None or apps.is_app_scoped(stored.app_name):
         raise SignInAgainError()
+    # Cookie routes are staff routes: an account session (not a staff app's own)
+    # counts only within 10 minutes of its sign-in, as on ``CurrentUser`` (#3842).
+    require_fresh_staff_session(stored)
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         supplied = request.headers.get("x-csrf-token", "")
         if not hmac.compare_digest(supplied.encode(), csrf_token(secret).encode()):

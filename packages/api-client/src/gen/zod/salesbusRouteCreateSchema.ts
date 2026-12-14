@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { salesbusStopCreateSchema } from "./salesbusStopCreateSchema.js";
 
+/**
+ * SalesbusRouteCreate
+ */
 export const salesbusRouteCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * Stops
+   */
   stops: z.array(salesbusStopCreateSchema).min(1).max(200),
 });

@@ -11,35 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { notificationsGetUnreadCount } from "../clients/notificationsGetUnreadCount.js";
-import type {
-  NotificationsGetUnreadCountStatus200,
-  NotificationsGetUnreadCountStatus401,
-  NotificationsGetUnreadCountStatus403,
-  NotificationsGetUnreadCountStatus422,
-} from "../models/NotificationsGetUnreadCount.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UnreadCountPublic } from "../models/UnreadCountPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const notificationsGetUnreadCountQueryKey = () =>
   [{ url: "/api/v1/notifications/unread-count" }] as const;
 
-type NotificationsGetUnreadCountQueryKey = ReturnType<
+export type NotificationsGetUnreadCountQueryKey = ReturnType<
   typeof notificationsGetUnreadCountQueryKey
 >;
 
 export function notificationsGetUnreadCountQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = notificationsGetUnreadCountQueryKey();
   return queryOptions<
-    NotificationsGetUnreadCountStatus200,
-    ResponseErrorConfig<
-      | NotificationsGetUnreadCountStatus401
-      | NotificationsGetUnreadCountStatus403
-      | NotificationsGetUnreadCountStatus422
-    >,
-    NotificationsGetUnreadCountStatus200,
+    UnreadCountPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    UnreadCountPublic,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function notificationsGetUnreadCountQueryOptions(
 }
 
 /**
+ * `GET /api/v1/notifications/unread-count`
  * @description Unread in-app notifications for the header badge.
  * @summary Count my unread notifications
- * {@link /api/v1/notifications/unread-count}
  */
 export function useNotificationsGetUnreadCount<
-  TData = NotificationsGetUnreadCountStatus200,
-  TQueryData = NotificationsGetUnreadCountStatus200,
+  TData = UnreadCountPublic,
+  TQueryData = UnreadCountPublic,
   TQueryKey extends QueryKey = NotificationsGetUnreadCountQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        NotificationsGetUnreadCountStatus200,
-        ResponseErrorConfig<
-          | NotificationsGetUnreadCountStatus401
-          | NotificationsGetUnreadCountStatus403
-          | NotificationsGetUnreadCountStatus422
-        >,
+        UnreadCountPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +98,8 @@ export function useNotificationsGetUnreadCount<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | NotificationsGetUnreadCountStatus401
-      | NotificationsGetUnreadCountStatus403
-      | NotificationsGetUnreadCountStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

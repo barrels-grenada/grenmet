@@ -6,22 +6,32 @@
 import * as z from "zod";
 import { ticketingOfflineTicketStateSchema } from "./ticketingOfflineTicketStateSchema.js";
 
+/**
+ * TicketingOfflineTicket
+ */
 export const ticketingOfflineTicketSchema = z.object({
-  barcode_hash: z
-    .string()
-    .describe(
-      "HMAC-SHA256 of the barcode value with the list's hash_key, hex, cut to 32 characters. The barcode itself is never sent."
-    ),
+  /**
+   * Barcode Hash
+   * HMAC-SHA256 of the barcode value with the list's hash_key, hex, cut to 32 characters. The barcode itself is never sent.
+   */
+  barcode_hash: z.string(),
+  /**
+   * Printed Number
+   */
   printed_number: z.string(),
-  state: ticketingOfflineTicketStateSchema.describe(
-    "A ticket's state in the offline list: may enter, void, or already in."
-  ),
-  admitted_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe("For admitted, the first admission's time."),
-  admitted_gate: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("For admitted, the first admission's gate."),
+  /**
+   * TicketingOfflineTicketState
+   * A ticket's state in the offline list: may enter, void, or already in.
+   */
+  state: ticketingOfflineTicketStateSchema,
+  /**
+   * Admitted At
+   * For admitted, the first admission's time.
+   */
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Admitted Gate
+   * For admitted, the first admission's gate.
+   */
+  admitted_gate: z.union([z.string(), z.null().nullable()]).optional(),
 });

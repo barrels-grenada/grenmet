@@ -5,22 +5,76 @@
 
 import * as z from "zod";
 
+/**
+ * OrganiserPublic
+ */
 export const organiserPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Bio
+   */
   bio: z.string(),
+  /**
+   * Verified
+   */
   verified: z.boolean(),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  logo_file_id: z.union([z.uuid(), z.null()]).optional(),
-  brand_color: z.union([z.string(), z.null()]).optional(),
-  website_url: z.union([z.string(), z.null()]).optional(),
-  public_email: z.union([z.string(), z.null()]).optional(),
-  public_phone: z.union([z.string(), z.null()]).optional(),
-  whatsapp: z.union([z.string(), z.null()]).optional(),
-  instagram: z.union([z.string(), z.null()]).optional(),
-  facebook: z.union([z.string(), z.null()]).optional(),
-  tiktok: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Logo File Id
+   */
+  logo_file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Brand Color
+   */
+  brand_color: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Website Url
+   */
+  website_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Public Email
+   */
+  public_email: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Public Phone
+   */
+  public_phone: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Whatsapp
+   */
+  whatsapp: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Instagram
+   */
+  instagram: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Facebook
+   */
+  facebook: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Tiktok
+   */
+  tiktok: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Follower Count
+   */
   follower_count: z.int(),
-  viewer_following: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Viewer Following
+   */
+  viewer_following: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

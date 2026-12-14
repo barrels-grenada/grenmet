@@ -5,17 +5,38 @@
 
 import * as z from "zod";
 
-export const staffAddInputSchema = z
-  .object({
-    email: z.email(),
-    organisation_id: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe("Optional check: must match the department's organisation."),
-    department_id: z.string(),
-    grade_id: z.string(),
-    role_ids: z.array(z.uuid()).max(10).optional(),
-    first_name: z.union([z.string().max(100), z.null()]).optional(),
-    last_name: z.union([z.string().max(100), z.null()]).optional(),
-  })
-  .describe("Add staff: the whole onboarding in one action (#3237).");
+/**
+ * StaffAddInput
+ * Add staff: the whole onboarding in one action (#3237).
+ */
+export const staffAddInputSchema = z.object({
+  /**
+   * Email
+   */
+  email: z.email(),
+  /**
+   * Organisation Id
+   * Optional check: must match the department's organisation.
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Department Id
+   */
+  department_id: z.string(),
+  /**
+   * Grade Id
+   */
+  grade_id: z.string(),
+  /**
+   * Role Ids
+   */
+  role_ids: z.array(z.uuid()).max(10).optional(),
+  /**
+   * First Name
+   */
+  first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
+  last_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+});

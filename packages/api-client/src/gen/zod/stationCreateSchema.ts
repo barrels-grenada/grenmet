@@ -6,21 +6,38 @@
 import * as z from "zod";
 import { stationCreatePropertiesSourceKindEnumSchema } from "./stationCreatePropertiesSourceKindEnumSchema.js";
 
-export const stationCreateSchema = z
-  .object({
-    station_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/),
-    name: z.union([z.string().min(1).max(200), z.null()]).optional(),
-    wigos_id: z
-      .union([
-        z.string().regex(/^0-\d{1,5}-\d{1,5}-[A-Za-z0-9]{1,16}$/),
-        z.null(),
-      ])
-      .optional(),
-    source_kind: stationCreatePropertiesSourceKindEnumSchema,
-    manual_hours_utc: z
-      .union([z.array(z.int().min(0).max(23)).max(24), z.null()])
-      .optional()
-      .describe("Manual stations only; omitted means all 24 hours."),
-    active: z.boolean().optional().default(true),
-  })
-  .describe("Add a station. An automatic station never has observer hours.");
+/**
+ * StationCreate
+ * Add a station. An automatic station never has observer hours.
+ */
+export const stationCreateSchema = z.object({
+  /**
+   * Station Id
+   */
+  station_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/),
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(200), z.null().nullable()]).optional(),
+  /**
+   * Wigos Id
+   */
+  wigos_id: z
+    .union([
+      z.string().regex(/^0-\d{1,5}-\d{1,5}-[A-Za-z0-9]{1,16}$/),
+      z.null().nullable(),
+    ])
+    .optional(),
+  source_kind: stationCreatePropertiesSourceKindEnumSchema,
+  /**
+   * Manual Hours Utc
+   * Manual stations only; omitted means all 24 hours.
+   */
+  manual_hours_utc: z
+    .union([z.array(z.int().min(0).max(23)).max(24), z.null().nullable()])
+    .optional(),
+  /**
+   * Active
+   */
+  active: z.boolean().optional().default(true),
+});

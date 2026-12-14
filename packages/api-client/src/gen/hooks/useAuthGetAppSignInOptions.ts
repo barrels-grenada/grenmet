@@ -11,36 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetAppSignInOptions } from "../clients/authGetAppSignInOptions.js";
-import type {
-  AuthGetAppSignInOptionsOptions,
-  AuthGetAppSignInOptionsStatus200,
-  AuthGetAppSignInOptionsStatus404,
-  AuthGetAppSignInOptionsStatus422,
-} from "../models/AuthGetAppSignInOptions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPublic } from "../models/AppPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetAppSignInOptionsOptions = {
+  body?: never;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetAppSignInOptionsQueryKey = ({
   path,
 }: Omit<AuthGetAppSignInOptionsOptions, "headers">) =>
   [{ url: "/api/v1/auth/apps/:app", params: path }] as const;
 
-type AuthGetAppSignInOptionsQueryKey = ReturnType<
+export type AuthGetAppSignInOptionsQueryKey = ReturnType<
   typeof authGetAppSignInOptionsQueryKey
 >;
 
 export function authGetAppSignInOptionsQueryOptions(
   { path }: AuthGetAppSignInOptionsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetAppSignInOptionsQueryKey({ path });
   return queryOptions<
-    AuthGetAppSignInOptionsStatus200,
-    ResponseErrorConfig<
-      AuthGetAppSignInOptionsStatus404 | AuthGetAppSignInOptionsStatus422
-    >,
-    AuthGetAppSignInOptionsStatus200,
+    AppPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    AppPublic,
     typeof queryKey
   >({
     queryKey,
@@ -56,13 +64,13 @@ export function authGetAppSignInOptionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/apps/{app}`
  * @description Public: which sign-in methods the app offers and whether anyone may sign up.
  * @summary Describe an app's sign-in options
- * {@link /api/v1/auth/apps/:app}
  */
 export function useAuthGetAppSignInOptions<
-  TData = AuthGetAppSignInOptionsStatus200,
-  TQueryData = AuthGetAppSignInOptionsStatus200,
+  TData = AppPublic,
+  TQueryData = AppPublic,
   TQueryKey extends QueryKey = AuthGetAppSignInOptionsQueryKey,
 >(
   {
@@ -75,17 +83,24 @@ export function useAuthGetAppSignInOptions<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetAppSignInOptionsStatus200,
-        ResponseErrorConfig<
-          AuthGetAppSignInOptionsStatus404 | AuthGetAppSignInOptionsStatus422
-        >,
+        AppPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -105,12 +120,8 @@ export function useAuthGetAppSignInOptions<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      AuthGetAppSignInOptionsStatus404 | AuthGetAppSignInOptionsStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

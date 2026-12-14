@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * ProductUnitPublic
+ */
 export const productUnitPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Product Id
+   */
   product_id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Units Per Unit
+   */
   units_per_unit: z.int(),
-  barcode: z.union([z.string(), z.null()]),
+  /**
+   * Barcode
+   */
+  barcode: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

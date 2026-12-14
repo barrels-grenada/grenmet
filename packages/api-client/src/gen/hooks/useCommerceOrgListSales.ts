@@ -11,41 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgListSales } from "../clients/commerceOrgListSales.js";
-import type {
-  CommerceOrgListSalesOptions,
-  CommerceOrgListSalesStatus200,
-  CommerceOrgListSalesStatus400,
-  CommerceOrgListSalesStatus401,
-  CommerceOrgListSalesStatus403,
-  CommerceOrgListSalesStatus422,
-} from "../models/CommerceOrgListSales.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SaleDayPublic } from "../models/SaleDayPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgListSalesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    date?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgListSalesQueryKey = ({
   query,
-}: Omit<CommerceOrgListSalesOptions, "headers"> = {}) =>
+  headers,
+}: Omit<CommerceOrgListSalesOptions, "headers"> & {
+  headers?: CommerceOrgListSalesOptions["headers"];
+} = {}) =>
   [{ url: "/api/v1/commerce/org/sales" }, ...(query ? [query] : [])] as const;
 
-type CommerceOrgListSalesQueryKey = ReturnType<
+export type CommerceOrgListSalesQueryKey = ReturnType<
   typeof commerceOrgListSalesQueryKey
 >;
 
 export function commerceOrgListSalesQueryOptions(
   { query, headers }: CommerceOrgListSalesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgListSalesQueryKey({ query });
+  const queryKey = commerceOrgListSalesQueryKey({ query, headers });
   return queryOptions<
-    CommerceOrgListSalesStatus200,
+    SaleDayPublic,
     ResponseErrorConfig<
-      | CommerceOrgListSalesStatus400
-      | CommerceOrgListSalesStatus401
-      | CommerceOrgListSalesStatus403
-      | CommerceOrgListSalesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgListSalesStatus200,
+    SaleDayPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +74,13 @@ export function commerceOrgListSalesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/sales`
  * @description The receipts of one Grenada calendar day (default today), newest first, with the day's net total: voids subtract.
  * @summary List a day's sales
- * {@link /api/v1/commerce/org/sales}
  */
 export function useCommerceOrgListSales<
-  TData = CommerceOrgListSalesStatus200,
-  TQueryData = CommerceOrgListSalesStatus200,
+  TData = SaleDayPublic,
+  TQueryData = SaleDayPublic,
   TQueryKey extends QueryKey = CommerceOrgListSalesQueryKey,
 >(
   {
@@ -85,12 +97,9 @@ export function useCommerceOrgListSales<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgListSalesStatus200,
+        SaleDayPublic,
         ResponseErrorConfig<
-          | CommerceOrgListSalesStatus400
-          | CommerceOrgListSalesStatus401
-          | CommerceOrgListSalesStatus403
-          | CommerceOrgListSalesStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -98,7 +107,16 @@ export function useCommerceOrgListSales<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,14 +139,9 @@ export function useCommerceOrgListSales<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgListSalesStatus400
-      | CommerceOrgListSalesStatus401
-      | CommerceOrgListSalesStatus403
-      | CommerceOrgListSalesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

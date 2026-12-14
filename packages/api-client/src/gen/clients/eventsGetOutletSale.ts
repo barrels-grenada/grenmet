@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetOutletSaleOptions,
-  EventsGetOutletSaleResponses,
-} from "../models/EventsGetOutletSale.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OutletSale } from "../models/OutletSale.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetOutletSaleResponses = {
+  "200": OutletSale;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/outlet/sales/{order_id}`
  * @description One outlet sale with its tickets and QR tokens, for printing or reprinting.
  * @summary Get an outlet sale
- * {@link /api/v1/events/manage/:listing_id/outlet/sales/:order_id}
  */
 export function eventsGetOutletSale<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetOutletSaleOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        listing_id: string;
+        order_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsGetOutletSaleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsGetOutletSaleResponses, ThrowOnError>>(
+    apiClient<EventsGetOutletSaleResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/manage/{listing_id}/outlet/sales/{order_id}",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsGetOutletSaleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

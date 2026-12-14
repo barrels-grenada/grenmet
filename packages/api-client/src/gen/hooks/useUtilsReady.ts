@@ -11,27 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { utilsReady } from "../clients/utilsReady.js";
-import type {
-  UtilsReadyStatus200,
-  UtilsReadyStatus422,
-  UtilsReadyStatus503,
-} from "../models/UtilsReady.js";
+import type { ReadinessUnavailable } from "../models/ReadinessUnavailable.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type UtilsReadyStatus200 = {
+  [key: string]: string;
+};
 
 export const utilsReadyQueryKey = () =>
   [{ url: "/api/v1/utils/ready/" }] as const;
 
-type UtilsReadyQueryKey = ReturnType<typeof utilsReadyQueryKey>;
+export type UtilsReadyQueryKey = ReturnType<typeof utilsReadyQueryKey>;
 
 export function utilsReadyQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = utilsReadyQueryKey();
   return queryOptions<
     UtilsReadyStatus200,
-    ResponseErrorConfig<UtilsReadyStatus422 | UtilsReadyStatus503>,
+    ResponseErrorConfig<ValidationErrorResponse | ReadinessUnavailable>,
     UtilsReadyStatus200,
     typeof queryKey
   >({
@@ -47,9 +52,9 @@ export function utilsReadyQueryOptions(
 }
 
 /**
+ * `GET /api/v1/utils/ready/`
  * @description Readiness probe; returns 200 if the app can reach the database and the bot check is configured (every enabled Turnstile switch has its secret; in production the bot check must be on with both secrets), 503 otherwise. While production runs with that requirement switched off, the 200 body also carries the string value `bot_check: emergency_off`. The 200 body also carries `release`, the commit SHA this deploy runs, when the deploy sets one.
  * @summary Readiness
- * {@link /api/v1/utils/ready/}
  */
 export function useUtilsReady<
   TData = UtilsReadyStatus200,
@@ -60,14 +65,23 @@ export function useUtilsReady<
     query?: Partial<
       QueryObserverOptions<
         UtilsReadyStatus200,
-        ResponseErrorConfig<UtilsReadyStatus422 | UtilsReadyStatus503>,
+        ResponseErrorConfig<ValidationErrorResponse | ReadinessUnavailable>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,10 +98,8 @@ export function useUtilsReady<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<UtilsReadyStatus422 | UtilsReadyStatus503>
+    ResponseErrorConfig<ValidationErrorResponse | ReadinessUnavailable>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

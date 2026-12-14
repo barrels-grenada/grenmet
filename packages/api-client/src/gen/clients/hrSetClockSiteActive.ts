@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSetClockSiteActiveOptions,
-  HrSetClockSiteActiveResponses,
-} from "../models/HrSetClockSiteActive.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockSiteActive } from "../models/ClockSiteActive.js";
+import type { ClockSitePublic } from "../models/ClockSitePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSetClockSiteActiveResponses = {
+  "200": ClockSitePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active`
  * @description A deactivated site rejects every scan. Requires roster.manage in the department scope.
  * @summary Activate or deactivate a clock site
- * {@link /api/v1/hr/attendance/clock-sites/:site_id/active}
  */
 export function hrSetClockSiteActive<ThrowOnError extends boolean = true>(
-  options: Options<HrSetClockSiteActiveOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ClockSiteActive;
+      path: {
+        site_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSetClockSiteActiveResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrSetClockSiteActiveResponses, ThrowOnError>>(
+    apiClient<HrSetClockSiteActiveResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/attendance/clock-sites/{site_id}/active",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSetClockSiteActiveResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * SalesbusProductTotal
+ */
 export const salesbusProductTotalSchema = z.object({
+  /**
+   * Product Id
+   */
   product_id: z.uuid(),
+  /**
+   * Product Name
+   */
   product_name: z.string(),
+  /**
+   * Base Quantity
+   */
   base_quantity: z.int(),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
 });

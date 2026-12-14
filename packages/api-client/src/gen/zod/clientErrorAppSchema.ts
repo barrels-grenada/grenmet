@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 
-export const clientErrorAppSchema = z
-  .enum(["printix", "events-scanner"])
-  .describe(
-    "Phone apps that report client errors: the old and the new scanner name (#2851)."
-  );
+/**
+ * ClientErrorApp
+ * Phone apps that report client errors: the old and the new scanner name (#2851).
+ */
+export const clientErrorAppSchema = z.enum(["printix", "events-scanner"]);

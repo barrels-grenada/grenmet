@@ -142,7 +142,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.settings.manage",
             }
         ),
-        # Aviation met (ADR-0079). Forecasters draft, issue and cancel; checkers give the
+        # Aviation met (ADR-0079). Forecasters draft, issue, cancel and amend; checkers give the
         # second-person check and cannot issue what they checked.
         "aviationmet-forecaster": frozenset(
             {
@@ -150,6 +150,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "aviationmet.warnings.write",
                 "aviationmet.warnings.issue",
                 "aviationmet.warnings.cancel",
+                "aviationmet.warnings.amend",
             }
         ),
         "aviationmet-checker": frozenset(

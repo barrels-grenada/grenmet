@@ -127,6 +127,146 @@ function NativeSelect({
   );
 }
 
+function levelChanged(
+  prev: AlertFormState,
+  product: GmsProduct,
+  colour: GmsColour | null,
+  catalogue: ReturnType<typeof useGmsCatalogue>
+): AlertFormState {
+  const next = { ...prev, colour, product };
+  if (colour) {
+    return {
+      ...next,
+      fields: {
+        ...prev.fields,
+        severity: severityForColour(catalogue, colour),
+      },
+    };
+  }
+  if (product === "Outlook") {
+    return {
+      ...next,
+      fields: {
+        ...prev.fields,
+        certainty:
+          prev.fields.certainty === "Unknown"
+            ? "Possible"
+            : prev.fields.certainty,
+        urgency:
+          prev.fields.urgency === "Unknown" ? "Future" : prev.fields.urgency,
+      },
+    };
+  }
+  return next;
+}
+
+function EditorNotices({
+  carryOver,
+  editing,
+  resetsReview,
+}: {
+  carryOver: EditCarryOver | null;
+  editing: CapAlertPublic | null;
+  resetsReview: boolean;
+}) {
+  return (
+    <>
+      {resetsReview ? (
+        <p
+          className="border-warning bg-warning-soft text-body-sm text-warning-soft-foreground rounded-lg border p-3"
+          role="status"
+        >
+          This alert is {editing?.lifecycle_state.toLowerCase()}. Saving a
+          change sends it back to Draft: it will need approval again before it
+          can be published.
+        </p>
+      ) : null}
+      {editing && (editing.references ?? []).length > 0 ? (
+        <p className="text-body-sm" role="status">
+          This {editing.msg_type} replaces{" "}
+          {(editing.references ?? []).map((item) => item.identifier).join(", ")}{" "}
+          when published. The reference is kept as it is.
+        </p>
+      ) : null}
+      {editing?.import_source ? (
+        <p
+          className="border-warning bg-warning-soft text-body-sm text-warning-soft-foreground rounded-lg border p-3"
+          role="status"
+        >
+          Imported alert ({editing.import_source}). Publishing it still needs
+          you to confirm you checked it against the source.
+        </p>
+      ) : null}
+      {carryOver && carryOver.otherInfo.length > 0 ? (
+        <p className="text-body-sm text-muted-foreground" role="status">
+          This alert has {carryOver.otherInfo.length + 1} information blocks.
+          The desk edits the first; the others are saved unchanged.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function DrillNotice({ status }: { status: AlertFields["status"] }) {
+  return (
+    <>
+      {status === "Actual" ? null : (
+        <div
+          className="border-destructive bg-warning-soft text-warning-soft-foreground rounded-lg border-2 p-3"
+          role="alert"
+        >
+          <p className="text-body-sm font-bold tracking-wide uppercase">
+            Status: {status}. This is not a live warning
+          </p>
+          <p className="text-body-sm mt-1">
+            The public site labels this message as a drill and tells readers to
+            take no protective action. Set the status to Actual before issuing a
+            real warning.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
+function EditorHeader({
+  backHref,
+  editing,
+  onSave,
+  saving,
+}: {
+  backHref: Route;
+  editing: CapAlertPublic | null;
+  onSave: () => void;
+  saving: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div>
+        <Link className="text-body-sm text-info underline" href={backHref}>
+          {editing ? "Back to the alert" : "Back to the board"}
+        </Link>
+        <h1 className="mt-2 text-2xl font-semibold">
+          {editing ? "Edit draft" : "New warning"}
+        </h1>
+        {editing ? (
+          <p className="text-body-sm text-muted-foreground">
+            {editing.msg_type} · {editing.identifier}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex gap-2">
+        <Button asChild variant="outline">
+          <Link href={backHref}>Cancel</Link>
+        </Button>
+        <Button disabled={saving} onClick={onSave} type="button">
+          {saving ? "Saving…" : "Save draft"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Create a warning, or edit a saved draft (PATCH). Only the content is edited
  * here; review, approval and publishing happen on the alert page. Editing a
@@ -172,35 +312,7 @@ export function AlertEditor(props: AlertEditorProps) {
 
   /** The colour sets CAP severity, so the two cannot disagree. */
   function changeLevel(product: GmsProduct, colour: GmsColour | null) {
-    setForm((prev) => {
-      const next = { ...prev, colour, product };
-      if (colour) {
-        return {
-          ...next,
-          fields: {
-            ...prev.fields,
-            severity: severityForColour(catalogue, colour),
-          },
-        };
-      }
-      if (product === "Outlook") {
-        return {
-          ...next,
-          fields: {
-            ...prev.fields,
-            certainty:
-              prev.fields.certainty === "Unknown"
-                ? "Possible"
-                : prev.fields.certainty,
-            urgency:
-              prev.fields.urgency === "Unknown"
-                ? "Future"
-                : prev.fields.urgency,
-          },
-        };
-      }
-      return next;
-    });
+    setForm((prev) => levelChanged(prev, product, colour, catalogue));
   }
 
   const setAreas = useCallback((areas: CapAreaCreate[]) => {
@@ -269,62 +381,18 @@ export function AlertEditor(props: AlertEditorProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <Link className="text-body-sm text-info underline" href={backHref}>
-            {editing ? "Back to the alert" : "Back to the board"}
-          </Link>
-          <h1 className="mt-2 text-2xl font-semibold">
-            {editing ? "Edit draft" : "New warning"}
-          </h1>
-          {editing ? (
-            <p className="text-body-sm text-muted-foreground">
-              {editing.msg_type} · {editing.identifier}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link href={backHref}>Cancel</Link>
-          </Button>
-          <Button disabled={saving} onClick={save} type="button">
-            {saving ? "Saving…" : "Save draft"}
-          </Button>
-        </div>
-      </div>
+      <EditorHeader
+        backHref={backHref}
+        editing={editing}
+        onSave={save}
+        saving={saving}
+      />
 
-      {resetsReview ? (
-        <p
-          className="border-warning bg-warning-soft text-body-sm text-warning-soft-foreground rounded-lg border p-3"
-          role="status"
-        >
-          This alert is {editing?.lifecycle_state.toLowerCase()}. Saving a
-          change sends it back to Draft: it will need approval again before it
-          can be published.
-        </p>
-      ) : null}
-      {editing && (editing.references ?? []).length > 0 ? (
-        <p className="text-body-sm" role="status">
-          This {editing.msg_type} replaces{" "}
-          {(editing.references ?? []).map((item) => item.identifier).join(", ")}{" "}
-          when published. The reference is kept as it is.
-        </p>
-      ) : null}
-      {editing?.import_source ? (
-        <p
-          className="border-warning bg-warning-soft text-body-sm text-warning-soft-foreground rounded-lg border p-3"
-          role="status"
-        >
-          Imported alert ({editing.import_source}). Publishing it still needs
-          you to confirm you checked it against the source.
-        </p>
-      ) : null}
-      {initial.carryOver && initial.carryOver.otherInfo.length > 0 ? (
-        <p className="text-body-sm text-muted-foreground" role="status">
-          This alert has {initial.carryOver.otherInfo.length + 1} information
-          blocks. The desk edits the first; the others are saved unchanged.
-        </p>
-      ) : null}
+      <EditorNotices
+        carryOver={initial.carryOver}
+        editing={editing}
+        resetsReview={resetsReview}
+      />
 
       {problem ? (
         <p
@@ -336,21 +404,7 @@ export function AlertEditor(props: AlertEditorProps) {
       ) : null}
       <DeskErrorNotice error={error} />
 
-      {fields.status === "Actual" ? null : (
-        <div
-          className="border-destructive bg-warning-soft text-warning-soft-foreground rounded-lg border-2 p-3"
-          role="alert"
-        >
-          <p className="text-body-sm font-bold tracking-wide uppercase">
-            Status: {fields.status}. This is not a live warning
-          </p>
-          <p className="text-body-sm mt-1">
-            The public site labels this message as a drill and tells readers to
-            take no protective action. Set the status to Actual before issuing a
-            real warning.
-          </p>
-        </div>
-      )}
+      <DrillNotice status={fields.status} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">

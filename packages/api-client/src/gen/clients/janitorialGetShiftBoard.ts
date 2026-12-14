@@ -4,32 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialGetShiftBoardOptions,
-  JanitorialGetShiftBoardResponses,
-} from "../models/JanitorialGetShiftBoard.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialShiftBoard } from "../models/JanitorialShiftBoard.js";
+
+type JanitorialGetShiftBoardResponses = {
+  "200": JanitorialShiftBoard;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/shifts`
  * @description Returns a site's shift patterns, the zones the user may see, and assignments between two dates (at most 62 days).
  * @summary Get the shift board for a site
- * {@link /api/v1/janitorial/shifts}
  */
 export function janitorialGetShiftBoard<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialGetShiftBoardOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        site: string;
+        from: string;
+        to: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialGetShiftBoardResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialGetShiftBoardResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialGetShiftBoardResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/shifts",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialGetShiftBoardResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

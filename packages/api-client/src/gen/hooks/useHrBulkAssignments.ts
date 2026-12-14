@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrBulkAssignments } from "../clients/hrBulkAssignments.js";
-import type {
-  HrBulkAssignmentsOptions,
-  HrBulkAssignmentsStatus200,
-  HrBulkAssignmentsStatus400,
-  HrBulkAssignmentsStatus401,
-  HrBulkAssignmentsStatus403,
-  HrBulkAssignmentsStatus404,
-  HrBulkAssignmentsStatus409,
-  HrBulkAssignmentsStatus422,
-} from "../models/HrBulkAssignments.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterAssignmentBulkCreate } from "../models/RosterAssignmentBulkCreate.js";
+import type { RosterAssignmentPublic } from "../models/RosterAssignmentPublic.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrBulkAssignmentsStatus200 = RosterAssignmentPublic[];
+
+type HrBulkAssignmentsOptions = {
+  body: RosterAssignmentBulkCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrBulkAssignmentsMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/assignments/bulk" }] as const;
 
 export function hrBulkAssignmentsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrBulkAssignmentsMutationKey();
   return mutationOptions<
     HrBulkAssignmentsStatus200,
     ResponseErrorConfig<
-      | HrBulkAssignmentsStatus400
-      | HrBulkAssignmentsStatus401
-      | HrBulkAssignmentsStatus403
-      | HrBulkAssignmentsStatus404
-      | HrBulkAssignmentsStatus409
-      | HrBulkAssignmentsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrBulkAssignmentsOptions,
     TContext
@@ -56,27 +63,36 @@ export function hrBulkAssignmentsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/assignments/bulk`
  * @description Create or update roster assignments while preserving linked row IDs. Requires roster.manage permission. Rejects closed periods, invalid dates/codes, duplicate employee dates and cross-period overwrite.
  * @summary Bulk upsert roster assignments
- * {@link /api/v1/hr/rosters/assignments/bulk}
  */
 export function useHrBulkAssignments<TContext>(
   options: {
     mutation?: UseMutationOptions<
       HrBulkAssignmentsStatus200,
       ResponseErrorConfig<
-        | HrBulkAssignmentsStatus400
-        | HrBulkAssignmentsStatus401
-        | HrBulkAssignmentsStatus403
-        | HrBulkAssignmentsStatus404
-        | HrBulkAssignmentsStatus409
-        | HrBulkAssignmentsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrBulkAssignmentsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,12 +106,12 @@ export function useHrBulkAssignments<TContext>(
   ) as UseMutationOptions<
     HrBulkAssignmentsStatus200,
     ResponseErrorConfig<
-      | HrBulkAssignmentsStatus400
-      | HrBulkAssignmentsStatus401
-      | HrBulkAssignmentsStatus403
-      | HrBulkAssignmentsStatus404
-      | HrBulkAssignmentsStatus409
-      | HrBulkAssignmentsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrBulkAssignmentsOptions,
     TContext
@@ -104,12 +120,12 @@ export function useHrBulkAssignments<TContext>(
   return useMutation<
     HrBulkAssignmentsStatus200,
     ResponseErrorConfig<
-      | HrBulkAssignmentsStatus400
-      | HrBulkAssignmentsStatus401
-      | HrBulkAssignmentsStatus403
-      | HrBulkAssignmentsStatus404
-      | HrBulkAssignmentsStatus409
-      | HrBulkAssignmentsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrBulkAssignmentsOptions,
     TContext
@@ -123,12 +139,12 @@ export function useHrBulkAssignments<TContext>(
   ) as UseMutationResult<
     HrBulkAssignmentsStatus200,
     ResponseErrorConfig<
-      | HrBulkAssignmentsStatus400
-      | HrBulkAssignmentsStatus401
-      | HrBulkAssignmentsStatus403
-      | HrBulkAssignmentsStatus404
-      | HrBulkAssignmentsStatus409
-      | HrBulkAssignmentsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrBulkAssignmentsOptions,
     TContext

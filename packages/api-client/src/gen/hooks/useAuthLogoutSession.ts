@@ -11,24 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authLogoutSession } from "../clients/authLogoutSession.js";
-import type {
-  AuthLogoutSessionOptions,
-  AuthLogoutSessionStatus200,
-  AuthLogoutSessionStatus422,
-} from "../models/AuthLogoutSession.js";
+import type { Message } from "../models/Message.js";
+import type { SessionTokenRequest } from "../models/SessionTokenRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthLogoutSessionOptions = {
+  body: SessionTokenRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authLogoutSessionMutationKey = () =>
   [{ url: "/api/v1/auth/sessions/logout" }] as const;
 
 export function authLogoutSessionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authLogoutSessionMutationKey();
   return mutationOptions<
-    AuthLogoutSessionStatus200,
-    ResponseErrorConfig<AuthLogoutSessionStatus422>,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthLogoutSessionOptions,
     TContext
   >({
@@ -44,20 +52,29 @@ export function authLogoutSessionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/sessions/logout`
  * @description Revoke the current persisted session. This endpoint is idempotent.
  * @summary Revoke a persisted session
- * {@link /api/v1/auth/sessions/logout}
  */
 export function useAuthLogoutSession<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthLogoutSessionStatus200,
-      ResponseErrorConfig<AuthLogoutSessionStatus422>,
+      Message,
+      ResponseErrorConfig<ValidationErrorResponse>,
       AuthLogoutSessionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -69,15 +86,15 @@ export function useAuthLogoutSession<TContext>(
   const baseOptions = authLogoutSessionMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthLogoutSessionStatus200,
-    ResponseErrorConfig<AuthLogoutSessionStatus422>,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthLogoutSessionOptions,
     TContext
   >;
 
   return useMutation<
-    AuthLogoutSessionStatus200,
-    ResponseErrorConfig<AuthLogoutSessionStatus422>,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthLogoutSessionOptions,
     TContext
   >(
@@ -88,8 +105,8 @@ export function useAuthLogoutSession<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthLogoutSessionStatus200,
-    ResponseErrorConfig<AuthLogoutSessionStatus422>,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthLogoutSessionOptions,
     TContext
   >;

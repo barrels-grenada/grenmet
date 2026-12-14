@@ -110,6 +110,16 @@ class HRPermissionDeniedError(AuthorizationError):
 # --- 400 Bad Request (validation / business rule) ---
 
 
+class LeaveOverlapError(AppException):
+    """The person already has pending or approved leave on some of these dates (#3866)."""
+
+    code = "leave_overlap"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, 409)
+        self.extra = {"code": self.code}
+
+
 class HRValidationError(AppException):
     """Validation or business rule failure in HR domain."""
 

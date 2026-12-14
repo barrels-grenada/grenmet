@@ -5,19 +5,49 @@
 
 import * as z from "zod";
 
-export const publicSatelliteImageSchema = z
-  .object({
-    id: z.int(),
-    product: z.string(),
-    title: z.string(),
-    observed_at: z.iso.datetime(),
-    image_url: z.string(),
-    media_type: z.string(),
-    width: z.union([z.int(), z.null()]).optional(),
-    height: z.union([z.int(), z.null()]).optional(),
-    source: z.string(),
-    attribution: z.string(),
-  })
-  .describe(
-    "One ingested GOES image, with only fields that are safe to publish."
-  );
+/**
+ * PublicSatelliteImage
+ * One ingested GOES image, with only fields that are safe to publish.
+ */
+export const publicSatelliteImageSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.int(),
+  /**
+   * Product
+   */
+  product: z.string(),
+  /**
+   * Title
+   */
+  title: z.string(),
+  /**
+   * Observed At
+   */
+  observed_at: z.iso.datetime(),
+  /**
+   * Image Url
+   */
+  image_url: z.string(),
+  /**
+   * Media Type
+   */
+  media_type: z.string(),
+  /**
+   * Width
+   */
+  width: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Height
+   */
+  height: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Source
+   */
+  source: z.string(),
+  /**
+   * Attribution
+   */
+  attribution: z.string(),
+});

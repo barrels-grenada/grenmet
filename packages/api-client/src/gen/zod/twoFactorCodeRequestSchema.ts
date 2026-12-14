@@ -5,7 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * TwoFactorCodeRequest
+ */
 export const twoFactorCodeRequestSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().min(6).max(10),
-  email_code: z.union([z.string().min(6).max(6), z.null()]).optional(),
+  /**
+   * Email Code
+   */
+  email_code: z
+    .union([z.string().min(6).max(6), z.null().nullable()])
+    .optional(),
 });

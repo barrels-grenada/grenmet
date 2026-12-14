@@ -7,21 +7,58 @@ import * as z from "zod";
 import { incidentAffiliationSchema } from "./incidentAffiliationSchema.js";
 import { incidentPartyKindSchema } from "./incidentPartyKindSchema.js";
 
-export const incidentPartyPublicSchema = z
-  .object({
-    id: z.string(),
-    kind: incidentPartyKindSchema,
-    name: z.string(),
-    affiliation: incidentAffiliationSchema,
-    company: z.union([z.string(), z.null()]),
-    contact_phone: z.union([z.string(), z.null()]),
-    contact_email: z.union([z.string(), z.null()]),
-    injured: z.boolean(),
-    injury_notes: z.union([z.string(), z.null()]),
-    statement: z.union([z.string(), z.null()]),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-  })
-  .describe(
-    "``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer\nholds ``incidents.incidents.private``."
-  );
+/**
+ * IncidentPartyPublic
+ * ``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer
+ * holds ``incidents.incidents.private``.
+ */
+export const incidentPartyPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * IncidentPartyKind
+   */
+  kind: incidentPartyKindSchema,
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * IncidentAffiliation
+   */
+  affiliation: incidentAffiliationSchema,
+  /**
+   * Company
+   */
+  company: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Contact Phone
+   */
+  contact_phone: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Contact Email
+   */
+  contact_email: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Injured
+   */
+  injured: z.boolean(),
+  /**
+   * Injury Notes
+   */
+  injury_notes: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Statement
+   */
+  statement: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+});

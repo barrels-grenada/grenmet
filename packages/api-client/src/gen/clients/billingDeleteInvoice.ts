@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingDeleteInvoiceOptions,
-  BillingDeleteInvoiceResponses,
-} from "../models/BillingDeleteInvoice.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingDeleteInvoiceResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/billing/invoices/{invoice_id}`
  * @description Delete a draft that was never issued. Issued invoices are voided instead (409).
  * @summary Delete a draft invoice
- * {@link /api/v1/billing/invoices/:invoice_id}
  */
 export function billingDeleteInvoice<ThrowOnError extends boolean = true>(
-  options: Options<BillingDeleteInvoiceOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        invoice_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BillingDeleteInvoiceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BillingDeleteInvoiceResponses, ThrowOnError>>(
+    apiClient<BillingDeleteInvoiceResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/billing/invoices/{invoice_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingDeleteInvoiceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

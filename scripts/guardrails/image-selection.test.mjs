@@ -14,6 +14,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  apiMatrix,
   changedPaths,
   dependentsOf,
   dockerfilePackages,
@@ -237,6 +238,10 @@ test("CLI selects all images when comparison history or event data is missing", 
         })),
         // Type Check and Peer Dependencies always run when the diff is unknown.
         webchecks: true,
+        // Unknown diff: no narrowing, the whole API suite with the fuzz leg.
+        api_targets: [],
+        api_matrix: apiMatrix("", true),
+        api_full_matrix: apiMatrix("", true),
       });
     }
   } finally {

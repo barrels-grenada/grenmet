@@ -7,19 +7,16 @@ export type SocialInsuranceSchemeCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minLength 1
    * @maxLength 40
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   employee_rate: number | string;
@@ -27,20 +24,16 @@ export type SocialInsuranceSchemeCreate = {
   /**
    * @minimum 0
    * @maximum 10000000000
-   * @type integer
    */
   monthly_ceiling_minor: number;
   /**
    * @minimum 0
    * @maximum 10000000000
-   * @type integer
    */
   weekly_ceiling_minor: number;
   fortnightly_ceiling_minor?: number | null;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to?: string | null;

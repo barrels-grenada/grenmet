@@ -7,20 +7,15 @@ export type CaseActionCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   title: string;
   description?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   owner_user_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   due_date: string;
 };

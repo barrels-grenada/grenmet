@@ -4,35 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCancelPublicBookingOptions,
-  BookingsCancelPublicBookingResponses,
-} from "../models/BookingsCancelPublicBooking.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingPublicCancelBody } from "../models/BookingPublicCancelBody.js";
+import type { BookingPublicDetail } from "../models/BookingPublicDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCancelPublicBookingResponses = {
+  "200": BookingPublicDetail;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/public/bookings/{token}/cancel`
  * @description Cancels the booking and frees the slot. 409 inside the business's cancellation cutoff (`cancel_cutoff_hours`) or when the booking is already finished. Cancelling twice is harmless.
  * @summary Cancel a booking
- * {@link /api/v1/bookings/public/bookings/:token/cancel}
  */
 export function bookingsCancelPublicBooking<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsCancelPublicBookingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: BookingPublicCancelBody;
+      path: {
+        token: string;
+      };
+      query?: {
+        business?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsCancelPublicBookingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCancelPublicBookingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCancelPublicBookingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/bookings/{token}/cancel",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsCancelPublicBookingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

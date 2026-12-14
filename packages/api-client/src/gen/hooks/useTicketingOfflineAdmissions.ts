@@ -11,32 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingOfflineAdmissions } from "../clients/ticketingOfflineAdmissions.js";
-import type {
-  TicketingOfflineAdmissionsOptions,
-  TicketingOfflineAdmissionsStatus200,
-  TicketingOfflineAdmissionsStatus401,
-  TicketingOfflineAdmissionsStatus403,
-  TicketingOfflineAdmissionsStatus409,
-  TicketingOfflineAdmissionsStatus422,
-  TicketingOfflineAdmissionsStatus429,
-} from "../models/TicketingOfflineAdmissions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketingOfflineSyncRequest } from "../models/TicketingOfflineSyncRequest.js";
+import type { TicketingOfflineSyncResult } from "../models/TicketingOfflineSyncResult.js";
+import type { TicketingOfflineUnavailableBody } from "../models/TicketingOfflineUnavailableBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingOfflineAdmissionsStatus429 = ApiError | ErrorMessage;
+
+type TicketingOfflineAdmissionsOptions = {
+  body: TicketingOfflineSyncRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingOfflineAdmissionsMutationKey = () =>
   [{ url: "/api/v1/ticketing/public/offline-admissions" }] as const;
 
 export function ticketingOfflineAdmissionsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingOfflineAdmissionsMutationKey();
   return mutationOptions<
-    TicketingOfflineAdmissionsStatus200,
+    TicketingOfflineSyncResult,
     ResponseErrorConfig<
-      | TicketingOfflineAdmissionsStatus401
-      | TicketingOfflineAdmissionsStatus403
-      | TicketingOfflineAdmissionsStatus409
-      | TicketingOfflineAdmissionsStatus422
+      | ApiError
+      | ApiError
+      | TicketingOfflineUnavailableBody
+      | ValidationErrorResponse
       | TicketingOfflineAdmissionsStatus429
     >,
     TicketingOfflineAdmissionsOptions,
@@ -54,26 +63,35 @@ export function ticketingOfflineAdmissionsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/public/offline-admissions`
  * @description Records up to 100 admissions a phone made while offline: the phone's reference, the scanned barcode value and the time. The server stays the source of truth: the first admission it records wins, and any other answer (already_admitted with the first time and gate, void, unknown, event_closed) is a conflict to show at the gate. Barcode only: a typed number is never looked up. A retried reference returns its first answer. Unknown values share the live cap of 20 a minute; past it, the rest of the batch is counted in deferred and must be sent again later. Other answers than admitted share a cap of 60 a minute; past it the rest is deferred. A scan synced more than 12 hours after the close is event_closed. scanned_at must be between 2020-01-01 UTC and a day ahead (else 422). Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters. Limited to 12 requests a minute per pairing.
  * @summary Sync admissions made offline
- * {@link /api/v1/ticketing/public/offline-admissions}
  */
 export function useTicketingOfflineAdmissions<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingOfflineAdmissionsStatus200,
+      TicketingOfflineSyncResult,
       ResponseErrorConfig<
-        | TicketingOfflineAdmissionsStatus401
-        | TicketingOfflineAdmissionsStatus403
-        | TicketingOfflineAdmissionsStatus409
-        | TicketingOfflineAdmissionsStatus422
+        | ApiError
+        | ApiError
+        | TicketingOfflineUnavailableBody
+        | ValidationErrorResponse
         | TicketingOfflineAdmissionsStatus429
       >,
       TicketingOfflineAdmissionsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +103,12 @@ export function useTicketingOfflineAdmissions<TContext>(
   const baseOptions = ticketingOfflineAdmissionsMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingOfflineAdmissionsStatus200,
+    TicketingOfflineSyncResult,
     ResponseErrorConfig<
-      | TicketingOfflineAdmissionsStatus401
-      | TicketingOfflineAdmissionsStatus403
-      | TicketingOfflineAdmissionsStatus409
-      | TicketingOfflineAdmissionsStatus422
+      | ApiError
+      | ApiError
+      | TicketingOfflineUnavailableBody
+      | ValidationErrorResponse
       | TicketingOfflineAdmissionsStatus429
     >,
     TicketingOfflineAdmissionsOptions,
@@ -98,12 +116,12 @@ export function useTicketingOfflineAdmissions<TContext>(
   >;
 
   return useMutation<
-    TicketingOfflineAdmissionsStatus200,
+    TicketingOfflineSyncResult,
     ResponseErrorConfig<
-      | TicketingOfflineAdmissionsStatus401
-      | TicketingOfflineAdmissionsStatus403
-      | TicketingOfflineAdmissionsStatus409
-      | TicketingOfflineAdmissionsStatus422
+      | ApiError
+      | ApiError
+      | TicketingOfflineUnavailableBody
+      | ValidationErrorResponse
       | TicketingOfflineAdmissionsStatus429
     >,
     TicketingOfflineAdmissionsOptions,
@@ -116,12 +134,12 @@ export function useTicketingOfflineAdmissions<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingOfflineAdmissionsStatus200,
+    TicketingOfflineSyncResult,
     ResponseErrorConfig<
-      | TicketingOfflineAdmissionsStatus401
-      | TicketingOfflineAdmissionsStatus403
-      | TicketingOfflineAdmissionsStatus409
-      | TicketingOfflineAdmissionsStatus422
+      | ApiError
+      | ApiError
+      | TicketingOfflineUnavailableBody
+      | ValidationErrorResponse
       | TicketingOfflineAdmissionsStatus429
     >,
     TicketingOfflineAdmissionsOptions,

@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { suggestionUpdatePropertiesStatusEnumSchema } from "./suggestionUpdatePropertiesStatusEnumSchema.js";
 
+/**
+ * SuggestionUpdate
+ */
 export const suggestionUpdateSchema = z.object({
   status: suggestionUpdatePropertiesStatusEnumSchema,
 });

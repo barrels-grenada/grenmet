@@ -4,32 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingSetMemberAccessOptions,
-  TicketingSetMemberAccessResponses,
-} from "../models/TicketingSetMemberAccess.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingMemberAccess } from "../models/TicketingMemberAccess.js";
+import type { TicketingMemberAccessUpdate } from "../models/TicketingMemberAccessUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingSetMemberAccessResponses = {
+  "200": TicketingMemberAccess;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/ticketing/admin/organisations/{organisation_id}/members/{membership_id}/access`
  * @description Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).
  * @summary Set a member's Printix access (audited)
- * {@link /api/v1/ticketing/admin/organisations/:organisation_id/members/:membership_id/access}
  */
 export function ticketingSetMemberAccess<ThrowOnError extends boolean = true>(
-  options: Options<TicketingSetMemberAccessOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TicketingMemberAccessUpdate;
+      path: {
+        organisation_id: string;
+        membership_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingSetMemberAccessResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingSetMemberAccessResponses, ThrowOnError>
+  >(
+    apiClient<TicketingSetMemberAccessResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/ticketing/admin/organisations/{organisation_id}/members/{membership_id}/access",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingSetMemberAccessResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

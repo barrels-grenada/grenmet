@@ -6,33 +6,69 @@
 import * as z from "zod";
 import { turnstileModeSchema } from "./turnstileModeSchema.js";
 
+/**
+ * PublicSiteCreate
+ */
 export const publicSiteCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Key
+   */
   key: z
     .string()
     .min(1)
     .max(40)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(255),
+  /**
+   * Site Url
+   * Origin only, e.g. https://barrels.gd
+   */
   site_url: z
     .union([
       z
         .string()
         .max(255)
         .regex(/^https?:\/\/[^/\s?#]+$/),
-      z.null(),
+      z.null().nullable(),
     ])
-    .optional()
-    .describe("Origin only, e.g. https://barrels.gd"),
-  contact_recipient: z.union([z.email(), z.null()]).optional(),
+    .optional(),
+  /**
+   * Contact Recipient
+   */
+  contact_recipient: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * Accepts Contact
+   */
   accepts_contact: z.boolean().optional().default(false),
+  /**
+   * Accepts Subscriptions
+   */
   accepts_subscriptions: z.boolean().optional().default(false),
-  turnstile_mode: turnstileModeSchema
-    .optional()
-    .default("inherit")
-    .describe(
-      "Bot check for one public site's forms.\n\n``inherit`` uses the global ``TURNSTILE_*`` settings, ``off`` skips the check\nand ``enforce`` requires the site's own secret (503 while it is unset)."
-    ),
-  turnstile_site_key: z.union([z.string().max(255), z.null()]).optional(),
-  turnstile_secret: z.union([z.string().min(1).max(255), z.null()]).optional(),
+  /**
+   * TurnstileMode
+   * Bot check for one public site's forms.
+   *
+   * ``inherit`` uses the global ``TURNSTILE_*`` settings, ``off`` skips the check
+   * and ``enforce`` requires the site's own secret (503 while it is unset).
+   */
+  turnstile_mode: turnstileModeSchema.optional().default("inherit"),
+  /**
+   * Turnstile Site Key
+   */
+  turnstile_site_key: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  /**
+   * Turnstile Secret
+   */
+  turnstile_secret: z
+    .union([z.string().min(1).max(255), z.null().nullable()])
+    .optional(),
 });

@@ -5,13 +5,11 @@
 
 /**
  * @description A 409 that refuses offline mode for an event with weak barcodes.
- * @type object
  */
 export type TicketingOfflineUnavailableBody = {
   detail: string;
   /**
    * @description Stable code. Offline mode is off for this event; use the live scanner.
-   * @type string
    */
   code: "offline_not_available";
 };

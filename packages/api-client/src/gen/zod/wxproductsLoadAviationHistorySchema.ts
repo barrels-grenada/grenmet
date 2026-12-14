@@ -9,22 +9,39 @@ import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { aviationHistorySchema } from "./aviationHistorySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Draft Id
+ */
 export const wxproductsLoadAviationHistoryPathDraftIdSchema = z.uuid();
 
+/**
+ * AviationHistory
+ */
 export const wxproductsLoadAviationHistoryStatus200Schema =
   aviationHistorySchema;
 
-export const wxproductsLoadAviationHistoryStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxproductsLoadAviationHistoryStatus401Schema = apiErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadAviationHistoryStatus403Schema =
   authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsLoadAviationHistoryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadAviationHistoryStatus503Schema =
   authoringErrorSchema;
 
@@ -39,5 +56,5 @@ export const wxproductsLoadAviationHistoryErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadAviationHistoryPathSchema = z.object({
-  draft_id: z.uuid(),
+  draft_id: wxproductsLoadAviationHistoryPathDraftIdSchema,
 });

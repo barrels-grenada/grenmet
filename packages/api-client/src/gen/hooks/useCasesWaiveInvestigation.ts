@@ -11,16 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesWaiveInvestigation } from "../clients/casesWaiveInvestigation.js";
-import type {
-  CasesWaiveInvestigationOptions,
-  CasesWaiveInvestigationStatus200,
-  CasesWaiveInvestigationStatus400,
-  CasesWaiveInvestigationStatus401,
-  CasesWaiveInvestigationStatus403,
-  CasesWaiveInvestigationStatus404,
-  CasesWaiveInvestigationStatus409,
-  CasesWaiveInvestigationStatus422,
-} from "../models/CasesWaiveInvestigation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvestigationPublic } from "../models/InvestigationPublic.js";
+import type { InvestigationWaiver } from "../models/InvestigationWaiver.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesWaiveInvestigationOptions = {
+  body: InvestigationWaiver;
+  path: {
+    case_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesWaiveInvestigationMutationKey = () =>
   [
@@ -29,19 +35,22 @@ export const casesWaiveInvestigationMutationKey = () =>
 
 export function casesWaiveInvestigationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesWaiveInvestigationMutationKey();
   return mutationOptions<
-    CasesWaiveInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesWaiveInvestigationStatus400
-      | CasesWaiveInvestigationStatus401
-      | CasesWaiveInvestigationStatus403
-      | CasesWaiveInvestigationStatus404
-      | CasesWaiveInvestigationStatus409
-      | CasesWaiveInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesWaiveInvestigationOptions,
     TContext
@@ -60,27 +69,36 @@ export function casesWaiveInvestigationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/investigation/waiver`
  * @description Needs the investigation approval key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.
  * @summary Record that no investigation is needed (waiver)
- * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation/waiver}
  */
 export function useCasesWaiveInvestigation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesWaiveInvestigationStatus200,
+      InvestigationPublic,
       ResponseErrorConfig<
-        | CasesWaiveInvestigationStatus400
-        | CasesWaiveInvestigationStatus401
-        | CasesWaiveInvestigationStatus403
-        | CasesWaiveInvestigationStatus404
-        | CasesWaiveInvestigationStatus409
-        | CasesWaiveInvestigationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesWaiveInvestigationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +110,28 @@ export function useCasesWaiveInvestigation<TContext>(
   const baseOptions = casesWaiveInvestigationMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesWaiveInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesWaiveInvestigationStatus400
-      | CasesWaiveInvestigationStatus401
-      | CasesWaiveInvestigationStatus403
-      | CasesWaiveInvestigationStatus404
-      | CasesWaiveInvestigationStatus409
-      | CasesWaiveInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesWaiveInvestigationOptions,
     TContext
   >;
 
   return useMutation<
-    CasesWaiveInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesWaiveInvestigationStatus400
-      | CasesWaiveInvestigationStatus401
-      | CasesWaiveInvestigationStatus403
-      | CasesWaiveInvestigationStatus404
-      | CasesWaiveInvestigationStatus409
-      | CasesWaiveInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesWaiveInvestigationOptions,
     TContext
@@ -125,14 +143,14 @@ export function useCasesWaiveInvestigation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesWaiveInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesWaiveInvestigationStatus400
-      | CasesWaiveInvestigationStatus401
-      | CasesWaiveInvestigationStatus403
-      | CasesWaiveInvestigationStatus404
-      | CasesWaiveInvestigationStatus409
-      | CasesWaiveInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesWaiveInvestigationOptions,
     TContext

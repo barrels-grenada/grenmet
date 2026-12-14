@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TransmissionAction
+ */
 export const transmissionActionSchema = z.enum(["issue", "cancel"]);

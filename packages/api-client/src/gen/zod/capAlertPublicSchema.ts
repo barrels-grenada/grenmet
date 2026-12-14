@@ -11,36 +11,132 @@ import { capReferencePublicSchema } from "./capReferencePublicSchema.js";
 import { capScopeSchema } from "./capScopeSchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
 
+/**
+ * CapAlertPublic
+ */
 export const capAlertPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Identifier
+   */
   identifier: z.string(),
+  /**
+   * Sender
+   */
   sender: z.string(),
+  /**
+   * Schema Conformant
+   */
   schema_conformant: z.boolean().optional().default(true),
-  schema_error: z.union([z.string(), z.null()]).optional(),
-  import_source: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Schema Error
+   */
+  schema_error: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Import Source
+   */
+  import_source: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Sent
+   */
   sent: z.iso.datetime(),
+  /**
+   * CapStatus
+   */
   status: capStatusSchema,
+  /**
+   * CapMessageType
+   */
   msg_type: capMessageTypeSchema,
-  source: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Source
+   */
+  source: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * CapScope
+   */
   scope: capScopeSchema,
-  restriction: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Restriction
+   */
+  restriction: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Addresses
+   */
   addresses: z.array(z.string()).optional(),
+  /**
+   * Codes
+   */
   codes: z.array(z.string()).optional(),
-  note: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * CapLifecycleState
+   */
   lifecycle_state: capLifecycleStateSchema,
+  /**
+   * Allowed Actions
+   */
   allowed_actions: z.array(z.string()).optional(),
+  /**
+   * Created By User Id
+   */
   created_by_user_id: z.uuid(),
-  updated_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  approved_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  published_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  expired_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Updated By User Id
+   */
+  updated_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Approved At
+   */
+  approved_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Published At
+   */
+  published_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Expired At
+   */
+  expired_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
+  /**
+   * References
+   */
   references: z.array(capReferencePublicSchema).optional(),
+  /**
+   * Incidents
+   */
   incidents: z.array(z.string()).optional(),
+  /**
+   * Info
+   */
   info: z.array(capInfoPublicSchema).optional(),
-  xml_url: z.union([z.string(), z.null()]).optional(),
-  replaced_by_identifier: z.union([z.string(), z.null()]).optional(),
-  cancellation_reason: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Xml Url
+   */
+  xml_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Replaced By Identifier
+   */
+  replaced_by_identifier: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Cancellation Reason
+   */
+  cancellation_reason: z.union([z.string(), z.null().nullable()]).optional(),
 });

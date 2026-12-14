@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * BookingsPriceQuote
+ */
 export const bookingsPriceQuoteSchema = z.object({
+  /**
+   * Staff Logins
+   */
   staff_logins: z.int(),
+  /**
+   * Extra Logins
+   */
   extra_logins: z.int(),
+  /**
+   * Premium
+   */
   premium: z.boolean(),
+  /**
+   * Base Minor
+   */
   base_minor: z.int(),
+  /**
+   * Extra Logins Minor
+   */
   extra_logins_minor: z.int(),
+  /**
+   * Premium Minor
+   */
   premium_minor: z.int(),
+  /**
+   * Total Minor
+   */
   total_minor: z.int(),
 });

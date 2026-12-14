@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ProgramStatus
+ */
 export const programStatusSchema = z.enum(["active", "paused"]);

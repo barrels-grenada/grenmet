@@ -9,22 +9,34 @@ import { rosterRuleSetPublicSchema } from "./rosterRuleSetPublicSchema.js";
 import { rosterRuleSetUpdateSchema } from "./rosterRuleSetUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrPutDepartmentRuleSetPathDepartmentIdSchema = z.string();
 
+/**
+ * RosterRuleSetPublic
+ */
 export const hrPutDepartmentRuleSetStatus200Schema = rosterRuleSetPublicSchema;
 
-export const hrPutDepartmentRuleSetStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutDepartmentRuleSetStatus401Schema = apiErrorSchema;
 
-export const hrPutDepartmentRuleSetStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutDepartmentRuleSetStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrPutDepartmentRuleSetStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrPutDepartmentRuleSetResponseSchema =
   hrPutDepartmentRuleSetStatus200Schema;
@@ -35,11 +47,12 @@ export const hrPutDepartmentRuleSetErrorSchema = z.union([
   hrPutDepartmentRuleSetStatus422Schema,
 ]);
 
-export const hrPutDepartmentRuleSetBodySchema =
-  rosterRuleSetUpdateSchema.describe(
-    "Replace every rule value; a null limit disables that rule."
-  );
+/**
+ * RosterRuleSetUpdate
+ * Replace every rule value; a null limit disables that rule.
+ */
+export const hrPutDepartmentRuleSetBodySchema = rosterRuleSetUpdateSchema;
 
 export const hrPutDepartmentRuleSetPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrPutDepartmentRuleSetPathDepartmentIdSchema,
 });

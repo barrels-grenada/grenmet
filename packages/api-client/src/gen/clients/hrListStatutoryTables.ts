@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListStatutoryTablesOptions,
-  HrListStatutoryTablesResponses,
-} from "../models/HrListStatutoryTables.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatutoryTablesPublic } from "../models/StatutoryTablesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListStatutoryTablesResponses = {
+  "200": StatutoryTablesPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/statutory-tables`
  * @description Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
  * @summary List tax, social insurance and deduction tables
- * {@link /api/v1/hr/payroll/statutory-tables}
  */
 export function hrListStatutoryTables<ThrowOnError extends boolean = true>(
-  options: Options<HrListStatutoryTablesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        organisation_id: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListStatutoryTablesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrListStatutoryTablesResponses, ThrowOnError>
+  >(
+    apiClient<HrListStatutoryTablesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/statutory-tables",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListStatutoryTablesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

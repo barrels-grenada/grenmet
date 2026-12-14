@@ -5,6 +5,13 @@
 
 import * as z from "zod";
 
-export const bookingWaitlistWindowSchema = z
-  .enum(["any", "morning", "afternoon", "evening"])
-  .describe("The part of the day a waitlist customer will take (local time).");
+/**
+ * BookingWaitlistWindow
+ * The part of the day a waitlist customer will take (local time).
+ */
+export const bookingWaitlistWindowSchema = z.enum([
+  "any",
+  "morning",
+  "afternoon",
+  "evening",
+]);

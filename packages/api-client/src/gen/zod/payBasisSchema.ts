@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * PayBasis
+ */
 export const payBasisSchema = z.enum(["SALARIED", "HOURLY"]);

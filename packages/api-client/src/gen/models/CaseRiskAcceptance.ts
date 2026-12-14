@@ -7,7 +7,6 @@ export type CaseRiskAcceptance = {
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   note: string;
 };

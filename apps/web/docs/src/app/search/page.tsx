@@ -9,7 +9,7 @@ import { pagePath } from "@/lib/sitemap";
 
 export const metadata: Metadata = {
   title: "Search",
-  description: "Find a page in the GMS documentation.",
+  description: "Find a page in the Barrels documentation.",
   // Search result pages are not worth indexing; the pages they link to are.
   robots: { index: false, follow: true },
 };

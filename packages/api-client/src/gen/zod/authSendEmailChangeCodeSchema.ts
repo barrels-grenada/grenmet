@@ -9,24 +9,35 @@ import { emailChangeCodeRequestSchema } from "./emailChangeCodeRequestSchema.js"
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authSendEmailChangeCodeStatus200Schema = messageSchema;
 
-export const authSendEmailChangeCodeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSendEmailChangeCodeStatus401Schema = apiErrorSchema;
 
-export const authSendEmailChangeCodeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSendEmailChangeCodeStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authSendEmailChangeCodeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const authSendEmailChangeCodeStatus429Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSendEmailChangeCodeStatus429Schema = apiErrorSchema;
 
 export const authSendEmailChangeCodeResponseSchema =
   authSendEmailChangeCodeStatus200Schema;
@@ -38,7 +49,8 @@ export const authSendEmailChangeCodeErrorSchema = z.union([
   authSendEmailChangeCodeStatus429Schema,
 ]);
 
-export const authSendEmailChangeCodeBodySchema =
-  emailChangeCodeRequestSchema.describe(
-    "The new address a code is sent to (#3083)."
-  );
+/**
+ * EmailChangeCodeRequest
+ * The new address a code is sent to (#3083).
+ */
+export const authSendEmailChangeCodeBodySchema = emailChangeCodeRequestSchema;

@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateStatusReport } from "../clients/hrCreateStatusReport.js";
-import type {
-  HrCreateStatusReportOptions,
-  HrCreateStatusReportStatus201,
-  HrCreateStatusReportStatus400,
-  HrCreateStatusReportStatus401,
-  HrCreateStatusReportStatus403,
-  HrCreateStatusReportStatus422,
-} from "../models/HrCreateStatusReport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportCreate } from "../models/StatusReportCreate.js";
+import type { StatusReportDetails } from "../models/StatusReportDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateStatusReportOptions = {
+  body: StatusReportCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateStatusReportMutationKey = () =>
   [{ url: "/api/v1/hr/status-reports" }] as const;
 
 export function hrCreateStatusReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateStatusReportMutationKey();
   return mutationOptions<
-    HrCreateStatusReportStatus201,
+    StatusReportDetails,
     ResponseErrorConfig<
-      | HrCreateStatusReportStatus400
-      | HrCreateStatusReportStatus401
-      | HrCreateStatusReportStatus403
-      | HrCreateStatusReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateStatusReportOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrCreateStatusReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/status-reports`
  * @description Create a scoped shift status report with persisted personnel entries. M/E/N submission requires confirmed operational answers and personnel status. Requires status.report.create permission.
  * @summary Create status report
- * {@link /api/v1/hr/status-reports}
  */
 export function useHrCreateStatusReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateStatusReportStatus201,
+      StatusReportDetails,
       ResponseErrorConfig<
-        | HrCreateStatusReportStatus400
-        | HrCreateStatusReportStatus401
-        | HrCreateStatusReportStatus403
-        | HrCreateStatusReportStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateStatusReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrCreateStatusReport<TContext>(
   const baseOptions = hrCreateStatusReportMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateStatusReportStatus201,
+    StatusReportDetails,
     ResponseErrorConfig<
-      | HrCreateStatusReportStatus400
-      | HrCreateStatusReportStatus401
-      | HrCreateStatusReportStatus403
-      | HrCreateStatusReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateStatusReportOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateStatusReportStatus201,
+    StatusReportDetails,
     ResponseErrorConfig<
-      | HrCreateStatusReportStatus400
-      | HrCreateStatusReportStatus401
-      | HrCreateStatusReportStatus403
-      | HrCreateStatusReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateStatusReportOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrCreateStatusReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateStatusReportStatus201,
+    StatusReportDetails,
     ResponseErrorConfig<
-      | HrCreateStatusReportStatus400
-      | HrCreateStatusReportStatus401
-      | HrCreateStatusReportStatus403
-      | HrCreateStatusReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateStatusReportOptions,
     TContext

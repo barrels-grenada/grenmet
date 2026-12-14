@@ -4,34 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsListIssuedProductsOptions,
-  WxproductsListIssuedProductsResponses,
-} from "../models/WxproductsListIssuedProducts.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { IssuedProducts } from "../models/IssuedProducts.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsListIssuedProductsResponses = {
+  "200": IssuedProducts;
+  "422": ValidationErrorResponse;
+  "503": ProductFeedError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/public/issued-products`
  * @description Anonymous list of the most recently published products, newest first, including expired ones (`current` says which are in force), for the public archive and RSS feed. Withdrawn products are not listed.
  * @summary List recently issued weather products
- * {@link /api/v1/wxproducts/public/issued-products}
  */
 export function wxproductsListIssuedProducts<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsListIssuedProductsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<WxproductsListIssuedProductsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsListIssuedProductsResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsListIssuedProductsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/public/issued-products",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsListIssuedProductsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

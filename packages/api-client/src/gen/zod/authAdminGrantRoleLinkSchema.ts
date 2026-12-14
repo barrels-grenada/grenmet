@@ -8,31 +8,46 @@ import { adminRoleHolderGrantSchema } from "./adminRoleHolderGrantSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminGrantRoleLinkPathUserIdSchema = z.uuid();
 
+/**
+ * Role Id
+ */
 export const authAdminGrantRoleLinkPathRoleIdSchema = z.uuid();
 
-export const authAdminGrantRoleLinkStatus200Schema =
-  adminRoleHolderGrantSchema.describe(
-    "Result of granting or revoking a plain role link."
-  );
+/**
+ * AdminRoleHolderGrant
+ * Result of granting or revoking a plain role link.
+ */
+export const authAdminGrantRoleLinkStatus200Schema = adminRoleHolderGrantSchema;
 
-export const authAdminGrantRoleLinkStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminGrantRoleLinkStatus401Schema = apiErrorSchema;
 
-export const authAdminGrantRoleLinkStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminGrantRoleLinkStatus403Schema = apiErrorSchema;
 
-export const authAdminGrantRoleLinkStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminGrantRoleLinkStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAdminGrantRoleLinkStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authAdminGrantRoleLinkResponseSchema =
   authAdminGrantRoleLinkStatus200Schema;
@@ -45,6 +60,6 @@ export const authAdminGrantRoleLinkErrorSchema = z.union([
 ]);
 
 export const authAdminGrantRoleLinkPathSchema = z.object({
-  user_id: z.uuid(),
-  role_id: z.uuid(),
+  user_id: authAdminGrantRoleLinkPathUserIdSchema,
+  role_id: authAdminGrantRoleLinkPathRoleIdSchema,
 });

@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesUpdateCaseOptions,
-  CasesUpdateCaseResponses,
-} from "../models/CasesUpdateCase.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseDetail } from "../models/CaseDetail.js";
+import type { CaseUpdate } from "../models/CaseUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesUpdateCaseResponses = {
+  "200": CaseDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/cases/org/{programme}/cases/{case_id}`
  * @description Only the fields sent change. A closed case is locked (409).
  * @summary Change a case
- * {@link /api/v1/cases/org/:programme/cases/:case_id}
  */
 export function casesUpdateCase<ThrowOnError extends boolean = true>(
-  options: Options<CasesUpdateCaseOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CaseUpdate;
+      path: {
+        case_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesUpdateCaseResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CasesUpdateCaseResponses, ThrowOnError>>(
+    apiClient<CasesUpdateCaseResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CasesUpdateCaseResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

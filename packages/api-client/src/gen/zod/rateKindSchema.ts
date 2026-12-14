@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * RateKind
+ */
 export const rateKindSchema = z.enum(["HOURLY_MULTIPLIER", "FIXED_AMOUNT"]);

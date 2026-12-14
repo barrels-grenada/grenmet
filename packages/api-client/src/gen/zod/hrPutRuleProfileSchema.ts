@@ -9,26 +9,39 @@ import { rosterRuleProfilePublicSchema } from "./rosterRuleProfilePublicSchema.j
 import { rosterRuleProfileUpdateSchema } from "./rosterRuleProfileUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const hrPutRuleProfilePathUserIdSchema = z.uuid();
 
+/**
+ * RosterRuleProfilePublic
+ */
 export const hrPutRuleProfileStatus200Schema = rosterRuleProfilePublicSchema;
 
-export const hrPutRuleProfileStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutRuleProfileStatus401Schema = apiErrorSchema;
 
-export const hrPutRuleProfileStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutRuleProfileStatus403Schema = apiErrorSchema;
 
-export const hrPutRuleProfileStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPutRuleProfileStatus404Schema = apiErrorSchema;
 
-export const hrPutRuleProfileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrPutRuleProfileStatus422Schema = validationErrorResponseSchema;
 
 export const hrPutRuleProfileResponseSchema = hrPutRuleProfileStatus200Schema;
 
@@ -39,8 +52,11 @@ export const hrPutRuleProfileErrorSchema = z.union([
   hrPutRuleProfileStatus422Schema,
 ]);
 
+/**
+ * RosterRuleProfileUpdate
+ */
 export const hrPutRuleProfileBodySchema = rosterRuleProfileUpdateSchema;
 
 export const hrPutRuleProfilePathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrPutRuleProfilePathUserIdSchema,
 });

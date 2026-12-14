@@ -7,11 +7,32 @@ import * as z from "zod";
 import { organisationKindSchema } from "./organisationKindSchema.js";
 import { organisationStatusSchema } from "./organisationStatusSchema.js";
 
+/**
+ * OrganisationSummary
+ */
 export const organisationSummarySchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * OrganisationKind
+   */
   kind: organisationKindSchema,
+  /**
+   * OrganisationStatus
+   */
   status: organisationStatusSchema,
-  verified_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Verified At
+   */
+  verified_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

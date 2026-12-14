@@ -6,16 +6,37 @@
 import * as z from "zod";
 import { capIntegrationStatusSchema } from "./capIntegrationStatusSchema.js";
 
-export const capWebhookCreatedSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    url: z.string(),
-    status: capIntegrationStatusSchema,
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-    signing_secret: z.string(),
-  })
-  .describe(
-    "Returned once by create. ``signing_secret`` is shown to staff then and never again."
-  );
+/**
+ * CapWebhookCreated
+ * Returned once by create. ``signing_secret`` is shown to staff then and never again.
+ */
+export const capWebhookCreatedSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Url
+   */
+  url: z.string(),
+  /**
+   * CapIntegrationStatus
+   */
+  status: capIntegrationStatusSchema,
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
+   * Signing Secret
+   */
+  signing_secret: z.string(),
+});

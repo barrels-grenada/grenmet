@@ -11,29 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRegisterUser } from "../clients/authRegisterUser.js";
-import type {
-  AuthRegisterUserOptions,
-  AuthRegisterUserStatus200,
-  AuthRegisterUserStatus400,
-  AuthRegisterUserStatus422,
-  AuthRegisterUserStatus429,
-} from "../models/AuthRegisterUser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { UserRegister } from "../models/UserRegister.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRegisterUserStatus429 = ApiError | ErrorMessage;
+
+type AuthRegisterUserOptions = {
+  body: UserRegister;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authRegisterUserMutationKey = () =>
   [{ url: "/api/v1/auth/users/signup" }] as const;
 
 export function authRegisterUserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRegisterUserMutationKey();
   return mutationOptions<
-    AuthRegisterUserStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRegisterUserStatus400
-      | AuthRegisterUserStatus422
-      | AuthRegisterUserStatus429
+      ApiError | ValidationErrorResponse | AuthRegisterUserStatus429
     >,
     AuthRegisterUserOptions,
     TContext
@@ -46,24 +54,31 @@ export function authRegisterUserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/signup`
  * @description Retired (#958). This never creates a password account. It answers as the emailed-code start does (the same reply for every address) and sends a sign-in code. It sends no Terms version, so the code cannot create an account (the agreement is the button, #3419); an existing account signs in. Use /auth/email-code/start and /auth/email-code/verify. It cannot carry a Turnstile token, so while AUTH_TURNSTILE_SECRET_KEY is set it answers 400 "Verification failed" and sends nothing.
  * @summary Password sign-up (retired)
- * {@link /api/v1/auth/users/signup}
  */
 export function useAuthRegisterUser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRegisterUserStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthRegisterUserStatus400
-        | AuthRegisterUserStatus422
-        | AuthRegisterUserStatus429
+        ApiError | ValidationErrorResponse | AuthRegisterUserStatus429
       >,
       AuthRegisterUserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,22 +90,18 @@ export function useAuthRegisterUser<TContext>(
   const baseOptions = authRegisterUserMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRegisterUserStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRegisterUserStatus400
-      | AuthRegisterUserStatus422
-      | AuthRegisterUserStatus429
+      ApiError | ValidationErrorResponse | AuthRegisterUserStatus429
     >,
     AuthRegisterUserOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRegisterUserStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRegisterUserStatus400
-      | AuthRegisterUserStatus422
-      | AuthRegisterUserStatus429
+      ApiError | ValidationErrorResponse | AuthRegisterUserStatus429
     >,
     AuthRegisterUserOptions,
     TContext
@@ -102,11 +113,9 @@ export function useAuthRegisterUser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRegisterUserStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRegisterUserStatus400
-      | AuthRegisterUserStatus422
-      | AuthRegisterUserStatus429
+      ApiError | ValidationErrorResponse | AuthRegisterUserStatus429
     >,
     AuthRegisterUserOptions,
     TContext

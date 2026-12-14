@@ -5,16 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingEventCreate
+ */
 export const ticketingEventCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * Event Date
+   */
   event_date: z.iso.date(),
-  closes_at: z.iso
-    .datetime()
-    .describe("When the event closes at the gate. Sent with a timezone."),
+  /**
+   * Closes At
+   * When the event closes at the gate. Sent with a timezone.
+   */
+  closes_at: z.iso.datetime(),
+  /**
+   * Organisation Id
+   * The organisation that owns the event. Omit it for an event only administrators see; organisers see an event once it has their organisation.
+   */
   organisation_id: z
-    .union([z.string().max(100), z.null()])
-    .optional()
-    .describe(
-      "The organisation that owns the event. Omit it for an event only administrators see; organisers see an event once it has their organisation."
-    ),
+    .union([z.string().max(100), z.null().nullable()])
+    .optional(),
 });

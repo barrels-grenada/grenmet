@@ -9,28 +9,41 @@ import { transportRouteInputSchema } from "./transportRouteInputSchema.js";
 import { transportRouteSchema } from "./transportRouteSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TransportRoute
+ */
 export const transportCreateRouteEntryStatus201Schema = transportRouteSchema;
 
-export const transportCreateRouteEntryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateRouteEntryStatus401Schema = apiErrorSchema;
 
-export const transportCreateRouteEntryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateRouteEntryStatus403Schema = apiErrorSchema;
 
-export const transportCreateRouteEntryStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateRouteEntryStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const transportCreateRouteEntryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const transportCreateRouteEntryStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateRouteEntryStatus503Schema = apiErrorSchema;
 
 export const transportCreateRouteEntryResponseSchema =
   transportCreateRouteEntryStatus201Schema;
@@ -43,4 +56,7 @@ export const transportCreateRouteEntryErrorSchema = z.union([
   transportCreateRouteEntryStatus503Schema,
 ]);
 
+/**
+ * TransportRouteInput
+ */
 export const transportCreateRouteEntryBodySchema = transportRouteInputSchema;

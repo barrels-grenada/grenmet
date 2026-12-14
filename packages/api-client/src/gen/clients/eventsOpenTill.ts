@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsOpenTillOptions,
-  EventsOpenTillResponses,
-} from "../models/EventsOpenTill.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TillOpen } from "../models/TillOpen.js";
+import type { TillPublic } from "../models/TillPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOpenTillResponses = {
+  "201": TillPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/outlet/till`
  * @description Start today's till with an opening float. One till per staff member, event and Grenada day.
  * @summary Open my cash till
- * {@link /api/v1/events/manage/:listing_id/outlet/till}
  */
 export function eventsOpenTill<ThrowOnError extends boolean = true>(
-  options: Options<EventsOpenTillOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TillOpen;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsOpenTillResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsOpenTillResponses, ThrowOnError>>(
+    apiClient<EventsOpenTillResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/{listing_id}/outlet/till",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsOpenTillResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,35 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrRefreshPayPeriodTableStateOptions,
-  HrRefreshPayPeriodTableStateResponses,
-} from "../models/HrRefreshPayPeriodTableState.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRefreshPayPeriodTableStateResponses = {
+  "200": PayPeriodDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/table-state-refresh`
  * @description After a table is confirmed, copies the current state of each table onto an approved period's deduction lines (state only, no figures change) so it can be approved for issue. Audited. Needs organisation-wide hr.payroll.approve and hr.payroll.read.amounts and two-step verification; never someone excluded from approving the period; only for an approved, unclosed period before issue approval. Returns quantities only.
  * @summary Refresh a period's table states before issue
- * {@link /api/v1/hr/payroll/periods/:period_id/table-state-refresh}
  */
 export function hrRefreshPayPeriodTableState<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<HrRefreshPayPeriodTableStateOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrRefreshPayPeriodTableStateResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrRefreshPayPeriodTableStateResponses, ThrowOnError>
+  >(
+    apiClient<HrRefreshPayPeriodTableStateResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/periods/{period_id}/table-state-refresh",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrRefreshPayPeriodTableStateResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

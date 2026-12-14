@@ -86,8 +86,38 @@ describe("ShopSession person and tab storage", () => {
     expect(session.userId()).toBeNull();
   });
 
-  it("keeps the sale in flight in this tab's sessionStorage, not the session token", () => {
+  it("keeps the sign-in attempt in this tab's sessionStorage", () => {
     expect(browserSessionStorage()).toBe(window.sessionStorage);
+  });
+
+  it("sweeps every stored sale attempt on sign-out and leaves other keys", async () => {
+    const storage = window.localStorage;
+    storage.clear();
+    storage.setItem("shopkeeper.sale.u-1.b-1", "{}");
+    storage.setItem("shopkeeper.sale.u-2.b-9", "{}");
+    storage.setItem("shopkeeper.void.u-1.b-1.s-1", "{}");
+    storage.setItem("pwa-kit.install.shopkeeper", "{}");
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    routeFetch({ [LOGOUT]: () => json(200, {}) });
+    await session.signOut();
+    expect(storage.getItem("shopkeeper.sale.u-1.b-1")).toBeNull();
+    expect(storage.getItem("shopkeeper.sale.u-2.b-9")).toBeNull();
+    expect(storage.getItem("shopkeeper.void.u-1.b-1.s-1")).toBeNull();
+    expect(storage.getItem("pwa-kit.install.shopkeeper")).toBe("{}");
+    storage.clear();
+  });
+
+  it("sweeps stored sales on sign-out even when the revoke call fails", async () => {
+    const storage = window.localStorage;
+    storage.clear();
+    storage.setItem("shopkeeper.sale.u-1.b-1", "{}");
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    routeFetch({ [LOGOUT]: () => json(500, { detail: "down" }) });
+    await session.signOut();
+    expect(storage.getItem("shopkeeper.sale.u-1.b-1")).toBeNull();
+    storage.clear();
   });
 });
 

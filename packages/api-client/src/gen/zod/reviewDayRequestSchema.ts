@@ -7,20 +7,30 @@ import * as z from "zod";
 import { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from "./registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema.js";
 import { reviewDaySeenSchema } from "./reviewDaySeenSchema.js";
 
+/**
+ * ReviewDayRequest
+ */
 export const reviewDayRequestSchema = z.object({
+  /**
+   * Station Id
+   */
   station_id: z.string().min(1).max(64),
-  date: z.iso
-    .date()
-    .describe("The day in Grenada local time (UTC-4), YYYY-MM-DD."),
+  /**
+   * Date
+   * The day in Grenada local time (UTC-4), YYYY-MM-DD.
+   */
+  date: z.iso.date(),
   outcome: registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema,
-  note: z
-    .union([z.string().max(1000), z.null()])
-    .optional()
-    .describe("Required for a query; optional for reviewed."),
+  /**
+   * Note
+   * Required for a query; optional for reviewed.
+   */
+  note: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Seen
+   * The records and `updated_at` values the reviewer loaded for the day. When sent, a record missing from the list or saved since is skipped and counted in `skipped_changed`, never marked. Omit it to mark every unreviewed record (no stale-record guard).
+   */
   seen: z
-    .union([z.array(reviewDaySeenSchema).max(500), z.null()])
-    .optional()
-    .describe(
-      "The records and `updated_at` values the reviewer loaded for the day. When sent, a record missing from the list or saved since is skipped and counted in `skipped_changed`, never marked. Omit it to mark every unreviewed record (no stale-record guard)."
-    ),
+    .union([z.array(reviewDaySeenSchema).max(500), z.null().nullable()])
+    .optional(),
 });

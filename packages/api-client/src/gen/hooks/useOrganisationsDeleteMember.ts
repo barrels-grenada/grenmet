@@ -11,17 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsDeleteMember } from "../clients/organisationsDeleteMember.js";
-import type {
-  OrganisationsDeleteMemberOptions,
-  OrganisationsDeleteMemberStatus200,
-  OrganisationsDeleteMemberStatus204,
-  OrganisationsDeleteMemberStatus400,
-  OrganisationsDeleteMemberStatus401,
-  OrganisationsDeleteMemberStatus403,
-  OrganisationsDeleteMemberStatus404,
-  OrganisationsDeleteMemberStatus409,
-  OrganisationsDeleteMemberStatus422,
-} from "../models/OrganisationsDeleteMember.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MemberEventsAccessRevokedPublic } from "../models/MemberEventsAccessRevokedPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsDeleteMemberOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+    membership_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsDeleteMemberMutationKey = () =>
   [
@@ -30,19 +34,22 @@ export const organisationsDeleteMemberMutationKey = () =>
 
 export function organisationsDeleteMemberMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsDeleteMemberMutationKey();
   return mutationOptions<
-    OrganisationsDeleteMemberStatus200 | OrganisationsDeleteMemberStatus204,
+    MemberEventsAccessRevokedPublic | unknown,
     ResponseErrorConfig<
-      | OrganisationsDeleteMemberStatus400
-      | OrganisationsDeleteMemberStatus401
-      | OrganisationsDeleteMemberStatus403
-      | OrganisationsDeleteMemberStatus404
-      | OrganisationsDeleteMemberStatus409
-      | OrganisationsDeleteMemberStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsDeleteMemberOptions,
     TContext
@@ -60,27 +67,36 @@ export function organisationsDeleteMemberMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/organisations/{organisation_id}/members/{membership_id}`
  * @description An account session ends the person's membership in the whole organisation (204). An Events app session ends only their Events access in this organisation: live events-* roles here and grants they issued for Events here. The membership, other products, other organisations and their Events sign-in stay, and the answer is 200 with `scope` `events`. Only owners remove owners; 409 when it would leave the organisation without an owner.
  * @summary Remove a member, or end their Events access
- * {@link /api/v1/organisations/:organisation_id/members/:membership_id}
  */
 export function useOrganisationsDeleteMember<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsDeleteMemberStatus200 | OrganisationsDeleteMemberStatus204,
+      MemberEventsAccessRevokedPublic | unknown,
       ResponseErrorConfig<
-        | OrganisationsDeleteMemberStatus400
-        | OrganisationsDeleteMemberStatus401
-        | OrganisationsDeleteMemberStatus403
-        | OrganisationsDeleteMemberStatus404
-        | OrganisationsDeleteMemberStatus409
-        | OrganisationsDeleteMemberStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OrganisationsDeleteMemberOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +108,28 @@ export function useOrganisationsDeleteMember<TContext>(
   const baseOptions = organisationsDeleteMemberMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsDeleteMemberStatus200 | OrganisationsDeleteMemberStatus204,
+    MemberEventsAccessRevokedPublic | unknown,
     ResponseErrorConfig<
-      | OrganisationsDeleteMemberStatus400
-      | OrganisationsDeleteMemberStatus401
-      | OrganisationsDeleteMemberStatus403
-      | OrganisationsDeleteMemberStatus404
-      | OrganisationsDeleteMemberStatus409
-      | OrganisationsDeleteMemberStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsDeleteMemberOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsDeleteMemberStatus200 | OrganisationsDeleteMemberStatus204,
+    MemberEventsAccessRevokedPublic | unknown,
     ResponseErrorConfig<
-      | OrganisationsDeleteMemberStatus400
-      | OrganisationsDeleteMemberStatus401
-      | OrganisationsDeleteMemberStatus403
-      | OrganisationsDeleteMemberStatus404
-      | OrganisationsDeleteMemberStatus409
-      | OrganisationsDeleteMemberStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsDeleteMemberOptions,
     TContext
@@ -125,14 +141,14 @@ export function useOrganisationsDeleteMember<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsDeleteMemberStatus200 | OrganisationsDeleteMemberStatus204,
+    MemberEventsAccessRevokedPublic | unknown,
     ResponseErrorConfig<
-      | OrganisationsDeleteMemberStatus400
-      | OrganisationsDeleteMemberStatus401
-      | OrganisationsDeleteMemberStatus403
-      | OrganisationsDeleteMemberStatus404
-      | OrganisationsDeleteMemberStatus409
-      | OrganisationsDeleteMemberStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsDeleteMemberOptions,
     TContext

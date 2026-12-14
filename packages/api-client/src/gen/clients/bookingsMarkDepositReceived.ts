@@ -4,36 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsMarkDepositReceivedOptions,
-  BookingsMarkDepositReceivedResponses,
-} from "../models/BookingsMarkDepositReceived.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingDepositReceivedCreate } from "../models/BookingDepositReceivedCreate.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+
+type BookingsMarkDepositReceivedResponses = {
+  "200": BookingStudioDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+};
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/deposit-received`
  * @description For a booking whose deposit the customer pays the business by hand (`deposit_to_business_minor` above 0). Records the method (cash, bank transfer, PayPal or other), an optional reference and when it arrived (default now, never in the future). No money moves through Barrels. Audited, with a staff-only history note that sends no calendar update. Sends no mail; later mails say the deposit was received. 409 with a `code` when the booking has no such deposit, is cancelled, declined or no-show, or is already marked. Owners, admins and members granted `bookings.deposits.manage`; API keys are not accepted.
  * @summary Mark a deposit paid to the business as received
- * {@link /api/v1/bookings/org/bookings/:booking_id/deposit-received}
  */
 export function bookingsMarkDepositReceived<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsMarkDepositReceivedOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingDepositReceivedCreate;
+      path: {
+        booking_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsMarkDepositReceivedResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsMarkDepositReceivedResponses, ThrowOnError>
+  >(
+    apiClient<BookingsMarkDepositReceivedResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/bookings/{booking_id}/deposit-received",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsMarkDepositReceivedResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

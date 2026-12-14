@@ -11,32 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialSpec } from "../clients/janitorialSpec.js";
-import type {
-  JanitorialSpecStatus200,
-  JanitorialSpecStatus401,
-  JanitorialSpecStatus403,
-  JanitorialSpecStatus422,
-} from "../models/JanitorialSpec.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BuildingView } from "../models/BuildingView.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialSpecStatus200 = BuildingView[];
 
 export const janitorialSpecQueryKey = () =>
   [{ url: "/api/v1/janitorial/spec" }] as const;
 
-type JanitorialSpecQueryKey = ReturnType<typeof janitorialSpecQueryKey>;
+export type JanitorialSpecQueryKey = ReturnType<typeof janitorialSpecQueryKey>;
 
 export function janitorialSpecQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialSpecQueryKey();
   return queryOptions<
     JanitorialSpecStatus200,
-    ResponseErrorConfig<
-      | JanitorialSpecStatus401
-      | JanitorialSpecStatus403
-      | JanitorialSpecStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     JanitorialSpecStatus200,
     typeof queryKey
   >({
@@ -52,9 +51,9 @@ export function janitorialSpecQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/spec`
  * @description Returns the building, section, area, and task hierarchy used by the janitorial workflow.
  * @summary Get the janitorial catalogue
- * {@link /api/v1/janitorial/spec}
  */
 export function useJanitorialSpec<
   TData = JanitorialSpecStatus200,
@@ -65,18 +64,23 @@ export function useJanitorialSpec<
     query?: Partial<
       QueryObserverOptions<
         JanitorialSpecStatus200,
-        ResponseErrorConfig<
-          | JanitorialSpecStatus401
-          | JanitorialSpecStatus403
-          | JanitorialSpecStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useJanitorialSpec<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | JanitorialSpecStatus401
-      | JanitorialSpecStatus403
-      | JanitorialSpecStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

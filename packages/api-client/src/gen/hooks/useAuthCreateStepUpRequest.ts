@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authCreateStepUpRequest } from "../clients/authCreateStepUpRequest.js";
-import type {
-  AuthCreateStepUpRequestOptions,
-  AuthCreateStepUpRequestStatus201,
-  AuthCreateStepUpRequestStatus401,
-  AuthCreateStepUpRequestStatus403,
-  AuthCreateStepUpRequestStatus404,
-  AuthCreateStepUpRequestStatus422,
-  AuthCreateStepUpRequestStatus429,
-} from "../models/AuthCreateStepUpRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { StepUpRequestCreate } from "../models/StepUpRequestCreate.js";
+import type { StepUpRequestCreated } from "../models/StepUpRequestCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreateStepUpRequestStatus429 = ApiError | ErrorMessage;
+
+type AuthCreateStepUpRequestOptions = {
+  body: StepUpRequestCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authCreateStepUpRequestMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/step-up/requests" }] as const;
 
 export function authCreateStepUpRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authCreateStepUpRequestMutationKey();
   return mutationOptions<
-    AuthCreateStepUpRequestStatus201,
+    StepUpRequestCreated,
     ResponseErrorConfig<
-      | AuthCreateStepUpRequestStatus401
-      | AuthCreateStepUpRequestStatus403
-      | AuthCreateStepUpRequestStatus404
-      | AuthCreateStepUpRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthCreateStepUpRequestStatus429
     >,
     AuthCreateStepUpRequestOptions,
@@ -54,26 +62,35 @@ export function authCreateStepUpRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/requests`
  * @description Called by the admin app on a barrels-admin session that passed two-step, for privileged staff who are not superusers (superusers step up with the authenticator app). Returns a single-use request id valid for five minutes, bound to this session and person, and the auth page that runs the ceremony. The return address is stored here, never taken from a query. A new request replaces this session's open one.
  * @summary Ask for a passkey step-up of this admin session
- * {@link /api/v1/auth/passkeys/step-up/requests}
  */
 export function useAuthCreateStepUpRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthCreateStepUpRequestStatus201,
+      StepUpRequestCreated,
       ResponseErrorConfig<
-        | AuthCreateStepUpRequestStatus401
-        | AuthCreateStepUpRequestStatus403
-        | AuthCreateStepUpRequestStatus404
-        | AuthCreateStepUpRequestStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthCreateStepUpRequestStatus429
       >,
       AuthCreateStepUpRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useAuthCreateStepUpRequest<TContext>(
   const baseOptions = authCreateStepUpRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthCreateStepUpRequestStatus201,
+    StepUpRequestCreated,
     ResponseErrorConfig<
-      | AuthCreateStepUpRequestStatus401
-      | AuthCreateStepUpRequestStatus403
-      | AuthCreateStepUpRequestStatus404
-      | AuthCreateStepUpRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthCreateStepUpRequestStatus429
     >,
     AuthCreateStepUpRequestOptions,
@@ -98,12 +115,12 @@ export function useAuthCreateStepUpRequest<TContext>(
   >;
 
   return useMutation<
-    AuthCreateStepUpRequestStatus201,
+    StepUpRequestCreated,
     ResponseErrorConfig<
-      | AuthCreateStepUpRequestStatus401
-      | AuthCreateStepUpRequestStatus403
-      | AuthCreateStepUpRequestStatus404
-      | AuthCreateStepUpRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthCreateStepUpRequestStatus429
     >,
     AuthCreateStepUpRequestOptions,
@@ -116,12 +133,12 @@ export function useAuthCreateStepUpRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthCreateStepUpRequestStatus201,
+    StepUpRequestCreated,
     ResponseErrorConfig<
-      | AuthCreateStepUpRequestStatus401
-      | AuthCreateStepUpRequestStatus403
-      | AuthCreateStepUpRequestStatus404
-      | AuthCreateStepUpRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthCreateStepUpRequestStatus429
     >,
     AuthCreateStepUpRequestOptions,

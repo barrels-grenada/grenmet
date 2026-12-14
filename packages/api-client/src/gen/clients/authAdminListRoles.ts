@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminListRolesOptions,
-  AuthAdminListRolesResponses,
-} from "../models/AuthAdminListRoles.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminRolePublic } from "../models/PaginatedResponseAdminRolePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListRolesResponses = {
+  "200": PaginatedResponseAdminRolePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/admin/roles`
  * @description Every role with its permission keys and how many people hold it. Superusers only.
  * @summary List role definitions
- * {@link /api/v1/auth/admin/roles}
  */
 export function authAdminListRoles<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminListRolesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthAdminListRolesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAdminListRolesResponses, ThrowOnError>>(
+    apiClient<AuthAdminListRolesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/admin/roles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminListRolesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

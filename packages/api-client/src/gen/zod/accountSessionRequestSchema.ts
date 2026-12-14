@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * AccountSessionRequest
+ */
 export const accountSessionRequestSchema = z.object({
+  /**
+   * Session Token
+   */
   session_token: z.string().min(1).max(500),
 });

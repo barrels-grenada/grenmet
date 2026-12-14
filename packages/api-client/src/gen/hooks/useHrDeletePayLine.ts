@@ -11,35 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrDeletePayLine } from "../clients/hrDeletePayLine.js";
-import type {
-  HrDeletePayLineOptions,
-  HrDeletePayLineStatus204,
-  HrDeletePayLineStatus400,
-  HrDeletePayLineStatus401,
-  HrDeletePayLineStatus403,
-  HrDeletePayLineStatus404,
-  HrDeletePayLineStatus409,
-  HrDeletePayLineStatus422,
-} from "../models/HrDeletePayLine.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeletePayLineOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+    line_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrDeletePayLineMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id/lines/:line_id" }] as const;
 
 export function hrDeletePayLineMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrDeletePayLineMutationKey();
   return mutationOptions<
-    HrDeletePayLineStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeletePayLineStatus400
-      | HrDeletePayLineStatus401
-      | HrDeletePayLineStatus403
-      | HrDeletePayLineStatus404
-      | HrDeletePayLineStatus409
-      | HrDeletePayLineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrDeletePayLineOptions,
     TContext
@@ -52,27 +57,36 @@ export function hrDeletePayLineMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/payroll/periods/{period_id}/lines/{line_id}`
  * @description Only while the period is open, and only manual lines.
  * @summary Remove a line entered by hand
- * {@link /api/v1/hr/payroll/periods/:period_id/lines/:line_id}
  */
 export function useHrDeletePayLine<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrDeletePayLineStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrDeletePayLineStatus400
-        | HrDeletePayLineStatus401
-        | HrDeletePayLineStatus403
-        | HrDeletePayLineStatus404
-        | HrDeletePayLineStatus409
-        | HrDeletePayLineStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrDeletePayLineOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,28 +98,28 @@ export function useHrDeletePayLine<TContext>(
   const baseOptions = hrDeletePayLineMutationOptions(
     config
   ) as UseMutationOptions<
-    HrDeletePayLineStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeletePayLineStatus400
-      | HrDeletePayLineStatus401
-      | HrDeletePayLineStatus403
-      | HrDeletePayLineStatus404
-      | HrDeletePayLineStatus409
-      | HrDeletePayLineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrDeletePayLineOptions,
     TContext
   >;
 
   return useMutation<
-    HrDeletePayLineStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeletePayLineStatus400
-      | HrDeletePayLineStatus401
-      | HrDeletePayLineStatus403
-      | HrDeletePayLineStatus404
-      | HrDeletePayLineStatus409
-      | HrDeletePayLineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrDeletePayLineOptions,
     TContext
@@ -117,14 +131,14 @@ export function useHrDeletePayLine<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrDeletePayLineStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeletePayLineStatus400
-      | HrDeletePayLineStatus401
-      | HrDeletePayLineStatus403
-      | HrDeletePayLineStatus404
-      | HrDeletePayLineStatus409
-      | HrDeletePayLineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrDeletePayLineOptions,
     TContext

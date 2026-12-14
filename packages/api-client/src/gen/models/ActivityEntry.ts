@@ -7,33 +7,26 @@ import type { ActivityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPr
 
 export type ActivityEntry = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   action: string;
   entity_type: string;
   entity_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   actor_id: string;
   actor_name?: string | null;
   /**
    * @default 'member'
-   * @type string | undefined
    */
   actor_capacity?: ActivityEntryPropertiesActorCapacityEnum;
   summary: {
     [key: string]: unknown;
   };
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

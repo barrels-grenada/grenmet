@@ -8,24 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { organisationPreviewSchema } from "./organisationPreviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * OrganisationPreview
+ */
 export const hrPreviewOrganisationStatus200Schema = organisationPreviewSchema;
 
-export const hrPreviewOrganisationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewOrganisationStatus401Schema = apiErrorSchema;
 
-export const hrPreviewOrganisationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewOrganisationStatus403Schema = apiErrorSchema;
 
-export const hrPreviewOrganisationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewOrganisationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrPreviewOrganisationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrPreviewOrganisationResponseSchema =
   hrPreviewOrganisationStatus200Schema;

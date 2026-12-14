@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * BinaryFile
+ */
 export const binaryFileSchema = z.instanceof(Blob);

@@ -9,30 +9,45 @@ import { userPublicSchema } from "./userPublicSchema.js";
 import { userUpdateSchema } from "./userUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authUpdateUserPathUserIdSchema = z.uuid();
 
+/**
+ * UserPublic
+ */
 export const authUpdateUserStatus200Schema = userPublicSchema;
 
-export const authUpdateUserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserStatus401Schema = apiErrorSchema;
 
-export const authUpdateUserStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserStatus403Schema = apiErrorSchema;
 
-export const authUpdateUserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserStatus404Schema = apiErrorSchema;
 
-export const authUpdateUserStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserStatus409Schema = apiErrorSchema;
 
-export const authUpdateUserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authUpdateUserStatus422Schema = validationErrorResponseSchema;
 
 export const authUpdateUserResponseSchema = authUpdateUserStatus200Schema;
 
@@ -44,8 +59,11 @@ export const authUpdateUserErrorSchema = z.union([
   authUpdateUserStatus422Schema,
 ]);
 
+/**
+ * UserUpdate
+ */
 export const authUpdateUserBodySchema = userUpdateSchema;
 
 export const authUpdateUserPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authUpdateUserPathUserIdSchema,
 });

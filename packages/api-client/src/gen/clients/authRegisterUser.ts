@@ -4,29 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRegisterUserOptions,
-  AuthRegisterUserResponses,
-} from "../models/AuthRegisterUser.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { UserRegister } from "../models/UserRegister.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRegisterUserResponses = {
+  "200": Message;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/users/signup`
  * @description Retired (#958). This never creates a password account. It answers as the emailed-code start does (the same reply for every address) and sends a sign-in code. It sends no Terms version, so the code cannot create an account (the agreement is the button, #3419); an existing account signs in. Use /auth/email-code/start and /auth/email-code/verify. It cannot carry a Turnstile token, so while AUTH_TURNSTILE_SECRET_KEY is set it answers 400 "Verification failed" and sends nothing.
  * @summary Password sign-up (retired)
- * {@link /api/v1/auth/users/signup}
  */
 export function authRegisterUser<ThrowOnError extends boolean = true>(
-  options: Options<AuthRegisterUserOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UserRegister;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthRegisterUserResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthRegisterUserResponses, ThrowOnError>>(
+    apiClient<AuthRegisterUserResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/signup",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthRegisterUserResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

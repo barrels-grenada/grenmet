@@ -13,6 +13,7 @@ import { SignInScreen } from "@/components/sign-in-screen";
 import { Till } from "@/components/till";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
+import { sweepExpiredAttempts } from "@/lib/sale-attempt";
 import {
   browserLocalStorage,
   browserSessionStorage,
@@ -110,6 +111,8 @@ export function ShopApp({
       storage: browserLocalStorage(),
     });
     const next = sessionRef.current;
+    // Records a forced session end left behind: expired ones go at app start (#3881).
+    sweepExpiredAttempts(browserLocalStorage());
     setSession(next);
     const stopEnded = next.onEnded((reason) =>
       setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })

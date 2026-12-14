@@ -6,22 +6,69 @@
 import * as z from "zod";
 import { notificationParamsSchema } from "./notificationParamsSchema.js";
 
+/**
+ * NotificationSettingPublic
+ */
 export const notificationSettingPublicSchema = z.object({
+  /**
+   * Event Key
+   */
   event_key: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * Audience
+   */
   audience: z.string(),
+  /**
+   * Variables
+   */
   variables: z.array(z.string()),
+  /**
+   * Email Mutable
+   */
   email_mutable: z.boolean(),
+  /**
+   * Enabled
+   */
   enabled: z.boolean(),
+  /**
+   * Email Enabled
+   */
   email_enabled: z.boolean(),
+  /**
+   * Recipient Roles
+   */
   recipient_roles: z.array(z.string()),
+  /**
+   * Title Template
+   */
   title_template: z.string(),
+  /**
+   * Body Template
+   */
   body_template: z.string(),
+  /**
+   * Default Title Template
+   */
   default_title_template: z.string(),
+  /**
+   * Default Body Template
+   */
   default_body_template: z.string(),
-  params: notificationParamsSchema.describe(
-    "Tunable timings. Each event uses only the ones it lists as defaults."
-  ),
+  /**
+   * NotificationParams
+   * Tunable timings. Each event uses only the ones it lists as defaults.
+   */
+  params: notificationParamsSchema,
+  /**
+   * Customised
+   */
   customised: z.boolean(),
 });

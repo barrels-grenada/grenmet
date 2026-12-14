@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsUnsaveListing } from "../clients/eventsUnsaveListing.js";
-import type {
-  EventsUnsaveListingOptions,
-  EventsUnsaveListingStatus204,
-  EventsUnsaveListingStatus401,
-  EventsUnsaveListingStatus404,
-  EventsUnsaveListingStatus422,
-  EventsUnsaveListingStatus429,
-} from "../models/EventsUnsaveListing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUnsaveListingStatus429 = ApiError | ErrorMessage;
+
+type EventsUnsaveListingOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsUnsaveListingMutationKey = () =>
   [{ url: "/api/v1/events/listings/:slug/save" }] as const;
 
 export function eventsUnsaveListingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsUnsaveListingMutationKey();
   return mutationOptions<
-    EventsUnsaveListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnsaveListingStatus401
-      | EventsUnsaveListingStatus404
-      | EventsUnsaveListingStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnsaveListingStatus429
     >,
     EventsUnsaveListingOptions,
@@ -52,25 +61,34 @@ export function eventsUnsaveListingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/events/listings/{slug}/save`
  * @description Remove a bookmark. Idempotent.
  * @summary Unsave an event
- * {@link /api/v1/events/listings/:slug/save}
  */
 export function useEventsUnsaveListing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsUnsaveListingStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsUnsaveListingStatus401
-        | EventsUnsaveListingStatus404
-        | EventsUnsaveListingStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsUnsaveListingStatus429
       >,
       EventsUnsaveListingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useEventsUnsaveListing<TContext>(
   const baseOptions = eventsUnsaveListingMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsUnsaveListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnsaveListingStatus401
-      | EventsUnsaveListingStatus404
-      | EventsUnsaveListingStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnsaveListingStatus429
     >,
     EventsUnsaveListingOptions,
@@ -94,11 +112,11 @@ export function useEventsUnsaveListing<TContext>(
   >;
 
   return useMutation<
-    EventsUnsaveListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnsaveListingStatus401
-      | EventsUnsaveListingStatus404
-      | EventsUnsaveListingStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnsaveListingStatus429
     >,
     EventsUnsaveListingOptions,
@@ -111,11 +129,11 @@ export function useEventsUnsaveListing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsUnsaveListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnsaveListingStatus401
-      | EventsUnsaveListingStatus404
-      | EventsUnsaveListingStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnsaveListingStatus429
     >,
     EventsUnsaveListingOptions,

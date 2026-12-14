@@ -9,41 +9,63 @@ import { bookingStudioDetailSchema } from "./bookingStudioDetailSchema.js";
 import { bookingStudioRescheduleSchema } from "./bookingStudioRescheduleSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const bookingsRescheduleStudioBookingPathBookingIdSchema = z
-  .uuid()
-  .describe("The booking's id.");
+/**
+ * Booking Id
+ * The booking's id.
+ */
+export const bookingsRescheduleStudioBookingPathBookingIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsRescheduleStudioBookingHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingStudioDetail
+ * A booking as the business sees it, with the customer's contact details.
+ */
 export const bookingsRescheduleStudioBookingStatus200Schema =
-  bookingStudioDetailSchema.describe(
-    "A booking as the business sees it, with the customer's contact details."
-  );
+  bookingStudioDetailSchema;
 
-export const bookingsRescheduleStudioBookingStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRescheduleStudioBookingStatus400Schema = apiErrorSchema;
 
-export const bookingsRescheduleStudioBookingStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRescheduleStudioBookingStatus401Schema = apiErrorSchema;
 
-export const bookingsRescheduleStudioBookingStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRescheduleStudioBookingStatus403Schema = apiErrorSchema;
 
-export const bookingsRescheduleStudioBookingStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRescheduleStudioBookingStatus404Schema = apiErrorSchema;
 
-export const bookingsRescheduleStudioBookingStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRescheduleStudioBookingStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsRescheduleStudioBookingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsRescheduleStudioBookingResponseSchema =
   bookingsRescheduleStudioBookingStatus200Schema;
@@ -57,18 +79,17 @@ export const bookingsRescheduleStudioBookingErrorSchema = z.union([
   bookingsRescheduleStudioBookingStatus422Schema,
 ]);
 
+/**
+ * BookingStudioReschedule
+ */
 export const bookingsRescheduleStudioBookingBodySchema =
   bookingStudioRescheduleSchema;
 
 export const bookingsRescheduleStudioBookingPathSchema = z.object({
-  booking_id: z.uuid().describe("The booking's id."),
+  booking_id: bookingsRescheduleStudioBookingPathBookingIdSchema,
 });
 
 export const bookingsRescheduleStudioBookingHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsRescheduleStudioBookingHeaderXBarrelsOrganisationSchema,
 });

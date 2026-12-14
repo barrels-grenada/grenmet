@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authDeleteRoleAssignment } from "../clients/authDeleteRoleAssignment.js";
-import type {
-  AuthDeleteRoleAssignmentOptions,
-  AuthDeleteRoleAssignmentStatus204,
-  AuthDeleteRoleAssignmentStatus401,
-  AuthDeleteRoleAssignmentStatus403,
-  AuthDeleteRoleAssignmentStatus404,
-  AuthDeleteRoleAssignmentStatus422,
-} from "../models/AuthDeleteRoleAssignment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthDeleteRoleAssignmentOptions = {
+  body?: never;
+  path: {
+    assignment_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authDeleteRoleAssignmentMutationKey = () =>
   [{ url: "/api/v1/auth/role-assignments/:assignment_id" }] as const;
 
 export function authDeleteRoleAssignmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authDeleteRoleAssignmentMutationKey();
   return mutationOptions<
-    AuthDeleteRoleAssignmentStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthDeleteRoleAssignmentStatus401
-      | AuthDeleteRoleAssignmentStatus403
-      | AuthDeleteRoleAssignmentStatus404
-      | AuthDeleteRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteRoleAssignmentOptions,
     TContext
@@ -52,25 +55,31 @@ export function authDeleteRoleAssignmentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/role-assignments/{assignment_id}`
  * @description Superusers revoke any assignment. Scoped managers revoke ordinary staff grants within active management scope. Revoking authority immediately disables grants issued through it.
  * @summary Revoke role assignment
- * {@link /api/v1/auth/role-assignments/:assignment_id}
  */
 export function useAuthDeleteRoleAssignment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthDeleteRoleAssignmentStatus204,
+      unknown,
       ResponseErrorConfig<
-        | AuthDeleteRoleAssignmentStatus401
-        | AuthDeleteRoleAssignmentStatus403
-        | AuthDeleteRoleAssignmentStatus404
-        | AuthDeleteRoleAssignmentStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthDeleteRoleAssignmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useAuthDeleteRoleAssignment<TContext>(
   const baseOptions = authDeleteRoleAssignmentMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthDeleteRoleAssignmentStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthDeleteRoleAssignmentStatus401
-      | AuthDeleteRoleAssignmentStatus403
-      | AuthDeleteRoleAssignmentStatus404
-      | AuthDeleteRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteRoleAssignmentOptions,
     TContext
   >;
 
   return useMutation<
-    AuthDeleteRoleAssignmentStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthDeleteRoleAssignmentStatus401
-      | AuthDeleteRoleAssignmentStatus403
-      | AuthDeleteRoleAssignmentStatus404
-      | AuthDeleteRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteRoleAssignmentOptions,
     TContext
@@ -111,12 +114,9 @@ export function useAuthDeleteRoleAssignment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthDeleteRoleAssignmentStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthDeleteRoleAssignmentStatus401
-      | AuthDeleteRoleAssignmentStatus403
-      | AuthDeleteRoleAssignmentStatus404
-      | AuthDeleteRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthDeleteRoleAssignmentOptions,
     TContext

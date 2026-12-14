@@ -8,29 +8,59 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { contractorOrganisationSetSchema } from "./contractorOrganisationSetSchema.js";
 import { janitorialContractorSchema } from "./janitorialContractorSchema.js";
 
+/**
+ * Contractor Id
+ */
 export const janitorialSetContractorOrganisationPathContractorIdSchema =
   z.uuid();
 
+/**
+ * JanitorialContractor
+ */
 export const janitorialSetContractorOrganisationStatus200Schema =
   janitorialContractorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const janitorialSetContractorOrganisationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const janitorialSetContractorOrganisationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const janitorialSetContractorOrganisationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const janitorialSetContractorOrganisationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const janitorialSetContractorOrganisationStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const janitorialSetContractorOrganisationStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
 export const janitorialSetContractorOrganisationResponseSchema =
   janitorialSetContractorOrganisationStatus200Schema;
@@ -44,9 +74,12 @@ export const janitorialSetContractorOrganisationErrorSchema = z.union([
   janitorialSetContractorOrganisationStatus503Schema,
 ]);
 
+/**
+ * ContractorOrganisationSet
+ */
 export const janitorialSetContractorOrganisationBodySchema =
   contractorOrganisationSetSchema;
 
 export const janitorialSetContractorOrganisationPathSchema = z.object({
-  contractor_id: z.uuid(),
+  contractor_id: janitorialSetContractorOrganisationPathContractorIdSchema,
 });

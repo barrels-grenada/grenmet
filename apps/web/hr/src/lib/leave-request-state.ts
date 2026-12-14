@@ -18,12 +18,6 @@ export const FORM_LEAVE_TYPES: LeaveType[] = leaveTypeSchema.options.filter(
   (type) => type !== "PROFESSIONAL_APPOINTMENT"
 );
 
-/** Leave types whose note the API requires as the reason. */
-export const NOTE_REQUIRED: ReadonlySet<LeaveType> = new Set<LeaveType>([
-  "OTHER",
-  "JURY_DUTY",
-]);
-
 export const NOTE_MAX_LENGTH = 1000;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;

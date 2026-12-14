@@ -8,29 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { nhcSourceCheckSchema } from "./nhcSourceCheckSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Edition Ids
+ */
 export const wxwatchSourceChecksQueryEditionIdsSchema = z
   .array(z.uuid())
   .min(1)
   .max(30);
 
+/**
+ * Response Wxwatchsourcechecks
+ */
 export const wxwatchSourceChecksStatus200Schema = z.array(nhcSourceCheckSchema);
 
-export const wxwatchSourceChecksStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchSourceChecksStatus401Schema = apiErrorSchema;
 
-export const wxwatchSourceChecksStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchSourceChecksStatus403Schema = apiErrorSchema;
 
-export const wxwatchSourceChecksStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchSourceChecksStatus404Schema = apiErrorSchema;
 
-export const wxwatchSourceChecksStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchSourceChecksStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchSourceChecksStatus503Schema = z.unknown();
 
@@ -46,5 +59,5 @@ export const wxwatchSourceChecksErrorSchema = z.union([
 ]);
 
 export const wxwatchSourceChecksQuerySchema = z.object({
-  edition_ids: z.array(z.uuid()).min(1).max(30),
+  edition_ids: wxwatchSourceChecksQueryEditionIdsSchema,
 });

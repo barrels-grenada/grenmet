@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { rewardsOrgEntryPublicSchema } from "./rewardsOrgEntryPublicSchema.js";
 
+/**
+ * RewardsOrgEntryListPublic
+ */
 export const rewardsOrgEntryListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(rewardsOrgEntryPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

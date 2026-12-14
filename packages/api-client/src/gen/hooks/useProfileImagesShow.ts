@@ -11,16 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { profileImagesShow } from "../clients/profileImagesShow.js";
-import type {
-  ProfileImagesShowOptions,
-  ProfileImagesShowResponse,
-  ProfileImagesShowStatus401,
-  ProfileImagesShowStatus403,
-  ProfileImagesShowStatus404,
-  ProfileImagesShowStatus422,
-  ProfileImagesShowStatus503,
-} from "../models/ProfileImagesShow.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProfileImageSize } from "../models/ProfileImageSize.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ProfileImagesShowOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: {
+    size?: ProfileImageSize;
+  };
+  headers?: never;
+};
+
+type ProfileImagesShowResponse =
+  | unknown
+  | ApiError
+  | ApiError
+  | ApiError
+  | ValidationErrorResponse
+  | ApiError;
 
 export const profileImagesShowQueryKey = ({
   path,
@@ -31,23 +45,24 @@ export const profileImagesShowQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type ProfileImagesShowQueryKey = ReturnType<typeof profileImagesShowQueryKey>;
+export type ProfileImagesShowQueryKey = ReturnType<
+  typeof profileImagesShowQueryKey
+>;
 
 export function profileImagesShowQueryOptions(
   { path, query }: ProfileImagesShowOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = profileImagesShowQueryKey({ path, query });
   return queryOptions<
     ProfileImagesShowResponse,
     ResponseErrorConfig<
-      | ProfileImagesShowStatus401
-      | ProfileImagesShowStatus403
-      | ProfileImagesShowStatus404
-      | ProfileImagesShowStatus422
-      | ProfileImagesShowStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     ProfileImagesShowResponse,
     typeof queryKey
@@ -66,9 +81,9 @@ export function profileImagesShowQueryOptions(
 }
 
 /**
+ * `GET /api/v1/profile-images/org/{user_id}`
  * @description Redirects to a short-lived link to the image. Visible to the person, superusers and people who share an organisation with them (active membership of the same organisation, or active employment in the same HR organisation). Otherwise, or when there is no photo, 404: show initials instead.
  * @summary Show a person's profile photo
- * {@link /api/v1/profile-images/org/:user_id}
  */
 export function useProfileImagesShow<
   TData = ProfileImagesShowResponse,
@@ -91,11 +106,7 @@ export function useProfileImagesShow<
       QueryObserverOptions<
         ProfileImagesShowResponse,
         ResponseErrorConfig<
-          | ProfileImagesShowStatus401
-          | ProfileImagesShowStatus403
-          | ProfileImagesShowStatus404
-          | ProfileImagesShowStatus422
-          | ProfileImagesShowStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -103,7 +114,16 @@ export function useProfileImagesShow<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -126,15 +146,9 @@ export function useProfileImagesShow<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | ProfileImagesShowStatus401
-      | ProfileImagesShowStatus403
-      | ProfileImagesShowStatus404
-      | ProfileImagesShowStatus422
-      | ProfileImagesShowStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

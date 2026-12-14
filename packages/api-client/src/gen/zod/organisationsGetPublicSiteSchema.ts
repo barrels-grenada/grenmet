@@ -8,20 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { publicSitePublicSchema } from "./publicSitePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site Key
+ */
 export const organisationsGetPublicSitePathSiteKeySchema = z.string().max(40);
 
-export const organisationsGetPublicSiteStatus200Schema =
-  publicSitePublicSchema.describe(
-    "What a public website needs to render its forms. Never holds a secret."
-  );
+/**
+ * PublicSitePublic
+ * What a public website needs to render its forms. Never holds a secret.
+ */
+export const organisationsGetPublicSiteStatus200Schema = publicSitePublicSchema;
 
-export const organisationsGetPublicSiteStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsGetPublicSiteStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsGetPublicSiteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsGetPublicSiteResponseSchema =
   organisationsGetPublicSiteStatus200Schema;
@@ -32,5 +41,5 @@ export const organisationsGetPublicSiteErrorSchema = z.union([
 ]);
 
 export const organisationsGetPublicSitePathSchema = z.object({
-  site_key: z.string().max(40),
+  site_key: organisationsGetPublicSitePathSiteKeySchema,
 });

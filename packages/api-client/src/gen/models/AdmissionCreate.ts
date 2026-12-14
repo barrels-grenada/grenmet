@@ -7,7 +7,6 @@ export type AdmissionCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   code: string;
   idempotency_key?: string | null;

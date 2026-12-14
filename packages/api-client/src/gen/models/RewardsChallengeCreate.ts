@@ -9,41 +9,32 @@ export type RewardsChallengeCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @maxLength 500
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   /**
    * @description Real-world action counts only. Never an amount of money.
-   * @type string
    */
   metric: ChallengeMetric;
   /**
    * @maximum 1000000
-   * @type integer
    */
   target_total: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   /**
    * @maxLength 500
    * @default ''
-   * @type string | undefined
    */
   reward_description?: string;
 };

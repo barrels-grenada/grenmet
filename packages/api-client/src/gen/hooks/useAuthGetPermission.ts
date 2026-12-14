@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetPermission } from "../clients/authGetPermission.js";
-import type {
-  AuthGetPermissionOptions,
-  AuthGetPermissionStatus200,
-  AuthGetPermissionStatus401,
-  AuthGetPermissionStatus403,
-  AuthGetPermissionStatus404,
-  AuthGetPermissionStatus422,
-} from "../models/AuthGetPermission.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PermissionPublic } from "../models/PermissionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetPermissionOptions = {
+  body?: never;
+  path: {
+    permission_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetPermissionQueryKey = ({
   path,
 }: Omit<AuthGetPermissionOptions, "headers">) =>
   [{ url: "/api/v1/auth/permissions/:permission_id", params: path }] as const;
 
-type AuthGetPermissionQueryKey = ReturnType<typeof authGetPermissionQueryKey>;
+export type AuthGetPermissionQueryKey = ReturnType<
+  typeof authGetPermissionQueryKey
+>;
 
 export function authGetPermissionQueryOptions(
   { path }: AuthGetPermissionOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetPermissionQueryKey({ path });
   return queryOptions<
-    AuthGetPermissionStatus200,
+    PermissionPublic,
     ResponseErrorConfig<
-      | AuthGetPermissionStatus401
-      | AuthGetPermissionStatus403
-      | AuthGetPermissionStatus404
-      | AuthGetPermissionStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthGetPermissionStatus200,
+    PermissionPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +66,13 @@ export function authGetPermissionQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/permissions/{permission_id}`
  * @description Return a permission by ID (superuser only).
  * @summary Get permission by ID
- * {@link /api/v1/auth/permissions/:permission_id}
  */
 export function useAuthGetPermission<
-  TData = AuthGetPermissionStatus200,
-  TQueryData = AuthGetPermissionStatus200,
+  TData = PermissionPublic,
+  TQueryData = PermissionPublic,
   TQueryKey extends QueryKey = AuthGetPermissionQueryKey,
 >(
   {
@@ -78,12 +85,9 @@ export function useAuthGetPermission<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetPermissionStatus200,
+        PermissionPublic,
         ResponseErrorConfig<
-          | AuthGetPermissionStatus401
-          | AuthGetPermissionStatus403
-          | AuthGetPermissionStatus404
-          | AuthGetPermissionStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +95,16 @@ export function useAuthGetPermission<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +124,9 @@ export function useAuthGetPermission<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthGetPermissionStatus401
-      | AuthGetPermissionStatus403
-      | AuthGetPermissionStatus404
-      | AuthGetPermissionStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

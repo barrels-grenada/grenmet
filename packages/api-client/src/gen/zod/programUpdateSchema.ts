@@ -6,13 +6,25 @@
 import * as z from "zod";
 import { programStatusSchema } from "./programStatusSchema.js";
 
+/**
+ * ProgramUpdate
+ */
 export const programUpdateSchema = z.object({
-  name: z.union([z.string().min(1).max(120), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),
+  /**
+   * Reward Description
+   */
   reward_description: z
-    .union([z.string().min(1).max(500), z.null()])
+    .union([z.string().min(1).max(500), z.null().nullable()])
     .optional(),
-  status: z.union([programStatusSchema, z.null()]).optional(),
+  status: z.union([programStatusSchema, z.null().nullable()]).optional(),
+  /**
+   * Max Redemptions Per Account
+   */
   max_redemptions_per_account: z
-    .union([z.int().min(1).max(1000), z.null()])
+    .union([z.int().min(1).max(1000), z.null().nullable()])
     .optional(),
 });

@@ -12,28 +12,85 @@ import { orgOrderItemSchema } from "./orgOrderItemSchema.js";
 import { orgOrderPaymentSchema } from "./orgOrderPaymentSchema.js";
 import { orgOrderTicketSchema } from "./orgOrderTicketSchema.js";
 
+/**
+ * OrgOrderDetail
+ */
 export const orgOrderDetailSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
   status: orderPublicPropertiesStatusEnumSchema.default("confirmed"),
   channel: manifestRowPropertiesChannelEnumSchema.default("online"),
   payment_method: orgOrderDetailPropertiesPaymentMethodEnumSchema,
-  buyer_name: z.union([z.string(), z.null()]),
+  /**
+   * Buyer Name
+   */
+  buyer_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Total Minor
+   */
   total_minor: z.int(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Collected Minor
+   */
   collected_minor: z.int(),
+  /**
+   * Refunded Minor
+   */
   refunded_minor: z.int(),
+  /**
+   * Ticket Count
+   */
   ticket_count: z.int(),
+  /**
+   * Active Ticket Count
+   */
   active_ticket_count: z.int(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  paid_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Paid At
+   */
+  paid_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Listing Title
+   */
   listing_title: z.string(),
-  buyer_email: z.union([z.string(), z.null()]),
-  buyer_phone: z.union([z.string(), z.null()]),
+  /**
+   * Buyer Email
+   */
+  buyer_email: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Buyer Phone
+   */
+  buyer_phone: z.union([z.string(), z.null().nullable()]),
   refund_status: orgOrderDetailPropertiesRefundStatusEnumSchema,
-  payment_expires_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Payment Expires At
+   */
+  payment_expires_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Cancellation Fee Kept Minor
+   */
   cancellation_fee_kept_minor: z.int().optional().default(0),
+  /**
+   * Items
+   */
   items: z.array(orgOrderItemSchema),
+  /**
+   * Tickets
+   */
   tickets: z.array(orgOrderTicketSchema),
-  payment: z.union([orgOrderPaymentSchema, z.null()]),
+  payment: z.union([orgOrderPaymentSchema, z.null().nullable()]),
 });

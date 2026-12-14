@@ -4,34 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsAdminCreatePayoutOptions,
-  PaymentsAdminCreatePayoutResponses,
-} from "../models/PaymentsAdminCreatePayout.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentLedgerEntryPublic } from "../models/PaymentLedgerEntryPublic.js";
+import type { PaymentPayoutCreate } from "../models/PaymentPayoutCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminCreatePayoutResponses = {
+  "201": PaymentLedgerEntryPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/payments/admin/payouts`
  * @description Needs `payments.payouts.create` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.
  * @summary Record a payout to an organisation
- * {@link /api/v1/payments/admin/payouts}
  */
 export function paymentsAdminCreatePayout<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsAdminCreatePayoutOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PaymentPayoutCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<PaymentsAdminCreatePayoutResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsAdminCreatePayoutResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsAdminCreatePayoutResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/admin/payouts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsAdminCreatePayoutResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

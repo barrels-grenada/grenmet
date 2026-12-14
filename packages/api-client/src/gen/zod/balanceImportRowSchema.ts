@@ -6,11 +6,29 @@
 import * as z from "zod";
 import { balanceImportRowPropertiesStatusEnumSchema } from "./balanceImportRowPropertiesStatusEnumSchema.js";
 
+/**
+ * BalanceImportRow
+ */
 export const balanceImportRowSchema = z.object({
+  /**
+   * Row
+   */
   row: z.int(),
+  /**
+   * Employee Number
+   */
   employee_number: z.string(),
+  /**
+   * Leave Type
+   */
   leave_type: z.string(),
-  balance: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Balance
+   */
+  balance: z.union([z.string(), z.null().nullable()]).optional(),
   status: balanceImportRowPropertiesStatusEnumSchema,
-  message: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Message
+   */
+  message: z.union([z.string(), z.null().nullable()]).optional(),
 });

@@ -9,32 +9,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardEntryPublicSchema } from "./rewardEntryPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RewardEntryPublic
+ */
 export const rewardsAdminAdjustStatus201Schema = rewardEntryPublicSchema;
 
-export const rewardsAdminAdjustStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminAdjustStatus400Schema = apiErrorSchema;
 
-export const rewardsAdminAdjustStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminAdjustStatus401Schema = apiErrorSchema;
 
-export const rewardsAdminAdjustStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminAdjustStatus403Schema = apiErrorSchema;
 
-export const rewardsAdminAdjustStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminAdjustStatus404Schema = apiErrorSchema;
 
-export const rewardsAdminAdjustStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminAdjustStatus409Schema = apiErrorSchema;
 
-export const rewardsAdminAdjustStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const rewardsAdminAdjustStatus422Schema = validationErrorResponseSchema;
 
 export const rewardsAdminAdjustResponseSchema =
   rewardsAdminAdjustStatus201Schema;
@@ -48,4 +62,7 @@ export const rewardsAdminAdjustErrorSchema = z.union([
   rewardsAdminAdjustStatus422Schema,
 ]);
 
+/**
+ * AdjustmentCreate
+ */
 export const rewardsAdminAdjustBodySchema = adjustmentCreateSchema;

@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSubmitAttendanceOptions,
-  HrSubmitAttendanceResponses,
-} from "../models/HrSubmitAttendance.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceShiftPublic } from "../models/AttendanceShiftPublic.js";
+import type { AttendanceSubmit } from "../models/AttendanceSubmit.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitAttendanceResponses = {
+  "200": AttendanceShiftPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/attendance/{attendance_id}/submit`
  * @description Starts the department TIMESHEET approval workflow for this completed shift. The employee cannot approve their own attendance; retries reuse the same workflow.
  * @summary Submit completed attendance for supervisor review
- * {@link /api/v1/hr/attendance/:attendance_id/submit}
  */
 export function hrSubmitAttendance<ThrowOnError extends boolean = true>(
-  options: Options<HrSubmitAttendanceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AttendanceSubmit;
+      path: {
+        attendance_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSubmitAttendanceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrSubmitAttendanceResponses, ThrowOnError>>(
+    apiClient<HrSubmitAttendanceResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/attendance/{attendance_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSubmitAttendanceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

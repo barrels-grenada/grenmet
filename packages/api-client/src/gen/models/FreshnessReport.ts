@@ -10,9 +10,7 @@ import type { JobFreshness } from "./JobFreshness.js";
 export type FreshnessReport = {
   healthy: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   checked_at: string;
   telemetry_available: boolean;

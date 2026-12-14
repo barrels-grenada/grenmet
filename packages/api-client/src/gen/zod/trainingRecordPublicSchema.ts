@@ -6,20 +6,65 @@
 import * as z from "zod";
 import { trainingRecordInputPropertiesResultEnumSchema } from "./trainingRecordInputPropertiesResultEnumSchema.js";
 
+/**
+ * TrainingRecordPublic
+ */
 export const trainingRecordPublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Course Name
+   */
   course_name: z.string().min(1).max(200),
+  /**
+   * Provider
+   */
   provider: z.string().min(1).max(200),
+  /**
+   * Completed On
+   */
   completed_on: z.iso.date(),
   result: trainingRecordInputPropertiesResultEnumSchema,
-  expires_on: z.union([z.iso.date(), z.null()]).optional(),
-  notes: z.union([z.string().max(2000), z.null()]).optional(),
+  /**
+   * Expires On
+   */
+  expires_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Created By
+   */
   created_by: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  archived_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  archive_reason: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Archived At
+   */
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Archive Reason
+   */
+  archive_reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Can Manage
+   */
   can_manage: z.boolean().optional().default(false),
 });

@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * NotificationSnoozePublic
+ */
 export const notificationSnoozePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Event Key
+   */
   event_key: z.string(),
-  entity_type: z.union([z.string(), z.null()]),
-  entity_id: z.union([z.string(), z.null()]),
+  /**
+   * Entity Type
+   */
+  entity_type: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Entity Id
+   */
+  entity_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Until
+   */
   until: z.iso.datetime(),
+  /**
+   * Reason
+   */
   reason: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

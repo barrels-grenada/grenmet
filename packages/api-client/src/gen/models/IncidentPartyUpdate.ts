@@ -7,7 +7,6 @@ import type { IncidentAffiliation } from "./IncidentAffiliation.js";
 
 /**
  * @description Only the fields sent change; the earlier values stay in the history.
- * @type object
  */
 export type IncidentPartyUpdate = {
   name?: string | null;

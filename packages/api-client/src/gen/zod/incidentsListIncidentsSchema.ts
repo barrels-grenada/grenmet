@@ -9,67 +9,99 @@ import { incidentPageSchema } from "./incidentPageSchema.js";
 import { incidentStatusSchema } from "./incidentStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Status
+ */
 export const incidentsListIncidentsQueryStatusSchema = z
-  .union([incidentStatusSchema, z.null()])
+  .union([incidentStatusSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Category Id
+ */
 export const incidentsListIncidentsQueryCategoryIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Exercise
+ */
 export const incidentsListIncidentsQueryExerciseSchema = z
-  .union([z.boolean(), z.null()])
+  .union([z.boolean(), z.null().nullable()])
   .optional();
 
+/**
+ * Q
+ */
 export const incidentsListIncidentsQueryQSchema = z
-  .union([z.string().max(200), z.null()])
+  .union([z.string().max(200), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const incidentsListIncidentsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const incidentsListIncidentsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsListIncidentsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * IncidentPage
+ */
 export const incidentsListIncidentsStatus200Schema = incidentPageSchema;
 
-export const incidentsListIncidentsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsListIncidentsStatus400Schema = apiErrorSchema;
 
-export const incidentsListIncidentsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsListIncidentsStatus401Schema = apiErrorSchema;
 
-export const incidentsListIncidentsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsListIncidentsStatus403Schema = apiErrorSchema;
 
-export const incidentsListIncidentsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsListIncidentsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const incidentsListIncidentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const incidentsListIncidentsResponseSchema =
   incidentsListIncidentsStatus200Schema;
@@ -83,31 +115,15 @@ export const incidentsListIncidentsErrorSchema = z.union([
 ]);
 
 export const incidentsListIncidentsQuerySchema = z.object({
-  status: z.union([incidentStatusSchema, z.null()]).optional(),
-  category_id: z.union([z.string().max(100), z.null()]).optional(),
-  exercise: z.union([z.boolean(), z.null()]).optional(),
-  q: z.union([z.string().max(200), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: incidentsListIncidentsQueryStatusSchema,
+  category_id: incidentsListIncidentsQueryCategoryIdSchema,
+  exercise: incidentsListIncidentsQueryExerciseSchema,
+  q: incidentsListIncidentsQueryQSchema,
+  page: incidentsListIncidentsQueryPageSchema,
+  size: incidentsListIncidentsQuerySizeSchema,
 });
 
 export const incidentsListIncidentsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsListIncidentsHeaderXBarrelsOrganisationSchema,
 });

@@ -4,36 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCreateExternalCalendarOptions,
-  BookingsCreateExternalCalendarResponses,
-} from "../models/BookingsCreateExternalCalendar.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ExternalCalendarFeedCreate } from "../models/ExternalCalendarFeedCreate.js";
+import type { ExternalCalendarFeedPublic } from "../models/ExternalCalendarFeedPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateExternalCalendarResponses = {
+  "201": ExternalCalendarFeedPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/external-calendars`
  * @description Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists. A member needs `bookings.external_calendars.create` (owners and admins hold it).
  * @summary Add an external calendar
- * {@link /api/v1/bookings/org/external-calendars}
  */
 export function bookingsCreateExternalCalendar<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsCreateExternalCalendarOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ExternalCalendarFeedCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsCreateExternalCalendarResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCreateExternalCalendarResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCreateExternalCalendarResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/external-calendars",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsCreateExternalCalendarResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

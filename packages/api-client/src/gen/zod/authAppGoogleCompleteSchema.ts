@@ -10,29 +10,46 @@ import { googleChallengePublicSchema } from "./googleChallengePublicSchema.js";
 import { googleCompleteSchema } from "./googleCompleteSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppGoogleCompletePathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * GoogleChallengePublic
+ */
 export const authAppGoogleCompleteStatus200Schema = googleChallengePublicSchema;
 
-export const authAppGoogleCompleteStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleCompleteStatus400Schema = apiErrorSchema;
 
-export const authAppGoogleCompleteStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleCompleteStatus403Schema = apiErrorSchema;
 
-export const authAppGoogleCompleteStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleCompleteStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAppGoogleCompleteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authappgooglecomplete
+ */
 export const authAppGoogleCompleteStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,8 +69,11 @@ export const authAppGoogleCompleteErrorSchema = z.union([
   authAppGoogleCompleteStatus503Schema,
 ]);
 
+/**
+ * GoogleComplete
+ */
 export const authAppGoogleCompleteBodySchema = googleCompleteSchema;
 
 export const authAppGoogleCompletePathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppGoogleCompletePathAppSchema,
 });

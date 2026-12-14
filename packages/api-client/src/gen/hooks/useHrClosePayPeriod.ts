@@ -11,35 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrClosePayPeriod } from "../clients/hrClosePayPeriod.js";
-import type {
-  HrClosePayPeriodOptions,
-  HrClosePayPeriodStatus200,
-  HrClosePayPeriodStatus400,
-  HrClosePayPeriodStatus401,
-  HrClosePayPeriodStatus403,
-  HrClosePayPeriodStatus404,
-  HrClosePayPeriodStatus409,
-  HrClosePayPeriodStatus422,
-} from "../models/HrClosePayPeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrClosePayPeriodOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrClosePayPeriodMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id/closure" }] as const;
 
 export function hrClosePayPeriodMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrClosePayPeriodMutationKey();
   return mutationOptions<
-    HrClosePayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrClosePayPeriodStatus400
-      | HrClosePayPeriodStatus401
-      | HrClosePayPeriodStatus403
-      | HrClosePayPeriodStatus404
-      | HrClosePayPeriodStatus409
-      | HrClosePayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrClosePayPeriodOptions,
     TContext
@@ -52,27 +57,36 @@ export function hrClosePayPeriodMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/closure`
  * @description Needs organisation-wide hr.payroll.prepare.
  * @summary Close an exported pay period
- * {@link /api/v1/hr/payroll/periods/:period_id/closure}
  */
 export function useHrClosePayPeriod<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrClosePayPeriodStatus200,
+      PayPeriodDetail,
       ResponseErrorConfig<
-        | HrClosePayPeriodStatus400
-        | HrClosePayPeriodStatus401
-        | HrClosePayPeriodStatus403
-        | HrClosePayPeriodStatus404
-        | HrClosePayPeriodStatus409
-        | HrClosePayPeriodStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrClosePayPeriodOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,28 +98,28 @@ export function useHrClosePayPeriod<TContext>(
   const baseOptions = hrClosePayPeriodMutationOptions(
     config
   ) as UseMutationOptions<
-    HrClosePayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrClosePayPeriodStatus400
-      | HrClosePayPeriodStatus401
-      | HrClosePayPeriodStatus403
-      | HrClosePayPeriodStatus404
-      | HrClosePayPeriodStatus409
-      | HrClosePayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrClosePayPeriodOptions,
     TContext
   >;
 
   return useMutation<
-    HrClosePayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrClosePayPeriodStatus400
-      | HrClosePayPeriodStatus401
-      | HrClosePayPeriodStatus403
-      | HrClosePayPeriodStatus404
-      | HrClosePayPeriodStatus409
-      | HrClosePayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrClosePayPeriodOptions,
     TContext
@@ -117,14 +131,14 @@ export function useHrClosePayPeriod<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrClosePayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrClosePayPeriodStatus400
-      | HrClosePayPeriodStatus401
-      | HrClosePayPeriodStatus403
-      | HrClosePayPeriodStatus404
-      | HrClosePayPeriodStatus409
-      | HrClosePayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrClosePayPeriodOptions,
     TContext

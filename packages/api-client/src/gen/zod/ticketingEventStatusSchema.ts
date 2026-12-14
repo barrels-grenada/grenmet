@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingEventStatus
+ */
 export const ticketingEventStatusSchema = z.enum(["open", "closed"]);

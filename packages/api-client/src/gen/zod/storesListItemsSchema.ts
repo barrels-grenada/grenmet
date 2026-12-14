@@ -8,48 +8,71 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { itemListPublicSchema } from "./itemListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Q
+ */
 export const storesListItemsQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Category
+ */
 export const storesListItemsQueryCategorySchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Active
+ */
 export const storesListItemsQueryActiveSchema = z
-  .union([z.boolean(), z.null()])
+  .union([z.boolean(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const storesListItemsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const storesListItemsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * ItemListPublic
+ */
 export const storesListItemsStatus200Schema = itemListPublicSchema;
 
-export const storesListItemsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesListItemsStatus401Schema = apiErrorSchema;
 
-export const storesListItemsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesListItemsStatus403Schema = apiErrorSchema;
 
-export const storesListItemsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const storesListItemsStatus422Schema = validationErrorResponseSchema;
 
 export const storesListItemsResponseSchema = storesListItemsStatus200Schema;
 
@@ -60,21 +83,9 @@ export const storesListItemsErrorSchema = z.union([
 ]);
 
 export const storesListItemsQuerySchema = z.object({
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  category: z.union([z.string().max(100), z.null()]).optional(),
-  active: z.union([z.boolean(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: storesListItemsQueryQSchema,
+  category: storesListItemsQueryCategorySchema,
+  active: storesListItemsQueryActiveSchema,
+  page: storesListItemsQueryPageSchema,
+  size: storesListItemsQuerySizeSchema,
 });

@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetCalendarFeedStatusOptions,
-  BookingsGetCalendarFeedStatusResponses,
-} from "../models/BookingsGetCalendarFeedStatus.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCalendarFeedStatus } from "../models/BookingCalendarFeedStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetCalendarFeedStatusResponses = {
+  "200": BookingCalendarFeedStatus;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/calendar-feed`
  * @description Whether the business has a calendar feed, and when it was made or last rotated. The address is never shown again after it is created; rotate for a new one. A member needs `bookings.calendar.read` (owners and admins hold it).
  * @summary Show my calendar feed status
- * {@link /api/v1/bookings/org/calendar-feed}
  */
 export function bookingsGetCalendarFeedStatus<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsGetCalendarFeedStatusOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsGetCalendarFeedStatusResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetCalendarFeedStatusResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetCalendarFeedStatusResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/calendar-feed",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetCalendarFeedStatusResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,29 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetAppIdentityOptions,
-  AuthGetAppIdentityResponses,
-} from "../models/AuthGetAppIdentity.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppIdentityPublic } from "../models/AppIdentityPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetAppIdentityResponses = {
+  "200": AppIdentityPublic;
+  "401": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/apps/{app}/me`
  * @description Read live identity and CMS editorial permissions using this app's bearer token.
  * @summary Read app-scoped identity
- * {@link /api/v1/auth/apps/:app/me}
  */
 export function authGetAppIdentity<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetAppIdentityOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGetAppIdentityResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGetAppIdentityResponses, ThrowOnError>>(
+    apiClient<AuthGetAppIdentityResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/apps/{app}/me",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetAppIdentityResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

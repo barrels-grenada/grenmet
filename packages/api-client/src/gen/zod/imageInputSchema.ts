@@ -7,28 +7,91 @@ import * as z from "zod";
 import { imageInputPropertiesTimeBasisEnumSchema } from "./imageInputPropertiesTimeBasisEnumSchema.js";
 import { jsonValueSchema } from "./jsonValueSchema.js";
 
+/**
+ * ImageInput
+ */
 export const imageInputSchema = z.object({
   time_basis: imageInputPropertiesTimeBasisEnumSchema
     .optional()
     .default("legacy_unknown"),
+  /**
+   * Raw Metadata
+   */
   raw_metadata: z.record(z.string(), jsonValueSchema).optional(),
+  /**
+   * Run Id
+   */
   run_id: z.uuid(),
+  /**
+   * Storage Path
+   */
   storage_path: z.string().min(1).max(1500),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(500),
+  /**
+   * Image Url
+   */
   image_url: z.string().min(1).max(3000),
+  /**
+   * Checksum
+   */
   checksum: z.string().min(1).max(128),
+  /**
+   * Fetched At
+   */
   fetched_at: z.iso.datetime(),
-  observation_time: z.union([z.iso.datetime(), z.null()]).optional(),
-  source_modified: z.union([z.iso.datetime(), z.null()]).optional(),
-  width: z.union([z.int().gt(0), z.null()]).optional(),
-  height: z.union([z.int().gt(0), z.null()]).optional(),
-  file_size_bytes: z.union([z.int().gt(0), z.null()]).optional(),
-  frame_count: z.union([z.int().gt(0), z.null()]).optional(),
-  file_format: z.union([z.string(), z.null()]).optional(),
-  is_animated: z.union([z.boolean(), z.null()]).optional(),
-  parent_url: z.union([z.string(), z.null()]).optional(),
-  page_title: z.union([z.string(), z.null()]).optional(),
-  etag: z.union([z.string(), z.null()]).optional(),
-  mode: z.union([z.string(), z.null()]).optional(),
-  download_status: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Observation Time
+   */
+  observation_time: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Source Modified
+   */
+  source_modified: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Width
+   */
+  width: z.union([z.int().gt(0), z.null().nullable()]).optional(),
+  /**
+   * Height
+   */
+  height: z.union([z.int().gt(0), z.null().nullable()]).optional(),
+  /**
+   * File Size Bytes
+   */
+  file_size_bytes: z.union([z.int().gt(0), z.null().nullable()]).optional(),
+  /**
+   * Frame Count
+   */
+  frame_count: z.union([z.int().gt(0), z.null().nullable()]).optional(),
+  /**
+   * File Format
+   */
+  file_format: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Is Animated
+   */
+  is_animated: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Parent Url
+   */
+  parent_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Page Title
+   */
+  page_title: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Etag
+   */
+  etag: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Mode
+   */
+  mode: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Download Status
+   */
+  download_status: z.union([z.string(), z.null().nullable()]).optional(),
 });

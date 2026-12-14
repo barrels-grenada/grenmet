@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutTestEndpointOptions,
-  WebhooksOutTestEndpointResponses,
-} from "../models/WebhooksOutTestEndpoint.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookTestResult } from "../models/WebhookTestResult.js";
+
+type WebhooksOutTestEndpointResponses = {
+  "200": WebhookTestResult;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `POST /api/v1/webhooks-out/org/endpoints/{endpoint_id}/test`
  * @description Sends a signed `ping` event now and reports the receiver's answer. A failed test does not count towards automatic disabling.
  * @summary Send a test event
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id/test}
  */
 export function webhooksOutTestEndpoint<ThrowOnError extends boolean = true>(
-  options: Options<WebhooksOutTestEndpointOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        endpoint_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WebhooksOutTestEndpointResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutTestEndpointResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutTestEndpointResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/webhooks-out/org/endpoints/{endpoint_id}/test",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WebhooksOutTestEndpointResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

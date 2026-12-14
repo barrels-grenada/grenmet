@@ -5,8 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * BookingPublicReschedule
+ */
 export const bookingPublicRescheduleSchema = z.object({
-  starts_at: z.iso
-    .datetime()
-    .describe("A new start time from the availability list."),
+  /**
+   * Starts At
+   * A new start time from the availability list.
+   */
+  starts_at: z.iso.datetime(),
 });

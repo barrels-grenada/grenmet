@@ -50,7 +50,18 @@ runs:
 
     # Per-job key so type-check and test caches don't evict each other; the SHA suffix
     # makes every run save a fresh entry while restore-keys picks up the latest one.
-    - if: inputs.turbo-cache == 'true'
+    # Pull requests and merge groups only read: they restore the newest cache a
+    # trusted dev push saved (a pull request into dev can read dev's caches) and
+    # never save one, so queued or unreviewed code cannot write what later runs
+    # trust. Every other event (a push to dev, staging or main) restores and saves.
+    - if: inputs.turbo-cache == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .turbo/cache
+        key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+        restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
+
+    - if: inputs.turbo-cache == 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .turbo/cache

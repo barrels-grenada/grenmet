@@ -6,13 +6,11 @@
 export type PageFeedbackCreate = {
   /**
    * @pattern ^[a-z][a-z0-9-]{1,39}$
-   * @type string
    */
   site: string;
   /**
    * @maxLength 300
    * @pattern ^/[^?#\s]{0,298}$
-   * @type string
    */
   page_path: string;
   helpful: boolean;

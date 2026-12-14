@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingPairingPublic
+ */
 export const ticketingPairingPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Gate
+   */
   gate: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
   expires_at: z.iso.datetime(),
-  revoked_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Revoked At
+   */
+  revoked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Allow Typed Numbers
+   */
   allow_typed_numbers: z.boolean().optional().default(false),
 });

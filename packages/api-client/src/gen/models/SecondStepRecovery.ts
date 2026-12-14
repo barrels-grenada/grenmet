@@ -7,7 +7,6 @@ export type SecondStepRecovery = {
   /**
    * @minLength 6
    * @maxLength 32
-   * @type string
    */
   code: string;
 };

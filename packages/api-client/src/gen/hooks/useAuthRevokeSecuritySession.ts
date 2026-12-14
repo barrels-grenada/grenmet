@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRevokeSecuritySession } from "../clients/authRevokeSecuritySession.js";
-import type {
-  AuthRevokeSecuritySessionOptions,
-  AuthRevokeSecuritySessionStatus200,
-  AuthRevokeSecuritySessionStatus401,
-  AuthRevokeSecuritySessionStatus403,
-  AuthRevokeSecuritySessionStatus404,
-  AuthRevokeSecuritySessionStatus422,
-} from "../models/AuthRevokeSecuritySession.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRevokeSecuritySessionOptions = {
+  body?: never;
+  path: {
+    session_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authRevokeSecuritySessionMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/security/sessions/:session_id" }] as const;
 
 export function authRevokeSecuritySessionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRevokeSecuritySessionMutationKey();
   return mutationOptions<
-    AuthRevokeSecuritySessionStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRevokeSecuritySessionStatus401
-      | AuthRevokeSecuritySessionStatus403
-      | AuthRevokeSecuritySessionStatus404
-      | AuthRevokeSecuritySessionStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSecuritySessionOptions,
     TContext
@@ -52,25 +56,31 @@ export function authRevokeSecuritySessionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/users/me/security/sessions/{session_id}`
  * @description Revokes only a session owned by the authenticated user.
  * @summary Revoke one of your sessions
- * {@link /api/v1/auth/users/me/security/sessions/:session_id}
  */
 export function useAuthRevokeSecuritySession<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRevokeSecuritySessionStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthRevokeSecuritySessionStatus401
-        | AuthRevokeSecuritySessionStatus403
-        | AuthRevokeSecuritySessionStatus404
-        | AuthRevokeSecuritySessionStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthRevokeSecuritySessionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function useAuthRevokeSecuritySession<TContext>(
   const baseOptions = authRevokeSecuritySessionMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRevokeSecuritySessionStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRevokeSecuritySessionStatus401
-      | AuthRevokeSecuritySessionStatus403
-      | AuthRevokeSecuritySessionStatus404
-      | AuthRevokeSecuritySessionStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSecuritySessionOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRevokeSecuritySessionStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRevokeSecuritySessionStatus401
-      | AuthRevokeSecuritySessionStatus403
-      | AuthRevokeSecuritySessionStatus404
-      | AuthRevokeSecuritySessionStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSecuritySessionOptions,
     TContext
@@ -111,12 +115,9 @@ export function useAuthRevokeSecuritySession<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRevokeSecuritySessionStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthRevokeSecuritySessionStatus401
-      | AuthRevokeSecuritySessionStatus403
-      | AuthRevokeSecuritySessionStatus404
-      | AuthRevokeSecuritySessionStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSecuritySessionOptions,
     TContext

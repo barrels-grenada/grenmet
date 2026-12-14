@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { warningPublicSchema } from "./warningPublicSchema.js";
 
+/**
+ * WarningPage
+ */
 export const warningPageSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(warningPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
+  /**
+   * Total Pages
+   */
   total_pages: z.int(),
 });

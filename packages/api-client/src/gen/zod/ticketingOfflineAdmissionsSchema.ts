@@ -11,25 +11,41 @@ import { ticketingOfflineSyncResultSchema } from "./ticketingOfflineSyncResultSc
 import { ticketingOfflineUnavailableBodySchema } from "./ticketingOfflineUnavailableBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TicketingOfflineSyncResult
+ */
 export const ticketingOfflineAdmissionsStatus200Schema =
   ticketingOfflineSyncResultSchema;
 
-export const ticketingOfflineAdmissionsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingOfflineAdmissionsStatus401Schema = apiErrorSchema;
 
-export const ticketingOfflineAdmissionsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingOfflineAdmissionsStatus403Schema = apiErrorSchema;
 
+/**
+ * TicketingOfflineUnavailableBody
+ * A 409 that refuses offline mode for an event with weak barcodes.
+ */
 export const ticketingOfflineAdmissionsStatus409Schema =
-  ticketingOfflineUnavailableBodySchema.describe(
-    "A 409 that refuses offline mode for an event with weak barcodes."
-  );
+  ticketingOfflineUnavailableBodySchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingOfflineAdmissionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Ticketingofflineadmissions
+ */
 export const ticketingOfflineAdmissionsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -46,5 +62,8 @@ export const ticketingOfflineAdmissionsErrorSchema = z.union([
   ticketingOfflineAdmissionsStatus429Schema,
 ]);
 
+/**
+ * TicketingOfflineSyncRequest
+ */
 export const ticketingOfflineAdmissionsBodySchema =
   ticketingOfflineSyncRequestSchema;

@@ -8,24 +8,34 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { passkeyPublicSchema } from "./passkeyPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Authlistpasskeys
+ */
 export const authListPasskeysStatus200Schema = z.array(passkeyPublicSchema);
 
-export const authListPasskeysStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authListPasskeysStatus401Schema = apiErrorSchema;
 
-export const authListPasskeysStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authListPasskeysStatus403Schema = apiErrorSchema;
 
-export const authListPasskeysStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authListPasskeysStatus404Schema = apiErrorSchema;
 
-export const authListPasskeysStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authListPasskeysStatus422Schema = validationErrorResponseSchema;
 
 export const authListPasskeysResponseSchema = authListPasskeysStatus200Schema;
 

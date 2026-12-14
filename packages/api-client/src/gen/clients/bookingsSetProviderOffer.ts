@@ -4,32 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsSetProviderOfferOptions,
-  BookingsSetProviderOfferResponses,
-} from "../models/BookingsSetProviderOffer.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProviderOffer } from "../models/BookingProviderOffer.js";
+import type { BookingProviderOfferUpdate } from "../models/BookingProviderOfferUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsSetProviderOfferResponses = {
+  "200": BookingProviderOffer;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/bookings/org/providers/{provider_id}/services/{service_id}/offer`
  * @description Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs. A member needs `bookings.provider_offers.set` (owners and admins hold it).
  * @summary Set a provider's own price or length for a service
- * {@link /api/v1/bookings/org/providers/:provider_id/services/:service_id/offer}
  */
 export function bookingsSetProviderOffer<ThrowOnError extends boolean = true>(
-  options: Options<BookingsSetProviderOfferOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingProviderOfferUpdate;
+      path: {
+        provider_id: string;
+        service_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsSetProviderOfferResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsSetProviderOfferResponses, ThrowOnError>
+  >(
+    apiClient<BookingsSetProviderOfferResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/bookings/org/providers/{provider_id}/services/{service_id}/offer",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsSetProviderOfferResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

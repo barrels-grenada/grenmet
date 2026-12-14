@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetMyChoicesOptions,
-  BookingsGetMyChoicesResponses,
-} from "../models/BookingsGetMyChoices.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingMyChoices } from "../models/BookingMyChoices.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetMyChoicesResponses = {
+  "200": BookingMyChoices;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/bookings/me/businesses/{slug}/choices`
  * @description For a signed-in person about to book: up to three services they booked with this business before (the latest per service, with the provider used last) and a phone number to prefill. Built only from bookings whose business contact is linked to the caller's account (the same rule as My bookings, ADR-0058); nothing from other customers. Accepts an account token or the bookings app session. Unknown and disabled pages answer 404.
  * @summary What my earlier bookings suggest for my next one with a business
- * {@link /api/v1/bookings/me/businesses/:slug/choices}
  */
 export function bookingsGetMyChoices<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetMyChoicesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsGetMyChoicesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BookingsGetMyChoicesResponses, ThrowOnError>>(
+    apiClient<BookingsGetMyChoicesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/me/businesses/{slug}/choices",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsGetMyChoicesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

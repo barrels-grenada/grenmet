@@ -8,7 +8,6 @@ import type { SynopWorkbook } from "./SynopWorkbook.js";
 export type SynopValidationRequest = {
   /**
    * @description Structured FM-12 workbook values before TAC/BUFR encoding.
-   * @type object
    */
   workbook: SynopWorkbook;
   /**

@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsMyTeamCapabilities } from "../clients/organisationsMyTeamCapabilities.js";
-import type {
-  OrganisationsMyTeamCapabilitiesOptions,
-  OrganisationsMyTeamCapabilitiesStatus200,
-  OrganisationsMyTeamCapabilitiesStatus400,
-  OrganisationsMyTeamCapabilitiesStatus401,
-  OrganisationsMyTeamCapabilitiesStatus403,
-  OrganisationsMyTeamCapabilitiesStatus404,
-  OrganisationsMyTeamCapabilitiesStatus422,
-} from "../models/OrganisationsMyTeamCapabilities.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TeamCapabilitiesPublic } from "../models/TeamCapabilitiesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const organisationsMyTeamCapabilitiesQueryKey = () =>
-  [{ url: "/api/v1/organisations/org/team/me" }] as const;
+type OrganisationsMyTeamCapabilitiesOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type OrganisationsMyTeamCapabilitiesQueryKey = ReturnType<
+export const organisationsMyTeamCapabilitiesQueryKey = ({
+  headers,
+}: Omit<OrganisationsMyTeamCapabilitiesOptions, "headers"> & {
+  headers?: OrganisationsMyTeamCapabilitiesOptions["headers"];
+} = {}) => [{ url: "/api/v1/organisations/org/team/me" }] as const;
+
+export type OrganisationsMyTeamCapabilitiesQueryKey = ReturnType<
   typeof organisationsMyTeamCapabilitiesQueryKey
 >;
 
 export function organisationsMyTeamCapabilitiesQueryOptions(
   { headers }: OrganisationsMyTeamCapabilitiesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = organisationsMyTeamCapabilitiesQueryKey();
+  const queryKey = organisationsMyTeamCapabilitiesQueryKey({ headers });
   return queryOptions<
-    OrganisationsMyTeamCapabilitiesStatus200,
+    TeamCapabilitiesPublic,
     ResponseErrorConfig<
-      | OrganisationsMyTeamCapabilitiesStatus400
-      | OrganisationsMyTeamCapabilitiesStatus401
-      | OrganisationsMyTeamCapabilitiesStatus403
-      | OrganisationsMyTeamCapabilitiesStatus404
-      | OrganisationsMyTeamCapabilitiesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OrganisationsMyTeamCapabilitiesStatus200,
+    TeamCapabilitiesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function organisationsMyTeamCapabilitiesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/org/team/me`
  * @description The caller's organisation role, the products whose team-manage permission they hold, and whether they are an admin or owner. Any member may read it; plain members get an empty product list.
  * @summary My team capabilities
- * {@link /api/v1/organisations/org/team/me}
  */
 export function useOrganisationsMyTeamCapabilities<
-  TData = OrganisationsMyTeamCapabilitiesStatus200,
-  TQueryData = OrganisationsMyTeamCapabilitiesStatus200,
+  TData = TeamCapabilitiesPublic,
+  TQueryData = TeamCapabilitiesPublic,
   TQueryKey extends QueryKey = OrganisationsMyTeamCapabilitiesQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useOrganisationsMyTeamCapabilities<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsMyTeamCapabilitiesStatus200,
+        TeamCapabilitiesPublic,
         ResponseErrorConfig<
-          | OrganisationsMyTeamCapabilitiesStatus400
-          | OrganisationsMyTeamCapabilitiesStatus401
-          | OrganisationsMyTeamCapabilitiesStatus403
-          | OrganisationsMyTeamCapabilitiesStatus404
-          | OrganisationsMyTeamCapabilitiesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useOrganisationsMyTeamCapabilities<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useOrganisationsMyTeamCapabilities<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? organisationsMyTeamCapabilitiesQueryKey();
+    resolvedOptions?.queryKey ??
+    organisationsMyTeamCapabilitiesQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useOrganisationsMyTeamCapabilities<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsMyTeamCapabilitiesStatus400
-      | OrganisationsMyTeamCapabilitiesStatus401
-      | OrganisationsMyTeamCapabilitiesStatus403
-      | OrganisationsMyTeamCapabilitiesStatus404
-      | OrganisationsMyTeamCapabilitiesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

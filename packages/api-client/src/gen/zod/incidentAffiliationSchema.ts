@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentAffiliation
+ */
 export const incidentAffiliationSchema = z.enum([
   "staff",
   "passenger",

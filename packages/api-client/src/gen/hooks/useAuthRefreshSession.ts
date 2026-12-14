@@ -11,24 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRefreshSession } from "../clients/authRefreshSession.js";
-import type {
-  AuthRefreshSessionOptions,
-  AuthRefreshSessionStatus200,
-  AuthRefreshSessionStatus422,
-} from "../models/AuthRefreshSession.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { SessionTokenRequest } from "../models/SessionTokenRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRefreshSessionOptions = {
+  body: SessionTokenRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authRefreshSessionMutationKey = () =>
   [{ url: "/api/v1/auth/sessions/refresh" }] as const;
 
 export function authRefreshSessionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRefreshSessionMutationKey();
   return mutationOptions<
-    AuthRefreshSessionStatus200,
-    ResponseErrorConfig<AuthRefreshSessionStatus422>,
+    SessionLoginResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthRefreshSessionOptions,
     TContext
   >({
@@ -44,20 +52,29 @@ export function authRefreshSessionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/sessions/refresh`
  * @description Rotate a valid session secret and mint a fresh short-lived access token. A session past its absolute lifetime or idle timeout is revoked and refused with 401.
  * @summary Rotate a persisted session
- * {@link /api/v1/auth/sessions/refresh}
  */
 export function useAuthRefreshSession<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRefreshSessionStatus200,
-      ResponseErrorConfig<AuthRefreshSessionStatus422>,
+      SessionLoginResponse,
+      ResponseErrorConfig<ValidationErrorResponse>,
       AuthRefreshSessionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -69,15 +86,15 @@ export function useAuthRefreshSession<TContext>(
   const baseOptions = authRefreshSessionMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRefreshSessionStatus200,
-    ResponseErrorConfig<AuthRefreshSessionStatus422>,
+    SessionLoginResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthRefreshSessionOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRefreshSessionStatus200,
-    ResponseErrorConfig<AuthRefreshSessionStatus422>,
+    SessionLoginResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthRefreshSessionOptions,
     TContext
   >(
@@ -88,8 +105,8 @@ export function useAuthRefreshSession<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRefreshSessionStatus200,
-    ResponseErrorConfig<AuthRefreshSessionStatus422>,
+    SessionLoginResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
     AuthRefreshSessionOptions,
     TContext
   >;

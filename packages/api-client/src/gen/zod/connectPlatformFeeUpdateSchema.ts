@@ -5,12 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * ConnectPlatformFeeUpdate
+ */
 export const connectPlatformFeeUpdateSchema = z.object({
-  platform_fee_bps: z
-    .int()
-    .min(0)
-    .max(10000)
-    .describe(
-      "The Barrels fee in basis points (100 = 1%). Capped by the platform setting; New Zealand only."
-    ),
+  /**
+   * Platform Fee Bps
+   * The Barrels fee in basis points (100 = 1%). Capped by the platform setting; New Zealand only.
+   */
+  platform_fee_bps: z.int().min(0).max(10000),
 });

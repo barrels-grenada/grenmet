@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { runFinishPropertiesStatusEnumSchema } from "./runFinishPropertiesStatusEnumSchema.js";
 
+/**
+ * RunFinish
+ */
 export const runFinishSchema = z.object({
   status: runFinishPropertiesStatusEnumSchema,
 });

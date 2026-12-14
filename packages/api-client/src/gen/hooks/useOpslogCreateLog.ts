@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogCreateLog } from "../clients/opslogCreateLog.js";
-import type {
-  OpslogCreateLogOptions,
-  OpslogCreateLogStatus201,
-  OpslogCreateLogStatus400,
-  OpslogCreateLogStatus401,
-  OpslogCreateLogStatus403,
-  OpslogCreateLogStatus404,
-  OpslogCreateLogStatus409,
-  OpslogCreateLogStatus422,
-} from "../models/OpslogCreateLog.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCreate } from "../models/OpsLogCreate.js";
+import type { OpsLogPublic } from "../models/OpsLogPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogCreateLogOptions = {
+  body: OpsLogCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogCreateLogMutationKey = () =>
   [{ url: "/api/v1/opslog/org/logs" }] as const;
 
 export function opslogCreateLogMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = opslogCreateLogMutationKey();
   return mutationOptions<
-    OpslogCreateLogStatus201,
+    OpsLogPublic,
     ResponseErrorConfig<
-      | OpslogCreateLogStatus400
-      | OpslogCreateLogStatus401
-      | OpslogCreateLogStatus403
-      | OpslogCreateLogStatus404
-      | OpslogCreateLogStatus409
-      | OpslogCreateLogStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateLogOptions,
     TContext
@@ -57,27 +63,36 @@ export function opslogCreateLogMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/opslog/org/logs`
  * @description A named logbook with its own edit rule: `open` (the author may edit, within `edit_window_minutes` when set), `append_only` (comments only) or `locked`. Names are unique per organisation, ignoring case.
  * @summary Create an operations log
- * {@link /api/v1/opslog/org/logs}
  */
 export function useOpslogCreateLog<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OpslogCreateLogStatus201,
+      OpsLogPublic,
       ResponseErrorConfig<
-        | OpslogCreateLogStatus400
-        | OpslogCreateLogStatus401
-        | OpslogCreateLogStatus403
-        | OpslogCreateLogStatus404
-        | OpslogCreateLogStatus409
-        | OpslogCreateLogStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OpslogCreateLogOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useOpslogCreateLog<TContext>(
   const baseOptions = opslogCreateLogMutationOptions(
     config
   ) as UseMutationOptions<
-    OpslogCreateLogStatus201,
+    OpsLogPublic,
     ResponseErrorConfig<
-      | OpslogCreateLogStatus400
-      | OpslogCreateLogStatus401
-      | OpslogCreateLogStatus403
-      | OpslogCreateLogStatus404
-      | OpslogCreateLogStatus409
-      | OpslogCreateLogStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateLogOptions,
     TContext
   >;
 
   return useMutation<
-    OpslogCreateLogStatus201,
+    OpsLogPublic,
     ResponseErrorConfig<
-      | OpslogCreateLogStatus400
-      | OpslogCreateLogStatus401
-      | OpslogCreateLogStatus403
-      | OpslogCreateLogStatus404
-      | OpslogCreateLogStatus409
-      | OpslogCreateLogStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateLogOptions,
     TContext
@@ -122,14 +137,14 @@ export function useOpslogCreateLog<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OpslogCreateLogStatus201,
+    OpsLogPublic,
     ResponseErrorConfig<
-      | OpslogCreateLogStatus400
-      | OpslogCreateLogStatus401
-      | OpslogCreateLogStatus403
-      | OpslogCreateLogStatus404
-      | OpslogCreateLogStatus409
-      | OpslogCreateLogStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateLogOptions,
     TContext

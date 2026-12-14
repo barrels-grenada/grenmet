@@ -4,29 +4,41 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRefreshSessionOptions,
-  AuthRefreshSessionResponses,
-} from "../models/AuthRefreshSession.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { SessionTokenRequest } from "../models/SessionTokenRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRefreshSessionResponses = {
+  "200": SessionLoginResponse;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/sessions/refresh`
  * @description Rotate a valid session secret and mint a fresh short-lived access token. A session past its absolute lifetime or idle timeout is revoked and refused with 401.
  * @summary Rotate a persisted session
- * {@link /api/v1/auth/sessions/refresh}
  */
 export function authRefreshSession<ThrowOnError extends boolean = true>(
-  options: Options<AuthRefreshSessionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SessionTokenRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthRefreshSessionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthRefreshSessionResponses, ThrowOnError>>(
+    apiClient<AuthRefreshSessionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/sessions/refresh",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthRefreshSessionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

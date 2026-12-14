@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetHrDashboardOptions,
-  HrGetHrDashboardResponses,
-} from "../models/HrGetHrDashboard.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { HrDashboardPublic } from "../models/HrDashboardPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetHrDashboardResponses = {
+  "200": HrDashboardPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/dashboard`
  * @description Read personal requests and recorded vacation balance, published department roster and actionable approvals. Missing balances remain null.
  * @summary Read the live HR dashboard
- * {@link /api/v1/hr/dashboard}
  */
 export function hrGetHrDashboard<ThrowOnError extends boolean = true>(
-  options: Options<HrGetHrDashboardOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetHrDashboardResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetHrDashboardResponses, ThrowOnError>>(
+    apiClient<HrGetHrDashboardResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/dashboard",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetHrDashboardResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

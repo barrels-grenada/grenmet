@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetStatusReport } from "../clients/hrGetStatusReport.js";
-import type {
-  HrGetStatusReportOptions,
-  HrGetStatusReportStatus200,
-  HrGetStatusReportStatus401,
-  HrGetStatusReportStatus403,
-  HrGetStatusReportStatus404,
-  HrGetStatusReportStatus422,
-} from "../models/HrGetStatusReport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportDetails } from "../models/StatusReportDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetStatusReportOptions = {
+  body?: never;
+  path: {
+    report_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetStatusReportQueryKey = ({
   path,
 }: Omit<HrGetStatusReportOptions, "headers">) =>
   [{ url: "/api/v1/hr/status-reports/:report_id", params: path }] as const;
 
-type HrGetStatusReportQueryKey = ReturnType<typeof hrGetStatusReportQueryKey>;
+export type HrGetStatusReportQueryKey = ReturnType<
+  typeof hrGetStatusReportQueryKey
+>;
 
 export function hrGetStatusReportQueryOptions(
   { path }: HrGetStatusReportOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetStatusReportQueryKey({ path });
   return queryOptions<
-    HrGetStatusReportStatus200,
+    StatusReportDetails,
     ResponseErrorConfig<
-      | HrGetStatusReportStatus401
-      | HrGetStatusReportStatus403
-      | HrGetStatusReportStatus404
-      | HrGetStatusReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetStatusReportStatus200,
+    StatusReportDetails,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +66,13 @@ export function hrGetStatusReportQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/status-reports/{report_id}`
  * @description Return a status report with its personnel entries. Requires status.report.read permission.
  * @summary Get status report details
- * {@link /api/v1/hr/status-reports/:report_id}
  */
 export function useHrGetStatusReport<
-  TData = HrGetStatusReportStatus200,
-  TQueryData = HrGetStatusReportStatus200,
+  TData = StatusReportDetails,
+  TQueryData = StatusReportDetails,
   TQueryKey extends QueryKey = HrGetStatusReportQueryKey,
 >(
   {
@@ -78,12 +85,9 @@ export function useHrGetStatusReport<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetStatusReportStatus200,
+        StatusReportDetails,
         ResponseErrorConfig<
-          | HrGetStatusReportStatus401
-          | HrGetStatusReportStatus403
-          | HrGetStatusReportStatus404
-          | HrGetStatusReportStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +95,16 @@ export function useHrGetStatusReport<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +124,9 @@ export function useHrGetStatusReport<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetStatusReportStatus401
-      | HrGetStatusReportStatus403
-      | HrGetStatusReportStatus404
-      | HrGetStatusReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

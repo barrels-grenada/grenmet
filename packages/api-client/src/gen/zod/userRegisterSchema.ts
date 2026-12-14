@@ -5,17 +5,33 @@
 
 import * as z from "zod";
 
+/**
+ * UserRegister
+ */
 export const userRegisterSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Username
+   */
   username: z.string().min(3).max(255),
-  password: z
-    .string()
-    .min(12)
-    .max(128)
-    .describe(
-      "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
-    ),
+  /**
+   * Password
+   * At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
+   */
+  password: z.string().min(12).max(128),
+  /**
+   * First Name
+   */
   first_name: z.string().min(1).max(100),
-  middle_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
   last_name: z.string().min(1).max(100),
 });

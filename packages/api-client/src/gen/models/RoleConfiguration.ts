@@ -5,9 +5,7 @@
 
 export type RoleConfiguration = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;

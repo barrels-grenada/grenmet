@@ -8,13 +8,37 @@ import { attendanceShiftPublicSchema } from "./attendanceShiftPublicSchema.js";
 import { clockPunchPublicSchema } from "./clockPunchPublicSchema.js";
 import { clockResultPropertiesActionEnumSchema } from "./clockResultPropertiesActionEnumSchema.js";
 
+/**
+ * ClockResult
+ */
 export const clockResultSchema = z.object({
   action: clockResultPropertiesActionEnumSchema,
+  /**
+   * Site Name
+   */
   site_name: z.string(),
+  /**
+   * AttendanceShiftPublic
+   */
   attendance: attendanceShiftPublicSchema,
+  /**
+   * ClockPunchPublic
+   */
   punch: clockPunchPublicSchema,
+  /**
+   * Late Minutes
+   */
   late_minutes: z.int().optional().default(0),
+  /**
+   * Early Departure Minutes
+   */
   early_departure_minutes: z.int().optional().default(0),
+  /**
+   * Overtime Minutes
+   */
   overtime_minutes: z.int().optional().default(0),
+  /**
+   * Duplicate
+   */
   duplicate: z.boolean().optional().default(false),
 });

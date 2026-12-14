@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { billingGetCustomer } from "../clients/billingGetCustomer.js";
-import type {
-  BillingGetCustomerOptions,
-  BillingGetCustomerStatus200,
-  BillingGetCustomerStatus401,
-  BillingGetCustomerStatus403,
-  BillingGetCustomerStatus404,
-  BillingGetCustomerStatus422,
-} from "../models/BillingGetCustomer.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CustomerPublic } from "../models/CustomerPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingGetCustomerOptions = {
+  body?: never;
+  path: {
+    customer_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const billingGetCustomerQueryKey = ({
   path,
 }: Omit<BillingGetCustomerOptions, "headers">) =>
   [{ url: "/api/v1/billing/customers/:customer_id", params: path }] as const;
 
-type BillingGetCustomerQueryKey = ReturnType<typeof billingGetCustomerQueryKey>;
+export type BillingGetCustomerQueryKey = ReturnType<
+  typeof billingGetCustomerQueryKey
+>;
 
 export function billingGetCustomerQueryOptions(
   { path }: BillingGetCustomerOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = billingGetCustomerQueryKey({ path });
   return queryOptions<
-    BillingGetCustomerStatus200,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingGetCustomerStatus401
-      | BillingGetCustomerStatus403
-      | BillingGetCustomerStatus404
-      | BillingGetCustomerStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BillingGetCustomerStatus200,
+    CustomerPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +66,13 @@ export function billingGetCustomerQueryOptions(
 }
 
 /**
+ * `GET /api/v1/billing/customers/{customer_id}`
  * @description One billing customer with its organisation name.
  * @summary Read a billing customer
- * {@link /api/v1/billing/customers/:customer_id}
  */
 export function useBillingGetCustomer<
-  TData = BillingGetCustomerStatus200,
-  TQueryData = BillingGetCustomerStatus200,
+  TData = CustomerPublic,
+  TQueryData = CustomerPublic,
   TQueryKey extends QueryKey = BillingGetCustomerQueryKey,
 >(
   {
@@ -78,12 +85,9 @@ export function useBillingGetCustomer<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BillingGetCustomerStatus200,
+        CustomerPublic,
         ResponseErrorConfig<
-          | BillingGetCustomerStatus401
-          | BillingGetCustomerStatus403
-          | BillingGetCustomerStatus404
-          | BillingGetCustomerStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +95,16 @@ export function useBillingGetCustomer<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +124,9 @@ export function useBillingGetCustomer<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BillingGetCustomerStatus401
-      | BillingGetCustomerStatus403
-      | BillingGetCustomerStatus404
-      | BillingGetCustomerStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -6,9 +6,21 @@
 import * as z from "zod";
 import { settlementIssuePropertiesKindEnumSchema } from "./settlementIssuePropertiesKindEnumSchema.js";
 
+/**
+ * SettlementIssue
+ */
 export const settlementIssueSchema = z.object({
   kind: settlementIssuePropertiesKindEnumSchema,
+  /**
+   * Message
+   */
   message: z.string(),
-  till_id: z.union([z.uuid(), z.null()]).optional(),
-  amount_minor: z.union([z.int(), z.null()]).optional(),
+  /**
+   * Till Id
+   */
+  till_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Amount Minor
+   */
+  amount_minor: z.union([z.int(), z.null().nullable()]).optional(),
 });

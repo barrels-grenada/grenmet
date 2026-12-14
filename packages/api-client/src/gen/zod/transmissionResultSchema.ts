@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TransmissionResult
+ */
 export const transmissionResultSchema = z.enum(["queued", "sent", "failed"]);

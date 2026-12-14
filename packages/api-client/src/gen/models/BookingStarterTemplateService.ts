@@ -8,7 +8,6 @@ export type BookingStarterTemplateService = {
   duration_min: number;
   /**
    * @description Suggested price in XCD minor units (cents).
-   * @type integer
    */
   price_minor: number;
 };

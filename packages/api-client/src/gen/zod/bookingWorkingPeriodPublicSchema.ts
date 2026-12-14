@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * BookingWorkingPeriodPublic
+ */
 export const bookingWorkingPeriodPublicSchema = z.object({
+  /**
+   * Weekday
+   */
   weekday: z.int(),
+  /**
+   * Start Time
+   */
   start_time: z.iso.time(),
+  /**
+   * End Time
+   */
   end_time: z.iso.time(),
 });

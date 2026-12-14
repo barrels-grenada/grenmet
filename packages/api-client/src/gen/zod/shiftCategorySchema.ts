@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ShiftCategory
+ */
 export const shiftCategorySchema = z.enum(["WORK", "OFF", "LEAVE", "HOLIDAY"]);

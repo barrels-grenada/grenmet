@@ -9,44 +9,65 @@ import { bookingStudioCreateSchema } from "./bookingStudioCreateSchema.js";
 import { bookingStudioDetailSchema } from "./bookingStudioDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsCreateStudioBookingHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const bookingsCreateStudioBookingHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingStudioDetail
+ * A booking as the business sees it, with the customer's contact details.
+ */
 export const bookingsCreateStudioBookingStatus201Schema =
-  bookingStudioDetailSchema.describe(
-    "A booking as the business sees it, with the customer's contact details."
-  );
+  bookingStudioDetailSchema;
 
-export const bookingsCreateStudioBookingStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateStudioBookingStatus400Schema = apiErrorSchema;
 
-export const bookingsCreateStudioBookingStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateStudioBookingStatus401Schema = apiErrorSchema;
 
-export const bookingsCreateStudioBookingStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateStudioBookingStatus403Schema = apiErrorSchema;
 
-export const bookingsCreateStudioBookingStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateStudioBookingStatus404Schema = apiErrorSchema;
 
-export const bookingsCreateStudioBookingStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateStudioBookingStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsCreateStudioBookingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsCreateStudioBookingResponseSchema =
   bookingsCreateStudioBookingStatus201Schema;
@@ -60,22 +81,15 @@ export const bookingsCreateStudioBookingErrorSchema = z.union([
   bookingsCreateStudioBookingStatus422Schema,
 ]);
 
-export const bookingsCreateStudioBookingBodySchema =
-  bookingStudioCreateSchema.describe(
-    "A booking the business enters itself: phone, walk-in or a re-entered\nappointment. Sent with an `Idempotency-Key` header."
-  );
+/**
+ * BookingStudioCreate
+ * A booking the business enters itself: phone, walk-in or a re-entered
+ * appointment. Sent with an `Idempotency-Key` header.
+ */
+export const bookingsCreateStudioBookingBodySchema = bookingStudioCreateSchema;
 
 export const bookingsCreateStudioBookingHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    bookingsCreateStudioBookingHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": bookingsCreateStudioBookingHeaderIdempotencyKeySchema,
 });

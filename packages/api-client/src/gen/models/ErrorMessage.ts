@@ -5,7 +5,6 @@
 
 /**
  * @description Error envelope keyed ``error`` rather than ``detail``; the rate limiter answers 429 with it.
- * @type object
  */
 export type ErrorMessage = {
   error: string;

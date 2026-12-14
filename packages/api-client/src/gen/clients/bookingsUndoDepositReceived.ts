@@ -4,35 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsUndoDepositReceivedOptions,
-  BookingsUndoDepositReceivedResponses,
-} from "../models/BookingsUndoDepositReceived.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsUndoDepositReceivedResponses = {
+  "200": BookingStudioDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/bookings/org/bookings/{booking_id}/deposit-received`
  * @description Takes back a deposit receipt recorded in error, so the booking shows the deposit as due again. Audited, with a staff-only history note. 409 with a `code` when the booking has no such deposit, is cancelled, declined or no-show, or is not marked received. Owners, admins and members granted `bookings.deposits.manage`; API keys are not accepted.
  * @summary Undo a deposit marked as received
- * {@link /api/v1/bookings/org/bookings/:booking_id/deposit-received}
  */
 export function bookingsUndoDepositReceived<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsUndoDepositReceivedOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        booking_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsUndoDepositReceivedResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsUndoDepositReceivedResponses, ThrowOnError>
+  >(
+    apiClient<BookingsUndoDepositReceivedResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/bookings/org/bookings/{booking_id}/deposit-received",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsUndoDepositReceivedResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

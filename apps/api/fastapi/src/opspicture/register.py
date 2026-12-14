@@ -3,12 +3,10 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef
+from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef, WorkerJob
 
 #: The aviationmet events the picture follows (``src.aviationmet.register``).
-#: ``.amended`` (#3492): add ``"amended"`` here once aviationmet declares it (the
-#: registry refuses a consumer of an undeclared event); the handler is ready.
-_STEPS = ("issued", "cancelled", "expired")
+_STEPS = ("issued", "cancelled", "expired", "amended")
 _WARNING_EVENTS = tuple(
     f"aviationmet.{noun}_{step}"
     for noun in ("aerodrome_warning", "wind_shear_warning")
@@ -19,7 +17,11 @@ _WARNING_EVENTS = tuple(
 _OPSLOG_ENTRY_POSTED = "opslog.entry_posted"
 
 #: The incidents events the picture follows (``src.incidents.register``).
-_INCIDENT_EVENTS = ("incidents.incident_opened", "incidents.incident_closed")
+_INCIDENT_EVENTS = (
+    "incidents.incident_opened",
+    "incidents.incident_closed",
+    "incidents.incident_reopened",
+)
 
 DOMAIN = Domain(
     name="opspicture",
@@ -36,6 +38,10 @@ DOMAIN = Domain(
             for event in _INCIDENT_EVENTS
         ),
         EventConsumer(_OPSLOG_ENTRY_POSTED, "src.opspicture.handlers:on_opslog_entry"),
+    ),
+    jobs=(
+        # Catch-up replay of stored events and 48-hour pruning (#2887 slice 4).
+        WorkerJob("src.opspicture.jobs:maintain_opspicture", cron={"minute": {25}}),
     ),
     permissions=(
         PermissionDef(

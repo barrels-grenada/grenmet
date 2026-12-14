@@ -6,7 +6,6 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
-import { Button } from "@/components/Button";
 import {
   useIsInsideMobileNavigation,
   useMobileNavigationStore,
@@ -241,183 +240,25 @@ function NavigationGroup({
   );
 }
 
-export const staffNavigation: NavGroup[] = [
-  {
-    title: "Getting started",
-    links: [
-      { title: "Documentation hub", href: "/" },
-      { title: "Staff quick start", href: "/quickstart" },
-      { title: "Signing in and security", href: "/authentication" },
-      { title: "Tools overview", href: "/sdks" },
-      { title: "Troubleshooting and help", href: "/errors" },
-    ],
-  },
-  {
-    title: "Staff guides",
-    links: [
-      { title: "Forecast products", href: "/messages" },
-      { title: "CAP alerts", href: "/conversations" },
-      { title: "Directory and roster", href: "/contacts" },
-      { title: "Roles and permissions", href: "/groups" },
-      { title: "Documents and forms", href: "/attachments" },
-    ],
-  },
-  {
-    title: "Data & API",
-    links: [
-      { title: "Public weather feeds", href: "/webhooks" },
-      { title: "Using the API", href: "/pagination" },
-    ],
-  },
-];
-
-export const hurricaneNavigation: NavGroup[] = [
-  {
-    title: "Core",
-    links: [
-      { title: "Plan introduction", href: "/hurricane-plan" },
-      { title: "Objectives", href: "/objectives" },
-      { title: "Representation", href: "/representation" },
-      { title: "Forecast for season", href: "/forecast-for-season" },
-      {
-        title: "Useful terms and definitions",
-        href: "/useful-terms-definitions",
-      },
-      {
-        title: "Special operating procedures of Met Department",
-        href: "/special-operating-procedures/met-department",
-      },
-    ],
-  },
-  {
-    title: "Pre-season actions",
-    links: [
-      { title: "General", href: "/pre-season/general" },
-      { title: "Met Department", href: "/pre-season/met-department" },
-      { title: "Air Traffic", href: "/pre-season/air-traffic" },
-      { title: "Maintenance", href: "/pre-season/maintenance" },
-      { title: "Administration", href: "/pre-season/administration" },
-      { title: "Security", href: "/pre-season/security" },
-      { title: "CFR", href: "/pre-season/cfr" },
-    ],
-  },
-  {
-    title: "Warning issued actions",
-    links: [
-      {
-        title: "Met Department",
-        href: "/warning-issued/met-department",
-      },
-      { title: "Air Traffic", href: "/warning-issued/air-traffic" },
-      { title: "ECCAA", href: "/warning-issued/eccaa" },
-      { title: "Operation", href: "/warning-issued/operation" },
-      { title: "Maintenance", href: "/warning-issued/maintenance" },
-      {
-        title: "Administration",
-        href: "/warning-issued/administration",
-      },
-      { title: "Security", href: "/warning-issued/security" },
-      { title: "CFR", href: "/warning-issued/cfr" },
-      { title: "Carriacou", href: "/warning-issued/carriacou" },
-      {
-        title: "Airport Tenants",
-        href: "/warning-issued/airport-tenants",
-      },
-    ],
-  },
-  {
-    title: "During and after",
-    links: [
-      {
-        title: "Actions during the hurricane or storm",
-        href: "/during-hurricane-storm",
-      },
-      {
-        title: "Actions after the hurricane or storm",
-        href: "/after-hurricane-storm",
-      },
-    ],
-  },
-  {
-    title: "Appendices",
-    links: [
-      {
-        title: "Appendix A: Emergency Personnel",
-        href: "/appendix/emergency-personnel",
-      },
-      {
-        title: "Appendix B: MBIA Vehicles",
-        href: "/appendix/mbia-vehicles",
-      },
-    ],
-  },
-];
-
 export const navigation: NavGroup[] = [
-  ...staffNavigation,
-  ...hurricaneNavigation,
+  {
+    title: "Barrels documentation",
+    links: [{ title: "Documentation home", href: "/" }],
+  },
 ];
-
-export type NavigationSection = "all" | "staff" | "hurricane";
-
-const includesPath = (groups: NavGroup[], pathname: string) =>
-  groups.some((group) => group.links.some((link) => link.href === pathname));
-
-export function getNavigationSection(pathname: string): NavigationSection {
-  if (pathname === "/") {
-    return "all";
-  }
-  if (includesPath(staffNavigation, pathname)) {
-    return "staff";
-  }
-  if (includesPath(hurricaneNavigation, pathname)) {
-    return "hurricane";
-  }
-  return "all";
-}
-
-const sectionNavigation: Record<NavigationSection, NavGroup[]> = {
-  all: navigation,
-  staff: staffNavigation,
-  hurricane: hurricaneNavigation,
-};
 
 export function Navigation(props: React.ComponentPropsWithoutRef<"nav">) {
-  const section = getNavigationSection(usePathname());
-  const showHurricane = section !== "staff";
-
   return (
     <nav {...props}>
       <ul>
-        <TopLevelNavItem href="/">All documents</TopLevelNavItem>
-        {showHurricane && (
-          <>
-            <TopLevelNavItem href="/pre-season/general">
-              Pre-season
-            </TopLevelNavItem>
-            <TopLevelNavItem href="/warning-issued/met-department">
-              Warning issued
-            </TopLevelNavItem>
-          </>
-        )}
-        {sectionNavigation[section].map((group, groupIndex) => (
+        <TopLevelNavItem href="/">Documentation home</TopLevelNavItem>
+        {navigation.map((group, groupIndex) => (
           <NavigationGroup
             className={groupIndex === 0 ? "md:mt-0" : ""}
             group={group}
             key={group.title}
           />
         ))}
-        {showHurricane && (
-          <li className="sticky bottom-0 z-10 mt-6 min-[416px]:hidden">
-            <Button
-              className="w-full"
-              href="/appendix/emergency-personnel"
-              variant="filled"
-            >
-              Emergency contacts
-            </Button>
-          </li>
-        )}
       </ul>
     </nav>
   );

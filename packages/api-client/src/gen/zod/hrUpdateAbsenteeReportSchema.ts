@@ -9,30 +9,46 @@ import { absenteeReportPublicSchema } from "./absenteeReportPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Absentee Report Id
+ */
 export const hrUpdateAbsenteeReportPathAbsenteeReportIdSchema = z.uuid();
 
+/**
+ * AbsenteeReportPublic
+ */
 export const hrUpdateAbsenteeReportStatus200Schema = absenteeReportPublicSchema;
 
-export const hrUpdateAbsenteeReportStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateAbsenteeReportStatus400Schema = apiErrorSchema;
 
-export const hrUpdateAbsenteeReportStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateAbsenteeReportStatus401Schema = apiErrorSchema;
 
-export const hrUpdateAbsenteeReportStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateAbsenteeReportStatus403Schema = apiErrorSchema;
 
-export const hrUpdateAbsenteeReportStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateAbsenteeReportStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrUpdateAbsenteeReportStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrUpdateAbsenteeReportResponseSchema =
   hrUpdateAbsenteeReportStatus200Schema;
@@ -45,8 +61,11 @@ export const hrUpdateAbsenteeReportErrorSchema = z.union([
   hrUpdateAbsenteeReportStatus422Schema,
 ]);
 
+/**
+ * AbsenteeReportCreate
+ */
 export const hrUpdateAbsenteeReportBodySchema = absenteeReportCreateSchema;
 
 export const hrUpdateAbsenteeReportPathSchema = z.object({
-  absentee_report_id: z.uuid(),
+  absentee_report_id: hrUpdateAbsenteeReportPathAbsenteeReportIdSchema,
 });

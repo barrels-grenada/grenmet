@@ -8,36 +8,54 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialTaskSchema } from "./janitorialTaskSchema.js";
 import { taskUpdateSchema } from "./taskUpdateSchema.js";
 
+/**
+ * Task Id
+ */
 export const janitorialUpdateTaskPathTaskIdSchema = z
   .int()
   .min(1)
   .max(2147483647);
 
+/**
+ * JanitorialTask
+ */
 export const janitorialUpdateTaskStatus200Schema = janitorialTaskSchema;
 
-export const janitorialUpdateTaskStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateTaskStatus401Schema = apiErrorSchema;
 
-export const janitorialUpdateTaskStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateTaskStatus403Schema = apiErrorSchema;
 
-export const janitorialUpdateTaskStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateTaskStatus404Schema = apiErrorSchema;
 
-export const janitorialUpdateTaskStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateTaskStatus409Schema = apiErrorSchema;
 
-export const janitorialUpdateTaskStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateTaskStatus422Schema = apiErrorSchema;
 
-export const janitorialUpdateTaskStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateTaskStatus503Schema = apiErrorSchema;
 
 export const janitorialUpdateTaskResponseSchema =
   janitorialUpdateTaskStatus200Schema;
@@ -51,8 +69,11 @@ export const janitorialUpdateTaskErrorSchema = z.union([
   janitorialUpdateTaskStatus503Schema,
 ]);
 
+/**
+ * TaskUpdate
+ */
 export const janitorialUpdateTaskBodySchema = taskUpdateSchema;
 
 export const janitorialUpdateTaskPathSchema = z.object({
-  task_id: z.int().min(1).max(2147483647),
+  task_id: janitorialUpdateTaskPathTaskIdSchema,
 });

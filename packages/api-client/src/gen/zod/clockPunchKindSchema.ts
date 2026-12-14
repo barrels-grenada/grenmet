@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ClockPunchKind
+ */
 export const clockPunchKindSchema = z.enum(["ARRIVE", "DEPART"]);

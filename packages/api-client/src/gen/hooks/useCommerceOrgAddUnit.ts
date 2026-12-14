@@ -11,36 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgAddUnit } from "../clients/commerceOrgAddUnit.js";
-import type {
-  CommerceOrgAddUnitOptions,
-  CommerceOrgAddUnitStatus200,
-  CommerceOrgAddUnitStatus201,
-  CommerceOrgAddUnitStatus400,
-  CommerceOrgAddUnitStatus401,
-  CommerceOrgAddUnitStatus403,
-  CommerceOrgAddUnitStatus404,
-  CommerceOrgAddUnitStatus409,
-  CommerceOrgAddUnitStatus422,
-} from "../models/CommerceOrgAddUnit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductUnitCreate } from "../models/ProductUnitCreate.js";
+import type { ProductUnitPublic } from "../models/ProductUnitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgAddUnitOptions = {
+  body: ProductUnitCreate;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const commerceOrgAddUnitMutationKey = () =>
   [{ url: "/api/v1/commerce/org/products/:product_id/units" }] as const;
 
 export function commerceOrgAddUnitMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgAddUnitMutationKey();
   return mutationOptions<
-    CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
+    unknown | ProductUnitPublic,
     ResponseErrorConfig<
-      | CommerceOrgAddUnitStatus400
-      | CommerceOrgAddUnitStatus401
-      | CommerceOrgAddUnitStatus403
-      | CommerceOrgAddUnitStatus404
-      | CommerceOrgAddUnitStatus409
-      | CommerceOrgAddUnitStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgAddUnitOptions,
     TContext
@@ -59,27 +67,36 @@ export function commerceOrgAddUnitMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/commerce/org/products/{product_id}/units`
  * @description Adds a way of counting the product (for example a case of 24) with an optional barcode. The client ID makes a repeat safe: the same ID and body return the stored unit (200); a different body is refused (409 id_reused).
  * @summary Add unit
- * {@link /api/v1/commerce/org/products/:product_id/units}
  */
 export function useCommerceOrgAddUnit<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
+      unknown | ProductUnitPublic,
       ResponseErrorConfig<
-        | CommerceOrgAddUnitStatus400
-        | CommerceOrgAddUnitStatus401
-        | CommerceOrgAddUnitStatus403
-        | CommerceOrgAddUnitStatus404
-        | CommerceOrgAddUnitStatus409
-        | CommerceOrgAddUnitStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CommerceOrgAddUnitOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +108,28 @@ export function useCommerceOrgAddUnit<TContext>(
   const baseOptions = commerceOrgAddUnitMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
+    unknown | ProductUnitPublic,
     ResponseErrorConfig<
-      | CommerceOrgAddUnitStatus400
-      | CommerceOrgAddUnitStatus401
-      | CommerceOrgAddUnitStatus403
-      | CommerceOrgAddUnitStatus404
-      | CommerceOrgAddUnitStatus409
-      | CommerceOrgAddUnitStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgAddUnitOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
+    unknown | ProductUnitPublic,
     ResponseErrorConfig<
-      | CommerceOrgAddUnitStatus400
-      | CommerceOrgAddUnitStatus401
-      | CommerceOrgAddUnitStatus403
-      | CommerceOrgAddUnitStatus404
-      | CommerceOrgAddUnitStatus409
-      | CommerceOrgAddUnitStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgAddUnitOptions,
     TContext
@@ -124,14 +141,14 @@ export function useCommerceOrgAddUnit<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgAddUnitStatus200 | CommerceOrgAddUnitStatus201,
+    unknown | ProductUnitPublic,
     ResponseErrorConfig<
-      | CommerceOrgAddUnitStatus400
-      | CommerceOrgAddUnitStatus401
-      | CommerceOrgAddUnitStatus403
-      | CommerceOrgAddUnitStatus404
-      | CommerceOrgAddUnitStatus409
-      | CommerceOrgAddUnitStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgAddUnitOptions,
     TContext

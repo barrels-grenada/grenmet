@@ -5,39 +5,31 @@
 
 /**
  * @description Opening leave balances from a spreadsheet export (for example HrPlus).
- *
  * The CSV needs the columns ``employee_number``, ``leave_type`` (an exact leave
  * type code) and ``balance``; other columns, such as names, are ignored and never
  * stored. Nothing is posted unless ``apply`` is true and every row is valid.
- * @type object
  */
 export type BalanceImportRequest = {
   /**
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minLength 3
    * @maxLength 100
-   * @type string
    */
   source: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   as_of: string;
   /**
    * @minLength 1
    * @maxLength 500000
-   * @type string
    */
   csv: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   apply?: boolean;
 };

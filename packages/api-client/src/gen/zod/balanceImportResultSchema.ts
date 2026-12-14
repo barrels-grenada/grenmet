@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { balanceImportRowSchema } from "./balanceImportRowSchema.js";
 
+/**
+ * BalanceImportResult
+ */
 export const balanceImportResultSchema = z.object({
+  /**
+   * Applied
+   */
   applied: z.boolean(),
+  /**
+   * Total
+   */
   total: z.int(),
+  /**
+   * Valid
+   */
   valid: z.int(),
+  /**
+   * Invalid
+   */
   invalid: z.int(),
+  /**
+   * Rows
+   */
   rows: z.array(balanceImportRowSchema),
 });

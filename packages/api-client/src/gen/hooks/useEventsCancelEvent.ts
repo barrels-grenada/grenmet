@@ -11,34 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsCancelEvent } from "../clients/eventsCancelEvent.js";
-import type {
-  EventsCancelEventOptions,
-  EventsCancelEventStatus200,
-  EventsCancelEventStatus401,
-  EventsCancelEventStatus403,
-  EventsCancelEventStatus404,
-  EventsCancelEventStatus409,
-  EventsCancelEventStatus422,
-  EventsCancelEventStatus429,
-} from "../models/EventsCancelEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CancelEvent } from "../models/CancelEvent.js";
+import type { CancelResult } from "../models/CancelResult.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCancelEventStatus429 = ApiError | ErrorMessage;
+
+type EventsCancelEventOptions = {
+  body: CancelEvent;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsCancelEventMutationKey = () =>
   [{ url: "/api/v1/events/manage/:listing_id/cancel" }] as const;
 
 export function eventsCancelEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsCancelEventMutationKey();
   return mutationOptions<
-    EventsCancelEventStatus200,
+    CancelResult,
     ResponseErrorConfig<
-      | EventsCancelEventStatus401
-      | EventsCancelEventStatus403
-      | EventsCancelEventStatus404
-      | EventsCancelEventStatus409
-      | EventsCancelEventStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelEventStatus429
     >,
     EventsCancelEventOptions,
@@ -58,27 +69,36 @@ export function eventsCancelEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/cancel`
  * @description Cancel a published event: every valid ticket is cancelled and going, saved and ticket-holding members are notified. Money already paid online is always refunded in full; `refund` is accepted for compatibility and ignored. Outlet cash tickets are refunded by hand.
  * @summary Cancel an event
- * {@link /api/v1/events/manage/:listing_id/cancel}
  */
 export function useEventsCancelEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsCancelEventStatus200,
+      CancelResult,
       ResponseErrorConfig<
-        | EventsCancelEventStatus401
-        | EventsCancelEventStatus403
-        | EventsCancelEventStatus404
-        | EventsCancelEventStatus409
-        | EventsCancelEventStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsCancelEventStatus429
       >,
       EventsCancelEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,13 +110,13 @@ export function useEventsCancelEvent<TContext>(
   const baseOptions = eventsCancelEventMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsCancelEventStatus200,
+    CancelResult,
     ResponseErrorConfig<
-      | EventsCancelEventStatus401
-      | EventsCancelEventStatus403
-      | EventsCancelEventStatus404
-      | EventsCancelEventStatus409
-      | EventsCancelEventStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelEventStatus429
     >,
     EventsCancelEventOptions,
@@ -104,13 +124,13 @@ export function useEventsCancelEvent<TContext>(
   >;
 
   return useMutation<
-    EventsCancelEventStatus200,
+    CancelResult,
     ResponseErrorConfig<
-      | EventsCancelEventStatus401
-      | EventsCancelEventStatus403
-      | EventsCancelEventStatus404
-      | EventsCancelEventStatus409
-      | EventsCancelEventStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelEventStatus429
     >,
     EventsCancelEventOptions,
@@ -123,13 +143,13 @@ export function useEventsCancelEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsCancelEventStatus200,
+    CancelResult,
     ResponseErrorConfig<
-      | EventsCancelEventStatus401
-      | EventsCancelEventStatus403
-      | EventsCancelEventStatus404
-      | EventsCancelEventStatus409
-      | EventsCancelEventStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelEventStatus429
     >,
     EventsCancelEventOptions,

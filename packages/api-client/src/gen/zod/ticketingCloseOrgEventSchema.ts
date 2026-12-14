@@ -8,37 +8,54 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingEventPublicSchema } from "./ticketingEventPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingCloseOrgEventPathEventIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.
+ */
 export const ticketingCloseOrgEventHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * TicketingEventPublic
+ */
 export const ticketingCloseOrgEventStatus200Schema = ticketingEventPublicSchema;
 
-export const ticketingCloseOrgEventStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCloseOrgEventStatus400Schema = apiErrorSchema;
 
-export const ticketingCloseOrgEventStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCloseOrgEventStatus401Schema = apiErrorSchema;
 
-export const ticketingCloseOrgEventStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCloseOrgEventStatus403Schema = apiErrorSchema;
 
-export const ticketingCloseOrgEventStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingCloseOrgEventStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingCloseOrgEventStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingCloseOrgEventResponseSchema =
   ticketingCloseOrgEventStatus200Schema;
@@ -52,14 +69,10 @@ export const ticketingCloseOrgEventErrorSchema = z.union([
 ]);
 
 export const ticketingCloseOrgEventPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingCloseOrgEventPathEventIdSchema,
 });
 
 export const ticketingCloseOrgEventHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-    ),
+  "X-Barrels-Organisation":
+    ticketingCloseOrgEventHeaderXBarrelsOrganisationSchema,
 });

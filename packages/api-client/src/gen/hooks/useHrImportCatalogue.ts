@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrImportCatalogue } from "../clients/hrImportCatalogue.js";
-import type {
-  HrImportCatalogueOptions,
-  HrImportCatalogueStatus200,
-  HrImportCatalogueStatus401,
-  HrImportCatalogueStatus403,
-  HrImportCatalogueStatus404,
-  HrImportCatalogueStatus409,
-  HrImportCatalogueStatus422,
-} from "../models/HrImportCatalogue.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CatalogueApply } from "../models/CatalogueApply.js";
+import type { CataloguePreview } from "../models/CataloguePreview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportCatalogueOptions = {
+  body: CatalogueApply;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrImportCatalogueMutationKey = () =>
   [{ url: "/api/v1/hr/setup/catalogue" }] as const;
 
 export function hrImportCatalogueMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrImportCatalogueMutationKey();
   return mutationOptions<
-    HrImportCatalogueStatus200,
+    CataloguePreview,
     ResponseErrorConfig<
-      | HrImportCatalogueStatus401
-      | HrImportCatalogueStatus403
-      | HrImportCatalogueStatus404
-      | HrImportCatalogueStatus409
-      | HrImportCatalogueStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportCatalogueOptions,
     TContext
@@ -54,26 +55,31 @@ export function hrImportCatalogueMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/setup/catalogue`
  * @description Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.catalogue.apply for the organisation; superusers may act for any organisation.
  * @summary Import missing GMS reference data
- * {@link /api/v1/hr/setup/catalogue}
  */
 export function useHrImportCatalogue<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrImportCatalogueStatus200,
+      CataloguePreview,
       ResponseErrorConfig<
-        | HrImportCatalogueStatus401
-        | HrImportCatalogueStatus403
-        | HrImportCatalogueStatus404
-        | HrImportCatalogueStatus409
-        | HrImportCatalogueStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrImportCatalogueOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useHrImportCatalogue<TContext>(
   const baseOptions = hrImportCatalogueMutationOptions(
     config
   ) as UseMutationOptions<
-    HrImportCatalogueStatus200,
+    CataloguePreview,
     ResponseErrorConfig<
-      | HrImportCatalogueStatus401
-      | HrImportCatalogueStatus403
-      | HrImportCatalogueStatus404
-      | HrImportCatalogueStatus409
-      | HrImportCatalogueStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportCatalogueOptions,
     TContext
   >;
 
   return useMutation<
-    HrImportCatalogueStatus200,
+    CataloguePreview,
     ResponseErrorConfig<
-      | HrImportCatalogueStatus401
-      | HrImportCatalogueStatus403
-      | HrImportCatalogueStatus404
-      | HrImportCatalogueStatus409
-      | HrImportCatalogueStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportCatalogueOptions,
     TContext
@@ -116,13 +114,9 @@ export function useHrImportCatalogue<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrImportCatalogueStatus200,
+    CataloguePreview,
     ResponseErrorConfig<
-      | HrImportCatalogueStatus401
-      | HrImportCatalogueStatus403
-      | HrImportCatalogueStatus404
-      | HrImportCatalogueStatus409
-      | HrImportCatalogueStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportCatalogueOptions,
     TContext

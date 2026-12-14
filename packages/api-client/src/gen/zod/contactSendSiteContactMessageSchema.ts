@@ -9,23 +9,37 @@ import { contactMessageAcceptedSchema } from "./contactMessageAcceptedSchema.js"
 import { contactMessageBodySchema } from "./contactMessageBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site Key
+ */
 export const contactSendSiteContactMessagePathSiteKeySchema = z
   .string()
   .max(40);
 
+/**
+ * ContactMessageAccepted
+ */
 export const contactSendSiteContactMessageStatus202Schema =
   contactMessageAcceptedSchema;
 
-export const contactSendSiteContactMessageStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactSendSiteContactMessageStatus400Schema = apiErrorSchema;
 
-export const contactSendSiteContactMessageStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactSendSiteContactMessageStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const contactSendSiteContactMessageStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const contactSendSiteContactMessageResponseSchema =
   contactSendSiteContactMessageStatus202Schema;
@@ -36,11 +50,12 @@ export const contactSendSiteContactMessageErrorSchema = z.union([
   contactSendSiteContactMessageStatus422Schema,
 ]);
 
-export const contactSendSiteContactMessageBodySchema =
-  contactMessageBodySchema.describe(
-    "A contact message sent to the site named in the path."
-  );
+/**
+ * ContactMessageBody
+ * A contact message sent to the site named in the path.
+ */
+export const contactSendSiteContactMessageBodySchema = contactMessageBodySchema;
 
 export const contactSendSiteContactMessagePathSchema = z.object({
-  site_key: z.string().max(40),
+  site_key: contactSendSiteContactMessagePathSiteKeySchema,
 });

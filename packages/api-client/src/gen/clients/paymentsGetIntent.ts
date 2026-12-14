@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsGetIntentOptions,
-  PaymentsGetIntentResponses,
-} from "../models/PaymentsGetIntent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentIntentDetailPublic } from "../models/PaymentIntentDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsGetIntentResponses = {
+  "200": PaymentIntentDetailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/payments/org/intents/{intent_id}`
  * @description One payment with its attempts and refunds.
  * @summary Get a payment
- * {@link /api/v1/payments/org/intents/:intent_id}
  */
 export function paymentsGetIntent<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsGetIntentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        intent_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PaymentsGetIntentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PaymentsGetIntentResponses, ThrowOnError>>(
+    apiClient<PaymentsGetIntentResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/org/intents/{intent_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PaymentsGetIntentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

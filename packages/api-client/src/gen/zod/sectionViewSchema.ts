@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { areaViewSchema } from "./areaViewSchema.js";
 
+/**
+ * SectionView
+ */
 export const sectionViewSchema = z.object({
+  /**
+   * Areas
+   */
   areas: z.array(areaViewSchema),
-  id: z.union([z.int(), z.null()]),
-  name: z.union([z.string(), z.null()]),
+  /**
+   * Id
+   */
+  id: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Name
+   */
+  name: z.union([z.string(), z.null().nullable()]),
 });

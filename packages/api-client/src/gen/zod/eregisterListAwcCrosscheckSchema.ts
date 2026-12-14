@@ -8,23 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { awcCrosscheckListSchema } from "./awcCrosscheckListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Outcome
+ */
 export const eregisterListAwcCrosscheckQueryOutcomeSchema = z
   .union([
     z.string().regex(/^(match|mismatch|missing_gms|missing_awc)$/),
-    z.null(),
+    z.null().nullable(),
   ])
   .optional();
 
+/**
+ * Observed From
+ * Only hours at or after this UTC time (inclusive).
+ */
 export const eregisterListAwcCrosscheckQueryObservedFromSchema = z
-  .union([z.iso.datetime(), z.null()])
-  .optional()
-  .describe("Only hours at or after this UTC time (inclusive).");
+  .union([z.iso.datetime(), z.null().nullable()])
+  .optional();
 
+/**
+ * Observed To
+ * Only hours before this UTC time (exclusive).
+ */
 export const eregisterListAwcCrosscheckQueryObservedToSchema = z
-  .union([z.iso.datetime(), z.null()])
-  .optional()
-  .describe("Only hours before this UTC time (exclusive).");
+  .union([z.iso.datetime(), z.null().nullable()])
+  .optional();
 
+/**
+ * Limit
+ */
 export const eregisterListAwcCrosscheckQueryLimitSchema = z
   .int()
   .min(1)
@@ -32,6 +44,9 @@ export const eregisterListAwcCrosscheckQueryLimitSchema = z
   .optional()
   .default(100);
 
+/**
+ * Offset
+ */
 export const eregisterListAwcCrosscheckQueryOffsetSchema = z
   .int()
   .min(0)
@@ -39,19 +54,30 @@ export const eregisterListAwcCrosscheckQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * AwcCrosscheckList
+ */
 export const eregisterListAwcCrosscheckStatus200Schema =
   awcCrosscheckListSchema;
 
-export const eregisterListAwcCrosscheckStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterListAwcCrosscheckStatus401Schema = apiErrorSchema;
 
-export const eregisterListAwcCrosscheckStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterListAwcCrosscheckStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eregisterListAwcCrosscheckStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eregisterListAwcCrosscheckResponseSchema =
   eregisterListAwcCrosscheckStatus200Schema;
@@ -63,20 +89,9 @@ export const eregisterListAwcCrosscheckErrorSchema = z.union([
 ]);
 
 export const eregisterListAwcCrosscheckQuerySchema = z.object({
-  outcome: z
-    .union([
-      z.string().regex(/^(match|mismatch|missing_gms|missing_awc)$/),
-      z.null(),
-    ])
-    .optional(),
-  observed_from: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe("Only hours at or after this UTC time (inclusive)."),
-  observed_to: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe("Only hours before this UTC time (exclusive)."),
-  limit: z.int().min(1).max(500).optional().default(100),
-  offset: z.int().min(0).max(10000000).optional().default(0),
+  outcome: eregisterListAwcCrosscheckQueryOutcomeSchema,
+  observed_from: eregisterListAwcCrosscheckQueryObservedFromSchema,
+  observed_to: eregisterListAwcCrosscheckQueryObservedToSchema,
+  limit: eregisterListAwcCrosscheckQueryLimitSchema,
+  offset: eregisterListAwcCrosscheckQueryOffsetSchema,
 });

@@ -11,33 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authListPasskeys } from "../clients/authListPasskeys.js";
-import type {
-  AuthListPasskeysStatus200,
-  AuthListPasskeysStatus401,
-  AuthListPasskeysStatus403,
-  AuthListPasskeysStatus404,
-  AuthListPasskeysStatus422,
-} from "../models/AuthListPasskeys.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PasskeyPublic } from "../models/PasskeyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthListPasskeysStatus200 = PasskeyPublic[];
 
 export const authListPasskeysQueryKey = () =>
   [{ url: "/api/v1/auth/passkeys" }] as const;
 
-type AuthListPasskeysQueryKey = ReturnType<typeof authListPasskeysQueryKey>;
+export type AuthListPasskeysQueryKey = ReturnType<
+  typeof authListPasskeysQueryKey
+>;
 
 export function authListPasskeysQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authListPasskeysQueryKey();
   return queryOptions<
     AuthListPasskeysStatus200,
     ResponseErrorConfig<
-      | AuthListPasskeysStatus401
-      | AuthListPasskeysStatus403
-      | AuthListPasskeysStatus404
-      | AuthListPasskeysStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthListPasskeysStatus200,
     typeof queryKey
@@ -54,9 +55,9 @@ export function authListPasskeysQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/passkeys`
  * @description Your own passkeys only; no key material is returned.
  * @summary List your passkeys
- * {@link /api/v1/auth/passkeys}
  */
 export function useAuthListPasskeys<
   TData = AuthListPasskeysStatus200,
@@ -68,10 +69,7 @@ export function useAuthListPasskeys<
       QueryObserverOptions<
         AuthListPasskeysStatus200,
         ResponseErrorConfig<
-          | AuthListPasskeysStatus401
-          | AuthListPasskeysStatus403
-          | AuthListPasskeysStatus404
-          | AuthListPasskeysStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -79,7 +77,16 @@ export function useAuthListPasskeys<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,14 +104,9 @@ export function useAuthListPasskeys<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthListPasskeysStatus401
-      | AuthListPasskeysStatus403
-      | AuthListPasskeysStatus404
-      | AuthListPasskeysStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

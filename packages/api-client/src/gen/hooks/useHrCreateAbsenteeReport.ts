@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateAbsenteeReport } from "../clients/hrCreateAbsenteeReport.js";
-import type {
-  HrCreateAbsenteeReportOptions,
-  HrCreateAbsenteeReportStatus201,
-  HrCreateAbsenteeReportStatus400,
-  HrCreateAbsenteeReportStatus401,
-  HrCreateAbsenteeReportStatus403,
-  HrCreateAbsenteeReportStatus422,
-} from "../models/HrCreateAbsenteeReport.js";
+import type { AbsenteeReportCreate } from "../models/AbsenteeReportCreate.js";
+import type { AbsenteeReportPublic } from "../models/AbsenteeReportPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateAbsenteeReportOptions = {
+  body: AbsenteeReportCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateAbsenteeReportMutationKey = () =>
   [{ url: "/api/v1/hr/absentee-reports" }] as const;
 
 export function hrCreateAbsenteeReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateAbsenteeReportMutationKey();
   return mutationOptions<
-    HrCreateAbsenteeReportStatus201,
+    AbsenteeReportPublic,
     ResponseErrorConfig<
-      | HrCreateAbsenteeReportStatus400
-      | HrCreateAbsenteeReportStatus401
-      | HrCreateAbsenteeReportStatus403
-      | HrCreateAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateAbsenteeReportOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrCreateAbsenteeReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/absentee-reports`
  * @description Create an absentee report. Requires absentee.report.create permission.
  * @summary Create absentee report
- * {@link /api/v1/hr/absentee-reports}
  */
 export function useHrCreateAbsenteeReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateAbsenteeReportStatus201,
+      AbsenteeReportPublic,
       ResponseErrorConfig<
-        | HrCreateAbsenteeReportStatus400
-        | HrCreateAbsenteeReportStatus401
-        | HrCreateAbsenteeReportStatus403
-        | HrCreateAbsenteeReportStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateAbsenteeReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrCreateAbsenteeReport<TContext>(
   const baseOptions = hrCreateAbsenteeReportMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateAbsenteeReportStatus201,
+    AbsenteeReportPublic,
     ResponseErrorConfig<
-      | HrCreateAbsenteeReportStatus400
-      | HrCreateAbsenteeReportStatus401
-      | HrCreateAbsenteeReportStatus403
-      | HrCreateAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateAbsenteeReportOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateAbsenteeReportStatus201,
+    AbsenteeReportPublic,
     ResponseErrorConfig<
-      | HrCreateAbsenteeReportStatus400
-      | HrCreateAbsenteeReportStatus401
-      | HrCreateAbsenteeReportStatus403
-      | HrCreateAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateAbsenteeReportOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrCreateAbsenteeReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateAbsenteeReportStatus201,
+    AbsenteeReportPublic,
     ResponseErrorConfig<
-      | HrCreateAbsenteeReportStatus400
-      | HrCreateAbsenteeReportStatus401
-      | HrCreateAbsenteeReportStatus403
-      | HrCreateAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateAbsenteeReportOptions,
     TContext

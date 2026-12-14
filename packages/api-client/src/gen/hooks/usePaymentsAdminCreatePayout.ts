@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsAdminCreatePayout } from "../clients/paymentsAdminCreatePayout.js";
-import type {
-  PaymentsAdminCreatePayoutOptions,
-  PaymentsAdminCreatePayoutStatus201,
-  PaymentsAdminCreatePayoutStatus400,
-  PaymentsAdminCreatePayoutStatus401,
-  PaymentsAdminCreatePayoutStatus403,
-  PaymentsAdminCreatePayoutStatus404,
-  PaymentsAdminCreatePayoutStatus409,
-  PaymentsAdminCreatePayoutStatus422,
-} from "../models/PaymentsAdminCreatePayout.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentLedgerEntryPublic } from "../models/PaymentLedgerEntryPublic.js";
+import type { PaymentPayoutCreate } from "../models/PaymentPayoutCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminCreatePayoutOptions = {
+  body: PaymentPayoutCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const paymentsAdminCreatePayoutMutationKey = () =>
   [{ url: "/api/v1/payments/admin/payouts" }] as const;
 
 export function paymentsAdminCreatePayoutMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsAdminCreatePayoutMutationKey();
   return mutationOptions<
-    PaymentsAdminCreatePayoutStatus201,
+    PaymentLedgerEntryPublic,
     ResponseErrorConfig<
-      | PaymentsAdminCreatePayoutStatus400
-      | PaymentsAdminCreatePayoutStatus401
-      | PaymentsAdminCreatePayoutStatus403
-      | PaymentsAdminCreatePayoutStatus404
-      | PaymentsAdminCreatePayoutStatus409
-      | PaymentsAdminCreatePayoutStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsAdminCreatePayoutOptions,
     TContext
@@ -56,27 +60,36 @@ export function paymentsAdminCreatePayoutMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/payments/admin/payouts`
  * @description Needs `payments.payouts.create` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.
  * @summary Record a payout to an organisation
- * {@link /api/v1/payments/admin/payouts}
  */
 export function usePaymentsAdminCreatePayout<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsAdminCreatePayoutStatus201,
+      PaymentLedgerEntryPublic,
       ResponseErrorConfig<
-        | PaymentsAdminCreatePayoutStatus400
-        | PaymentsAdminCreatePayoutStatus401
-        | PaymentsAdminCreatePayoutStatus403
-        | PaymentsAdminCreatePayoutStatus404
-        | PaymentsAdminCreatePayoutStatus409
-        | PaymentsAdminCreatePayoutStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       PaymentsAdminCreatePayoutOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function usePaymentsAdminCreatePayout<TContext>(
   const baseOptions = paymentsAdminCreatePayoutMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsAdminCreatePayoutStatus201,
+    PaymentLedgerEntryPublic,
     ResponseErrorConfig<
-      | PaymentsAdminCreatePayoutStatus400
-      | PaymentsAdminCreatePayoutStatus401
-      | PaymentsAdminCreatePayoutStatus403
-      | PaymentsAdminCreatePayoutStatus404
-      | PaymentsAdminCreatePayoutStatus409
-      | PaymentsAdminCreatePayoutStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsAdminCreatePayoutOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsAdminCreatePayoutStatus201,
+    PaymentLedgerEntryPublic,
     ResponseErrorConfig<
-      | PaymentsAdminCreatePayoutStatus400
-      | PaymentsAdminCreatePayoutStatus401
-      | PaymentsAdminCreatePayoutStatus403
-      | PaymentsAdminCreatePayoutStatus404
-      | PaymentsAdminCreatePayoutStatus409
-      | PaymentsAdminCreatePayoutStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsAdminCreatePayoutOptions,
     TContext
@@ -121,14 +134,14 @@ export function usePaymentsAdminCreatePayout<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsAdminCreatePayoutStatus201,
+    PaymentLedgerEntryPublic,
     ResponseErrorConfig<
-      | PaymentsAdminCreatePayoutStatus400
-      | PaymentsAdminCreatePayoutStatus401
-      | PaymentsAdminCreatePayoutStatus403
-      | PaymentsAdminCreatePayoutStatus404
-      | PaymentsAdminCreatePayoutStatus409
-      | PaymentsAdminCreatePayoutStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsAdminCreatePayoutOptions,
     TContext

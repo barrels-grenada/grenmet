@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminDeleteRoleOptions,
-  AuthAdminDeleteRoleResponses,
-} from "../models/AuthAdminDeleteRole.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminDeleteRoleResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Fails while anyone still holds the role. Superuser with an authenticator only. Audited as role_delete.
+ * `DELETE /api/v1/auth/admin/roles/{role_id}`
+ * @description Fails while anyone still holds the role. Needs auth.roles.delete and a recent step-up (a superuser holds it). Audited as role_delete.
  * @summary Delete a role definition
- * {@link /api/v1/auth/admin/roles/:role_id}
  */
 export function authAdminDeleteRole<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminDeleteRoleOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        role_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminDeleteRoleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAdminDeleteRoleResponses, ThrowOnError>>(
+    apiClient<AuthAdminDeleteRoleResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/auth/admin/roles/{role_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminDeleteRoleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

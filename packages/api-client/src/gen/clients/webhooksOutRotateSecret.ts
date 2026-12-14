@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutRotateSecretOptions,
-  WebhooksOutRotateSecretResponses,
-} from "../models/WebhooksOutRotateSecret.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookEndpointCreated } from "../models/WebhookEndpointCreated.js";
+
+type WebhooksOutRotateSecretResponses = {
+  "200": WebhookEndpointCreated;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `POST /api/v1/webhooks-out/org/endpoints/{endpoint_id}/rotate-secret`
  * @description Issues a new secret, shown once. The old secret stops signing immediately.
  * @summary Rotate a webhook signing secret
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id/rotate-secret}
  */
 export function webhooksOutRotateSecret<ThrowOnError extends boolean = true>(
-  options: Options<WebhooksOutRotateSecretOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        endpoint_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WebhooksOutRotateSecretResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutRotateSecretResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutRotateSecretResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/webhooks-out/org/endpoints/{endpoint_id}/rotate-secret",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WebhooksOutRotateSecretResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

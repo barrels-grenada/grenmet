@@ -9,32 +9,59 @@ import { notificationSettingPublicSchema } from "./notificationSettingPublicSche
 import { notificationSettingUpdateSchema } from "./notificationSettingUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Key
+ */
 export const notificationsUpdateNotificationSettingPathEventKeySchema =
   z.string();
 
+/**
+ * Organisation Id
+ */
 export const notificationsUpdateNotificationSettingQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * NotificationSettingPublic
+ */
 export const notificationsUpdateNotificationSettingStatus200Schema =
   notificationSettingPublicSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsUpdateNotificationSettingStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsUpdateNotificationSettingStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsUpdateNotificationSettingStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsUpdateNotificationSettingStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsUpdateNotificationSettingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const notificationsUpdateNotificationSettingResponseSchema =
   notificationsUpdateNotificationSettingStatus200Schema;
@@ -47,13 +74,17 @@ export const notificationsUpdateNotificationSettingErrorSchema = z.union([
   notificationsUpdateNotificationSettingStatus422Schema,
 ]);
 
+/**
+ * NotificationSettingUpdate
+ */
 export const notificationsUpdateNotificationSettingBodySchema =
   notificationSettingUpdateSchema;
 
 export const notificationsUpdateNotificationSettingPathSchema = z.object({
-  event_key: z.string(),
+  event_key: notificationsUpdateNotificationSettingPathEventKeySchema,
 });
 
 export const notificationsUpdateNotificationSettingQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id:
+    notificationsUpdateNotificationSettingQueryOrganisationIdSchema,
 });

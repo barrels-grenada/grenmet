@@ -11,34 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsReviewOrganiser } from "../clients/eventsReviewOrganiser.js";
-import type {
-  EventsReviewOrganiserOptions,
-  EventsReviewOrganiserStatus200,
-  EventsReviewOrganiserStatus401,
-  EventsReviewOrganiserStatus403,
-  EventsReviewOrganiserStatus404,
-  EventsReviewOrganiserStatus409,
-  EventsReviewOrganiserStatus422,
-  EventsReviewOrganiserStatus429,
-} from "../models/EventsReviewOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { OrganiserReview } from "../models/OrganiserReview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsReviewOrganiserStatus429 = ApiError | ErrorMessage;
+
+type EventsReviewOrganiserOptions = {
+  body: OrganiserReview;
+  path: {
+    organiser_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsReviewOrganiserMutationKey = () =>
   [{ url: "/api/v1/events/moderation/organisers/:organiser_id" }] as const;
 
 export function eventsReviewOrganiserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsReviewOrganiserMutationKey();
   return mutationOptions<
-    EventsReviewOrganiserStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsReviewOrganiserStatus401
-      | EventsReviewOrganiserStatus403
-      | EventsReviewOrganiserStatus404
-      | EventsReviewOrganiserStatus409
-      | EventsReviewOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsReviewOrganiserStatus429
     >,
     EventsReviewOrganiserOptions,
@@ -57,27 +66,36 @@ export function eventsReviewOrganiserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/events/moderation/organisers/{organiser_id}`
  * @description MFA superuser only (a staff session, not an Events token) with a fresh step-up (403 `step_up_required`). Approve or withdraw approval of an organiser account through the same path as `/admin/moderation/organisers`. 409 for a rejected organiser, which must be resubmitted first.
  * @summary Verify an organiser
- * {@link /api/v1/events/moderation/organisers/:organiser_id}
  */
 export function useEventsReviewOrganiser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsReviewOrganiserStatus200,
+      OrganiserPublic,
       ResponseErrorConfig<
-        | EventsReviewOrganiserStatus401
-        | EventsReviewOrganiserStatus403
-        | EventsReviewOrganiserStatus404
-        | EventsReviewOrganiserStatus409
-        | EventsReviewOrganiserStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsReviewOrganiserStatus429
       >,
       EventsReviewOrganiserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,13 +107,13 @@ export function useEventsReviewOrganiser<TContext>(
   const baseOptions = eventsReviewOrganiserMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsReviewOrganiserStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsReviewOrganiserStatus401
-      | EventsReviewOrganiserStatus403
-      | EventsReviewOrganiserStatus404
-      | EventsReviewOrganiserStatus409
-      | EventsReviewOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsReviewOrganiserStatus429
     >,
     EventsReviewOrganiserOptions,
@@ -103,13 +121,13 @@ export function useEventsReviewOrganiser<TContext>(
   >;
 
   return useMutation<
-    EventsReviewOrganiserStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsReviewOrganiserStatus401
-      | EventsReviewOrganiserStatus403
-      | EventsReviewOrganiserStatus404
-      | EventsReviewOrganiserStatus409
-      | EventsReviewOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsReviewOrganiserStatus429
     >,
     EventsReviewOrganiserOptions,
@@ -122,13 +140,13 @@ export function useEventsReviewOrganiser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsReviewOrganiserStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsReviewOrganiserStatus401
-      | EventsReviewOrganiserStatus403
-      | EventsReviewOrganiserStatus404
-      | EventsReviewOrganiserStatus409
-      | EventsReviewOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsReviewOrganiserStatus429
     >,
     EventsReviewOrganiserOptions,

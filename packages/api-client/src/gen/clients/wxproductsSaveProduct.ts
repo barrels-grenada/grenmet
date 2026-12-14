@@ -4,33 +4,74 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsSaveProductOptions,
-  WxproductsSaveProductResponses,
-} from "../models/WxproductsSaveProduct.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { LegacyStoredProduct } from "../models/LegacyStoredProduct.js";
+import type { OutlookStoredProduct } from "../models/OutlookStoredProduct.js";
+import type { ProductWriteBody } from "../models/ProductWriteBody.js";
+
+type WxproductsSaveProductResponses = {
+  "200":
+    | (OutlookStoredProduct & {
+        kind: "outlook";
+      })
+    | (LegacyStoredProduct & {
+        kind:
+          | "morning"
+          | "midday"
+          | "evening"
+          | "marine-forecast"
+          | "climate-bulletin"
+          | "cyclone"
+          | "marine"
+          | "flood"
+          | "thunderstorm"
+          | "wind"
+          | "heat"
+          | "dust"
+          | "coastal"
+          | "tsunami";
+      });
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "409": AuthoringError;
+  "422": AuthoringError;
+  "503": AuthoringError;
+};
 
 /**
+ * `POST /api/v1/wxproducts/products`
  * @description Checks live product access and expected revision; commits the product and actor history atomically.
  * @summary Save, publish or withdraw a weather product
- * {@link /api/v1/wxproducts/products}
  */
 export function wxproductsSaveProduct<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsSaveProductOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProductWriteBody;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxproductsSaveProductResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsSaveProductResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsSaveProductResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxproducts/products",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxproductsSaveProductResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

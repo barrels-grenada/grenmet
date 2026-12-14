@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRevokeSignInSetup } from "../clients/authRevokeSignInSetup.js";
-import type {
-  AuthRevokeSignInSetupOptions,
-  AuthRevokeSignInSetupStatus204,
-  AuthRevokeSignInSetupStatus401,
-  AuthRevokeSignInSetupStatus403,
-  AuthRevokeSignInSetupStatus404,
-  AuthRevokeSignInSetupStatus422,
-} from "../models/AuthRevokeSignInSetup.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRevokeSignInSetupOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authRevokeSignInSetupMutationKey = () =>
   [{ url: "/api/v1/auth/onboarding/:user_id/sign-in-setup" }] as const;
 
 export function authRevokeSignInSetupMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRevokeSignInSetupMutationKey();
   return mutationOptions<
-    AuthRevokeSignInSetupStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthRevokeSignInSetupStatus401
-      | AuthRevokeSignInSetupStatus403
-      | AuthRevokeSignInSetupStatus404
-      | AuthRevokeSignInSetupStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSignInSetupOptions,
     TContext
@@ -52,25 +55,31 @@ export function authRevokeSignInSetupMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/onboarding/{user_id}/sign-in-setup`
  * @description Holder of `user.sign_in_setup.issue` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.
  * @summary Revoke a sign-in setup link
- * {@link /api/v1/auth/onboarding/:user_id/sign-in-setup}
  */
 export function useAuthRevokeSignInSetup<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRevokeSignInSetupStatus204,
+      unknown,
       ResponseErrorConfig<
-        | AuthRevokeSignInSetupStatus401
-        | AuthRevokeSignInSetupStatus403
-        | AuthRevokeSignInSetupStatus404
-        | AuthRevokeSignInSetupStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthRevokeSignInSetupOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useAuthRevokeSignInSetup<TContext>(
   const baseOptions = authRevokeSignInSetupMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRevokeSignInSetupStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthRevokeSignInSetupStatus401
-      | AuthRevokeSignInSetupStatus403
-      | AuthRevokeSignInSetupStatus404
-      | AuthRevokeSignInSetupStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSignInSetupOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRevokeSignInSetupStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthRevokeSignInSetupStatus401
-      | AuthRevokeSignInSetupStatus403
-      | AuthRevokeSignInSetupStatus404
-      | AuthRevokeSignInSetupStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSignInSetupOptions,
     TContext
@@ -111,12 +114,9 @@ export function useAuthRevokeSignInSetup<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRevokeSignInSetupStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthRevokeSignInSetupStatus401
-      | AuthRevokeSignInSetupStatus403
-      | AuthRevokeSignInSetupStatus404
-      | AuthRevokeSignInSetupStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthRevokeSignInSetupOptions,
     TContext

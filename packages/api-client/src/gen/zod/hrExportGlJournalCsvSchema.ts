@@ -7,34 +7,49 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrExportGlJournalCsvPathPeriodIdSchema = z.uuid();
 
 export const hrExportGlJournalCsvStatus200Schema = z.string();
 
-export const hrExportGlJournalCsvStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportGlJournalCsvStatus400Schema = apiErrorSchema;
 
-export const hrExportGlJournalCsvStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportGlJournalCsvStatus401Schema = apiErrorSchema;
 
-export const hrExportGlJournalCsvStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportGlJournalCsvStatus403Schema = apiErrorSchema;
 
-export const hrExportGlJournalCsvStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportGlJournalCsvStatus404Schema = apiErrorSchema;
 
-export const hrExportGlJournalCsvStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportGlJournalCsvStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrExportGlJournalCsvStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrExportGlJournalCsvResponseSchema =
   hrExportGlJournalCsvStatus200Schema;
@@ -49,5 +64,5 @@ export const hrExportGlJournalCsvErrorSchema = z.union([
 ]);
 
 export const hrExportGlJournalCsvPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrExportGlJournalCsvPathPeriodIdSchema,
 });

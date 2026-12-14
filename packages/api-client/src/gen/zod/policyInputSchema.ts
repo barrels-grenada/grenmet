@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * PolicyInput
+ */
 export const policyInputSchema = z.object({
+  /**
+   * Allow Self Approval
+   */
   allow_self_approval: z.boolean().optional().default(false),
+  /**
+   * Require Distinct Approvers
+   */
   require_distinct_approvers: z.boolean().optional().default(true),
 });

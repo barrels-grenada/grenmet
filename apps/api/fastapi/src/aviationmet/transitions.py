@@ -1,8 +1,10 @@
 """The moves of a warning's status (ADR-0079). Every status write is here.
 
 Draft to checked (a second person has read it), checked to issued (sent), issued
-to cancelled (withdrawn early) or expired (``valid_to`` passed). Nothing goes
-back: a changed warning is a new draft. The row lock taken in ``service.py``
+to cancelled (withdrawn early), expired (``valid_to`` passed) or superseded (an
+amendment of it was issued). Nothing goes back: a changed warning is a new draft;
+amending an issued one drafts a new warning that supersedes it. A draft can be
+discarded by its drafter. The row lock taken in ``service.py``
 settles concurrent moves; this guard refuses the moves that are never allowed and
 holds the two-person rule.
 """
@@ -15,13 +17,21 @@ from .exceptions import SecondPersonError, WarningConflictError
 from .models import AviationWarning, WarningStatus
 
 WARNING_TRANSITIONS: dict[str, frozenset[str]] = {
-    WarningStatus.DRAFT.value: frozenset({WarningStatus.CHECKED.value}),
+    WarningStatus.DRAFT.value: frozenset(
+        {WarningStatus.CHECKED.value, WarningStatus.DISCARDED.value}
+    ),
     WarningStatus.CHECKED.value: frozenset({WarningStatus.ISSUED.value}),
     WarningStatus.ISSUED.value: frozenset(
-        {WarningStatus.CANCELLED.value, WarningStatus.EXPIRED.value}
+        {
+            WarningStatus.CANCELLED.value,
+            WarningStatus.EXPIRED.value,
+            WarningStatus.SUPERSEDED.value,
+        }
     ),
     WarningStatus.CANCELLED.value: frozenset(),
     WarningStatus.EXPIRED.value: frozenset(),
+    WarningStatus.SUPERSEDED.value: frozenset(),
+    WarningStatus.DISCARDED.value: frozenset(),
 }
 
 _REFUSALS: dict[WarningStatus, str] = {
@@ -30,6 +40,8 @@ _REFUSALS: dict[WarningStatus, str] = {
     WarningStatus.ISSUED: "Only a checked warning can be issued",
     WarningStatus.CANCELLED: "Only an issued warning can be cancelled",
     WarningStatus.EXPIRED: "Only an issued warning can expire",
+    WarningStatus.SUPERSEDED: "Only an issued warning can be superseded",
+    WarningStatus.DISCARDED: "Only a draft can be discarded",
 }
 
 
@@ -77,3 +89,17 @@ def cancel_warning(
 def expire_warning(warning: AviationWarning) -> None:
     _require_move(warning, WarningStatus.EXPIRED)
     warning.status = WarningStatus.EXPIRED.value
+
+
+def supersede_warning(warning: AviationWarning) -> None:
+    """The warning an issued amendment replaces."""
+    _require_move(warning, WarningStatus.SUPERSEDED)
+    warning.status = WarningStatus.SUPERSEDED.value
+
+
+def discard_warning(warning: AviationWarning, *, actor_id: uuid.UUID) -> None:
+    """Set a draft aside. Only its drafter may, as only its drafter may edit it."""
+    _require_move(warning, WarningStatus.DISCARDED)
+    if actor_id != warning.drafted_by:
+        raise SecondPersonError("Only the person who drafted a warning can discard it")
+    warning.status = WarningStatus.DISCARDED.value

@@ -11,43 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { casesListContributingFactors } from "../clients/casesListContributingFactors.js";
-import type {
-  CasesListContributingFactorsOptions,
-  CasesListContributingFactorsStatus200,
-  CasesListContributingFactorsStatus400,
-  CasesListContributingFactorsStatus401,
-  CasesListContributingFactorsStatus403,
-  CasesListContributingFactorsStatus404,
-  CasesListContributingFactorsStatus422,
-} from "../models/CasesListContributingFactors.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContributingFactorPublic } from "../models/ContributingFactorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesListContributingFactorsOptions = {
+  body?: never;
+  path: {
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type CasesListContributingFactorsStatus200 = ContributingFactorPublic[];
 
 export const casesListContributingFactorsQueryKey = ({
   path,
-}: Omit<CasesListContributingFactorsOptions, "headers">) =>
+  headers,
+}: Omit<CasesListContributingFactorsOptions, "headers"> & {
+  headers?: CasesListContributingFactorsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/cases/org/:programme/contributing-factors", params: path },
   ] as const;
 
-type CasesListContributingFactorsQueryKey = ReturnType<
+export type CasesListContributingFactorsQueryKey = ReturnType<
   typeof casesListContributingFactorsQueryKey
 >;
 
 export function casesListContributingFactorsQueryOptions(
   { path, headers }: CasesListContributingFactorsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = casesListContributingFactorsQueryKey({ path });
+  const queryKey = casesListContributingFactorsQueryKey({ path, headers });
   return queryOptions<
     CasesListContributingFactorsStatus200,
     ResponseErrorConfig<
-      | CasesListContributingFactorsStatus400
-      | CasesListContributingFactorsStatus401
-      | CasesListContributingFactorsStatus403
-      | CasesListContributingFactorsStatus404
-      | CasesListContributingFactorsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CasesListContributingFactorsStatus200,
     typeof queryKey
@@ -66,9 +76,9 @@ export function casesListContributingFactorsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cases/org/{programme}/contributing-factors`
  * @description The programme's list, retired entries included (`is_active` false). Until the organisation first writes a factor or an investigation, the list is the starting suggestions: items with `is_default_suggestion` true and no `id`. They cannot be chosen. This route never writes.
  * @summary List the contributing factors
- * {@link /api/v1/cases/org/:programme/contributing-factors}
  */
 export function useCasesListContributingFactors<
   TData = CasesListContributingFactorsStatus200,
@@ -91,11 +101,7 @@ export function useCasesListContributingFactors<
       QueryObserverOptions<
         CasesListContributingFactorsStatus200,
         ResponseErrorConfig<
-          | CasesListContributingFactorsStatus400
-          | CasesListContributingFactorsStatus401
-          | CasesListContributingFactorsStatus403
-          | CasesListContributingFactorsStatus404
-          | CasesListContributingFactorsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +109,16 @@ export function useCasesListContributingFactors<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +142,9 @@ export function useCasesListContributingFactors<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CasesListContributingFactorsStatus400
-      | CasesListContributingFactorsStatus401
-      | CasesListContributingFactorsStatus403
-      | CasesListContributingFactorsStatus404
-      | CasesListContributingFactorsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

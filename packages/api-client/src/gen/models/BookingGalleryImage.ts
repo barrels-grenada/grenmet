@@ -6,18 +6,14 @@
 /**
  * @description One photograph of the business's work, in the order it arranged them. The
  * photographs are decorative: there is no caption and no alternative text.
- * @type object
  */
 export type BookingGalleryImage = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description Public https address of the photograph. Load it as an image.
-   * @type string
    */
   url: string;
 };

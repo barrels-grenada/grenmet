@@ -11,33 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsRevokeOrgApiKey } from "../clients/organisationsRevokeOrgApiKey.js";
-import type {
-  OrganisationsRevokeOrgApiKeyOptions,
-  OrganisationsRevokeOrgApiKeyStatus200,
-  OrganisationsRevokeOrgApiKeyStatus400,
-  OrganisationsRevokeOrgApiKeyStatus401,
-  OrganisationsRevokeOrgApiKeyStatus403,
-  OrganisationsRevokeOrgApiKeyStatus404,
-  OrganisationsRevokeOrgApiKeyStatus422,
-} from "../models/OrganisationsRevokeOrgApiKey.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyPublic } from "../models/ApiKeyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsRevokeOrgApiKeyOptions = {
+  body?: never;
+  path: {
+    key_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsRevokeOrgApiKeyMutationKey = () =>
   [{ url: "/api/v1/organisations/org/api-keys/:key_id/revoke" }] as const;
 
 export function organisationsRevokeOrgApiKeyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsRevokeOrgApiKeyMutationKey();
   return mutationOptions<
-    OrganisationsRevokeOrgApiKeyStatus200,
+    ApiKeyPublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeOrgApiKeyStatus400
-      | OrganisationsRevokeOrgApiKeyStatus401
-      | OrganisationsRevokeOrgApiKeyStatus403
-      | OrganisationsRevokeOrgApiKeyStatus404
-      | OrganisationsRevokeOrgApiKeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsRevokeOrgApiKeyOptions,
     TContext
@@ -55,26 +59,31 @@ export function organisationsRevokeOrgApiKeyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/organisations/org/api-keys/{key_id}/revoke`
  * @description Admins and owners only. Takes effect immediately; idempotent.
  * @summary Revoke an API key
- * {@link /api/v1/organisations/org/api-keys/:key_id/revoke}
  */
 export function useOrganisationsRevokeOrgApiKey<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsRevokeOrgApiKeyStatus200,
+      ApiKeyPublic,
       ResponseErrorConfig<
-        | OrganisationsRevokeOrgApiKeyStatus400
-        | OrganisationsRevokeOrgApiKeyStatus401
-        | OrganisationsRevokeOrgApiKeyStatus403
-        | OrganisationsRevokeOrgApiKeyStatus404
-        | OrganisationsRevokeOrgApiKeyStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsRevokeOrgApiKeyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +95,18 @@ export function useOrganisationsRevokeOrgApiKey<TContext>(
   const baseOptions = organisationsRevokeOrgApiKeyMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsRevokeOrgApiKeyStatus200,
+    ApiKeyPublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeOrgApiKeyStatus400
-      | OrganisationsRevokeOrgApiKeyStatus401
-      | OrganisationsRevokeOrgApiKeyStatus403
-      | OrganisationsRevokeOrgApiKeyStatus404
-      | OrganisationsRevokeOrgApiKeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsRevokeOrgApiKeyOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsRevokeOrgApiKeyStatus200,
+    ApiKeyPublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeOrgApiKeyStatus400
-      | OrganisationsRevokeOrgApiKeyStatus401
-      | OrganisationsRevokeOrgApiKeyStatus403
-      | OrganisationsRevokeOrgApiKeyStatus404
-      | OrganisationsRevokeOrgApiKeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsRevokeOrgApiKeyOptions,
     TContext
@@ -117,13 +118,9 @@ export function useOrganisationsRevokeOrgApiKey<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsRevokeOrgApiKeyStatus200,
+    ApiKeyPublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeOrgApiKeyStatus400
-      | OrganisationsRevokeOrgApiKeyStatus401
-      | OrganisationsRevokeOrgApiKeyStatus403
-      | OrganisationsRevokeOrgApiKeyStatus404
-      | OrganisationsRevokeOrgApiKeyStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsRevokeOrgApiKeyOptions,
     TContext

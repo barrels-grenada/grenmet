@@ -7,24 +7,18 @@ import type { JanitorialStaffMemberPropertiesRoleEnum } from "./JanitorialStaffM
 
 export type JanitorialStaffMember = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   userId: string;
   name: string | null;
   email: string | null;
   accountActive: boolean;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   contractorId: string;
   role: JanitorialStaffMemberPropertiesRoleEnum;

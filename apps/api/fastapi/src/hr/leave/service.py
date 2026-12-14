@@ -19,6 +19,7 @@ from src.hr.exceptions import (
     EmploymentNotFoundError,
     HRPermissionDeniedError,
     HRValidationError,
+    LeaveOverlapError,
 )
 from src.hr.models import (
     EDITABLE_STATUSES,
@@ -111,6 +112,97 @@ def validate_leave_fields(
         raise HRValidationError("Travel to date must be on or after travel from date")
 
 
+async def validate_days_within_range(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    department_id: str,
+    leave_type: LeaveType,
+    start_date: date,
+    end_date: date,
+    days_requested: Decimal,
+) -> None:
+    """Refuse days requested above what the dates can hold (#3725).
+
+    Run on create, on every draft update and again at submit on the stored
+    values, so a draft cannot be raised after the check. With a published
+    roster covering the dates the cap is its work days plus days already
+    rostered as LEAVE (a genuine request over leave HR rostered; OFF days and
+    public holidays do not count) plus the provisional holiday days HR may
+    grant on vacation. Without a roster it is the calendar days in the range.
+    Ranges over ``WORKING_DAYS_MAX_RANGE`` days are refused with that limit
+    named. Approvers still decide the figure within the cap.
+    """
+    if days_requested <= 0:
+        return
+    working = await working_days_between(
+        session=session,
+        current_user=current_user,
+        start=start_date,
+        end=end_date,
+        leave_type=leave_type,
+        department_id=department_id,
+        count_rostered_leave=True,
+    )
+    # Without a published roster the weekday count is only a guess: a shift
+    # worker may work a weekend, so the cap is then the calendar days.
+    allowed = (
+        working.working_days + working.suggested_extra_days
+        if working.method == "roster"
+        else working.calendar_days
+    )
+    if days_requested > allowed:
+        raise HRValidationError(
+            f"Days requested cannot exceed the {allowed} days available in these dates"
+        )
+
+
+#: Statuses that hold dates. Drafts and RETURNED requests are private working
+#: copies and do not block; REJECTED and CANCELLED release their dates (#3866).
+DATE_HOLDING_STATUSES = (RequestStatus.SUBMITTED, RequestStatus.APPROVED)
+
+
+async def lock_person(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Serialise one person's leave writes on their user row (#3866)."""
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+
+async def validate_no_overlap(
+    *,
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    start_date: date,
+    end_date: date,
+    exclude_id: uuid.UUID | None = None,
+) -> None:
+    """Refuse (409 ``leave_overlap``) dates that another request of the person holds.
+
+    Run on create, every draft update and at submit. Only SUBMITTED and
+    APPROVED requests hold dates, whatever their leave type. The person's row
+    is locked first so two concurrent requests cannot both pass.
+    """
+    await lock_person(session, user_id)
+    query = (
+        select(LeaveRequest.start_date, LeaveRequest.end_date)
+        .where(
+            LeaveRequest.user_id == user_id,
+            LeaveRequest.status.in_(DATE_HOLDING_STATUSES),
+            LeaveRequest.start_date <= end_date,
+            LeaveRequest.end_date >= start_date,
+        )
+        .order_by(LeaveRequest.start_date)
+        .limit(1)
+    )
+    if exclude_id is not None:
+        query = query.where(LeaveRequest.id != exclude_id)
+    clash = (await session.execute(query)).first()
+    if clash is not None:
+        raise LeaveOverlapError(
+            f"You already have a leave request from {clash.start_date.isoformat()} "
+            f"to {clash.end_date.isoformat()} that overlaps these dates"
+        )
+
+
 async def preview_leave_request_pdf(
     *, session: AsyncSession, current_user: User, payload: LeaveRequestCreate
 ) -> bytes:
@@ -120,7 +212,10 @@ async def preview_leave_request_pdf(
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
     )
-    employment = await employment_for(session, current_user.id)
+    department = await organisations.department_for(session, payload.department_id)
+    employment = await employment_for(
+        session, current_user.id, department.organisation_id
+    )
     if not employment or employment.department_id != payload.department_id:
         raise HRPermissionDeniedError("Preview is limited to your department")
     await validate_acting_officer(
@@ -177,6 +272,21 @@ async def create_leave_request(
         session, payload.department_id, payload.acting_officer_id
     )
     await require_ready(session, current_user.id, payload.department_id)
+    await validate_days_within_range(
+        session=session,
+        current_user=current_user,
+        department_id=payload.department_id,
+        leave_type=payload.leave_type,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        days_requested=payload.days_requested,
+    )
+    await validate_no_overlap(
+        session=session,
+        user_id=current_user.id,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+    )
     credential = await session.get(StaffCredential, current_user.id)
     if (
         credential is not None
@@ -264,9 +374,16 @@ async def submit_leave_request(
     )
     if leave_request.user_id != current_user.id:
         raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
+    # Lock, then reload: the status and dates checked below are the committed
+    # ones, not a read taken before a concurrent submit of the same person.
+    await lock_person(session, leave_request.user_id)
+    await session.refresh(leave_request)
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
+    from src.staff.service import require_ready
+
+    await require_ready(session, current_user.id, leave_request.department_id)
     await validate_acting_officer(
         session, leave_request.department_id, leave_request.acting_officer_id
     )
@@ -280,6 +397,22 @@ async def submit_leave_request(
         travel_from_date=leave_request.travel_from_date,
         travel_to_date=leave_request.travel_to_date,
         submitting=True,
+    )
+    await validate_days_within_range(
+        session=session,
+        current_user=current_user,
+        department_id=leave_request.department_id,
+        leave_type=leave_request.leave_type,
+        start_date=leave_request.start_date,
+        end_date=leave_request.end_date,
+        days_requested=leave_request.days_requested,
+    )
+    await validate_no_overlap(
+        session=session,
+        user_id=leave_request.user_id,
+        start_date=leave_request.start_date,
+        end_date=leave_request.end_date,
+        exclude_id=leave_request.id,
     )
 
     if leave_request.workflow_instance_id:
@@ -343,6 +476,10 @@ async def update_leave_request(
     )
     if leave_request.user_id != current_user.id:
         raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
+    # Lock, then reload: the status and dates checked below are the committed
+    # ones, not a read taken before a concurrent submit of the same person.
+    await lock_person(session, leave_request.user_id)
+    await session.refresh(leave_request)
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
@@ -358,8 +495,27 @@ async def update_leave_request(
         submitting=False,
     )
 
+    from src.staff.service import require_ready
+
+    await require_ready(session, current_user.id, payload.department_id)
     await validate_acting_officer(
         session, payload.department_id, payload.acting_officer_id
+    )
+    await validate_days_within_range(
+        session=session,
+        current_user=current_user,
+        department_id=payload.department_id,
+        leave_type=payload.leave_type,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        days_requested=payload.days_requested,
+    )
+    await validate_no_overlap(
+        session=session,
+        user_id=leave_request.user_id,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        exclude_id=leave_request.id,
     )
     leave_request.department_id = payload.department_id
     leave_request.leave_type = payload.leave_type
@@ -591,6 +747,8 @@ async def working_days_between(
     start: date,
     end: date,
     leave_type: LeaveType | None = None,
+    department_id: str | None = None,
+    count_rostered_leave: bool = False,
 ) -> WorkingDaysPublic:
     """Working days in a range for the caller, excluding public holidays.
 
@@ -625,11 +783,12 @@ async def working_days_between(
     ).all()
     holiday_dates = {row.holiday_date for row in holiday_rows}
 
-    department_id = await session.scalar(
-        select(EmploymentRecord.department_id).where(
-            EmploymentRecord.user_id == current_user.id
+    if department_id is None:
+        department_id = await session.scalar(
+            select(EmploymentRecord.department_id).where(
+                EmploymentRecord.user_id == current_user.id
+            )
         )
-    )
     rostered: dict[date, bool] = {}
     if department_id is not None:
         assignments = await session.execute(
@@ -647,7 +806,7 @@ async def working_days_between(
         for assignment_date, shift in assignments.all():
             rostered[assignment_date] = (
                 shift.category == ShiftCategory.WORK and shift.counts_as_work_hours
-            )
+            ) or (count_rostered_leave and shift.category == ShiftCategory.LEAVE)
 
     days = [start + timedelta(days=offset) for offset in range(calendar_days)]
     use_roster = all(day in rostered for day in days)

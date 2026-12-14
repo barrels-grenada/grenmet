@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetListing } from "../clients/eventsGetListing.js";
-import type {
-  EventsGetListingOptions,
-  EventsGetListingStatus200,
-  EventsGetListingStatus401,
-  EventsGetListingStatus404,
-  EventsGetListingStatus422,
-} from "../models/EventsGetListing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ListingDetail } from "../models/ListingDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetListingOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsGetListingQueryKey = ({
   path,
 }: Omit<EventsGetListingOptions, "headers">) =>
   [{ url: "/api/v1/events/listings/:slug", params: path }] as const;
 
-type EventsGetListingQueryKey = ReturnType<typeof eventsGetListingQueryKey>;
+export type EventsGetListingQueryKey = ReturnType<
+  typeof eventsGetListingQueryKey
+>;
 
 export function eventsGetListingQueryOptions(
   { path }: EventsGetListingOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetListingQueryKey({ path });
   return queryOptions<
-    EventsGetListingStatus200,
-    ResponseErrorConfig<
-      | EventsGetListingStatus401
-      | EventsGetListingStatus404
-      | EventsGetListingStatus422
-    >,
-    EventsGetListingStatus200,
+    ListingDetail,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ListingDetail,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function eventsGetListingQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/listings/{slug}`
  * @description A published event with organiser, group and ticket tiers.
  * @summary Get an event
- * {@link /api/v1/events/listings/:slug}
  */
 export function useEventsGetListing<
-  TData = EventsGetListingStatus200,
-  TQueryData = EventsGetListingStatus200,
+  TData = ListingDetail,
+  TQueryData = ListingDetail,
   TQueryKey extends QueryKey = EventsGetListingQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useEventsGetListing<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetListingStatus200,
-        ResponseErrorConfig<
-          | EventsGetListingStatus401
-          | EventsGetListingStatus404
-          | EventsGetListingStatus422
-        >,
+        ListingDetail,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,14 +119,8 @@ export function useEventsGetListing<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EventsGetListingStatus401
-      | EventsGetListingStatus404
-      | EventsGetListingStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

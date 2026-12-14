@@ -11,36 +11,48 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storagePublicFile } from "../clients/storagePublicFile.js";
-import type {
-  StoragePublicFileOptions,
-  StoragePublicFileResponse,
-  StoragePublicFileStatus404,
-  StoragePublicFileStatus422,
-  StoragePublicFileStatus503,
-} from "../models/StoragePublicFile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoragePublicFileOptions = {
+  body?: never;
+  path: {
+    file_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type StoragePublicFileResponse =
+  | unknown
+  | ApiError
+  | ValidationErrorResponse
+  | unknown;
 
 export const storagePublicFileQueryKey = ({
   path,
 }: Omit<StoragePublicFileOptions, "headers">) =>
   [{ url: "/api/v1/storage/public/:file_id", params: path }] as const;
 
-type StoragePublicFileQueryKey = ReturnType<typeof storagePublicFileQueryKey>;
+export type StoragePublicFileQueryKey = ReturnType<
+  typeof storagePublicFileQueryKey
+>;
 
 export function storagePublicFileQueryOptions(
   { path }: StoragePublicFileOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = storagePublicFileQueryKey({ path });
   return queryOptions<
     StoragePublicFileResponse,
-    ResponseErrorConfig<
-      | StoragePublicFileStatus404
-      | StoragePublicFileStatus422
-      | StoragePublicFileStatus503
-    >,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
     StoragePublicFileResponse,
     typeof queryKey
   >({
@@ -57,9 +69,9 @@ export function storagePublicFileQueryOptions(
 }
 
 /**
+ * `GET /api/v1/storage/public/{file_id}`
  * @description Unauthenticated, cached redirect for completed files of public purposes (organiser logos, listing images). Other files are 404.
  * @summary Public image redirect
- * {@link /api/v1/storage/public/:file_id}
  */
 export function useStoragePublicFile<
   TData = StoragePublicFileResponse,
@@ -77,18 +89,23 @@ export function useStoragePublicFile<
     query?: Partial<
       QueryObserverOptions<
         StoragePublicFileResponse,
-        ResponseErrorConfig<
-          | StoragePublicFileStatus404
-          | StoragePublicFileStatus422
-          | StoragePublicFileStatus503
-        >,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,14 +124,8 @@ export function useStoragePublicFile<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | StoragePublicFileStatus404
-      | StoragePublicFileStatus422
-      | StoragePublicFileStatus503
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse | unknown>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

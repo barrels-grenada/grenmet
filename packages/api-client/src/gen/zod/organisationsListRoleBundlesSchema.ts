@@ -8,33 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { roleBundlePublicSchema } from "./roleBundlePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsListRoleBundlesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Response Organisationslistrolebundles
+ */
 export const organisationsListRoleBundlesStatus200Schema = z.array(
   roleBundlePublicSchema
 );
 
-export const organisationsListRoleBundlesStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListRoleBundlesStatus400Schema = apiErrorSchema;
 
-export const organisationsListRoleBundlesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListRoleBundlesStatus401Schema = apiErrorSchema;
 
-export const organisationsListRoleBundlesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListRoleBundlesStatus403Schema = apiErrorSchema;
 
-export const organisationsListRoleBundlesStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListRoleBundlesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsListRoleBundlesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsListRoleBundlesResponseSchema =
   organisationsListRoleBundlesStatus200Schema;
@@ -48,10 +66,6 @@ export const organisationsListRoleBundlesErrorSchema = z.union([
 ]);
 
 export const organisationsListRoleBundlesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsListRoleBundlesHeaderXBarrelsOrganisationSchema,
 });

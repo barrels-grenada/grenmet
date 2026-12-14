@@ -11,33 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPreviewStatusReportPdf } from "../clients/hrPreviewStatusReportPdf.js";
-import type {
-  HrPreviewStatusReportPdfOptions,
-  HrPreviewStatusReportPdfStatus200,
-  HrPreviewStatusReportPdfStatus400,
-  HrPreviewStatusReportPdfStatus401,
-  HrPreviewStatusReportPdfStatus403,
-  HrPreviewStatusReportPdfStatus404,
-  HrPreviewStatusReportPdfStatus422,
-} from "../models/HrPreviewStatusReportPdf.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportCreate } from "../models/StatusReportCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPreviewStatusReportPdfOptions = {
+  body: StatusReportCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrPreviewStatusReportPdfMutationKey = () =>
   [{ url: "/api/v1/hr/status-reports/preview-pdf" }] as const;
 
 export function hrPreviewStatusReportPdfMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrPreviewStatusReportPdfMutationKey();
   return mutationOptions<
-    HrPreviewStatusReportPdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | HrPreviewStatusReportPdfStatus400
-      | HrPreviewStatusReportPdfStatus401
-      | HrPreviewStatusReportPdfStatus403
-      | HrPreviewStatusReportPdfStatus404
-      | HrPreviewStatusReportPdfStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPreviewStatusReportPdfOptions,
     TContext
@@ -54,26 +54,31 @@ export function hrPreviewStatusReportPdfMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/status-reports/preview-pdf`
  * @description Render unsaved status values using the signed-document Python renderer. No report, workflow or signature is saved. Requires scoped status.report.create permission.
  * @summary Preview a daily status report PDF
- * {@link /api/v1/hr/status-reports/preview-pdf}
  */
 export function useHrPreviewStatusReportPdf<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrPreviewStatusReportPdfStatus200,
+      Blob,
       ResponseErrorConfig<
-        | HrPreviewStatusReportPdfStatus400
-        | HrPreviewStatusReportPdfStatus401
-        | HrPreviewStatusReportPdfStatus403
-        | HrPreviewStatusReportPdfStatus404
-        | HrPreviewStatusReportPdfStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrPreviewStatusReportPdfOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +90,18 @@ export function useHrPreviewStatusReportPdf<TContext>(
   const baseOptions = hrPreviewStatusReportPdfMutationOptions(
     config
   ) as UseMutationOptions<
-    HrPreviewStatusReportPdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | HrPreviewStatusReportPdfStatus400
-      | HrPreviewStatusReportPdfStatus401
-      | HrPreviewStatusReportPdfStatus403
-      | HrPreviewStatusReportPdfStatus404
-      | HrPreviewStatusReportPdfStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPreviewStatusReportPdfOptions,
     TContext
   >;
 
   return useMutation<
-    HrPreviewStatusReportPdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | HrPreviewStatusReportPdfStatus400
-      | HrPreviewStatusReportPdfStatus401
-      | HrPreviewStatusReportPdfStatus403
-      | HrPreviewStatusReportPdfStatus404
-      | HrPreviewStatusReportPdfStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPreviewStatusReportPdfOptions,
     TContext
@@ -116,13 +113,9 @@ export function useHrPreviewStatusReportPdf<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrPreviewStatusReportPdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | HrPreviewStatusReportPdfStatus400
-      | HrPreviewStatusReportPdfStatus401
-      | HrPreviewStatusReportPdfStatus403
-      | HrPreviewStatusReportPdfStatus404
-      | HrPreviewStatusReportPdfStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPreviewStatusReportPdfOptions,
     TContext

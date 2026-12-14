@@ -5,19 +5,16 @@
 
 /**
  * @description The signed token from a mail, and the one list to stop.
- * @type object
  */
 export type PreferencesUnsubscribeRequest = {
   /**
    * @maxLength 2048
-   * @type string
    */
   token: string;
   /**
    * @minLength 1
    * @maxLength 40
    * @pattern ^[a-z0-9-]+$
-   * @type string
    */
   list_key: string;
 };

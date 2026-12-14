@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -462,6 +463,7 @@ async def test_draft_can_be_edited_and_deleted(db_async: AsyncSession) -> None:
 
     # edit in place — same row, updated fields, still DRAFT
     edit_payload = _leave_payload(dept.id)
+    edit_payload.end_date = edit_payload.start_date + timedelta(days=3)
     edit_payload.days_requested = Decimal("3.0")
     edited = await update_leave_request(
         session=db_async,

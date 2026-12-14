@@ -6,13 +6,40 @@
 import * as z from "zod";
 import { entryStatusSchema } from "./entryStatusSchema.js";
 
+/**
+ * RedemptionPublic
+ */
 export const redemptionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Program Id
+   */
   program_id: z.uuid(),
+  /**
+   * Program Name
+   */
   program_name: z.string(),
+  /**
+   * Reward Description
+   */
   reward_description: z.string(),
+  /**
+   * Stamps
+   */
   stamps: z.int(),
+  /**
+   * EntryStatus
+   */
   status: entryStatusSchema,
-  code: z.union([z.string(), z.null()]),
+  /**
+   * Code
+   */
+  code: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

@@ -11,47 +11,58 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsOrgGetVenueQrToken } from "../clients/rewardsOrgGetVenueQrToken.js";
-import type {
-  RewardsOrgGetVenueQrTokenOptions,
-  RewardsOrgGetVenueQrTokenStatus200,
-  RewardsOrgGetVenueQrTokenStatus400,
-  RewardsOrgGetVenueQrTokenStatus401,
-  RewardsOrgGetVenueQrTokenStatus403,
-  RewardsOrgGetVenueQrTokenStatus404,
-  RewardsOrgGetVenueQrTokenStatus422,
-  RewardsOrgGetVenueQrTokenStatus503,
-} from "../models/RewardsOrgGetVenueQrToken.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsQrTokenPublic } from "../models/RewardsQrTokenPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgGetVenueQrTokenOptions = {
+  body?: never;
+  path: {
+    venue_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgGetVenueQrTokenQueryKey = ({
   path,
-}: Omit<RewardsOrgGetVenueQrTokenOptions, "headers">) =>
+  headers,
+}: Omit<RewardsOrgGetVenueQrTokenOptions, "headers"> & {
+  headers?: RewardsOrgGetVenueQrTokenOptions["headers"];
+}) =>
   [
     { url: "/api/v1/rewards/org/venues/:venue_id/qr-token", params: path },
   ] as const;
 
-type RewardsOrgGetVenueQrTokenQueryKey = ReturnType<
+export type RewardsOrgGetVenueQrTokenQueryKey = ReturnType<
   typeof rewardsOrgGetVenueQrTokenQueryKey
 >;
 
 export function rewardsOrgGetVenueQrTokenQueryOptions(
   { path, headers }: RewardsOrgGetVenueQrTokenOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = rewardsOrgGetVenueQrTokenQueryKey({ path });
+  const queryKey = rewardsOrgGetVenueQrTokenQueryKey({ path, headers });
   return queryOptions<
-    RewardsOrgGetVenueQrTokenStatus200,
+    RewardsQrTokenPublic,
     ResponseErrorConfig<
-      | RewardsOrgGetVenueQrTokenStatus400
-      | RewardsOrgGetVenueQrTokenStatus401
-      | RewardsOrgGetVenueQrTokenStatus403
-      | RewardsOrgGetVenueQrTokenStatus404
-      | RewardsOrgGetVenueQrTokenStatus422
-      | RewardsOrgGetVenueQrTokenStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
-    RewardsOrgGetVenueQrTokenStatus200,
+    RewardsQrTokenPublic,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +79,13 @@ export function rewardsOrgGetVenueQrTokenQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/org/venues/{venue_id}/qr-token`
  * @description A signed code valid for about a minute (one window either side is tolerated). The display screen refetches it before it expires.
  * @summary Current check-in code for the venue display
- * {@link /api/v1/rewards/org/venues/:venue_id/qr-token}
  */
 export function useRewardsOrgGetVenueQrToken<
-  TData = RewardsOrgGetVenueQrTokenStatus200,
-  TQueryData = RewardsOrgGetVenueQrTokenStatus200,
+  TData = RewardsQrTokenPublic,
+  TQueryData = RewardsQrTokenPublic,
   TQueryKey extends QueryKey = RewardsOrgGetVenueQrTokenQueryKey,
 >(
   {
@@ -91,14 +102,14 @@ export function useRewardsOrgGetVenueQrToken<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        RewardsOrgGetVenueQrTokenStatus200,
+        RewardsQrTokenPublic,
         ResponseErrorConfig<
-          | RewardsOrgGetVenueQrTokenStatus400
-          | RewardsOrgGetVenueQrTokenStatus401
-          | RewardsOrgGetVenueQrTokenStatus403
-          | RewardsOrgGetVenueQrTokenStatus404
-          | RewardsOrgGetVenueQrTokenStatus422
-          | RewardsOrgGetVenueQrTokenStatus503
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
+          | unknown
         >,
         TData,
         TQueryData,
@@ -106,7 +117,16 @@ export function useRewardsOrgGetVenueQrToken<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -130,16 +150,14 @@ export function useRewardsOrgGetVenueQrToken<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsOrgGetVenueQrTokenStatus400
-      | RewardsOrgGetVenueQrTokenStatus401
-      | RewardsOrgGetVenueQrTokenStatus403
-      | RewardsOrgGetVenueQrTokenStatus404
-      | RewardsOrgGetVenueQrTokenStatus422
-      | RewardsOrgGetVenueQrTokenStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

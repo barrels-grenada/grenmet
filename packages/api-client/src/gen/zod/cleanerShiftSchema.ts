@@ -6,14 +6,44 @@
 import * as z from "zod";
 import { cleanerAreaSchema } from "./cleanerAreaSchema.js";
 
+/**
+ * CleanerShift
+ */
 export const cleanerShiftSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Workdate
+   */
   workDate: z.iso.date(),
+  /**
+   * Shiftname
+   */
   shiftName: z.string(),
+  /**
+   * Startsat
+   */
   startsAt: z.string(),
+  /**
+   * Endsat
+   */
   endsAt: z.string(),
+  /**
+   * Zoneid
+   */
   zoneId: z.int(),
+  /**
+   * Zonename
+   */
   zoneName: z.string(),
-  note: z.union([z.string(), z.null()]),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Areas
+   */
   areas: z.array(cleanerAreaSchema),
 });

@@ -11,17 +11,25 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetManifest } from "../clients/eventsGetManifest.js";
-import type {
-  EventsGetManifestOptions,
-  EventsGetManifestStatus200,
-  EventsGetManifestStatus401,
-  EventsGetManifestStatus403,
-  EventsGetManifestStatus404,
-  EventsGetManifestStatus409,
-  EventsGetManifestStatus422,
-  EventsGetManifestStatus429,
-} from "../models/EventsGetManifest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Manifest } from "../models/Manifest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetManifestOptions = {
+  body?: never;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
+
+type EventsGetManifestStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetManifestQueryKey = ({
   path,
@@ -32,26 +40,31 @@ export const eventsGetManifestQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EventsGetManifestQueryKey = ReturnType<typeof eventsGetManifestQueryKey>;
+export type EventsGetManifestQueryKey = ReturnType<
+  typeof eventsGetManifestQueryKey
+>;
 
 export function eventsGetManifestQueryOptions(
   { path, query }: EventsGetManifestOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetManifestQueryKey({ path, query });
   return queryOptions<
-    EventsGetManifestStatus200,
+    Manifest,
     ResponseErrorConfig<
-      | EventsGetManifestStatus401
-      | EventsGetManifestStatus403
-      | EventsGetManifestStatus404
-      | EventsGetManifestStatus409
-      | EventsGetManifestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetManifestStatus429
     >,
-    EventsGetManifestStatus200,
+    Manifest,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +81,13 @@ export function eventsGetManifestQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/manifest`
  * @description Every valid ticket for the event with its holder and admission time, plus live counts. Used for the printable door list.
  * @summary Get the door manifest
- * {@link /api/v1/events/manage/:listing_id/manifest}
  */
 export function useEventsGetManifest<
-  TData = EventsGetManifestStatus200,
-  TQueryData = EventsGetManifestStatus200,
+  TData = Manifest,
+  TQueryData = Manifest,
   TQueryKey extends QueryKey = EventsGetManifestQueryKey,
 >(
   {
@@ -91,13 +104,13 @@ export function useEventsGetManifest<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetManifestStatus200,
+        Manifest,
         ResponseErrorConfig<
-          | EventsGetManifestStatus401
-          | EventsGetManifestStatus403
-          | EventsGetManifestStatus404
-          | EventsGetManifestStatus409
-          | EventsGetManifestStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetManifestStatus429
         >,
         TData,
@@ -106,7 +119,16 @@ export function useEventsGetManifest<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -129,16 +151,14 @@ export function useEventsGetManifest<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetManifestStatus401
-      | EventsGetManifestStatus403
-      | EventsGetManifestStatus404
-      | EventsGetManifestStatus409
-      | EventsGetManifestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetManifestStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

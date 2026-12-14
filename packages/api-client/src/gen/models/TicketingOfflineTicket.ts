@@ -8,13 +8,11 @@ import type { TicketingOfflineTicketState } from "./TicketingOfflineTicketState.
 export type TicketingOfflineTicket = {
   /**
    * @description HMAC-SHA256 of the barcode value with the list's hash_key, hex, cut to 32 characters. The barcode itself is never sent.
-   * @type string
    */
   barcode_hash: string;
   printed_number: string;
   /**
    * @description A ticket's state in the offline list: may enter, void, or already in.
-   * @type string
    */
   state: TicketingOfflineTicketState;
   /**

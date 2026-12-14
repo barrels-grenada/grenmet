@@ -5,9 +5,7 @@
 
 export type SalesbusRunStart = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   route_id: string;
 };

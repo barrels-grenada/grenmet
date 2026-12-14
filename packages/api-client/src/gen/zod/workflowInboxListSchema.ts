@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { workflowInboxItemSchema } from "./workflowInboxItemSchema.js";
 
+/**
+ * WorkflowInboxList
+ */
 export const workflowInboxListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(workflowInboxItemSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

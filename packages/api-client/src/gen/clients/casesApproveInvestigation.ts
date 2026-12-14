@@ -4,33 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesApproveInvestigationOptions,
-  CasesApproveInvestigationResponses,
-} from "../models/CasesApproveInvestigation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvestigationPublic } from "../models/InvestigationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesApproveInvestigationResponses = {
+  "200": InvestigationPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/investigation/approve`
  * @description Needs the investigation approval key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.
  * @summary Approve the investigation
- * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation/approve}
  */
 export function casesApproveInvestigation<ThrowOnError extends boolean = true>(
-  options: Options<CasesApproveInvestigationOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        case_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CasesApproveInvestigationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CasesApproveInvestigationResponses, ThrowOnError>
+  >(
+    apiClient<CasesApproveInvestigationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/investigation/approve",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CasesApproveInvestigationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

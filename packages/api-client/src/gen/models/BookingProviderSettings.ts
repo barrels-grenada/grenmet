@@ -7,9 +7,7 @@ import type { BookingWorkingPeriodPublic } from "./BookingWorkingPeriodPublic.js
 
 export type BookingProviderSettings = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;

@@ -11,14 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListEvents } from "../clients/ticketingListEvents.js";
-import type {
-  TicketingListEventsOptions,
-  TicketingListEventsStatus200,
-  TicketingListEventsStatus401,
-  TicketingListEventsStatus403,
-  TicketingListEventsStatus422,
-} from "../models/TicketingListEvents.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPage } from "../models/TicketingEventPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListEventsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const ticketingListEventsQueryKey = ({
   query,
@@ -28,25 +35,24 @@ export const ticketingListEventsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type TicketingListEventsQueryKey = ReturnType<
+export type TicketingListEventsQueryKey = ReturnType<
   typeof ticketingListEventsQueryKey
 >;
 
 export function ticketingListEventsQueryOptions(
   { query }: TicketingListEventsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = ticketingListEventsQueryKey({ query });
   return queryOptions<
-    TicketingListEventsStatus200,
-    ResponseErrorConfig<
-      | TicketingListEventsStatus401
-      | TicketingListEventsStatus403
-      | TicketingListEventsStatus422
-    >,
-    TicketingListEventsStatus200,
+    TicketingEventPage,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    TicketingEventPage,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +68,13 @@ export function ticketingListEventsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/admin/events`
  * @description Every Printix event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.
  * @summary List Printix events
- * {@link /api/v1/ticketing/admin/events}
  */
 export function useTicketingListEvents<
-  TData = TicketingListEventsStatus200,
-  TQueryData = TicketingListEventsStatus200,
+  TData = TicketingEventPage,
+  TQueryData = TicketingEventPage,
   TQueryKey extends QueryKey = TicketingListEventsQueryKey,
 >(
   {
@@ -81,19 +87,24 @@ export function useTicketingListEvents<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingListEventsStatus200,
-        ResponseErrorConfig<
-          | TicketingListEventsStatus401
-          | TicketingListEventsStatus403
-          | TicketingListEventsStatus422
-        >,
+        TicketingEventPage,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +125,8 @@ export function useTicketingListEvents<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | TicketingListEventsStatus401
-      | TicketingListEventsStatus403
-      | TicketingListEventsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

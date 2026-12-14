@@ -11,45 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingOrgEventAnalytics } from "../clients/ticketingOrgEventAnalytics.js";
-import type {
-  TicketingOrgEventAnalyticsOptions,
-  TicketingOrgEventAnalyticsStatus200,
-  TicketingOrgEventAnalyticsStatus400,
-  TicketingOrgEventAnalyticsStatus401,
-  TicketingOrgEventAnalyticsStatus403,
-  TicketingOrgEventAnalyticsStatus404,
-  TicketingOrgEventAnalyticsStatus422,
-} from "../models/TicketingOrgEventAnalytics.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventAnalytics } from "../models/TicketingEventAnalytics.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingOrgEventAnalyticsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingOrgEventAnalyticsQueryKey = ({
   path,
-}: Omit<TicketingOrgEventAnalyticsOptions, "headers">) =>
+  headers,
+}: Omit<TicketingOrgEventAnalyticsOptions, "headers"> & {
+  headers?: TicketingOrgEventAnalyticsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/ticketing/org/events/:event_id/analytics", params: path },
   ] as const;
 
-type TicketingOrgEventAnalyticsQueryKey = ReturnType<
+export type TicketingOrgEventAnalyticsQueryKey = ReturnType<
   typeof ticketingOrgEventAnalyticsQueryKey
 >;
 
 export function ticketingOrgEventAnalyticsQueryOptions(
   { path, headers }: TicketingOrgEventAnalyticsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = ticketingOrgEventAnalyticsQueryKey({ path });
+  const queryKey = ticketingOrgEventAnalyticsQueryKey({ path, headers });
   return queryOptions<
-    TicketingOrgEventAnalyticsStatus200,
+    TicketingEventAnalytics,
     ResponseErrorConfig<
-      | TicketingOrgEventAnalyticsStatus400
-      | TicketingOrgEventAnalyticsStatus401
-      | TicketingOrgEventAnalyticsStatus403
-      | TicketingOrgEventAnalyticsStatus404
-      | TicketingOrgEventAnalyticsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TicketingOrgEventAnalyticsStatus200,
+    TicketingEventAnalytics,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +74,13 @@ export function ticketingOrgEventAnalyticsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/analytics`
  * @description Arrivals per five minutes, the entry rate over the last ten minutes, the busiest periods, each gate's admitted and refused scans, typed share and last scan time, refusals by reason, offline syncs and conflicts, totals and the no-show rate. Times follow America/Grenada. No barcode is ever returned. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.
  * @summary Live analytics and report for my organisation's event
- * {@link /api/v1/ticketing/org/events/:event_id/analytics}
  */
 export function useTicketingOrgEventAnalytics<
-  TData = TicketingOrgEventAnalyticsStatus200,
-  TQueryData = TicketingOrgEventAnalyticsStatus200,
+  TData = TicketingEventAnalytics,
+  TQueryData = TicketingEventAnalytics,
   TQueryKey extends QueryKey = TicketingOrgEventAnalyticsQueryKey,
 >(
   {
@@ -89,13 +97,9 @@ export function useTicketingOrgEventAnalytics<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingOrgEventAnalyticsStatus200,
+        TicketingEventAnalytics,
         ResponseErrorConfig<
-          | TicketingOrgEventAnalyticsStatus400
-          | TicketingOrgEventAnalyticsStatus401
-          | TicketingOrgEventAnalyticsStatus403
-          | TicketingOrgEventAnalyticsStatus404
-          | TicketingOrgEventAnalyticsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +107,16 @@ export function useTicketingOrgEventAnalytics<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +140,9 @@ export function useTicketingOrgEventAnalytics<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingOrgEventAnalyticsStatus400
-      | TicketingOrgEventAnalyticsStatus401
-      | TicketingOrgEventAnalyticsStatus403
-      | TicketingOrgEventAnalyticsStatus404
-      | TicketingOrgEventAnalyticsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

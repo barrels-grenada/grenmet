@@ -11,37 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetStatistics } from "../clients/capGetStatistics.js";
-import type {
-  CapGetStatisticsOptions,
-  CapGetStatisticsStatus200,
-  CapGetStatisticsStatus401,
-  CapGetStatisticsStatus403,
-  CapGetStatisticsStatus422,
-} from "../models/CapGetStatistics.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapStatisticsPublic } from "../models/CapStatisticsPublic.js";
+
+type CapGetStatisticsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    start?: string | null;
+    end?: string | null;
+    hazard?: string | null;
+  };
+  headers?: never;
+};
 
 export const capGetStatisticsQueryKey = ({
   query,
 }: Omit<CapGetStatisticsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/cap/statistics" }, ...(query ? [query] : [])] as const;
 
-type CapGetStatisticsQueryKey = ReturnType<typeof capGetStatisticsQueryKey>;
+export type CapGetStatisticsQueryKey = ReturnType<
+  typeof capGetStatisticsQueryKey
+>;
 
 export function capGetStatisticsQueryOptions(
   { query }: CapGetStatisticsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetStatisticsQueryKey({ query });
   return queryOptions<
-    CapGetStatisticsStatus200,
-    ResponseErrorConfig<
-      | CapGetStatisticsStatus401
-      | CapGetStatisticsStatus403
-      | CapGetStatisticsStatus422
-    >,
-    CapGetStatisticsStatus200,
+    CapStatisticsPublic,
+    ResponseErrorConfig<ApiError | ApiError | unknown>,
+    CapStatisticsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +65,13 @@ export function capGetStatisticsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/statistics`
  * @description Counts published Actual alerts (expired and cancelled ones included; updates, cancellations, exercises and tests excluded) whose publish time falls in the period, by CAP event, GMS colour, parish and month. Every colour, parish and month is listed, with zero when it has none. A warning counts once in the colour table, at its highest colour; a warning with several hazards or parishes counts in each. Periods start no earlier than 2000-01-01 and end no later than a year after today. Needs cap.alert.read.
  * @summary Count published warnings by hazard, colour, parish and month
- * {@link /api/v1/cap/statistics}
  */
 export function useCapGetStatistics<
-  TData = CapGetStatisticsStatus200,
-  TQueryData = CapGetStatisticsStatus200,
+  TData = CapStatisticsPublic,
+  TQueryData = CapStatisticsPublic,
   TQueryKey extends QueryKey = CapGetStatisticsQueryKey,
 >(
   {
@@ -76,19 +84,24 @@ export function useCapGetStatistics<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetStatisticsStatus200,
-        ResponseErrorConfig<
-          | CapGetStatisticsStatus401
-          | CapGetStatisticsStatus403
-          | CapGetStatisticsStatus422
-        >,
+        CapStatisticsPublic,
+        ResponseErrorConfig<ApiError | ApiError | unknown>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +122,8 @@ export function useCapGetStatistics<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetStatisticsStatus401
-      | CapGetStatisticsStatus403
-      | CapGetStatisticsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | unknown>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

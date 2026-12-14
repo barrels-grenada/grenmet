@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapUpdateAlertOptions,
-  CapUpdateAlertResponses,
-} from "../models/CapUpdateAlert.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { CapAlertUpdate } from "../models/CapAlertUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapUpdateAlertResponses = {
+  "200": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/cap/alerts/{alert_id}`
  * @description Updates editable fields on a CAP alert before it reaches a terminal publication state.
  * @summary Update a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id}
  */
 export function capUpdateAlert<ThrowOnError extends boolean = true>(
-  options: Options<CapUpdateAlertOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapAlertUpdate;
+      path: {
+        alert_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapUpdateAlertResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapUpdateAlertResponses, ThrowOnError>>(
+    apiClient<CapUpdateAlertResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/cap/alerts/{alert_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapUpdateAlertResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

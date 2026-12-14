@@ -10,24 +10,40 @@ import { bookingWaitlistProofSchema } from "./bookingWaitlistProofSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsConfirmWaitlistCodePathSlugSchema = z.string().max(60);
 
+/**
+ * BookingWaitlistProof
+ * The exchanged code: the proof to send when joining.
+ */
 export const bookingsConfirmWaitlistCodeStatus200Schema =
-  bookingWaitlistProofSchema.describe(
-    "The exchanged code: the proof to send when joining."
-  );
+  bookingWaitlistProofSchema;
 
-export const bookingsConfirmWaitlistCodeStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsConfirmWaitlistCodeStatus400Schema = apiErrorSchema;
 
-export const bookingsConfirmWaitlistCodeStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsConfirmWaitlistCodeStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsConfirmWaitlistCodeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsconfirmwaitlistcode
+ */
 export const bookingsConfirmWaitlistCodeStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -46,9 +62,12 @@ export const bookingsConfirmWaitlistCodeErrorSchema = z.union([
   bookingsConfirmWaitlistCodeStatus503Schema,
 ]);
 
+/**
+ * BookingWaitlistCodeConfirm
+ */
 export const bookingsConfirmWaitlistCodeBodySchema =
   bookingWaitlistCodeConfirmSchema;
 
 export const bookingsConfirmWaitlistCodePathSchema = z.object({
-  slug: z.string().max(60),
+  slug: bookingsConfirmWaitlistCodePathSlugSchema,
 });

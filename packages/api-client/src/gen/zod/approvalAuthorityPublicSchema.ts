@@ -5,9 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * ApprovalAuthorityPublic
+ */
 export const approvalAuthorityPublicSchema = z.object({
+  /**
+   * Can Approve Leave
+   * @deprecated
+   */
   can_approve_leave: z.boolean().optional().default(false),
+  /**
+   * Can Approve Shift Swap
+   * @deprecated
+   */
   can_approve_shift_swap: z.boolean().optional().default(false),
+  /**
+   * Can Approve Timesheets
+   * @deprecated
+   */
   can_approve_timesheets: z.boolean().optional().default(false),
+  /**
+   * Can Approve Absentee Reports
+   * @deprecated
+   */
   can_approve_absentee_reports: z.boolean().optional().default(false),
 });

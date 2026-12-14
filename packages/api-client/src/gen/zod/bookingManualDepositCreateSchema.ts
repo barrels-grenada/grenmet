@@ -6,14 +6,19 @@
 import * as z from "zod";
 import { manualMethodSchema } from "./manualMethodSchema.js";
 
-export const bookingManualDepositCreateSchema = z
-  .object({
-    method: manualMethodSchema,
-    reference: z
-      .union([z.string().max(200), z.null()])
-      .optional()
-      .describe("Receipt, cheque or transfer number."),
-  })
-  .describe(
-    "How a deposit taken outside Stripe was paid (``method``, optional receipt\nor transfer ``reference``)."
-  );
+/**
+ * BookingManualDepositCreate
+ * How a deposit taken outside Stripe was paid (``method``, optional receipt
+ * or transfer ``reference``).
+ */
+export const bookingManualDepositCreateSchema = z.object({
+  /**
+   * ManualMethod
+   */
+  method: manualMethodSchema,
+  /**
+   * Reference
+   * Receipt, cheque or transfer number.
+   */
+  reference: z.union([z.string().max(200), z.null().nullable()]).optional(),
+});

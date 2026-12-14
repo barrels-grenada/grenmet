@@ -8,19 +8,16 @@ import type { WorkPattern } from "./WorkPattern.js";
 
 /**
  * @description Replace every rule value; a null limit disables that rule.
- * @type object
  */
 export type RosterRuleSetUpdate = {
   /**
    * @description ROTATION: consecutive-shift and days-off rules; WEEKDAYS: Monday to Friday.
    * @default 'ROTATION'
-   * @type string | undefined
    */
   work_pattern?: WorkPattern;
   /**
    * @description Which hour limits apply: shift workers or non-shift (Monday to Friday) staff.
    * @default 'SHIFT'
-   * @type string | undefined
    */
   worker_type?: WorkerType;
   max_consecutive_shifts?: number | null;
@@ -33,7 +30,6 @@ export type RosterRuleSetUpdate = {
   notice_days?: number | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   overtime_bands_enabled?: boolean;
   /**
@@ -51,13 +47,11 @@ export type RosterRuleSetUpdate = {
   /**
    * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
    * @default '08:00'
-   * @type string | undefined
    */
   saturday_window_start?: string;
   /**
    * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
    * @default '12:00'
-   * @type string | undefined
    */
   saturday_window_end?: string;
   /**

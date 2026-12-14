@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresCreateLocationOptions,
-  StoresCreateLocationResponses,
-} from "../models/StoresCreateLocation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LocationCreate } from "../models/LocationCreate.js";
+import type { LocationPublic } from "../models/LocationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCreateLocationResponses = {
+  "201": LocationPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/locations`
  * @description Requires an organisation-wide stores.manage grant.
  * @summary Add a store location
- * {@link /api/v1/stores/locations}
  */
 export function storesCreateLocation<ThrowOnError extends boolean = true>(
-  options: Options<StoresCreateLocationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: LocationCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresCreateLocationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StoresCreateLocationResponses, ThrowOnError>>(
+    apiClient<StoresCreateLocationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/locations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresCreateLocationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

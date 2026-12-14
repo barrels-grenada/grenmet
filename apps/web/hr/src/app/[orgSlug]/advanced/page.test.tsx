@@ -47,10 +47,9 @@ describe("advanced (/<orgSlug>/advanced)", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Advanced" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "HR setup" })).toHaveAttribute(
-      "href",
-      "http://localhost:3001/hr-setup"
-    );
+    expect(
+      screen.getByRole("link", { name: "More HR setup tools" })
+    ).toHaveAttribute("href", "http://localhost:3001/hr-setup");
     expect(screen.getByRole("link", { name: "Payroll" })).toHaveAttribute(
       "href",
       "http://localhost:3001/hr/payroll"

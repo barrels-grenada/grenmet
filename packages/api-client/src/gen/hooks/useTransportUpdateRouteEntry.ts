@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportUpdateRouteEntry } from "../clients/transportUpdateRouteEntry.js";
-import type {
-  TransportUpdateRouteEntryOptions,
-  TransportUpdateRouteEntryStatus200,
-  TransportUpdateRouteEntryStatus401,
-  TransportUpdateRouteEntryStatus403,
-  TransportUpdateRouteEntryStatus404,
-  TransportUpdateRouteEntryStatus409,
-  TransportUpdateRouteEntryStatus422,
-  TransportUpdateRouteEntryStatus503,
-} from "../models/TransportUpdateRouteEntry.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportRoute } from "../models/TransportRoute.js";
+import type { TransportRouteInput } from "../models/TransportRouteInput.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportUpdateRouteEntryOptions = {
+  body: TransportRouteInput;
+  path: {
+    route_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const transportUpdateRouteEntryMutationKey = () =>
   [{ url: "/api/v1/transport/routes/:route_id" }] as const;
 
 export function transportUpdateRouteEntryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportUpdateRouteEntryMutationKey();
   return mutationOptions<
-    TransportUpdateRouteEntryStatus200,
+    TransportRoute,
     ResponseErrorConfig<
-      | TransportUpdateRouteEntryStatus401
-      | TransportUpdateRouteEntryStatus403
-      | TransportUpdateRouteEntryStatus404
-      | TransportUpdateRouteEntryStatus409
-      | TransportUpdateRouteEntryStatus422
-      | TransportUpdateRouteEntryStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     TransportUpdateRouteEntryOptions,
     TContext
@@ -57,27 +63,36 @@ export function transportUpdateRouteEntryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/transport/routes/{route_id}`
  * @description Changes a route's number, name, description or active flag. Takes effect immediately.
  * @summary Update a route
- * {@link /api/v1/transport/routes/:route_id}
  */
 export function useTransportUpdateRouteEntry<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportUpdateRouteEntryStatus200,
+      TransportRoute,
       ResponseErrorConfig<
-        | TransportUpdateRouteEntryStatus401
-        | TransportUpdateRouteEntryStatus403
-        | TransportUpdateRouteEntryStatus404
-        | TransportUpdateRouteEntryStatus409
-        | TransportUpdateRouteEntryStatus422
-        | TransportUpdateRouteEntryStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | ApiError
       >,
       TransportUpdateRouteEntryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useTransportUpdateRouteEntry<TContext>(
   const baseOptions = transportUpdateRouteEntryMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportUpdateRouteEntryStatus200,
+    TransportRoute,
     ResponseErrorConfig<
-      | TransportUpdateRouteEntryStatus401
-      | TransportUpdateRouteEntryStatus403
-      | TransportUpdateRouteEntryStatus404
-      | TransportUpdateRouteEntryStatus409
-      | TransportUpdateRouteEntryStatus422
-      | TransportUpdateRouteEntryStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     TransportUpdateRouteEntryOptions,
     TContext
   >;
 
   return useMutation<
-    TransportUpdateRouteEntryStatus200,
+    TransportRoute,
     ResponseErrorConfig<
-      | TransportUpdateRouteEntryStatus401
-      | TransportUpdateRouteEntryStatus403
-      | TransportUpdateRouteEntryStatus404
-      | TransportUpdateRouteEntryStatus409
-      | TransportUpdateRouteEntryStatus422
-      | TransportUpdateRouteEntryStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     TransportUpdateRouteEntryOptions,
     TContext
@@ -122,14 +137,14 @@ export function useTransportUpdateRouteEntry<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportUpdateRouteEntryStatus200,
+    TransportRoute,
     ResponseErrorConfig<
-      | TransportUpdateRouteEntryStatus401
-      | TransportUpdateRouteEntryStatus403
-      | TransportUpdateRouteEntryStatus404
-      | TransportUpdateRouteEntryStatus409
-      | TransportUpdateRouteEntryStatus422
-      | TransportUpdateRouteEntryStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     TransportUpdateRouteEntryOptions,
     TContext

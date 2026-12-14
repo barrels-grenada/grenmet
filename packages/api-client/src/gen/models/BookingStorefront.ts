@@ -14,19 +14,16 @@ import type { BookingPublicService } from "./BookingPublicService.js";
 
 /**
  * @description What a client site needs to render its booking page.
- * @type object
  */
 export type BookingStorefront = {
   /**
    * @description True while the business takes waitlist requests for a fully booked day (#2054). Offer 'join the waitlist' on an empty day only then; while false the page offers no waitlist at all.
    * @default false
-   * @type boolean | undefined
    */
   waitlist_enabled?: boolean;
   /**
    * @description False while the business is paused (ADR-0066): show its `contact` and no booking form; availability and booking answer 409 `BUSINESS_PAUSED`.
    * @default true
-   * @type boolean | undefined
    */
   accepting_bookings?: boolean;
   slug: string;
@@ -37,7 +34,6 @@ export type BookingStorefront = {
   /**
    * @description True when a paid deposit is never refunded on cancellation.
    * @default false
-   * @type boolean | undefined
    */
   deposit_non_refundable?: boolean;
   /**
@@ -50,13 +46,11 @@ export type BookingStorefront = {
   about?: string | null;
   /**
    * @description The business's photographs of its work, at most 12, in its own order. Empty when it has uploaded none: show no gallery at all then.
-   * @type array | undefined
    */
   gallery?: BookingGalleryImage[];
   /**
    * @description `business`: the deposit is paid to the business by hand, outside Barrels; show each service's `deposit_to_business_minor` and `deposit_instructions`, and take no online payment for it.
    * @default 'online'
-   * @type string | undefined
    */
   deposit_collection?: BookingDepositCollection;
   /**
@@ -70,7 +64,6 @@ export type BookingStorefront = {
   /**
    * @description How a customer reaches the business by hand. Each is null when the
    * business has not set it; show only the ones that are set.
-   * @type object
    */
   contact: BookingBusinessContact;
   /**
@@ -93,7 +86,6 @@ export type BookingStorefront = {
   providers: BookingPublicProvider[];
   /**
    * @description Empty unless the business offers add-ons.
-   * @type array | undefined
    */
   add_ons?: BookingPublicAddOn[];
 };

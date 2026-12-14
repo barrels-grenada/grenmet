@@ -9,24 +9,41 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 import { workflowConfigurationInputSchema } from "./workflowConfigurationInputSchema.js";
 import { workflowConfigurationPublicSchema } from "./workflowConfigurationPublicSchema.js";
 
+/**
+ * Template Id
+ */
 export const hrSaveWorkflowConfigurationPathTemplateIdSchema = z.uuid();
 
+/**
+ * WorkflowConfigurationPublic
+ */
 export const hrSaveWorkflowConfigurationStatus200Schema =
   workflowConfigurationPublicSchema;
 
-export const hrSaveWorkflowConfigurationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveWorkflowConfigurationStatus401Schema = apiErrorSchema;
 
-export const hrSaveWorkflowConfigurationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveWorkflowConfigurationStatus403Schema = apiErrorSchema;
 
-export const hrSaveWorkflowConfigurationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveWorkflowConfigurationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrSaveWorkflowConfigurationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrSaveWorkflowConfigurationResponseSchema =
   hrSaveWorkflowConfigurationStatus200Schema;
@@ -38,9 +55,12 @@ export const hrSaveWorkflowConfigurationErrorSchema = z.union([
   hrSaveWorkflowConfigurationStatus422Schema,
 ]);
 
+/**
+ * WorkflowConfigurationInput
+ */
 export const hrSaveWorkflowConfigurationBodySchema =
   workflowConfigurationInputSchema;
 
 export const hrSaveWorkflowConfigurationPathSchema = z.object({
-  template_id: z.uuid(),
+  template_id: hrSaveWorkflowConfigurationPathTemplateIdSchema,
 });

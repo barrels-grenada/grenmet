@@ -8,25 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { userRoleAssignmentsPublicSchema } from "./userRoleAssignmentsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authGetRoleAssignmentsQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * UserRoleAssignmentsPublic
+ */
 export const authGetRoleAssignmentsStatus200Schema =
   userRoleAssignmentsPublicSchema;
 
-export const authGetRoleAssignmentsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetRoleAssignmentsStatus401Schema = apiErrorSchema;
 
-export const authGetRoleAssignmentsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetRoleAssignmentsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authGetRoleAssignmentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authGetRoleAssignmentsResponseSchema =
   authGetRoleAssignmentsStatus200Schema;
@@ -38,5 +50,5 @@ export const authGetRoleAssignmentsErrorSchema = z.union([
 ]);
 
 export const authGetRoleAssignmentsQuerySchema = z.object({
-  user_id: z.union([z.uuid(), z.null()]).optional(),
+  user_id: authGetRoleAssignmentsQueryUserIdSchema,
 });

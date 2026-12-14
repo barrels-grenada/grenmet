@@ -4,32 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialGetCatalogueOptions,
-  JanitorialGetCatalogueResponses,
-} from "../models/JanitorialGetCatalogue.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialCatalogue } from "../models/JanitorialCatalogue.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialGetCatalogueResponses = {
+  "200": JanitorialCatalogue;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/catalogue`
  * @description Returns sites and, for the buildings the user may act on, sections, areas (with code, space type and APPA level), tasks and bundles. Inactive records are included so managers can restore them.
  * @summary Get the cleaning catalogue
- * {@link /api/v1/janitorial/catalogue}
  */
 export function janitorialGetCatalogue<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialGetCatalogueOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        site?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<JanitorialGetCatalogueResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialGetCatalogueResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialGetCatalogueResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/catalogue",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialGetCatalogueResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

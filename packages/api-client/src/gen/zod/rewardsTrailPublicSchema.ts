@@ -8,14 +8,44 @@ import { rewardsTrailStopPublicSchema } from "./rewardsTrailStopPublicSchema.js"
 import { trailKindSchema } from "./trailKindSchema.js";
 import { trailStatusSchema } from "./trailStatusSchema.js";
 
+/**
+ * RewardsTrailPublic
+ */
 export const rewardsTrailPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
-  organisation_id: z.union([z.string(), z.null()]),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * TrailKind
+   */
   kind: trailKindSchema,
-  starts_on: z.union([z.iso.date(), z.null()]),
-  ends_on: z.union([z.iso.date(), z.null()]),
+  /**
+   * Starts On
+   */
+  starts_on: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Ends On
+   */
+  ends_on: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * TrailStatus
+   */
   status: trailStatusSchema,
+  /**
+   * Stops
+   */
   stops: z.array(rewardsTrailStopPublicSchema),
 });

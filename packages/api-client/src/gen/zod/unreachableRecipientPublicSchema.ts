@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * UnreachableRecipientPublic
+ */
 export const unreachableRecipientPublicSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Email
+   */
   email: z.string(),
 });

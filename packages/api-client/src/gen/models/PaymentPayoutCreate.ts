@@ -7,26 +7,22 @@ export type PaymentPayoutCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minimum 1
    * @maximum 1000000000
-   * @type integer
    */
   amount_minor: number;
   /**
    * @pattern ^[A-Z]{3}$
    * @default 'XCD'
    * @example XCD
-   * @type string | undefined
    */
   currency?: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   reference: string;
   note?: string | null;
@@ -34,7 +30,6 @@ export type PaymentPayoutCreate = {
    * @description Client-generated id for this payout. Sending the same id again returns the original entry instead of recording a second payout; the same id with different details is a 409.
    *
    * Format: `uuid`
-   * @type string
    */
   request_id: string;
 };

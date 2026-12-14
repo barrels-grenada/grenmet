@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingCloseEvent } from "../clients/ticketingCloseEvent.js";
-import type {
-  TicketingCloseEventOptions,
-  TicketingCloseEventStatus200,
-  TicketingCloseEventStatus401,
-  TicketingCloseEventStatus403,
-  TicketingCloseEventStatus404,
-  TicketingCloseEventStatus422,
-} from "../models/TicketingCloseEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPublic } from "../models/TicketingEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCloseEventOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingCloseEventMutationKey = () =>
   [{ url: "/api/v1/ticketing/admin/events/:event_id/close" }] as const;
 
 export function ticketingCloseEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingCloseEventMutationKey();
   return mutationOptions<
-    TicketingCloseEventStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCloseEventStatus401
-      | TicketingCloseEventStatus403
-      | TicketingCloseEventStatus404
-      | TicketingCloseEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCloseEventOptions,
     TContext
@@ -52,25 +56,31 @@ export function ticketingCloseEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/events/{event_id}/close`
  * @description Closes the event: every scan answers event_closed, no new pairing is made, and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Closing a closed event changes nothing.
  * @summary Close a Printix event
- * {@link /api/v1/ticketing/admin/events/:event_id/close}
  */
 export function useTicketingCloseEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingCloseEventStatus200,
+      TicketingEventPublic,
       ResponseErrorConfig<
-        | TicketingCloseEventStatus401
-        | TicketingCloseEventStatus403
-        | TicketingCloseEventStatus404
-        | TicketingCloseEventStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingCloseEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function useTicketingCloseEvent<TContext>(
   const baseOptions = ticketingCloseEventMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingCloseEventStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCloseEventStatus401
-      | TicketingCloseEventStatus403
-      | TicketingCloseEventStatus404
-      | TicketingCloseEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCloseEventOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingCloseEventStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCloseEventStatus401
-      | TicketingCloseEventStatus403
-      | TicketingCloseEventStatus404
-      | TicketingCloseEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCloseEventOptions,
     TContext
@@ -111,12 +115,9 @@ export function useTicketingCloseEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingCloseEventStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingCloseEventStatus401
-      | TicketingCloseEventStatus403
-      | TicketingCloseEventStatus404
-      | TicketingCloseEventStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingCloseEventOptions,
     TContext

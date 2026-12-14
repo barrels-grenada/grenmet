@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * LocationPublic
+ */
 export const locationPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean(),
 });

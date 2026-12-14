@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsRecordManualPayment } from "../clients/paymentsRecordManualPayment.js";
-import type {
-  PaymentsRecordManualPaymentOptions,
-  PaymentsRecordManualPaymentStatus201,
-  PaymentsRecordManualPaymentStatus400,
-  PaymentsRecordManualPaymentStatus401,
-  PaymentsRecordManualPaymentStatus403,
-  PaymentsRecordManualPaymentStatus404,
-  PaymentsRecordManualPaymentStatus409,
-  PaymentsRecordManualPaymentStatus422,
-} from "../models/PaymentsRecordManualPayment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ManualPaymentCreate } from "../models/ManualPaymentCreate.js";
+import type { PaymentIntentPublic } from "../models/PaymentIntentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsRecordManualPaymentOptions = {
+  body: ManualPaymentCreate;
+  path: {
+    intent_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const paymentsRecordManualPaymentMutationKey = () =>
   [{ url: "/api/v1/payments/org/intents/:intent_id/manual-payments" }] as const;
 
 export function paymentsRecordManualPaymentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsRecordManualPaymentMutationKey();
   return mutationOptions<
-    PaymentsRecordManualPaymentStatus201,
+    PaymentIntentPublic,
     ResponseErrorConfig<
-      | PaymentsRecordManualPaymentStatus400
-      | PaymentsRecordManualPaymentStatus401
-      | PaymentsRecordManualPaymentStatus403
-      | PaymentsRecordManualPaymentStatus404
-      | PaymentsRecordManualPaymentStatus409
-      | PaymentsRecordManualPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsRecordManualPaymentOptions,
     TContext
@@ -58,27 +66,36 @@ export function paymentsRecordManualPaymentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/payments/org/intents/{intent_id}/manual-payments`
  * @description Staff confirm money received outside the card rail; the payment succeeds now. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: record it through that product.
  * @summary Record a cash, bank or cheque payment
- * {@link /api/v1/payments/org/intents/:intent_id/manual-payments}
  */
 export function usePaymentsRecordManualPayment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsRecordManualPaymentStatus201,
+      PaymentIntentPublic,
       ResponseErrorConfig<
-        | PaymentsRecordManualPaymentStatus400
-        | PaymentsRecordManualPaymentStatus401
-        | PaymentsRecordManualPaymentStatus403
-        | PaymentsRecordManualPaymentStatus404
-        | PaymentsRecordManualPaymentStatus409
-        | PaymentsRecordManualPaymentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       PaymentsRecordManualPaymentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function usePaymentsRecordManualPayment<TContext>(
   const baseOptions = paymentsRecordManualPaymentMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsRecordManualPaymentStatus201,
+    PaymentIntentPublic,
     ResponseErrorConfig<
-      | PaymentsRecordManualPaymentStatus400
-      | PaymentsRecordManualPaymentStatus401
-      | PaymentsRecordManualPaymentStatus403
-      | PaymentsRecordManualPaymentStatus404
-      | PaymentsRecordManualPaymentStatus409
-      | PaymentsRecordManualPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsRecordManualPaymentOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsRecordManualPaymentStatus201,
+    PaymentIntentPublic,
     ResponseErrorConfig<
-      | PaymentsRecordManualPaymentStatus400
-      | PaymentsRecordManualPaymentStatus401
-      | PaymentsRecordManualPaymentStatus403
-      | PaymentsRecordManualPaymentStatus404
-      | PaymentsRecordManualPaymentStatus409
-      | PaymentsRecordManualPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsRecordManualPaymentOptions,
     TContext
@@ -123,14 +140,14 @@ export function usePaymentsRecordManualPayment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsRecordManualPaymentStatus201,
+    PaymentIntentPublic,
     ResponseErrorConfig<
-      | PaymentsRecordManualPaymentStatus400
-      | PaymentsRecordManualPaymentStatus401
-      | PaymentsRecordManualPaymentStatus403
-      | PaymentsRecordManualPaymentStatus404
-      | PaymentsRecordManualPaymentStatus409
-      | PaymentsRecordManualPaymentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     PaymentsRecordManualPaymentOptions,
     TContext

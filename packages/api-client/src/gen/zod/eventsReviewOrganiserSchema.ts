@@ -10,31 +10,50 @@ import { organiserPublicSchema } from "./organiserPublicSchema.js";
 import { organiserReviewSchema } from "./organiserReviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organiser Id
+ */
 export const eventsReviewOrganiserPathOrganiserIdSchema = z.uuid();
 
+/**
+ * OrganiserPublic
+ */
 export const eventsReviewOrganiserStatus200Schema = organiserPublicSchema;
 
-export const eventsReviewOrganiserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsReviewOrganiserStatus401Schema = apiErrorSchema;
 
-export const eventsReviewOrganiserStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsReviewOrganiserStatus403Schema = apiErrorSchema;
 
-export const eventsReviewOrganiserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsReviewOrganiserStatus404Schema = apiErrorSchema;
 
-export const eventsReviewOrganiserStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsReviewOrganiserStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsReviewOrganiserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsrevieworganiser
+ */
 export const eventsReviewOrganiserStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,8 +71,11 @@ export const eventsReviewOrganiserErrorSchema = z.union([
   eventsReviewOrganiserStatus429Schema,
 ]);
 
+/**
+ * OrganiserReview
+ */
 export const eventsReviewOrganiserBodySchema = organiserReviewSchema;
 
 export const eventsReviewOrganiserPathSchema = z.object({
-  organiser_id: z.uuid(),
+  organiser_id: eventsReviewOrganiserPathOrganiserIdSchema,
 });

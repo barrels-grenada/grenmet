@@ -11,34 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsSellOutletTickets } from "../clients/eventsSellOutletTickets.js";
-import type {
-  EventsSellOutletTicketsOptions,
-  EventsSellOutletTicketsStatus201,
-  EventsSellOutletTicketsStatus401,
-  EventsSellOutletTicketsStatus403,
-  EventsSellOutletTicketsStatus404,
-  EventsSellOutletTicketsStatus409,
-  EventsSellOutletTicketsStatus422,
-  EventsSellOutletTicketsStatus429,
-} from "../models/EventsSellOutletTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OutletSale } from "../models/OutletSale.js";
+import type { OutletSaleCreate } from "../models/OutletSaleCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsSellOutletTicketsStatus429 = ApiError | ErrorMessage;
+
+type EventsSellOutletTicketsOptions = {
+  body: OutletSaleCreate;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsSellOutletTicketsMutationKey = () =>
   [{ url: "/api/v1/events/manage/:listing_id/outlet/sales" }] as const;
 
 export function eventsSellOutletTicketsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsSellOutletTicketsMutationKey();
   return mutationOptions<
-    EventsSellOutletTicketsStatus201,
+    OutletSale,
     ResponseErrorConfig<
-      | EventsSellOutletTicketsStatus401
-      | EventsSellOutletTicketsStatus403
-      | EventsSellOutletTicketsStatus404
-      | EventsSellOutletTicketsStatus409
-      | EventsSellOutletTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSellOutletTicketsStatus429
     >,
     EventsSellOutletTicketsOptions,
@@ -58,27 +69,36 @@ export function eventsSellOutletTicketsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/outlet/sales`
  * @description Issue tickets against the shared inventory and record the cash collected. Needs an open till. The buyer needs no account.
  * @summary Sell tickets for cash
- * {@link /api/v1/events/manage/:listing_id/outlet/sales}
  */
 export function useEventsSellOutletTickets<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsSellOutletTicketsStatus201,
+      OutletSale,
       ResponseErrorConfig<
-        | EventsSellOutletTicketsStatus401
-        | EventsSellOutletTicketsStatus403
-        | EventsSellOutletTicketsStatus404
-        | EventsSellOutletTicketsStatus409
-        | EventsSellOutletTicketsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsSellOutletTicketsStatus429
       >,
       EventsSellOutletTicketsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,13 +110,13 @@ export function useEventsSellOutletTickets<TContext>(
   const baseOptions = eventsSellOutletTicketsMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsSellOutletTicketsStatus201,
+    OutletSale,
     ResponseErrorConfig<
-      | EventsSellOutletTicketsStatus401
-      | EventsSellOutletTicketsStatus403
-      | EventsSellOutletTicketsStatus404
-      | EventsSellOutletTicketsStatus409
-      | EventsSellOutletTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSellOutletTicketsStatus429
     >,
     EventsSellOutletTicketsOptions,
@@ -104,13 +124,13 @@ export function useEventsSellOutletTickets<TContext>(
   >;
 
   return useMutation<
-    EventsSellOutletTicketsStatus201,
+    OutletSale,
     ResponseErrorConfig<
-      | EventsSellOutletTicketsStatus401
-      | EventsSellOutletTicketsStatus403
-      | EventsSellOutletTicketsStatus404
-      | EventsSellOutletTicketsStatus409
-      | EventsSellOutletTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSellOutletTicketsStatus429
     >,
     EventsSellOutletTicketsOptions,
@@ -123,13 +143,13 @@ export function useEventsSellOutletTickets<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsSellOutletTicketsStatus201,
+    OutletSale,
     ResponseErrorConfig<
-      | EventsSellOutletTicketsStatus401
-      | EventsSellOutletTicketsStatus403
-      | EventsSellOutletTicketsStatus404
-      | EventsSellOutletTicketsStatus409
-      | EventsSellOutletTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSellOutletTicketsStatus429
     >,
     EventsSellOutletTicketsOptions,

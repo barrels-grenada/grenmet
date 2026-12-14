@@ -4,37 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TransportUpdateRouteEntryOptions,
-  TransportUpdateRouteEntryResponses,
-} from "../models/TransportUpdateRouteEntry.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportRoute } from "../models/TransportRoute.js";
+import type { TransportRouteInput } from "../models/TransportRouteInput.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportUpdateRouteEntryResponses = {
+  "200": TransportRoute;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `PUT /api/v1/transport/routes/{route_id}`
  * @description Changes a route's number, name, description or active flag. Takes effect immediately.
  * @summary Update a route
- * {@link /api/v1/transport/routes/:route_id}
  */
 export function transportUpdateRouteEntry<ThrowOnError extends boolean = true>(
-  options: Options<TransportUpdateRouteEntryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TransportRouteInput;
+      path: {
+        route_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TransportUpdateRouteEntryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TransportUpdateRouteEntryResponses, ThrowOnError>
+  >(
+    apiClient<TransportUpdateRouteEntryResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/transport/routes/{route_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TransportUpdateRouteEntryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

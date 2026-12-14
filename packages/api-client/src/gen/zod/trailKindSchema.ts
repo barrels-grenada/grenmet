@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TrailKind
+ */
 export const trailKindSchema = z.enum(["parish", "festival", "custom"]);

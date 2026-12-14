@@ -5,28 +5,21 @@
 
 export type BookingEmailCodeConfirm = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   customer_email: string;
   /**
    * @description The 6-digit emailed code.
    * @pattern ^\d{6}$
-   * @type string
    */
   code: string;
 };

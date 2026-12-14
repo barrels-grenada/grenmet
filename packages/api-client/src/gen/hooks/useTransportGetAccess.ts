@@ -11,30 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { transportGetAccess } from "../clients/transportGetAccess.js";
-import type {
-  TransportGetAccessStatus200,
-  TransportGetAccessStatus401,
-  TransportGetAccessStatus422,
-} from "../models/TransportGetAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportAccess } from "../models/TransportAccess.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const transportGetAccessQueryKey = () =>
   [{ url: "/api/v1/transport/access" }] as const;
 
-type TransportGetAccessQueryKey = ReturnType<typeof transportGetAccessQueryKey>;
+export type TransportGetAccessQueryKey = ReturnType<
+  typeof transportGetAccessQueryKey
+>;
 
 export function transportGetAccessQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = transportGetAccessQueryKey();
   return queryOptions<
-    TransportGetAccessStatus200,
-    ResponseErrorConfig<
-      TransportGetAccessStatus401 | TransportGetAccessStatus422
-    >,
-    TransportGetAccessStatus200,
+    TransportAccess,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    TransportAccess,
     typeof queryKey
   >({
     queryKey,
@@ -49,29 +51,36 @@ export function transportGetAccessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/transport/access`
  * @description Returns which transport portal actions the signed-in user may take, so clients can show or hide controls. The API still enforces every permission.
  * @summary Get my transport permissions
- * {@link /api/v1/transport/access}
  */
 export function useTransportGetAccess<
-  TData = TransportGetAccessStatus200,
-  TQueryData = TransportGetAccessStatus200,
+  TData = TransportAccess,
+  TQueryData = TransportAccess,
   TQueryKey extends QueryKey = TransportGetAccessQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TransportGetAccessStatus200,
-        ResponseErrorConfig<
-          TransportGetAccessStatus401 | TransportGetAccessStatus422
-        >,
+        TransportAccess,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,12 +97,8 @@ export function useTransportGetAccess<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      TransportGetAccessStatus401 | TransportGetAccessStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

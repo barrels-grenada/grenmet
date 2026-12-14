@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgAddPriceOptions,
-  CommerceOrgAddPriceResponses,
-} from "../models/CommerceOrgAddPrice.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PriceCreate } from "../models/PriceCreate.js";
+import type { PricePublic } from "../models/PricePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgAddPriceResponses = {
+  "201": PricePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/commerce/org/products/{product_id}/prices`
  * @description Starts a new price for a product from ``effective_from`` (default now). Earlier prices are kept as history; a second price at the same instant is refused.
  * @summary Add price
- * {@link /api/v1/commerce/org/products/:product_id/prices}
  */
 export function commerceOrgAddPrice<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgAddPriceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PriceCreate;
+      path: {
+        product_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgAddPriceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CommerceOrgAddPriceResponses, ThrowOnError>>(
+    apiClient<CommerceOrgAddPriceResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/commerce/org/products/{product_id}/prices",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgAddPriceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

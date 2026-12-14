@@ -6,6 +6,7 @@ from pydantic import Field, field_validator
 
 from src.auth.models import RoleAssignmentScope, Title
 from src.auth.schemas import clean_name
+from src.hr.leave.models import LeaveType
 from src.models import BaseModel, UtcDateTime
 
 from .models import (
@@ -100,6 +101,8 @@ class HrMeEmploymentPublic(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     leave_balances: list[HrMeLeaveBalancePublic]
+    # Leave types that need a reason; the API refuses a submission without one.
+    leave_note_required_types: list[LeaveType]
 
 
 class DepartmentPublic(BaseModel):

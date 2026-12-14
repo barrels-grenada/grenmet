@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListExternalCalendars } from "../clients/bookingsListExternalCalendars.js";
-import type {
-  BookingsListExternalCalendarsOptions,
-  BookingsListExternalCalendarsStatus200,
-  BookingsListExternalCalendarsStatus400,
-  BookingsListExternalCalendarsStatus401,
-  BookingsListExternalCalendarsStatus403,
-  BookingsListExternalCalendarsStatus404,
-  BookingsListExternalCalendarsStatus422,
-} from "../models/BookingsListExternalCalendars.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ExternalCalendarFeedPublic } from "../models/ExternalCalendarFeedPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const bookingsListExternalCalendarsQueryKey = () =>
-  [{ url: "/api/v1/bookings/org/external-calendars" }] as const;
+type BookingsListExternalCalendarsOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type BookingsListExternalCalendarsQueryKey = ReturnType<
+type BookingsListExternalCalendarsStatus200 = ExternalCalendarFeedPublic[];
+
+export const bookingsListExternalCalendarsQueryKey = ({
+  headers,
+}: Omit<BookingsListExternalCalendarsOptions, "headers"> & {
+  headers?: BookingsListExternalCalendarsOptions["headers"];
+} = {}) => [{ url: "/api/v1/bookings/org/external-calendars" }] as const;
+
+export type BookingsListExternalCalendarsQueryKey = ReturnType<
   typeof bookingsListExternalCalendarsQueryKey
 >;
 
 export function bookingsListExternalCalendarsQueryOptions(
   { headers }: BookingsListExternalCalendarsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListExternalCalendarsQueryKey();
+  const queryKey = bookingsListExternalCalendarsQueryKey({ headers });
   return queryOptions<
     BookingsListExternalCalendarsStatus200,
     ResponseErrorConfig<
-      | BookingsListExternalCalendarsStatus400
-      | BookingsListExternalCalendarsStatus401
-      | BookingsListExternalCalendarsStatus403
-      | BookingsListExternalCalendarsStatus404
-      | BookingsListExternalCalendarsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsListExternalCalendarsStatus200,
     typeof queryKey
@@ -61,9 +69,9 @@ export function bookingsListExternalCalendarsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/external-calendars`
  * @description Each provider's external ICS calendar: when it last read, whether it is stale, and how many recurring series it could not expand. The address shows its host only.
  * @summary List external calendars
- * {@link /api/v1/bookings/org/external-calendars}
  */
 export function useBookingsListExternalCalendars<
   TData = BookingsListExternalCalendarsStatus200,
@@ -82,11 +90,7 @@ export function useBookingsListExternalCalendars<
       QueryObserverOptions<
         BookingsListExternalCalendarsStatus200,
         ResponseErrorConfig<
-          | BookingsListExternalCalendarsStatus400
-          | BookingsListExternalCalendarsStatus401
-          | BookingsListExternalCalendarsStatus403
-          | BookingsListExternalCalendarsStatus404
-          | BookingsListExternalCalendarsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useBookingsListExternalCalendars<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +117,8 @@ export function useBookingsListExternalCalendars<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? bookingsListExternalCalendarsQueryKey();
+    resolvedOptions?.queryKey ??
+    bookingsListExternalCalendarsQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +130,9 @@ export function useBookingsListExternalCalendars<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListExternalCalendarsStatus400
-      | BookingsListExternalCalendarsStatus401
-      | BookingsListExternalCalendarsStatus403
-      | BookingsListExternalCalendarsStatus404
-      | BookingsListExternalCalendarsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -3,7 +3,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 interface WranglerConfig {
-  env: { staging: { vars: Record<string, string> } };
+  assets: { run_worker_first?: boolean };
+  env: {
+    staging: {
+      assets: { run_worker_first?: boolean };
+      main?: string;
+      vars: Record<string, string>;
+    };
+  };
+  main: string;
   vars: Record<string, string>;
 }
 
@@ -35,5 +43,13 @@ describe("wrangler vars", () => {
       expect(vars.BARRELS_RUNTIME).toBe("workers");
       expect(vars.VISITOR_IP_PROXY_HOPS).toBe("1");
     }
+  });
+
+  // The staging password gate (#3638) is the staging entry point only.
+  it("gates staging through its own entry and leaves production plain", () => {
+    expect(config.main).toBe(".open-next/worker.js");
+    expect(config.assets.run_worker_first).toBeUndefined();
+    expect(config.env.staging.main).toBe("staging-worker.mjs");
+    expect(config.env.staging.assets.run_worker_first).toBe(true);
   });
 });

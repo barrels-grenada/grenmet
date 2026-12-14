@@ -11,41 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { billingDownloadInvoicePdf } from "../clients/billingDownloadInvoicePdf.js";
-import type {
-  BillingDownloadInvoicePdfOptions,
-  BillingDownloadInvoicePdfStatus200,
-  BillingDownloadInvoicePdfStatus401,
-  BillingDownloadInvoicePdfStatus403,
-  BillingDownloadInvoicePdfStatus404,
-  BillingDownloadInvoicePdfStatus422,
-} from "../models/BillingDownloadInvoicePdf.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingDownloadInvoicePdfOptions = {
+  body?: never;
+  path: {
+    invoice_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const billingDownloadInvoicePdfQueryKey = ({
   path,
 }: Omit<BillingDownloadInvoicePdfOptions, "headers">) =>
   [{ url: "/api/v1/billing/invoices/:invoice_id/pdf", params: path }] as const;
 
-type BillingDownloadInvoicePdfQueryKey = ReturnType<
+export type BillingDownloadInvoicePdfQueryKey = ReturnType<
   typeof billingDownloadInvoicePdfQueryKey
 >;
 
 export function billingDownloadInvoicePdfQueryOptions(
   { path }: BillingDownloadInvoicePdfOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = billingDownloadInvoicePdfQueryKey({ path });
   return queryOptions<
-    BillingDownloadInvoicePdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | BillingDownloadInvoicePdfStatus401
-      | BillingDownloadInvoicePdfStatus403
-      | BillingDownloadInvoicePdfStatus404
-      | BillingDownloadInvoicePdfStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BillingDownloadInvoicePdfStatus200,
+    Blob,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +65,13 @@ export function billingDownloadInvoicePdfQueryOptions(
 }
 
 /**
+ * `GET /api/v1/billing/invoices/{invoice_id}/pdf`
  * @description Render the invoice as a PDF on demand (drafts are watermarked).
  * @summary Download the invoice PDF
- * {@link /api/v1/billing/invoices/:invoice_id/pdf}
  */
 export function useBillingDownloadInvoicePdf<
-  TData = BillingDownloadInvoicePdfStatus200,
-  TQueryData = BillingDownloadInvoicePdfStatus200,
+  TData = Blob,
+  TQueryData = Blob,
   TQueryKey extends QueryKey = BillingDownloadInvoicePdfQueryKey,
 >(
   {
@@ -80,12 +84,9 @@ export function useBillingDownloadInvoicePdf<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BillingDownloadInvoicePdfStatus200,
+        Blob,
         ResponseErrorConfig<
-          | BillingDownloadInvoicePdfStatus401
-          | BillingDownloadInvoicePdfStatus403
-          | BillingDownloadInvoicePdfStatus404
-          | BillingDownloadInvoicePdfStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +94,16 @@ export function useBillingDownloadInvoicePdf<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +124,9 @@ export function useBillingDownloadInvoicePdf<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BillingDownloadInvoicePdfStatus401
-      | BillingDownloadInvoicePdfStatus403
-      | BillingDownloadInvoicePdfStatus404
-      | BillingDownloadInvoicePdfStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

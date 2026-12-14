@@ -5,7 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * AdmissionCreate
+ */
 export const admissionCreateSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().min(1).max(200),
-  idempotency_key: z.union([z.string().min(1).max(64), z.null()]).optional(),
+  /**
+   * Idempotency Key
+   */
+  idempotency_key: z
+    .union([z.string().min(1).max(64), z.null().nullable()])
+    .optional(),
 });

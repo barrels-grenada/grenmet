@@ -10,47 +10,68 @@ import { bookingCustomerNotesUpdateSchema } from "./bookingCustomerNotesUpdateSc
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const bookingsSetCustomerNotesPathCustomerIdSchema = z
-  .uuid()
-  .describe("The customer's id.");
+/**
+ * Customer Id
+ * The customer's id.
+ */
+export const bookingsSetCustomerNotesPathCustomerIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsSetCustomerNotesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingCustomerNotes
+ * The business's private notes about one customer (#2054). Staff only: never
+ * on a public page, an API-key read or an email.
+ */
 export const bookingsSetCustomerNotesStatus200Schema =
-  bookingCustomerNotesSchema.describe(
-    "The business's private notes about one customer (#2054). Staff only: never\non a public page, an API-key read or an email."
-  );
+  bookingCustomerNotesSchema;
 
-export const bookingsSetCustomerNotesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetCustomerNotesStatus400Schema = apiErrorSchema;
 
-export const bookingsSetCustomerNotesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetCustomerNotesStatus401Schema = apiErrorSchema;
 
-export const bookingsSetCustomerNotesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetCustomerNotesStatus403Schema = apiErrorSchema;
 
-export const bookingsSetCustomerNotesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetCustomerNotesStatus404Schema = apiErrorSchema;
 
-export const bookingsSetCustomerNotesStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetCustomerNotesStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsSetCustomerNotesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingssetcustomernotes
+ */
 export const bookingsSetCustomerNotesStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -69,18 +90,17 @@ export const bookingsSetCustomerNotesErrorSchema = z.union([
   bookingsSetCustomerNotesStatus429Schema,
 ]);
 
+/**
+ * BookingCustomerNotesUpdate
+ */
 export const bookingsSetCustomerNotesBodySchema =
   bookingCustomerNotesUpdateSchema;
 
 export const bookingsSetCustomerNotesPathSchema = z.object({
-  customer_id: z.uuid().describe("The customer's id."),
+  customer_id: bookingsSetCustomerNotesPathCustomerIdSchema,
 });
 
 export const bookingsSetCustomerNotesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsSetCustomerNotesHeaderXBarrelsOrganisationSchema,
 });

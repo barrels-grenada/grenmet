@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppGoogleCompleteOptions,
-  AuthAppGoogleCompleteResponses,
-} from "../models/AuthAppGoogleComplete.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { GoogleChallengePublic } from "../models/GoogleChallengePublic.js";
+import type { GoogleComplete } from "../models/GoogleComplete.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppGoogleCompleteResponses = {
+  "200": GoogleChallengePublic;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/google/complete`
  * @description Verify Google's callback and return a short-lived challenge to finish sign-in.
  * @summary Verify the Google callback for an app
- * {@link /api/v1/auth/apps/:app/google/complete}
  */
 export function authAppGoogleComplete<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppGoogleCompleteOptions, ThrowOnError>
+  options: Options<
+    {
+      body: GoogleComplete;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppGoogleCompleteResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAppGoogleCompleteResponses, ThrowOnError>
+  >(
+    apiClient<AuthAppGoogleCompleteResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/google/complete",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppGoogleCompleteResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

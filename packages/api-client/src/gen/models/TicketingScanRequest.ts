@@ -9,7 +9,6 @@ export type TicketingScanRequest = {
    * @minLength 1
    * @maxLength 256
    * @pattern ^[^\x00-\x1f\x7f]*$
-   * @type string
    */
   value: string;
 };

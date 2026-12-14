@@ -11,35 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsReplaceWorkingHours } from "../clients/bookingsReplaceWorkingHours.js";
-import type {
-  BookingsReplaceWorkingHoursOptions,
-  BookingsReplaceWorkingHoursStatus200,
-  BookingsReplaceWorkingHoursStatus400,
-  BookingsReplaceWorkingHoursStatus401,
-  BookingsReplaceWorkingHoursStatus403,
-  BookingsReplaceWorkingHoursStatus404,
-  BookingsReplaceWorkingHoursStatus409,
-  BookingsReplaceWorkingHoursStatus422,
-} from "../models/BookingsReplaceWorkingHours.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWorkingHoursUpdate } from "../models/BookingWorkingHoursUpdate.js";
+import type { BookingWorkingPeriodPublic } from "../models/BookingWorkingPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsReplaceWorkingHoursStatus200 = BookingWorkingPeriodPublic[];
+
+type BookingsReplaceWorkingHoursOptions = {
+  body: BookingWorkingHoursUpdate;
+  path: {
+    provider_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsReplaceWorkingHoursMutationKey = () =>
   [{ url: "/api/v1/bookings/org/providers/:provider_id/hours" }] as const;
 
 export function bookingsReplaceWorkingHoursMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsReplaceWorkingHoursMutationKey();
   return mutationOptions<
     BookingsReplaceWorkingHoursStatus200,
     ResponseErrorConfig<
-      | BookingsReplaceWorkingHoursStatus400
-      | BookingsReplaceWorkingHoursStatus401
-      | BookingsReplaceWorkingHoursStatus403
-      | BookingsReplaceWorkingHoursStatus404
-      | BookingsReplaceWorkingHoursStatus409
-      | BookingsReplaceWorkingHoursStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReplaceWorkingHoursOptions,
     TContext
@@ -58,27 +68,36 @@ export function bookingsReplaceWorkingHoursMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/bookings/org/providers/{provider_id}/hours`
  * @description Send the whole week. Several periods on one day make breaks between them; a day with no periods is a day off. A member needs `bookings.hours.replace` (owners and admins hold it).
  * @summary Replace a provider's weekly hours
- * {@link /api/v1/bookings/org/providers/:provider_id/hours}
  */
 export function useBookingsReplaceWorkingHours<TContext>(
   options: {
     mutation?: UseMutationOptions<
       BookingsReplaceWorkingHoursStatus200,
       ResponseErrorConfig<
-        | BookingsReplaceWorkingHoursStatus400
-        | BookingsReplaceWorkingHoursStatus401
-        | BookingsReplaceWorkingHoursStatus403
-        | BookingsReplaceWorkingHoursStatus404
-        | BookingsReplaceWorkingHoursStatus409
-        | BookingsReplaceWorkingHoursStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsReplaceWorkingHoursOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,12 +111,12 @@ export function useBookingsReplaceWorkingHours<TContext>(
   ) as UseMutationOptions<
     BookingsReplaceWorkingHoursStatus200,
     ResponseErrorConfig<
-      | BookingsReplaceWorkingHoursStatus400
-      | BookingsReplaceWorkingHoursStatus401
-      | BookingsReplaceWorkingHoursStatus403
-      | BookingsReplaceWorkingHoursStatus404
-      | BookingsReplaceWorkingHoursStatus409
-      | BookingsReplaceWorkingHoursStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReplaceWorkingHoursOptions,
     TContext
@@ -106,12 +125,12 @@ export function useBookingsReplaceWorkingHours<TContext>(
   return useMutation<
     BookingsReplaceWorkingHoursStatus200,
     ResponseErrorConfig<
-      | BookingsReplaceWorkingHoursStatus400
-      | BookingsReplaceWorkingHoursStatus401
-      | BookingsReplaceWorkingHoursStatus403
-      | BookingsReplaceWorkingHoursStatus404
-      | BookingsReplaceWorkingHoursStatus409
-      | BookingsReplaceWorkingHoursStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReplaceWorkingHoursOptions,
     TContext
@@ -125,12 +144,12 @@ export function useBookingsReplaceWorkingHours<TContext>(
   ) as UseMutationResult<
     BookingsReplaceWorkingHoursStatus200,
     ResponseErrorConfig<
-      | BookingsReplaceWorkingHoursStatus400
-      | BookingsReplaceWorkingHoursStatus401
-      | BookingsReplaceWorkingHoursStatus403
-      | BookingsReplaceWorkingHoursStatus404
-      | BookingsReplaceWorkingHoursStatus409
-      | BookingsReplaceWorkingHoursStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsReplaceWorkingHoursOptions,
     TContext

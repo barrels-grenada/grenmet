@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCreatePublicBooking } from "../clients/bookingsCreatePublicBooking.js";
-import type {
-  BookingsCreatePublicBookingOptions,
-  BookingsCreatePublicBookingStatus201,
-  BookingsCreatePublicBookingStatus400,
-  BookingsCreatePublicBookingStatus403,
-  BookingsCreatePublicBookingStatus404,
-  BookingsCreatePublicBookingStatus409,
-  BookingsCreatePublicBookingStatus422,
-  BookingsCreatePublicBookingStatus503,
-} from "../models/BookingsCreatePublicBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingPublicCreate } from "../models/BookingPublicCreate.js";
+import type { BookingPublicReceipt } from "../models/BookingPublicReceipt.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreatePublicBookingOptions = {
+  body: BookingPublicCreate;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const bookingsCreatePublicBookingMutationKey = () =>
   [{ url: "/api/v1/bookings/public/:slug/bookings" }] as const;
 
 export function bookingsCreatePublicBookingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCreatePublicBookingMutationKey();
   return mutationOptions<
-    BookingsCreatePublicBookingStatus201,
+    BookingPublicReceipt,
     ResponseErrorConfig<
-      | BookingsCreatePublicBookingStatus400
-      | BookingsCreatePublicBookingStatus403
-      | BookingsCreatePublicBookingStatus404
-      | BookingsCreatePublicBookingStatus409
-      | BookingsCreatePublicBookingStatus422
-      | BookingsCreatePublicBookingStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     BookingsCreatePublicBookingOptions,
     TContext
@@ -58,27 +66,36 @@ export function bookingsCreatePublicBookingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/bookings`
  * @description Books an open slot without an account. Requires an `Idempotency-Key` header: repeating the request with the same key and body replays the first answer (header `Idempotency-Replayed: true`), the same key with a different body is 409. Turnstile is always required (a site's policy cannot turn it off). If Cloudflare cannot be reached, the booking is accepted only with a valid `email_proof`; otherwise it answers 503 and can be retried. A slot that was taken answers 409. The response carries the manage token once; only its hash is stored. Confirmation emails are queued on the outbox. Unknown, disabled and unentitled pages answer 404.
  * @summary Book a slot
- * {@link /api/v1/bookings/public/:slug/bookings}
  */
 export function useBookingsCreatePublicBooking<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCreatePublicBookingStatus201,
+      BookingPublicReceipt,
       ResponseErrorConfig<
-        | BookingsCreatePublicBookingStatus400
-        | BookingsCreatePublicBookingStatus403
-        | BookingsCreatePublicBookingStatus404
-        | BookingsCreatePublicBookingStatus409
-        | BookingsCreatePublicBookingStatus422
-        | BookingsCreatePublicBookingStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | unknown
       >,
       BookingsCreatePublicBookingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useBookingsCreatePublicBooking<TContext>(
   const baseOptions = bookingsCreatePublicBookingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCreatePublicBookingStatus201,
+    BookingPublicReceipt,
     ResponseErrorConfig<
-      | BookingsCreatePublicBookingStatus400
-      | BookingsCreatePublicBookingStatus403
-      | BookingsCreatePublicBookingStatus404
-      | BookingsCreatePublicBookingStatus409
-      | BookingsCreatePublicBookingStatus422
-      | BookingsCreatePublicBookingStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     BookingsCreatePublicBookingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsCreatePublicBookingStatus201,
+    BookingPublicReceipt,
     ResponseErrorConfig<
-      | BookingsCreatePublicBookingStatus400
-      | BookingsCreatePublicBookingStatus403
-      | BookingsCreatePublicBookingStatus404
-      | BookingsCreatePublicBookingStatus409
-      | BookingsCreatePublicBookingStatus422
-      | BookingsCreatePublicBookingStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     BookingsCreatePublicBookingOptions,
     TContext
@@ -123,14 +140,14 @@ export function useBookingsCreatePublicBooking<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCreatePublicBookingStatus201,
+    BookingPublicReceipt,
     ResponseErrorConfig<
-      | BookingsCreatePublicBookingStatus400
-      | BookingsCreatePublicBookingStatus403
-      | BookingsCreatePublicBookingStatus404
-      | BookingsCreatePublicBookingStatus409
-      | BookingsCreatePublicBookingStatus422
-      | BookingsCreatePublicBookingStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     BookingsCreatePublicBookingOptions,
     TContext

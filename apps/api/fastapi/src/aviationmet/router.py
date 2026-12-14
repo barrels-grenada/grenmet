@@ -7,6 +7,10 @@ needs the ``aviationmet`` entitlement and the caller the key each route names:
 - ``aviationmet.warnings.write``: draft and edit warnings;
 - ``aviationmet.warnings.check``: the second-person check;
 - ``aviationmet.warnings.issue``: issue a checked warning;
+- ``aviationmet.warnings.write`` also discards a draft (its drafter only);
+- ``aviationmet.warnings.amend``: start an amendment of an issued warning (a
+  new draft; its check and issue follow the usual rules). Held by every default
+  bundle that holds issue;
 - ``aviationmet.warnings.cancel``: cancel an issued warning. Every default
   bundle that holds issue also holds cancel, so a false warning can always be
   withdrawn.
@@ -55,6 +59,10 @@ Issuer = Annotated[
 ]
 Canceller = Annotated[
     OrgContext, Depends(require_org_permission("aviationmet.warnings.cancel"))
+]
+
+Amender = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.warnings.amend"))
 ]
 
 NO_REASON = WarningCancel()
@@ -283,6 +291,56 @@ async def cancel_warning(
         warning_id=warning_id,
         actor=org.user,
         reason=payload.reason,
+    )
+    await session.commit()
+    return await _detailed(session, warning)
+
+
+@router.post(
+    "/org/warnings/{warning_id}/amend",
+    response_model=WarningDetail,
+    status_code=status.HTTP_201_CREATED,
+    summary="Amend an issued warning",
+    description=(
+        "Creates a draft copied from the issued warning, owned by the caller, "
+        "that supersedes it. Edit, check and issue it as any draft; issuing it "
+        "marks this warning superseded and publishes the `amended` event. One "
+        "open amendment per warning (409), and only an issued warning that has "
+        "not ended can be amended (409)."
+    ),
+    operation_id="aviationmetAmendWarning",
+    responses=WRITE_ERRORS,
+)
+async def amend_warning(*, session: SessionDep, org: Amender, warning_id: str) -> Any:
+    warning = await service.amend_warning(
+        session,
+        organisation_id=org.organisation_id,
+        warning_id=warning_id,
+        actor=org.user,
+    )
+    await session.commit()
+    return await _detailed(session, warning)
+
+
+@router.post(
+    "/org/warnings/{warning_id}/discard",
+    response_model=WarningDetail,
+    summary="Discard a draft",
+    description=(
+        "Sets a draft aside; the record is kept with status `discarded`. Only the "
+        "person who drafted it may (403 otherwise), and only while it is a draft "
+        "(409 once checked, issued or ended). Discarding an amendment draft lets "
+        "the issued warning be amended again."
+    ),
+    operation_id="aviationmetDiscardWarning",
+    responses=WRITE_ERRORS,
+)
+async def discard_warning(*, session: SessionDep, org: Writer, warning_id: str) -> Any:
+    warning = await service.discard_warning(
+        session,
+        organisation_id=org.organisation_id,
+        warning_id=warning_id,
+        actor=org.user,
     )
     await session.commit()
     return await _detailed(session, warning)

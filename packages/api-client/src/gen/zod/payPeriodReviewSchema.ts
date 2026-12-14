@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PayPeriodReview
+ */
 export const payPeriodReviewSchema = z.object({
-  comments: z.union([z.string().max(1000), z.null()]).optional(),
+  /**
+   * Comments
+   */
+  comments: z.union([z.string().max(1000), z.null().nullable()]).optional(),
 });

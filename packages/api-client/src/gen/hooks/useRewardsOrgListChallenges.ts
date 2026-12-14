@@ -11,41 +11,52 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsOrgListChallenges } from "../clients/rewardsOrgListChallenges.js";
-import type {
-  RewardsOrgListChallengesOptions,
-  RewardsOrgListChallengesStatus200,
-  RewardsOrgListChallengesStatus400,
-  RewardsOrgListChallengesStatus401,
-  RewardsOrgListChallengesStatus403,
-  RewardsOrgListChallengesStatus404,
-  RewardsOrgListChallengesStatus409,
-  RewardsOrgListChallengesStatus422,
-} from "../models/RewardsOrgListChallenges.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsChallengePublic } from "../models/RewardsChallengePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const rewardsOrgListChallengesQueryKey = () =>
-  [{ url: "/api/v1/rewards/org/challenges" }] as const;
+type RewardsOrgListChallengesOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type RewardsOrgListChallengesQueryKey = ReturnType<
+type RewardsOrgListChallengesStatus200 = RewardsChallengePublic[];
+
+export const rewardsOrgListChallengesQueryKey = ({
+  headers,
+}: Omit<RewardsOrgListChallengesOptions, "headers"> & {
+  headers?: RewardsOrgListChallengesOptions["headers"];
+} = {}) => [{ url: "/api/v1/rewards/org/challenges" }] as const;
+
+export type RewardsOrgListChallengesQueryKey = ReturnType<
   typeof rewardsOrgListChallengesQueryKey
 >;
 
 export function rewardsOrgListChallengesQueryOptions(
   { headers }: RewardsOrgListChallengesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = rewardsOrgListChallengesQueryKey();
+  const queryKey = rewardsOrgListChallengesQueryKey({ headers });
   return queryOptions<
     RewardsOrgListChallengesStatus200,
     ResponseErrorConfig<
-      | RewardsOrgListChallengesStatus400
-      | RewardsOrgListChallengesStatus401
-      | RewardsOrgListChallengesStatus403
-      | RewardsOrgListChallengesStatus404
-      | RewardsOrgListChallengesStatus409
-      | RewardsOrgListChallengesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgListChallengesStatus200,
     typeof queryKey
@@ -63,9 +74,9 @@ export function rewardsOrgListChallengesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/org/challenges`
  * @description Collective progress only. Answers 404 while its feature flag is off.
  * @summary List my organisation's challenges
- * {@link /api/v1/rewards/org/challenges}
  */
 export function useRewardsOrgListChallenges<
   TData = RewardsOrgListChallengesStatus200,
@@ -84,12 +95,12 @@ export function useRewardsOrgListChallenges<
       QueryObserverOptions<
         RewardsOrgListChallengesStatus200,
         ResponseErrorConfig<
-          | RewardsOrgListChallengesStatus400
-          | RewardsOrgListChallengesStatus401
-          | RewardsOrgListChallengesStatus403
-          | RewardsOrgListChallengesStatus404
-          | RewardsOrgListChallengesStatus409
-          | RewardsOrgListChallengesStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -97,7 +108,16 @@ export function useRewardsOrgListChallenges<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,7 +127,8 @@ export function useRewardsOrgListChallenges<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? rewardsOrgListChallengesQueryKey();
+    resolvedOptions?.queryKey ??
+    rewardsOrgListChallengesQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -119,16 +140,14 @@ export function useRewardsOrgListChallenges<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsOrgListChallengesStatus400
-      | RewardsOrgListChallengesStatus401
-      | RewardsOrgListChallengesStatus403
-      | RewardsOrgListChallengesStatus404
-      | RewardsOrgListChallengesStatus409
-      | RewardsOrgListChallengesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

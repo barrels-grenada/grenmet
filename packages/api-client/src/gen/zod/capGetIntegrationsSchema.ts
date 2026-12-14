@@ -7,23 +7,31 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Capgetintegrations
+ */
 export const capGetIntegrationsStatus200Schema = z.record(
   z.string(),
   z.array(z.looseObject({}))
 );
 
-export const capGetIntegrationsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetIntegrationsStatus401Schema = apiErrorSchema;
 
-export const capGetIntegrationsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetIntegrationsStatus403Schema = apiErrorSchema;
 
-export const capGetIntegrationsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetIntegrationsStatus422Schema = validationErrorResponseSchema;
 
 export const capGetIntegrationsResponseSchema =
   capGetIntegrationsStatus200Schema;

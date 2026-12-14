@@ -6,20 +6,68 @@
 import * as z from "zod";
 import { caseActionStatusSchema } from "./caseActionStatusSchema.js";
 
+/**
+ * CaseActionPublic
+ */
 export const caseActionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Case Id
+   */
   case_id: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
-  description: z.union([z.string(), z.null()]),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Owner User Id
+   */
   owner_user_id: z.uuid(),
-  owner_name: z.union([z.string(), z.null()]),
+  /**
+   * Owner Name
+   */
+  owner_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Due Date
+   */
   due_date: z.iso.date(),
+  /**
+   * Overdue
+   */
   overdue: z.boolean(),
+  /**
+   * CaseActionStatus
+   */
   status: caseActionStatusSchema,
-  progress_note: z.union([z.string(), z.null()]),
-  done_at: z.union([z.iso.datetime(), z.null()]),
-  verified_by: z.union([z.uuid(), z.null()]),
-  verified_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Progress Note
+   */
+  progress_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Done At
+   */
+  done_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Verified By
+   */
+  verified_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Verified At
+   */
+  verified_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

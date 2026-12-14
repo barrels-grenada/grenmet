@@ -11,16 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxproductsUpdateTropicalSystem } from "../clients/wxproductsUpdateTropicalSystem.js";
-import type {
-  WxproductsUpdateTropicalSystemOptions,
-  WxproductsUpdateTropicalSystemStatus200,
-  WxproductsUpdateTropicalSystemStatus401,
-  WxproductsUpdateTropicalSystemStatus403,
-  WxproductsUpdateTropicalSystemStatus404,
-  WxproductsUpdateTropicalSystemStatus409,
-  WxproductsUpdateTropicalSystemStatus422,
-  WxproductsUpdateTropicalSystemStatus503,
-} from "../models/WxproductsUpdateTropicalSystem.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemRead } from "../models/TropicalSystemRead.js";
+import type { TropicalSystemUpdate } from "../models/TropicalSystemUpdate.js";
+
+type WxproductsUpdateTropicalSystemOptions = {
+  body: TropicalSystemUpdate;
+  path: {
+    system_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsUpdateTropicalSystemMutationKey = () =>
   [{ url: "/api/v1/wxproducts/tropical-systems/:system_id" }] as const;
@@ -29,19 +31,22 @@ export function wxproductsUpdateTropicalSystemMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxproductsUpdateTropicalSystemMutationKey();
   return mutationOptions<
-    WxproductsUpdateTropicalSystemStatus200,
+    TropicalSystemRead,
     ResponseErrorConfig<
-      | WxproductsUpdateTropicalSystemStatus401
-      | WxproductsUpdateTropicalSystemStatus403
-      | WxproductsUpdateTropicalSystemStatus404
-      | WxproductsUpdateTropicalSystemStatus409
-      | WxproductsUpdateTropicalSystemStatus422
-      | WxproductsUpdateTropicalSystemStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsUpdateTropicalSystemOptions,
     TContext
@@ -59,27 +64,36 @@ export function wxproductsUpdateTropicalSystemMutationOptions<
 }
 
 /**
+ * `PATCH /api/v1/wxproducts/tropical-systems/{system_id}`
  * @description Rename it, link NHC identifiers, close it (dissipated, merged, out of area or duplicate) or reopen it. A merged system names the system it continues as.
  * @summary Update a tracked tropical system
- * {@link /api/v1/wxproducts/tropical-systems/:system_id}
  */
 export function useWxproductsUpdateTropicalSystem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxproductsUpdateTropicalSystemStatus200,
+      TropicalSystemRead,
       ResponseErrorConfig<
-        | WxproductsUpdateTropicalSystemStatus401
-        | WxproductsUpdateTropicalSystemStatus403
-        | WxproductsUpdateTropicalSystemStatus404
-        | WxproductsUpdateTropicalSystemStatus409
-        | WxproductsUpdateTropicalSystemStatus422
-        | WxproductsUpdateTropicalSystemStatus503
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
       >,
       WxproductsUpdateTropicalSystemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +105,28 @@ export function useWxproductsUpdateTropicalSystem<TContext>(
   const baseOptions = wxproductsUpdateTropicalSystemMutationOptions(
     config
   ) as UseMutationOptions<
-    WxproductsUpdateTropicalSystemStatus200,
+    TropicalSystemRead,
     ResponseErrorConfig<
-      | WxproductsUpdateTropicalSystemStatus401
-      | WxproductsUpdateTropicalSystemStatus403
-      | WxproductsUpdateTropicalSystemStatus404
-      | WxproductsUpdateTropicalSystemStatus409
-      | WxproductsUpdateTropicalSystemStatus422
-      | WxproductsUpdateTropicalSystemStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsUpdateTropicalSystemOptions,
     TContext
   >;
 
   return useMutation<
-    WxproductsUpdateTropicalSystemStatus200,
+    TropicalSystemRead,
     ResponseErrorConfig<
-      | WxproductsUpdateTropicalSystemStatus401
-      | WxproductsUpdateTropicalSystemStatus403
-      | WxproductsUpdateTropicalSystemStatus404
-      | WxproductsUpdateTropicalSystemStatus409
-      | WxproductsUpdateTropicalSystemStatus422
-      | WxproductsUpdateTropicalSystemStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsUpdateTropicalSystemOptions,
     TContext
@@ -124,14 +138,14 @@ export function useWxproductsUpdateTropicalSystem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxproductsUpdateTropicalSystemStatus200,
+    TropicalSystemRead,
     ResponseErrorConfig<
-      | WxproductsUpdateTropicalSystemStatus401
-      | WxproductsUpdateTropicalSystemStatus403
-      | WxproductsUpdateTropicalSystemStatus404
-      | WxproductsUpdateTropicalSystemStatus409
-      | WxproductsUpdateTropicalSystemStatus422
-      | WxproductsUpdateTropicalSystemStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsUpdateTropicalSystemOptions,
     TContext

@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgAddPrice } from "../clients/commerceOrgAddPrice.js";
-import type {
-  CommerceOrgAddPriceOptions,
-  CommerceOrgAddPriceStatus201,
-  CommerceOrgAddPriceStatus400,
-  CommerceOrgAddPriceStatus401,
-  CommerceOrgAddPriceStatus403,
-  CommerceOrgAddPriceStatus404,
-  CommerceOrgAddPriceStatus409,
-  CommerceOrgAddPriceStatus422,
-} from "../models/CommerceOrgAddPrice.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PriceCreate } from "../models/PriceCreate.js";
+import type { PricePublic } from "../models/PricePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgAddPriceOptions = {
+  body: PriceCreate;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const commerceOrgAddPriceMutationKey = () =>
   [{ url: "/api/v1/commerce/org/products/:product_id/prices" }] as const;
 
 export function commerceOrgAddPriceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgAddPriceMutationKey();
   return mutationOptions<
-    CommerceOrgAddPriceStatus201,
+    PricePublic,
     ResponseErrorConfig<
-      | CommerceOrgAddPriceStatus400
-      | CommerceOrgAddPriceStatus401
-      | CommerceOrgAddPriceStatus403
-      | CommerceOrgAddPriceStatus404
-      | CommerceOrgAddPriceStatus409
-      | CommerceOrgAddPriceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgAddPriceOptions,
     TContext
@@ -58,27 +67,36 @@ export function commerceOrgAddPriceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/commerce/org/products/{product_id}/prices`
  * @description Starts a new price for a product from ``effective_from`` (default now). Earlier prices are kept as history; a second price at the same instant is refused.
  * @summary Add price
- * {@link /api/v1/commerce/org/products/:product_id/prices}
  */
 export function useCommerceOrgAddPrice<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgAddPriceStatus201,
+      PricePublic,
       ResponseErrorConfig<
-        | CommerceOrgAddPriceStatus400
-        | CommerceOrgAddPriceStatus401
-        | CommerceOrgAddPriceStatus403
-        | CommerceOrgAddPriceStatus404
-        | CommerceOrgAddPriceStatus409
-        | CommerceOrgAddPriceStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CommerceOrgAddPriceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +108,28 @@ export function useCommerceOrgAddPrice<TContext>(
   const baseOptions = commerceOrgAddPriceMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgAddPriceStatus201,
+    PricePublic,
     ResponseErrorConfig<
-      | CommerceOrgAddPriceStatus400
-      | CommerceOrgAddPriceStatus401
-      | CommerceOrgAddPriceStatus403
-      | CommerceOrgAddPriceStatus404
-      | CommerceOrgAddPriceStatus409
-      | CommerceOrgAddPriceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgAddPriceOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgAddPriceStatus201,
+    PricePublic,
     ResponseErrorConfig<
-      | CommerceOrgAddPriceStatus400
-      | CommerceOrgAddPriceStatus401
-      | CommerceOrgAddPriceStatus403
-      | CommerceOrgAddPriceStatus404
-      | CommerceOrgAddPriceStatus409
-      | CommerceOrgAddPriceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgAddPriceOptions,
     TContext
@@ -123,14 +141,14 @@ export function useCommerceOrgAddPrice<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgAddPriceStatus201,
+    PricePublic,
     ResponseErrorConfig<
-      | CommerceOrgAddPriceStatus400
-      | CommerceOrgAddPriceStatus401
-      | CommerceOrgAddPriceStatus403
-      | CommerceOrgAddPriceStatus404
-      | CommerceOrgAddPriceStatus409
-      | CommerceOrgAddPriceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgAddPriceOptions,
     TContext

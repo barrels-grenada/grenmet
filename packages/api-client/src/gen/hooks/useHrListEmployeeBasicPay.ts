@@ -11,45 +11,52 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListEmployeeBasicPay } from "../clients/hrListEmployeeBasicPay.js";
-import type {
-  HrListEmployeeBasicPayOptions,
-  HrListEmployeeBasicPayStatus200,
-  HrListEmployeeBasicPayStatus400,
-  HrListEmployeeBasicPayStatus401,
-  HrListEmployeeBasicPayStatus403,
-  HrListEmployeeBasicPayStatus404,
-  HrListEmployeeBasicPayStatus409,
-  HrListEmployeeBasicPayStatus422,
-} from "../models/HrListEmployeeBasicPay.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeBasicPaysPublic } from "../models/EmployeeBasicPaysPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListEmployeeBasicPayOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    organisation_id: string;
+    user_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrListEmployeeBasicPayQueryKey = ({
   query,
 }: Omit<HrListEmployeeBasicPayOptions, "headers">) =>
   [{ url: "/api/v1/hr/payroll/basic-pay" }, ...(query ? [query] : [])] as const;
 
-type HrListEmployeeBasicPayQueryKey = ReturnType<
+export type HrListEmployeeBasicPayQueryKey = ReturnType<
   typeof hrListEmployeeBasicPayQueryKey
 >;
 
 export function hrListEmployeeBasicPayQueryOptions(
   { query }: HrListEmployeeBasicPayOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListEmployeeBasicPayQueryKey({ query });
   return queryOptions<
-    HrListEmployeeBasicPayStatus200,
+    EmployeeBasicPaysPublic,
     ResponseErrorConfig<
-      | HrListEmployeeBasicPayStatus400
-      | HrListEmployeeBasicPayStatus401
-      | HrListEmployeeBasicPayStatus403
-      | HrListEmployeeBasicPayStatus404
-      | HrListEmployeeBasicPayStatus409
-      | HrListEmployeeBasicPayStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListEmployeeBasicPayStatus200,
+    EmployeeBasicPaysPublic,
     typeof queryKey
   >({
     queryKey,
@@ -65,13 +72,13 @@ export function hrListEmployeeBasicPayQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/basic-pay`
  * @description Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
  * @summary List dated basic pay
- * {@link /api/v1/hr/payroll/basic-pay}
  */
 export function useHrListEmployeeBasicPay<
-  TData = HrListEmployeeBasicPayStatus200,
-  TQueryData = HrListEmployeeBasicPayStatus200,
+  TData = EmployeeBasicPaysPublic,
+  TQueryData = EmployeeBasicPaysPublic,
   TQueryKey extends QueryKey = HrListEmployeeBasicPayQueryKey,
 >(
   {
@@ -84,14 +91,14 @@ export function useHrListEmployeeBasicPay<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListEmployeeBasicPayStatus200,
+        EmployeeBasicPaysPublic,
         ResponseErrorConfig<
-          | HrListEmployeeBasicPayStatus400
-          | HrListEmployeeBasicPayStatus401
-          | HrListEmployeeBasicPayStatus403
-          | HrListEmployeeBasicPayStatus404
-          | HrListEmployeeBasicPayStatus409
-          | HrListEmployeeBasicPayStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +106,16 @@ export function useHrListEmployeeBasicPay<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,16 +137,14 @@ export function useHrListEmployeeBasicPay<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListEmployeeBasicPayStatus400
-      | HrListEmployeeBasicPayStatus401
-      | HrListEmployeeBasicPayStatus403
-      | HrListEmployeeBasicPayStatus404
-      | HrListEmployeeBasicPayStatus409
-      | HrListEmployeeBasicPayStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

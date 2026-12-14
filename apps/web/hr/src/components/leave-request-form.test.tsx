@@ -1,3 +1,4 @@
+import type { LeaveType } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
@@ -30,6 +31,7 @@ const READY: CoApproverChoices = {
 function renderForm(
   props: {
     coApprovers?: CoApproverChoices;
+    noteRequiredTypes?: LeaveType[];
     signature?: SignatureChoice;
     signatureHref?: string;
   } = {}
@@ -38,6 +40,7 @@ function renderForm(
     <LeaveRequestForm
       coApprovers={props.coApprovers ?? READY}
       departmentName="Forecasting"
+      noteRequiredTypes={props.noteRequiredTypes ?? ["OTHER", "JURY_DUTY"]}
       orgSlug="gaa"
       signature={props.signature ?? SAVED}
       signatureHref={props.signatureHref}
@@ -111,6 +114,14 @@ describe("LeaveRequestForm", () => {
     expect(
       screen.getByText("Enter the jury summons reference.")
     ).toBeInTheDocument();
+  });
+
+  it("takes which types need a reason from the API, not from a copy", () => {
+    renderForm({ noteRequiredTypes: ["VACATION"] });
+    fill({ type: "JURY_DUTY" });
+    expect(screen.getByLabelText("Note (optional)")).not.toBeRequired();
+    fill({ type: "VACATION" });
+    expect(screen.getByLabelText("Reason")).toBeRequired();
   });
 
   it("shows the API's error and keeps the form", async () => {

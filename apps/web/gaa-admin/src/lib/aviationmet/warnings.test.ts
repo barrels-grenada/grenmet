@@ -246,6 +246,18 @@ describe("second-person rules and status", () => {
   });
 });
 
+describe("statusLabel for ended statuses", () => {
+  it("reads superseded and discarded warnings as such, not Expired", () => {
+    expect(statusLabel(warning({ status: "superseded" }), NOW)).toBe(
+      "Superseded"
+    );
+    expect(statusLabel(warning({ status: "discarded" }), NOW)).toBe(
+      "Discarded"
+    );
+    expect(statusLabel(warning({ status: "expired" }), NOW)).toBe("Expired");
+  });
+});
+
 describe("deskAccess", () => {
   it("shows nothing while access is unknown", () => {
     expect(deskAccess(undefined)).toEqual({

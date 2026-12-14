@@ -7,11 +7,32 @@ import * as z from "zod";
 import { intentStatusSchema } from "./intentStatusSchema.js";
 import { providerKeySchema } from "./providerKeySchema.js";
 
+/**
+ * OrgOrderPayment
+ */
 export const orgOrderPaymentSchema = z.object({
+  /**
+   * Intent Id
+   */
   intent_id: z.uuid(),
+  /**
+   * ProviderKey
+   */
   provider: providerKeySchema,
+  /**
+   * IntentStatus
+   */
   status: intentStatusSchema,
+  /**
+   * Captured Minor
+   */
   captured_minor: z.int(),
+  /**
+   * Refunded Minor
+   */
   refunded_minor: z.int(),
+  /**
+   * Refundable Minor
+   */
   refundable_minor: z.int(),
 });

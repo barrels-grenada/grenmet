@@ -5,16 +5,13 @@
 
 /**
  * @description One ingested GOES image, with only fields that are safe to publish.
- * @type object
  */
 export type PublicSatelliteImage = {
   id: number;
   product: string;
   title: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   observed_at: string;
   image_url: string;

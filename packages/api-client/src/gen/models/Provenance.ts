@@ -5,7 +5,6 @@
 
 /**
  * @description Where a value came from. Always external: these are not GMS products.
- * @type object
  */
 export type Provenance = {
   source: string;
@@ -13,7 +12,6 @@ export type Provenance = {
   fetched_at?: string | null;
   /**
    * @default 'external'
-   * @type string | undefined
    */
   status?: "external";
 };

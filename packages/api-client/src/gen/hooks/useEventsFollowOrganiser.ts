@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsFollowOrganiser } from "../clients/eventsFollowOrganiser.js";
-import type {
-  EventsFollowOrganiserOptions,
-  EventsFollowOrganiserStatus204,
-  EventsFollowOrganiserStatus401,
-  EventsFollowOrganiserStatus404,
-  EventsFollowOrganiserStatus422,
-  EventsFollowOrganiserStatus429,
-} from "../models/EventsFollowOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsFollowOrganiserStatus429 = ApiError | ErrorMessage;
+
+type EventsFollowOrganiserOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsFollowOrganiserMutationKey = () =>
   [{ url: "/api/v1/events/organisers/:slug/follow" }] as const;
 
 export function eventsFollowOrganiserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsFollowOrganiserMutationKey();
   return mutationOptions<
-    EventsFollowOrganiserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsFollowOrganiserStatus401
-      | EventsFollowOrganiserStatus404
-      | EventsFollowOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsFollowOrganiserStatus429
     >,
     EventsFollowOrganiserOptions,
@@ -52,25 +61,34 @@ export function eventsFollowOrganiserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/events/organisers/{slug}/follow`
  * @description Follow to hear about new events. Idempotent.
  * @summary Follow an organiser
- * {@link /api/v1/events/organisers/:slug/follow}
  */
 export function useEventsFollowOrganiser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsFollowOrganiserStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsFollowOrganiserStatus401
-        | EventsFollowOrganiserStatus404
-        | EventsFollowOrganiserStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsFollowOrganiserStatus429
       >,
       EventsFollowOrganiserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useEventsFollowOrganiser<TContext>(
   const baseOptions = eventsFollowOrganiserMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsFollowOrganiserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsFollowOrganiserStatus401
-      | EventsFollowOrganiserStatus404
-      | EventsFollowOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsFollowOrganiserStatus429
     >,
     EventsFollowOrganiserOptions,
@@ -94,11 +112,11 @@ export function useEventsFollowOrganiser<TContext>(
   >;
 
   return useMutation<
-    EventsFollowOrganiserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsFollowOrganiserStatus401
-      | EventsFollowOrganiserStatus404
-      | EventsFollowOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsFollowOrganiserStatus429
     >,
     EventsFollowOrganiserOptions,
@@ -111,11 +129,11 @@ export function useEventsFollowOrganiser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsFollowOrganiserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsFollowOrganiserStatus401
-      | EventsFollowOrganiserStatus404
-      | EventsFollowOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsFollowOrganiserStatus429
     >,
     EventsFollowOrganiserOptions,

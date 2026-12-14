@@ -4,33 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchPointOptions,
-  WxwatchPointResponses,
-} from "../models/WxwatchPoint.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcJob } from "../models/NhcJob.js";
+import type { NhcPointRequest } from "../models/NhcPointRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchPointResponses = {
+  "202": NhcJob;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/wxwatch/nhc/points`
  * @description Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference.
  * @summary Sample an NHC grid
- * {@link /api/v1/wxwatch/nhc/points}
  */
 export function wxwatchPoint<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchPointOptions, ThrowOnError>
+  options: Options<
+    {
+      body: NhcPointRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchPointResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchPointResponses, ThrowOnError>>(
+    apiClient<WxwatchPointResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxwatch/nhc/points",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchPointResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

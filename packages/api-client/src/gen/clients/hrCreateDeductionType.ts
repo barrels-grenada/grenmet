@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateDeductionTypeOptions,
-  HrCreateDeductionTypeResponses,
-} from "../models/HrCreateDeductionType.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DeductionTypeCreate } from "../models/DeductionTypeCreate.js";
+import type { DeductionTypePublic } from "../models/DeductionTypePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateDeductionTypeResponses = {
+  "201": DeductionTypePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/deduction-types`
  * @description Percentage of basic or gross, fixed, or a split premium; may require the employee's authorisation. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Add a dated deduction type
- * {@link /api/v1/hr/payroll/deduction-types}
  */
 export function hrCreateDeductionType<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateDeductionTypeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: DeductionTypeCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateDeductionTypeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrCreateDeductionTypeResponses, ThrowOnError>
+  >(
+    apiClient<HrCreateDeductionTypeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/deduction-types",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateDeductionTypeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

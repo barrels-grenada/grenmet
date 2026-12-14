@@ -11,16 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsDeleteExternalCalendar } from "../clients/bookingsDeleteExternalCalendar.js";
-import type {
-  BookingsDeleteExternalCalendarOptions,
-  BookingsDeleteExternalCalendarStatus204,
-  BookingsDeleteExternalCalendarStatus400,
-  BookingsDeleteExternalCalendarStatus401,
-  BookingsDeleteExternalCalendarStatus403,
-  BookingsDeleteExternalCalendarStatus404,
-  BookingsDeleteExternalCalendarStatus409,
-  BookingsDeleteExternalCalendarStatus422,
-} from "../models/BookingsDeleteExternalCalendar.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsDeleteExternalCalendarOptions = {
+  body?: never;
+  path: {
+    feed_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsDeleteExternalCalendarMutationKey = () =>
   [{ url: "/api/v1/bookings/org/external-calendars/:feed_id" }] as const;
@@ -29,19 +32,22 @@ export function bookingsDeleteExternalCalendarMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsDeleteExternalCalendarMutationKey();
   return mutationOptions<
-    BookingsDeleteExternalCalendarStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteExternalCalendarStatus400
-      | BookingsDeleteExternalCalendarStatus401
-      | BookingsDeleteExternalCalendarStatus403
-      | BookingsDeleteExternalCalendarStatus404
-      | BookingsDeleteExternalCalendarStatus409
-      | BookingsDeleteExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteExternalCalendarOptions,
     TContext
@@ -59,27 +65,36 @@ export function bookingsDeleteExternalCalendarMutationOptions<
 }
 
 /**
+ * `DELETE /api/v1/bookings/org/external-calendars/{feed_id}`
  * @description Delete the calendar and the busy time it imported. A member needs `bookings.external_calendars.delete` (owners and admins hold it).
  * @summary Remove an external calendar
- * {@link /api/v1/bookings/org/external-calendars/:feed_id}
  */
 export function useBookingsDeleteExternalCalendar<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsDeleteExternalCalendarStatus204,
+      unknown,
       ResponseErrorConfig<
-        | BookingsDeleteExternalCalendarStatus400
-        | BookingsDeleteExternalCalendarStatus401
-        | BookingsDeleteExternalCalendarStatus403
-        | BookingsDeleteExternalCalendarStatus404
-        | BookingsDeleteExternalCalendarStatus409
-        | BookingsDeleteExternalCalendarStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsDeleteExternalCalendarOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +106,28 @@ export function useBookingsDeleteExternalCalendar<TContext>(
   const baseOptions = bookingsDeleteExternalCalendarMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsDeleteExternalCalendarStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteExternalCalendarStatus400
-      | BookingsDeleteExternalCalendarStatus401
-      | BookingsDeleteExternalCalendarStatus403
-      | BookingsDeleteExternalCalendarStatus404
-      | BookingsDeleteExternalCalendarStatus409
-      | BookingsDeleteExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteExternalCalendarOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsDeleteExternalCalendarStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteExternalCalendarStatus400
-      | BookingsDeleteExternalCalendarStatus401
-      | BookingsDeleteExternalCalendarStatus403
-      | BookingsDeleteExternalCalendarStatus404
-      | BookingsDeleteExternalCalendarStatus409
-      | BookingsDeleteExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteExternalCalendarOptions,
     TContext
@@ -124,14 +139,14 @@ export function useBookingsDeleteExternalCalendar<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsDeleteExternalCalendarStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsDeleteExternalCalendarStatus400
-      | BookingsDeleteExternalCalendarStatus401
-      | BookingsDeleteExternalCalendarStatus403
-      | BookingsDeleteExternalCalendarStatus404
-      | BookingsDeleteExternalCalendarStatus409
-      | BookingsDeleteExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsDeleteExternalCalendarOptions,
     TContext

@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthSecondStepVerifyOptions,
-  AuthSecondStepVerifyResponses,
-} from "../models/AuthSecondStepVerify.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyCeremonyVerify } from "../models/PasskeyCeremonyVerify.js";
+import type { TwoStepPassed } from "../models/TwoStepPassed.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSecondStepVerifyResponses = {
+  "200": TwoStepPassed;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/second-step/verify`
  * @description A passkey assertion with user verification gives this session its two-step stamp (method passkey). Another account's passkey, another session's ceremony, a replayed challenge, a wrong origin and missing user verification all give the same 400 and count on the factor lockout (429 when locked). An emailed code or password never gives the stamp.
  * @summary Finish the passkey second step
- * {@link /api/v1/auth/passkeys/second-step/verify}
  */
 export function authSecondStepVerify<ThrowOnError extends boolean = true>(
-  options: Options<AuthSecondStepVerifyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PasskeyCeremonyVerify;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthSecondStepVerifyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthSecondStepVerifyResponses, ThrowOnError>>(
+    apiClient<AuthSecondStepVerifyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/second-step/verify",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthSecondStepVerifyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

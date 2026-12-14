@@ -7,17 +7,14 @@ import type { BookingPublicDetail } from "./BookingPublicDetail.js";
 
 /**
  * @description The answer to a new booking. Only the token's hash is stored with the booking.
- * @type object
  */
 export type BookingPublicReceipt = {
   /**
    * @description A booking as its customer sees it.
-   * @type object
    */
   booking: BookingPublicDetail;
   /**
    * @description Secret for the manage, cancel, reschedule and ICS endpoints, given once. For a booking with a reference it reads `<REFERENCE>-<secret>` (such as `BBB-1001-` and 22 characters); the reference alone opens nothing.
-   * @type string
    */
   manage_token: string;
   /**
@@ -27,7 +24,6 @@ export type BookingPublicReceipt = {
   /**
    * @description True when the booking holds the slot but waits for a payment (a deposit or the full price; `status` is `pending_payment`). It is cancelled and the slot released if it is not paid in time. False for a request paid after the business accepts (`booking.pay_after_acceptance`).
    * @default false
-   * @type boolean | undefined
    */
   payment_required?: boolean;
   /**

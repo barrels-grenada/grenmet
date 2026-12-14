@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * BookingProviderCreate
+ */
 export const bookingProviderCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
-  user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * User Id
+   */
+  user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Active
+   */
   active: z.boolean().optional().default(true),
+  /**
+   * Sort Order
+   */
   sort_order: z.int().min(0).max(10000).optional().default(0),
+  /**
+   * Service Ids
+   */
   service_ids: z.array(z.uuid()).max(200).optional(),
 });

@@ -8,19 +8,30 @@ import { adminMailingListsSchema } from "./adminMailingListsSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * AdminMailingLists
+ */
 export const subscriptionsAdminListMailingListsStatus200Schema =
   adminMailingListsSchema;
 
-export const subscriptionsAdminListMailingListsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsAdminListMailingListsStatus401Schema = apiErrorSchema;
 
-export const subscriptionsAdminListMailingListsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsAdminListMailingListsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsAdminListMailingListsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsAdminListMailingListsResponseSchema =
   subscriptionsAdminListMailingListsStatus200Schema;

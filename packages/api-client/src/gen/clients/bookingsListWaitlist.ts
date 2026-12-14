@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListWaitlistOptions,
-  BookingsListWaitlistResponses,
-} from "../models/BookingsListWaitlist.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistList } from "../models/BookingWaitlistList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListWaitlistResponses = {
+  "200": BookingWaitlistList;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/waitlist`
  * @description Every waitlist entry for one service and local date, in join order, with its status and how many mails it got. `enabled` tells Studio whether the business takes waitlist requests.
  * @summary List the waitlist for a day
- * {@link /api/v1/bookings/org/waitlist}
  */
 export function bookingsListWaitlist<ThrowOnError extends boolean = true>(
-  options: Options<BookingsListWaitlistOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        service_id: string;
+        wanted_on: string;
+        limit?: number;
+        offset?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsListWaitlistResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BookingsListWaitlistResponses, ThrowOnError>>(
+    apiClient<BookingsListWaitlistResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/waitlist",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsListWaitlistResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

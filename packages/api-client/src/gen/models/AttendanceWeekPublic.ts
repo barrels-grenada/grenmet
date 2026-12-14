@@ -7,15 +7,11 @@ import type { AttendanceShiftPublic } from "./AttendanceShiftPublic.js";
 
 export type AttendanceWeekPublic = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_start: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_end: string;
   shifts: AttendanceShiftPublic[];

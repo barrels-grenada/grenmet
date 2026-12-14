@@ -4,35 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsRefreshExternalCalendarOptions,
-  BookingsRefreshExternalCalendarResponses,
-} from "../models/BookingsRefreshExternalCalendar.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ExternalCalendarFeedPublic } from "../models/ExternalCalendarFeedPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRefreshExternalCalendarResponses = {
+  "200": ExternalCalendarFeedPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/external-calendars/{feed_id}/refresh`
  * @description Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute. A member needs `bookings.external_calendars.refresh` (owners and admins hold it).
  * @summary Refresh an external calendar now
- * {@link /api/v1/bookings/org/external-calendars/:feed_id/refresh}
  */
 export function bookingsRefreshExternalCalendar<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsRefreshExternalCalendarOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        feed_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsRefreshExternalCalendarResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsRefreshExternalCalendarResponses, ThrowOnError>
+  >(
+    apiClient<BookingsRefreshExternalCalendarResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/external-calendars/{feed_id}/refresh",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsRefreshExternalCalendarResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

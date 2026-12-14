@@ -10,7 +10,6 @@ export type OrgEventCancel = {
   /**
    * @description Money already paid for online orders is always refunded in full when the event is cancelled. This field is accepted for compatibility and ignored.
    * @default 'none'
-   * @type string | undefined
    */
   refund?: CancelEventPropertiesRefundEnum;
 };

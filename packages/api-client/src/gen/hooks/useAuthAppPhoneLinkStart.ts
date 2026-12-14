@@ -11,37 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppPhoneLinkStart } from "../clients/authAppPhoneLinkStart.js";
-import type {
-  AuthAppPhoneLinkStartOptions,
-  AuthAppPhoneLinkStartStatus200,
-  AuthAppPhoneLinkStartStatus400,
-  AuthAppPhoneLinkStartStatus401,
-  AuthAppPhoneLinkStartStatus403,
-  AuthAppPhoneLinkStartStatus404,
-  AuthAppPhoneLinkStartStatus422,
-  AuthAppPhoneLinkStartStatus429,
-  AuthAppPhoneLinkStartStatus503,
-} from "../models/AuthAppPhoneLinkStart.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPhoneCodeStart } from "../models/AppPhoneCodeStart.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPhoneLinkStartStatus429 = ApiError | ErrorMessage;
+
+type AuthAppPhoneLinkStartOptions = {
+  body: AppPhoneCodeStart;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppPhoneLinkStartMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/phone/link/start" }] as const;
 
 export function authAppPhoneLinkStartMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppPhoneLinkStartMutationKey();
   return mutationOptions<
-    AuthAppPhoneLinkStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneLinkStartStatus400
-      | AuthAppPhoneLinkStartStatus401
-      | AuthAppPhoneLinkStartStatus403
-      | AuthAppPhoneLinkStartStatus404
-      | AuthAppPhoneLinkStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneLinkStartStatus429
-      | AuthAppPhoneLinkStartStatus503
+      | unknown
     >,
     AuthAppPhoneLinkStartOptions,
     TContext
@@ -59,28 +67,37 @@ export function authAppPhoneLinkStartMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/phone/link/start`
  * @description Signed-in members link a phone number for code sign-in.
  * @summary Send a code to link a phone number
- * {@link /api/v1/auth/apps/:app/phone/link/start}
  */
 export function useAuthAppPhoneLinkStart<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppPhoneLinkStartStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthAppPhoneLinkStartStatus400
-        | AuthAppPhoneLinkStartStatus401
-        | AuthAppPhoneLinkStartStatus403
-        | AuthAppPhoneLinkStartStatus404
-        | AuthAppPhoneLinkStartStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppPhoneLinkStartStatus429
-        | AuthAppPhoneLinkStartStatus503
+        | unknown
       >,
       AuthAppPhoneLinkStartOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,30 +109,30 @@ export function useAuthAppPhoneLinkStart<TContext>(
   const baseOptions = authAppPhoneLinkStartMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppPhoneLinkStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneLinkStartStatus400
-      | AuthAppPhoneLinkStartStatus401
-      | AuthAppPhoneLinkStartStatus403
-      | AuthAppPhoneLinkStartStatus404
-      | AuthAppPhoneLinkStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneLinkStartStatus429
-      | AuthAppPhoneLinkStartStatus503
+      | unknown
     >,
     AuthAppPhoneLinkStartOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppPhoneLinkStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneLinkStartStatus400
-      | AuthAppPhoneLinkStartStatus401
-      | AuthAppPhoneLinkStartStatus403
-      | AuthAppPhoneLinkStartStatus404
-      | AuthAppPhoneLinkStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneLinkStartStatus429
-      | AuthAppPhoneLinkStartStatus503
+      | unknown
     >,
     AuthAppPhoneLinkStartOptions,
     TContext
@@ -127,15 +144,15 @@ export function useAuthAppPhoneLinkStart<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppPhoneLinkStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneLinkStartStatus400
-      | AuthAppPhoneLinkStartStatus401
-      | AuthAppPhoneLinkStartStatus403
-      | AuthAppPhoneLinkStartStatus404
-      | AuthAppPhoneLinkStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneLinkStartStatus429
-      | AuthAppPhoneLinkStartStatus503
+      | unknown
     >,
     AuthAppPhoneLinkStartOptions,
     TContext

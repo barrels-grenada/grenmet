@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * TransportTripStatus
+ */
 export const transportTripStatusSchema = z.enum([
   "confirmed",
   "awaiting_confirmation",

@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetMyOrganisationsOptions,
-  HrGetMyOrganisationsResponses,
-} from "../models/HrGetMyOrganisations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { HrMeOrganisationPublic } from "../models/HrMeOrganisationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMyOrganisationsResponses = {
+  "200": HrMeOrganisationPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/me/organisations`
  * @description Returns the signed-in staff member's organisations and effective scope from live employment and role assignments.
  * @summary List my HR organisations
- * {@link /api/v1/hr/me/organisations}
  */
 export function hrGetMyOrganisations<ThrowOnError extends boolean = true>(
-  options: Options<HrGetMyOrganisationsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetMyOrganisationsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetMyOrganisationsResponses, ThrowOnError>>(
+    apiClient<HrGetMyOrganisationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/me/organisations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetMyOrganisationsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

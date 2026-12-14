@@ -9,26 +9,39 @@ import { featureFlagAdminSchema } from "./featureFlagAdminSchema.js";
 import { featureFlagUpdateSchema } from "./featureFlagUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Flag Id
+ */
 export const featureUpdateFlagPathFlagIdSchema = z.string().min(1).max(100);
 
+/**
+ * FeatureFlagAdmin
+ */
 export const featureUpdateFlagStatus200Schema = featureFlagAdminSchema;
 
-export const featureUpdateFlagStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureUpdateFlagStatus401Schema = apiErrorSchema;
 
-export const featureUpdateFlagStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureUpdateFlagStatus403Schema = apiErrorSchema;
 
-export const featureUpdateFlagStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureUpdateFlagStatus404Schema = apiErrorSchema;
 
-export const featureUpdateFlagStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const featureUpdateFlagStatus422Schema = validationErrorResponseSchema;
 
 export const featureUpdateFlagResponseSchema = featureUpdateFlagStatus200Schema;
 
@@ -39,10 +52,12 @@ export const featureUpdateFlagErrorSchema = z.union([
   featureUpdateFlagStatus422Schema,
 ]);
 
-export const featureUpdateFlagBodySchema = featureFlagUpdateSchema.describe(
-  "Partial update; send ``null`` to clear a nullable field. The key is immutable."
-);
+/**
+ * FeatureFlagUpdate
+ * Partial update; send ``null`` to clear a nullable field. The key is immutable.
+ */
+export const featureUpdateFlagBodySchema = featureFlagUpdateSchema;
 
 export const featureUpdateFlagPathSchema = z.object({
-  flag_id: z.string().min(1).max(100),
+  flag_id: featureUpdateFlagPathFlagIdSchema,
 });

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * WebhookAdminDisable
+ */
 export const webhookAdminDisableSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z.string().min(1).max(200),
 });

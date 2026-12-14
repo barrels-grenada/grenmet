@@ -11,37 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetStaffCard } from "../clients/hrGetStaffCard.js";
-import type {
-  HrGetStaffCardStatus200,
-  HrGetStaffCardStatus401,
-  HrGetStaffCardStatus403,
-  HrGetStaffCardStatus404,
-  HrGetStaffCardStatus409,
-  HrGetStaffCardStatus422,
-} from "../models/HrGetStaffCard.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StaffCard } from "../models/StaffCard.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrGetStaffCardQueryKey = () =>
   [{ url: "/api/v1/hr/staff-card/me" }] as const;
 
-type HrGetStaffCardQueryKey = ReturnType<typeof hrGetStaffCardQueryKey>;
+export type HrGetStaffCardQueryKey = ReturnType<typeof hrGetStaffCardQueryKey>;
 
 export function hrGetStaffCardQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetStaffCardQueryKey();
   return queryOptions<
-    HrGetStaffCardStatus200,
+    StaffCard,
     ResponseErrorConfig<
-      | HrGetStaffCardStatus401
-      | HrGetStaffCardStatus403
-      | HrGetStaffCardStatus404
-      | HrGetStaffCardStatus409
-      | HrGetStaffCardStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetStaffCardStatus200,
+    StaffCard,
     typeof queryKey
   >({
     queryKey,
@@ -56,25 +51,21 @@ export function hrGetStaffCardQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/staff-card/me`
  * @description View your GAA staff credential.
  * @summary View your GAA staff credential
- * {@link /api/v1/hr/staff-card/me}
  */
 export function useHrGetStaffCard<
-  TData = HrGetStaffCardStatus200,
-  TQueryData = HrGetStaffCardStatus200,
+  TData = StaffCard,
+  TQueryData = StaffCard,
   TQueryKey extends QueryKey = HrGetStaffCardQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetStaffCardStatus200,
+        StaffCard,
         ResponseErrorConfig<
-          | HrGetStaffCardStatus401
-          | HrGetStaffCardStatus403
-          | HrGetStaffCardStatus404
-          | HrGetStaffCardStatus409
-          | HrGetStaffCardStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -82,7 +73,16 @@ export function useHrGetStaffCard<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,15 +100,9 @@ export function useHrGetStaffCard<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetStaffCardStatus401
-      | HrGetStaffCardStatus403
-      | HrGetStaffCardStatus404
-      | HrGetStaffCardStatus409
-      | HrGetStaffCardStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

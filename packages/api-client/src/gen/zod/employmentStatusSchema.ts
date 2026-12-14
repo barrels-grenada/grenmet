@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * EmploymentStatus
+ */
 export const employmentStatusSchema = z.enum([
   "ACTIVE",
   "INACTIVE",

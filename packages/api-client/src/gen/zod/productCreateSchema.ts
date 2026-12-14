@@ -6,9 +6,17 @@
 import * as z from "zod";
 import { baseUnitSchema } from "./baseUnitSchema.js";
 
+/**
+ * ProductCreate
+ */
 export const productCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
-  base_unit: baseUnitSchema.describe(
-    "The unit a product is counted in. Quantities arrive with the stock slice."
-  ),
+  /**
+   * BaseUnit
+   * The unit a product is counted in. Quantities arrive with the stock slice.
+   */
+  base_unit: baseUnitSchema,
 });

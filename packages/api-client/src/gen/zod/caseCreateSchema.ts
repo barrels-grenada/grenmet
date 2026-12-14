@@ -6,10 +6,25 @@
 import * as z from "zod";
 import { caseRecordRefSchema } from "./caseRecordRefSchema.js";
 
+/**
+ * CaseCreate
+ */
 export const caseCreateSchema = z.object({
+  /**
+   * Title
+   */
   title: z.string().min(1).max(200),
-  description: z.union([z.string().max(20000), z.null()]).optional(),
-  location: z.union([z.string().max(200), z.null()]).optional(),
-  occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  source: z.union([caseRecordRefSchema, z.null()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(20000), z.null().nullable()]).optional(),
+  /**
+   * Location
+   */
+  location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  source: z.union([caseRecordRefSchema, z.null().nullable()]).optional(),
 });

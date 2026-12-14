@@ -9,7 +9,6 @@ export type AuditChangePublic = {
   new?: string | number | number | boolean | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   masked?: boolean;
 };

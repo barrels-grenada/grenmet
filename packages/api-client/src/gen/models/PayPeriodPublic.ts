@@ -8,29 +8,21 @@ import type { WorkflowStatus } from "./WorkflowStatus.js";
 
 export type PayPeriodPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   calendar_id: string;
   calendar_name: string;
   organisation_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   start_date: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   end_date: string;
   status: PayPeriodStatus;

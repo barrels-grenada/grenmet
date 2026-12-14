@@ -11,39 +11,50 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { billingListInvoices } from "../clients/billingListInvoices.js";
-import type {
-  BillingListInvoicesOptions,
-  BillingListInvoicesStatus200,
-  BillingListInvoicesStatus401,
-  BillingListInvoicesStatus403,
-  BillingListInvoicesStatus422,
-} from "../models/BillingListInvoices.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceListPublic } from "../models/InvoiceListPublic.js";
+import type { InvoiceStatus } from "../models/InvoiceStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingListInvoicesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    status?: InvoiceStatus | null;
+    customer_id?: string | null;
+    q?: string | null;
+    overdue?: boolean;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const billingListInvoicesQueryKey = ({
   query,
 }: Omit<BillingListInvoicesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/billing/invoices" }, ...(query ? [query] : [])] as const;
 
-type BillingListInvoicesQueryKey = ReturnType<
+export type BillingListInvoicesQueryKey = ReturnType<
   typeof billingListInvoicesQueryKey
 >;
 
 export function billingListInvoicesQueryOptions(
   { query }: BillingListInvoicesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = billingListInvoicesQueryKey({ query });
   return queryOptions<
-    BillingListInvoicesStatus200,
-    ResponseErrorConfig<
-      | BillingListInvoicesStatus401
-      | BillingListInvoicesStatus403
-      | BillingListInvoicesStatus422
-    >,
-    BillingListInvoicesStatus200,
+    InvoiceListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    InvoiceListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +70,13 @@ export function billingListInvoicesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/billing/invoices`
  * @description Invoices newest first, filterable by status, customer, number or customer name, and overdue-only.
  * @summary List invoices
- * {@link /api/v1/billing/invoices}
  */
 export function useBillingListInvoices<
-  TData = BillingListInvoicesStatus200,
-  TQueryData = BillingListInvoicesStatus200,
+  TData = InvoiceListPublic,
+  TQueryData = InvoiceListPublic,
   TQueryKey extends QueryKey = BillingListInvoicesQueryKey,
 >(
   {
@@ -78,19 +89,24 @@ export function useBillingListInvoices<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BillingListInvoicesStatus200,
-        ResponseErrorConfig<
-          | BillingListInvoicesStatus401
-          | BillingListInvoicesStatus403
-          | BillingListInvoicesStatus422
-        >,
+        InvoiceListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +127,8 @@ export function useBillingListInvoices<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | BillingListInvoicesStatus401
-      | BillingListInvoicesStatus403
-      | BillingListInvoicesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

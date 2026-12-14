@@ -55,7 +55,6 @@ POST /api/v1/hr/rosters/import-csv
 POST /api/v1/hr/rosters/import-csv/validate
 POST /api/v1/hr/rosters/import-grid
 POST /api/v1/hr/rosters/import-grid/validate
-GET /api/v1/hr/rosters/periods
 POST /api/v1/hr/rosters/periods
 PATCH /api/v1/hr/rosters/periods/{period_id}/close
 GET /api/v1/hr/rosters/periods/{period_id}/revisions

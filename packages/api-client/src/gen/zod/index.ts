@@ -1590,6 +1590,21 @@ export { aviationHistorySchema } from "./aviationHistorySchema.js";
 export { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 export { aviationIssueSchema } from "./aviationIssueSchema.js";
 export {
+  aviationmetAmendWarningErrorSchema,
+  aviationmetAmendWarningHeadersSchema,
+  aviationmetAmendWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetAmendWarningPathSchema,
+  aviationmetAmendWarningPathWarningIdSchema,
+  aviationmetAmendWarningResponseSchema,
+  aviationmetAmendWarningStatus201Schema,
+  aviationmetAmendWarningStatus400Schema,
+  aviationmetAmendWarningStatus401Schema,
+  aviationmetAmendWarningStatus403Schema,
+  aviationmetAmendWarningStatus404Schema,
+  aviationmetAmendWarningStatus409Schema,
+  aviationmetAmendWarningStatus422Schema,
+} from "./aviationmetAmendWarningSchema.js";
+export {
   aviationmetCancelWarningBodySchema,
   aviationmetCancelWarningErrorSchema,
   aviationmetCancelWarningHeadersSchema,
@@ -1634,6 +1649,21 @@ export {
   aviationmetCreateWarningStatus404Schema,
   aviationmetCreateWarningStatus422Schema,
 } from "./aviationmetCreateWarningSchema.js";
+export {
+  aviationmetDiscardWarningErrorSchema,
+  aviationmetDiscardWarningHeadersSchema,
+  aviationmetDiscardWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetDiscardWarningPathSchema,
+  aviationmetDiscardWarningPathWarningIdSchema,
+  aviationmetDiscardWarningResponseSchema,
+  aviationmetDiscardWarningStatus200Schema,
+  aviationmetDiscardWarningStatus400Schema,
+  aviationmetDiscardWarningStatus401Schema,
+  aviationmetDiscardWarningStatus403Schema,
+  aviationmetDiscardWarningStatus404Schema,
+  aviationmetDiscardWarningStatus409Schema,
+  aviationmetDiscardWarningStatus422Schema,
+} from "./aviationmetDiscardWarningSchema.js";
 export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeadersSchema,
@@ -6749,6 +6779,7 @@ export {
   hrCreateLeaveRequestStatus400Schema,
   hrCreateLeaveRequestStatus401Schema,
   hrCreateLeaveRequestStatus403Schema,
+  hrCreateLeaveRequestStatus409Schema,
   hrCreateLeaveRequestStatus422Schema,
 } from "./hrCreateLeaveRequestSchema.js";
 export {
@@ -7039,6 +7070,7 @@ export {
   hrDownloadSignedDocumentPathDocumentIdSchema,
   hrDownloadSignedDocumentPathSchema,
   hrDownloadSignedDocumentResponseSchema,
+  hrDownloadSignedDocumentStatus200HeadersSchema,
   hrDownloadSignedDocumentStatus200Schema,
   hrDownloadSignedDocumentStatus200SchemaJson,
   hrDownloadSignedDocumentStatus200SchemaPdf,
@@ -7352,6 +7384,20 @@ export {
   hrGetOrganisationsStatus403Schema,
   hrGetOrganisationsStatus422Schema,
 } from "./hrGetOrganisationsSchema.js";
+export {
+  hrGetOrgStaffRecordErrorSchema,
+  hrGetOrgStaffRecordPathSchema,
+  hrGetOrgStaffRecordPathUserIdSchema,
+  hrGetOrgStaffRecordQueryOrganisationIdSchema,
+  hrGetOrgStaffRecordQuerySchema,
+  hrGetOrgStaffRecordResponseSchema,
+  hrGetOrgStaffRecordStatus200Schema,
+  hrGetOrgStaffRecordStatus401Schema,
+  hrGetOrgStaffRecordStatus403Schema,
+  hrGetOrgStaffRecordStatus404Schema,
+  hrGetOrgStaffRecordStatus409Schema,
+  hrGetOrgStaffRecordStatus422Schema,
+} from "./hrGetOrgStaffRecordSchema.js";
 export {
   hrGetParkingPermitsErrorSchema,
   hrGetParkingPermitsQueryDepartmentIdSchema,
@@ -7899,6 +7945,18 @@ export {
   hrListMyShiftSwapsStatus422Schema,
 } from "./hrListMyShiftSwapsSchema.js";
 export {
+  hrListOrgStaffErrorSchema,
+  hrListOrgStaffQueryOrganisationIdSchema,
+  hrListOrgStaffQuerySchema,
+  hrListOrgStaffResponseSchema,
+  hrListOrgStaffStatus200Schema,
+  hrListOrgStaffStatus401Schema,
+  hrListOrgStaffStatus403Schema,
+  hrListOrgStaffStatus404Schema,
+  hrListOrgStaffStatus409Schema,
+  hrListOrgStaffStatus422Schema,
+} from "./hrListOrgStaffSchema.js";
+export {
   hrListPayCalendarsErrorSchema,
   hrListPayCalendarsQueryOrganisationIdSchema,
   hrListPayCalendarsQuerySchema,
@@ -8133,6 +8191,7 @@ export {
   hrPreviewAbsenteeReportPdfBodySchema,
   hrPreviewAbsenteeReportPdfErrorSchema,
   hrPreviewAbsenteeReportPdfResponseSchema,
+  hrPreviewAbsenteeReportPdfStatus200HeadersSchema,
   hrPreviewAbsenteeReportPdfStatus200Schema,
   hrPreviewAbsenteeReportPdfStatus200SchemaJson,
   hrPreviewAbsenteeReportPdfStatus200SchemaPdf,
@@ -8157,6 +8216,7 @@ export {
   hrPreviewLeaveRequestPdfBodySchema,
   hrPreviewLeaveRequestPdfErrorSchema,
   hrPreviewLeaveRequestPdfResponseSchema,
+  hrPreviewLeaveRequestPdfStatus200HeadersSchema,
   hrPreviewLeaveRequestPdfStatus200Schema,
   hrPreviewLeaveRequestPdfStatus200SchemaJson,
   hrPreviewLeaveRequestPdfStatus200SchemaPdf,
@@ -8178,6 +8238,7 @@ export {
   hrPreviewParkingPermitPdfBodySchema,
   hrPreviewParkingPermitPdfErrorSchema,
   hrPreviewParkingPermitPdfResponseSchema,
+  hrPreviewParkingPermitPdfStatus200HeadersSchema,
   hrPreviewParkingPermitPdfStatus200Schema,
   hrPreviewParkingPermitPdfStatus400Schema,
   hrPreviewParkingPermitPdfStatus401Schema,
@@ -8188,6 +8249,7 @@ export {
   hrPreviewShiftSwapPdfBodySchema,
   hrPreviewShiftSwapPdfErrorSchema,
   hrPreviewShiftSwapPdfResponseSchema,
+  hrPreviewShiftSwapPdfStatus200HeadersSchema,
   hrPreviewShiftSwapPdfStatus200Schema,
   hrPreviewShiftSwapPdfStatus400Schema,
   hrPreviewShiftSwapPdfStatus401Schema,
@@ -8198,6 +8260,7 @@ export {
   hrPreviewStatusReportPdfBodySchema,
   hrPreviewStatusReportPdfErrorSchema,
   hrPreviewStatusReportPdfResponseSchema,
+  hrPreviewStatusReportPdfStatus200HeadersSchema,
   hrPreviewStatusReportPdfStatus200Schema,
   hrPreviewStatusReportPdfStatus400Schema,
   hrPreviewStatusReportPdfStatus401Schema,
@@ -8473,6 +8536,7 @@ export {
   hrSubmitLeaveRequestStatus401Schema,
   hrSubmitLeaveRequestStatus403Schema,
   hrSubmitLeaveRequestStatus404Schema,
+  hrSubmitLeaveRequestStatus409Schema,
   hrSubmitLeaveRequestStatus422Schema,
 } from "./hrSubmitLeaveRequestSchema.js";
 export {
@@ -8656,6 +8720,7 @@ export {
   hrUpdateLeaveRequestStatus401Schema,
   hrUpdateLeaveRequestStatus403Schema,
   hrUpdateLeaveRequestStatus404Schema,
+  hrUpdateLeaveRequestStatus409Schema,
   hrUpdateLeaveRequestStatus422Schema,
 } from "./hrUpdateLeaveRequestSchema.js";
 export {
@@ -12371,6 +12436,7 @@ export { staffInputSchema } from "./staffInputSchema.js";
 export { staffMePublicPropertiesCmsAccessEnumSchema } from "./staffMePublicPropertiesCmsAccessEnumSchema.js";
 export { staffMePublicSchema } from "./staffMePublicSchema.js";
 export { staffOrganiserRowSchema } from "./staffOrganiserRowSchema.js";
+export { staffRecordSchema } from "./staffRecordSchema.js";
 export { staffSetupSchema } from "./staffSetupSchema.js";
 export { staffUpdateSchema } from "./staffUpdateSchema.js";
 export { stationCreatePropertiesSourceKindEnumSchema } from "./stationCreatePropertiesSourceKindEnumSchema.js";
@@ -13021,13 +13087,13 @@ export {
   ticketingEventSummaryPathEventIdSchema,
   ticketingEventSummaryPathSchema,
   ticketingEventSummaryResponseSchema,
-  ticketingEventSummarySchema,
   ticketingEventSummaryStatus200Schema,
   ticketingEventSummaryStatus401Schema,
   ticketingEventSummaryStatus403Schema,
   ticketingEventSummaryStatus404Schema,
   ticketingEventSummaryStatus422Schema,
-} from "./ticketingEventSummarySchema.js";
+} from "./ticketingEventSummaryOperationSchema.js";
+export { ticketingEventSummarySchema } from "./ticketingEventSummarySchema.js";
 export {
   ticketingExportOrgScansErrorSchema,
   ticketingExportOrgScansHeadersSchema,
@@ -14139,6 +14205,7 @@ export {
   wxproductsPreviewProductPdfBodySchema,
   wxproductsPreviewProductPdfErrorSchema,
   wxproductsPreviewProductPdfResponseSchema,
+  wxproductsPreviewProductPdfStatus200HeadersSchema,
   wxproductsPreviewProductPdfStatus200Schema,
   wxproductsPreviewProductPdfStatus401Schema,
   wxproductsPreviewProductPdfStatus403Schema,
@@ -14159,6 +14226,7 @@ export {
   wxproductsProductRevisionPdfPathRevisionSchema,
   wxproductsProductRevisionPdfPathSchema,
   wxproductsProductRevisionPdfResponseSchema,
+  wxproductsProductRevisionPdfStatus200HeadersSchema,
   wxproductsProductRevisionPdfStatus200Schema,
   wxproductsProductRevisionPdfStatus401Schema,
   wxproductsProductRevisionPdfStatus403Schema,
@@ -14178,6 +14246,7 @@ export {
   wxproductsPublicProductPdfPathProductIdSchema,
   wxproductsPublicProductPdfPathSchema,
   wxproductsPublicProductPdfResponseSchema,
+  wxproductsPublicProductPdfStatus200HeadersSchema,
   wxproductsPublicProductPdfStatus200Schema,
   wxproductsPublicProductPdfStatus404Schema,
   wxproductsPublicProductPdfStatus422Schema,

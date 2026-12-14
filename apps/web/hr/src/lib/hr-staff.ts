@@ -2,8 +2,10 @@ import "server-only";
 
 import {
   type GradeSetup,
+  hrGetOrgStaffRecordStatus200Schema,
   hrGetSetupGradesStatus200Schema,
-  hrGetStaffSetupStatus200Schema,
+  hrListOrgStaffStatus200Schema,
+  type StaffRecord,
   type StaffSetup,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
@@ -21,9 +23,10 @@ export type StaffLoad =
   | { ok: false; reason: "unavailable" };
 
 /**
- * The staff list for one organisation, read with the person's app token. The
- * API decides who may see it (`hr.setup.manage` through a live assignment in
- * that organisation); this app only shows what comes back.
+ * The staff list for one organisation, read with the person's app token from
+ * the organisation zone (`GET /hr/org/staff`). The API decides who may see it
+ * (`hr.staff.read` through a live organisation-wide assignment in that
+ * organisation); this app only shows what comes back.
  */
 export async function loadOrganisationStaff(
   accessToken: string,
@@ -32,10 +35,10 @@ export async function loadOrganisationStaff(
   try {
     const staff = await authApiFetch(
       getAuthConfig(),
-      `/hr/setup/staff?${new URLSearchParams({ organisation_id: organisationId })}`,
+      `/hr/org/staff?${new URLSearchParams({ organisation_id: organisationId })}`,
       {
         parse: (payload: unknown) =>
-          hrGetStaffSetupStatus200Schema.parse(payload),
+          hrListOrgStaffStatus200Schema.parse(payload),
       },
       { accessToken }
     );
@@ -50,6 +53,51 @@ export async function loadOrganisationStaff(
       }
     }
     reportError(error, "hr-staff");
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+export type StaffRecordLoad =
+  | { ok: true; record: StaffRecord }
+  /** FastAPI refused: no `hr.staff.read` in this organisation. Expected, not reported. */
+  | { ok: false; reason: "not-admin" }
+  /** No such person on this organisation's staff (the API gives a foreign id and an unknown id the same answer). Expected, not reported. */
+  | { ok: false; reason: "not-found" }
+  /** Any other failure. Never shown as an empty record. */
+  | { ok: false; reason: "unavailable" };
+
+/**
+ * One staff record from the organisation zone (`GET /hr/org/staff/{userId}`).
+ * The names of the department, grade and supervisor come back resolved, so the
+ * page makes no second read. The organisation id is the one from the person's own
+ * organisation list, never the URL slug.
+ */
+export async function loadStaffRecord(
+  accessToken: string,
+  organisationId: string,
+  userId: string
+): Promise<StaffRecordLoad> {
+  try {
+    const record = await authApiFetch(
+      getAuthConfig(),
+      `/hr/org/staff/${encodeURIComponent(userId)}?${new URLSearchParams({ organisation_id: organisationId })}`,
+      {
+        parse: (payload: unknown) =>
+          hrGetOrgStaffRecordStatus200Schema.parse(payload),
+      },
+      { accessToken }
+    );
+    return { ok: true, record };
+  } catch (error) {
+    if (isAuthApiError(error)) {
+      if (error.status === 403) {
+        return { ok: false, reason: "not-admin" };
+      }
+      if (error.status === 404 || error.status === 422) {
+        return { ok: false, reason: "not-found" };
+      }
+    }
+    reportError(error, "hr-staff-record");
     return { ok: false, reason: "unavailable" };
   }
 }

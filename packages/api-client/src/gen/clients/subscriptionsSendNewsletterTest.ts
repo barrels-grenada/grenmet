@@ -4,36 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsSendNewsletterTestOptions,
-  SubscriptionsSendNewsletterTestResponses,
-} from "../models/SubscriptionsSendNewsletterTest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NewsletterTestAccepted } from "../models/NewsletterTestAccepted.js";
+import type { NewsletterTestRequest } from "../models/NewsletterTestRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsSendNewsletterTestResponses = {
+  "202": NewsletterTestAccepted;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/subscriptions/admin/newsletter/test`
  * @description Queues one test copy of today's climate newsletter to an address that has confirmed the list, with a working unsubscribe link. Nothing goes to other subscribers. Needs `newsletter.send_test`. 409 when the address has not confirmed the newsletter.
  * @summary Send a test copy of the climate newsletter
- * {@link /api/v1/subscriptions/admin/newsletter/test}
  */
 export function subscriptionsSendNewsletterTest<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsSendNewsletterTestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: NewsletterTestRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<SubscriptionsSendNewsletterTestResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsSendNewsletterTestResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsSendNewsletterTestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/subscriptions/admin/newsletter/test",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsSendNewsletterTestResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetPayslipPdfOptions,
-  HrGetPayslipPdfResponses,
-} from "../models/HrGetPayslipPdf.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPayslipPdfResponses = {
+  "200": Blob;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/payslips/{payslip_id}/pdf`
  * @description Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification. Rate limited per user. Sent private and never cached or sniffed.
  * @summary Download a payslip PDF
- * {@link /api/v1/hr/payroll/payslips/:payslip_id/pdf}
  */
 export function hrGetPayslipPdf<ThrowOnError extends boolean = true>(
-  options: Options<HrGetPayslipPdfOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        payslip_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetPayslipPdfResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetPayslipPdfResponses, ThrowOnError>>(
+    apiClient<HrGetPayslipPdfResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/payslips/{payslip_id}/pdf",
-      security: [{ type: "oauth2" }],
-      responseType: "blob",
+      security: [securitySchemes.OAuth2PasswordBearer],
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetPayslipPdfResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

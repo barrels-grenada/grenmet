@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { sectionViewSchema } from "./sectionViewSchema.js";
 
+/**
+ * BuildingView
+ */
 export const buildingViewSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Sections
+   */
   sections: z.array(sectionViewSchema),
 });

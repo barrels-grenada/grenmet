@@ -4,36 +4,66 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsDeclineStudioBookingOptions,
-  BookingsDeclineStudioBookingResponses,
-} from "../models/BookingsDeclineStudioBooking.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDecline } from "../models/BookingStudioDecline.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsDeclineStudioBookingResponses = {
+  "200": BookingStudioDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/decline`
  * @description Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status. A member needs `bookings.bookings.decline` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Decline a booking request
- * {@link /api/v1/bookings/org/bookings/:booking_id/decline}
  */
 export function bookingsDeclineStudioBooking<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsDeclineStudioBookingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingStudioDecline;
+      path: {
+        booking_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsDeclineStudioBookingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsDeclineStudioBookingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsDeclineStudioBookingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/bookings/{booking_id}/decline",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsDeclineStudioBookingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

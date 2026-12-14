@@ -4,33 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchRegisterDerivationOptions,
-  WxwatchRegisterDerivationResponses,
-} from "../models/WxwatchRegisterDerivation.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { DerivationInput } from "../models/DerivationInput.js";
+import type { DerivationResult } from "../models/DerivationResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchRegisterDerivationResponses = {
+  "200": DerivationResult;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/wxwatch/derivations`
  * @description Records a derived image relationship and provenance for an ingested weather asset.
  * @summary Register a derived weather image
- * {@link /api/v1/wxwatch/derivations}
  */
 export function wxwatchRegisterDerivation<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchRegisterDerivationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: DerivationInput;
+      path?: never;
+      query?: never;
+      headers?: {
+        authorization?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxwatchRegisterDerivationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxwatchRegisterDerivationResponses, ThrowOnError>
+  >(
+    apiClient<WxwatchRegisterDerivationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxwatch/derivations",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxwatchRegisterDerivationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogCreateAttachmentOptions,
-  OpslogCreateAttachmentResponses,
-} from "../models/OpslogCreateAttachment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogAttachmentCreate } from "../models/OpsLogAttachmentCreate.js";
+import type { OpsLogAttachmentPublic } from "../models/OpsLogAttachmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogCreateAttachmentResponses = {
+  "201": OpsLogAttachmentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/opslog/org/entries/{entry_id}/attachments`
  * @description Upload first with `POST /storage/uploads` (app `opslog`, purpose `opslog-photo`; private, metadata stripped), then attach its id. At most 20 per entry; never changed or removed. Locked and archived logs refuse.
  * @summary Add a photo to a log entry
- * {@link /api/v1/opslog/org/entries/:entry_id/attachments}
  */
 export function opslogCreateAttachment<ThrowOnError extends boolean = true>(
-  options: Options<OpslogCreateAttachmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OpsLogAttachmentCreate;
+      path: {
+        entry_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogCreateAttachmentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OpslogCreateAttachmentResponses, ThrowOnError>
+  >(
+    apiClient<OpslogCreateAttachmentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/opslog/org/entries/{entry_id}/attachments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogCreateAttachmentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

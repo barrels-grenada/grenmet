@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * RedemptionConfirm
+ */
 export const redemptionConfirmSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().min(4).max(12),
 });

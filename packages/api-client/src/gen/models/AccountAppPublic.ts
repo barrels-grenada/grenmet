@@ -12,7 +12,6 @@ export type AccountAppPublic = {
   can_join: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   pending?: boolean;
   can_leave: boolean;

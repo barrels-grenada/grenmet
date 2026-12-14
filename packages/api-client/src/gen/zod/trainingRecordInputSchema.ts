@@ -6,13 +6,37 @@
 import * as z from "zod";
 import { trainingRecordInputPropertiesResultEnumSchema } from "./trainingRecordInputPropertiesResultEnumSchema.js";
 
+/**
+ * TrainingRecordInput
+ */
 export const trainingRecordInputSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Course Name
+   */
   course_name: z.string().min(1).max(200),
+  /**
+   * Provider
+   */
   provider: z.string().min(1).max(200),
+  /**
+   * Completed On
+   */
   completed_on: z.iso.date(),
   result: trainingRecordInputPropertiesResultEnumSchema,
-  expires_on: z.union([z.iso.date(), z.null()]).optional(),
-  notes: z.union([z.string().max(2000), z.null()]).optional(),
+  /**
+   * Expires On
+   */
+  expires_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(2000), z.null().nullable()]).optional(),
 });

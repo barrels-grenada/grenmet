@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthStepUpVerifyOptions,
-  AuthStepUpVerifyResponses,
-} from "../models/AuthStepUpVerify.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { StepUpCeremonyVerify } from "../models/StepUpCeremonyVerify.js";
+import type { StepUpCompleted } from "../models/StepUpCompleted.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthStepUpVerifyResponses = {
+  "200": StepUpCompleted;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/verify`
  * @description Checks the assertion (user verification required) against a passkey of the request's person and marks the request verified. Any failure, including another account's passkey or session, uses the request up. Returns the stored return address.
  * @summary Finish the passkey ceremony for a step-up request
- * {@link /api/v1/auth/passkeys/step-up/verify}
  */
 export function authStepUpVerify<ThrowOnError extends boolean = true>(
-  options: Options<AuthStepUpVerifyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StepUpCeremonyVerify;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthStepUpVerifyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthStepUpVerifyResponses, ThrowOnError>>(
+    apiClient<AuthStepUpVerifyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/step-up/verify",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthStepUpVerifyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

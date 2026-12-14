@@ -5,13 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * AuditChangePublic
+ */
 export const auditChangePublicSchema = z.object({
+  /**
+   * Field
+   */
   field: z.string(),
+  /**
+   * Old
+   */
   old: z
-    .union([z.string(), z.int(), z.number(), z.boolean(), z.null()])
+    .union([z.string(), z.int(), z.number(), z.boolean(), z.null().nullable()])
     .optional(),
+  /**
+   * New
+   */
   new: z
-    .union([z.string(), z.int(), z.number(), z.boolean(), z.null()])
+    .union([z.string(), z.int(), z.number(), z.boolean(), z.null().nullable()])
     .optional(),
+  /**
+   * Masked
+   */
   masked: z.boolean().optional().default(false),
 });

@@ -6,11 +6,29 @@
 import * as z from "zod";
 import { threadDetailPropertiesKindEnumSchema } from "./threadDetailPropertiesKindEnumSchema.js";
 
+/**
+ * ThreadSummary
+ */
 export const threadSummarySchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
   kind: threadDetailPropertiesKindEnumSchema,
+  /**
+   * Title
+   */
   title: z.string(),
-  group_slug: z.union([z.string(), z.null()]),
-  last_message: z.union([z.string(), z.null()]),
-  last_sent_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Group Slug
+   */
+  group_slug: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Last Message
+   */
+  last_message: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Last Sent At
+   */
+  last_sent_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

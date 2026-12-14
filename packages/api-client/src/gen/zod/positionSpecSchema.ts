@@ -5,15 +5,50 @@
 
 import * as z from "zod";
 
+/**
+ * PositionSpec
+ */
 export const positionSpecSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Unit Id
+   */
   unit_id: z.string(),
-  reports_to_position_id: z.union([z.string(), z.null()]).optional(),
-  additional_connection_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Reports To Position Id
+   */
+  reports_to_position_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Additional Connection Id
+   */
+  additional_connection_id: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Grade Code
+   */
   grade_code: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
-  authorised_posts: z.union([z.int().min(0), z.null()]),
-  reported_vacancies: z.union([z.int().min(0), z.null()]),
+  /**
+   * Authorised Posts
+   */
+  authorised_posts: z.union([z.int().min(0), z.null().nullable()]),
+  /**
+   * Reported Vacancies
+   */
+  reported_vacancies: z.union([z.int().min(0), z.null().nullable()]),
+  /**
+   * Source Slide
+   */
   source_slide: z.int(),
+  /**
+   * Notes
+   */
   notes: z.string(),
 });

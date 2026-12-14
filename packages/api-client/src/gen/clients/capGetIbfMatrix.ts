@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetIbfMatrixOptions,
-  CapGetIbfMatrixResponses,
-} from "../models/CapGetIbfMatrix.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IbfMatrixPublic } from "../models/IbfMatrixPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetIbfMatrixResponses = {
+  "200": IbfMatrixPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/ibf/matrix`
  * @description The 4x4 likelihood-by-impact grid with the meaning of each colour. It is the grid of the newest approved library entry `ibf-<kind>` when that sets its own, otherwise the WMO grid. Needs cap.alert.read or authority to author the kind.
  * @summary The impact-based matrix for an alert kind
- * {@link /api/v1/cap/ibf/matrix}
  */
 export function capGetIbfMatrix<ThrowOnError extends boolean = true>(
-  options: Options<CapGetIbfMatrixOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        kind: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapGetIbfMatrixResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetIbfMatrixResponses, ThrowOnError>>(
+    apiClient<CapGetIbfMatrixResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/ibf/matrix",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetIbfMatrixResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

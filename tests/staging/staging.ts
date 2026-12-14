@@ -6,9 +6,11 @@ import {
 } from "@playwright/test";
 import { claimTotp } from "../kit/totp";
 import {
+  type AccessApp,
   accessHeadersFor,
   type CloudflareAccessCredentials,
-  routeEventsRequest,
+  parseSetCookie,
+  routeAccessRequest,
 } from "./access-headers";
 import {
   conditionsFor,
@@ -150,28 +152,43 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],
   eventsAccess: [false, { option: true }],
-  // Adds the Access headers to requests for the Events origin, and only in the
-  // journeys that opt in (eventsAccess). The request is made with Node's fetch, not
-  // a Playwright request, so no Playwright log can hold the headers; see
-  // routeEventsRequest for the redirect and error rules.
+  // Adds the Access headers to requests for an Access-gated app's origin, and
+  // only in the journeys that opt in (eventsAccess). The request
+  // is made with Node's fetch, not a Playwright request, so no Playwright log can
+  // hold the headers; see routeAccessRequest for the redirect and error rules.
+  // The GMS Dashboard keeps its Set-Cookie values (the signed-in journey needs
+  // its session); they are stored on the context, never printed.
   accessHeaders: [
     async (
       { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
       use
     ) => {
-      if (
-        eventsAccess &&
-        accessHeadersFor(
-          `https://events.${stagingDomain}/`,
-          stagingDomain,
-          cloudflareAccess
-        )
-      ) {
+      const gated: {
+        app: AccessApp;
+        credentials: CloudflareAccessCredentials | undefined;
+        enabled: boolean;
+      }[] = [
+        { app: "events", credentials: cloudflareAccess, enabled: eventsAccess },
+      ];
+      for (const { app, credentials, enabled } of gated) {
+        if (
+          !(
+            enabled &&
+            accessHeadersFor(
+              `https://${app}.${stagingDomain}/`,
+              stagingDomain,
+              credentials,
+              app
+            )
+          )
+        ) {
+          continue;
+        }
         await context.route(
-          `https://events.${stagingDomain}/**`,
+          `https://${app}.${stagingDomain}/**`,
           async (route) => {
             const request = route.request();
-            const decision = await routeEventsRequest(
+            const decision = await routeAccessRequest(
               {
                 url: request.url(),
                 method: request.method(),
@@ -179,8 +196,10 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
                 body: request.postDataBuffer(),
               },
               {
+                app,
                 domain: stagingDomain,
-                credentials: cloudflareAccess,
+                credentials,
+                // The staging basic-auth gate is Traefik's; the Worker has none.
                 basicAuth,
               }
             );
@@ -189,6 +208,11 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
             } else if (decision.kind === "abort") {
               await route.abort("failed").catch(() => undefined);
             } else {
+              const cookies = decision.setCookies.flatMap((value) => {
+                const cookie = parseSetCookie(value, request.url());
+                return cookie ? [cookie] : [];
+              });
+              if (cookies.length > 0) await context.addCookies(cookies);
               await route.fulfill({
                 status: decision.status,
                 headers: decision.headers,

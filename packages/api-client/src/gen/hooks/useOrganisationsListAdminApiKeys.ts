@@ -11,14 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListAdminApiKeys } from "../clients/organisationsListAdminApiKeys.js";
-import type {
-  OrganisationsListAdminApiKeysOptions,
-  OrganisationsListAdminApiKeysStatus200,
-  OrganisationsListAdminApiKeysStatus401,
-  OrganisationsListAdminApiKeysStatus403,
-  OrganisationsListAdminApiKeysStatus422,
-} from "../models/OrganisationsListAdminApiKeys.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyListPublic } from "../models/ApiKeyListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListAdminApiKeysOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const organisationsListAdminApiKeysQueryKey = ({
   query,
@@ -28,25 +36,24 @@ export const organisationsListAdminApiKeysQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type OrganisationsListAdminApiKeysQueryKey = ReturnType<
+export type OrganisationsListAdminApiKeysQueryKey = ReturnType<
   typeof organisationsListAdminApiKeysQueryKey
 >;
 
 export function organisationsListAdminApiKeysQueryOptions(
   { query }: OrganisationsListAdminApiKeysOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = organisationsListAdminApiKeysQueryKey({ query });
   return queryOptions<
-    OrganisationsListAdminApiKeysStatus200,
-    ResponseErrorConfig<
-      | OrganisationsListAdminApiKeysStatus401
-      | OrganisationsListAdminApiKeysStatus403
-      | OrganisationsListAdminApiKeysStatus422
-    >,
-    OrganisationsListAdminApiKeysStatus200,
+    ApiKeyListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ApiKeyListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +69,13 @@ export function organisationsListAdminApiKeysQueryOptions(
 }
 
 /**
- * @description Control plane, superuser only. Filter with `organisation_id`. Never returns secrets.
+ * `GET /api/v1/organisations/admin/api-keys`
+ * @description Control plane, needs a platform key. Filter with `organisation_id`. Never returns secrets.
  * @summary List API keys across organisations
- * {@link /api/v1/organisations/admin/api-keys}
  */
 export function useOrganisationsListAdminApiKeys<
-  TData = OrganisationsListAdminApiKeysStatus200,
-  TQueryData = OrganisationsListAdminApiKeysStatus200,
+  TData = ApiKeyListPublic,
+  TQueryData = ApiKeyListPublic,
   TQueryKey extends QueryKey = OrganisationsListAdminApiKeysQueryKey,
 >(
   {
@@ -81,19 +88,24 @@ export function useOrganisationsListAdminApiKeys<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsListAdminApiKeysStatus200,
-        ResponseErrorConfig<
-          | OrganisationsListAdminApiKeysStatus401
-          | OrganisationsListAdminApiKeysStatus403
-          | OrganisationsListAdminApiKeysStatus422
-        >,
+        ApiKeyListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +127,8 @@ export function useOrganisationsListAdminApiKeys<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | OrganisationsListAdminApiKeysStatus401
-      | OrganisationsListAdminApiKeysStatus403
-      | OrganisationsListAdminApiKeysStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

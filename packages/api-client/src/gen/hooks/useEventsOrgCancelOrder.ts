@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsOrgCancelOrder } from "../clients/eventsOrgCancelOrder.js";
-import type {
-  EventsOrgCancelOrderOptions,
-  EventsOrgCancelOrderStatus200,
-  EventsOrgCancelOrderStatus400,
-  EventsOrgCancelOrderStatus401,
-  EventsOrgCancelOrderStatus403,
-  EventsOrgCancelOrderStatus404,
-  EventsOrgCancelOrderStatus409,
-  EventsOrgCancelOrderStatus422,
-} from "../models/EventsOrgCancelOrder.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgOrderCancel } from "../models/OrgOrderCancel.js";
+import type { OrgOrderCancelResult } from "../models/OrgOrderCancelResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgCancelOrderOptions = {
+  body: OrgOrderCancel;
+  path: {
+    order_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const eventsOrgCancelOrderMutationKey = () =>
   [{ url: "/api/v1/events/org/orders/:order_id/cancel" }] as const;
 
 export function eventsOrgCancelOrderMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsOrgCancelOrderMutationKey();
   return mutationOptions<
-    EventsOrgCancelOrderStatus200,
+    OrgOrderCancelResult,
     ResponseErrorConfig<
-      | EventsOrgCancelOrderStatus400
-      | EventsOrgCancelOrderStatus401
-      | EventsOrgCancelOrderStatus403
-      | EventsOrgCancelOrderStatus404
-      | EventsOrgCancelOrderStatus409
-      | EventsOrgCancelOrderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgCancelOrderOptions,
     TContext
@@ -58,27 +66,36 @@ export function eventsOrgCancelOrderMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/org/orders/{order_id}/cancel`
  * @description Cancels one order: its tickets stop working and the seats go back on sale. `refund` is `full`, `none` or `follow_policy` (default: refunded when the event starts at least the policy cutoff away). A refund that fails aborts the cancel. Outlet cash orders can only be cancelled with `none`.
  * @summary Cancel an order
- * {@link /api/v1/events/org/orders/:order_id/cancel}
  */
 export function useEventsOrgCancelOrder<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsOrgCancelOrderStatus200,
+      OrgOrderCancelResult,
       ResponseErrorConfig<
-        | EventsOrgCancelOrderStatus400
-        | EventsOrgCancelOrderStatus401
-        | EventsOrgCancelOrderStatus403
-        | EventsOrgCancelOrderStatus404
-        | EventsOrgCancelOrderStatus409
-        | EventsOrgCancelOrderStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       EventsOrgCancelOrderOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useEventsOrgCancelOrder<TContext>(
   const baseOptions = eventsOrgCancelOrderMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsOrgCancelOrderStatus200,
+    OrgOrderCancelResult,
     ResponseErrorConfig<
-      | EventsOrgCancelOrderStatus400
-      | EventsOrgCancelOrderStatus401
-      | EventsOrgCancelOrderStatus403
-      | EventsOrgCancelOrderStatus404
-      | EventsOrgCancelOrderStatus409
-      | EventsOrgCancelOrderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgCancelOrderOptions,
     TContext
   >;
 
   return useMutation<
-    EventsOrgCancelOrderStatus200,
+    OrgOrderCancelResult,
     ResponseErrorConfig<
-      | EventsOrgCancelOrderStatus400
-      | EventsOrgCancelOrderStatus401
-      | EventsOrgCancelOrderStatus403
-      | EventsOrgCancelOrderStatus404
-      | EventsOrgCancelOrderStatus409
-      | EventsOrgCancelOrderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgCancelOrderOptions,
     TContext
@@ -123,14 +140,14 @@ export function useEventsOrgCancelOrder<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsOrgCancelOrderStatus200,
+    OrgOrderCancelResult,
     ResponseErrorConfig<
-      | EventsOrgCancelOrderStatus400
-      | EventsOrgCancelOrderStatus401
-      | EventsOrgCancelOrderStatus403
-      | EventsOrgCancelOrderStatus404
-      | EventsOrgCancelOrderStatus409
-      | EventsOrgCancelOrderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     EventsOrgCancelOrderOptions,
     TContext

@@ -181,6 +181,7 @@ async def list_staff(
     organisation_id: str | None = None,
     *,
     unassigned: bool = False,
+    user_id: uuid.UUID | None = None,
 ) -> list[StaffSetup]:
     if unassigned and organisation_id is not None:
         raise AppException(
@@ -200,6 +201,8 @@ async def list_staff(
         .where(Department.organisation_id == organisation_id)
     )
     filters: list[ColumnElement[bool]] = []
+    if user_id is not None:
+        filters.append(User.id == user_id)
     if unassigned:
         filters.append(~User.id.in_(select(EmploymentRecord.user_id)))
         filters.append(~User.id.in_(select(StaffCredential.user_id)))
@@ -494,6 +497,7 @@ async def save_staff(
         session,
         actor_id=actor.id,
         subject_id=user_id,
+        organisation_id=employment.organisation_id,
         action="staff.setup",
         details=body.model_dump(mode="json"),
     )
@@ -532,6 +536,7 @@ async def save_grade(
     stage_setup_entry(
         session,
         actor_id=actor.id,
+        organisation_id=department.organisation_id,
         action="grade.update",
         details={"id": grade_id, **body.model_dump()},
     )
@@ -655,6 +660,7 @@ async def offboard(
         session,
         actor_id=actor.id,
         subject_id=user_id,
+        organisation_id=employment.organisation_id if employment else None,
         action="staff.offboard",
         details={"external_accounts_require_verification": ["SURFACE", "wis2box"]},
     )
@@ -744,6 +750,7 @@ async def update_setup_policy(
     stage_setup_entry(
         session,
         actor_id=current_user.id,
+        organisation_id=await _policy_organisation_id(session, key),
         action="approval.policy",
         details={"key": key, **body.model_dump()},
     )
@@ -893,6 +900,7 @@ async def approve_registration(
         session,
         actor_id=actor.id,
         subject_id=user_id,
+        organisation_id=employment.organisation_id,
         action="registration.approved",
         details={
             "department_id": employment.department_id,

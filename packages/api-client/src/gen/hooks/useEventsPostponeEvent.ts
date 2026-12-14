@@ -11,34 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsPostponeEvent } from "../clients/eventsPostponeEvent.js";
-import type {
-  EventsPostponeEventOptions,
-  EventsPostponeEventStatus200,
-  EventsPostponeEventStatus401,
-  EventsPostponeEventStatus403,
-  EventsPostponeEventStatus404,
-  EventsPostponeEventStatus409,
-  EventsPostponeEventStatus422,
-  EventsPostponeEventStatus429,
-} from "../models/EventsPostponeEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PostponeEvent } from "../models/PostponeEvent.js";
+import type { PostponeResult } from "../models/PostponeResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsPostponeEventStatus429 = ApiError | ErrorMessage;
+
+type EventsPostponeEventOptions = {
+  body: PostponeEvent;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsPostponeEventMutationKey = () =>
   [{ url: "/api/v1/events/manage/:listing_id/postpone" }] as const;
 
 export function eventsPostponeEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsPostponeEventMutationKey();
   return mutationOptions<
-    EventsPostponeEventStatus200,
+    PostponeResult,
     ResponseErrorConfig<
-      | EventsPostponeEventStatus401
-      | EventsPostponeEventStatus403
-      | EventsPostponeEventStatus404
-      | EventsPostponeEventStatus409
-      | EventsPostponeEventStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsPostponeEventStatus429
     >,
     EventsPostponeEventOptions,
@@ -58,27 +69,36 @@ export function eventsPostponeEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/postpone`
  * @description Move a published event to new times. Tickets stay valid and holders are notified.
  * @summary Postpone an event
- * {@link /api/v1/events/manage/:listing_id/postpone}
  */
 export function useEventsPostponeEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsPostponeEventStatus200,
+      PostponeResult,
       ResponseErrorConfig<
-        | EventsPostponeEventStatus401
-        | EventsPostponeEventStatus403
-        | EventsPostponeEventStatus404
-        | EventsPostponeEventStatus409
-        | EventsPostponeEventStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsPostponeEventStatus429
       >,
       EventsPostponeEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,13 +110,13 @@ export function useEventsPostponeEvent<TContext>(
   const baseOptions = eventsPostponeEventMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsPostponeEventStatus200,
+    PostponeResult,
     ResponseErrorConfig<
-      | EventsPostponeEventStatus401
-      | EventsPostponeEventStatus403
-      | EventsPostponeEventStatus404
-      | EventsPostponeEventStatus409
-      | EventsPostponeEventStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsPostponeEventStatus429
     >,
     EventsPostponeEventOptions,
@@ -104,13 +124,13 @@ export function useEventsPostponeEvent<TContext>(
   >;
 
   return useMutation<
-    EventsPostponeEventStatus200,
+    PostponeResult,
     ResponseErrorConfig<
-      | EventsPostponeEventStatus401
-      | EventsPostponeEventStatus403
-      | EventsPostponeEventStatus404
-      | EventsPostponeEventStatus409
-      | EventsPostponeEventStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsPostponeEventStatus429
     >,
     EventsPostponeEventOptions,
@@ -123,13 +143,13 @@ export function useEventsPostponeEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsPostponeEventStatus200,
+    PostponeResult,
     ResponseErrorConfig<
-      | EventsPostponeEventStatus401
-      | EventsPostponeEventStatus403
-      | EventsPostponeEventStatus404
-      | EventsPostponeEventStatus409
-      | EventsPostponeEventStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsPostponeEventStatus429
     >,
     EventsPostponeEventOptions,

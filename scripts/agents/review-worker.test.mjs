@@ -30,19 +30,23 @@ import {
   publishReviewStatusThroughApp,
   readAdvisoryReviewCache,
   readBranchSyncConflicts,
+  readSettled,
   requiredChecks,
+  reviewHold,
   reviewPaths,
   reviewStatusAppLogin,
   reviewStatusIntegrationId,
   run,
   securityRequired,
   services,
+  settledPath,
   statusDescription,
   statusMatches,
   strictStatusChecksRequired,
   trustedReviewInstructions,
   writeAdvisoryReviewCache,
   writeBranchSyncConflicts,
+  writeSettled,
 } from "./review-worker.mjs";
 
 const HEAD = "a".repeat(40);
@@ -57,6 +61,7 @@ const PR = {
   base: { sha: BASE, ref: "dev", repo: REPO },
   labels: [],
 };
+const ADVISORY_SETTLED_FILE = /advisory\.json$/u;
 const CI = ["CI Success", "Build Web Apps"];
 const ADVISORY_MERGE_CONFLICT = /cannot be combined/u;
 const BASE_QUERY = /base=([^&]+)/u;
@@ -95,6 +100,7 @@ function fake({
   baseFiles = [],
   baseFilesAfterReview,
   updateResult = { updated: true },
+  pull = {},
 } = {}) {
   const calls = [];
   const statuses = [];
@@ -105,6 +111,7 @@ function fake({
       pulls++;
       return {
         ...PR,
+        ...pull,
         changed_files: changedFiles,
         labels: pulls >= labelsAfterPull ? labelsAfter : labels,
         base: {
@@ -1504,4 +1511,189 @@ test("a refused or unconfirmed land.mjs merge is not treated as merged", () => {
   assert.doesNotThrow(() => exit(0));
   assert.doesNotThrow(() => exit(4));
   for (const status of [1, 3, 5]) assert.throws(() => exit(status));
+});
+
+const OWNER_FILES = ["scripts/agents/worker.mjs"];
+const HOUR = 3_600_000;
+
+test("a settled owner-merge PR is not claimed again on the next run", () => {
+  const settled = new Map();
+  const options = { merge: true, settled };
+  const first = fake({ files: OWNER_FILES });
+  assert.equal(processPull(588, options, first.api, CI).outcome, "reviewed");
+  assert.deepEqual(
+    first.calls.filter((call) => call === "claim" || call === "release"),
+    ["claim", "release"]
+  );
+
+  const second = fake({ files: OWNER_FILES });
+  const result = processPull(588, options, second.api, CI);
+  assert.equal(result.outcome, "skipped");
+  assert.ok(!second.calls.some((call) => ["claim", "release"].includes(call)));
+});
+
+test("a new head, base or label re-opens a settled PR", () => {
+  for (const change of [
+    { labels: [{ name: "risk:high" }] },
+    { baseTip: "d".repeat(40), mergeBase: "d".repeat(40) },
+  ]) {
+    const settled = new Map();
+    const options = { merge: true, settled };
+    processPull(588, options, fake({ files: OWNER_FILES }).api, CI);
+    const next = fake({ files: OWNER_FILES, ...change });
+    processPull(588, options, next.api, CI);
+    assert.ok(next.calls.includes("claim"));
+  }
+  const settled = new Map();
+  processPull(
+    588,
+    { merge: true, settled },
+    fake({ files: OWNER_FILES }).api,
+    CI
+  );
+  const moved = fake({ files: OWNER_FILES });
+  settled.get(588).head = "e".repeat(40);
+  processPull(588, { merge: true, settled }, moved.api, CI);
+  assert.ok(moved.calls.includes("claim"));
+});
+
+test("--retry ignores the settled record", () => {
+  const settled = new Map();
+  processPull(
+    588,
+    { merge: true, settled },
+    fake({ files: OWNER_FILES }).api,
+    CI
+  );
+  const again = fake({ files: OWNER_FILES });
+  processPull(588, { merge: true, retry: true, settled }, again.api, CI);
+  assert.ok(again.calls.includes("claim"));
+});
+
+test("a merged PR leaves no settled record", () => {
+  const settled = new Map();
+  const options = { merge: true, settled };
+  assert.equal(processPull(588, options, fake().api, CI).outcome, "merged");
+  assert.equal(settled.size, 0);
+});
+
+test("a date hold in the PR body skips the PR with no claim until it lifts", () => {
+  const body = "Contract migration: **do not merge before 2026-12-16**.";
+  const now = Date.parse("2026-12-14T12:00:00Z");
+  const held = fake({ files: OWNER_FILES, pull: { body } });
+  const result = processPull(588, { merge: true, now }, held.api, CI);
+  assert.equal(result.outcome, "skipped");
+  assert.deepEqual(held.calls, []);
+
+  const lifted = fake({ files: OWNER_FILES, pull: { body } });
+  processPull(
+    588,
+    { merge: true, now: Date.parse("2026-12-16T00:00:00Z") },
+    lifted.api,
+    CI
+  );
+  assert.ok(lifted.calls.includes("claim"));
+});
+
+test("hold labels skip the PR; hold wording is parsed", () => {
+  const labelled = fake({ labels: [{ name: "waiting-on-client" }] });
+  assert.equal(processPull(588, {}, labelled.api, CI).outcome, "skipped");
+  assert.deepEqual(labelled.calls, []);
+  const now = Date.parse("2026-12-14T00:00:00Z");
+  assert.ok(reviewHold({ body: "Held until 2026-12-16" }, now)?.until);
+  assert.ok(reviewHold({ body: "hold until: 2026-12-16" }, now));
+  assert.equal(reviewHold({ body: "Held until 2026-12-10" }, now), null);
+  assert.equal(reviewHold({ body: "ordinary text", labels: [] }, now), null);
+});
+
+test("a waiting PR backs off 5 minutes, then doubles up to an hour", () => {
+  const settled = new Map();
+  const stale = () =>
+    fake({ baseTip: BASE, mergeBase: "d".repeat(40), files: ["docs/a.md"] });
+  const t0 = Date.parse("2026-12-14T00:00:00Z");
+  const options = { settled, allowBranchSync: false };
+  const run1 = stale();
+  assert.equal(
+    processPull(588, { ...options, now: t0 }, run1.api, CI).outcome,
+    "waiting"
+  );
+  assert.equal(settled.get(588).retryAt, t0 + 5 * 60_000);
+
+  const early = stale();
+  assert.equal(
+    processPull(588, { ...options, now: t0 + 60_000 }, early.api, CI).outcome,
+    "skipped"
+  );
+  assert.ok(!early.calls.includes("claim"));
+
+  processPull(588, { ...options, now: t0 + 6 * 60_000 }, stale().api, CI);
+  assert.equal(settled.get(588).attempts, 2);
+  assert.equal(settled.get(588).retryAt, t0 + 6 * 60_000 + 10 * 60_000);
+  let at = t0;
+  for (let n = 0; n < 8; n++) {
+    at = settled.get(588).retryAt;
+    processPull(588, { ...options, now: at }, stale().api, CI);
+  }
+  assert.equal(settled.get(588).retryAt - at, HOUR);
+});
+
+test("settled records round-trip through a private file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "settled-"));
+  const path = join(dir, "settled.json");
+  try {
+    const settled = new Map([
+      [
+        588,
+        {
+          head: HEAD,
+          base: BASE,
+          labels: "",
+          merge: true,
+          attempts: 0,
+          retryAt: null,
+        },
+      ],
+    ]);
+    writeSettled(path, settled);
+    assert.equal(statSync(path).mode % 64, 0);
+    assert.deepEqual(readSettled(path), settled);
+    assert.equal(readSettled(join(dir, "missing.json")).size, 0);
+    writeFileSync(path, "[]");
+    assert.equal(readSettled(path).size, 0);
+    writeFileSync(path, "{not json");
+    assert.equal(readSettled(path).size, 0);
+    assert.match(
+      settledPath("/repo", true, () => ({ status: 0, stdout: "/x/.git\n" })),
+      ADVISORY_SETTLED_FILE
+    );
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test("a PR that lost the per-run sync budget is not backed off", () => {
+  const settled = new Map();
+  const { api } = fake({ mergeBase: "d".repeat(40), files: ["docs/a.md"] });
+  const result = processPull(
+    588,
+    { merge: true, settled, allowBranchSync: false },
+    api,
+    CI
+  );
+  assert.equal(result.outcome, "waiting");
+  assert.equal(settled.size, 0);
+});
+
+test("only a line-leading hold phrase holds; --pr overrides a hold", () => {
+  const now = Date.parse("2026-12-14T00:00:00Z");
+  assert.equal(
+    reviewHold({ body: "we cannot hold until 2027-01-01 for this" }, now),
+    null
+  );
+  assert.ok(
+    reviewHold({ body: "Notes\n**Do not merge before 2026-12-16**" }, now)
+  );
+  const held = fake({ labels: [{ name: "hold" }] });
+  processPull(588, { explicit: true }, held.api, CI);
+  assert.ok(held.calls.includes("claim"));
 });

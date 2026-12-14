@@ -8,32 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { photoLinkSchema } from "./photoLinkSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Visit Id
+ */
 export const janitorialVisitPhotoLinkPathVisitIdSchema = z.uuid();
 
+/**
+ * Photo Id
+ */
 export const janitorialVisitPhotoLinkPathPhotoIdSchema = z.uuid();
 
+/**
+ * PhotoLink
+ */
 export const janitorialVisitPhotoLinkStatus200Schema = photoLinkSchema;
 
-export const janitorialVisitPhotoLinkStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialVisitPhotoLinkStatus401Schema = apiErrorSchema;
 
-export const janitorialVisitPhotoLinkStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialVisitPhotoLinkStatus403Schema = apiErrorSchema;
 
-export const janitorialVisitPhotoLinkStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialVisitPhotoLinkStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialVisitPhotoLinkStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialVisitPhotoLinkStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialVisitPhotoLinkStatus503Schema = apiErrorSchema;
 
 export const janitorialVisitPhotoLinkResponseSchema =
   janitorialVisitPhotoLinkStatus200Schema;
@@ -47,6 +66,6 @@ export const janitorialVisitPhotoLinkErrorSchema = z.union([
 ]);
 
 export const janitorialVisitPhotoLinkPathSchema = z.object({
-  visit_id: z.uuid(),
-  photo_id: z.uuid(),
+  visit_id: janitorialVisitPhotoLinkPathVisitIdSchema,
+  photo_id: janitorialVisitPhotoLinkPathPhotoIdSchema,
 });

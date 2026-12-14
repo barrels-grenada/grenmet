@@ -4,29 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGoogleCompleteOptions,
-  AuthGoogleCompleteResponses,
-} from "../models/AuthGoogleComplete.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GoogleChallengePublic } from "../models/GoogleChallengePublic.js";
+import type { GoogleComplete } from "../models/GoogleComplete.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGoogleCompleteResponses = {
+  "200": GoogleChallengePublic;
+  "400": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/google/complete`
  * @description Verify Google callback. Intentionally public; proof of account ownership is required to establish a session.
  * @summary Verify Google callback
- * {@link /api/v1/auth/google/complete}
  */
 export function authGoogleComplete<ThrowOnError extends boolean = true>(
-  options: Options<AuthGoogleCompleteOptions, ThrowOnError>
+  options: Options<
+    {
+      body: GoogleComplete;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGoogleCompleteResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGoogleCompleteResponses, ThrowOnError>>(
+    apiClient<AuthGoogleCompleteResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/google/complete",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGoogleCompleteResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,8 +5,17 @@
 
 import * as z from "zod";
 
+/**
+ * VisitStart
+ */
 export const visitStartSchema = z.object({
+  /**
+   * Qrtoken
+   */
   qrToken: z.string().max(100),
+  /**
+   * Idempotencykey
+   */
   idempotencyKey: z
     .union([
       z
@@ -14,7 +23,7 @@ export const visitStartSchema = z.object({
         .min(8)
         .max(100)
         .regex(/^[A-Za-z0-9._:-]+$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
 });

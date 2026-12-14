@@ -5,16 +5,12 @@
 
 export type PublicHolidayPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   holiday_date: string;
   is_recurring: boolean;
@@ -22,19 +18,14 @@ export type PublicHolidayPublic = {
   source?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   needs_verification?: boolean;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   created_by_user_id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

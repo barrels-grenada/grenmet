@@ -4,33 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListPendingClockPunchesOptions,
-  HrListPendingClockPunchesResponses,
-} from "../models/HrListPendingClockPunches.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockPunchesPublic } from "../models/ClockPunchesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPendingClockPunchesResponses = {
+  "200": ClockPunchesPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/attendance/clock-punches/pending`
  * @description Pending phone punches the caller may decide. Callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Approve and reject use the same rule.
  * @summary List phone clock punches awaiting approval
- * {@link /api/v1/hr/attendance/clock-punches/pending}
  */
 export function hrListPendingClockPunches<ThrowOnError extends boolean = true>(
-  options: Options<HrListPendingClockPunchesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<HrListPendingClockPunchesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrListPendingClockPunchesResponses, ThrowOnError>
+  >(
+    apiClient<HrListPendingClockPunchesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/attendance/clock-punches/pending",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrListPendingClockPunchesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

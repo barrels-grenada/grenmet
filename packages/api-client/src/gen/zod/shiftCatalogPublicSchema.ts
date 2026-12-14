@@ -6,20 +6,53 @@
 import * as z from "zod";
 import { shiftCategorySchema } from "./shiftCategorySchema.js";
 
+/**
+ * ShiftCatalogPublic
+ */
 export const shiftCatalogPublicSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * ShiftCategory
+   */
   category: shiftCategorySchema,
-  start_time: z.union([z.string(), z.null()]).optional(),
-  end_time: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Start Time
+   */
+  start_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * End Time
+   */
+  end_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Ends Next Day
+   */
   ends_next_day: z.boolean(),
-  break_minutes: z
-    .int()
-    .optional()
-    .default(0)
-    .describe("Unpaid break inside the shift, in minutes."),
+  /**
+   * Break Minutes
+   * Unpaid break inside the shift, in minutes.
+   */
+  break_minutes: z.int().optional().default(0),
+  /**
+   * Counts As Work Hours
+   */
   counts_as_work_hours: z.boolean(),
+  /**
+   * Needs Reason
+   */
   needs_reason: z.boolean(),
+  /**
+   * Needs Approval
+   */
   needs_approval: z.boolean(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean(),
 });

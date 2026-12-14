@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingVoidTicketOptions,
-  TicketingVoidTicketResponses,
-} from "../models/TicketingVoidTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPublic } from "../models/TicketingTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingVoidTicketResponses = {
+  "200": TicketingTicketPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/admin/tickets/{ticket_id}/void`
  * @description A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.
  * @summary Void a Printix ticket
- * {@link /api/v1/ticketing/admin/tickets/:ticket_id/void}
  */
 export function ticketingVoidTicket<ThrowOnError extends boolean = true>(
-  options: Options<TicketingVoidTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        ticket_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingVoidTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<TicketingVoidTicketResponses, ThrowOnError>>(
+    apiClient<TicketingVoidTicketResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/admin/tickets/{ticket_id}/void",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingVoidTicketResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

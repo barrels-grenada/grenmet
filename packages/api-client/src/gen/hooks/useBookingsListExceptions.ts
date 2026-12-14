@@ -11,21 +11,35 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListExceptions } from "../clients/bookingsListExceptions.js";
-import type {
-  BookingsListExceptionsOptions,
-  BookingsListExceptionsStatus200,
-  BookingsListExceptionsStatus400,
-  BookingsListExceptionsStatus401,
-  BookingsListExceptionsStatus403,
-  BookingsListExceptionsStatus404,
-  BookingsListExceptionsStatus422,
-} from "../models/BookingsListExceptions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingExceptionPublic } from "../models/BookingExceptionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListExceptionsOptions = {
+  body?: never;
+  path: {
+    provider_id: string;
+  };
+  query?: {
+    starts_from?: string | null;
+    ends_before?: string | null;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type BookingsListExceptionsStatus200 = BookingExceptionPublic[];
 
 export const bookingsListExceptionsQueryKey = ({
   path,
   query,
-}: Omit<BookingsListExceptionsOptions, "headers">) =>
+  headers,
+}: Omit<BookingsListExceptionsOptions, "headers"> & {
+  headers?: BookingsListExceptionsOptions["headers"];
+}) =>
   [
     {
       url: "/api/v1/bookings/org/providers/:provider_id/exceptions",
@@ -34,25 +48,24 @@ export const bookingsListExceptionsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsListExceptionsQueryKey = ReturnType<
+export type BookingsListExceptionsQueryKey = ReturnType<
   typeof bookingsListExceptionsQueryKey
 >;
 
 export function bookingsListExceptionsQueryOptions(
   { path, query, headers }: BookingsListExceptionsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListExceptionsQueryKey({ path, query });
+  const queryKey = bookingsListExceptionsQueryKey({ path, query, headers });
   return queryOptions<
     BookingsListExceptionsStatus200,
     ResponseErrorConfig<
-      | BookingsListExceptionsStatus400
-      | BookingsListExceptionsStatus401
-      | BookingsListExceptionsStatus403
-      | BookingsListExceptionsStatus404
-      | BookingsListExceptionsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsListExceptionsStatus200,
     typeof queryKey
@@ -72,9 +85,9 @@ export function bookingsListExceptionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/providers/{provider_id}/exceptions`
  * @description Dated changes to a provider's weekly hours, optionally in a range.
  * @summary List time off and extra hours
- * {@link /api/v1/bookings/org/providers/:provider_id/exceptions}
  */
 export function useBookingsListExceptions<
   TData = BookingsListExceptionsStatus200,
@@ -101,11 +114,7 @@ export function useBookingsListExceptions<
       QueryObserverOptions<
         BookingsListExceptionsStatus200,
         ResponseErrorConfig<
-          | BookingsListExceptionsStatus400
-          | BookingsListExceptionsStatus401
-          | BookingsListExceptionsStatus403
-          | BookingsListExceptionsStatus404
-          | BookingsListExceptionsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -113,7 +122,16 @@ export function useBookingsListExceptions<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -137,15 +155,9 @@ export function useBookingsListExceptions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListExceptionsStatus400
-      | BookingsListExceptionsStatus401
-      | BookingsListExceptionsStatus403
-      | BookingsListExceptionsStatus404
-      | BookingsListExceptionsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

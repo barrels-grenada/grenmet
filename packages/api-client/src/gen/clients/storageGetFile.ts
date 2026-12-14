@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StorageGetFileOptions,
-  StorageGetFileResponses,
-} from "../models/StorageGetFile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { FileAccess } from "../models/FileAccess.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StorageGetFileResponses = {
+  "200": FileAccess;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/storage/files/{file_id}`
  * @description Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist. At most 120 a minute per account (429 after that).
  * @summary Get a short-lived link to a file
- * {@link /api/v1/storage/files/:file_id}
  */
 export function storageGetFile<ThrowOnError extends boolean = true>(
-  options: Options<StorageGetFileOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        file_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StorageGetFileResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StorageGetFileResponses, ThrowOnError>>(
+    apiClient<StorageGetFileResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/storage/files/{file_id}",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StorageGetFileResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,35 +5,29 @@
 
 export type UserRegister = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**
    * @minLength 3
    * @maxLength 255
-   * @type string
    */
   username: string;
   /**
    * @description At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
    * @minLength 12
    * @maxLength 128
-   * @type string
    */
   password: string;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   first_name: string;
   middle_name?: string | null;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   last_name: string;
 };

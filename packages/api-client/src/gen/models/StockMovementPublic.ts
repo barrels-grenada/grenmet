@@ -7,23 +7,17 @@ import type { MovementKind } from "./MovementKind.js";
 
 export type StockMovementPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   item_id: string;
   sku: string;
   item_name: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   location_id: string;
   location_name: string;
@@ -33,15 +27,11 @@ export type StockMovementPublic = {
   reason: string | null;
   requisition_id: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   created_by_user_id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

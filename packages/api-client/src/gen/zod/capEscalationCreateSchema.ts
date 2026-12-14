@@ -6,11 +6,24 @@
 import * as z from "zod";
 import { capEscalationCreatePropertiesAwarenessLevelEnumSchema } from "./capEscalationCreatePropertiesAwarenessLevelEnumSchema.js";
 
-export const capEscalationCreateSchema = z
-  .object({
-    product_id: z.uuid(),
-    revision: z.int().min(1).max(1000000),
-    awareness_level: capEscalationCreatePropertiesAwarenessLevelEnumSchema,
-    override_reason: z.union([z.string().max(1000), z.null()]).optional(),
-  })
-  .describe("Raise a saved GMS alert revision to a CAP warning (ADR-0051).");
+/**
+ * CapEscalationCreate
+ * Raise a saved GMS alert revision to a CAP warning (ADR-0051).
+ */
+export const capEscalationCreateSchema = z.object({
+  /**
+   * Product Id
+   */
+  product_id: z.uuid(),
+  /**
+   * Revision
+   */
+  revision: z.int().min(1).max(1000000),
+  awareness_level: capEscalationCreatePropertiesAwarenessLevelEnumSchema,
+  /**
+   * Override Reason
+   */
+  override_reason: z
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+});

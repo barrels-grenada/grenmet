@@ -7,28 +7,46 @@ import * as z from "zod";
 import { bookingPaymentKindSchema } from "./bookingPaymentKindSchema.js";
 import { bookingPaymentStatusSchema } from "./bookingPaymentStatusSchema.js";
 
-export const bookingPaymentSummarySchema = z
-  .object({
-    status: bookingPaymentStatusSchema.describe(
-      "`due`: the slot is held until the payment arrives. `paid`: received (`refunded_minor` may show a partial refund). `refunded`: handed back in full. `unpaid`: the booking closed without a payment."
-    ),
-    amount_minor: z.int().describe("What was due at booking."),
-    payment_kind: bookingPaymentKindSchema.describe(
-      '`deposit` when `amount_minor` is part of the price, `payment` when it is the full price. Clients say "Pay your deposit" or "Pay now" by it.'
-    ),
-    paid_minor: z.int(),
-    refunded_minor: z.int(),
-    balance_at_salon_minor: z
-      .int()
-      .describe(
-        "What is still to pay at the business once the deposit is paid: the service price less the deposit. 0 when the whole price was paid online."
-      ),
-    currency: z.string(),
-    checkout_url: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "Hosted page to finish paying, only while `status` is `due` and the payment is online."
-      ),
-  })
-  .describe("What the customer paid when booking, as they see it.");
+/**
+ * BookingPaymentSummary
+ * What the customer paid when booking, as they see it.
+ */
+export const bookingPaymentSummarySchema = z.object({
+  /**
+   * BookingPaymentStatus
+   * `due`: the slot is held until the payment arrives. `paid`: received (`refunded_minor` may show a partial refund). `refunded`: handed back in full. `unpaid`: the booking closed without a payment.
+   */
+  status: bookingPaymentStatusSchema,
+  /**
+   * Amount Minor
+   * What was due at booking.
+   */
+  amount_minor: z.int(),
+  /**
+   * BookingPaymentKind
+   * `deposit` when `amount_minor` is part of the price, `payment` when it is the full price. Clients say "Pay your deposit" or "Pay now" by it.
+   */
+  payment_kind: bookingPaymentKindSchema,
+  /**
+   * Paid Minor
+   */
+  paid_minor: z.int(),
+  /**
+   * Refunded Minor
+   */
+  refunded_minor: z.int(),
+  /**
+   * Balance At Salon Minor
+   * What is still to pay at the business once the deposit is paid: the service price less the deposit. 0 when the whole price was paid online.
+   */
+  balance_at_salon_minor: z.int(),
+  /**
+   * Currency
+   */
+  currency: z.string(),
+  /**
+   * Checkout Url
+   * Hosted page to finish paying, only while `status` is `due` and the payment is online.
+   */
+  checkout_url: z.union([z.string(), z.null().nullable()]).optional(),
+});

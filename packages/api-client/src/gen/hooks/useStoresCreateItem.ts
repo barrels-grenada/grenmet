@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesCreateItem } from "../clients/storesCreateItem.js";
-import type {
-  StoresCreateItemOptions,
-  StoresCreateItemStatus201,
-  StoresCreateItemStatus400,
-  StoresCreateItemStatus401,
-  StoresCreateItemStatus403,
-  StoresCreateItemStatus404,
-  StoresCreateItemStatus409,
-  StoresCreateItemStatus422,
-} from "../models/StoresCreateItem.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ItemCreate } from "../models/ItemCreate.js";
+import type { ItemPublic } from "../models/ItemPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCreateItemOptions = {
+  body: ItemCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const storesCreateItemMutationKey = () =>
   [{ url: "/api/v1/stores/items" }] as const;
 
 export function storesCreateItemMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storesCreateItemMutationKey();
   return mutationOptions<
-    StoresCreateItemStatus201,
+    ItemPublic,
     ResponseErrorConfig<
-      | StoresCreateItemStatus400
-      | StoresCreateItemStatus401
-      | StoresCreateItemStatus403
-      | StoresCreateItemStatus404
-      | StoresCreateItemStatus409
-      | StoresCreateItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateItemOptions,
     TContext
@@ -52,27 +56,36 @@ export function storesCreateItemMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/stores/items`
  * @description Requires an organisation-wide stores.manage grant.
  * @summary Add a stock item
- * {@link /api/v1/stores/items}
  */
 export function useStoresCreateItem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StoresCreateItemStatus201,
+      ItemPublic,
       ResponseErrorConfig<
-        | StoresCreateItemStatus400
-        | StoresCreateItemStatus401
-        | StoresCreateItemStatus403
-        | StoresCreateItemStatus404
-        | StoresCreateItemStatus409
-        | StoresCreateItemStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       StoresCreateItemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,28 +97,28 @@ export function useStoresCreateItem<TContext>(
   const baseOptions = storesCreateItemMutationOptions(
     config
   ) as UseMutationOptions<
-    StoresCreateItemStatus201,
+    ItemPublic,
     ResponseErrorConfig<
-      | StoresCreateItemStatus400
-      | StoresCreateItemStatus401
-      | StoresCreateItemStatus403
-      | StoresCreateItemStatus404
-      | StoresCreateItemStatus409
-      | StoresCreateItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateItemOptions,
     TContext
   >;
 
   return useMutation<
-    StoresCreateItemStatus201,
+    ItemPublic,
     ResponseErrorConfig<
-      | StoresCreateItemStatus400
-      | StoresCreateItemStatus401
-      | StoresCreateItemStatus403
-      | StoresCreateItemStatus404
-      | StoresCreateItemStatus409
-      | StoresCreateItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateItemOptions,
     TContext
@@ -117,14 +130,14 @@ export function useStoresCreateItem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StoresCreateItemStatus201,
+    ItemPublic,
     ResponseErrorConfig<
-      | StoresCreateItemStatus400
-      | StoresCreateItemStatus401
-      | StoresCreateItemStatus403
-      | StoresCreateItemStatus404
-      | StoresCreateItemStatus409
-      | StoresCreateItemStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCreateItemOptions,
     TContext

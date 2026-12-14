@@ -4,29 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContentSavePostOptions,
-  ContentSavePostResponses,
-} from "../models/ContentSavePost.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PostAccepted } from "../models/PostAccepted.js";
+import type { PostIn } from "../models/PostIn.js";
+
+type ContentSavePostResponses = {
+  "202": PostAccepted;
+  "401": ApiError;
+  "422": unknown;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/content-distribution/internal/posts`
  * @description Called by the CMS when an editor approves a post for social. Authenticated by the X-CMS-Secret header, not a user session. Idempotent per collection, slug and platform: a pending post is updated, a sent post is never reposted. Official warnings are refused (422), and so is a link or image on a host that is not approved in the server settings. Live posting is off unless its feature flag and the Meta settings are set.
  * @summary Save a post for social sharing (CMS hook)
- * {@link /api/v1/content-distribution/internal/posts}
  */
 export function contentSavePost<ThrowOnError extends boolean = true>(
-  options: Options<ContentSavePostOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PostIn;
+      path?: never;
+      query?: never;
+      headers?: {
+        "x-cms-secret"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ContentSavePostResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<ContentSavePostResponses, ThrowOnError>>(
+    apiClient<ContentSavePostResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/content-distribution/internal/posts",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ContentSavePostResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

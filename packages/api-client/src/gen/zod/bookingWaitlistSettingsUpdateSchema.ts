@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * BookingWaitlistSettingsUpdate
+ */
 export const bookingWaitlistSettingsUpdateSchema = z.object({
+  /**
+   * Enabled
+   */
   enabled: z.boolean(),
 });

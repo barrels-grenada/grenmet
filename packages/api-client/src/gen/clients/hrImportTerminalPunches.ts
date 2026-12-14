@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrImportTerminalPunchesOptions,
-  HrImportTerminalPunchesResponses,
-} from "../models/HrImportTerminalPunches.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyHrImportTerminalPunches } from "../models/BodyHrImportTerminalPunches.js";
+import type { TerminalImportPublic } from "../models/TerminalImportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportTerminalPunchesResponses = {
+  "201": TerminalImportPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/attendance/terminal-imports`
  * @description Upload a ZKTeco ATTLOG text export, or a CSV with a device_user_id,punched_at header. Times are Grenada local. Each new punch is decided in time order: an arrival or departure is recorded through the phone-punch attendance path; unmapped, repeat, unmatched and refused punches are kept with their outcome. Re-uploading the same file (same terminal label) imports nothing twice. Requires roster.manage in the department scope.
  * @summary Import a terminal punch export
- * {@link /api/v1/hr/attendance/terminal-imports}
  */
 export function hrImportTerminalPunches<ThrowOnError extends boolean = true>(
-  options: Options<HrImportTerminalPunchesOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BodyHrImportTerminalPunches;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrImportTerminalPunchesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrImportTerminalPunchesResponses, ThrowOnError>
+  >(
+    apiClient<HrImportTerminalPunchesResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/attendance/terminal-imports",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "multipart/form-data" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrImportTerminalPunchesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

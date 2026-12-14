@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { paymentLedgerEntryPublicSchema } from "./paymentLedgerEntryPublicSchema.js";
 
+/**
+ * PaymentLedgerListPublic
+ */
 export const paymentLedgerListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(paymentLedgerEntryPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

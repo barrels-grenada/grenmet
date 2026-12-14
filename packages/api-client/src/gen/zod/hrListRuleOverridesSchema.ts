@@ -8,8 +8,14 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rosterRuleOverridesPublicSchema } from "./rosterRuleOverridesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrListRuleOverridesPathDepartmentIdSchema = z.string();
 
+/**
+ * Limit
+ */
 export const hrListRuleOverridesQueryLimitSchema = z
   .int()
   .min(1)
@@ -17,21 +23,29 @@ export const hrListRuleOverridesQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * RosterRuleOverridesPublic
+ */
 export const hrListRuleOverridesStatus200Schema =
   rosterRuleOverridesPublicSchema;
 
-export const hrListRuleOverridesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListRuleOverridesStatus401Schema = apiErrorSchema;
 
-export const hrListRuleOverridesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListRuleOverridesStatus403Schema = apiErrorSchema;
 
-export const hrListRuleOverridesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListRuleOverridesStatus422Schema = validationErrorResponseSchema;
 
 export const hrListRuleOverridesResponseSchema =
   hrListRuleOverridesStatus200Schema;
@@ -43,9 +57,9 @@ export const hrListRuleOverridesErrorSchema = z.union([
 ]);
 
 export const hrListRuleOverridesPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrListRuleOverridesPathDepartmentIdSchema,
 });
 
 export const hrListRuleOverridesQuerySchema = z.object({
-  limit: z.int().min(1).max(200).optional().default(50),
+  limit: hrListRuleOverridesQueryLimitSchema,
 });

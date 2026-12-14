@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsDeleteClosureOptions,
-  BookingsDeleteClosureResponses,
-} from "../models/BookingsDeleteClosure.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsDeleteClosureResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/bookings/org/closures/{closure_id}`
  * @description Removes one closure. Deleting a closure already removed returns 204 again. Another business's closure answers 404. A member needs `bookings.closures.delete` (owners and admins hold it).
  * @summary Reopen the business for a closure
- * {@link /api/v1/bookings/org/closures/:closure_id}
  */
 export function bookingsDeleteClosure<ThrowOnError extends boolean = true>(
-  options: Options<BookingsDeleteClosureOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        closure_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsDeleteClosureResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsDeleteClosureResponses, ThrowOnError>
+  >(
+    apiClient<BookingsDeleteClosureResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/bookings/org/closures/{closure_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsDeleteClosureResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

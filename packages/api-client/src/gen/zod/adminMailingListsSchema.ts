@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { adminMailingListSchema } from "./adminMailingListSchema.js";
 
+/**
+ * AdminMailingLists
+ */
 export const adminMailingListsSchema = z.object({
+  /**
+   * Lists
+   */
   lists: z.array(adminMailingListSchema),
 });

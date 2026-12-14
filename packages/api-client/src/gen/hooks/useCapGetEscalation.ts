@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetEscalation } from "../clients/capGetEscalation.js";
-import type {
-  CapGetEscalationOptions,
-  CapGetEscalationStatus200,
-  CapGetEscalationStatus401,
-  CapGetEscalationStatus403,
-  CapGetEscalationStatus422,
-} from "../models/CapGetEscalation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapEscalationLookup } from "../models/CapEscalationLookup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetEscalationOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    product_id: string;
+  };
+  headers?: never;
+};
 
 export const capGetEscalationQueryKey = ({
   query,
 }: Omit<CapGetEscalationOptions, "headers">) =>
   [{ url: "/api/v1/cap/escalations" }, ...(query ? [query] : [])] as const;
 
-type CapGetEscalationQueryKey = ReturnType<typeof capGetEscalationQueryKey>;
+export type CapGetEscalationQueryKey = ReturnType<
+  typeof capGetEscalationQueryKey
+>;
 
 export function capGetEscalationQueryOptions(
   { query }: CapGetEscalationOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetEscalationQueryKey({ query });
   return queryOptions<
-    CapGetEscalationStatus200,
-    ResponseErrorConfig<
-      | CapGetEscalationStatus401
-      | CapGetEscalationStatus403
-      | CapGetEscalationStatus422
-    >,
-    CapGetEscalationStatus200,
+    CapEscalationLookup,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    CapEscalationLookup,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function capGetEscalationQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/escalations`
  * @description Returns the open or published CAP alert linked to a GMS alert product, or nulls when none was raised. Needs cap.alert.read.
  * @summary Find the warning raised from a GMS alert
- * {@link /api/v1/cap/escalations}
  */
 export function useCapGetEscalation<
-  TData = CapGetEscalationStatus200,
-  TQueryData = CapGetEscalationStatus200,
+  TData = CapEscalationLookup,
+  TQueryData = CapEscalationLookup,
   TQueryKey extends QueryKey = CapGetEscalationQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useCapGetEscalation<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetEscalationStatus200,
-        ResponseErrorConfig<
-          | CapGetEscalationStatus401
-          | CapGetEscalationStatus403
-          | CapGetEscalationStatus422
-        >,
+        CapEscalationLookup,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +121,8 @@ export function useCapGetEscalation<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetEscalationStatus401
-      | CapGetEscalationStatus403
-      | CapGetEscalationStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

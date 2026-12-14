@@ -11,41 +11,49 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { opslogListLogs } from "../clients/opslogListLogs.js";
-import type {
-  OpslogListLogsOptions,
-  OpslogListLogsStatus200,
-  OpslogListLogsStatus400,
-  OpslogListLogsStatus401,
-  OpslogListLogsStatus403,
-  OpslogListLogsStatus404,
-  OpslogListLogsStatus422,
-} from "../models/OpslogListLogs.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogList } from "../models/OpsLogList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogListLogsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    include_archived?: boolean;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogListLogsQueryKey = ({
   query,
-}: Omit<OpslogListLogsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<OpslogListLogsOptions, "headers"> & {
+  headers?: OpslogListLogsOptions["headers"];
+} = {}) =>
   [{ url: "/api/v1/opslog/org/logs" }, ...(query ? [query] : [])] as const;
 
-type OpslogListLogsQueryKey = ReturnType<typeof opslogListLogsQueryKey>;
+export type OpslogListLogsQueryKey = ReturnType<typeof opslogListLogsQueryKey>;
 
 export function opslogListLogsQueryOptions(
   { query, headers }: OpslogListLogsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = opslogListLogsQueryKey({ query });
+  const queryKey = opslogListLogsQueryKey({ query, headers });
   return queryOptions<
-    OpslogListLogsStatus200,
+    OpsLogList,
     ResponseErrorConfig<
-      | OpslogListLogsStatus400
-      | OpslogListLogsStatus401
-      | OpslogListLogsStatus403
-      | OpslogListLogsStatus404
-      | OpslogListLogsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OpslogListLogsStatus200,
+    OpsLogList,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +70,13 @@ export function opslogListLogsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/opslog/org/logs`
  * @description Archived logs are left out unless `include_archived` is true.
  * @summary List my organisation's operations logs
- * {@link /api/v1/opslog/org/logs}
  */
 export function useOpslogListLogs<
-  TData = OpslogListLogsStatus200,
-  TQueryData = OpslogListLogsStatus200,
+  TData = OpsLogList,
+  TQueryData = OpsLogList,
   TQueryKey extends QueryKey = OpslogListLogsQueryKey,
 >(
   {
@@ -85,13 +93,9 @@ export function useOpslogListLogs<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OpslogListLogsStatus200,
+        OpsLogList,
         ResponseErrorConfig<
-          | OpslogListLogsStatus400
-          | OpslogListLogsStatus401
-          | OpslogListLogsStatus403
-          | OpslogListLogsStatus404
-          | OpslogListLogsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +103,16 @@ export function useOpslogListLogs<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +135,9 @@ export function useOpslogListLogs<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OpslogListLogsStatus400
-      | OpslogListLogsStatus401
-      | OpslogListLogsStatus403
-      | OpslogListLogsStatus404
-      | OpslogListLogsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

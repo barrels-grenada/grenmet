@@ -11,9 +11,7 @@ export type OpsLogEntryPublic = {
   log_id: string;
   category_id: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   occurred_at: string;
   author_id: string | null;
@@ -26,9 +24,7 @@ export type OpsLogEntryPublic = {
   comment_count: number;
   edited_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

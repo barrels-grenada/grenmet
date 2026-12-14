@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * OrganiserReview
+ */
 export const organiserReviewSchema = z.object({
+  /**
+   * Verified
+   */
   verified: z.boolean(),
 });

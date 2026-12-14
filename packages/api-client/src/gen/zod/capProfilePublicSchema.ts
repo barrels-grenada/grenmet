@@ -7,15 +7,45 @@ import * as z from "zod";
 import { capProfileDefinitionSchema } from "./capProfileDefinitionSchema.js";
 import { capProfilePublicPropertiesStateEnumSchema } from "./capProfilePublicPropertiesStateEnumSchema.js";
 
+/**
+ * CapProfilePublic
+ */
 export const capProfilePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Key
+   */
   key: z.string(),
+  /**
+   * Version
+   */
   version: z.int(),
+  /**
+   * CapProfileDefinition
+   */
   definition: capProfileDefinitionSchema,
   state: capProfilePublicPropertiesStateEnumSchema,
+  /**
+   * Created By
+   */
   created_by: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  approved_by: z.union([z.uuid(), z.null()]),
-  approved_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Approved By
+   */
+  approved_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Approved At
+   */
+  approved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Approval Errors
+   */
   approval_errors: z.array(z.string()),
 });

@@ -5,13 +5,11 @@
 
 /**
  * @description Now open" mail for a launched app. Defaults to a dry run (counts only).
- * @type object
  */
 export type AppOpenRequest = {
   /**
    * @description When true, only report the counts. Nothing is queued.
    * @default true
-   * @type boolean | undefined
    */
   dry_run?: boolean;
 };

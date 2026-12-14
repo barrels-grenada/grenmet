@@ -4,33 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingRevokeOrgPairingOptions,
-  TicketingRevokeOrgPairingResponses,
-} from "../models/TicketingRevokeOrgPairing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingPairingPublic } from "../models/TicketingPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingRevokeOrgPairingResponses = {
+  "200": TicketingPairingPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/org/pairings/{pairing_id}/revoke`
  * @description Ends a pairing at once. Its next scan is refused. Revoking a revoked pairing changes nothing. Needs ticketing.gates.manage.
  * @summary Cancel a gate QR code of my organisation
- * {@link /api/v1/ticketing/org/pairings/:pairing_id/revoke}
  */
 export function ticketingRevokeOrgPairing<ThrowOnError extends boolean = true>(
-  options: Options<TicketingRevokeOrgPairingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        pairing_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TicketingRevokeOrgPairingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingRevokeOrgPairingResponses, ThrowOnError>
+  >(
+    apiClient<TicketingRevokeOrgPairingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/org/pairings/{pairing_id}/revoke",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingRevokeOrgPairingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

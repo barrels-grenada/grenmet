@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authListSuperuserInvitations } from "../clients/authListSuperuserInvitations.js";
-import type {
-  AuthListSuperuserInvitationsStatus200,
-  AuthListSuperuserInvitationsStatus401,
-  AuthListSuperuserInvitationsStatus403,
-  AuthListSuperuserInvitationsStatus422,
-} from "../models/AuthListSuperuserInvitations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SuperuserInvitationPublic } from "../models/SuperuserInvitationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthListSuperuserInvitationsStatus200 = SuperuserInvitationPublic[];
 
 export const authListSuperuserInvitationsQueryKey = () =>
   [{ url: "/api/v1/auth/superuser-invitations" }] as const;
 
-type AuthListSuperuserInvitationsQueryKey = ReturnType<
+export type AuthListSuperuserInvitationsQueryKey = ReturnType<
   typeof authListSuperuserInvitationsQueryKey
 >;
 
 export function authListSuperuserInvitationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authListSuperuserInvitationsQueryKey();
   return queryOptions<
     AuthListSuperuserInvitationsStatus200,
-    ResponseErrorConfig<
-      | AuthListSuperuserInvitationsStatus401
-      | AuthListSuperuserInvitationsStatus403
-      | AuthListSuperuserInvitationsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthListSuperuserInvitationsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function authListSuperuserInvitationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/superuser-invitations`
  * @description Superuser only, with a two-step sign-in. Lists invitations that are neither accepted, revoked nor expired (at most 100). Tokens are never listed.
  * @summary List open superuser invitations
- * {@link /api/v1/auth/superuser-invitations}
  */
 export function useAuthListSuperuserInvitations<
   TData = AuthListSuperuserInvitationsStatus200,
@@ -67,18 +66,23 @@ export function useAuthListSuperuserInvitations<
     query?: Partial<
       QueryObserverOptions<
         AuthListSuperuserInvitationsStatus200,
-        ResponseErrorConfig<
-          | AuthListSuperuserInvitationsStatus401
-          | AuthListSuperuserInvitationsStatus403
-          | AuthListSuperuserInvitationsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +100,8 @@ export function useAuthListSuperuserInvitations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthListSuperuserInvitationsStatus401
-      | AuthListSuperuserInvitationsStatus403
-      | AuthListSuperuserInvitationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { contactsEraseOrgContact } from "../clients/contactsEraseOrgContact.js";
-import type {
-  ContactsEraseOrgContactOptions,
-  ContactsEraseOrgContactStatus200,
-  ContactsEraseOrgContactStatus400,
-  ContactsEraseOrgContactStatus401,
-  ContactsEraseOrgContactStatus403,
-  ContactsEraseOrgContactStatus404,
-  ContactsEraseOrgContactStatus409,
-  ContactsEraseOrgContactStatus422,
-} from "../models/ContactsEraseOrgContact.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsEraseOrgContactOptions = {
+  body?: never;
+  path: {
+    contact_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const contactsEraseOrgContactMutationKey = () =>
   [{ url: "/api/v1/contacts/org/contacts/:contact_id/erase" }] as const;
 
 export function contactsEraseOrgContactMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = contactsEraseOrgContactMutationKey();
   return mutationOptions<
-    ContactsEraseOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsEraseOrgContactStatus400
-      | ContactsEraseOrgContactStatus401
-      | ContactsEraseOrgContactStatus403
-      | ContactsEraseOrgContactStatus404
-      | ContactsEraseOrgContactStatus409
-      | ContactsEraseOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsEraseOrgContactOptions,
     TContext
@@ -57,27 +64,36 @@ export function contactsEraseOrgContactMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/contacts/org/contacts/{contact_id}/erase`
  * @description Blanks email, name and phone, revokes every consent and keeps only the email hash so the erasure holds. Irreversible.
  * @summary Erase a contact's personal details
- * {@link /api/v1/contacts/org/contacts/:contact_id/erase}
  */
 export function useContactsEraseOrgContact<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ContactsEraseOrgContactStatus200,
+      ContactDetailPublic,
       ResponseErrorConfig<
-        | ContactsEraseOrgContactStatus400
-        | ContactsEraseOrgContactStatus401
-        | ContactsEraseOrgContactStatus403
-        | ContactsEraseOrgContactStatus404
-        | ContactsEraseOrgContactStatus409
-        | ContactsEraseOrgContactStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       ContactsEraseOrgContactOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useContactsEraseOrgContact<TContext>(
   const baseOptions = contactsEraseOrgContactMutationOptions(
     config
   ) as UseMutationOptions<
-    ContactsEraseOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsEraseOrgContactStatus400
-      | ContactsEraseOrgContactStatus401
-      | ContactsEraseOrgContactStatus403
-      | ContactsEraseOrgContactStatus404
-      | ContactsEraseOrgContactStatus409
-      | ContactsEraseOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsEraseOrgContactOptions,
     TContext
   >;
 
   return useMutation<
-    ContactsEraseOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsEraseOrgContactStatus400
-      | ContactsEraseOrgContactStatus401
-      | ContactsEraseOrgContactStatus403
-      | ContactsEraseOrgContactStatus404
-      | ContactsEraseOrgContactStatus409
-      | ContactsEraseOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsEraseOrgContactOptions,
     TContext
@@ -122,14 +138,14 @@ export function useContactsEraseOrgContact<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ContactsEraseOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsEraseOrgContactStatus400
-      | ContactsEraseOrgContactStatus401
-      | ContactsEraseOrgContactStatus403
-      | ContactsEraseOrgContactStatus404
-      | ContactsEraseOrgContactStatus409
-      | ContactsEraseOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsEraseOrgContactOptions,
     TContext

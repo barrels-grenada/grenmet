@@ -6,9 +6,16 @@
 import * as z from "zod";
 import { ticketingRefusalCountPropertiesReasonEnumSchema } from "./ticketingRefusalCountPropertiesReasonEnumSchema.js";
 
+/**
+ * TicketingRefusalCount
+ */
 export const ticketingRefusalCountSchema = z.object({
-  reason: ticketingRefusalCountPropertiesReasonEnumSchema.describe(
-    "unknown also covers a barcode from another event and a typed number that is switched off for the gate: the scanner never tells them apart."
-  ),
+  /**
+   * unknown also covers a barcode from another event and a typed number that is switched off for the gate: the scanner never tells them apart.
+   */
+  reason: ticketingRefusalCountPropertiesReasonEnumSchema,
+  /**
+   * Count
+   */
   count: z.int(),
 });

@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * SecuritySessionPublic
+ */
 export const securitySessionPublicSchema = z.object({
-  mfa_verified_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Mfa Verified At
+   */
+  mfa_verified_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.string(),
-  app_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * App Name
+   */
+  app_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Client Type
+   */
   client_type: z.string(),
-  user_agent: z.union([z.string(), z.null()]).optional(),
-  ip_address: z.union([z.string(), z.null()]).optional(),
+  /**
+   * User Agent
+   */
+  user_agent: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Ip Address
+   */
+  ip_address: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Last Used At
+   */
   last_used_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
   expires_at: z.iso.datetime(),
 });

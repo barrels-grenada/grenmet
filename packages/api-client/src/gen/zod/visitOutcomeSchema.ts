@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * VisitOutcome
+ */
 export const visitOutcomeSchema = z.enum(["visited", "skipped"]);

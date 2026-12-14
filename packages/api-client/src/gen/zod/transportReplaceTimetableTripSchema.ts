@@ -8,30 +8,57 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timetableTripInputSchema } from "./timetableTripInputSchema.js";
 import { timetableTripViewSchema } from "./timetableTripViewSchema.js";
 
+/**
+ * Version Id
+ */
 export const transportReplaceTimetableTripPathVersionIdSchema = z.int();
 
+/**
+ * Trip Id
+ */
 export const transportReplaceTimetableTripPathTripIdSchema = z.int();
 
+/**
+ * TimetableTripView
+ */
 export const transportReplaceTimetableTripStatus200Schema =
   timetableTripViewSchema;
 
-export const transportReplaceTimetableTripStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportReplaceTimetableTripStatus401Schema = apiErrorSchema;
 
-export const transportReplaceTimetableTripStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportReplaceTimetableTripStatus403Schema = apiErrorSchema;
 
-export const transportReplaceTimetableTripStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportReplaceTimetableTripStatus404Schema = apiErrorSchema;
 
-export const transportReplaceTimetableTripStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportReplaceTimetableTripStatus409Schema = apiErrorSchema;
 
-export const transportReplaceTimetableTripStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportReplaceTimetableTripStatus422Schema = apiErrorSchema;
 
-export const transportReplaceTimetableTripStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportReplaceTimetableTripStatus503Schema = apiErrorSchema;
 
 export const transportReplaceTimetableTripResponseSchema =
   transportReplaceTimetableTripStatus200Schema;
@@ -45,9 +72,12 @@ export const transportReplaceTimetableTripErrorSchema = z.union([
   transportReplaceTimetableTripStatus503Schema,
 ]);
 
+/**
+ * TimetableTripInput
+ */
 export const transportReplaceTimetableTripBodySchema = timetableTripInputSchema;
 
 export const transportReplaceTimetableTripPathSchema = z.object({
-  version_id: z.int(),
-  trip_id: z.int(),
+  version_id: transportReplaceTimetableTripPathVersionIdSchema,
+  trip_id: transportReplaceTimetableTripPathTripIdSchema,
 });

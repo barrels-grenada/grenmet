@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogCreateAttachment } from "../clients/opslogCreateAttachment.js";
-import type {
-  OpslogCreateAttachmentOptions,
-  OpslogCreateAttachmentStatus201,
-  OpslogCreateAttachmentStatus400,
-  OpslogCreateAttachmentStatus401,
-  OpslogCreateAttachmentStatus403,
-  OpslogCreateAttachmentStatus404,
-  OpslogCreateAttachmentStatus409,
-  OpslogCreateAttachmentStatus422,
-} from "../models/OpslogCreateAttachment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogAttachmentCreate } from "../models/OpsLogAttachmentCreate.js";
+import type { OpsLogAttachmentPublic } from "../models/OpsLogAttachmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogCreateAttachmentOptions = {
+  body: OpsLogAttachmentCreate;
+  path: {
+    entry_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogCreateAttachmentMutationKey = () =>
   [{ url: "/api/v1/opslog/org/entries/:entry_id/attachments" }] as const;
 
 export function opslogCreateAttachmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = opslogCreateAttachmentMutationKey();
   return mutationOptions<
-    OpslogCreateAttachmentStatus201,
+    OpsLogAttachmentPublic,
     ResponseErrorConfig<
-      | OpslogCreateAttachmentStatus400
-      | OpslogCreateAttachmentStatus401
-      | OpslogCreateAttachmentStatus403
-      | OpslogCreateAttachmentStatus404
-      | OpslogCreateAttachmentStatus409
-      | OpslogCreateAttachmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateAttachmentOptions,
     TContext
@@ -58,27 +66,36 @@ export function opslogCreateAttachmentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/opslog/org/entries/{entry_id}/attachments`
  * @description Upload first with `POST /storage/uploads` (app `opslog`, purpose `opslog-photo`; private, metadata stripped), then attach its id. At most 20 per entry; never changed or removed. Locked and archived logs refuse.
  * @summary Add a photo to a log entry
- * {@link /api/v1/opslog/org/entries/:entry_id/attachments}
  */
 export function useOpslogCreateAttachment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OpslogCreateAttachmentStatus201,
+      OpsLogAttachmentPublic,
       ResponseErrorConfig<
-        | OpslogCreateAttachmentStatus400
-        | OpslogCreateAttachmentStatus401
-        | OpslogCreateAttachmentStatus403
-        | OpslogCreateAttachmentStatus404
-        | OpslogCreateAttachmentStatus409
-        | OpslogCreateAttachmentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OpslogCreateAttachmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useOpslogCreateAttachment<TContext>(
   const baseOptions = opslogCreateAttachmentMutationOptions(
     config
   ) as UseMutationOptions<
-    OpslogCreateAttachmentStatus201,
+    OpsLogAttachmentPublic,
     ResponseErrorConfig<
-      | OpslogCreateAttachmentStatus400
-      | OpslogCreateAttachmentStatus401
-      | OpslogCreateAttachmentStatus403
-      | OpslogCreateAttachmentStatus404
-      | OpslogCreateAttachmentStatus409
-      | OpslogCreateAttachmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateAttachmentOptions,
     TContext
   >;
 
   return useMutation<
-    OpslogCreateAttachmentStatus201,
+    OpsLogAttachmentPublic,
     ResponseErrorConfig<
-      | OpslogCreateAttachmentStatus400
-      | OpslogCreateAttachmentStatus401
-      | OpslogCreateAttachmentStatus403
-      | OpslogCreateAttachmentStatus404
-      | OpslogCreateAttachmentStatus409
-      | OpslogCreateAttachmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateAttachmentOptions,
     TContext
@@ -123,14 +140,14 @@ export function useOpslogCreateAttachment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OpslogCreateAttachmentStatus201,
+    OpsLogAttachmentPublic,
     ResponseErrorConfig<
-      | OpslogCreateAttachmentStatus400
-      | OpslogCreateAttachmentStatus401
-      | OpslogCreateAttachmentStatus403
-      | OpslogCreateAttachmentStatus404
-      | OpslogCreateAttachmentStatus409
-      | OpslogCreateAttachmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateAttachmentOptions,
     TContext

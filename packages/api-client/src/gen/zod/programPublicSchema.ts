@@ -7,16 +7,52 @@ import * as z from "zod";
 import { programKindSchema } from "./programKindSchema.js";
 import { programStatusSchema } from "./programStatusSchema.js";
 
+/**
+ * ProgramPublic
+ */
 export const programPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * ProgramKind
+   */
   kind: programKindSchema,
+  /**
+   * Stamps Required
+   */
   stamps_required: z.int(),
+  /**
+   * Reward Description
+   */
   reward_description: z.string(),
+  /**
+   * Qualifying Source Type
+   */
   qualifying_source_type: z.string(),
+  /**
+   * Stamps Per Source
+   */
   stamps_per_source: z.int(),
-  max_redemptions_per_account: z.union([z.int(), z.null()]),
+  /**
+   * Max Redemptions Per Account
+   */
+  max_redemptions_per_account: z.union([z.int(), z.null().nullable()]),
+  /**
+   * ProgramStatus
+   */
   status: programStatusSchema,
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

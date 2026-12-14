@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * ItemCreate
+ */
 export const itemCreateSchema = z.object({
+  /**
+   * Sku
+   */
   sku: z.string().max(60),
+  /**
+   * Name
+   */
   name: z.string().max(200),
+  /**
+   * Category
+   */
   category: z.string().max(100),
+  /**
+   * Unit
+   */
   unit: z.string().max(30),
 });

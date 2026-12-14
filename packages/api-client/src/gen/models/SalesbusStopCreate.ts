@@ -7,7 +7,6 @@ export type SalesbusStopCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   label: string;
   contact_id?: string | null;

@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -155,6 +156,26 @@ def backup(config, lock_held=False):
                 finally:
                     if running:
                         run(["docker", "start"] + running)
+            # Encrypt the local copies only now: services are back up, so the maintenance
+            # window does not include tar/age time (#3678). Streamed, so no plaintext
+            # archive and no second copy of the snapshot on disk.
+            for tree in ("elasticsearch", "minio"):
+                if not (root / tree).is_dir():
+                    if tree != "minio":
+                        raise ValueError("Elasticsearch snapshot copy is missing")
+                    # Empty buckets leave no minio/ directory: ship an empty encrypted archive
+                    # so the freshness check can always require the file.
+                    print("Weather backup: no minio/ copy found; archiving an empty directory")
+                    (root / tree).mkdir()
+                age_backup.encrypt_tree(root / tree, root / f"{tree}.tar.gz.age")
+                shutil.rmtree(root / tree)
+            leftovers = [
+                artifact.name
+                for artifact in root.rglob("*")
+                if artifact.is_file() and not artifact.name.endswith(".age") and artifact.name != "minio-buckets.json"
+            ]
+            if leftovers or any(entry.is_dir() for entry in root.iterdir()):
+                raise ValueError("Unencrypted files remain in the upload directory")
             # Upload only after source services have been resumed successfully.
             manifest = {"environment": environment, "stores": sorted(required | {"surface-postgres", "elasticsearch", "minio"}), "batch": batch, "completed_at": datetime.datetime.now(datetime.UTC).isoformat()}
             run(["aws", "s3", "sync", str(root), f"s3://{bucket}/{prefix}{batch}/", "--endpoint-url", endpoint, "--only-show-errors"])

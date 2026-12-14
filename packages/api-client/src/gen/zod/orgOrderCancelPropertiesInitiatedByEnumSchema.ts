@@ -5,9 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Who asked for this cancel. Only a buyer's cancel follows the terms.
+ */
 export const orgOrderCancelPropertiesInitiatedByEnumSchema = z
   .enum(["buyer", "organiser"])
-  .default("organiser")
-  .describe(
-    "Who asked for this cancel. Only a buyer's cancel follows the terms."
-  );
+  .default("organiser");

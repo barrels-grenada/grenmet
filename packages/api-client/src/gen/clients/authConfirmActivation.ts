@@ -4,29 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthConfirmActivationOptions,
-  AuthConfirmActivationResponses,
-} from "../models/AuthConfirmActivation.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ActivationConfirm } from "../models/ActivationConfirm.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthConfirmActivationResponses = {
+  "200": Message;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/onboarding/activate`
  * @description Public endpoint requires a valid single-use activation secret and a new password. Does not establish a session or verify email.
  * @summary Activate an administrator-approved account
- * {@link /api/v1/auth/onboarding/activate}
  */
 export function authConfirmActivation<ThrowOnError extends boolean = true>(
-  options: Options<AuthConfirmActivationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ActivationConfirm;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthConfirmActivationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthConfirmActivationResponses, ThrowOnError>
+  >(
+    apiClient<AuthConfirmActivationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/onboarding/activate",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthConfirmActivationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

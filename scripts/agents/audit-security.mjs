@@ -58,42 +58,57 @@ export function outsideVulnerableRange(version, range) {
   });
   return !affected;
 }
-export function resolvedVersions(text, manifest, name) {
+function uvVersions(text, name) {
   const versions = [];
-  if (manifest.endsWith("uv.lock")) {
-    for (const block of text.split("[[package]]").slice(1)) {
-      const pkg = block.match(UV_NAME)?.[1];
-      const version = block.match(UV_VERSION)?.[1];
-      if (pkg && normalize(pkg) === normalize(name) && version)
-        versions.push(version);
-    }
-  } else if (REQUIREMENTS_FILE.test(manifest)) {
-    for (const line of text.split("\n")) {
-      const match = line.match(REQUIREMENT_PIN);
-      if (match && normalize(match[1]) === normalize(name))
-        versions.push(match[2]);
-    }
-  } else if (manifest.endsWith("pnpm-lock.yaml")) {
-    // Package keys under packages/snapshots; includes every installed version.
-    for (const line of text.split("\n")) {
-      const match = line.match(PNPM_KEY);
-      if (match && match[1] === name) versions.push(match[2]);
-    }
-  } else if (manifest.endsWith("package.json")) {
-    const pkg = JSON.parse(text);
-    for (const field of [
-      "dependencies",
-      "devDependencies",
-      "optionalDependencies",
-    ])
-      if (pkg[field]?.[name]) versions.push(pkg[field][name]);
+  for (const block of text.split("[[package]]").slice(1)) {
+    const pkg = block.match(UV_NAME)?.[1];
+    const version = block.match(UV_VERSION)?.[1];
+    if (pkg && normalize(pkg) === normalize(name) && version)
+      versions.push(version);
   }
+  return versions;
+}
+
+function requirementVersions(text, name) {
+  const versions = [];
+  for (const line of text.split("\n")) {
+    const match = line.match(REQUIREMENT_PIN);
+    if (match && normalize(match[1]) === normalize(name))
+      versions.push(match[2]);
+  }
+  return versions;
+}
+
+// Package keys under packages/snapshots; includes every installed version.
+function pnpmVersions(text, name) {
+  const versions = [];
+  for (const line of text.split("\n")) {
+    const match = line.match(PNPM_KEY);
+    if (match && match[1] === name) versions.push(match[2]);
+  }
+  return versions;
+}
+
+function packageJsonVersions(text, name) {
+  const pkg = JSON.parse(text);
+  const fields = ["dependencies", "devDependencies", "optionalDependencies"];
+  return fields.filter((field) => pkg[field]?.[name]).map((f) => pkg[f][name]);
+}
+
+export function resolvedVersions(text, manifest, name) {
+  let versions = [];
+  if (manifest.endsWith("uv.lock")) versions = uvVersions(text, name);
+  else if (REQUIREMENTS_FILE.test(manifest))
+    versions = requirementVersions(text, name);
+  else if (manifest.endsWith("pnpm-lock.yaml"))
+    versions = pnpmVersions(text, name);
+  else if (manifest.endsWith("package.json"))
+    versions = packageJsonVersions(text, name);
   return [...new Set(versions)];
 }
 
-export async function dependencyObservations(alerts, readDevFile = () => "") {
+function groupAlerts(alerts) {
   const groups = new Map();
-  const files = new Map();
   for (const alert of alerts) {
     if (!Number.isSafeInteger(alert.number)) continue;
     const name = alert.dependency?.package?.name;
@@ -112,70 +127,89 @@ export async function dependencyObservations(alerts, readDevFile = () => "") {
     if (!groups.has(key)) groups.set(key, { key, name, manifest, alerts: [] });
     groups.get(key).alerts.push(alert);
   }
+  return groups;
+}
+
+function isFixedBy(alert, versions) {
+  const patched =
+    alert.security_vulnerability?.first_patched_version?.identifier;
+  return (
+    patched &&
+    versions.length &&
+    versions.every(
+      (v) =>
+        atLeast(v, patched) &&
+        outsideVulnerableRange(
+          v,
+          alert.security_vulnerability?.vulnerable_version_range
+        )
+    )
+  );
+}
+
+function trackingIssueFor({ manifest, name, hasOpen, hasOutstanding }) {
+  if (manifest === "surface/api/requirements.txt") return 722;
+  if (
+    (manifest === "uv.lock" &&
+      ["brotlicffi", "filelock", "twisted", "gdal"].includes(
+        normalize(name)
+      )) ||
+    (manifest === "geonetcast/pyproject.toml" && normalize(name) === "gdal")
+  )
+    return 733;
+  if (hasOpen && !hasOutstanding) return 721;
+}
+
+const sortedNumbers = (list) => list.map((a) => a.number).sort((a, b) => a - b);
+
+function worstSeverity(outstanding) {
+  return outstanding.reduce(
+    (best, a) =>
+      (rank[a.security_advisory?.severity] ?? 1) > rank[best]
+        ? a.security_advisory.severity
+        : best,
+    "low"
+  );
+}
+
+function dependencyObservation(group, versions) {
+  const { key, name, manifest } = group;
+  const open = group.alerts.filter((a) => a.state === "open");
+  const fixed = open.filter((a) => isFixedBy(a, versions));
+  const outstanding = open.filter((a) => !fixed.includes(a));
+  const numbers = sortedNumbers(open);
+  return {
+    key,
+    title: `Dependency advisories: ${name} in ${manifest}`,
+    status: outstanding.length ? "fail" : "pass",
+    severity: rank[worstSeverity(outstanding)] >= 2 ? "high" : "normal",
+    owner: "Claude",
+    command: `gh api repos/${GRENMET_REPO}/dependabot/alerts --paginate; git show origin/dev:${manifest}`,
+    summary: `${name} in ${manifest}. Open alert numbers: ${numbers.join(", ") || "none"}. Needs action: ${
+      sortedNumbers(outstanding).join(", ") || "none"
+    }. Fixed on origin/dev: ${
+      sortedNumbers(fixed).join(", ") || "none"
+    }; resolved versions: ${versions.join(", ") || "not confirmed"}. Dependabot scans main; fixes on dev await release.`,
+    alertNumbers: group.alerts.map((a) => a.number),
+    openAlertNumbers: numbers,
+    trackingIssue: trackingIssueFor({
+      manifest,
+      name,
+      hasOpen: open.length > 0,
+      hasOutstanding: outstanding.length > 0,
+    }),
+  };
+}
+
+export async function dependencyObservations(alerts, readDevFile = () => "") {
+  const groups = groupAlerts(alerts);
+  const files = new Map();
   const result = [];
   for (const group of groups.values()) {
-    const { key, name, manifest } = group;
+    const { name, manifest } = group;
     if (!files.has(manifest)) files.set(manifest, await readDevFile(manifest));
     const versions = resolvedVersions(files.get(manifest), manifest, name);
-    const open = group.alerts.filter((a) => a.state === "open");
-    const fixed = open.filter((a) => {
-      const patched =
-        a.security_vulnerability?.first_patched_version?.identifier;
-      return (
-        patched &&
-        versions.length &&
-        versions.every(
-          (v) =>
-            atLeast(v, patched) &&
-            outsideVulnerableRange(
-              v,
-              a.security_vulnerability?.vulnerable_version_range
-            )
-        )
-      );
-    });
-    const outstanding = open.filter((a) => !fixed.includes(a));
-    let trackingIssue;
-    if (manifest === "surface/api/requirements.txt") trackingIssue = 722;
-    else if (
-      (manifest === "uv.lock" &&
-        ["brotlicffi", "filelock", "twisted", "gdal"].includes(
-          normalize(name)
-        )) ||
-      (manifest === "geonetcast/pyproject.toml" && normalize(name) === "gdal")
-    )
-      trackingIssue = 733;
-    else if (open.length && !outstanding.length) trackingIssue = 721;
-    const numbers = open.map((a) => a.number).sort((a, b) => a - b);
-    const severity = outstanding.reduce(
-      (best, a) =>
-        (rank[a.security_advisory?.severity] ?? 1) > rank[best]
-          ? a.security_advisory.severity
-          : best,
-      "low"
-    );
-    result.push({
-      key,
-      title: `Dependency advisories: ${name} in ${manifest}`,
-      status: outstanding.length ? "fail" : "pass",
-      severity: rank[severity] >= 2 ? "high" : "normal",
-      owner: "Claude",
-      command: `gh api repos/${GRENMET_REPO}/dependabot/alerts --paginate; git show origin/dev:${manifest}`,
-      summary: `${name} in ${manifest}. Open alert numbers: ${numbers.join(", ") || "none"}. Needs action: ${
-        outstanding
-          .map((a) => a.number)
-          .sort((a, b) => a - b)
-          .join(", ") || "none"
-      }. Fixed on origin/dev: ${
-        fixed
-          .map((a) => a.number)
-          .sort((a, b) => a - b)
-          .join(", ") || "none"
-      }; resolved versions: ${versions.join(", ") || "not confirmed"}. Dependabot scans main; fixes on dev await release.`,
-      alertNumbers: group.alerts.map((a) => a.number),
-      openAlertNumbers: numbers,
-      trackingIssue,
-    });
+    result.push(dependencyObservation(group, versions));
   }
   return result;
 }

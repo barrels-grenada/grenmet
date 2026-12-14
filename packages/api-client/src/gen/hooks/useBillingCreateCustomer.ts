@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingCreateCustomer } from "../clients/billingCreateCustomer.js";
-import type {
-  BillingCreateCustomerOptions,
-  BillingCreateCustomerStatus201,
-  BillingCreateCustomerStatus401,
-  BillingCreateCustomerStatus403,
-  BillingCreateCustomerStatus404,
-  BillingCreateCustomerStatus409,
-  BillingCreateCustomerStatus422,
-} from "../models/BillingCreateCustomer.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CustomerCreate } from "../models/CustomerCreate.js";
+import type { CustomerPublic } from "../models/CustomerPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingCreateCustomerOptions = {
+  body: CustomerCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const billingCreateCustomerMutationKey = () =>
   [{ url: "/api/v1/billing/customers" }] as const;
 
 export function billingCreateCustomerMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingCreateCustomerMutationKey();
   return mutationOptions<
-    BillingCreateCustomerStatus201,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingCreateCustomerStatus401
-      | BillingCreateCustomerStatus403
-      | BillingCreateCustomerStatus404
-      | BillingCreateCustomerStatus409
-      | BillingCreateCustomerStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingCreateCustomerOptions,
     TContext
@@ -54,26 +55,31 @@ export function billingCreateCustomerMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/billing/customers`
  * @description Make a platform organisation billable. One customer per organisation.
  * @summary Create a billing customer
- * {@link /api/v1/billing/customers}
  */
 export function useBillingCreateCustomer<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingCreateCustomerStatus201,
+      CustomerPublic,
       ResponseErrorConfig<
-        | BillingCreateCustomerStatus401
-        | BillingCreateCustomerStatus403
-        | BillingCreateCustomerStatus404
-        | BillingCreateCustomerStatus409
-        | BillingCreateCustomerStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       BillingCreateCustomerOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useBillingCreateCustomer<TContext>(
   const baseOptions = billingCreateCustomerMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingCreateCustomerStatus201,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingCreateCustomerStatus401
-      | BillingCreateCustomerStatus403
-      | BillingCreateCustomerStatus404
-      | BillingCreateCustomerStatus409
-      | BillingCreateCustomerStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingCreateCustomerOptions,
     TContext
   >;
 
   return useMutation<
-    BillingCreateCustomerStatus201,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingCreateCustomerStatus401
-      | BillingCreateCustomerStatus403
-      | BillingCreateCustomerStatus404
-      | BillingCreateCustomerStatus409
-      | BillingCreateCustomerStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingCreateCustomerOptions,
     TContext
@@ -116,13 +114,9 @@ export function useBillingCreateCustomer<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingCreateCustomerStatus201,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingCreateCustomerStatus401
-      | BillingCreateCustomerStatus403
-      | BillingCreateCustomerStatus404
-      | BillingCreateCustomerStatus409
-      | BillingCreateCustomerStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingCreateCustomerOptions,
     TContext

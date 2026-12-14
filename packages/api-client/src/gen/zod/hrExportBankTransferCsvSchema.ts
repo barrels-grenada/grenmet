@@ -7,34 +7,49 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrExportBankTransferCsvPathPeriodIdSchema = z.uuid();
 
 export const hrExportBankTransferCsvStatus200Schema = z.string();
 
-export const hrExportBankTransferCsvStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportBankTransferCsvStatus400Schema = apiErrorSchema;
 
-export const hrExportBankTransferCsvStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportBankTransferCsvStatus401Schema = apiErrorSchema;
 
-export const hrExportBankTransferCsvStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportBankTransferCsvStatus403Schema = apiErrorSchema;
 
-export const hrExportBankTransferCsvStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportBankTransferCsvStatus404Schema = apiErrorSchema;
 
-export const hrExportBankTransferCsvStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrExportBankTransferCsvStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrExportBankTransferCsvStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrExportBankTransferCsvResponseSchema =
   hrExportBankTransferCsvStatus200Schema;
@@ -49,5 +64,5 @@ export const hrExportBankTransferCsvErrorSchema = z.union([
 ]);
 
 export const hrExportBankTransferCsvPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrExportBankTransferCsvPathPeriodIdSchema,
 });

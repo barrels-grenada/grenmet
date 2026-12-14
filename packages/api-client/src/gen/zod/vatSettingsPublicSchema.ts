@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * VatSettingsPublic
+ */
 export const vatSettingsPublicSchema = z.object({
+  /**
+   * Vat Registered
+   */
   vat_registered: z.boolean(),
+  /**
+   * Standard Rate Bp
+   */
   standard_rate_bp: z.int(),
-  vat_registration_number: z.union([z.string(), z.null()]),
+  /**
+   * Vat Registration Number
+   */
+  vat_registration_number: z.union([z.string(), z.null().nullable()]),
 });

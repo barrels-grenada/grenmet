@@ -6,10 +6,25 @@
 import * as z from "zod";
 import { janitorialShiftAssignmentPropertiesStatusEnumSchema } from "./janitorialShiftAssignmentPropertiesStatusEnumSchema.js";
 
+/**
+ * ShiftAssignmentUpdate
+ */
 export const shiftAssignmentUpdateSchema = z.object({
+  /**
+   * Shiftpatternid
+   */
   shiftPatternId: z.int().min(1).max(2147483647),
+  /**
+   * Zoneid
+   */
   zoneId: z.int().min(1).max(2147483647),
   status: janitorialShiftAssignmentPropertiesStatusEnumSchema,
-  note: z.union([z.string().max(4000), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(4000), z.null().nullable()]).optional(),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(1).max(2147483647),
 });

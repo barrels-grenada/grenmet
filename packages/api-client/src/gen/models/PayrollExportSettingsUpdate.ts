@@ -7,7 +7,6 @@ export type PayrollExportSettingsUpdate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   bank_columns: string[];

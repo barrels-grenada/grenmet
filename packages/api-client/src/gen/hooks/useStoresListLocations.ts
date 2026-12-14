@@ -11,35 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storesListLocations } from "../clients/storesListLocations.js";
-import type {
-  StoresListLocationsStatus200,
-  StoresListLocationsStatus401,
-  StoresListLocationsStatus403,
-  StoresListLocationsStatus422,
-} from "../models/StoresListLocations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LocationListPublic } from "../models/LocationListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const storesListLocationsQueryKey = () =>
   [{ url: "/api/v1/stores/locations" }] as const;
 
-type StoresListLocationsQueryKey = ReturnType<
+export type StoresListLocationsQueryKey = ReturnType<
   typeof storesListLocationsQueryKey
 >;
 
 export function storesListLocationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = storesListLocationsQueryKey();
   return queryOptions<
-    StoresListLocationsStatus200,
-    ResponseErrorConfig<
-      | StoresListLocationsStatus401
-      | StoresListLocationsStatus403
-      | StoresListLocationsStatus422
-    >,
-    StoresListLocationsStatus200,
+    LocationListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    LocationListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function storesListLocationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/stores/locations`
  * @description Requires stores.view.
  * @summary List store locations
- * {@link /api/v1/stores/locations}
  */
 export function useStoresListLocations<
-  TData = StoresListLocationsStatus200,
-  TQueryData = StoresListLocationsStatus200,
+  TData = LocationListPublic,
+  TQueryData = LocationListPublic,
   TQueryKey extends QueryKey = StoresListLocationsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        StoresListLocationsStatus200,
-        ResponseErrorConfig<
-          | StoresListLocationsStatus401
-          | StoresListLocationsStatus403
-          | StoresListLocationsStatus422
-        >,
+        LocationListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +97,8 @@ export function useStoresListLocations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | StoresListLocationsStatus401
-      | StoresListLocationsStatus403
-      | StoresListLocationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

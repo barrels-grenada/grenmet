@@ -5,14 +5,11 @@
 
 /**
  * @description Staff test send: one address that has confirmed the newsletter.
- * @type object
  */
 export type NewsletterTestRequest = {
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   email: string;
 };

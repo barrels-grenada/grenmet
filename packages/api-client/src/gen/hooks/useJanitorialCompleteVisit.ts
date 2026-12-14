@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCompleteVisit } from "../clients/janitorialCompleteVisit.js";
-import type {
-  JanitorialCompleteVisitOptions,
-  JanitorialCompleteVisitStatus200,
-  JanitorialCompleteVisitStatus401,
-  JanitorialCompleteVisitStatus403,
-  JanitorialCompleteVisitStatus404,
-  JanitorialCompleteVisitStatus422,
-  JanitorialCompleteVisitStatus503,
-} from "../models/JanitorialCompleteVisit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerVisit } from "../models/CleanerVisit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialCompleteVisitOptions = {
+  body?: never;
+  path: {
+    visit_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCompleteVisitMutationKey = () =>
   [{ url: "/api/v1/janitorial/me/visits/:visit_id/complete" }] as const;
 
 export function janitorialCompleteVisitMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCompleteVisitMutationKey();
   return mutationOptions<
-    JanitorialCompleteVisitStatus200,
+    CleanerVisit,
     ResponseErrorConfig<
-      | JanitorialCompleteVisitStatus401
-      | JanitorialCompleteVisitStatus403
-      | JanitorialCompleteVisitStatus404
-      | JanitorialCompleteVisitStatus422
-      | JanitorialCompleteVisitStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     JanitorialCompleteVisitOptions,
     TContext
@@ -54,26 +56,31 @@ export function janitorialCompleteVisitMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/me/visits/{visit_id}/complete`
  * @description Marks the cleaner's own visit done at the server time. Repeating the call returns the same record. Another cleaner's visit is a 404.
  * @summary Mark an area visit done
- * {@link /api/v1/janitorial/me/visits/:visit_id/complete}
  */
 export function useJanitorialCompleteVisit<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCompleteVisitStatus200,
+      CleanerVisit,
       ResponseErrorConfig<
-        | JanitorialCompleteVisitStatus401
-        | JanitorialCompleteVisitStatus403
-        | JanitorialCompleteVisitStatus404
-        | JanitorialCompleteVisitStatus422
-        | JanitorialCompleteVisitStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       JanitorialCompleteVisitOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +92,18 @@ export function useJanitorialCompleteVisit<TContext>(
   const baseOptions = janitorialCompleteVisitMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCompleteVisitStatus200,
+    CleanerVisit,
     ResponseErrorConfig<
-      | JanitorialCompleteVisitStatus401
-      | JanitorialCompleteVisitStatus403
-      | JanitorialCompleteVisitStatus404
-      | JanitorialCompleteVisitStatus422
-      | JanitorialCompleteVisitStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     JanitorialCompleteVisitOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCompleteVisitStatus200,
+    CleanerVisit,
     ResponseErrorConfig<
-      | JanitorialCompleteVisitStatus401
-      | JanitorialCompleteVisitStatus403
-      | JanitorialCompleteVisitStatus404
-      | JanitorialCompleteVisitStatus422
-      | JanitorialCompleteVisitStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     JanitorialCompleteVisitOptions,
     TContext
@@ -116,13 +115,9 @@ export function useJanitorialCompleteVisit<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCompleteVisitStatus200,
+    CleanerVisit,
     ResponseErrorConfig<
-      | JanitorialCompleteVisitStatus401
-      | JanitorialCompleteVisitStatus403
-      | JanitorialCompleteVisitStatus404
-      | JanitorialCompleteVisitStatus422
-      | JanitorialCompleteVisitStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     JanitorialCompleteVisitOptions,
     TContext

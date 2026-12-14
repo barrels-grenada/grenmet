@@ -9,20 +9,50 @@ import { adminPersonDetailPropertiesStatusEnumSchema } from "./adminPersonDetail
 import { adminPersonOrganisationSchema } from "./adminPersonOrganisationSchema.js";
 import { adminPersonRoleLinkSchema } from "./adminPersonRoleLinkSchema.js";
 
-export const adminPersonDetailSchema = z
-  .object({
-    id: z.uuid(),
-    full_name: z.string(),
-    email: z.string(),
-    status: adminPersonDetailPropertiesStatusEnumSchema,
-    is_superuser: z.boolean(),
-    organisations: z.array(adminPersonOrganisationSchema).optional(),
-    role_names: z.array(z.string()).optional(),
-    created_at: z.iso.datetime(),
-    last_login_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    role_links: z.array(adminPersonRoleLinkSchema).optional(),
-    assignments: z.array(adminPersonAssignmentSchema).optional(),
-  })
-  .describe(
-    "One person with the plain role links and live assignments behind role_names."
-  );
+/**
+ * AdminPersonDetail
+ * One person with the plain role links and live assignments behind role_names.
+ */
+export const adminPersonDetailSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Full Name
+   */
+  full_name: z.string(),
+  /**
+   * Email
+   */
+  email: z.string(),
+  status: adminPersonDetailPropertiesStatusEnumSchema,
+  /**
+   * Is Superuser
+   */
+  is_superuser: z.boolean(),
+  /**
+   * Organisations
+   */
+  organisations: z.array(adminPersonOrganisationSchema).optional(),
+  /**
+   * Role Names
+   */
+  role_names: z.array(z.string()).optional(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Last Login At
+   */
+  last_login_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Role Links
+   */
+  role_links: z.array(adminPersonRoleLinkSchema).optional(),
+  /**
+   * Assignments
+   */
+  assignments: z.array(adminPersonAssignmentSchema).optional(),
+});

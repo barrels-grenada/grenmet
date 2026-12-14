@@ -11,7 +11,6 @@ export type PaymentRefundCreate = {
   /**
    * @minLength 3
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

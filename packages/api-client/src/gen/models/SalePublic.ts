@@ -9,26 +9,21 @@ import type { SaleLinePublic } from "./SaleLinePublic.js";
 
 /**
  * @description A receipt. A void carries negative amounts and names the sale it reverses.
- * @type object
  */
 export type SalePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   receipt_number: number;
   /**
    * @description A sale, or the void that reverses one (a reversal sale, never an edit).
-   * @type string
    */
   kind: SaleKind;
   voids_sale_id: string | null;
   voided_by_sale_id: string | null;
   /**
    * @description ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3).
-   * @type string
    */
   currency: Currency;
   total_minor: number;
@@ -38,9 +33,7 @@ export type SalePublic = {
   recorded_by: string | null;
   void_reason: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   sold_at: string;
   lines: SaleLinePublic[];

@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSaveMySignatureOptions,
-  HrSaveMySignatureResponses,
-} from "../models/HrSaveMySignature.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SignatureInput } from "../models/SignatureInput.js";
+import type { SignaturePublic } from "../models/SignaturePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSaveMySignatureResponses = {
+  "200": SignaturePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/signature/me`
  * @description Creates or replaces your private PNG signature. Previously signed documents remain unchanged.
  * @summary Save my signature
- * {@link /api/v1/hr/signature/me}
  */
 export function hrSaveMySignature<ThrowOnError extends boolean = true>(
-  options: Options<HrSaveMySignatureOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SignatureInput;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSaveMySignatureResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrSaveMySignatureResponses, ThrowOnError>>(
+    apiClient<HrSaveMySignatureResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/signature/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSaveMySignatureResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

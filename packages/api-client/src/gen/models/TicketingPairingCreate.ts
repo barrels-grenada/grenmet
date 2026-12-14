@@ -7,7 +7,6 @@ export type TicketingPairingCreate = {
   /**
    * @minLength 1
    * @maxLength 40
-   * @type string
    */
   gate: string;
   /**
@@ -17,7 +16,6 @@ export type TicketingPairingCreate = {
   /**
    * @description Off by default: only an exact barcode admits. On, a typed printed number admits too, under a lower cap (20 a minute).
    * @default false
-   * @type boolean | undefined
    */
   allow_typed_numbers?: boolean;
 };

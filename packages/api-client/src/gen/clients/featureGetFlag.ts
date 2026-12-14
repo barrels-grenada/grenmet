@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  FeatureGetFlagOptions,
-  FeatureGetFlagResponses,
-} from "../models/FeatureGetFlag.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagAdmin } from "../models/FeatureFlagAdmin.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureGetFlagResponses = {
+  "200": FeatureFlagAdmin;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/feature-flags/admin/{flag_id}`
  * @description One flag by id. Superuser only.
  * @summary Get a feature flag
- * {@link /api/v1/feature-flags/admin/:flag_id}
  */
 export function featureGetFlag<ThrowOnError extends boolean = true>(
-  options: Options<FeatureGetFlagOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        flag_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<FeatureGetFlagResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<FeatureGetFlagResponses, ThrowOnError>>(
+    apiClient<FeatureGetFlagResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/feature-flags/admin/{flag_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<FeatureGetFlagResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

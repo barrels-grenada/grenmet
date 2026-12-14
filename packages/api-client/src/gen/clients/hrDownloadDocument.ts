@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrDownloadDocumentOptions,
-  HrDownloadDocumentResponses,
-} from "../models/HrDownloadDocument.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDownloadDocumentResponses = {
+  "307": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/hr/documents/{document_id}/download`
  * @description Redirect to a short-lived presigned download URL. The access check runs on every request, so the link cannot be shared as a standing grant.
  * @summary Download an employee document
- * {@link /api/v1/hr/documents/:document_id/download}
  */
 export function hrDownloadDocument<ThrowOnError extends boolean = true>(
-  options: Options<HrDownloadDocumentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        document_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrDownloadDocumentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrDownloadDocumentResponses, ThrowOnError>>(
+    apiClient<HrDownloadDocumentResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/documents/{document_id}/download",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrDownloadDocumentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,32 +11,26 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSendAddPasswordCode } from "../clients/authSendAddPasswordCode.js";
-import type {
-  AuthSendAddPasswordCodeStatus200,
-  AuthSendAddPasswordCodeStatus400,
-  AuthSendAddPasswordCodeStatus401,
-  AuthSendAddPasswordCodeStatus403,
-  AuthSendAddPasswordCodeStatus422,
-  AuthSendAddPasswordCodeStatus429,
-} from "../models/AuthSendAddPasswordCode.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authSendAddPasswordCodeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/password/code" }] as const;
 
 export function authSendAddPasswordCodeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSendAddPasswordCodeMutationKey();
   return mutationOptions<
-    AuthSendAddPasswordCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSendAddPasswordCodeStatus400
-      | AuthSendAddPasswordCodeStatus401
-      | AuthSendAddPasswordCodeStatus403
-      | AuthSendAddPasswordCodeStatus422
-      | AuthSendAddPasswordCodeStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     undefined,
     TContext
@@ -52,26 +46,31 @@ export function authSendAddPasswordCodeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/password/code`
  * @description For an account with no password whose session did not prove the mailbox in the last AUTH_STEP_UP_MAX_AGE_MINUTES (default 10): email a 6-digit code to the account address, to enter on the same page. Limited per mailbox like sign-in codes.
  * @summary Send a code to add a password
- * {@link /api/v1/auth/users/me/password/code}
  */
 export function useAuthSendAddPasswordCode<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSendAddPasswordCodeStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthSendAddPasswordCodeStatus400
-        | AuthSendAddPasswordCodeStatus401
-        | AuthSendAddPasswordCodeStatus403
-        | AuthSendAddPasswordCodeStatus422
-        | AuthSendAddPasswordCodeStatus429
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,26 +82,18 @@ export function useAuthSendAddPasswordCode<TContext>(
   const baseOptions = authSendAddPasswordCodeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSendAddPasswordCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSendAddPasswordCodeStatus400
-      | AuthSendAddPasswordCodeStatus401
-      | AuthSendAddPasswordCodeStatus403
-      | AuthSendAddPasswordCodeStatus422
-      | AuthSendAddPasswordCodeStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     undefined,
     TContext
   >;
 
   return useMutation<
-    AuthSendAddPasswordCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSendAddPasswordCodeStatus400
-      | AuthSendAddPasswordCodeStatus401
-      | AuthSendAddPasswordCodeStatus403
-      | AuthSendAddPasswordCodeStatus422
-      | AuthSendAddPasswordCodeStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     undefined,
     TContext
@@ -114,13 +105,9 @@ export function useAuthSendAddPasswordCode<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSendAddPasswordCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthSendAddPasswordCodeStatus400
-      | AuthSendAddPasswordCodeStatus401
-      | AuthSendAddPasswordCodeStatus403
-      | AuthSendAddPasswordCodeStatus422
-      | AuthSendAddPasswordCodeStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     undefined,
     TContext

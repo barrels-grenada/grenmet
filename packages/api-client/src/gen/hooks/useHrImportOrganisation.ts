@@ -11,30 +11,26 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrImportOrganisation } from "../clients/hrImportOrganisation.js";
-import type {
-  HrImportOrganisationStatus200,
-  HrImportOrganisationStatus401,
-  HrImportOrganisationStatus403,
-  HrImportOrganisationStatus409,
-  HrImportOrganisationStatus422,
-} from "../models/HrImportOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationPreview } from "../models/OrganisationPreview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrImportOrganisationMutationKey = () =>
   [{ url: "/api/v1/hr/setup/organisation" }] as const;
 
 export function hrImportOrganisationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrImportOrganisationMutationKey();
   return mutationOptions<
-    HrImportOrganisationStatus200,
+    OrganisationPreview,
     ResponseErrorConfig<
-      | HrImportOrganisationStatus401
-      | HrImportOrganisationStatus403
-      | HrImportOrganisationStatus409
-      | HrImportOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
@@ -47,25 +43,31 @@ export function hrImportOrganisationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/setup/organisation`
  * @description Add missing departments, hierarchy and positions atomically. Preserve GMS staff, roster, grades and access.
  * @summary Seed missing GAA structure
- * {@link /api/v1/hr/setup/organisation}
  */
 export function useHrImportOrganisation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrImportOrganisationStatus200,
+      OrganisationPreview,
       ResponseErrorConfig<
-        | HrImportOrganisationStatus401
-        | HrImportOrganisationStatus403
-        | HrImportOrganisationStatus409
-        | HrImportOrganisationStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -77,24 +79,18 @@ export function useHrImportOrganisation<TContext>(
   const baseOptions = hrImportOrganisationMutationOptions(
     config
   ) as UseMutationOptions<
-    HrImportOrganisationStatus200,
+    OrganisationPreview,
     ResponseErrorConfig<
-      | HrImportOrganisationStatus401
-      | HrImportOrganisationStatus403
-      | HrImportOrganisationStatus409
-      | HrImportOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
   >;
 
   return useMutation<
-    HrImportOrganisationStatus200,
+    OrganisationPreview,
     ResponseErrorConfig<
-      | HrImportOrganisationStatus401
-      | HrImportOrganisationStatus403
-      | HrImportOrganisationStatus409
-      | HrImportOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
@@ -106,12 +102,9 @@ export function useHrImportOrganisation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrImportOrganisationStatus200,
+    OrganisationPreview,
     ResponseErrorConfig<
-      | HrImportOrganisationStatus401
-      | HrImportOrganisationStatus403
-      | HrImportOrganisationStatus409
-      | HrImportOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext

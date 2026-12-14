@@ -11,36 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgVoidSale } from "../clients/commerceOrgVoidSale.js";
-import type {
-  CommerceOrgVoidSaleOptions,
-  CommerceOrgVoidSaleStatus200,
-  CommerceOrgVoidSaleStatus201,
-  CommerceOrgVoidSaleStatus400,
-  CommerceOrgVoidSaleStatus401,
-  CommerceOrgVoidSaleStatus403,
-  CommerceOrgVoidSaleStatus404,
-  CommerceOrgVoidSaleStatus409,
-  CommerceOrgVoidSaleStatus422,
-} from "../models/CommerceOrgVoidSale.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalePublic } from "../models/SalePublic.js";
+import type { SaleVoidCreate } from "../models/SaleVoidCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgVoidSaleOptions = {
+  body: SaleVoidCreate;
+  path: {
+    sale_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const commerceOrgVoidSaleMutationKey = () =>
   [{ url: "/api/v1/commerce/org/sales/:sale_id/voids" }] as const;
 
 export function commerceOrgVoidSaleMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgVoidSaleMutationKey();
   return mutationOptions<
-    CommerceOrgVoidSaleStatus200 | CommerceOrgVoidSaleStatus201,
+    unknown | SalePublic,
     ResponseErrorConfig<
-      | CommerceOrgVoidSaleStatus400
-      | CommerceOrgVoidSaleStatus401
-      | CommerceOrgVoidSaleStatus403
-      | CommerceOrgVoidSaleStatus404
-      | CommerceOrgVoidSaleStatus409
-      | CommerceOrgVoidSaleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgVoidSaleOptions,
     TContext
@@ -59,27 +67,36 @@ export function commerceOrgVoidSaleMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/commerce/org/sales/{sale_id}/voids`
  * @description Reverses a sale with a void: a new receipt with every line negated, handing back the sale total, with an optional short reason. The void is dated when it is made. The sale itself is never changed, and is voided at most once (409). A void cannot be voided. The client ID makes a repeat safe, as for a sale.
  * @summary Void sale
- * {@link /api/v1/commerce/org/sales/:sale_id/voids}
  */
 export function useCommerceOrgVoidSale<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgVoidSaleStatus200 | CommerceOrgVoidSaleStatus201,
+      unknown | SalePublic,
       ResponseErrorConfig<
-        | CommerceOrgVoidSaleStatus400
-        | CommerceOrgVoidSaleStatus401
-        | CommerceOrgVoidSaleStatus403
-        | CommerceOrgVoidSaleStatus404
-        | CommerceOrgVoidSaleStatus409
-        | CommerceOrgVoidSaleStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CommerceOrgVoidSaleOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +108,28 @@ export function useCommerceOrgVoidSale<TContext>(
   const baseOptions = commerceOrgVoidSaleMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgVoidSaleStatus200 | CommerceOrgVoidSaleStatus201,
+    unknown | SalePublic,
     ResponseErrorConfig<
-      | CommerceOrgVoidSaleStatus400
-      | CommerceOrgVoidSaleStatus401
-      | CommerceOrgVoidSaleStatus403
-      | CommerceOrgVoidSaleStatus404
-      | CommerceOrgVoidSaleStatus409
-      | CommerceOrgVoidSaleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgVoidSaleOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgVoidSaleStatus200 | CommerceOrgVoidSaleStatus201,
+    unknown | SalePublic,
     ResponseErrorConfig<
-      | CommerceOrgVoidSaleStatus400
-      | CommerceOrgVoidSaleStatus401
-      | CommerceOrgVoidSaleStatus403
-      | CommerceOrgVoidSaleStatus404
-      | CommerceOrgVoidSaleStatus409
-      | CommerceOrgVoidSaleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgVoidSaleOptions,
     TContext
@@ -124,14 +141,14 @@ export function useCommerceOrgVoidSale<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgVoidSaleStatus200 | CommerceOrgVoidSaleStatus201,
+    unknown | SalePublic,
     ResponseErrorConfig<
-      | CommerceOrgVoidSaleStatus400
-      | CommerceOrgVoidSaleStatus401
-      | CommerceOrgVoidSaleStatus403
-      | CommerceOrgVoidSaleStatus404
-      | CommerceOrgVoidSaleStatus409
-      | CommerceOrgVoidSaleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgVoidSaleOptions,
     TContext

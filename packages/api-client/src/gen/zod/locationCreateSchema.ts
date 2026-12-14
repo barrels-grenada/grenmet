@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * LocationCreate
+ */
 export const locationCreateSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().max(40),
+  /**
+   * Name
+   */
   name: z.string().max(150),
 });

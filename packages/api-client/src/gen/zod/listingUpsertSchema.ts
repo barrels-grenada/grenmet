@@ -17,59 +17,137 @@ import { listingUpsertPropertiesStatusEnumSchema } from "./listingUpsertProperti
 import { listingUpsertPropertiesVisibilityEnumSchema } from "./listingUpsertPropertiesVisibilityEnumSchema.js";
 import { tierInputSchema } from "./tierInputSchema.js";
 
+/**
+ * ListingUpsert
+ */
 export const listingUpsertSchema = z.object({
+  /**
+   * Title
+   */
   title: z.string().min(3).max(160),
+  /**
+   * Summary
+   */
   summary: z.string().min(10).max(160),
+  /**
+   * Description
+   */
   description: z.string().max(8000).optional().default(""),
+  /**
+   * Category
+   * A listing's category can be changed but not cleared (owner decision, 29 Nov 2026): send a category to change it and omit the field to keep the current one. Do not send null. The API currently accepts null and clears the category; do not rely on it.
+   */
   category: z
-    .union([groupDetailPropertiesCategoryEnumSchema, z.null()])
-    .optional()
-    .describe(
-      "A listing's category can be changed but not cleared (owner decision, 29 Nov 2026): send a category to change it and omit the field to keep the current one. Do not send null. The API currently accepts null and clears the category; do not rely on it."
-    ),
+    .union([groupDetailPropertiesCategoryEnumSchema, z.null().nullable()])
+    .optional(),
   parish: groupDetailPropertiesParishEnumSchema,
+  /**
+   * Venue
+   */
   venue: z.string().min(2).max(160),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
   admission: listingCardPropertiesAdmissionEnumSchema,
+  /**
+   * Capacity
+   */
   capacity: z.int().min(0).max(1000000),
-  recurrence: z.union([z.string().max(80), z.null()]).optional(),
+  /**
+   * Recurrence
+   */
+  recurrence: z.union([z.string().max(80), z.null().nullable()]).optional(),
+  /**
+   * Tags
+   */
   tags: z.array(z.string()).max(10).optional(),
   visibility: listingUpsertPropertiesVisibilityEnumSchema
     .optional()
     .default("public"),
   status: listingUpsertPropertiesStatusEnumSchema.optional().default("draft"),
+  /**
+   * Group Slug
+   */
   group_slug: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
     .optional(),
+  /**
+   * Tiers
+   */
   tiers: z.array(tierInputSchema).max(20).optional(),
-  image_file_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Image File Id
+   */
+  image_file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Listing Type
+   */
   listing_type: z
-    .union([eventCategoryNodePropertiesAppliesToItemsEnumSchema, z.null()])
+    .union([
+      eventCategoryNodePropertiesAppliesToItemsEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
+  /**
+   * Access Type
+   */
   access_type: z
-    .union([listingCardPropertiesAccessTypeEnumSchema, z.null()])
+    .union([listingCardPropertiesAccessTypeEnumSchema, z.null().nullable()])
     .optional(),
+  /**
+   * Pricing Type
+   */
   pricing_type: z
-    .union([listingCardPropertiesPricingTypeEnumSchema, z.null()])
+    .union([listingCardPropertiesPricingTypeEnumSchema, z.null().nullable()])
     .optional(),
+  /**
+   * Booking Mode
+   */
   booking_mode: z
-    .union([listingCardPropertiesBookingModeEnumSchema, z.null()])
+    .union([listingCardPropertiesBookingModeEnumSchema, z.null().nullable()])
     .optional(),
+  /**
+   * Category Slug
+   */
   category_slug: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
     .optional(),
+  /**
+   * Subcategory Slug
+   */
   subcategory_slug: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
+    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
     .optional(),
+  /**
+   * Refund Policy
+   */
   refund_policy: z
-    .union([listingDetailPropertiesRefundPolicyEnumSchema, z.null()])
+    .union([listingDetailPropertiesRefundPolicyEnumSchema, z.null().nullable()])
     .optional(),
-  refund_cutoff_hours: z.union([z.int().min(0).max(720), z.null()]).optional(),
+  /**
+   * Refund Cutoff Hours
+   */
+  refund_cutoff_hours: z
+    .union([z.int().min(0).max(720), z.null().nullable()])
+    .optional(),
+  /**
+   * Cancellation Fee Type
+   */
   cancellation_fee_type: z
-    .union([listingDetailPropertiesCancellationFeeTypeEnumSchema, z.null()])
+    .union([
+      listingDetailPropertiesCancellationFeeTypeEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
+  /**
+   * Cancellation Fee Value
+   */
   cancellation_fee_value: z
-    .union([z.int().min(0).max(10000000), z.null()])
+    .union([z.int().min(0).max(10000000), z.null().nullable()])
     .optional(),
 });

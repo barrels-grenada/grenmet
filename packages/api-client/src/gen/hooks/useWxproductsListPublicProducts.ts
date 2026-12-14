@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsListPublicProducts } from "../clients/wxproductsListPublicProducts.js";
-import type {
-  WxproductsListPublicProductsOptions,
-  WxproductsListPublicProductsStatus200,
-  WxproductsListPublicProductsStatus400,
-  WxproductsListPublicProductsStatus422,
-  WxproductsListPublicProductsStatus503,
-} from "../models/WxproductsListPublicProducts.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { PublishedProducts } from "../models/PublishedProducts.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsListPublicProductsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    kind?: string | null;
+  };
+  headers?: never;
+};
 
 export const wxproductsListPublicProductsQueryKey = ({
   query,
@@ -28,25 +34,26 @@ export const wxproductsListPublicProductsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxproductsListPublicProductsQueryKey = ReturnType<
+export type WxproductsListPublicProductsQueryKey = ReturnType<
   typeof wxproductsListPublicProductsQueryKey
 >;
 
 export function wxproductsListPublicProductsQueryOptions(
   { query }: WxproductsListPublicProductsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsListPublicProductsQueryKey({ query });
   return queryOptions<
-    WxproductsListPublicProductsStatus200,
+    PublishedProducts,
     ResponseErrorConfig<
-      | WxproductsListPublicProductsStatus400
-      | WxproductsListPublicProductsStatus422
-      | WxproductsListPublicProductsStatus503
+      ProductFeedError | ValidationErrorResponse | ProductFeedError
     >,
-    WxproductsListPublicProductsStatus200,
+    PublishedProducts,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +69,13 @@ export function wxproductsListPublicProductsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/public/products`
  * @description Anonymous feed of published snapshots, excluding drafts and expired products.
  * @summary List current published weather products
- * {@link /api/v1/wxproducts/public/products}
  */
 export function useWxproductsListPublicProducts<
-  TData = WxproductsListPublicProductsStatus200,
-  TQueryData = WxproductsListPublicProductsStatus200,
+  TData = PublishedProducts,
+  TQueryData = PublishedProducts,
   TQueryKey extends QueryKey = WxproductsListPublicProductsQueryKey,
 >(
   {
@@ -81,11 +88,9 @@ export function useWxproductsListPublicProducts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsListPublicProductsStatus200,
+        PublishedProducts,
         ResponseErrorConfig<
-          | WxproductsListPublicProductsStatus400
-          | WxproductsListPublicProductsStatus422
-          | WxproductsListPublicProductsStatus503
+          ProductFeedError | ValidationErrorResponse | ProductFeedError
         >,
         TData,
         TQueryData,
@@ -93,7 +98,16 @@ export function useWxproductsListPublicProducts<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,13 +130,9 @@ export function useWxproductsListPublicProducts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsListPublicProductsStatus400
-      | WxproductsListPublicProductsStatus422
-      | WxproductsListPublicProductsStatus503
+      ProductFeedError | ValidationErrorResponse | ProductFeedError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

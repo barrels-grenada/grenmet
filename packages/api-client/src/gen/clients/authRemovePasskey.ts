@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRemovePasskeyOptions,
-  AuthRemovePasskeyResponses,
-} from "../models/AuthRemovePasskey.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRemovePasskeyResponses = {
+  "200": Message;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/auth/passkeys/{passkey_id}`
  * @description Needs a sign-in from the last 10 minutes (403 recent_sign_in_required), and where two-step is required a session that passed it. Takes back the two-step and step-up stamps the passkey gave to sessions, audits, and emails one notice. A privileged account cannot remove its last second factor (409). Someone else's passkey is 404.
  * @summary Remove a passkey
- * {@link /api/v1/auth/passkeys/:passkey_id}
  */
 export function authRemovePasskey<ThrowOnError extends boolean = true>(
-  options: Options<AuthRemovePasskeyOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        passkey_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthRemovePasskeyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthRemovePasskeyResponses, ThrowOnError>>(
+    apiClient<AuthRemovePasskeyResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/auth/passkeys/{passkey_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthRemovePasskeyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,32 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresDeliverRequisitionOptions,
-  StoresDeliverRequisitionResponses,
-} from "../models/StoresDeliverRequisition.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionDeliver } from "../models/RequisitionDeliver.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresDeliverRequisitionResponses = {
+  "200": RequisitionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/requisitions/{requisition_id}/deliver`
  * @description Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery.
  * @summary Deliver approved quantities from a store location
- * {@link /api/v1/stores/requisitions/:requisition_id/deliver}
  */
 export function storesDeliverRequisition<ThrowOnError extends boolean = true>(
-  options: Options<StoresDeliverRequisitionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RequisitionDeliver;
+      path: {
+        requisition_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresDeliverRequisitionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresDeliverRequisitionResponses, ThrowOnError>
+  >(
+    apiClient<StoresDeliverRequisitionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/requisitions/{requisition_id}/deliver",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<StoresDeliverRequisitionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

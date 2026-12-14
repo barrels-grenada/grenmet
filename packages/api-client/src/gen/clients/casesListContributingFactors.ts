@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesListContributingFactorsOptions,
-  CasesListContributingFactorsResponses,
-} from "../models/CasesListContributingFactors.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContributingFactorPublic } from "../models/ContributingFactorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesListContributingFactorsResponses = {
+  "200": ContributingFactorPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cases/org/{programme}/contributing-factors`
  * @description The programme's list, retired entries included (`is_active` false). Until the organisation first writes a factor or an investigation, the list is the starting suggestions: items with `is_default_suggestion` true and no `id`. They cannot be chosen. This route never writes.
  * @summary List the contributing factors
- * {@link /api/v1/cases/org/:programme/contributing-factors}
  */
 export function casesListContributingFactors<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CasesListContributingFactorsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CasesListContributingFactorsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CasesListContributingFactorsResponses, ThrowOnError>
+  >(
+    apiClient<CasesListContributingFactorsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cases/org/{programme}/contributing-factors",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CasesListContributingFactorsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

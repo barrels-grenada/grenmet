@@ -4,29 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PushUnsubscribeOptions,
-  PushUnsubscribeResponses,
-} from "../models/PushUnsubscribe.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PushAccepted } from "../models/PushAccepted.js";
+import type { PushUnsubscribeRequest } from "../models/PushUnsubscribeRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PushUnsubscribeResponses = {
+  "200": PushAccepted;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/push/subscriptions`
  * @description Removes the browser's subscription by endpoint. Unknown endpoints succeed.
  * @summary Unsubscribe a browser from push alerts
- * {@link /api/v1/push/subscriptions}
  */
 export function pushUnsubscribe<ThrowOnError extends boolean = true>(
-  options: Options<PushUnsubscribeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PushUnsubscribeRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PushUnsubscribeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PushUnsubscribeResponses, ThrowOnError>>(
+    apiClient<PushUnsubscribeResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/push/subscriptions",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PushUnsubscribeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

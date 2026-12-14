@@ -7,18 +7,45 @@ import * as z from "zod";
 import { organisationKindSchema } from "./organisationKindSchema.js";
 import { organisationStatusSchema } from "./organisationStatusSchema.js";
 
-export const organisationAdminPublicSchema = z
-  .object({
-    id: z.string(),
-    slug: z.string(),
-    name: z.string(),
-    kind: organisationKindSchema,
-    status: organisationStatusSchema,
-    verified_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    active_member_count: z.int(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-  })
-  .describe(
-    "Control-plane row (superuser only): the summary plus size and dates."
-  );
+/**
+ * OrganisationAdminPublic
+ * Control-plane row (superuser only): the summary plus size and dates.
+ */
+export const organisationAdminPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Slug
+   */
+  slug: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * OrganisationKind
+   */
+  kind: organisationKindSchema,
+  /**
+   * OrganisationStatus
+   */
+  status: organisationStatusSchema,
+  /**
+   * Verified At
+   */
+  verified_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Active Member Count
+   */
+  active_member_count: z.int(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+});

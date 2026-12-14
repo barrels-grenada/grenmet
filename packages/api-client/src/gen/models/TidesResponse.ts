@@ -10,12 +10,10 @@ export type TidesResponse = {
   name: string;
   /**
    * @default 'America/Grenada'
-   * @type string | undefined
    */
   timezone?: string;
   /**
    * @default 'Predicted tide heights and times from an internal provisional table. Not for navigation: do not use for passage planning, under-keel clearance or any decision where safety depends on the tide.'
-   * @type string | undefined
    */
   note?: string;
   /**

@@ -12,12 +12,10 @@ export type TicketingOfflineList = {
    * @description When the server built this list. Admissions after it are not in it.
    *
    * Format: `date-time`
-   * @type string
    */
   generated_at: string;
   /**
    * @description The key for barcode_hash, unique to this pairing. The phone hashes a scanned value (trimmed) with it to look the ticket up offline.
-   * @type string
    */
   hash_key: string;
   tickets: TicketingOfflineTicket[];

@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppPhoneLinkStartOptions,
-  AuthAppPhoneLinkStartResponses,
-} from "../models/AuthAppPhoneLinkStart.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPhoneCodeStart } from "../models/AppPhoneCodeStart.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPhoneLinkStartResponses = {
+  "200": Message;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/phone/link/start`
  * @description Signed-in members link a phone number for code sign-in.
  * @summary Send a code to link a phone number
- * {@link /api/v1/auth/apps/:app/phone/link/start}
  */
 export function authAppPhoneLinkStart<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppPhoneLinkStartOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppPhoneCodeStart;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppPhoneLinkStartResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAppPhoneLinkStartResponses, ThrowOnError>
+  >(
+    apiClient<AuthAppPhoneLinkStartResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/phone/link/start",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppPhoneLinkStartResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

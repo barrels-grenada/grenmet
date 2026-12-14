@@ -12,13 +12,11 @@ export type BodyHrImportTerminalPunches = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   department_id: string;
   /**
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   terminal: string;
 };

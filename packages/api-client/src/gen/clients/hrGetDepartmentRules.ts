@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetDepartmentRulesOptions,
-  HrGetDepartmentRulesResponses,
-} from "../models/HrGetDepartmentRules.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRulesPublic } from "../models/RosterRulesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDepartmentRulesResponses = {
+  "200": RosterRulesPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/departments/{department_id}/rules`
  * @description Deprecated: use GET /departments/{department_id}/rule-set. Returns the effective consecutive-shift and weekly-hour limits; min_rest_hours is always null (there is no minimum-rest rule). Requires roster.view within the department scope.
  * @summary Read department roster rule limits (deprecated)
- * {@link /api/v1/hr/rosters/departments/:department_id/rules}
  * @deprecated
  */
 export function hrGetDepartmentRules<ThrowOnError extends boolean = true>(
-  options: Options<HrGetDepartmentRulesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetDepartmentRulesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetDepartmentRulesResponses, ThrowOnError>>(
+    apiClient<HrGetDepartmentRulesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/departments/{department_id}/rules",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetDepartmentRulesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

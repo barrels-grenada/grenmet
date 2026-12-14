@@ -23,6 +23,11 @@ from src.auth.account_security import (
     record_factor_failure,
     verify_factor,
 )
+from src.auth.audit_events import (
+    GOOGLE_SIGN_IN,
+    RefusedSignInAudit,
+    record_auth_event,
+)
 from src.auth.config import auth_settings
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
 from src.auth.lockout import (
@@ -524,27 +529,31 @@ async def google_complete(
     if user is None and identity is None:
         user = await _create_google_member(request, session, claims, agreement)
         created = True
-    if not user or not user.is_active:
-        raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
-    domain = claims["email"].rsplit("@", 1)[-1].lower()
-    if claims["email"].lower() != user.email.lower():
-        raise AppException(
-            "Google email does not match this account. Verify the current email first.",
-            403,
-        )
-    # A new account was already checked against the sign-up domain rule.
-    # A linked identity is trusted without the hd rule; only an unlinked match by
-    # address needs it.
-    linked = identity is not None and identity.user_id == user.id
-    if (
-        not created
-        and not linked
-        and domain != "gmail.com"
-        and claims.get("hd") != domain
-    ):
-        raise AppException(
-            "Use verified email/password; Google must manage this email domain.", 403
-        )
+    audit = RefusedSignInAudit(session, method="google")
+    audit.user_id = user.id if user else None
+    async with audit:
+        if not user or not user.is_active:
+            raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
+        domain = claims["email"].rsplit("@", 1)[-1].lower()
+        if claims["email"].lower() != user.email.lower():
+            raise AppException(
+                "Google email does not match this account. Verify the current email first.",
+                403,
+            )
+        # A new account was already checked against the sign-up domain rule.
+        # A linked identity is trusted without the hd rule; only an unlinked match by
+        # address needs it.
+        linked = identity is not None and identity.user_id == user.id
+        if (
+            not created
+            and not linked
+            and domain != "gmail.com"
+            and claims.get("hd") != domain
+        ):
+            raise AppException(
+                "Use verified email/password; Google must manage this email domain.",
+                403,
+            )
     token = await issue(
         session,
         "google-login",
@@ -567,8 +576,11 @@ async def google_finish(
 ) -> SessionLoginResponse:
     challenge = await consume(session, body.challenge, "google-login")
     user = await session.get(User, challenge.user_id)
-    if not user or not user.is_active or user.email != challenge.data["email"]:
-        raise AppException("Account unavailable", 403)
+    audit = RefusedSignInAudit(session, method="google")
+    audit.user_id = user.id if user else None
+    async with audit:
+        if not user or not user.is_active or user.email != challenge.data["email"]:
+            raise AppException("Account unavailable", 403)
     # Google proved the mailbox: undo what an unproven registration was given
     # (password, authenticator, devices, sessions, identities), as an email code does.
     from src.auth import app_service
@@ -590,8 +602,9 @@ async def google_finish(
     identity = await session.get(
         ExternalIdentity, (challenge.data["subject"], "google")
     )
-    if identity is not None and identity.user_id != user.id:
-        raise AppException("Google account is already linked", 409)
+    async with audit:
+        if identity is not None and identity.user_id != user.id:
+            raise AppException("Google account is already linked", 409)
     if identity is None:
         session.add(
             ExternalIdentity(
@@ -621,6 +634,14 @@ async def google_finish(
         ip_address=ip_address,
         enforce_approval=False,
         mfa_verified_at=utc_now() if user.totp_enabled else None,
+    )
+    await record_auth_event(
+        session,
+        user,
+        GOOGLE_SIGN_IN,
+        method="google",
+        session_id=db_session.id,
+        commit=True,
     )
     if new_device:
         schedule_new_sign_in_alert(

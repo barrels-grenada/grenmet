@@ -11,13 +11,27 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListPublicBusinesses } from "../clients/bookingsListPublicBusinesses.js";
-import type {
-  BookingsListPublicBusinessesOptions,
-  BookingsListPublicBusinessesStatus200,
-  BookingsListPublicBusinessesStatus422,
-  BookingsListPublicBusinessesStatus429,
-} from "../models/BookingsListPublicBusinesses.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingBusinessType } from "../models/BookingBusinessType.js";
+import type { BookingPublicBusinessPage } from "../models/BookingPublicBusinessPage.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListPublicBusinessesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string | null;
+    category?: string | null;
+    type?: BookingBusinessType | null;
+    page?: number;
+  };
+  headers?: never;
+};
+
+type BookingsListPublicBusinessesStatus429 = ApiError | ErrorMessage;
 
 export const bookingsListPublicBusinessesQueryKey = ({
   query,
@@ -27,24 +41,26 @@ export const bookingsListPublicBusinessesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsListPublicBusinessesQueryKey = ReturnType<
+export type BookingsListPublicBusinessesQueryKey = ReturnType<
   typeof bookingsListPublicBusinessesQueryKey
 >;
 
 export function bookingsListPublicBusinessesQueryOptions(
   { query }: BookingsListPublicBusinessesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsListPublicBusinessesQueryKey({ query });
   return queryOptions<
-    BookingsListPublicBusinessesStatus200,
+    BookingPublicBusinessPage,
     ResponseErrorConfig<
-      | BookingsListPublicBusinessesStatus422
-      | BookingsListPublicBusinessesStatus429
+      ValidationErrorResponse | BookingsListPublicBusinessesStatus429
     >,
-    BookingsListPublicBusinessesStatus200,
+    BookingPublicBusinessPage,
     typeof queryKey
   >({
     queryKey,
@@ -60,13 +76,13 @@ export function bookingsListPublicBusinessesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/public/businesses`
  * @description Businesses that opted in to the home page and are open for booking, 24 to a page. `q` searches the name, category, description and city; `category` keeps one category; `type` keeps one business type (a fixed list, 422 for anything else). Each card has public fields only. `categories` lists the filter chips and `types_available` the business types on offer. Needs no sign-in.
  * @summary List businesses on the Barrels Bookings home page
- * {@link /api/v1/bookings/public/businesses}
  */
 export function useBookingsListPublicBusinesses<
-  TData = BookingsListPublicBusinessesStatus200,
-  TQueryData = BookingsListPublicBusinessesStatus200,
+  TData = BookingPublicBusinessPage,
+  TQueryData = BookingPublicBusinessPage,
   TQueryKey extends QueryKey = BookingsListPublicBusinessesQueryKey,
 >(
   {
@@ -79,10 +95,9 @@ export function useBookingsListPublicBusinesses<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsListPublicBusinessesStatus200,
+        BookingPublicBusinessPage,
         ResponseErrorConfig<
-          | BookingsListPublicBusinessesStatus422
-          | BookingsListPublicBusinessesStatus429
+          ValidationErrorResponse | BookingsListPublicBusinessesStatus429
         >,
         TData,
         TQueryData,
@@ -90,7 +105,16 @@ export function useBookingsListPublicBusinesses<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,12 +137,9 @@ export function useBookingsListPublicBusinesses<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListPublicBusinessesStatus422
-      | BookingsListPublicBusinessesStatus429
+      ValidationErrorResponse | BookingsListPublicBusinessesStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

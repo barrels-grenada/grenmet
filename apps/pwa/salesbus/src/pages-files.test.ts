@@ -6,7 +6,8 @@ const root = path.resolve(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 const COMMENT = /^\s*#/u;
-const BUILD_ENDS_WITH_HEADERS = /next build && pwa-kit-pages-headers$/u;
+const BUILD_ENDS_WITH_HEADERS =
+  /next build && pwa-kit-pages-headers && pwa-kit-staging-gate$/u;
 
 /** The `Name: value` lines under one path of a `_headers` file. */
 function rule(headers: string, pattern: string): Map<string, string> {

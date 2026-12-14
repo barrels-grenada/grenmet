@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsSetAppOptions,
-  OrganisationsSetAppResponses,
-} from "../models/OrganisationsSetApp.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppEntitlementUpdate } from "../models/AppEntitlementUpdate.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsSetAppResponses = {
+  "200": OrganisationAdminDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Superuser only. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.
+ * `PUT /api/v1/organisations/{organisation_id}/apps/{app_key}`
+ * @description Needs `organisations.platform.manage`. Sets the organisation's entitlement to a registered app. Needs a fresh step-up (403 `step_up_required`). 422 when the app key is not in the app registry.
  * @summary Enable or disable an app for an organisation
- * {@link /api/v1/organisations/:organisation_id/apps/:app_key}
  */
 export function organisationsSetApp<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsSetAppOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppEntitlementUpdate;
+      path: {
+        organisation_id: string;
+        app_key: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OrganisationsSetAppResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OrganisationsSetAppResponses, ThrowOnError>>(
+    apiClient<OrganisationsSetAppResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/organisations/{organisation_id}/apps/{app_key}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OrganisationsSetAppResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

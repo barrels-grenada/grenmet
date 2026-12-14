@@ -9,30 +9,52 @@ import { leaveRequestCreateSchema } from "./leaveRequestCreateSchema.js";
 import { leaveRequestPublicSchema } from "./leaveRequestPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Leave Request Id
+ */
 export const hrUpdateLeaveRequestPathLeaveRequestIdSchema = z.uuid();
 
+/**
+ * LeaveRequestPublic
+ */
 export const hrUpdateLeaveRequestStatus200Schema = leaveRequestPublicSchema;
 
-export const hrUpdateLeaveRequestStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateLeaveRequestStatus400Schema = apiErrorSchema;
 
-export const hrUpdateLeaveRequestStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateLeaveRequestStatus401Schema = apiErrorSchema;
 
-export const hrUpdateLeaveRequestStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateLeaveRequestStatus403Schema = apiErrorSchema;
 
-export const hrUpdateLeaveRequestStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateLeaveRequestStatus404Schema = apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateLeaveRequestStatus409Schema = apiErrorSchema;
+
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrUpdateLeaveRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrUpdateLeaveRequestResponseSchema =
   hrUpdateLeaveRequestStatus200Schema;
@@ -42,11 +64,15 @@ export const hrUpdateLeaveRequestErrorSchema = z.union([
   hrUpdateLeaveRequestStatus401Schema,
   hrUpdateLeaveRequestStatus403Schema,
   hrUpdateLeaveRequestStatus404Schema,
+  hrUpdateLeaveRequestStatus409Schema,
   hrUpdateLeaveRequestStatus422Schema,
 ]);
 
+/**
+ * LeaveRequestCreate
+ */
 export const hrUpdateLeaveRequestBodySchema = leaveRequestCreateSchema;
 
 export const hrUpdateLeaveRequestPathSchema = z.object({
-  leave_request_id: z.uuid(),
+  leave_request_id: hrUpdateLeaveRequestPathLeaveRequestIdSchema,
 });

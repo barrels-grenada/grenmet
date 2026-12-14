@@ -8,26 +8,50 @@ import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { tropicalSystemReadSchema } from "./tropicalSystemReadSchema.js";
 import { tropicalSystemUpdateSchema } from "./tropicalSystemUpdateSchema.js";
 
+/**
+ * System Id
+ */
 export const wxproductsUpdateTropicalSystemPathSystemIdSchema = z.uuid();
 
+/**
+ * TropicalSystemRead
+ */
 export const wxproductsUpdateTropicalSystemStatus200Schema =
   tropicalSystemReadSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsUpdateTropicalSystemStatus401Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsUpdateTropicalSystemStatus403Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsUpdateTropicalSystemStatus404Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsUpdateTropicalSystemStatus409Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsUpdateTropicalSystemStatus422Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsUpdateTropicalSystemStatus503Schema =
   authoringErrorSchema;
 
@@ -43,11 +67,13 @@ export const wxproductsUpdateTropicalSystemErrorSchema = z.union([
   wxproductsUpdateTropicalSystemStatus503Schema,
 ]);
 
+/**
+ * TropicalSystemUpdate
+ * Rename, link NHC identifiers, close or merge. Omitted fields stay unchanged.
+ */
 export const wxproductsUpdateTropicalSystemBodySchema =
-  tropicalSystemUpdateSchema.describe(
-    "Rename, link NHC identifiers, close or merge. Omitted fields stay unchanged."
-  );
+  tropicalSystemUpdateSchema;
 
 export const wxproductsUpdateTropicalSystemPathSchema = z.object({
-  system_id: z.uuid(),
+  system_id: wxproductsUpdateTropicalSystemPathSystemIdSchema,
 });

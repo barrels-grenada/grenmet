@@ -9,32 +9,46 @@ import { attendanceSaveSchema } from "./attendanceSaveSchema.js";
 import { attendanceShiftPublicSchema } from "./attendanceShiftPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * AttendanceShiftPublic
+ */
 export const hrSaveAttendanceStatus200Schema = attendanceShiftPublicSchema;
 
-export const hrSaveAttendanceStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveAttendanceStatus400Schema = apiErrorSchema;
 
-export const hrSaveAttendanceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveAttendanceStatus401Schema = apiErrorSchema;
 
-export const hrSaveAttendanceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveAttendanceStatus403Schema = apiErrorSchema;
 
-export const hrSaveAttendanceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveAttendanceStatus404Schema = apiErrorSchema;
 
-export const hrSaveAttendanceStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveAttendanceStatus409Schema = apiErrorSchema;
 
-export const hrSaveAttendanceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrSaveAttendanceStatus422Schema = validationErrorResponseSchema;
 
 export const hrSaveAttendanceResponseSchema = hrSaveAttendanceStatus200Schema;
 
@@ -47,4 +61,7 @@ export const hrSaveAttendanceErrorSchema = z.union([
   hrSaveAttendanceStatus422Schema,
 ]);
 
+/**
+ * AttendanceSave
+ */
 export const hrSaveAttendanceBodySchema = attendanceSaveSchema;

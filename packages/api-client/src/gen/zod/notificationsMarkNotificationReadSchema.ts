@@ -8,25 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationPublicSchema } from "./notificationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Notification Id
+ */
 export const notificationsMarkNotificationReadPathNotificationIdSchema =
   z.uuid();
 
+/**
+ * NotificationPublic
+ */
 export const notificationsMarkNotificationReadStatus200Schema =
   notificationPublicSchema;
 
-export const notificationsMarkNotificationReadStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const notificationsMarkNotificationReadStatus401Schema = apiErrorSchema;
 
-export const notificationsMarkNotificationReadStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const notificationsMarkNotificationReadStatus403Schema = apiErrorSchema;
 
-export const notificationsMarkNotificationReadStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const notificationsMarkNotificationReadStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsMarkNotificationReadStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const notificationsMarkNotificationReadResponseSchema =
   notificationsMarkNotificationReadStatus200Schema;
@@ -39,5 +56,5 @@ export const notificationsMarkNotificationReadErrorSchema = z.union([
 ]);
 
 export const notificationsMarkNotificationReadPathSchema = z.object({
-  notification_id: z.uuid(),
+  notification_id: notificationsMarkNotificationReadPathNotificationIdSchema,
 });

@@ -7,38 +7,56 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Day
+ */
 export const hrGetAttendanceWeekPdfQueryDaySchema = z.iso.date();
 
+/**
+ * Department Id
+ */
 export const hrGetAttendanceWeekPdfQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrGetAttendanceWeekPdfStatus200Schema = z.instanceof(Blob);
 
-export const hrGetAttendanceWeekPdfStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekPdfStatus400Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekPdfStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekPdfStatus401Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekPdfStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekPdfStatus403Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekPdfStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekPdfStatus404Schema = apiErrorSchema;
 
-export const hrGetAttendanceWeekPdfStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetAttendanceWeekPdfStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetAttendanceWeekPdfStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetAttendanceWeekPdfResponseSchema =
   hrGetAttendanceWeekPdfStatus200Schema;
@@ -53,6 +71,6 @@ export const hrGetAttendanceWeekPdfErrorSchema = z.union([
 ]);
 
 export const hrGetAttendanceWeekPdfQuerySchema = z.object({
-  day: z.iso.date(),
-  department_id: z.union([z.string(), z.null()]).optional(),
+  day: hrGetAttendanceWeekPdfQueryDaySchema,
+  department_id: hrGetAttendanceWeekPdfQueryDepartmentIdSchema,
 });

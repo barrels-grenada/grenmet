@@ -9,29 +9,23 @@ import type { TicketSummary } from "./TicketSummary.js";
 
 export type OrderPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   listing_slug: string;
   total_minor: number;
   currency: ListingCardPropertiesCurrencyEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   tickets: TicketSummary[];
   /**
    * @default 'confirmed'
-   * @type string | undefined
    */
   status?: OrderPublicPropertiesStatusEnum;
   /**
    * @default false
-   * @type boolean | undefined
    */
   payment_required?: boolean;
   checkout_url?: string | null;

@@ -5,8 +5,17 @@
 
 import * as z from "zod";
 
+/**
+ * ClockRequest
+ */
 export const clockRequestSchema = z.object({
+  /**
+   * Token
+   */
   token: z.string().min(8).max(200),
+  /**
+   * Idempotency Key
+   */
   idempotency_key: z
     .union([
       z
@@ -14,11 +23,17 @@ export const clockRequestSchema = z.object({
         .min(8)
         .max(100)
         .regex(/^[A-Za-z0-9._:-]+$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
-  device_time: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Device Time
+   */
+  device_time: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Location Accuracy M
+   */
   location_accuracy_m: z
-    .union([z.number().min(0).max(100000), z.null()])
+    .union([z.number().min(0).max(100000), z.null().nullable()])
     .optional(),
 });

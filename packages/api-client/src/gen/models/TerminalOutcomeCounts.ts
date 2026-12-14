@@ -5,37 +5,30 @@
 
 /**
  * @description How many punches ended in each outcome. Zero when none did.
- * @type object
  */
 export type TerminalOutcomeCounts = {
   /**
    * @default 0
-   * @type integer | undefined
    */
   recorded?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   already_recorded?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   repeat?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   no_shift?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   unmapped?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   refused?: number;
 };

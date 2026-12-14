@@ -11,15 +11,27 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListTerminalPunches } from "../clients/hrListTerminalPunches.js";
-import type {
-  HrListTerminalPunchesOptions,
-  HrListTerminalPunchesStatus200,
-  HrListTerminalPunchesStatus400,
-  HrListTerminalPunchesStatus401,
-  HrListTerminalPunchesStatus403,
-  HrListTerminalPunchesStatus422,
-} from "../models/HrListTerminalPunches.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TerminalAttentionOutcome } from "../models/TerminalAttentionOutcome.js";
+import type { TerminalPunchesPublic } from "../models/TerminalPunchesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListTerminalPunchesOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    department_id: string;
+    outcome?: TerminalAttentionOutcome | null;
+    terminal?: string | null;
+    from_date?: string | null;
+    to_date?: string | null;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: never;
+};
 
 export const hrListTerminalPunchesQueryKey = ({
   query,
@@ -29,26 +41,26 @@ export const hrListTerminalPunchesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListTerminalPunchesQueryKey = ReturnType<
+export type HrListTerminalPunchesQueryKey = ReturnType<
   typeof hrListTerminalPunchesQueryKey
 >;
 
 export function hrListTerminalPunchesQueryOptions(
   { query }: HrListTerminalPunchesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListTerminalPunchesQueryKey({ query });
   return queryOptions<
-    HrListTerminalPunchesStatus200,
+    TerminalPunchesPublic,
     ResponseErrorConfig<
-      | HrListTerminalPunchesStatus400
-      | HrListTerminalPunchesStatus401
-      | HrListTerminalPunchesStatus403
-      | HrListTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrListTerminalPunchesStatus200,
+    TerminalPunchesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +76,13 @@ export function hrListTerminalPunchesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/attendance/terminal-punches`
  * @description By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by one outcome, terminal label or Grenada local date range. Requires roster.manage in the department scope.
  * @summary List terminal punches that need HR attention
- * {@link /api/v1/hr/attendance/terminal-punches}
  */
 export function useHrListTerminalPunches<
-  TData = HrListTerminalPunchesStatus200,
-  TQueryData = HrListTerminalPunchesStatus200,
+  TData = TerminalPunchesPublic,
+  TQueryData = TerminalPunchesPublic,
   TQueryKey extends QueryKey = HrListTerminalPunchesQueryKey,
 >(
   {
@@ -83,12 +95,9 @@ export function useHrListTerminalPunches<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListTerminalPunchesStatus200,
+        TerminalPunchesPublic,
         ResponseErrorConfig<
-          | HrListTerminalPunchesStatus400
-          | HrListTerminalPunchesStatus401
-          | HrListTerminalPunchesStatus403
-          | HrListTerminalPunchesStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +105,16 @@ export function useHrListTerminalPunches<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,14 +136,9 @@ export function useHrListTerminalPunches<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListTerminalPunchesStatus400
-      | HrListTerminalPunchesStatus401
-      | HrListTerminalPunchesStatus403
-      | HrListTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

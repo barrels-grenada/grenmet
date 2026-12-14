@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * CatalogueApply
+ */
 export const catalogueApplySchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
 });

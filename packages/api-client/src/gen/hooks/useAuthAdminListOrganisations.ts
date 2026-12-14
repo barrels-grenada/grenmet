@@ -11,14 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authAdminListOrganisations } from "../clients/authAdminListOrganisations.js";
-import type {
-  AuthAdminListOrganisationsOptions,
-  AuthAdminListOrganisationsStatus200,
-  AuthAdminListOrganisationsStatus401,
-  AuthAdminListOrganisationsStatus403,
-  AuthAdminListOrganisationsStatus422,
-} from "../models/AuthAdminListOrganisations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminOrganisationOption } from "../models/PaginatedResponseAdminOrganisationOption.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListOrganisationsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    search?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const authAdminListOrganisationsQueryKey = ({
   query,
@@ -28,25 +36,24 @@ export const authAdminListOrganisationsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type AuthAdminListOrganisationsQueryKey = ReturnType<
+export type AuthAdminListOrganisationsQueryKey = ReturnType<
   typeof authAdminListOrganisationsQueryKey
 >;
 
 export function authAdminListOrganisationsQueryOptions(
   { query }: AuthAdminListOrganisationsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authAdminListOrganisationsQueryKey({ query });
   return queryOptions<
-    AuthAdminListOrganisationsStatus200,
-    ResponseErrorConfig<
-      | AuthAdminListOrganisationsStatus401
-      | AuthAdminListOrganisationsStatus403
-      | AuthAdminListOrganisationsStatus422
-    >,
-    AuthAdminListOrganisationsStatus200,
+    PaginatedResponseAdminOrganisationOption,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaginatedResponseAdminOrganisationOption,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +69,13 @@ export function authAdminListOrganisationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/admin/organisations`
  * @description Id and name only, name search, for granting an organisation role. Superusers only.
  * @summary List organisations for the grant picker
- * {@link /api/v1/auth/admin/organisations}
  */
 export function useAuthAdminListOrganisations<
-  TData = AuthAdminListOrganisationsStatus200,
-  TQueryData = AuthAdminListOrganisationsStatus200,
+  TData = PaginatedResponseAdminOrganisationOption,
+  TQueryData = PaginatedResponseAdminOrganisationOption,
   TQueryKey extends QueryKey = AuthAdminListOrganisationsQueryKey,
 >(
   {
@@ -81,19 +88,24 @@ export function useAuthAdminListOrganisations<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthAdminListOrganisationsStatus200,
-        ResponseErrorConfig<
-          | AuthAdminListOrganisationsStatus401
-          | AuthAdminListOrganisationsStatus403
-          | AuthAdminListOrganisationsStatus422
-        >,
+        PaginatedResponseAdminOrganisationOption,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +127,8 @@ export function useAuthAdminListOrganisations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthAdminListOrganisationsStatus401
-      | AuthAdminListOrganisationsStatus403
-      | AuthAdminListOrganisationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

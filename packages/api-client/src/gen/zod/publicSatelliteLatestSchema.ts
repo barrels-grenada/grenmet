@@ -6,10 +6,13 @@
 import * as z from "zod";
 import { publicSatelliteImageSchema } from "./publicSatelliteImageSchema.js";
 
-export const publicSatelliteLatestSchema = z
-  .object({
-    images: z.array(publicSatelliteImageSchema),
-  })
-  .describe(
-    "The newest image per GOES product; empty when nothing has been ingested."
-  );
+/**
+ * PublicSatelliteLatest
+ * The newest image per GOES product; empty when nothing has been ingested.
+ */
+export const publicSatelliteLatestSchema = z.object({
+  /**
+   * Images
+   */
+  images: z.array(publicSatelliteImageSchema),
+});

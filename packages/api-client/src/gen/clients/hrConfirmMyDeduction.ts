@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrConfirmMyDeductionOptions,
-  HrConfirmMyDeductionResponses,
-} from "../models/HrConfirmMyDeduction.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MyDeductionsPublic } from "../models/MyDeductionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrConfirmMyDeductionResponses = {
+  "200": MyDeductionsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/me/deductions/{deduction_id}/confirmation`
  * @description The employee confirms a deduction whose signed authorisation HR has recorded; it is not deducted before this. Needs hr.payroll.read.self.
  * @summary Confirm a deduction set up for me
- * {@link /api/v1/hr/payroll/me/deductions/:deduction_id/confirmation}
  */
 export function hrConfirmMyDeduction<ThrowOnError extends boolean = true>(
-  options: Options<HrConfirmMyDeductionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        deduction_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrConfirmMyDeductionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrConfirmMyDeductionResponses, ThrowOnError>>(
+    apiClient<HrConfirmMyDeductionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/me/deductions/{deduction_id}/confirmation",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrConfirmMyDeductionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

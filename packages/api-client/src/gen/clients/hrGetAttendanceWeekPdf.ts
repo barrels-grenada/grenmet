@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetAttendanceWeekPdfOptions,
-  HrGetAttendanceWeekPdfResponses,
-} from "../models/HrGetAttendanceWeekPdf.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetAttendanceWeekPdfResponses = {
+  "200": Blob;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/attendance/week/pdf`
  * @description Python-rendered weekly attendance collection using the same authenticated scope as the weekly read. Shows actual times and supervisor review; approved total excludes unapproved records. No payroll inference or signed-document creation.
  * @summary Download weekly shift timesheet PDF
- * {@link /api/v1/hr/attendance/week/pdf}
  */
 export function hrGetAttendanceWeekPdf<ThrowOnError extends boolean = true>(
-  options: Options<HrGetAttendanceWeekPdfOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        day: string;
+        department_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetAttendanceWeekPdfResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetAttendanceWeekPdfResponses, ThrowOnError>
+  >(
+    apiClient<HrGetAttendanceWeekPdfResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/attendance/week/pdf",
-      security: [{ type: "oauth2" }],
-      responseType: "blob",
+      security: [securitySchemes.OAuth2PasswordBearer],
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetAttendanceWeekPdfResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

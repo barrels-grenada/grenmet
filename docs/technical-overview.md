@@ -58,7 +58,7 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | --- | --- | --- | --- |
 | `auth` | 3000 | Shared staff sign-in and account interface | FastAPI identity and browser sessions |
 | `gaa-admin` | 3001 | GAA staff portal, piloted in GMS | Sign-in through the auth.barrels.gd handoff (ADR-0017); FastAPI contracts for operational modules, including Salesbus (the Stores module, `/api/v1/stores/*`) |
-| `docs` | 3002 | Public GMS preparedness and documentation | Local MDX; public pages |
+| `docs` | 3002 | Public Barrels documentation (GMS documents are in `gaa-admin` at `/docs`, behind sign-in) | Local MDX; public pages; `public/_redirects` forwards old GMS paths |
 | `gms` | 3003 | Public GMS weather service | Public FastAPI weather products and CMS content |
 | `signal` | 3004 | Barrels news and entertainment | Local editorial MDX; public reader |
 | `mbia` | 3005 | Public airport information | Local content; public pages |

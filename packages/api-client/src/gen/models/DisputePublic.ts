@@ -5,9 +5,7 @@
 
 export type DisputePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
@@ -16,7 +14,6 @@ export type DisputePublic = {
   intent_id: string | null;
   /**
    * @description The dispute id in Stripe.
-   * @type string
    */
   provider_dispute_ref: string;
   amount_minor: number;
@@ -28,9 +25,7 @@ export type DisputePublic = {
    */
   evidence_due_by: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

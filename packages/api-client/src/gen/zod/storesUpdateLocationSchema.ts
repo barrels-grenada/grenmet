@@ -9,34 +9,52 @@ import { locationPublicSchema } from "./locationPublicSchema.js";
 import { locationUpdateSchema } from "./locationUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Location Id
+ */
 export const storesUpdateLocationPathLocationIdSchema = z.uuid();
 
+/**
+ * LocationPublic
+ */
 export const storesUpdateLocationStatus200Schema = locationPublicSchema;
 
-export const storesUpdateLocationStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateLocationStatus400Schema = apiErrorSchema;
 
-export const storesUpdateLocationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateLocationStatus401Schema = apiErrorSchema;
 
-export const storesUpdateLocationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateLocationStatus403Schema = apiErrorSchema;
 
-export const storesUpdateLocationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateLocationStatus404Schema = apiErrorSchema;
 
-export const storesUpdateLocationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesUpdateLocationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const storesUpdateLocationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const storesUpdateLocationResponseSchema =
   storesUpdateLocationStatus200Schema;
@@ -50,8 +68,11 @@ export const storesUpdateLocationErrorSchema = z.union([
   storesUpdateLocationStatus422Schema,
 ]);
 
+/**
+ * LocationUpdate
+ */
 export const storesUpdateLocationBodySchema = locationUpdateSchema;
 
 export const storesUpdateLocationPathSchema = z.object({
-  location_id: z.uuid(),
+  location_id: storesUpdateLocationPathLocationIdSchema,
 });

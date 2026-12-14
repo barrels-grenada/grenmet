@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresCreateRequisitionOptions,
-  StoresCreateRequisitionResponses,
-} from "../models/StoresCreateRequisition.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionCreate } from "../models/RequisitionCreate.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCreateRequisitionResponses = {
+  "201": RequisitionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/requisitions`
  * @description Saves a draft, or submits for approval when submit is true. Always filed under the caller's own department. Requires stores.request.
  * @summary Create a requisition
- * {@link /api/v1/stores/requisitions}
  */
 export function storesCreateRequisition<ThrowOnError extends boolean = true>(
-  options: Options<StoresCreateRequisitionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RequisitionCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresCreateRequisitionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresCreateRequisitionResponses, ThrowOnError>
+  >(
+    apiClient<StoresCreateRequisitionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/requisitions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresCreateRequisitionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

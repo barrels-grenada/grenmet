@@ -10,28 +10,45 @@ import { bookingEmailCodeSentSchema } from "./bookingEmailCodeSentSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsRequestEmailCodePathSlugSchema = z.string().max(60);
 
+/**
+ * BookingEmailCodeSent
+ */
 export const bookingsRequestEmailCodeStatus200Schema =
   bookingEmailCodeSentSchema;
 
-export const bookingsRequestEmailCodeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRequestEmailCodeStatus400Schema = apiErrorSchema;
 
-export const bookingsRequestEmailCodeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRequestEmailCodeStatus404Schema = apiErrorSchema;
 
-export const bookingsRequestEmailCodeStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRequestEmailCodeStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsRequestEmailCodeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsrequestemailcode
+ */
 export const bookingsRequestEmailCodeStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -51,11 +68,12 @@ export const bookingsRequestEmailCodeErrorSchema = z.union([
   bookingsRequestEmailCodeStatus503Schema,
 ]);
 
-export const bookingsRequestEmailCodeBodySchema =
-  bookingEmailCodeRequestSchema.describe(
-    "Ask for a code to be emailed before a deposit booking."
-  );
+/**
+ * BookingEmailCodeRequest
+ * Ask for a code to be emailed before a deposit booking.
+ */
+export const bookingsRequestEmailCodeBodySchema = bookingEmailCodeRequestSchema;
 
 export const bookingsRequestEmailCodePathSchema = z.object({
-  slug: z.string().max(60),
+  slug: bookingsRequestEmailCodePathSlugSchema,
 });

@@ -8,14 +8,23 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payPeriodsPublicSchema } from "./payPeriodsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListPayPeriodsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Calendar Id
+ */
 export const hrListPayPeriodsQueryCalendarIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Skip
+ */
 export const hrListPayPeriodsQuerySkipSchema = z
   .int()
   .min(0)
@@ -23,6 +32,9 @@ export const hrListPayPeriodsQuerySkipSchema = z
   .optional()
   .default(0);
 
+/**
+ * Limit
+ */
 export const hrListPayPeriodsQueryLimitSchema = z
   .int()
   .min(1)
@@ -30,32 +42,46 @@ export const hrListPayPeriodsQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * PayPeriodsPublic
+ */
 export const hrListPayPeriodsStatus200Schema = payPeriodsPublicSchema;
 
-export const hrListPayPeriodsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayPeriodsStatus400Schema = apiErrorSchema;
 
-export const hrListPayPeriodsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayPeriodsStatus401Schema = apiErrorSchema;
 
-export const hrListPayPeriodsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayPeriodsStatus403Schema = apiErrorSchema;
 
-export const hrListPayPeriodsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayPeriodsStatus404Schema = apiErrorSchema;
 
-export const hrListPayPeriodsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayPeriodsStatus409Schema = apiErrorSchema;
 
-export const hrListPayPeriodsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListPayPeriodsStatus422Schema = validationErrorResponseSchema;
 
 export const hrListPayPeriodsResponseSchema = hrListPayPeriodsStatus200Schema;
 
@@ -69,8 +95,8 @@ export const hrListPayPeriodsErrorSchema = z.union([
 ]);
 
 export const hrListPayPeriodsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  calendar_id: z.union([z.uuid(), z.null()]).optional(),
-  skip: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(500).optional().default(50),
+  organisation_id: hrListPayPeriodsQueryOrganisationIdSchema,
+  calendar_id: hrListPayPeriodsQueryCalendarIdSchema,
+  skip: hrListPayPeriodsQuerySkipSchema,
+  limit: hrListPayPeriodsQueryLimitSchema,
 });

@@ -5,15 +5,11 @@
 
 export type PayPeriodCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   calendar_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   start_date: string;
   end_date?: string | null;

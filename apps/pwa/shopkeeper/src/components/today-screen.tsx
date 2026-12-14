@@ -17,7 +17,7 @@ import {
   type Receipt,
   voidSale,
 } from "@/lib/sales-api";
-import { browserSessionStorage, type ShopSession } from "@/lib/session";
+import { browserLocalStorage, type ShopSession } from "@/lib/session";
 
 interface TodayScreenProps {
   readonly businessId: string;
@@ -219,7 +219,7 @@ function SaleDetail({
   const [confirming, setConfirming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [slot] = useState(() =>
-    voidSlot(browserSessionStorage(), session.userId(), businessId, receipt.id)
+    voidSlot(browserLocalStorage(), session.userId(), businessId, receipt.id)
   );
   const [state, setState] = useState<VoidState>(() =>
     slot.current ? { ...IDLE_VOID, locked: true, checking: true } : IDLE_VOID

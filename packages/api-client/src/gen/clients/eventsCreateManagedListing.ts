@@ -4,34 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsCreateManagedListingOptions,
-  EventsCreateManagedListingResponses,
-} from "../models/EventsCreateManagedListing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ListingUpsert } from "../models/ListingUpsert.js";
+import type { ManagedListing } from "../models/ManagedListing.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCreateManagedListingResponses = {
+  "201": ManagedListing;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/listings`
  * @description Create a draft or published listing for my organiser, with ticket tiers.
  * @summary Create an event listing
- * {@link /api/v1/events/manage/listings}
  */
 export function eventsCreateManagedListing<ThrowOnError extends boolean = true>(
-  options: Options<EventsCreateManagedListingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ListingUpsert;
+      path?: never;
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EventsCreateManagedListingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsCreateManagedListingResponses, ThrowOnError>
+  >(
+    apiClient<EventsCreateManagedListingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/listings",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsCreateManagedListingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

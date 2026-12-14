@@ -4,35 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsRevokeMemberGrantOptions,
-  OrganisationsRevokeMemberGrantResponses,
-} from "../models/OrganisationsRevokeMemberGrant.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GrantRevokePublic } from "../models/GrantRevokePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsRevokeMemberGrantResponses = {
+  "200": GrantRevokePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/organisations/org/grants/{grant_id}/revoke`
  * @description Needs the bundle's permissions and its product's team-manage permission. Nobody can revoke their own grant (403). Revoking an already revoked grant returns it unchanged. Grants that depended on it, through the members it was granted to, are revoked too; ``cascaded_revocations`` counts them. Revoking a team grant can end the grants its holder issued. 409 when the cascade would end more than 200 roles.
  * @summary Revoke a role grant
- * {@link /api/v1/organisations/org/grants/:grant_id/revoke}
  */
 export function organisationsRevokeMemberGrant<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsRevokeMemberGrantOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        grant_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsRevokeMemberGrantResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsRevokeMemberGrantResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsRevokeMemberGrantResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations/org/grants/{grant_id}/revoke",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsRevokeMemberGrantResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

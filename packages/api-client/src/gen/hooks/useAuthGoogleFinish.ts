@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authGoogleFinish } from "../clients/authGoogleFinish.js";
-import type {
-  AuthGoogleFinishOptions,
-  AuthGoogleFinishStatus200,
-  AuthGoogleFinishStatus400,
-  AuthGoogleFinishStatus403,
-  AuthGoogleFinishStatus422,
-} from "../models/AuthGoogleFinish.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GoogleFinish } from "../models/GoogleFinish.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGoogleFinishOptions = {
+  body: GoogleFinish;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authGoogleFinishMutationKey = () =>
   [{ url: "/api/v1/auth/google/finish" }] as const;
 
 export function authGoogleFinishMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authGoogleFinishMutationKey();
   return mutationOptions<
-    AuthGoogleFinishStatus200,
-    ResponseErrorConfig<
-      | AuthGoogleFinishStatus400
-      | AuthGoogleFinishStatus403
-      | AuthGoogleFinishStatus422
-    >,
+    SessionLoginResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthGoogleFinishOptions,
     TContext
   >({
@@ -46,24 +49,29 @@ export function authGoogleFinishMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/google/finish`
  * @description Finish Google sign-in with MFA. Intentionally public; proof of account ownership is required to establish a session.
  * @summary Finish Google sign-in with MFA
- * {@link /api/v1/auth/google/finish}
  */
 export function useAuthGoogleFinish<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthGoogleFinishStatus200,
-      ResponseErrorConfig<
-        | AuthGoogleFinishStatus400
-        | AuthGoogleFinishStatus403
-        | AuthGoogleFinishStatus422
-      >,
+      SessionLoginResponse,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthGoogleFinishOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +83,15 @@ export function useAuthGoogleFinish<TContext>(
   const baseOptions = authGoogleFinishMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthGoogleFinishStatus200,
-    ResponseErrorConfig<
-      | AuthGoogleFinishStatus400
-      | AuthGoogleFinishStatus403
-      | AuthGoogleFinishStatus422
-    >,
+    SessionLoginResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthGoogleFinishOptions,
     TContext
   >;
 
   return useMutation<
-    AuthGoogleFinishStatus200,
-    ResponseErrorConfig<
-      | AuthGoogleFinishStatus400
-      | AuthGoogleFinishStatus403
-      | AuthGoogleFinishStatus422
-    >,
+    SessionLoginResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthGoogleFinishOptions,
     TContext
   >(
@@ -102,12 +102,8 @@ export function useAuthGoogleFinish<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthGoogleFinishStatus200,
-    ResponseErrorConfig<
-      | AuthGoogleFinishStatus400
-      | AuthGoogleFinishStatus403
-      | AuthGoogleFinishStatus422
-    >,
+    SessionLoginResponse,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthGoogleFinishOptions,
     TContext
   >;

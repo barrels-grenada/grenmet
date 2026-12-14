@@ -7,7 +7,16 @@ import * as z from "zod";
 import { attendanceCorrectionPublicSchema } from "./attendanceCorrectionPublicSchema.js";
 import { attendanceShiftPublicSchema } from "./attendanceShiftPublicSchema.js";
 
+/**
+ * AttendanceReviewPublic
+ */
 export const attendanceReviewPublicSchema = z.object({
+  /**
+   * AttendanceShiftPublic
+   */
   current: attendanceShiftPublicSchema,
+  /**
+   * Corrections
+   */
   corrections: z.array(attendanceCorrectionPublicSchema),
 });

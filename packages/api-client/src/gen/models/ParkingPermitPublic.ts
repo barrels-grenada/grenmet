@@ -13,22 +13,16 @@ export type ParkingPermitPublic = {
   workflow_status?: WorkflowStatus | null;
   returned_reason?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   department_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   submitted_by_user_id: string;
   company_name?: string | null;
@@ -48,15 +42,11 @@ export type ParkingPermitPublic = {
   status: RequestStatus;
   workflow_instance_id?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

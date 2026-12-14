@@ -4,35 +4,72 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsPreviewProductOptions,
-  WxproductsPreviewProductResponses,
-} from "../models/WxproductsPreviewProduct.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { LegacyProductPreview } from "../models/LegacyProductPreview.js";
+import type { OutlookProductPreview } from "../models/OutlookProductPreview.js";
+import type { ProductPreviewBody } from "../models/ProductPreviewBody.js";
+
+type WxproductsPreviewProductResponses = {
+  "200":
+    | (OutlookProductPreview & {
+        kind: "outlook";
+      })
+    | (LegacyProductPreview & {
+        kind:
+          | "morning"
+          | "midday"
+          | "evening"
+          | "marine-forecast"
+          | "climate-bulletin"
+          | "cyclone"
+          | "marine"
+          | "flood"
+          | "thunderstorm"
+          | "wind"
+          | "heat"
+          | "dust"
+          | "coastal"
+          | "tsunami";
+      });
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "422": AuthoringError;
+};
 
 /**
+ * `POST /api/v1/wxproducts/products/preview`
  * @description Normalizes the schedule and checks publication content without saving. Publication still requires review and revalidation.
  * @summary Validate and preview a weather product
- * {@link /api/v1/wxproducts/products/preview}
  */
 export function wxproductsPreviewProduct<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsPreviewProductOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProductPreviewBody;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxproductsPreviewProductResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsPreviewProductResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsPreviewProductResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxproducts/products/preview",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsPreviewProductResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

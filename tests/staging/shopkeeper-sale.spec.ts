@@ -26,7 +26,7 @@ const NO_SALES = /^no sales yet today\.$/iu;
 const SALES_LOADED = /^takings today$/iu;
 // A live journey sale: "Receipt N ... 1.00", not "(voided)" and not a "(void)" receipt.
 const LIVE_JOURNEY_SALE = /^receipt \S+ (?!\()(?=.*\b1\.00\b)/iu;
-const LIVE_JOURNEY_SALE_NUMBER = /^receipt (\S+)/iu;
+const LIVE_JOURNEY_SALE_NUMBER = /^receipt (\d+)/iu;
 const MAX_SWEEP = 10;
 const NO_BUSINESS = /has no business set up for shop keeper/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
@@ -45,7 +45,7 @@ async function voidLiveJourneySales(page: Page): Promise<void> {
     ).toBeVisible();
     const live = page.getByRole("button", { name: LIVE_JOURNEY_SALE });
     if ((await live.count()) === 0) return;
-    const label = (await live.first().textContent()) ?? "";
+    const label = (await live.first().innerText()) ?? "";
     const number = LIVE_JOURNEY_SALE_NUMBER.exec(label)?.[1];
     expect(number).toBeTruthy();
     await live.first().click();

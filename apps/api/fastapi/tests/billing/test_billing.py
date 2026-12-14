@@ -12,6 +12,7 @@ import stripe
 from src.auth.models import User
 from src.billing.config import BillingConfig
 from src.billing.dependencies import get_stripe_gateway
+from src.billing.exceptions import BillingNotConfiguredError, InvalidStripeWebhookError
 from src.billing.gateway import (
     CheckoutSessionResult,
     StripeSdkGateway,
@@ -368,3 +369,91 @@ async def test_webhook_fails_closed_when_signing_is_not_configured(
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Billing is not configured"}
+
+
+# --- Webhook verification goes through payments' verify_event (#3800) ----------
+
+_VERIFY_SECRET = "whsec_test_billing_verify"
+
+
+def _verify_gateway(**overrides: object) -> StripeSdkGateway:
+    values: dict[str, object] = {
+        "_env_file": None,
+        "STRIPE_SECRET_KEY": "sk_test_billing_verify",
+        "STRIPE_WEBHOOK_SECRET": _VERIFY_SECRET,
+    }
+    values.update(overrides)
+    return StripeSdkGateway(BillingConfig(**values))
+
+
+def _verify_signed(
+    body: bytes, *, at: int | None = None, secret: str = _VERIFY_SECRET
+) -> str:
+    timestamp = int(time.time()) if at is None else at
+    digest = hmac.new(
+        secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256
+    ).hexdigest()
+    return f"t={timestamp},v1={digest}"
+
+
+_VERIFY_BODY = json.dumps(
+    {
+        "id": "evt_verify_1",
+        "type": "customer.subscription.updated",
+        "created": 1_800_000_000,
+        "livemode": False,
+        "data": {"object": {"id": "sub_verify_1", "status": "active"}},
+    }
+).encode()
+
+
+def test_construct_webhook_event_accepts_a_valid_signature() -> None:
+    result = _verify_gateway().construct_webhook_event(
+        payload=_VERIFY_BODY, signature=_verify_signed(_VERIFY_BODY)
+    )
+    assert result.id == "evt_verify_1"
+    assert result.type == "customer.subscription.updated"
+    assert result.object_id == "sub_verify_1"
+    assert result.created == 1_800_000_000
+    assert result.livemode is False
+    assert result.data_object == {"id": "sub_verify_1", "status": "active"}
+
+
+@pytest.mark.parametrize(
+    "case", ["tampered", "stale", "wrong_secret", "no_header", "garbage_header"]
+)
+def test_construct_webhook_event_rejects_a_bad_signature(case: str) -> None:
+    signatures = {
+        "tampered": _verify_signed(b"{}"),
+        "stale": _verify_signed(_VERIFY_BODY, at=int(time.time()) - 3600),
+        "wrong_secret": _verify_signed(_VERIFY_BODY, secret="whsec_other"),
+        "no_header": "",
+        "garbage_header": "nonsense",
+    }
+    with pytest.raises(InvalidStripeWebhookError):
+        _verify_gateway().construct_webhook_event(
+            payload=_VERIFY_BODY, signature=signatures[case]
+        )
+
+
+@pytest.mark.parametrize("body", [b"not json", b"[1]", b'{"type":"x"}'])
+def test_construct_webhook_event_rejects_a_signed_body_that_is_no_event(
+    body: bytes,
+) -> None:
+    with pytest.raises(InvalidStripeWebhookError):
+        _verify_gateway().construct_webhook_event(
+            payload=body, signature=_verify_signed(body)
+        )
+
+
+def test_construct_webhook_event_needs_the_billing_secret() -> None:
+    with pytest.raises(BillingNotConfiguredError):
+        _verify_gateway(STRIPE_WEBHOOK_SECRET=None).construct_webhook_event(
+            payload=_VERIFY_BODY, signature=_verify_signed(_VERIFY_BODY)
+        )
+
+
+def test_billing_gateway_no_longer_uses_the_stripe_webhook_sdk() -> None:
+    import inspect
+
+    assert "stripe.Webhook" not in inspect.getsource(StripeSdkGateway)

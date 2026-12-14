@@ -71,9 +71,8 @@ def _balance(raw: str) -> Decimal:
 async def set_balance(
     session: AsyncSession, actor: User, user_id: uuid.UUID, body: BalanceInput
 ) -> None:
-    await service.require_setup_organisation(
-        session, actor, await service.staff_organisation_id(session, user_id)
-    )
+    organisation_id = await service.staff_organisation_id(session, user_id)
+    await service.require_setup_organisation(session, actor, organisation_id)
     user = (
         (
             await session.execute(
@@ -97,6 +96,7 @@ async def set_balance(
         session,
         actor_id=actor.id,
         subject_id=user_id,
+        organisation_id=organisation_id,
         action="leave.balance",
         details=body.model_dump(mode="json"),
     )
@@ -180,6 +180,7 @@ async def import_opening_balances(
                 session,
                 actor_id=actor.id,
                 subject_id=user_id,
+                organisation_id=body.organisation_id,
                 action="leave.balance.import",
                 details={
                     "leave_type": leave,

@@ -18,6 +18,13 @@ from src.staff.models import Department, Grade
 GRADE_SPECS = json.loads(Path(__file__).with_name("gms-grades.json").read_text())
 
 
+async def _department_organisation_id(
+    session: AsyncSession, department_id: str
+) -> str | None:
+    department = await session.get(Department, department_id)
+    return department.organisation_id if department else None
+
+
 async def _require_department_scope(
     session: AsyncSession,
     actor: User,
@@ -134,6 +141,7 @@ async def apply(
         stage_setup_entry(
             session,
             actor_id=actor.id,
+            organisation_id=await _department_organisation_id(session, department_id),
             action="catalogue.import",
             details=before.model_dump(),
         )

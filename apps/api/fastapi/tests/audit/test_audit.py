@@ -345,3 +345,67 @@ def test_sensitive_fields_follow_a_model_moved_to_another_record_type() -> None:
     registry.track(_FirstModel, record_type="after", sensitive=("reason",))
     assert registry.sensitive_fields("before") == frozenset()
     assert registry.sensitive_fields("after") == frozenset({"reason"})
+
+
+async def _staged_setup_entry(db: AsyncSession) -> None:
+    actor = await make_user(db)
+    audit_service.stage_setup_entry(
+        db,
+        actor_id=actor.id,
+        subject_id=actor.id,
+        organisation_id="gaa",
+        action="staff.setup",
+        details={"employee_number": "E-1234"},
+    )
+    audit_service.stage_setup_entry(
+        db, actor_id=actor.id, action="catalogue.import", details={"grades": 3}
+    )
+    await db.commit()
+
+
+async def test_setup_entries_carry_organisation_and_filter_by_it(
+    db_async: AsyncSession,
+) -> None:
+    await _staged_setup_entry(db_async)
+    reader = await make_user(db_async, superuser=True)
+    page = await audit_service.list_admin_entries(
+        session=db_async, actor=reader, entity_type="setup", organisation_id="gaa"
+    )
+    assert [entry.record_type for entry in page.data] == ["staff.setup"]
+    assert page.data[0].organisation_id == "gaa"
+    unfiltered = await audit_service.list_admin_entries(
+        session=db_async, actor=reader, entity_type="setup"
+    )
+    assert {entry.organisation_id for entry in unfiltered.data} == {"gaa", None}
+
+
+async def test_setup_entry_details_are_masked_without_sensitive_permission(
+    db_async: AsyncSession,
+) -> None:
+    await _staged_setup_entry(db_async)
+    plain = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "audit.entries.read")
+    await assign_role(db_async, user=plain, role=role, scope=RoleAssignmentScope.ALL)
+    cleared = await make_user(db_async)
+    cleared_role, _ = await make_role_with_permission(
+        db_async, "audit.entries.read", "audit.view_sensitive"
+    )
+    await assign_role(
+        db_async, user=cleared, role=cleared_role, scope=RoleAssignmentScope.ALL
+    )
+
+    masked = await audit_service.list_admin_entries(
+        session=db_async, actor=plain, entity_type="setup", organisation_id="gaa"
+    )
+    detail = masked.data[0].changes[0]
+    assert detail.field == "details"
+    assert detail.masked is True
+    assert detail.new is None
+    assert "E-1234" not in masked.model_dump_json()
+
+    visible = await audit_service.list_admin_entries(
+        session=db_async, actor=cleared, entity_type="setup", organisation_id="gaa"
+    )
+    shown = visible.data[0].changes[0]
+    assert shown.masked is False
+    assert "E-1234" in str(shown.new)

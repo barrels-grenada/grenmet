@@ -100,13 +100,15 @@ def stage_setup_entry(
     action: str,
     details: dict[str, Any],
     subject_id: uuid.UUID | None = None,
+    organisation_id: str | None = None,
 ) -> None:
     """Add one administrator setup change to the caller's transaction (#3243).
 
     Replaces the ``baseline_audit`` row: entity ``setup`` (id: the person the change
     is about, else ``global``), record type the action, one ``details`` change.
     The details are stored sensitive, so only readers with ``audit.view_sensitive``
-    see them."""
+    see them. ``organisation_id`` is the organisation the change belongs to (the
+    global log filters on it); leave it None for a change that spans organisations."""
     subject = str(subject_id) if subject_id else "global"
     stage_entry(
         session,
@@ -115,6 +117,7 @@ def stage_setup_entry(
         record_type=action,
         record_id=subject,
         action="update",
+        organisation_id=organisation_id,
         actor_user_id=actor_id,
         changes=[
             {

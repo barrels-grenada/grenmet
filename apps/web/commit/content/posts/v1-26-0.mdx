@@ -18,10 +18,10 @@ Barrels sign-in page. Its migrations rename some permission keys (existing
 roles keep their access) and widen aviation warning statuses.
 
 <New>
-<Entry>Added payroll pay rates, tables and export settings, pay period detail, payslips, timesheets and documents, and a training records screen to Barrels HR (#3897, #3839, #3835, #3925).</Entry>
+<Entry>Added payroll pay rates, tables and export settings, pay period detail, payslips, timesheets and documents, and a training records screen to Barrels HR (#3897, #3901, #3931, #3839, #3835, #3925).</Entry>
 <Entry>Added a roster view, and roster edit, publish and close, to Barrels HR, with one notice per half hour when a roster changes (#3854, #3867, #3880).</Entry>
 <Entry>Added an HR setup checklist with Add department, plus screens for grades, holidays, shift types, rules and notifications (#3893, #3900, #3904).</Entry>
-<Entry>Added amending an issued aerodrome or wind-shear warning, and discarding a draft amendment; the old warning is marked superseded and an amended event is published (#3492).</Entry>
+<Entry>Added amending an issued aerodrome or wind-shear warning, and discarding a draft amendment; the old warning is marked superseded and an amended event is published (#3492, #3708).</Entry>
 <Entry app="api">Added control-plane routes for organisations behind their own permission keys (#3908).</Entry>
 <Entry app="admin">Added permission creation and role definition writes behind their own keys, and kept reserved role names and notification recipient roles safe from key holders (#3922, #3936).</Entry>
 <Entry app="account">Added "Continue as" before Shop Keeper, Salesbus or Janitor opens, and a sign-in page that shows the app's icon and a row of Barrels apps (#3814, #3813).</Entry>
@@ -30,9 +30,9 @@ roles keep their access) and widen aviation warning statuses.
 
 <Improved>
 <Entry app="events">Moved the ticket scanner and Events to the Barrels sign-in page, with the organiser's session staying privileged (#3811).</Entry>
-<Entry>Moved Janitor and Shop Keeper to the Barrels sign-in page; their sessions last at most 24 hours with a 4-hour idle timeout (#3782, #3766).</Entry>
-<Entry>Required a recent sign-in for staff routes and for staff tools opened from a phone app (#3842, #3840).</Entry>
-<Entry>Enforced the content security policy on the CAP and Events apps after a clean 14-day report window (#3810).</Entry>
+<Entry>Moved Janitor and Shop Keeper to the Barrels sign-in page; their sessions last at most 24 hours with a 4-hour idle timeout.</Entry>
+<Entry>Required a recent sign-in for staff routes and for staff tools opened from a phone app (#3868, #3840).</Entry>
+<Entry>Enforced the content security policy on the CAP and Events apps after a clean 14-day report window (#3781).</Entry>
 <Entry>Verified Stripe webhooks in one place in payments, and refused a malformed signature header with a 400 instead of a 500 (#3918, #3928).</Entry>
 <Entry>Worded Premium features that are not built yet as coming soon on the plan page (#3736).</Entry>
 <Entry>Sped up CI and tightened workflow permissions (#3870, #3826).</Entry>
@@ -44,10 +44,10 @@ roles keep their access) and widen aviation warning statuses.
 <Entry>Fixed an amendment draft so it starts now instead of at the original's past start time (#3891).</Entry>
 <Entry>Put the staging sites behind a browser password and kept them out of search results (#3944, #3939).</Entry>
 <Entry>Gave the remaining sign-in cookies the secure host prefix (#3933).</Entry>
-<Entry>Cleared deleted people's names from forecast drafts, and kept only user ids in aviation drafts (#3938).</Entry>
-<Entry>Kept Janitor clock-in punches and Shop Keeper sales in the phone's storage so closing the app no longer loses them (#3822, #3881).</Entry>
+<Entry>Cleared deleted people's names from forecast drafts, and kept only user ids in aviation warning drafts (#3938).</Entry>
+<Entry>Kept Janitor clock-in punches and Shop Keeper sales in the phone's storage so closing the app no longer loses them (#3823, #3882).</Entry>
 <Entry>Stopped a sign-out racing a token refresh from reviving the session (#3819).</Entry>
-<Entry>Removed email addresses from lockout and device-alert logs (#3767).</Entry>
+<Entry>Removed email addresses from lockout and device-alert logs (#3771).</Entry>
 <Entry>Refused HR leave requests that overlap approved or pending leave (#3877).</Entry>
 <Entry>Fixed an incident reopen so the operations picture applies it (#3927).</Entry>
 </Fixed>

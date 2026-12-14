@@ -33,6 +33,9 @@ repository.
 > Bookings and Events earn their first paying customers, and every live
 > product stays safe.
 
+Bookings is paused (backlog review, 13 Dec 2026): it gets safety fixes only
+until the owner restarts it, so Events carries the revenue half of the goal.
+
 Other products get safety and bug fixes only until a pilot pays. When two
 items compete, safety (monitoring, backups, security, a green release
 pipeline) comes first.
@@ -112,7 +115,7 @@ cut scope; do not extend the time.
 
 - Open issues are the Product Backlog. The **Factory Board** is the live view
   of the current sprint.
-- **Milestones are sprints only** (`Sprint 3`, `Sprint 4`, ...), due on the
+- **Milestones are sprints only** (`Sprint 3`, `Sprint 4`, ...), due on
   the sprint's last Sunday. The order of work lives only in the milestone order. The
   `lane:*` labels and the plan-issue lanes are retired.
 - Work not in a sprint carries a horizon label: `horizon:next` (the next sprint

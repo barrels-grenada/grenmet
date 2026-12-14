@@ -1,0 +1,40 @@
+---
+title: Stricter script policy, safer database calls and module boundaries
+summary: Version 1.23.0 tightens the script policy on admin, auth and account, makes authenticator codes single use, keeps outside calls out of database transactions and enforces module boundaries.
+date: 2026-12-08
+release: 1.23.0
+apps: [account, admin, api, barrels, babydoll, events]
+highlights:
+  - "A nonce-based script policy without unsafe-inline on admin, auth and account."
+  - "Authenticator and step-up codes work only once."
+  - "No payment, storage, email or bot-check call runs while a database transaction is open."
+  - "Module boundaries are enforced and the ticket registry is renamed to Ticketing."
+---
+
+Version 1.23.0 carries the 110 pull requests merged after v1.22.0. It is a
+safety and structure release. It adds seven database migrations, none deleting
+or renaming data.
+
+<New>
+<Entry app="account">Gave each person one phone number, a title and a middle name (#2784).</Entry>
+<Entry app="api">Declared permission keys and integration events in each module's manifest and enforced module boundaries (#2874, #2913, #2957).</Entry>
+<Entry app="api">Added monitoring for the Ticketing scan probe, signed-in API contract checks and probes behind Cloudflare Access (#2825, #2935, #2951).</Entry>
+</New>
+
+<Improved>
+<Entry app="admin">Sent scripts under a nonce-based policy without unsafe-inline on admin, auth and account; phone apps hash their inline scripts (#2844, #2858, #2854).</Entry>
+<Entry>Sent HSTS for one year on every host and limited the public error intake to 4 KiB (#2832, #2830).</Entry>
+<Entry app="api">Set a statement timeout and a connection name on every database engine (#2845).</Entry>
+<Entry app="account">Listed only the apps a person can use or join on the Apps page (#2945).</Entry>
+<Entry app="events">Showed pending orders in the cancellation summary, and gave the scanner's list download its own timeout message (#2824, #2815).</Entry>
+<Entry app="barrels">Used the shared privacy prompt on barrels.gd (#2841).</Entry>
+<Entry app="babydoll">Showed the studio's current business number (#2948).</Entry>
+<Entry app="api">Renamed the ticket registry to Ticketing (#2860).</Entry>
+</Improved>
+
+<Fixed>
+<Entry>Made authenticator and step-up codes usable only once (#2961).</Entry>
+<Entry>Stopped Stripe, storage, email and bot-check calls from running while a database transaction is open (#2847, #2856, #2864).</Entry>
+<Entry app="account">Redacted a deleted account's names in its username audit rows and stopped the sign-in page sending a referrer (#2843, #2852).</Entry>
+<Entry>Stopped register sends refused by design from alerting the duty forecaster as failures (#3019).</Entry>
+</Fixed>

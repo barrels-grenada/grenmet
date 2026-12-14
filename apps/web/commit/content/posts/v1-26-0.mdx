@@ -14,8 +14,8 @@ highlights:
 
 Version 1.26.0 carries the work merged after v1.25.0. It makes the backups
 safer, protects staging, grows Barrels HR and moves more sign-in to the
-Barrels sign-in page. It adds database migrations that only widen what is
-stored; the rest is additive.
+Barrels sign-in page. Its migrations rename some permission keys (existing
+roles keep their access) and widen aviation warning statuses.
 
 <New>
 <Entry>Added payroll pay rates, tables and export settings, pay period detail, payslips, timesheets and documents, and a training records screen to Barrels HR (#3897, #3839, #3835, #3925).</Entry>
@@ -24,7 +24,7 @@ stored; the rest is additive.
 <Entry>Added amending an issued aerodrome or wind-shear warning, and discarding a draft amendment; the old warning is marked superseded and an amended event is published (#3492).</Entry>
 <Entry app="api">Added control-plane routes for organisations behind their own permission keys (#3908).</Entry>
 <Entry app="admin">Added permission creation and role definition writes behind their own keys, and kept reserved role names and notification recipient roles safe from key holders (#3922, #3936).</Entry>
-<Entry app="account">Added "Continue as" before a phone app opens, a sign-in page that shows the app's icon and a row of Barrels apps, and passkeys for everyone (#3814, #3813, #3836).</Entry>
+<Entry app="account">Added "Continue as" before Shop Keeper, Salesbus or Janitor opens, and a sign-in page that shows the app's icon and a row of Barrels apps (#3814, #3813).</Entry>
 <Entry>Added a read audit of staff records and audit entries for Google and app hand-off sign-ins (#3906, #3935).</Entry>
 </New>
 

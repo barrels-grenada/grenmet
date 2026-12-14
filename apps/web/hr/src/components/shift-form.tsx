@@ -62,6 +62,9 @@ export function ShiftForm({
           required
         />
       </label>
+      {shift ? (
+        <input name="previous_category" type="hidden" value={shift.category} />
+      ) : null}
       <label htmlFor={`${id}-category`}>
         Kind of shift
         <select

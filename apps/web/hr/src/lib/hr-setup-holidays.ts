@@ -50,6 +50,8 @@ export interface HolidayFields {
   isRecurring: boolean;
   name: string;
   needsVerification: boolean;
+  /** Where the date came from; sent on an edit so the API does not erase it. */
+  source?: string | null;
 }
 
 /** Add a public holiday (`POST /hr/rosters/public-holidays`, `roster.manage`). */
@@ -91,6 +93,7 @@ export function updateHoliday(
     holiday_date: fields.date,
     is_recurring: fields.isRecurring,
     needs_verification: fields.needsVerification,
+    source: fields.source ?? null,
   });
   if (!parsed.success) {
     return Promise.resolve({ ok: false, reason: "invalid" });

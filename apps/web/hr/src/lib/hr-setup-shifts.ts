@@ -49,6 +49,8 @@ export interface ShiftFields {
   endTime: string | null;
   isActive: boolean;
   label: string;
+  /** The category before an edit; when it differs, the category flags are re-derived. */
+  previousCategory?: ShiftCatalogPublic["category"] | null;
   startTime: string | null;
 }
 
@@ -84,6 +86,16 @@ export function createShiftType(
   );
 }
 
+/** Category-derived flags: the same defaults the API and the GMS portal apply. */
+function deriveCategoryFlags(category: ShiftCatalogPublic["category"]) {
+  const isLeave = category === "LEAVE";
+  return {
+    counts_as_work_hours: category === "WORK",
+    needs_reason: isLeave,
+    needs_approval: isLeave,
+  };
+}
+
 /** Change or deactivate a shift type (`PATCH /hr/rosters/shifts/{code}`). */
 export function updateShiftType(
   accessToken: string,
@@ -98,6 +110,11 @@ export function updateShiftType(
     ends_next_day: fields.endsNextDay,
     break_minutes: fields.breakMinutes,
     is_active: fields.isActive,
+    // The API applies only sent fields, so a new category needs its flags
+    // sent too; an unchanged category keeps any override already saved.
+    ...(fields.previousCategory && fields.previousCategory !== fields.category
+      ? deriveCategoryFlags(fields.category)
+      : {}),
   });
   if (!parsed.success) {
     return Promise.resolve({ ok: false, reason: "invalid" });

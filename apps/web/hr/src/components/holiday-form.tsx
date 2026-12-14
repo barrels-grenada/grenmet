@@ -25,6 +25,9 @@ export function HolidayForm({
   const submitLabel = holiday ? "Save holiday" : "Add holiday";
   return (
     <form action={action} className="grid max-w-md gap-3">
+      {holiday?.source ? (
+        <input name="source" type="hidden" value={holiday.source} />
+      ) : null}
       <label htmlFor={`${id}-name`}>
         Holiday name
         <Input

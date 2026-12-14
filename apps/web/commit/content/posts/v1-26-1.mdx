@@ -1,0 +1,22 @@
+---
+title: A patch so v1.26.0 can reach production
+summary: Version 1.26.1 changes no product behaviour beyond v1.26.0. It carries test-only fixes so the release could pass its staging gate, and it restores the missing Commit posts.
+date: 2026-12-14
+release: 1.26.1
+apps: [api]
+highlights:
+  - "No product change beyond v1.26.0."
+  - "The v1.26.0 server side never shipped alone, so its changes reach production with v1.26.1."
+  - "Three staging checks were fixed so they stop failing for reasons that were not product faults."
+---
+
+Version 1.26.1 is v1.26.0 plus test-only fixes. There is no product change
+beyond v1.26.0. The v1.26.0 server side never shipped on its own, so the
+changes in the v1.26.0 post reach production with this release.
+
+<Fixed>
+<Entry>Made the staging docs check follow the Barrels docs site (#3952).</Entry>
+<Entry>Made the Shop Keeper staging journey wait for the voided receipt before checking it (#3953).</Entry>
+<Entry>Made staging sign-ins wait their turn for the shared authenticator code (#3956).</Entry>
+<Entry>Restored the Commit posts for v1.23.0 to v1.25.0 and added v1.26.0 (#3950).</Entry>
+</Fixed>

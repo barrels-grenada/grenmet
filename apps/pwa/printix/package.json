@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "pwa-kit-copy-zxing && vite --port 3064",
-    "build": "pwa-kit-copy-zxing && vite build",
+    "build": "pwa-kit-copy-zxing && vite build && pwa-kit-staging-gate",
     "preview": "vite preview --port 3064",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",

@@ -105,8 +105,8 @@ in `public/icons/` are placeholders until final Barrels Events Scanner artwork i
   (`docker-compose.deploy.yml`). Steps for a rebuild:
   1. Create Pages project `printix-scanner-staging` through the Cloudflare API (production
      branch `main`).
-  2. `VITE_API_URL=https://api.staging.barrels.gd VITE_AUTH_URL=https://auth.staging.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`,
-     then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`.
+  2. `STAGING_GATE=1 VITE_API_URL=https://api.staging.barrels.gd VITE_AUTH_URL=https://auth.staging.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`,
+     then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`, and that `out/_worker.js` exists (the staging password gate, see `docs/deployment.md`). Set secret `STAGING_BASIC_AUTH` on the project.
   3. From `apps/pwa/printix`: `wrangler pages deploy out --project-name printix-scanner-staging
      --branch main`. Add custom domain `scan.staging.barrels.gd` to the project.
   4. The DNS record (already in place): CNAME `scan.staging` to

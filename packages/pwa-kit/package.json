@@ -8,7 +8,8 @@
   ],
   "bin": {
     "pwa-kit-copy-zxing": "./scripts/copy-zxing-wasm.mjs",
-    "pwa-kit-pages-headers": "./scripts/pages-headers.mjs"
+    "pwa-kit-pages-headers": "./scripts/pages-headers.mjs",
+    "pwa-kit-staging-gate": "./scripts/staging-gate.mjs"
   },
   "exports": {
     "./components/*": {
@@ -27,7 +28,7 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
-    "test": "vitest run && node --test scripts/pages-headers.test.mjs",
+    "test": "vitest run && node --test scripts/pages-headers.test.mjs scripts/staging-gate.test.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {

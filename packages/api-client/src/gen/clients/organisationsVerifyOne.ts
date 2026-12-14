@@ -26,7 +26,7 @@ type OrganisationsVerifyOneResponses = {
 
 /**
  * `POST /api/v1/organisations/{organisation_id}/verify`
- * @description Needs `organisations.platform.manage`. Sets verified_at and records the reason in the organisation's history. Events shows its organiser as verified and notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). 409 when already verified or suspended.
+ * @description Needs `organisations.platform.manage`. Sets verified_at and records the reason in the organisation's history. Events shows its organiser as verified and notifies its owners. Needs an MFA session and a fresh step-up (403 `step_up_required`). 409 when already verified or suspended.
  * @summary Verify an organisation
  */
 export function organisationsVerifyOne<ThrowOnError extends boolean = true>(

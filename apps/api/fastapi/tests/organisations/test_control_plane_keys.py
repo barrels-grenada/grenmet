@@ -177,3 +177,39 @@ def test_the_new_keys_are_declared_and_console_admin_holds_them() -> None:
     assert {PLATFORM_READ, SITES} <= set(ALL_PERMISSION_KEYS)
     _, keys = DEFAULT_ROLES["console-admin"]
     assert {PLATFORM_READ, SITES, PLATFORM_MANAGE, KEYS_REVOKE} <= set(keys)
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_platform_manage_holder_cannot_write_members(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Member writes stay superuser-only (require_superuser_mfa), whatever the key."""
+    member = await make_user(db_async)
+    owner = await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Roster Co",
+        members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
+    )
+    headers = await _headers(db_async, PLATFORM_MANAGE)
+    membership_id = "missing"
+    calls = (
+        (
+            "POST",
+            f"{BASE}/{org.id}/admin/members",
+            {"email": "x@example.com", "reason": "Support request"},
+        ),
+        (
+            "PATCH",
+            f"{BASE}/{org.id}/admin/members/{membership_id}",
+            {"role": "admin", "reason": "Support request"},
+        ),
+        (
+            "DELETE",
+            f"{BASE}/{org.id}/admin/members/{membership_id}",
+            {"reason": "Support request"},
+        ),
+    )
+    for method, path, body in calls:
+        response = await async_client.request(method, path, headers=headers, json=body)
+        assert response.status_code == 403, (method, response.text)

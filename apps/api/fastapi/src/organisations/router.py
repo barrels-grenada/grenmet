@@ -786,7 +786,7 @@ async def update_one(
     description=(
         "Needs `organisations.platform.manage`. Sets verified_at and records the reason in the "
         "organisation's history. Events shows its organiser as verified and "
-        "notifies its owners. MFA superuser with a fresh step-up (403 `step_up_required`). "
+        "notifies its owners. Needs an MFA session and a fresh step-up (403 `step_up_required`). "
         "409 when already verified or suspended."
     ),
     responses=WRITE_ERRORS,

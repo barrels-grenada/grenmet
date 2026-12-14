@@ -43541,7 +43541,7 @@
           "organisations"
         ],
         "summary": "List public sites",
-        "description": "Control plane, superuser only: every public site, or one organisation's with `organisation_id`.",
+        "description": "Control plane, needs a platform key: every public site, or one organisation's with `organisation_id`.",
         "operationId": "organisationsListAdminSites",
         "security": [
           {
@@ -43615,7 +43615,7 @@
           "organisations"
         ],
         "summary": "Create a public site",
-        "description": "Control plane, superuser only. The key is permanent. A Turnstile secret is stored encrypted and never returned; 503 when secret storage is not configured. 409 when the key is taken.",
+        "description": "Control plane, needs a platform key. The key is permanent. A Turnstile secret is stored encrypted and never returned; 503 when secret storage is not configured. 409 when the key is taken.",
         "operationId": "organisationsCreateAdminSite",
         "security": [
           {
@@ -43702,7 +43702,7 @@
           "organisations"
         ],
         "summary": "Update a public site",
-        "description": "Control plane, superuser only. Only the fields sent change; `null` clears a nullable setting, including the Turnstile secret.",
+        "description": "Control plane, needs a platform key. Only the fields sent change; `null` clears a nullable setting, including the Turnstile secret.",
         "operationId": "organisationsUpdateAdminSite",
         "security": [
           {
@@ -45134,7 +45134,7 @@
           "organisations"
         ],
         "summary": "List API keys across organisations",
-        "description": "Control plane, superuser only. Filter with `organisation_id`. Never returns secrets.",
+        "description": "Control plane, needs a platform key. Filter with `organisation_id`. Never returns secrets.",
         "operationId": "organisationsListAdminApiKeys",
         "security": [
           {
@@ -45238,7 +45238,7 @@
           "organisations"
         ],
         "summary": "Revoke any organisation's API key",
-        "description": "Control plane, superuser only. Takes effect immediately; idempotent.",
+        "description": "Control plane, needs a platform key. Takes effect immediately; idempotent.",
         "operationId": "organisationsRevokeAdminApiKey",
         "security": [
           {

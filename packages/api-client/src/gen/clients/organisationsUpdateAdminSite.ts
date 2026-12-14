@@ -25,7 +25,7 @@ type OrganisationsUpdateAdminSiteResponses = {
 
 /**
  * `PATCH /api/v1/organisations/admin/sites/{site_id}`
- * @description Control plane, superuser only. Only the fields sent change; `null` clears a nullable setting, including the Turnstile secret.
+ * @description Control plane, needs a platform key. Only the fields sent change; `null` clears a nullable setting, including the Turnstile secret.
  * @summary Update a public site
  */
 export function organisationsUpdateAdminSite<

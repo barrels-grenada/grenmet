@@ -37,8 +37,9 @@ architecture for organisation-owned work accounts.
   and the Stripe adapter slip to Release 2 first.
 - **Proving app: Bookings, with Babydoll Beauty Bar.** Each sprint's shared work
   goes live where Bookings uses it.
-- **Babydoll relaunches on Barrels Bookings on Monday 11 January 2027**, and
-  Bookings opens to businesses the same day (moved from 20 December 2026).
+- **Babydoll relaunches on Barrels Bookings in Sprint 7 (11–17 January 2027) or
+  later**, and Bookings opens to businesses with her relaunch (moved from
+  20 December 2026).
 - Janitor contractor onboarding is in Sprint 4; the bus contractor follows in
   Release 2; Shop Keeper and Salesbus (live clients) come right after the
   sprint goal.

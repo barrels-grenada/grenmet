@@ -30,9 +30,9 @@ repository.
 - **Proving app: Bookings, with Babydoll Beauty Bar.** Each R1 sprint's shared
   work goes live where Bookings uses it, in the same sprint (Ch 12: feature
   teams over component teams), so platform work still ships a vertical slice.
-- **Babydoll relaunches on Barrels Bookings on Monday 11 January 2027**, the day
-  after R1 ends, and Bookings opens to businesses the same day (moved from
-  20 December 2026).
+- **Babydoll relaunches on Barrels Bookings in Sprint 7 (11–17 January 2027) or
+  later** (owner, 14 December; exact date agreed with her), and Bookings opens to
+  businesses with her relaunch (moved from 20 December 2026).
 
 ### Replaces (Ch 16-17: one vision, one order)
 
@@ -41,7 +41,7 @@ The 14 December 2026 decisions replace these earlier focus decisions:
 | Date | Earlier decision | Now |
 | --- | --- | --- |
 | 24 November 2026 | Bookings leads the roadmap | Shared platform first; Bookings is the proving app |
-| 10 December 2026 | Bookings first until 20 December; Bookings opens to businesses on 20 December | Bookings opens to businesses on 11 January 2027 |
+| 10 December 2026 | Bookings first until 20 December; Bookings opens to businesses on 20 December | Bookings opens to businesses with the Babydoll relaunch, Sprint 7 (11–17 January 2027) or later |
 | 12 December 2026 | Harness (factory) work only | Factory track is a fixed 20% of every sprint |
 | 14 December 2026 (earlier the same day) | HR is the proving app | Bookings with Babydoll is the proving app; HR moves to R2 |
 
@@ -189,6 +189,20 @@ issues before anything else (outside it only for an `incident`, or when the
 owner names the issue). A new request goes to the backlog unless production is
 broken, data is at risk, or the owner says so.
 
+### Intake
+
+- New ideas and follow-ups an agent finds are filed as `idea` or
+  `needs-shaping`, never straight to ready unless they are inside the sprint
+  goal and meet Ready.
+- Friction, red CI, alerts and roadmap items an agent hit itself keep their
+  own path: the `file-friction` skill.
+- A tiny finding inside files the task already touches is fixed in the same
+  pull request; otherwise it is filed.
+- Work that spans several pull requests gets an execution plan in
+  `docs/exec-plans/` and an epic with sub-issues.
+- Daily intake sweep (Scrum Master): every new issue gets a type, one area,
+  story points or `needs-shaping`, and a sprint or a horizon within 24 hours.
+
 ## Definition of Done
 
 An item is done when it is **merged into `dev`, CI is green and it is on
@@ -268,5 +282,5 @@ framework v2 starts its one-week rhythm with Sprint 3 on 15 December. It covered
 open issues (9 December), the daily release train and the factory flow, where
 agents merge into `dev` and the owner approves production. The final numbers
 (done weight, owner jobs done, carried over) are recorded as a comment on the sprint
-tracking issue at its close on 14 December, and the capacity cap for
-Sprint 3 is taken from them.
+tracking issue at its close on 14 December. From Sprint 3 velocity is measured
+in story points as a range and is never used as a cap.

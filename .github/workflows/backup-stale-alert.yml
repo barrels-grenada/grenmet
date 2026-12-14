@@ -3,10 +3,12 @@ name: Backup Stale Alert
 # Daytime check (issue 2443): the nightly Database Backup can be dropped by GitHub
 # scheduling, and the deploy gate then blocks the 21:00 release. This runs
 # scripts/production/backup-gate.py with a 20 hour limit; when any production
-# database is older it dispatches Database Backup and opens (or comments on) an issue.
+# database is older it dispatches Database Backup, opens (or comments on) an issue and
+# comments on the factory-landed issue so the owner's phone is alerted (issue 3926).
+# A fresh result closes the open stale-backup issue.
 on:
   schedule:
-    - cron: "30 12 * * *"
+    - cron: "30 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -68,6 +70,15 @@ jobs:
         run: |
           echo "::warning::Protection is OFF: backup freshness could not be verified (see the step above); the owner must set DO_SPACES_READ_ACCESS_KEY_ID, DO_SPACES_READ_SECRET_ACCESS_KEY, DO_SPACES_BUCKET, DO_SPACES_ENDPOINT and DO_SPACES_REGION in the production-backup environment."
 
+      - name: Close the stale-backup issue once dumps are fresh
+        if: steps.gate.outputs.code == '0'
+        run: |
+          set -euo pipefail
+          title="Production backup is stale (automatic freshness check)"
+          for n in $(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Freshness check passed: every production dump is newer than 20 hours ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Closing automatically; the next stale result opens a new issue."
+          done
+
       - name: Dispatch a backup and raise an issue when dumps are stale
         if: steps.gate.outputs.code == '10'
         run: |
@@ -80,6 +91,15 @@ jobs:
             gh issue comment "$existing" --body "$body"
           else
             gh issue create --title "$title" --body "$body" --label bug
+          fi
+          # Phone alert: the owner follows the open factory-landed issue in the
+          # GitHub mobile app (docs/agents/workflow.md, "Phone alert").
+          phone=$(gh issue list --state open --label factory-landed --limit 1 --json number --jq '.[0].number // empty')
+          if [[ -n "$phone" ]]; then
+            printf 'Production backup is STALE (a dump is older than 20 hours). Database Backup was dispatched. Details: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > phone.md
+            gh issue comment "$phone" --body-file phone.md
+          else
+            echo "::warning::No open factory-landed issue, so no phone alert was sent."
           fi
           echo "::error::Stale production backup; Database Backup dispatched"
           exit 1

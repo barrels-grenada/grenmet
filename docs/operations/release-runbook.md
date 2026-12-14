@@ -362,8 +362,9 @@ deploy before any migration, the same as a stale one, unless
 are set in the `production` deploy environment as well as `production-backup`.
 
 **Stale dumps (issue 2443).** `backup-database.yml` runs at 02:00 and 14:00 UTC.
-`backup-stale-alert.yml` runs the same gate at 12:30 UTC with a 20 hour limit; if a
-dump is older it dispatches Database Backup and opens (or comments on) an issue. It
+`backup-stale-alert.yml` runs the same gate every 6 hours (from 00:30 UTC) with a 20 hour limit; if a
+dump is older it dispatches Database Backup, opens (or comments on) an issue and comments on
+the `factory-landed` issue (the owner's phone alert). A fresh result closes the stale issue (#3926). It
 needs `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY`,
 `DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT` and `DO_SPACES_REGION` in the
 `production-backup` environment; without them it warns that it could not verify.

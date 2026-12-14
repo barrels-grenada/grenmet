@@ -166,6 +166,9 @@ test("the stale alert workflow runs the gate at 20 hours and the backup has a fa
   assert.match(alert, ALERT_LIMIT);
   assert.match(alert, ALERT_UNEXPECTED_CODE);
   assert.match(alert, ALERT_DISPATCH);
+  assert.match(alert, /cron: "30 \*\/6 \* \* \*"/u);
+  assert.match(alert, /--label factory-landed/u);
+  assert.match(alert, /gh issue close/u);
   const backup = readFileSync(
     new URL("../../.github/workflows/backup-database.yml", import.meta.url),
     "utf8"

@@ -9,6 +9,7 @@ from tests.incidents.test_incidents_routes import API, _report, _world
 
 OPENED = "incidents.incident_opened"
 CLOSED = "incidents.incident_closed"
+REOPENED = "incidents.incident_reopened"
 
 
 async def _published(db: AsyncSession, org_id: str, name: str) -> list[Outbox]:
@@ -53,3 +54,27 @@ async def test_an_exercise_publishes_nothing(
         f"{API}/incidents/{incident['id']}/open", headers=world.h(world.responder)
     )
     assert await _published(db_async, world.org_id, OPENED) == []
+
+
+async def test_reopen_publishes_and_a_second_close_is_a_new_event(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    incident = await _report(async_client, world, world.responder)
+    path = f"{API}/incidents/{incident['id']}"
+    await async_client.post(f"{path}/open", headers=world.h(world.responder))
+    await async_client.post(f"{path}/close", headers=world.h(world.manager))
+    assert await _published(db_async, world.org_id, REOPENED) == []
+
+    reopened = await async_client.post(
+        f"{path}/reopen",
+        json={"reason": "Leak resumed"},
+        headers=world.h(world.manager),
+    )
+    assert reopened.status_code == 200, reopened.text
+    [event] = await _published(db_async, world.org_id, REOPENED)
+    assert event.payload["data"]["incident_id"] == incident["id"]
+    assert "Leak resumed" not in str(event.payload)
+
+    await async_client.post(f"{path}/close", headers=world.h(world.manager))
+    assert len(await _published(db_async, world.org_id, CLOSED)) == 2

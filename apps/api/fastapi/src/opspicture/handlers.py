@@ -25,6 +25,7 @@ INCIDENTS = "incidents"
 _INCIDENT_STEPS = {
     "incidents.incident_opened": True,
     "incidents.incident_closed": False,
+    "incidents.incident_reopened": True,
 }
 #: Step suffix to whether the warning is active afterwards. ``amended`` (#3492) also
 #: ends the superseded item (``supersedes_id``), see ``on_aviationmet_warning``.
@@ -126,8 +127,11 @@ async def on_aviationmet_warning(
 
 
 async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
-    """Keep the incidents section: an opening adds the item, a closing ends it.
-    A closing that arrives first stays closed. Anything else is ignored."""
+    """Keep the incidents section: an opening adds the item, a closing ends it, a
+    reopening brings it back. The newest step by event time wins, so a step that
+    arrives late (a closing before its opening, an opening after a later closing)
+    never undoes a newer one; the item's time is that of the step applied.
+    Anything else is ignored."""
     active = _INCIDENT_STEPS.get(event.name)
     data = event.data.model_dump()
     organisation_id = event.organisation_id
@@ -156,13 +160,17 @@ async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
         active=active,
         updated_at=now,
     )
-    if active:
-        # An opening never reopens an item a closing already ended.
-        statement = statement.on_conflict_do_nothing(index_elements=_KEY)
-    else:
-        statement = statement.on_conflict_do_update(
-            index_elements=_KEY, set_={"active": False, "updated_at": now}
-        )
+    statement = statement.on_conflict_do_update(
+        index_elements=_KEY,
+        set_={
+            "title": statement.excluded.title,
+            "severity": statement.excluded.severity,
+            "occurred_at": statement.excluded.occurred_at,
+            "active": active,
+            "updated_at": now,
+        },
+        where=PictureItem.occurred_at <= statement.excluded.occurred_at,
+    )
     await session.execute(statement)
 
 

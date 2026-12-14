@@ -8,8 +8,10 @@ from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 PUBLISHER = "incidents"
 OPENED = f"{PUBLISHER}.incident_opened"
 CLOSED = f"{PUBLISHER}.incident_closed"
+REOPENED = f"{PUBLISHER}.incident_reopened"
 EVENTS = tuple(
-    EventDef(name, "src.incidents.events:IncidentEvent") for name in (OPENED, CLOSED)
+    EventDef(name, "src.incidents.events:IncidentEvent")
+    for name in (OPENED, CLOSED, REOPENED)
 )
 
 DOMAIN = Domain(

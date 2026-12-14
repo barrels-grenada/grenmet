@@ -10,8 +10,13 @@ _ENTITLEMENT = "aviationmet"
 PUBLISHER = "aviationmet"
 #: Warning kind (``WarningKind`` value) to the event noun.
 _NOUNS = {"aerodrome": "aerodrome_warning", "wind_shear": "wind_shear_warning"}
-#: Step (a ``TransmissionAction`` value, or "expire") to the past tense.
-_STEPS = {"issue": "issued", "cancel": "cancelled", "expire": "expired"}
+#: Step (a ``TransmissionAction`` value, or "expire" or "amend") to the past tense.
+_STEPS = {
+    "issue": "issued",
+    "cancel": "cancelled",
+    "expire": "expired",
+    "amend": "amended",
+}
 #: Event name per (kind, step); ``events.py`` publishes by it.
 EVENT_NAMES: dict[tuple[str, str], str] = {
     (kind, step): f"{PUBLISHER}.{noun}_{past}"
@@ -65,6 +70,12 @@ DOMAIN = Domain(
         PermissionDef(
             "aviationmet.warnings.cancel",
             "Aviation met: cancel issued warnings",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.warnings.amend",
+            "Aviation met: start an amendment of an issued warning (a new draft that supersedes it)",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

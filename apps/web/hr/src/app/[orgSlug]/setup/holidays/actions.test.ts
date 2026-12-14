@@ -51,6 +51,7 @@ describe("saveHolidayAction", () => {
       isRecurring: true,
       name: "Carnival",
       needsVerification: false,
+      source: null,
     });
     await saveHolidayAction("gaa", "h-1", IDLE, form(FIELDS));
     expect(updateHoliday).toHaveBeenCalledWith(

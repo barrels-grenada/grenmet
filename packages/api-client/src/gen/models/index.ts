@@ -1518,6 +1518,7 @@ export type { StaffMePublic } from "./StaffMePublic.js";
 export type { StaffMePublicPropertiesCmsAccessEnum } from "./StaffMePublicPropertiesCmsAccessEnum.js";
 export { staffMePublicPropertiesCmsAccessEnum } from "./StaffMePublicPropertiesCmsAccessEnum.js";
 export type { StaffOrganiserRow } from "./StaffOrganiserRow.js";
+export type { StaffRecord } from "./StaffRecord.js";
 export type { StaffSetup } from "./StaffSetup.js";
 export type { StaffUpdate } from "./StaffUpdate.js";
 export type { StationCreate } from "./StationCreate.js";

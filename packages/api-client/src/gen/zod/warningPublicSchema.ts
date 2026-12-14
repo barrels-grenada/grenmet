@@ -72,6 +72,10 @@ export const warningPublicSchema = z.object({
    */
   status: warningStatusSchema,
   /**
+   * Supersedes Id
+   */
+  supersedes_id: z.union([z.string(), z.null().nullable()]),
+  /**
    * Revision
    */
   revision: z.int(),

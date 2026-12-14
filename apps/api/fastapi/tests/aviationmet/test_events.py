@@ -23,6 +23,8 @@ NAMES = {
     "aviationmet.wind_shear_warning_issued",
     "aviationmet.wind_shear_warning_cancelled",
     "aviationmet.wind_shear_warning_expired",
+    "aviationmet.aerodrome_warning_amended",
+    "aviationmet.wind_shear_warning_amended",
 }
 
 
@@ -33,7 +35,7 @@ async def _rows(db: AsyncSession, warning_id: str) -> list[outbox.Outbox]:
     return [r for r in found if r.payload["data"]["warning_id"] == warning_id]
 
 
-def test_the_manifest_declares_the_six_events_at_version_one() -> None:
+def test_the_manifest_declares_the_eight_events_at_version_one() -> None:
     assert {e.name for e in DOMAIN.events} == NAMES
     assert {e.version for e in DOMAIN.events} == {1}
 
@@ -164,6 +166,11 @@ def test_event_names_cover_every_kind_and_step() -> None:
     from src.aviationmet.models import TransmissionAction, WarningKind
     from src.aviationmet.register import EVENT_NAMES
 
-    steps = {TransmissionAction.ISSUE.value, TransmissionAction.CANCEL.value, "expire"}
+    steps = {
+        TransmissionAction.ISSUE.value,
+        TransmissionAction.CANCEL.value,
+        "expire",
+        "amend",
+    }
     assert set(EVENT_NAMES) == {(k.value, s) for k in WarningKind for s in steps}
     assert set(EVENT_NAMES.values()) == NAMES

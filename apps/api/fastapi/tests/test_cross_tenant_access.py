@@ -54,6 +54,7 @@ from src.database import async_session_factory
 from src.events import dependencies as events_deps
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
+from src.hr.models import Organisation
 from src.main import app
 from src.organisations import service as org_service
 from src.organisations.config import organisations_settings
@@ -187,6 +188,9 @@ class Case:
     #: The exact status A's control answers, where success is not a 2xx (a
     #: redirect to the stored image).
     control_status: int | None = None
+    #: Query parameters sent on every call, where the organisation is named in the
+    #: query and not the header (the HR organisation zone, ``organisation_id``).
+    query: Callable[[Params], dict[str, str]] | None = None
 
 
 PROGRAMME = (
@@ -609,6 +613,41 @@ async def rewards_gift(w: World) -> Params:
     w.db.add(gift)
     await w.db.commit()
     return {"gift_id": str(gift.id)}
+
+
+async def hr_staff_record(w: World) -> Params:
+    """A's person is employed in one HR organisation; each tenant's reader holds
+    ``hr.staff.read`` organisation-wide in its own HR organisation only."""
+    suffix = uuid.uuid4().hex[:8]
+    employed = None
+    for tenant, label in ((w.a, "a"), (w.b, "b")):
+        hr_org = Organisation(
+            id=f"hr_matrix_{label}_{suffix}",
+            code=f"hrm{label}{suffix}",
+            name=f"HR matrix {label}",
+        )
+        w.db.add(hr_org)
+        await w.db.flush()
+        department = await make_department(
+            w.db, f"dept_matrix_{label}_{suffix}", organisation_id=hr_org.id
+        )
+        if employed is None:
+            employed = await make_db_user(w.db)
+            await make_employee(w.db, user=employed, department_id=department.id)
+        reader = await make_db_user(w.db)
+        role, _ = await make_role_with_permission(w.db, "hr.staff.read")
+        await assign_role(
+            w.db,
+            user=reader,
+            role=role,
+            scope=RoleAssignmentScope.ALL,
+            organisation_id=hr_org.id,
+        )
+        tenant.app_headers = await payroll_setup.headers_for(w.db, reader)
+        if label == "a":
+            organisation_id = hr_org.id
+    assert employed is not None
+    return {"user_id": str(employed.id), "hr_organisation_id": organisation_id}
 
 
 async def hr_deduction(w: World) -> Params:
@@ -1353,6 +1392,13 @@ CASES: list[Case] = [
         hr_deduction,
         auth="hr",
     ),
+    Case(
+        "GET",
+        "/hr/org/staff/{user_id}",
+        hr_staff_record,
+        auth="hr",
+        query=lambda p: {"organisation_id": p["hr_organisation_id"]},
+    ),
     # payments
     Case("GET", PI, payments_intent),
     Case("POST", f"{PI}/manual-payments", payments_intent, {"method": "cash"}),
@@ -1517,6 +1563,8 @@ CASES: list[Case] = [
     Case("POST", f"{AW}/check", aviationmet_draft, {"revision": 1}),
     Case("POST", f"{AW}/issue", aviationmet_checked),
     Case("POST", f"{AW}/cancel", aviationmet_issued),
+    Case("POST", f"{AW}/amend", aviationmet_issued),
+    Case("POST", f"{AW}/discard", aviationmet_owned_draft),
     # incidents
     Case(
         "PATCH",
@@ -1746,6 +1794,10 @@ def _url(case: Case, params: Params) -> str:
     return API + case.path.format(**params)
 
 
+def _query(case: Case, params: Params) -> dict[str, str] | None:
+    return case.query(params) if case.query else None
+
+
 def _body(case: Case, params: Params) -> dict[str, Any] | None:
     return case.body(params) if callable(case.body) else case.body
 
@@ -1782,6 +1834,7 @@ async def test_another_tenant_is_refused(
     )
     params = await case.make(world)
     url, body = _url(case, params), _body(case, params)
+    query = _query(case, params)
     own_body = case.other_body(params) if case.other_body else body
 
     before = await _state(case)
@@ -1791,7 +1844,12 @@ async def test_another_tenant_is_refused(
         probes.append(("as B naming A", naming_a, body))
     for label, headers, sent in probes:
         response = await async_client.request(
-            case.method, url, headers=headers, json=sent, files=case.files
+            case.method,
+            url,
+            headers=headers,
+            json=sent,
+            files=case.files,
+            params=query,
         )
         assert response.status_code in REFUSED, (
             f"LEAK? {case.method} {case.path} {label}: "
@@ -1807,6 +1865,7 @@ async def test_another_tenant_is_refused(
         headers=_headers(world.a, case.auth),
         json=body,
         files=case.files,
+        params=query,
     )
     assert own.status_code not in {401, 403, 404}, (
         f"control: A cannot reach its own record through {case.method} "

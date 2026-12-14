@@ -92,6 +92,7 @@ export function parseHolidayForm(data: FormData): Parsed<HolidayFields> {
       isRecurring: checked(data, "recurring"),
       name,
       needsVerification: checked(data, "verify"),
+      source: text(data, "source") || null,
     },
   };
 }
@@ -141,6 +142,9 @@ export function parseShiftForm(
       endsNextDay: checked(data, "nextday"),
       isActive: !checked(data, "inactive"),
       label,
+      previousCategory:
+        SHIFT_CATEGORIES.find((c) => c === text(data, "previous_category")) ??
+        null,
       startTime: start || null,
     },
   };

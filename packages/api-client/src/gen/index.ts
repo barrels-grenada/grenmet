@@ -221,6 +221,7 @@ export type { HrGetMyOrganisationsQueryKey } from "./hooks/useHrGetMyOrganisatio
 export type { HrGetMySignatureQueryKey } from "./hooks/useHrGetMySignature.js";
 export type { HrGetMySignedDocumentsQueryKey } from "./hooks/useHrGetMySignedDocuments.js";
 export type { HrGetMyTimesheetsQueryKey } from "./hooks/useHrGetMyTimesheets.js";
+export type { HrGetOrgStaffRecordQueryKey } from "./hooks/useHrGetOrgStaffRecord.js";
 export type { HrGetOrganisationCatalogueQueryKey } from "./hooks/useHrGetOrganisationCatalogue.js";
 export type { HrGetOrganisationRuleSetQueryKey } from "./hooks/useHrGetOrganisationRuleSet.js";
 export type { HrGetOrganisationsQueryKey } from "./hooks/useHrGetOrganisations.js";
@@ -263,6 +264,7 @@ export type { HrListHolidaysQueryKey } from "./hooks/useHrListHolidays.js";
 export type { HrListMyDeductionsQueryKey } from "./hooks/useHrListMyDeductions.js";
 export type { HrListMyPayslipsQueryKey } from "./hooks/useHrListMyPayslips.js";
 export type { HrListMyShiftSwapsQueryKey } from "./hooks/useHrListMyShiftSwaps.js";
+export type { HrListOrgStaffQueryKey } from "./hooks/useHrListOrgStaff.js";
 export type { HrListPayCalendarsQueryKey } from "./hooks/useHrListPayCalendars.js";
 export type { HrListPayItemRatesQueryKey } from "./hooks/useHrListPayItemRates.js";
 export type { HrListPayItemsQueryKey } from "./hooks/useHrListPayItems.js";
@@ -1739,6 +1741,7 @@ export type { StaffInput } from "./models/StaffInput.js";
 export type { StaffMePublic } from "./models/StaffMePublic.js";
 export type { StaffMePublicPropertiesCmsAccessEnum } from "./models/StaffMePublicPropertiesCmsAccessEnum.js";
 export type { StaffOrganiserRow } from "./models/StaffOrganiserRow.js";
+export type { StaffRecord } from "./models/StaffRecord.js";
 export type { StaffSetup } from "./models/StaffSetup.js";
 export type { StaffUpdate } from "./models/StaffUpdate.js";
 export type { StationCreate } from "./models/StationCreate.js";
@@ -2195,9 +2198,11 @@ export { authUpdateRole } from "./clients/authUpdateRole.js";
 export { authUpdateRoleAssignment } from "./clients/authUpdateRoleAssignment.js";
 export { authUpdateUser } from "./clients/authUpdateUser.js";
 export { authUpdateUserMe } from "./clients/authUpdateUserMe.js";
+export { aviationmetAmendWarning } from "./clients/aviationmetAmendWarning.js";
 export { aviationmetCancelWarning } from "./clients/aviationmetCancelWarning.js";
 export { aviationmetCheckWarning } from "./clients/aviationmetCheckWarning.js";
 export { aviationmetCreateWarning } from "./clients/aviationmetCreateWarning.js";
+export { aviationmetDiscardWarning } from "./clients/aviationmetDiscardWarning.js";
 export { aviationmetGetMyAccess } from "./clients/aviationmetGetMyAccess.js";
 export { aviationmetGetWarning } from "./clients/aviationmetGetWarning.js";
 export { aviationmetIssueWarning } from "./clients/aviationmetIssueWarning.js";
@@ -2611,6 +2616,7 @@ export { hrGetMyOrganisations } from "./clients/hrGetMyOrganisations.js";
 export { hrGetMySignature } from "./clients/hrGetMySignature.js";
 export { hrGetMySignedDocuments } from "./clients/hrGetMySignedDocuments.js";
 export { hrGetMyTimesheets } from "./clients/hrGetMyTimesheets.js";
+export { hrGetOrgStaffRecord } from "./clients/hrGetOrgStaffRecord.js";
 export { hrGetOrganisationCatalogue } from "./clients/hrGetOrganisationCatalogue.js";
 export { hrGetOrganisationRuleSet } from "./clients/hrGetOrganisationRuleSet.js";
 export { hrGetOrganisations } from "./clients/hrGetOrganisations.js";
@@ -2660,6 +2666,7 @@ export { hrListHolidays } from "./clients/hrListHolidays.js";
 export { hrListMyDeductions } from "./clients/hrListMyDeductions.js";
 export { hrListMyPayslips } from "./clients/hrListMyPayslips.js";
 export { hrListMyShiftSwaps } from "./clients/hrListMyShiftSwaps.js";
+export { hrListOrgStaff } from "./clients/hrListOrgStaff.js";
 export { hrListPayCalendars } from "./clients/hrListPayCalendars.js";
 export { hrListPayItemRates } from "./clients/hrListPayItemRates.js";
 export { hrListPayItems } from "./clients/hrListPayItems.js";
@@ -3785,6 +3792,11 @@ export {
   useAuthUpdateUserMe,
 } from "./hooks/useAuthUpdateUserMe.js";
 export {
+  aviationmetAmendWarningMutationKey,
+  aviationmetAmendWarningMutationOptions,
+  useAviationmetAmendWarning,
+} from "./hooks/useAviationmetAmendWarning.js";
+export {
   aviationmetCancelWarningMutationKey,
   aviationmetCancelWarningMutationOptions,
   useAviationmetCancelWarning,
@@ -3799,6 +3811,11 @@ export {
   aviationmetCreateWarningMutationOptions,
   useAviationmetCreateWarning,
 } from "./hooks/useAviationmetCreateWarning.js";
+export {
+  aviationmetDiscardWarningMutationKey,
+  aviationmetDiscardWarningMutationOptions,
+  useAviationmetDiscardWarning,
+} from "./hooks/useAviationmetDiscardWarning.js";
 export {
   aviationmetGetMyAccessQueryKey,
   aviationmetGetMyAccessQueryOptions,
@@ -5865,6 +5882,11 @@ export {
   useHrGetMyTimesheets,
 } from "./hooks/useHrGetMyTimesheets.js";
 export {
+  hrGetOrgStaffRecordQueryKey,
+  hrGetOrgStaffRecordQueryOptions,
+  useHrGetOrgStaffRecord,
+} from "./hooks/useHrGetOrgStaffRecord.js";
+export {
   hrGetOrganisationCatalogueQueryKey,
   hrGetOrganisationCatalogueQueryOptions,
   useHrGetOrganisationCatalogue,
@@ -6109,6 +6131,11 @@ export {
   hrListMyShiftSwapsQueryOptions,
   useHrListMyShiftSwaps,
 } from "./hooks/useHrListMyShiftSwaps.js";
+export {
+  hrListOrgStaffQueryKey,
+  hrListOrgStaffQueryOptions,
+  useHrListOrgStaff,
+} from "./hooks/useHrListOrgStaff.js";
 export {
   hrListPayCalendarsQueryKey,
   hrListPayCalendarsQueryOptions,
@@ -10213,6 +10240,21 @@ export { aviationRevisionReadSchema } from "./zod/aviationRevisionReadSchema.js"
 export { aviationValidationRequestSchema } from "./zod/aviationValidationRequestSchema.js";
 export { aviationValidationResponseSchema } from "./zod/aviationValidationResponseSchema.js";
 export {
+  aviationmetAmendWarningErrorSchema,
+  aviationmetAmendWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetAmendWarningHeadersSchema,
+  aviationmetAmendWarningPathSchema,
+  aviationmetAmendWarningPathWarningIdSchema,
+  aviationmetAmendWarningResponseSchema,
+  aviationmetAmendWarningStatus201Schema,
+  aviationmetAmendWarningStatus400Schema,
+  aviationmetAmendWarningStatus401Schema,
+  aviationmetAmendWarningStatus403Schema,
+  aviationmetAmendWarningStatus404Schema,
+  aviationmetAmendWarningStatus409Schema,
+  aviationmetAmendWarningStatus422Schema,
+} from "./zod/aviationmetAmendWarningSchema.js";
+export {
   aviationmetCancelWarningBodySchema,
   aviationmetCancelWarningErrorSchema,
   aviationmetCancelWarningHeaderXBarrelsOrganisationSchema,
@@ -10257,6 +10299,21 @@ export {
   aviationmetCreateWarningStatus404Schema,
   aviationmetCreateWarningStatus422Schema,
 } from "./zod/aviationmetCreateWarningSchema.js";
+export {
+  aviationmetDiscardWarningErrorSchema,
+  aviationmetDiscardWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetDiscardWarningHeadersSchema,
+  aviationmetDiscardWarningPathSchema,
+  aviationmetDiscardWarningPathWarningIdSchema,
+  aviationmetDiscardWarningResponseSchema,
+  aviationmetDiscardWarningStatus200Schema,
+  aviationmetDiscardWarningStatus400Schema,
+  aviationmetDiscardWarningStatus401Schema,
+  aviationmetDiscardWarningStatus403Schema,
+  aviationmetDiscardWarningStatus404Schema,
+  aviationmetDiscardWarningStatus409Schema,
+  aviationmetDiscardWarningStatus422Schema,
+} from "./zod/aviationmetDiscardWarningSchema.js";
 export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeaderXBarrelsOrganisationSchema,
@@ -15948,6 +16005,20 @@ export {
   hrGetMyTimesheetsStatus422Schema,
 } from "./zod/hrGetMyTimesheetsSchema.js";
 export {
+  hrGetOrgStaffRecordErrorSchema,
+  hrGetOrgStaffRecordPathSchema,
+  hrGetOrgStaffRecordPathUserIdSchema,
+  hrGetOrgStaffRecordQueryOrganisationIdSchema,
+  hrGetOrgStaffRecordQuerySchema,
+  hrGetOrgStaffRecordResponseSchema,
+  hrGetOrgStaffRecordStatus200Schema,
+  hrGetOrgStaffRecordStatus401Schema,
+  hrGetOrgStaffRecordStatus403Schema,
+  hrGetOrgStaffRecordStatus404Schema,
+  hrGetOrgStaffRecordStatus409Schema,
+  hrGetOrgStaffRecordStatus422Schema,
+} from "./zod/hrGetOrgStaffRecordSchema.js";
+export {
   hrGetOrganisationCatalogueErrorSchema,
   hrGetOrganisationCatalogueResponseSchema,
   hrGetOrganisationCatalogueStatus200Schema,
@@ -16520,6 +16591,18 @@ export {
   hrListMyShiftSwapsStatus403Schema,
   hrListMyShiftSwapsStatus422Schema,
 } from "./zod/hrListMyShiftSwapsSchema.js";
+export {
+  hrListOrgStaffErrorSchema,
+  hrListOrgStaffQueryOrganisationIdSchema,
+  hrListOrgStaffQuerySchema,
+  hrListOrgStaffResponseSchema,
+  hrListOrgStaffStatus200Schema,
+  hrListOrgStaffStatus401Schema,
+  hrListOrgStaffStatus403Schema,
+  hrListOrgStaffStatus404Schema,
+  hrListOrgStaffStatus409Schema,
+  hrListOrgStaffStatus422Schema,
+} from "./zod/hrListOrgStaffSchema.js";
 export {
   hrListPayCalendarsErrorSchema,
   hrListPayCalendarsQueryOrganisationIdSchema,
@@ -21000,6 +21083,7 @@ export { staffInputSchema } from "./zod/staffInputSchema.js";
 export { staffMePublicPropertiesCmsAccessEnumSchema } from "./zod/staffMePublicPropertiesCmsAccessEnumSchema.js";
 export { staffMePublicSchema } from "./zod/staffMePublicSchema.js";
 export { staffOrganiserRowSchema } from "./zod/staffOrganiserRowSchema.js";
+export { staffRecordSchema } from "./zod/staffRecordSchema.js";
 export { staffSetupSchema } from "./zod/staffSetupSchema.js";
 export { staffUpdateSchema } from "./zod/staffUpdateSchema.js";
 export { stationCreatePropertiesSourceKindEnumSchema } from "./zod/stationCreatePropertiesSourceKindEnumSchema.js";

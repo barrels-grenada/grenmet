@@ -56,7 +56,7 @@ export function organisationsCreateAdminSiteMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/organisations/admin/sites`
- * @description Control plane, superuser only. The key is permanent. A Turnstile secret is stored encrypted and never returned; 503 when secret storage is not configured. 409 when the key is taken.
+ * @description Control plane, needs a platform key. The key is permanent. A Turnstile secret is stored encrypted and never returned; 503 when secret storage is not configured. 409 when the key is taken.
  * @summary Create a public site
  */
 export function useOrganisationsCreateAdminSite<TContext>(

@@ -78,7 +78,7 @@ export function organisationsListMembersAdminQueryOptions(
 
 /**
  * `GET /api/v1/organisations/{organisation_id}/admin/members`
- * @description Superuser only. Active members of any organisation, without needing a membership. The organisation-scoped roster stays admin and owner only.
+ * @description Needs `organisations.platform.read`. Active members of any organisation, without needing a membership. The organisation-scoped roster stays admin and owner only.
  * @summary List any organisation's members
  */
 export function useOrganisationsListMembersAdmin<

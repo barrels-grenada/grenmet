@@ -45,6 +45,12 @@ TWO_STEP_KEYS = {
     "user.roles.assign",
     "user.sign_in_setup.issue",
     "hr.departments.manage",
+    # Admin console control plane, were superuser-only (#3424 B4).
+    "organisations.platform.read",
+    "organisations.platform.manage",
+    "organisations.sites.manage",
+    "organisations.api_keys.read",
+    "organisations.api_keys.revoke",
 }
 
 
@@ -60,6 +66,11 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
     risky = {p.key: p.risk for p in DECLARED_PERMISSIONS if p.risk != "standard"}
     assert risky == {
         "user.manage": "privileged",
+        "organisations.platform.read": "elevated",
+        "organisations.platform.manage": "elevated",
+        "organisations.sites.manage": "elevated",
+        "organisations.api_keys.read": "elevated",
+        "organisations.api_keys.revoke": "elevated",
         "app.barrels-admin.access": "privileged",
         "cap.alert.approve": "elevated",
         "cap.alert.review": "elevated",

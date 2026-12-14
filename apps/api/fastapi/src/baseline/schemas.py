@@ -4,7 +4,7 @@ from datetime import date
 from pydantic import EmailStr, Field
 
 from src.models import BaseModel, UtcDateTime
-from src.staff.models import EmploymentType
+from src.staff.models import EmploymentStatus, EmploymentType
 
 
 class StaffCard(BaseModel):
@@ -44,6 +44,20 @@ class StaffSetup(BaseModel):
     service_details_source: str | None = Field(default=None, max_length=500)
     supervisor_id: uuid.UUID | None = None
     status: str
+
+
+class StaffRecord(StaffSetup):
+    """One staff record for HR staff (#3790): the setup facts with names resolved.
+
+    The names come from the person's own organisation, so the screen needs no
+    second read for grades or the supervisor.
+    """
+
+    department_name: str | None = None
+    grade_label: str | None = None
+    supervisor_name: str | None = None
+    end_date: date | None = None
+    employment_status: EmploymentStatus | None = None
 
 
 class GradeInput(BaseModel):

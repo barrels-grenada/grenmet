@@ -65,11 +65,6 @@ class AnonymousAccessTests(SimpleTestCase):
         response = Client().get("/api/rawdata/", HTTP_AUTHORIZATION="Basic YTpi")
         self.assertEqual(response.status_code, 401)
 
-    def test_public_paths_stay_reachable(self):
-        client = Client()
-        self.assertEqual(client.get("/accounts/login/").status_code, 200)
-        self.assertNotIn(client.get("/health/ready/").status_code, (301, 302, 401))
-
 
 class SignedInAccessTests(TestCase):
     def test_signed_in_session_passes_the_middleware(self):
@@ -81,3 +76,9 @@ class SignedInAccessTests(TestCase):
                 # Past the login layer: views may still fail on an empty database,
                 # but never with the anonymous refusal or the login redirect.
                 self.assertNotIn(client.get(path).status_code, (401, 302))
+
+    def test_public_paths_stay_reachable(self):
+        client = Client()
+        self.assertEqual(client.get("/accounts/login/").status_code, 200)
+        # Readiness reads the database, so it lives in a TestCase.
+        self.assertNotIn(client.get("/health/ready/").status_code, (301, 302, 401))

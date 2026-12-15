@@ -22,6 +22,10 @@ services:
     <<: *cap
     mem_limit: 128m
     memswap_limit: 128m
+    environment:
+      # The vendored env template sets this to public, which serves metrics
+      # without a token on the S3 port that has its own tunnel hostname.
+      MINIO_PROMETHEUS_AUTH_TYPE: jwt
     # The S3 API on loopback only: its own tunnel hostname (wis2box-incoming) is
     # protected by Cloudflare Access; see cloudflared/config.yml.example.
     ports: !override

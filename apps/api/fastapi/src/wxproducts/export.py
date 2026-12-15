@@ -81,7 +81,7 @@ def batch_session() -> AbstractAsyncContextManager[AsyncSession]:
 
 def _row(revision: ProductRevision, kind: str, name: str) -> dict[str, Any]:
     raw = revision.content.get("values", {})
-    fields = scrub_personal(raw)
+    fields = scrub_personal(raw, ("forecaster", "forecasterId"))
     return {
         "product_id": str(revision.product_id),
         "kind": kind,

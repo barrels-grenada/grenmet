@@ -70,7 +70,6 @@ from .schemas import (
     PublishedProducts,
     SectorOutlook,
     StoredProduct,
-    StoredProductAdapter,
     TropicalSystemCreate,
     TropicalSystemEntryRead,
     TropicalSystemHistory,
@@ -357,9 +356,7 @@ async def load_products(
             limit=limit,
             offset=offset,
         )
-        return AuthoredProducts(
-            products=[StoredProductAdapter.validate_python(row) for row in products]
-        )
+        return AuthoredProducts(products=await service.stored_products(products))
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
 
@@ -401,7 +398,7 @@ async def save_product(
         product = await service.write_product(
             session, body, author.user, advisories=snapshot
         )
-        return StoredProductAdapter.validate_python(product)
+        return (await service.stored_products([product]))[0]
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
 
@@ -653,7 +650,7 @@ async def preview_product(
     )
     return validation.preview(
         body,
-        forecaster=author.user.full_name or author.user.email,
+        forecaster=service.display_name(author.user),
         advisories=snapshot,
     )
 
@@ -706,7 +703,7 @@ async def preview_product_pdf(
     values = validation.normalize(
         body.kind,
         guidance.compose(body.kind, values_as_dict(body.values), body.guidance),
-        forecaster=author.user.full_name or author.user.email,
+        forecaster=service.display_name(author.user),
         advisories=snapshot,
     )
     sheet = await run_in_threadpool(

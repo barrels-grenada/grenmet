@@ -587,7 +587,10 @@ class TropicalSystemUpdate(BaseModel):
             str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
         ]
         | None
-    ) = Field(default=None, description="Why the change was made (audit trail).")
+    ) = Field(
+        default=None,
+        description="Why the change was made (audit trail). Required when closing or merging a system.",
+    )
 
 
 class TropicalSystemRead(BaseModel):

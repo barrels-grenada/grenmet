@@ -261,7 +261,9 @@ async def test_invalid_links_roll_back_the_revision(weather_sessions, actor, pro
             await tropical_systems.update_system(
                 session,
                 tracked,
-                TropicalSystemUpdate(status="closed", closed_reason="dissipated"),
+                TropicalSystemUpdate(
+                    status="closed", closed_reason="dissipated", reason="Dissipated"
+                ),
                 actor,
             )
     systems = {
@@ -308,7 +310,10 @@ async def test_close_merge_and_reopen_rules(weather_sessions, actor):
             session,
             first,
             TropicalSystemUpdate(
-                status="closed", closed_reason="merged", continued_as_id=second
+                status="closed",
+                closed_reason="merged",
+                continued_as_id=second,
+                reason="Merged",
             ),
             actor,
         )
@@ -514,7 +519,11 @@ async def test_renaming_and_closing_need_the_systems_manage_permission(
     closed = await async_client.patch(
         url,
         headers=closer,
-        json={"status": "closed", "closed_reason": "dissipated"},
+        json={
+            "status": "closed",
+            "closed_reason": "dissipated",
+            "reason": "Dissipated",
+        },
     )
     assert closed.status_code == 200
     assert closed.json()["status"] == "closed"
@@ -559,7 +568,9 @@ async def test_public_identity_comes_from_the_published_issue(
         await tropical_systems.update_system(
             session,
             tracked,
-            TropicalSystemUpdate(status="closed", closed_reason="dissipated"),
+            TropicalSystemUpdate(
+                status="closed", closed_reason="dissipated", reason="Dissipated"
+            ),
             actor,
         )
     assert [row["id"] for row in await public_list(async_client)] == [str(tracked)]
@@ -595,7 +606,9 @@ async def test_identity_edits_leave_an_append_only_trail(weather_sessions, actor
         await tropical_systems.update_system(
             session,
             tracked,
-            TropicalSystemUpdate(status="closed", closed_reason="dissipated"),
+            TropicalSystemUpdate(
+                status="closed", closed_reason="dissipated", reason="Dissipated"
+            ),
             actor,
         )
     async with weather_sessions() as session:
@@ -614,8 +627,12 @@ async def test_identity_edits_leave_an_append_only_trail(weather_sessions, actor
             .scalars()
             .all()
         )
-    assert len(changes) == 2
-    rename, close = changes
+    # Creation is the first line of the trail; the close without a reason is refused.
+    assert len(changes) == 3
+    created, rename, close = changes
+    assert created.before == {}
+    assert created.after["name"] == "Invest 94L"
+    assert created.actor_id == str(actor.id)
     assert (rename.before["name"], rename.after["name"]) == ("Invest 94L", "Kirk")
     assert rename.reason == "Named by NHC"
     # The trail stores the user id only; the name is looked up when shown.
@@ -624,6 +641,37 @@ async def test_identity_edits_leave_an_append_only_trail(weather_sessions, actor
     assert close.actor_name is None
     assert (close.before["status"], close.after["status"]) == ("active", "closed")
     assert close.after["closed_reason"] == "dissipated"
+
+
+async def test_closing_or_merging_needs_a_reason(weather_sessions, actor):
+    first = await track(weather_sessions, actor)
+    second = await track(weather_sessions, actor)
+    for update in (
+        TropicalSystemUpdate(status="closed", closed_reason="dissipated"),
+        TropicalSystemUpdate(
+            status="closed", closed_reason="merged", continued_as_id=second
+        ),
+    ):
+        async with weather_sessions() as session:
+            with pytest.raises(ProductValidationError, match="reason"):
+                await tropical_systems.update_system(session, first, update, actor)
+    async with weather_sessions() as session:
+        assert (await tropical_systems.get_system(session, first)).status == "active"
+    async with weather_sessions() as session:
+        await tropical_systems.update_system(
+            session,
+            first,
+            TropicalSystemUpdate(
+                status="closed", closed_reason="dissipated", reason="Dissipated"
+            ),
+            actor,
+        )
+    async with weather_sessions() as session:
+        # Reopening and a no-change repeat of the close need no reason.
+        reopened = await tropical_systems.update_system(
+            session, first, TropicalSystemUpdate(status="active"), actor
+        )
+        assert reopened.status == "active"
 
 
 async def test_issue_times_ignore_withdrawn_and_superseded_issues(
@@ -679,7 +727,10 @@ async def test_merge_loops_and_duplicate_targets_are_rejected(weather_sessions, 
                 session,
                 source,
                 TropicalSystemUpdate(
-                    status="closed", closed_reason="merged", continued_as_id=target
+                    status="closed",
+                    closed_reason="merged",
+                    continued_as_id=target,
+                    reason="Merged",
                 ),
                 actor,
             )
@@ -696,7 +747,9 @@ async def test_merge_loops_and_duplicate_targets_are_rejected(weather_sessions, 
         await tropical_systems.update_system(
             session,
             other,
-            TropicalSystemUpdate(status="closed", closed_reason="duplicate"),
+            TropicalSystemUpdate(
+                status="closed", closed_reason="duplicate", reason="Duplicate"
+            ),
             actor,
         )
     with pytest.raises(ProductValidationError, match="duplicate"):
@@ -802,7 +855,9 @@ async def test_route_rejects_an_outlook_that_links_a_closed_system(
         await tropical_systems.update_system(
             session,
             tracked,
-            TropicalSystemUpdate(status="closed", closed_reason="dissipated"),
+            TropicalSystemUpdate(
+                status="closed", closed_reason="dissipated", reason="Dissipated"
+            ),
             actor,
         )
     linked = GuidanceSystem(
@@ -911,7 +966,10 @@ async def test_opposite_merges_queue_on_the_chain_lock_and_one_wins(
                 session,
                 source,
                 TropicalSystemUpdate(
-                    status="closed", closed_reason="merged", continued_as_id=target
+                    status="closed",
+                    closed_reason="merged",
+                    continued_as_id=target,
+                    reason="Merged",
                 ),
                 actor,
             )

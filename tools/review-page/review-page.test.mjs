@@ -3,8 +3,13 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cleanUrl, credentialsFor } from "./capture.mjs";
-import { buildComment, MARKER, pickHighlights } from "./comment.mjs";
+import { cleanUrl, credentialsFor, isStagingHost, redact } from "./capture.mjs";
+import {
+  buildComment,
+  findStickyComment,
+  MARKER,
+  pickHighlights,
+} from "./comment.mjs";
 import {
   escapeHtml,
   renderFilmstrip,
@@ -30,6 +35,8 @@ const RE_12 = /non-empty/u;
 const RE_13 = /s-phone-trace\.zip/u;
 const RE_14 = /start with/u;
 const RE_15 = /unknown action/u;
+
+const OWNER_NAME_RE = /owner\/name/u;
 
 const goodFile = () => ({
   app: "bookings",
@@ -186,4 +193,34 @@ test("parseArgs needs a PR and a target", () => {
     [options.pr, options.apps, options.comment],
     [7, ["bookings"], false]
   );
+});
+
+test("redact removes userinfo from free text", () => {
+  assert.equal(
+    redact("fail https://u:p@h.test/x and //a:b@c"),
+    "fail https://h.test/x and //c"
+  );
+});
+
+test("parseArgs rejects a malformed --repo", () => {
+  assert.throws(
+    () => parseArgs(["--pr", "1", "--staging", "--repo", "a/b; rm"]),
+    OWNER_NAME_RE
+  );
+});
+
+test("findStickyComment ignores other authors and quoted markers", () => {
+  const comments = [
+    { body: `${MARKER} spoof`, id: 1, user: { login: "someone" } },
+    { body: `quote ${MARKER}`, id: 2, user: { login: "me" } },
+    { body: `${MARKER} real`, id: 3, user: { login: "me" } },
+  ];
+  assert.equal(findStickyComment(comments, "me").id, 3);
+  assert.equal(findStickyComment(comments, "nobody"), undefined);
+});
+
+test("isStagingHost only accepts staging hosts", () => {
+  assert.equal(isStagingHost("auth.staging.barrels.gd"), true);
+  assert.equal(isStagingHost("evil.example"), false);
+  assert.equal(isStagingHost("staging.barrels.gd.evil.example"), false);
 });

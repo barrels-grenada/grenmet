@@ -88,6 +88,10 @@ export function buildComment({ manifest, url, sha }) {
   ].join("\n");
 }
 
+/** The sticky comment: starts with the marker and was written by `login`. */
+export const findStickyComment = (comments, login) =>
+  comments.find((c) => c.body?.startsWith(MARKER) && c.user?.login === login);
+
 const gh = (args, input) => {
   const result = spawnSync("gh", args, { encoding: "utf8", input });
   if (result.status !== 0)
@@ -99,6 +103,7 @@ const gh = (args, input) => {
 
 /** Posts the comment, or updates the existing one with the marker. */
 export function upsertComment({ repo, pr, body }) {
+  const login = gh(["api", "user", "--jq", ".login"]).trim();
   const listed = JSON.parse(
     gh([
       "api",
@@ -107,7 +112,7 @@ export function upsertComment({ repo, pr, body }) {
       `repos/${repo}/issues/${pr}/comments?per_page=100`,
     ]) || "[]"
   ).flat();
-  const existing = listed.find((c) => c.body?.includes(MARKER));
+  const existing = findStickyComment(listed, login);
   const payload = JSON.stringify({ body });
   if (existing) {
     gh(

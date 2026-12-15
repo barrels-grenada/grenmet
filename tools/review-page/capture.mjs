@@ -28,6 +28,10 @@ export function cleanUrl(url) {
   return text.length > MAX_URL ? `${text.slice(0, MAX_URL)}…` : text;
 }
 const clip = cleanUrl;
+const USERINFO = /\/\/[^/\s:@]+:[^/\s@]+@/gu;
+
+/** Removes any //user:pass@ from free text (console and network messages). */
+export const redact = (text) => String(text).replace(USERINFO, "//");
 
 /** Basic-auth credentials only for the staging hosts. */
 export function credentialsFor(baseUrl, raw) {
@@ -37,6 +41,39 @@ export function credentialsFor(baseUrl, raw) {
   const at = text.indexOf(":");
   if (at < 1) return;
   return { password: text.slice(at + 1), username: text.slice(0, at) };
+}
+
+const STAGING_SUFFIX = ".staging.barrels.gd";
+
+/** True when a basic-auth challenge comes from one of our staging hosts. */
+export const isStagingHost = (host) =>
+  host.endsWith(STAGING_SUFFIX) && !host.includes("@");
+
+/**
+ * Answers basic-auth challenges, and only those from `*.staging.barrels.gd`
+ * (the app host and the sign-in host sit behind the same auth, and redirects
+ * between them cannot be intercepted with route()). Credentials never go to
+ * any other host.
+ */
+async function answerStagingChallenges(context, page, credentials) {
+  const client = await context.newCDPSession(page);
+  client.on("Fetch.requestPaused", (event) =>
+    client.send("Fetch.continueRequest", { requestId: event.requestId })
+  );
+  client.on("Fetch.authRequired", (event) => {
+    const host = new URL(event.request.url).hostname;
+    const response = isStagingHost(host)
+      ? { response: "ProvideCredentials", ...credentials }
+      : { response: "CancelAuth" };
+    client.send("Fetch.continueWithAuth", {
+      authChallengeResponse: response,
+      requestId: event.requestId,
+    });
+  });
+  await client.send("Fetch.enable", {
+    handleAuthRequests: true,
+    patterns: [{ urlPattern: `*${STAGING_SUFFIX}*` }],
+  });
 }
 
 async function runStep(page, step, baseUrl, current) {
@@ -76,18 +113,23 @@ async function runFlow(
 ) {
   const context = await browser.newContext({
     colorScheme: "light",
-    httpCredentials: credentials,
     viewport: { height: viewport.height, width: viewport.width },
   });
-  await context.tracing.start({ screenshots: true, snapshots: true });
+  // Traces are unsanitised and get served, so they are off with credentials.
+  const tracing = !credentials;
+  if (tracing)
+    await context.tracing.start({ screenshots: true, snapshots: true });
   const page = await context.newPage();
+  if (credentials) await answerStagingChallenges(context, page, credentials);
   let current = { consoleErrors: [], hops: [], networkErrors: [] };
   page.on("console", (message) => {
     if (message.type() === "error")
-      current.consoleErrors.push(message.text().slice(0, 300));
+      current.consoleErrors.push(redact(message.text()).slice(0, 300));
   });
   page.on("pageerror", (error) =>
-    current.consoleErrors.push(`uncaught: ${error.message.slice(0, 300)}`)
+    current.consoleErrors.push(
+      `uncaught: ${redact(error.message).slice(0, 300)}`
+    )
   );
   page.on("requestfailed", (request) => {
     const failure = request.failure()?.errorText ?? "failed";
@@ -120,7 +162,7 @@ async function runFlow(
     try {
       await runStep(page, step, baseUrl, current);
     } catch (caught) {
-      error = String(caught.message ?? caught)
+      error = redact(String(caught.message ?? caught))
         .split("\n")[0]
         .slice(0, 300);
     }
@@ -148,8 +190,8 @@ async function runFlow(
     });
     if (error) break;
   }
-  const trace = `${app}/${prefix}-trace.zip`;
-  await context.tracing.stop({ path: join(outDir, trace) });
+  const trace = tracing ? `${app}/${prefix}-trace.zip` : undefined;
+  if (trace) await context.tracing.stop({ path: join(outDir, trace) });
   await context.close();
   return { steps, trace, viewport };
 }

@@ -29,6 +29,7 @@ const DEFAULT_ROOT =
 const DEFAULT_SERVE = "http://marcus100:8472/review";
 const TRAILING_SLASH = /\/$/u;
 const say = (text) => process.stdout.write(`${text}\n`);
+const REPO_RE = /^[\w.-]+\/[\w.-]+$/u;
 const SHA_RE = /^[0-9a-f]{7,40}$/u;
 
 const VALUE_FLAGS = {
@@ -81,6 +82,8 @@ export function parseArgs(argv) {
   if (!Number.isInteger(options.pr) || options.pr < 1)
     throw new Error("Pass --pr <number>.");
   if (options.apps.length === 0) options.apps = ["bookings"];
+  if (!REPO_RE.test(options.repo))
+    throw new Error("--repo must look like owner/name.");
   if (options.sha && !SHA_RE.test(options.sha))
     throw new Error("--sha must be a hex commit id.");
   if (options.baseUrl && options.apps.length > 1)

@@ -47,10 +47,14 @@ export function galleryTile(
   const id = appIdForAuthKey(app.key) ?? app.key;
   const listed = appById(id);
   const own = Object.hasOwn(urls, id) ? urls[id] : undefined;
+  const meta = launcherAppMeta(id);
+  // A companion tool (Scan) shows the launcher's short name, not the longer
+  // catalogue name that matches its installed app.
+  const name = listed?.companion ? meta?.label : listed?.name;
   return {
     href: own ?? listed?.url,
-    meta: launcherAppMeta(id),
-    name: listed?.name ?? app.label,
+    meta,
+    name: name ?? app.label,
     summary: listed?.summary,
   };
 }

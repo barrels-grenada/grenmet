@@ -1,8 +1,8 @@
 "use client";
 
+import { BarrelsLockup } from "@barrelsgd/ui/components/barrels-lockup";
 import { createFunnel } from "@barrelsgd/ui/lib/funnel-analytics";
 import { useEffect } from "react";
-import { BarrelsLockup } from "@/components/barrels-lockup";
 
 const funnel = createFunnel("account");
 

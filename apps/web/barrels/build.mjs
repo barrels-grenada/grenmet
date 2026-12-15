@@ -11,6 +11,7 @@ import {
   assertStoreCatalogue,
   launcherTiles,
   loadCatalogue,
+  loadSharedHeader,
   renderStore,
   SELF_ID,
 } from "./store.build.mjs";
@@ -39,7 +40,7 @@ const PAGES = [
   "404.html",
 ];
 const partials = Object.fromEntries(
-  ["site-header", "site-footer", "privacy"].map((name) => [
+  ["site-footer", "privacy"].map((name) => [
     name,
     readFileSync(new URL(`partials/${name}.html`, directory), "utf8").trimEnd(),
   ])
@@ -72,6 +73,26 @@ writeFileSync(
   )};\n`
 );
 partials.store = renderStore(appCatalogue, launcherTiles(), { notify });
+// The shared Barrels header (ADR-0087), drawn by the same module the React
+// apps use. The grid lists the live apps that have an address.
+const { renderSharedHeaderHtml } = await loadSharedHeader();
+partials["site-header"] = `<a class="skip-link" href="#main">Skip to content</a>
+${renderSharedHeaderHtml({
+  apps: appCatalogue.apps
+    .filter(
+      (app) =>
+        app.status === "live" &&
+        app.url &&
+        app.id !== SELF_ID &&
+        new URL(app.url).hostname.endsWith("barrels.gd")
+    )
+    .map(({ name, url }) => ({ name, url })),
+  brand: { kind: "barrels" },
+  homeHref: "/",
+  navHtml:
+    '<nav aria-label="Main"><ul class="nav-list"><li><a href="/#search">Search apps</a></li><li><a href="/work-with-us/">Work with us</a></li><li><a href="/contact/">Contact</a></li></ul></nav>',
+  signInHref: "https://account.barrels.gd",
+})}\n<script src="/shared-header.mjs" type="module"></script>`;
 const publicUrls = [];
 const indexablePages = [];
 for (const page of PAGES) {
@@ -229,6 +250,7 @@ const BRAND_ASSETS = [
 for (const file of [
   "style.css",
   "store.mjs",
+  "shared-header.mjs",
   "analytics.mjs",
   "forms.mjs",
   "form-logic.mjs",

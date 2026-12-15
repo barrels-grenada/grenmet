@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-12-14 (operating model v3, based on Kenneth Rubin, *Essential Scrum*; owner decisions of 14 December 2026, late night)
+**Last updated:** 2026-12-15 (operating model v3, based on Kenneth Rubin, *Essential Scrum*; owner decisions of 14 and 15 December 2026)
 **Started:** Monday 30 November 2026
 
 This page is the one home of how the team plans, builds, reviews and releases.
@@ -169,7 +169,7 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
 | Every morning | Daily scrum (Ch 20) | One push message | Done, next, impediments, "Needs you" |
 | All week | Execution (Ch 20) | — | Swarm on the goal; board Ready → In progress → Review → Done |
 | Wednesday | Refinement (Ch 6) | 10% of capacity | About 10 issues Ready for the next sprint |
-| Sunday | Sprint review (Ch 21) | 30 minutes | **Audience: the owner only.** A phone review pack shows each done story on staging; the owner accepts or rejects each; the backlog is re-ordered; R1 burn-up updated |
+| Sunday | Sprint review (Ch 21) | 30 minutes | **Audience: the owner only.** A phone review pack shows each done story on the frozen Sunday staging snapshot (`review-YYYY-MM-DD`, see Release); the owner accepts or rejects each; the backlog is re-ordered; R1 burn-up updated |
 | Sunday, after the review | Retrospective (Ch 22) | 30 minutes | Set the stage, gather data (velocity, CI failures, incidents), insights, **at most 2 actions filed as stories in the next sprint**, close |
 
 At the end of R1 the whole operating model is inspected and adapted (Ch 23).
@@ -223,7 +223,19 @@ weekdays), and:
 
 "On staging" comes from the automatic `dev → staging` cut and the staging
 journeys (`staging-smoke.yml`). Acceptance happens at the Sunday review (Ch 21).
-Production takes what passed the staging journeys. A story the owner rejects at
+Production takes what passed the staging journeys.
+
+**Feature switch rule (owner decision, 15 December 2026).** A user-visible
+feature ships to production **behind a feature switch** (a flag in the
+`feature_flags` module, ADR-0020; the story names the flag key) and is
+**switched on only after the owner accepts it at the Sunday review**. "Merged
+and on staging" stays the Definition of Done; acceptance is what turns the
+switch on, and a rejected story leaves it off. Backend fixes and safety work
+(bug fixes, security, monitoring, backups, data integrity, factory tooling) ship
+normally with no switch. A story that is user-visible but cannot sensibly be
+switched (for example a pure copy or layout fix to an existing page) says so in
+its acceptance checks and is reviewed by the owner on staging before it is
+approved for production in the morning summary. A story the owner rejects at
 the Sunday review becomes a `bug` issue in the Product Backlog (Ch 6, Ch 21).
 
 ## Live Stripe (14 December 2026)
@@ -238,27 +250,36 @@ the production flag or key, so a separate issue holds the owner check command.
 Unchanged by the framework. The owner's approval is needed from production
 onward.
 
+Owner decisions, 15 December 2026 (Ch 18 release planning: the date is fixed,
+the scope flexes; Ch 21 review).
+
 | Time (Grenada) | Step | Who |
 | --- | --- | --- |
-| Weekdays, hourly at :17 from 08:17 to 17:17 | `dev → staging` cut, automatic; a dropped slot is covered by the next hour. Skipped when `dev` equals `staging` or a staging deploy is running. | `promote-staging.yml` |
+| Weekdays, hourly at :17 from 08:17 to 17:17 | `dev → staging` cut, automatic; a dropped slot is covered by the next hour. Skipped when `dev` equals `staging` or a staging deploy is running. (This replaces the earlier twice-a-day cuts at 09:00 and 17:00.) | `promote-staging.yml` |
 | After each cut | Staging smoke and journeys on that exact commit | `staging-smoke.yml` |
-| Nightly from 21:00 | Go or no-go, then production | The owner decides; the Scrum Master prepares the notes |
+| Every morning, about 07:30 | **Release candidate summary** posted on the sprint tracking issue: version, number of changes, staging journeys passed, and whether `release-readiness.mjs` passes | `release-candidate-summary.yml` |
+| After the summary | **The owner's one approval a day:** reply yes or no. Counts only from `Marcus100`, as a reply to the `github-actions[bot]` summary that names its version and staging sha; any other reply is ignored. One yes authorises agents only to open the `staging → main` PR for that exact sha and prepare the draft release and notes for that version; the owner merges the PR, publishes the release and approves the `production` environment. | The owner |
+| Sunday morning, same run | **Review snapshot:** the staging sha is recorded as `review-YYYY-MM-DD`, frozen for the review | `release-candidate-summary.yml` |
 
 Rules:
 
-1. While `PROMOTE_STAGING_ENABLED` is `true` (on since 2 December 2026),
+1. **One approval a day, skipped means dropped.** If the owner does not reply, or
+   says no, nothing ships and the next morning's summary replaces it. There is no
+   queue and no standing approval. The 21:00 nightly go or no-go is retired.
+   Production still takes the readiness gate (rule 4) on the exact commit.
+2. While `PROMOTE_STAGING_ENABLED` is `true` (on since 2 December 2026),
    agents never open, merge or arm auto-merge on the staging pull request.
    Merges into `dev` carry on at any time. The owner can pause the automatic
    cut with the `PROMOTE_STAGING_HOLD` repository variable. Details:
    [operations/staging-promotion-automation.md](operations/staging-promotion-automation.md).
-2. Production takes what is on staging, never anything newer.
-3. **Skip, never force.** No release when staging has nothing new, or the
+3. Production takes what is on staging, never anything newer.
+4. **Skip, never force.** No release when staging has nothing new, or the
    smoke or journeys run is red or aborted. There is no override (owner
    decision, 9 December 2026): fix and re-run on the same commit.
-4. A contract migration that deletes or renames data goes out only on a night
+5. A contract migration that deletes or renames data goes out only on a day
    the owner explicitly approves, after the backup gate passes.
-5. A hotfix can go out at any time through the same staging step.
-6. **Versions:** the Draft Release workflow picks the next patch number
+6. A hotfix can go out at any time through the same staging step.
+7. **Versions:** the Draft Release workflow picks the next patch number
    (`v1.18.0` becomes `v1.18.1`). A minor or major release is chosen by the
    owner, who passes the tag by hand (`gh workflow run draft-release.yml
    -f tag=v1.19.0`). The steps are in
@@ -266,6 +287,19 @@ Rules:
 
 The owner can also call an extra release at any time; it follows the same
 gates (runbook).
+
+### Sunday review snapshot (Ch 21)
+
+On Sunday morning the Scrum Master (the workflow, in its 07:30 run) records the
+staging commit sha and freezes it as the review tree under the name
+`review-YYYY-MM-DD` (the Sunday's date). It is a **reference recorded in the
+review pack and on the sprint tracking issue, not a pushed git tag** (agents
+never push tags). The review pack shows each done story as it behaves on that
+sha, so the tree does not move under the owner while staging keeps taking
+cuts. Anything merged after the snapshot is reviewed at the next Sunday review.
+Findings are checked against the snapshot sha. Steps:
+[operations/release-runbook.md](operations/release-runbook.md) → Daily release
+approval and the Sunday snapshot.
 
 ## Sprint 1 (30 November to 6 December 2026)
 

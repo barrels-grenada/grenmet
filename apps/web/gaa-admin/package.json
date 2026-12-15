@@ -77,7 +77,7 @@
     "babel-plugin-react-compiler": "catalog:",
     "jsdom": "catalog:",
     "msw": "catalog:",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.0",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
     "typescript": "catalog:",

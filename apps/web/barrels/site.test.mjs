@@ -656,10 +656,7 @@ test("every live app is a row that opens its own address (Install for a phone ap
       `${app.id} verb`
     );
   }
-  assert.ok(
-    rows.get("printix").includes(">Install<"),
-    "Printix, a phone app, says Install"
-  );
+  assert.ok(!rows.has("printix"), "Scan is a companion tool, never listed");
   assert.ok(!rows.has(SELF_ID), "the store does not list itself");
 });
 
@@ -1092,14 +1089,12 @@ test("the empty-category line names every empty category and no filled one", () 
 
 test("tile colours are read from the launcher, not silently neutral", () => {
   const tiles = launcherTiles();
-  assert.equal(
-    tiles.printix,
-    "green",
-    "printix is the launcher's success tile"
-  );
   assert.equal(tiles.bookings, "blue", "bookings is the launcher's info tile");
   const html = read("index.html");
-  assert.ok(html.includes('data-app-id="printix"'));
+  assert.ok(
+    !html.includes('data-app-id="printix"'),
+    "the Scan companion tool has no tile"
+  );
   assert.ok(html.includes("app-tile app-tile-green"), "green tile rendered");
   assert.ok(html.includes("app-tile app-tile-blue"), "blue tile rendered");
 });
@@ -1978,7 +1973,8 @@ const BAND_GEOMETRY = [
   'height="10" rx="5" width="28" x="10" y="32" />',
 ];
 const ICON_TRANSFORM = /translate\((\d+) (\d+)\) scale\((\d+)\)/u;
-const SITE_HEADER = /<header class="site-header">[\s\S]*?<\/header>/u;
+const SITE_HEADER =
+  /<header class="site-header shared-header">[\s\S]*?<\/header>/u;
 const MARK_BAR_CLASS = /class="brand-mark-bar"/gu;
 const MARK_BAND_CLASS = /class="brand-mark-band"/gu;
 const MARK_BAR_RULE = /\.brand-mark-bar \{\s*fill: var\(--barrels-mark-bar\);/u;
@@ -2211,7 +2207,16 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
       header.includes('<span class="wordmark">Barrels</span'),
       `${page} wordmark`
     );
-    assert.ok(header.includes("Grenada, West Indies"), `${page} location`);
+    assert.ok(
+      header.includes('class="shared-header-grid"'),
+      `${page} shared header app grid`
+    );
+    assert.ok(
+      header.includes(
+        '<a class="shared-header-signin" href="https://account.barrels.gd">Sign in</a>'
+      ),
+      `${page} shared header Sign in`
+    );
   }
   // The bars follow the theme: outer bars the text colour, middle the blue.
   assert.match(css, MARK_BAR_RULE);
@@ -2219,17 +2224,10 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
   assert.match(css, WORDMARK_RULE);
 });
 
-const LOCATION_NOWRAP = /\.location \{[^}]*white-space: nowrap;/u;
-const LOCATION_HIDDEN_BELOW_48REM =
-  /@media \(max-width: 48rem\) \{\s*\.location,\s*\.brand-divider \{\s*display: none;/u;
-
-test("the header label stays on one line and steps aside below 48rem; the search field uses the brand tokens", () => {
+test("the search field uses the brand tokens and drops native search styling", () => {
   const css = read("style.css");
-  assert.match(css, LOCATION_NOWRAP);
-  assert.match(css, LOCATION_HIDDEN_BELOW_48REM);
   const field = declarationsFor(css, ".store-search input");
   const value = (prop) => field.find((d) => d.prop === prop)?.value;
-  // Native search styling is off, so the field is not a bare browser box.
   assert.equal(value("appearance"), "none");
   assert.equal(value("color-scheme"), "light dark");
   assert.equal(value("background-color"), "var(--barrels-ground)");
@@ -2606,7 +2604,6 @@ const PHONE = "not all and (min-width: 640px)";
 const PHONE_HEADER = "not all and (min-width: 36rem)";
 const PHONE_NARROW = "not all and (min-width: 22.5rem)";
 const MEDIA_REM = /min-width: ([\d.]+)rem/u;
-const REM_LENGTH = /^([\d.]+)rem$/u;
 const CARD_OPEN = ".privacy-card:not([hidden])";
 const TOUCH_TARGET_PX = 44;
 
@@ -2704,6 +2701,7 @@ test("prompt buttons are 44px targets, equal in weight, with a focus ring", () =
 
 // Phone header (#2695): brand and Sign in on the first row, the other links
 // in one row beneath, and no empty band before the page.
+const MAIN_NAV = /<nav aria-label="Main">[\s\S]*?<\/nav>/u;
 const NAV_LINK = /<li><a href="[^"]+">([^<]+)<\/a><\/li>/gu;
 
 test("phone header is two tight rows with Sign in drawn at the top right", () => {
@@ -2716,37 +2714,38 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
     0,
     "no gap between the two rows"
   );
-  const signIn = declarations(header, ".site-header .nav-list li:last-child");
-  assert.deepEqual(
-    [signIn.position, signIn.top, signIn.right],
-    ["absolute", "0", "0"]
+  assert.equal(
+    declarations(header, ".shared-header-actions").order,
+    "2",
+    "the grid button and Sign in sit on the brand's row"
   );
-  for (const selector of [".site-header .brand", ".site-header .nav-list a"])
-    assert.ok(
-      pixels(declarations(header, selector)["min-height"], tokens) >=
-        TOUCH_TARGET_PX,
-      `${selector} is a 44px target`
-    );
-  // Sign in is out of the flow, so the brand keeps its room: a rem length
-  // (it grows with the text) of at least "Sign in" plus the gap, about 67px.
-  // With less room than that the word wraps under the mark.
+  assert.equal(declarations(header, ".site-header nav").order, "3");
   const brand = declarations(header, ".site-header .brand");
-  const reserve = Number(brand["padding-inline-end"]?.match(REM_LENGTH)?.[1]);
-  assert.ok(reserve >= 4, `the brand reserves ${reserve}rem for Sign in`);
-  assert.equal(brand["flex-wrap"], "wrap");
   assert.equal(brand["min-width"], "0");
+  assert.equal(
+    brand["min-height"],
+    "2.75rem",
+    "the home link is a 44px target"
+  );
+  assert.ok(
+    pixels(
+      declarations(header, ".site-header .nav-list a")["min-height"],
+      tokens
+    ) >= TOUCH_TARGET_PX,
+    "header links are 44px targets"
+  );
   assert.ok(
     declarations(header, ".site-header a:focus-visible")["outline-offset"],
     "header links keep a focus ring that fits the tight rows"
   );
   // The rule relies on Sign in being the last link, on every page.
   for (const page of PAGES) {
-    const names = [...read(page).match(SITE_HEADER)[0].matchAll(NAV_LINK)].map(
-      ([, name]) => name
-    );
+    const names = [
+      ...read(page).match(SITE_HEADER)[0].match(MAIN_NAV)[0].matchAll(NAV_LINK),
+    ].map(([, name]) => name);
     assert.deepEqual(
       names,
-      ["Search apps", "Work with us", "Contact", "Sign in"],
+      ["Search apps", "Work with us", "Contact"],
       `${page} header links`
     );
   }
@@ -2758,7 +2757,8 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
   assert.ok(
     !elsewhere.some(
       (rule) =>
-        rule.selector.includes(".nav-list li:last-child") ||
+        (rule.selector.includes(".shared-header-actions") &&
+          rule.body.includes("position")) ||
         (rule.selector.includes(".brand") &&
           rule.body.includes("padding-inline-end"))
     ),
@@ -2771,9 +2771,9 @@ test("the narrowest phones step the second header row down to the 14px body size
   const rules = cssRules(read("style.css"));
   const links = declarations(
     mediaRules(rules, PHONE_NARROW),
-    ".site-header .nav-list li:not(:last-child) a"
+    ".site-header .nav-list a"
   );
-  // Only the size changes, and Sign in (the last link) is left out.
+  // Only the size changes.
   assert.deepEqual(Object.keys(links), ["font-size"]);
   const size = pixels(links["font-size"], tokens);
   assert.equal(size, pixels("var(--font-size-body)", tokens));

@@ -6,7 +6,8 @@ Accepted 11 Dec 2026 (owner decision, #3611). Step 1 built: public clients and
 PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. Step 2
 built for Salesbus (#3611): it is the first public client and keeps everyday
 session lengths. Shop Keeper has switched too (#3750): same PKCE handoff, scrubbed return address,
-`localStorage` session and `prompt=login` after sign-out; its API cap is now 24 hours with a 4-hour idle timeout (owner decision, #3630). Janitor has switched too (#3751), the same way, with the same 24-hour cap and 4-hour idle timeout (#3630). The Events Scanner organiser has switched too (#3753): public client `ticketing`, return address `/organiser`, authenticator still required, 12 hours and `sessionStorage` kept. Step 5 tidy-up (#3757) built in part: Events web has no sign-in form or email-code route of its own (the handoff only), and the "add an authenticator" sentence points to `account.barrels.gd/security`. The phone apps' own `/auth/apps/{app}/email-code/*` routes are removed behind a setting (#3777, next PR) that stays off until no installed copy calls them. The remaining steps
+`localStorage` session and `prompt=login` after sign-out; its API cap is now 24 hours with a 4-hour idle timeout (owner decision, #3630). Janitor has switched too (#3751), the same way, with the same 24-hour cap and 4-hour idle timeout (#3630). The Events Scanner organiser has switched too (#3753): public client `ticketing`, return address `/organiser`, authenticator still required, 12 hours and `sessionStorage` kept. Step 5 tidy-up (#3757) built in part: Events web has no sign-in form or email-code route of its own (the handoff only), and the "add an authenticator" sentence points to `account.barrels.gd/security`. The phone apps' own `/auth/apps/{app}/email-code/*` routes are removed behind a setting (#3777, next PR) that stays off until no installed copy calls them. Bookings (a web app with a server and a client secret, ADR-0017) already signed in only
+at the front door; a staging journey now proves it (`tests/staging/bookings-front-door*.spec.ts`, #3611). The remaining steps
 are tracked as #3749-#3757 under #3611. Amends
 [ADR-0016](0016-app-scoped-accounts-and-sessions.md) (an app can be a public
 client), [ADR-0017](0017-single-sign-on-handoff.md) (decision 3: "Apps without a
@@ -230,6 +231,13 @@ Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
    offer is already built behind `passkeys` and `passkeys-pilot` (ADR-0082
    decision 10) and is switched on by the owner after phone checks. Recovery codes
    and the emailed code stay (#3756).
+
+## Amendment, 15 Dec 2026 (#3976: Continue link and newsletter)
+
+The front door stays email, 6-digit code, account made at verify, and nothing on the form depends on whether the address has an account. Two additions:
+
+1. **The code email also carries a one-tap Continue link**, the same challenge as the code: one use, 10 minutes, and using either spends both. It signs in only the browser that asked for the code (a host cookie whose digest the API holds); on another device it is refused with nothing spent and the page says to go back to the first device. Opening the link only shows a button, so mail scanners spend nothing.
+2. **Newsletter.** An unticked "Send me the Barrels newsletter" box on the sign-in form: a successful code or link confirms the `barrels` list, because the verified mailbox is the double opt-in proof. A public subscribe endpoint serves website boxes by sending a newsletter confirmation email whose link only confirms the subscription: it never signs in, makes an account or records Terms, because a link no browser is bound to must not open a session for whoever presses it. Opening its link changes nothing (the page shows the address and a Confirm button, so mail scanners subscribe nobody); after the button, the page offers "Create your Barrels account", which opens this front door with the address filled in. Verified accounts get an on/off switch on the Account home.
 
 ## Consequences
 

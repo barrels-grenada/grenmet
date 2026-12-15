@@ -541,3 +541,100 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
             changed += 1
         await session.flush()
     return changed
+
+
+async def confirm_verified(
+    session: AsyncSession, *, list_key: str, email: str
+) -> SubscriptionStatus | None:
+    """Put an address on a list as confirmed, because its mailbox was just proven by a
+    sign-in code or link (#3976): that proof is the double opt-in, so no mail is sent.
+
+    Runs in the caller's transaction and does not commit. A suppressed address is
+    skipped (returns None). An unsubscribed row starts again, as a fresh request is
+    fresh consent; a confirmed row is left as it is."""
+    if list_key not in MAILING_LISTS:
+        raise AppValidationError("Unknown mailing list")
+    clean = notification_service.normalise_email(email)
+    if await notification_service.is_suppressed(session=session, email=clean):
+        return None
+    now = utc_now()
+    address_hash = hash_email(clean)
+    await session.execute(
+        pg_insert(ListSubscription)
+        .values(
+            id=uuid.uuid4(),
+            list_key=list_key,
+            email=clean,
+            email_hash=address_hash,
+            status=SubscriptionStatus.PENDING.value,
+            requested_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        .on_conflict_do_nothing()
+    )
+    row = await session.scalar(
+        select(ListSubscription)
+        .where(
+            ListSubscription.list_key == list_key,
+            or_(
+                ListSubscription.email_hash == address_hash,
+                ListSubscription.email == clean,
+            ),
+        )
+        .with_for_update()
+    )
+    if row is None:  # pragma: no cover - the insert above guarantees a row
+        return None
+    if row.email_hash is None:
+        row.email_hash = address_hash
+    if row.status == SubscriptionStatus.CONFIRMED.value:
+        return SubscriptionStatus.CONFIRMED
+    if row.status == SubscriptionStatus.UNSUBSCRIBED.value:
+        row.email = clean  # plaintext was dropped on unsubscribe; needed to send
+        transitions.move_subscription(row, "resubscribe")
+        row.requested_at = now
+    transitions.move_subscription(row, "confirm")
+    row.confirmed_at = now
+    row.updated_at = now
+    return SubscriptionStatus.CONFIRMED
+
+
+async def address_status(
+    session: AsyncSession, *, list_key: str, email: str
+) -> SubscriptionStatus | None:
+    """Where one address stands on one list (the signed-in person's own address)."""
+    clean = notification_service.normalise_email(email)
+    row = await session.scalar(
+        select(ListSubscription).where(
+            ListSubscription.list_key == list_key,
+            or_(
+                ListSubscription.email_hash == hash_email(clean),
+                ListSubscription.email == clean,
+            ),
+        )
+    )
+    return None if row is None else SubscriptionStatus(row.status)
+
+
+async def opt_out(session: AsyncSession, *, list_key: str, email: str) -> None:
+    """Stop one list for the signed-in person's own address: a confirmed row is
+    unsubscribed. A pending row is left alone: it never consented and is mailed
+    nothing, and deleting it would let opting out and in again reset the resend guard
+    and send the confirmation mail again. Commits."""
+    clean = notification_service.normalise_email(email)
+    row = await session.scalar(
+        select(ListSubscription)
+        .where(
+            ListSubscription.list_key == list_key,
+            or_(
+                ListSubscription.email_hash == hash_email(clean),
+                ListSubscription.email == clean,
+            ),
+        )
+        .with_for_update()
+    )
+    if row is None or row.status != SubscriptionStatus.CONFIRMED.value:
+        return
+    await _mark_unsubscribed(session, row, utc_now())
+    await session.commit()

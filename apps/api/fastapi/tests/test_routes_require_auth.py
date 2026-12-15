@@ -112,6 +112,22 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "passkey sign-in: the signed assertion is the proof; answers 404 while the passkeys flag is off",
     (
         "POST",
+        "/auth/email-code/link",
+    ): "sign-in: the one-use Continue link of the code email is the proof",
+    (
+        "POST",
+        "/auth/newsletter/subscribe",
+    ): "public newsletter box: same reply for every address, Turnstile and rate limits",
+    (
+        "POST",
+        "/auth/newsletter/confirm/preview",
+    ): "the single-use newsletter confirmation link is the proof; read-only",
+    (
+        "POST",
+        "/auth/newsletter/confirm",
+    ): "the single-use newsletter confirmation link is the proof",
+    (
+        "POST",
         "/auth/onboarding/activate",
     ): "the single-use activation secret is the proof",
     (

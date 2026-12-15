@@ -5,7 +5,7 @@ sync accept scans the device made before the job ended; ``admissions.scan_job_id
 and ``scanned_at`` let an organiser audit which job and device clock admitted a ticket.
 
 Revision ID: eventsscanfollowups20261223
-Revises: analyticsdailycount20261222
+Revises: eventsscanvolunteer20261222
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "eventsscanfollowups20261223"
-down_revision = "analyticsdailycount20261222"
+down_revision = "eventsscanvolunteer20261222"
 branch_labels = None
 depends_on = None
 

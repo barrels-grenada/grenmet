@@ -41,7 +41,7 @@ from src.organisations.models import MembershipRole
 from src.pagination import PaginatedResponse, PaginationDep
 
 from . import scan_schemas, schemas, service
-from .service import org_orders, scan_jobs, scan_sync
+from .service import org_orders, scan_jobs, scan_sync, scan_volunteers
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +99,8 @@ ROUTE_KEYS: dict[str, tuple[str, str]] = {
     "eventsOrgCancelOrder": ("events.orders.cancel", "events.ops.cancel"),
     "eventsOrgCancelEvent": ("events.listings.cancel", "events.ops.listings"),
     "eventsOrgCreateScanJob": ("events.door.scan", "events.ops.door"),
+    "eventsOrgCreateScanVolunteerInvite": ("events.door.scan", "events.ops.door"),
+    "eventsOrgRevokeScanVolunteerInvite": ("events.door.scan", "events.ops.door"),
     "eventsOrgEndScanJob": ("events.door.scan", "events.ops.door"),
     "eventsOrgScanLog": ("events.scans.audit", "events.ops.door"),
 }
@@ -482,6 +484,65 @@ async def create_scan_job(
         session,
         organisation_id=org.organisation_id,
         listing_id=listing_id,
+        actor_id=org.user.id,
+    )
+
+
+@router.post(
+    "/events/{listing_id}/scan-jobs/{job_id}/volunteer-invites",
+    response_model=scan_schemas.VolunteerInviteCreated,
+    status_code=status.HTTP_201_CREATED,
+    summary="Invite a volunteer to scan one event on one device",
+    description=(
+        "Returns a single-use link for a person without a Barrels account. It opens "
+        "on the first device only, expires after the event ends and can be revoked. "
+        "The secret is shown once and kept only as a hash."
+    ),
+    operation_id="eventsOrgCreateScanVolunteerInvite",
+    responses={
+        **WRITE_ERRORS,
+        503: {"model": ApiError, "description": "Scan jobs are not configured"},
+    },
+)
+async def create_scan_volunteer_invite(
+    *,
+    session: SessionDep,
+    org: OrgCanCreateScanJob,
+    listing_id: uuid.UUID,
+    job_id: uuid.UUID,
+) -> Any:
+    return await scan_volunteers.create_invite(
+        session,
+        organisation_id=org.organisation_id,
+        listing_id=listing_id,
+        job_id=job_id,
+        actor_id=org.user.id,
+    )
+
+
+@router.post(
+    "/events/{listing_id}/scan-volunteer-invites/{invite_id}/revoke",
+    response_model=scan_schemas.VolunteerInviteRevoked,
+    summary="Revoke a volunteer's Scan link",
+    description=(
+        "Cuts the volunteer off. It takes effect on the device's next call; "
+        "revoking twice is harmless."
+    ),
+    operation_id="eventsOrgRevokeScanVolunteerInvite",
+    responses=WRITE_ERRORS,
+)
+async def revoke_scan_volunteer_invite(
+    *,
+    session: SessionDep,
+    org: OrgCanCreateScanJob,
+    listing_id: uuid.UUID,
+    invite_id: uuid.UUID,
+) -> Any:
+    return await scan_volunteers.revoke_invite(
+        session,
+        organisation_id=org.organisation_id,
+        listing_id=listing_id,
+        invite_id=invite_id,
         actor_id=org.user.id,
     )
 

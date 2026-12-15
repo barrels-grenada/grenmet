@@ -329,6 +329,19 @@ listings appear in unfiltered discovery and search, never match the
 `category` or `category_slug` filters and are not counted in
 `GET /events/public/categories`.
 
+## Events: Scan volunteer link (added 15 Dec 2026, #4003)
+
+`POST /events/scan-volunteer/open` has no account session by design: the proof is
+the invite secret in header `X-Scan-Invite` plus a random device id (16 to 128
+characters) in `X-Scan-Device`. A missing header is 401; the first device binds the
+link, another device is 403; an unknown, expired, revoked or ended link is one 410;
+60 requests a minute per address. It returns the job, the event title, the access end
+and a per-invite verification key. Organisers make and revoke links with
+`POST /events/org/events/{listing_id}/scan-jobs/{job_id}/volunteer-invites` (201,
+the secret is shown once) and
+`POST /events/org/events/{listing_id}/scan-volunteer-invites/{invite_id}/revoke`,
+both under the door key. All three are new, so nothing breaks.
+
 ## Public flight board
 
 `GET /api/v1/flights/board?airport=TGPY&board=arrivals|departures`

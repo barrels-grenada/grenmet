@@ -15,6 +15,7 @@ DOMAIN = Domain(
         Mount("events.moderation", "src.events.moderation_router:router"),
         Mount("events.org", "src.events.org_router:router"),
         Mount("events.scan", "src.events.scan_router:router"),
+        Mount("events.scan_volunteer", "src.events.scan_volunteer_router:router"),
         Mount("events.staff", "src.events.staff_router:router"),
         # The account's tickets on the Barrels ID page, under /rewards (#2873).
         Mount("events.account_tickets", "src.events.account_tickets_router:router"),

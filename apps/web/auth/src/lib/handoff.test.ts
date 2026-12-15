@@ -273,3 +273,17 @@ it("maps the fresh-sign-in refusal to a reauthentication, never to access denied
     await startHandoff({ app: "gaa-admin", state: STATE }, "account-session")
   ).toEqual({ kind: "reauth" });
 });
+
+it("maps the terms refusal to the Agree screen, never to access denied (#3661)", async () => {
+  authApiFetch.mockRejectedValueOnce(
+    new AuthApiError(
+      403,
+      "Agree to the current Terms and Privacy Notice to continue.",
+      [],
+      "terms_acceptance_required"
+    )
+  );
+  expect(
+    await startHandoff({ app: "events", state: STATE }, "account-session")
+  ).toEqual({ kind: "agree" });
+});

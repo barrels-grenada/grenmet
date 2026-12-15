@@ -175,6 +175,24 @@ def test_preflight_allows_every_header_the_apps_send() -> None:
     assert refused.status_code == 400
 
 
+def test_preflight_allows_the_scan_volunteer_headers_from_the_scan_app() -> None:
+    client = _client(["https://scan.barrels.gd"])
+    response = client.options(
+        "/api/v1/events/scan-volunteer/open",
+        headers={
+            "Origin": "https://scan.barrels.gd",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "x-scan-invite,x-scan-device",
+        },
+    )
+    assert response.status_code == 200, response.text
+    allowed = {
+        name.strip().lower()
+        for name in response.headers["access-control-allow-headers"].split(",")
+    }
+    assert {"x-scan-invite", "x-scan-device"} <= allowed
+
+
 def test_a_429_exposes_its_retry_after_to_the_browser() -> None:
     """A phone app reads the back-off on a 429 only if CORS exposes it (#2855)."""
 

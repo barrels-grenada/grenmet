@@ -1205,6 +1205,20 @@ def _require_fresh_login(
         raise fresh_login_required_error(app)
 
 
+async def _require_current_terms(
+    session: AsyncSession, app: AppDefinition, user: User
+) -> None:
+    """Refuse a handoff for an account that has not agreed to the current Terms and
+    Privacy Notice (#3661). The pages show the Agree screen first; this is the same
+    rule on the server, so a direct call or a stale page cannot skip it. The account
+    app is exempt, as on the pages: a person who will not agree must still reach it
+    to delete the account or sign out."""
+    if app.key == terms.EXEMPT_APP_KEY:
+        return
+    if terms.needs_acceptance(await terms.latest(session, user.id)):
+        raise terms.acceptance_required_error()
+
+
 async def handoff_start(
     *, session: AsyncSession, app: AppDefinition, body: AppHandoffStart
 ) -> AppHandoffCode:
@@ -1219,6 +1233,7 @@ async def handoff_start(
         pkce = _public_client_binding(app, body)
     account, user = await _account_session_user(session, body.session_token)
     _require_fresh_login(app, account)
+    await _require_current_terms(session, app, user)
     join_on_redeem = False
     if app.scope == "staff":
         if not await app.admits(session=session, user=user):

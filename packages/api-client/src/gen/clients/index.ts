@@ -454,6 +454,7 @@ export { eventsOrgListOrders } from "./eventsOrgListOrders.js";
 export { eventsOrgRecordManualPayment } from "./eventsOrgRecordManualPayment.js";
 export { eventsOrgRefundOrder } from "./eventsOrgRefundOrder.js";
 export { eventsOrgRevokeScanVolunteerInvite } from "./eventsOrgRevokeScanVolunteerInvite.js";
+export { eventsOrgScanLog } from "./eventsOrgScanLog.js";
 export { eventsPostponeEvent } from "./eventsPostponeEvent.js";
 export { eventsRedeemScanGrant } from "./eventsRedeemScanGrant.js";
 export { eventsRefundTicket } from "./eventsRefundTicket.js";

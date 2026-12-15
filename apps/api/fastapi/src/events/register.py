@@ -122,6 +122,12 @@ DOMAIN = Domain(
             entitlement="events",
         ),
         PermissionDef(
+            "events.scans.audit",
+            "Download the scan log of the organisation's events (who was admitted, when, by which Scan job)",
+            binding="organisation",
+            entitlement="events",
+        ),
+        PermissionDef(
             "events.tickets.sell",
             "Sell tickets for cash at the outlet and run your own till",
             binding="organisation",

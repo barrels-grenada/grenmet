@@ -85,6 +85,7 @@ NEW_ORGANISATION_KEYS = {
     "events.listings.manage",
     "events.listings.cancel_refund",
     "events.door.scan",
+    "events.scans.audit",
     "events.tickets.sell",
     "events.refunds.issue",
     "events.settlement.view",

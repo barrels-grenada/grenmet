@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ScanSyncRequest } from "../models/ScanSyncRequest.js";
 import type { ScanSyncResult } from "../models/ScanSyncResult.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -19,13 +20,13 @@ type EventsScanSyncResponses = {
   "200": ScanSyncResult;
   "401": ApiError;
   "403": ApiError;
-  "410": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**
  * `POST /api/v1/events/me/scan-jobs/{job_id}/scans`
- * @description Each scan is checked again on the server. The first to reach the ledger is admitted; another scan of the same ticket answers duplicate with the first admission time. Up to 500 scans per call; an ended job answers 410.
+ * @description Each scan is checked again on the server. The first to reach the ledger is admitted; another scan of the same ticket answers duplicate with the first admission time. Up to 500 scans per call. After the job ends only scans the device stamped before the end are taken; the rest come back refused.
  * @summary Sync queued scans to the door ledger
  */
 export function eventsScanSync<ThrowOnError extends boolean = true>(

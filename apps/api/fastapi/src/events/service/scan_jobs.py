@@ -118,6 +118,7 @@ async def end_job(
     job, listing = row
     if job.state != "ended":
         job.state = "ended"
+        job.ended_at = utc_now()
         await activity.record(
             db,
             actor_id=actor_id,

@@ -18,4 +18,9 @@ export const scanSubmissionSchema = z.object({
    * Value
    */
   value: z.string().min(1).max(200),
+  /**
+   * Scanned At
+   * When the device scanned it. After the job ends only scans stamped before the end are accepted; one without a time is refused.
+   */
+  scanned_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

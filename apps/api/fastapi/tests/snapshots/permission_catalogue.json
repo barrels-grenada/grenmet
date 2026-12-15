@@ -1272,6 +1272,14 @@
       "audit_reads": false,
       "description": "Record manual refunds of outlet tickets and refund online orders, including the refund of an order cancel (cancelling an order is events.orders.cancel)"
     },
+    "events.scans.audit": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download the scan log of the organisation's events (who was admitted, when, by which Scan job)"
+    },
     "events.settlement.view": {
       "binding": "organisation",
       "entitlement": "events",

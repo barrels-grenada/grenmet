@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsScanSync } from "../clients/eventsScanSync.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ScanSyncRequest } from "../models/ScanSyncRequest.js";
 import type { ScanSyncResult } from "../models/ScanSyncResult.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsScanSyncStatus429 = ApiError | ErrorMessage;
 
 type EventsScanSyncOptions = {
   body: ScanSyncRequest;
@@ -40,7 +43,7 @@ export function eventsScanSyncMutationOptions<TContext = unknown>(
   return mutationOptions<
     ScanSyncResult,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ValidationErrorResponse | EventsScanSyncStatus429
     >,
     EventsScanSyncOptions,
     TContext
@@ -59,7 +62,7 @@ export function eventsScanSyncMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/events/me/scan-jobs/{job_id}/scans`
- * @description Each scan is checked again on the server. The first to reach the ledger is admitted; another scan of the same ticket answers duplicate with the first admission time. Up to 500 scans per call; an ended job answers 410.
+ * @description Each scan is checked again on the server. The first to reach the ledger is admitted; another scan of the same ticket answers duplicate with the first admission time. Up to 500 scans per call. After the job ends only scans the device stamped before the end are taken; the rest come back refused.
  * @summary Sync queued scans to the door ledger
  */
 export function useEventsScanSync<TContext>(
@@ -67,7 +70,7 @@ export function useEventsScanSync<TContext>(
     mutation?: UseMutationOptions<
       ScanSyncResult,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ValidationErrorResponse | EventsScanSyncStatus429
       >,
       EventsScanSyncOptions,
       TContext
@@ -96,7 +99,7 @@ export function useEventsScanSync<TContext>(
   ) as UseMutationOptions<
     ScanSyncResult,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ValidationErrorResponse | EventsScanSyncStatus429
     >,
     EventsScanSyncOptions,
     TContext
@@ -105,7 +108,7 @@ export function useEventsScanSync<TContext>(
   return useMutation<
     ScanSyncResult,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ValidationErrorResponse | EventsScanSyncStatus429
     >,
     EventsScanSyncOptions,
     TContext
@@ -119,7 +122,7 @@ export function useEventsScanSync<TContext>(
   ) as UseMutationResult<
     ScanSyncResult,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ValidationErrorResponse | EventsScanSyncStatus429
     >,
     EventsScanSyncOptions,
     TContext

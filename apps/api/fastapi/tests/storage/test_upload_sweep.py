@@ -658,6 +658,7 @@ NOT_UPLOAD_IDS = {
     ("hr.employee_document", "uploaded_by_user_id"): "the uploader's user id",
     ("hr.signed_document", "supersedes_document_id"): "links two signed documents",
     ("hr.signed_document", "signature_version"): "a version id, not a file",
+    ("events.admissions", "scan_job_id"): "the Scan job that admitted a ticket (#4004)",
 }
 FILE_LIKE = re.compile(
     r"upload|image|photo|logo|cover|avatar|attachment|file|document|picture|scan"

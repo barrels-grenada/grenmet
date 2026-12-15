@@ -1,0 +1,536 @@
+"""IWXXM 2025-2 TAF from TAC text (issue #1492), built on the METAR/SPECI encoder.
+
+Same document builders, namespaces, ids, aerodrome table, nil handling, XSD check and
+stored record as ``iwxxm.py`` (``iwxxm.stored_record`` is used unchanged); only the TAF
+grammar and the TAF elements are new here. The input is the TAF text, because the
+airport forecast record of the aviation met module (ADR-0079) does not exist yet: when
+it does, build ``Taf`` from the record and keep ``encode_taf`` as it is.
+
+Covered: validity period, base forecast (wind, visibility or CAVOK, weather, NSW,
+cloud, vertical visibility, NSC), TX/TN temperatures, BECMG, TEMPO, FM, PROB30/40 with
+and without TEMPO, a cancelled TAF (``TAF AMD ... CNL``), a NIL TAF, and AMD/COR status.
+Not covered (each is returned as a gap, never dropped silently): wind in m/s,
+visibility with a direction, weather outside the METAR table, and any group that is not
+recognised. Schematron is not run (see ``iwxxm.py``).
+
+Month and year are not in a TAF, so they are resolved against ``issued_at`` (the nearest
+month to it).
+"""
+
+import calendar
+import re
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+
+from . import aerodromes, iwxxm
+from .iwxxm import (
+    CLOUD_AMOUNT_CODES,
+    CUMULONIMBUS_CODE,
+    FEET,
+    GML_NAMESPACE,
+    IWXXM_NAMESPACE,
+    KNOTS,
+    NIL_NOTHING,
+    PRESENT_WEATHER_CODES,
+    SCHEMA_LOCATION,
+    XSI_NAMESPACE,
+    Encoded,
+)
+
+TafStatus = Literal["NORMAL", "AMENDMENT", "CORRECTION"]
+ChangeKind = Literal[
+    "BECMG", "TEMPO", "FM", "PROB30", "PROB40", "PROB30 TEMPO", "PROB40 TEMPO"
+]
+
+CHANGE_INDICATOR: dict[str, str] = {
+    "BECMG": "BECOMING",
+    "TEMPO": "TEMPORARY_FLUCTUATIONS",
+    "FM": "FROM",
+    "PROB30": "PROBABILITY_30",
+    "PROB40": "PROBABILITY_40",
+    "PROB30 TEMPO": "PROBABILITY_30_TEMPORARY_FLUCTUATIONS",
+    "PROB40 TEMPO": "PROBABILITY_40_TEMPORARY_FLUCTUATIONS",
+}
+WEATHER_TOKENS = frozenset(iwxxm.PRESENT_WEATHER.values())
+MAX_CLOUD_LAYERS = 4  # IWXXM AerodromeCloudForecast allows four layers
+MAX_WEATHER_GROUPS = 3
+CAVOK_VISIBILITY_M = 10_000
+
+_HEADER = re.compile(r"^TAF$")
+_TIME_Z = re.compile(r"^(\d{2})(\d{2})(\d{2})Z$")
+_PERIOD = re.compile(r"^(\d{2})(\d{2})/(\d{2})(\d{2})$")
+_FM = re.compile(r"^FM(\d{2})(\d{2})(\d{2})$")
+_PROB = re.compile(r"^PROB(30|40)$")
+_TEMP = re.compile(r"^(TX|TN)(M?\d{2})/(\d{2})(\d{2})Z$")
+_WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
+_VISIBILITY = re.compile(r"^\d{4}$")
+_CLOUD = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$")
+_VERTICAL = re.compile(r"^VV(\d{3})$")
+_CLEAR = ("NSC", "SKC")
+_CHANGE_STARTS = ("BECMG", "TEMPO")
+
+
+@dataclass
+class Forecast:
+    """One set of conditions: the base forecast or one change group."""
+
+    start: datetime
+    end: datetime
+    indicator: str | None = None  # a CHANGE_INDICATOR value; None for the base forecast
+    cavok: bool = False
+    wind_direction: int | None = None
+    wind_variable: bool = False
+    wind_knots: int | None = None
+    gust_knots: int | None = None
+    visibility_m: int | None = None
+    weather: list[str] = field(default_factory=list)
+    no_significant_weather: bool = False
+    layers: list[tuple[str, int, str | None]] = field(default_factory=list)
+    vertical_visibility_ft: int | None = None
+    no_significant_cloud: bool = False
+
+
+@dataclass
+class Taf:
+    """A parsed TAF."""
+
+    icao: str
+    status: TafStatus
+    issued_at: datetime
+    nil: bool = False
+    cancelled: bool = False
+    valid_from: datetime | None = None
+    valid_to: datetime | None = None
+    base: Forecast | None = None
+    changes: list[Forecast] = field(default_factory=list)
+    maximum: tuple[int, datetime] | None = None
+    minimum: tuple[int, datetime] | None = None
+
+
+class _Resolver:
+    """Turns day and hour into a UTC moment in the month nearest the issue time."""
+
+    def __init__(self, issued_at: datetime) -> None:
+        self.issued_at = issued_at
+
+    def at(self, day: int, hour: int, minute: int = 0) -> datetime:
+        extra_day = 0
+        if hour == 24:
+            hour, extra_day = 0, 1
+        best: datetime | None = None
+        for shift in (-1, 0, 1):
+            month_index = self.issued_at.year * 12 + self.issued_at.month - 1 + shift
+            year, month = divmod(month_index, 12)
+            month += 1
+            if day > calendar.monthrange(year, month)[1]:
+                continue
+            candidate = datetime(year, month, day, hour, minute, tzinfo=UTC)
+            if best is None or abs(candidate - self.issued_at) < abs(
+                best - self.issued_at
+            ):
+                best = candidate
+        if best is None:
+            raise ValueError(f"day {day} does not exist near the issue time")
+        return best + timedelta(days=extra_day)
+
+
+class TafParseError(ValueError):
+    """The text is not a TAF this encoder can read; the message says where."""
+
+
+def _signed(value: str) -> int:
+    return -int(value[1:]) if value.startswith("M") else int(value)
+
+
+def _header(tokens: list[str], issued_at: datetime) -> tuple[Taf, int, _Resolver]:
+    if not tokens or tokens[0] != "TAF":
+        raise TafParseError("the text does not start with TAF")
+    i = 1
+    status: TafStatus = "NORMAL"
+    if i < len(tokens) and tokens[i] in ("AMD", "COR"):
+        status = "AMENDMENT" if tokens[i] == "AMD" else "CORRECTION"
+        i += 1
+    if i < len(tokens) and re.fullmatch(r"CC[A-Z]", tokens[i]):
+        status = "CORRECTION"
+        i += 1
+    if i + 1 >= len(tokens) or not re.fullmatch(r"[A-Z]{4}", tokens[i]):
+        raise TafParseError("the station indicator is missing")
+    icao = tokens[i]
+    stamp = _TIME_Z.match(tokens[i + 1])
+    if stamp is None:
+        raise TafParseError("the issue time (YYGGggZ) is missing")
+    i += 2
+    resolver = _Resolver(issued_at)
+    taf = Taf(
+        icao=icao,
+        status=status,
+        issued_at=resolver.at(*(int(v) for v in stamp.groups())),
+    )
+    return taf, i, resolver
+
+
+def _period(token: str, resolver: _Resolver) -> tuple[datetime, datetime] | None:
+    match = _PERIOD.match(token)
+    if match is None:
+        return None
+    d1, h1, d2, h2 = (int(v) for v in match.groups())
+    start, end = resolver.at(d1, h1), resolver.at(d2, h2)
+    if end <= start:
+        raise TafParseError(f"{token}: the period must end after it starts")
+    return start, end
+
+
+def _scan_conditions(tokens: list[str], i: int, forecast: Forecast) -> int:
+    """Read element groups into ``forecast`` until the next change or temperature group."""
+    while i < len(tokens):
+        token = tokens[i]
+        if (
+            token in _CHANGE_STARTS
+            or _PROB.match(token)
+            or _FM.match(token)
+            or _TEMP.match(token)
+        ):
+            break
+        i += 1
+        if token == "CAVOK":
+            forecast.cavok = True
+        elif token == "NSW":
+            forecast.no_significant_weather = True
+        elif token in _CLEAR:
+            forecast.no_significant_cloud = True
+            if token == "SKC":
+                raise TafParseError("SKC is not used in a TAF; use NSC")
+        elif wind := _WIND.match(token):
+            direction, speed, gust = wind.groups()
+            forecast.wind_variable = direction == "VRB"
+            forecast.wind_direction = None if forecast.wind_variable else int(direction)
+            forecast.wind_knots = int(speed)
+            forecast.gust_knots = int(gust) if gust else None
+        elif _VISIBILITY.match(token):
+            forecast.visibility_m = int(token)
+        elif cloud := _CLOUD.match(token):
+            amount, hundreds, kind = cloud.groups()
+            forecast.layers.append((amount, int(hundreds) * 100, kind))
+        elif vertical := _VERTICAL.match(token):
+            forecast.vertical_visibility_ft = int(vertical.group(1)) * 100
+        elif _is_weather(token):
+            forecast.weather.append(token)
+        else:
+            raise TafParseError(f"{token} is not a group this encoder can read")
+    return i
+
+
+def _is_weather(token: str) -> bool:
+    return token in WEATHER_TOKENS or token in _EXTRA_WEATHER
+
+
+# Forecast weather the METAR table does not hold but IWXXM allows (code table 4678 as
+# aviation uses it); each is a plain token, so no new mapping is guessed.
+_EXTRA_WEATHER = frozenset(
+    {
+        "BCFG",
+        "MIFG",
+        "PRFG",
+        "VCFG",
+        "VCSH",
+        "VCTS",
+        "SQ",
+        "FC",
+        "+FC",
+        "DS",
+        "SS",
+        "-TSRA",
+    }
+)
+
+
+def parse(text: str, issued_at: datetime) -> Taf:
+    """Parse TAF text. Raises ``TafParseError`` for anything it cannot read exactly."""
+    cleaned = text.strip().upper().rstrip("=")
+    tokens = cleaned.split()
+    taf, i, resolver = _header(tokens, issued_at.astimezone(UTC))
+    if i < len(tokens) and tokens[i] == "NIL":
+        if i + 1 != len(tokens):
+            raise TafParseError("NIL ends the message")
+        taf.nil = True
+        return taf
+    period = _period(tokens[i], resolver) if i < len(tokens) else None
+    if period is None:
+        raise TafParseError("the validity period (YYG1G1/YYG2G2) is missing")
+    taf.valid_from, taf.valid_to = period
+    i += 1
+    if i < len(tokens) and tokens[i] == "CNL":
+        if i + 1 != len(tokens):
+            raise TafParseError("CNL ends the message")
+        taf.cancelled = True
+        taf.status = "AMENDMENT"
+        return taf
+    base = Forecast(start=taf.valid_from, end=taf.valid_to)
+    i = _scan_conditions(tokens, i, base)
+    taf.base = base
+    while i < len(tokens) and (temp := _TEMP.match(tokens[i])):
+        kind, value, day, hour = temp.groups()
+        moment = (_signed(value), resolver.at(int(day), int(hour)))
+        if kind == "TX":
+            taf.maximum = moment
+        else:
+            taf.minimum = moment
+        i += 1
+    while i < len(tokens):
+        i = _change_group(tokens, i, taf, resolver)
+    return taf
+
+
+def _change_group(tokens: list[str], i: int, taf: Taf, resolver: _Resolver) -> int:
+    assert taf.valid_to is not None
+    token = tokens[i]
+    i += 1
+    if fm := _FM.match(token):
+        day, hour, minute = (int(v) for v in fm.groups())
+        start = resolver.at(day, hour, minute)
+        change = Forecast(
+            start=start, end=taf.valid_to, indicator=CHANGE_INDICATOR["FM"]
+        )
+    else:
+        name = token
+        if _PROB.match(token):
+            if i < len(tokens) and tokens[i] == "TEMPO":
+                name = f"{token} TEMPO"
+                i += 1
+        elif token not in _CHANGE_STARTS:
+            raise TafParseError(f"{token} is not a group this encoder can read")
+        window = _period(tokens[i], resolver) if i < len(tokens) else None
+        if window is None:
+            raise TafParseError(f"{name} is followed by YYG1G1/YYG2G2")
+        i += 1
+        change = Forecast(
+            start=window[0], end=window[1], indicator=CHANGE_INDICATOR[name]
+        )
+    taf.changes.append(change)
+    return _scan_conditions(tokens, i, change)
+
+
+# --- encoder ---------------------------------------------------------------------
+
+
+def _period_element(
+    parent: ET.Element, name: str, start: datetime, end: datetime, *parts: str
+) -> None:
+    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, name)
+    period = iwxxm._sub(holder, GML_NAMESPACE, "TimePeriod", gml_id=iwxxm._id(*parts))
+    iwxxm._sub(period, GML_NAMESPACE, "beginPosition", _stamp(start))
+    iwxxm._sub(period, GML_NAMESPACE, "endPosition", _stamp(end))
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _forecast_element(
+    parent: ET.Element, tag: str, forecast: Forecast, gaps: list[str], *parts: str
+) -> None:
+    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, tag)
+    attributes: dict[str, str] = {
+        "cloudAndVisibilityOK": "true" if forecast.cavok else "false"
+    }
+    if forecast.indicator is not None:
+        attributes["changeIndicator"] = forecast.indicator
+    element = iwxxm._sub(
+        holder,
+        IWXXM_NAMESPACE,
+        "MeteorologicalAerodromeForecast",
+        gml_id=iwxxm._id(*parts, "forecast"),
+        **attributes,
+    )
+    _period_element(
+        element, "phenomenonTime", forecast.start, forecast.end, *parts, "time"
+    )
+    if forecast.cavok:
+        if forecast.visibility_m is not None or forecast.layers:
+            gaps.append("CAVOK is combined with visibility or cloud groups")
+    elif forecast.visibility_m is not None:
+        above = forecast.visibility_m >= iwxxm.CAVOK_VISIBILITY_M
+        iwxxm._sub(
+            element,
+            IWXXM_NAMESPACE,
+            "prevailingVisibility",
+            str(CAVOK_VISIBILITY_M if above else forecast.visibility_m),
+            uom="m",
+        )
+        if above:
+            iwxxm._sub(
+                element, IWXXM_NAMESPACE, "prevailingVisibilityOperator", "ABOVE"
+            )
+    _wind(element, forecast)
+    if not forecast.cavok:
+        _weather(element, forecast, gaps)
+        _cloud(element, forecast, gaps, *parts)
+
+
+def _wind(parent: ET.Element, forecast: Forecast) -> None:
+    if forecast.wind_knots is None:
+        return
+    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, "surfaceWind")
+    wind = iwxxm._sub(
+        holder,
+        IWXXM_NAMESPACE,
+        "AerodromeSurfaceWindForecast",
+        variableWindDirection="true" if forecast.wind_variable else "false",
+    )
+    if forecast.wind_direction is not None:
+        iwxxm._sub(
+            wind,
+            IWXXM_NAMESPACE,
+            "meanWindDirection",
+            str(forecast.wind_direction),
+            uom="deg",
+        )
+    iwxxm._sub(
+        wind, IWXXM_NAMESPACE, "meanWindSpeed", str(forecast.wind_knots), uom=KNOTS
+    )
+    if forecast.gust_knots is not None:
+        iwxxm._sub(
+            wind, IWXXM_NAMESPACE, "windGustSpeed", str(forecast.gust_knots), uom=KNOTS
+        )
+
+
+def _missing(parent: ET.Element, name: str) -> None:
+    """A TAF association with nothing of operational significance (NSW, NSC).
+
+    The TAF schema's weather and cloud elements are not xsi:nil capable; the empty
+    property carries only the GML ``nilReason``.
+    """
+    iwxxm._sub(parent, IWXXM_NAMESPACE, name, nilReason=NIL_NOTHING)
+
+
+def _weather(parent: ET.Element, forecast: Forecast, gaps: list[str]) -> None:
+    if forecast.no_significant_weather:
+        _missing(parent, "weather")
+    for token in forecast.weather[:MAX_WEATHER_GROUPS]:
+        iwxxm._href(
+            iwxxm._sub(parent, IWXXM_NAMESPACE, "weather"),
+            f"{PRESENT_WEATHER_CODES}{token}",
+        )
+    if len(forecast.weather) > MAX_WEATHER_GROUPS:
+        gaps.append("more than three weather groups; the extra ones are not encoded")
+
+
+def _cloud(
+    parent: ET.Element, forecast: Forecast, gaps: list[str], *parts: str
+) -> None:
+    if forecast.no_significant_cloud:
+        _missing(parent, "cloud")
+        return
+    if not forecast.layers and forecast.vertical_visibility_ft is None:
+        return
+    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, "cloud")
+    cloud = iwxxm._sub(
+        holder,
+        IWXXM_NAMESPACE,
+        "AerodromeCloudForecast",
+        gml_id=iwxxm._id(*parts, "cloud"),
+    )
+    if forecast.vertical_visibility_ft is not None:
+        iwxxm._sub(
+            cloud,
+            IWXXM_NAMESPACE,
+            "verticalVisibility",
+            str(forecast.vertical_visibility_ft),
+            uom=FEET,
+        )
+    if len(forecast.layers) > MAX_CLOUD_LAYERS:
+        gaps.append("more than four cloud layers; the extra ones are not encoded")
+    for amount, base_ft, kind in forecast.layers[:MAX_CLOUD_LAYERS]:
+        wrapper = iwxxm._sub(cloud, IWXXM_NAMESPACE, "layer")
+        layer = iwxxm._sub(wrapper, IWXXM_NAMESPACE, "CloudLayer")
+        iwxxm._href(
+            iwxxm._sub(layer, IWXXM_NAMESPACE, "amount"),
+            f"{CLOUD_AMOUNT_CODES}{amount}",
+        )
+        iwxxm._sub(layer, IWXXM_NAMESPACE, "base", str(base_ft), uom=FEET)
+        if kind is not None:
+            code = (
+                CUMULONIMBUS_CODE
+                if kind == "CB"
+                else CUMULONIMBUS_CODE.rsplit("/", 1)[0] + "/TCU"
+            )
+            iwxxm._href(iwxxm._sub(layer, IWXXM_NAMESPACE, "cloudType"), code)
+
+
+def _temperatures(parent: ET.Element, taf: Taf, gaps: list[str], *parts: str) -> None:
+    if taf.maximum is None and taf.minimum is None:
+        return
+    if taf.maximum is None or taf.minimum is None:
+        gaps.append("IWXXM needs both TX and TN; the one given is not encoded")
+        return
+    holder = iwxxm._sub(parent, IWXXM_NAMESPACE, "temperature")
+    temperature = iwxxm._sub(holder, IWXXM_NAMESPACE, "AerodromeAirTemperatureForecast")
+    for label, (value, moment) in (("maximum", taf.maximum), ("minimum", taf.minimum)):
+        iwxxm._sub(
+            temperature,
+            IWXXM_NAMESPACE,
+            f"{label}AirTemperature",
+            str(value),
+            uom="Cel",
+        )
+        iwxxm._time_instant(
+            temperature, f"{label}AirTemperatureTime", moment, *parts, label
+        )
+
+
+def encode_taf(taf: Taf) -> Encoded:
+    """Build the IWXXM TAF document without the schema check. Pure: no I/O."""
+    aerodrome = aerodromes.get(taf.icao)
+    if aerodrome is None:
+        return Encoded(
+            None, (f"aerodrome {taf.icao} is not in the aerodrome reference table",)
+        )
+    parts = (aerodrome.icao, _stamp(taf.issued_at), "TAF")
+    gaps: list[str] = []
+    attributes = {
+        iwxxm._q(GML_NAMESPACE, "id"): iwxxm._id("report", *parts),
+        "reportStatus": taf.status,
+        "permissibleUsage": "OPERATIONAL",
+        iwxxm._q(XSI_NAMESPACE, "schemaLocation"): SCHEMA_LOCATION,
+    }
+    if taf.cancelled:
+        attributes["isCancelReport"] = "true"
+    root = ET.Element(iwxxm._q(IWXXM_NAMESPACE, "TAF"), attributes)
+    iwxxm._time_instant(root, "issueTime", taf.issued_at, "issue", *parts)
+    iwxxm._aerodrome(root, aerodrome, *parts)
+    if taf.nil or taf.valid_from is None or taf.valid_to is None:
+        return Encoded(ET.tostring(root, encoding="unicode"), tuple(gaps))
+    if taf.cancelled:
+        _period_element(
+            root,
+            "cancelledReportValidPeriod",
+            taf.valid_from,
+            taf.valid_to,
+            *parts,
+            "cancelled",
+        )
+        return Encoded(ET.tostring(root, encoding="unicode"), tuple(gaps))
+    _period_element(root, "validPeriod", taf.valid_from, taf.valid_to, *parts, "valid")
+    if taf.base is not None:
+        _forecast_element(root, "baseForecast", taf.base, gaps, *parts, "base")
+        base = root.find(
+            f"{{{IWXXM_NAMESPACE}}}baseForecast/{{{IWXXM_NAMESPACE}}}MeteorologicalAerodromeForecast"
+        )
+        if base is not None:
+            _temperatures(base, taf, gaps, *parts)
+    for number, change in enumerate(taf.changes, start=1):
+        _forecast_element(
+            root, "changeForecast", change, gaps, *parts, "change", str(number)
+        )
+    return Encoded(ET.tostring(root, encoding="unicode"), tuple(gaps))
+
+
+def record_for_taf(*, text: str, issued_at: datetime) -> dict[str, Any]:
+    """The stored ``iwxxm`` record for TAF text (CPU-bound; run it off the loop)."""
+    try:
+        taf = parse(text, issued_at)
+    except (TafParseError, ValueError) as exc:
+        return iwxxm.failed_record(f"TAF not encoded: {exc}")
+    return iwxxm.stored_record(encode_taf(taf))

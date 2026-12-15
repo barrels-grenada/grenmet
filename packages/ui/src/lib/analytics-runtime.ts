@@ -98,7 +98,13 @@ export function identifyUser(userId: string): void {
   const id = userId.toLowerCase();
   if (identifiedId === id) return;
   try {
-    if (identifiedId) client.reset();
+    // After a reload the SDK can still hold another person's identity.
+    if (
+      identifiedId ||
+      (client.get_property("$user_state") === "identified" &&
+        client.get_distinct_id() !== id)
+    )
+      client.reset();
     identifiedId = id;
     client.identify(id);
   } catch {

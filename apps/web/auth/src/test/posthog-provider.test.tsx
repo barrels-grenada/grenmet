@@ -43,6 +43,7 @@ const posthog = vi.hoisted(() => ({
   reset: vi.fn(),
   identify: vi.fn(),
   get_property: vi.fn(),
+  get_distinct_id: vi.fn(),
 }));
 const sdkPath = await vi.hoisted(async () => {
   const { createRequire } = await import("node:module");
@@ -555,4 +556,18 @@ it("the provider identifies a signed-in person and resets once they sign out", a
   posthog.get_property.mockReturnValue("identified");
   view.rerender(mount(null));
   await waitFor(() => expect(posthog.reset).toHaveBeenCalled());
+});
+it("resets a persisted identity of another person before identifying the new one", async () => {
+  accept();
+  await startAnalytics(config);
+  posthog.get_property.mockReturnValue("identified");
+  posthog.get_distinct_id.mockReturnValue(
+    "7c1d9a4e-2b3f-4a5c-8d6e-1f0a9b8c7d6e"
+  );
+  identifyUser(USER);
+  expect(posthog.reset).toHaveBeenCalledTimes(1);
+  expect(posthog.reset.mock.invocationCallOrder[0]).toBeLessThan(
+    posthog.identify.mock.invocationCallOrder[0] ?? 0
+  );
+  expect(posthog.identify).toHaveBeenCalledWith(USER);
 });

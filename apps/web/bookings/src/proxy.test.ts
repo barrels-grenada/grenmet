@@ -63,7 +63,7 @@ describe("proxy", () => {
     const response = await proxy(request("/studio/settings?tab=hours"));
     expect(response.status).toBe(307);
     const location = new URL(response.headers.get("location") ?? "");
-    expect(location.pathname).toBe("/signin");
+    expect(location.pathname).toBe("/auth/start");
     expect(location.searchParams.get("returnTo")).toBe(
       "/studio/settings?tab=hours"
     );
@@ -78,7 +78,7 @@ describe("proxy", () => {
       const response = await proxy(request(path));
       expect(response.status).toBe(307);
       expect(new URL(response.headers.get("location") ?? "").pathname).toBe(
-        "/signin"
+        "/auth/start"
       );
     }
   });

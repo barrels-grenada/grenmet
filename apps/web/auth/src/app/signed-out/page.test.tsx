@@ -60,6 +60,9 @@ beforeEach(() => {
   exchangeSessionForAccessToken.mockResolvedValue({});
 });
 
+const ALL_APPS = /all apps/u;
+const SIGNED_OUT_OF = /^You signed out of /u;
+
 describe("/signed-out", () => {
   it("says which app was left and offers to sign out everywhere", async () => {
     readSessionCookie.mockResolvedValue("account-session");
@@ -102,12 +105,31 @@ describe("/signed-out", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("treats a missing account session as signed out of everything", async () => {
+  it("does not say all apps when one app was left and the account session is gone", async () => {
     readSessionCookie.mockResolvedValue(null);
     await show({ app: "events" });
+    expect(screen.queryByText(ALL_APPS)).toBeNull();
+    expect(screen.getByRole("heading", { name: SIGNED_OUT_OF })).toBeTruthy();
+  });
+
+  it("says only 'signed out' when no app is named and nothing is signed in", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    await show({});
     expect(
-      screen.getByRole("heading", { name: "You're signed out of all apps" })
+      screen.getByRole("heading", { name: "You're signed out" })
     ).toBeTruthy();
+  });
+
+  it("sizes every button and link to at least 44 px", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    await show({ app: "gaa-admin" });
+    const controls = [
+      ...document.querySelectorAll("a, button"),
+    ] as HTMLElement[];
+    expect(controls.length).toBeGreaterThan(0);
+    for (const control of controls) {
+      expect(control.className).toContain("min-h-11");
+    }
   });
 
   it("does not claim you are still signed in when the cookie's session was revoked", async () => {
@@ -116,9 +138,7 @@ describe("/signed-out", () => {
       throw new FakeAuthApiError(401);
     });
     await show({ app: "gaa-admin" });
-    expect(
-      screen.getByRole("heading", { name: "You're signed out of all apps" })
-    ).toBeTruthy();
+    expect(screen.queryByText(ALL_APPS)).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
@@ -139,12 +159,10 @@ describe("a phone app's Sign out (device=1, ADR-0086)", () => {
     expect(fetchAppLabel).toHaveBeenCalledWith("salesbus", 1500);
   });
 
-  it("says nothing is signed in when the account session is already gone", async () => {
+  it("does not claim all apps when the account session is already gone", async () => {
     readSessionCookie.mockResolvedValue(null);
     await show({ app: "salesbus", device: "1" });
-    expect(
-      screen.getByRole("heading", { name: "You're signed out of all apps" })
-    ).toBeTruthy();
+    expect(screen.queryByText(ALL_APPS)).toBeNull();
     expect(fetchAppLabel).not.toHaveBeenCalled();
   });
 

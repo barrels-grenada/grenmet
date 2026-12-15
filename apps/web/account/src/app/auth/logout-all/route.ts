@@ -24,7 +24,7 @@ export async function POST(): Promise<NextResponse> {
     }
   }
 
-  const response = NextResponse.redirect(getSignedOutUrl(), 303);
+  const response = NextResponse.redirect(getSignedOutUrl({ all: true }), 303);
   clearSessionCookieOnResponse(config, response);
   return response;
 }

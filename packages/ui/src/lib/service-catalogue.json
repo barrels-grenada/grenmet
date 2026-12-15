@@ -2225,7 +2225,7 @@
         },
         "production": {
           "origin": "https://janitor.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",

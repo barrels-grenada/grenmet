@@ -42,7 +42,7 @@ import { reportError } from "./report-error";
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 const RECENT = 25;
 
-function orgClient(accessToken: string, organisationId: string) {
+export function orgClient(accessToken: string, organisationId: string) {
   const config = getAuthConfig();
   // An isolated instance keeps one user's bearer token out of shared server state.
   const client = createClient({

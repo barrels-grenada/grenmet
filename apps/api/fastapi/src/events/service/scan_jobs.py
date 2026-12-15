@@ -11,7 +11,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import grants
@@ -212,3 +212,23 @@ async def _may_open(db: AsyncSession, user_id: uuid.UUID, organisation_id: str) 
     return await grants.has_org_permission(
         db, membership=found.membership, permission_key=DOOR_KEY
     )
+
+
+async def purge_grants(db: AsyncSession, *, now: datetime | None = None) -> int:
+    """Delete grants that are redeemed or expired (daily job, #4002). A deleted link
+    answers the same 410 as a used one. Jobs stay: the device key derives from the
+    job id. Idempotent; commits per batch of 500."""
+    now = now or utc_now()
+    total = 0
+    while True:
+        ids = (
+            select(ScanGrant.id)
+            .where(or_(ScanGrant.redeemed_at.is_not(None), ScanGrant.expires_at < now))
+            .limit(500)
+        )
+        result = await db.execute(delete(ScanGrant).where(ScanGrant.id.in_(ids)))
+        await db.commit()
+        count = int(getattr(result, "rowcount", 0) or 0)
+        total += count
+        if count < 500:
+            return total

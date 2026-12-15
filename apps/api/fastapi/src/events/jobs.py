@@ -84,3 +84,23 @@ async def backfill_event_buyer_contacts(ctx: dict[str, Any]) -> int:
         ctx.get("job_id", ""),
     )
     return page.linked
+
+
+@monitored(schedule="40 3 * * *", checkin_margin=30, max_runtime=30)
+async def purge_scan_grants(ctx: dict[str, Any]) -> int:
+    """Delete used and expired Scan grant links (#4002). Idempotent and batched."""
+    from src.database import async_session_factory
+    from src.events.service import scan_jobs
+
+    async with async_session_factory() as session:
+        try:
+            deleted = await scan_jobs.purge_grants(session)
+        except Exception:
+            await operational_metrics.record_job(
+                ctx.get("redis"), "purge_scan_grants", str(ctx.get("job_id", "")), False
+            )
+            raise
+    await operational_metrics.record_job(
+        ctx.get("redis"), "purge_scan_grants", str(ctx.get("job_id", "")), True
+    )
+    return deleted

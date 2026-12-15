@@ -15,6 +15,7 @@ from src.auth.config import auth_settings
 from src.events import scan_keys
 from src.events.config import events_settings
 from src.events.models import ScanGrant, ScanJob
+from src.events.service import scan_jobs
 from src.main import app
 from src.organisations import service as organisations
 from src.organisations.models import (
@@ -24,7 +25,6 @@ from src.organisations.models import (
 )
 from src.utils import signed_token
 from src.utils.datetime import utc_now
-from src.worker import retention
 from tests.events.support import SessionFactory, activity_rows
 from tests.events.test_paid_orders import Shop, _shop, make_user
 from tests.organisations.support import headers_for, make_org
@@ -383,7 +383,7 @@ async def test_ending_needs_the_door_key_and_the_right_organisation(
 
 
 @pytest.mark.asyncio
-async def test_retention_deletes_expired_and_used_grants_and_keeps_live_ones(
+async def test_purge_deletes_expired_and_used_grants_and_keeps_live_ones(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db)
@@ -400,8 +400,7 @@ async def test_retention_deletes_expired_and_used_grants_and_keeps_live_ones(
         assert grant is not None
         grant.expires_at = utc_now() - timedelta(hours=2)
         await events.commit()
-    result = await retention.purge_expired(session=db_async)
-    assert result.scan_grants == 2
+    assert await scan_jobs.purge_grants(db_async) == 2
     async with events_db() as events:
         left = (await events.scalars(select(ScanGrant.job_id))).all()
         assert left == [uuid.UUID(live["job_id"])]

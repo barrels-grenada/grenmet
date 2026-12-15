@@ -54,6 +54,7 @@ from src.contacts import service as contacts_service
 from src.database import async_session_factory
 from src.events import dependencies as events_deps
 from src.events.config import events_settings
+from src.events.models import ScanJob
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.hr.models import Organisation
@@ -458,6 +459,21 @@ async def events_listing(w: World) -> Params:
     shop = await _shop(w.db, w.events, apps=APPS)
     _use_tenant_org(w, shop)
     return {"listing_id": str(shop.listing_id)}
+
+
+async def events_scan_job(w: World) -> Params:
+    shop = await _shop(w.db, w.events, apps=APPS)
+    _use_tenant_org(w, shop)
+    async with w.events() as events:
+        job = ScanJob(
+            listing_id=shop.listing_id,
+            organisation_id=shop.organisation_id,
+            created_by=shop.owner.id,
+        )
+        events.add(job)
+        await events.commit()
+        job_id = job.id
+    return {"listing_id": str(shop.listing_id), "job_id": str(job_id)}
 
 
 async def events_order(w: World) -> Params:
@@ -1372,6 +1388,11 @@ CASES: list[Case] = [
         {"confirm": True},
     ),
     Case("POST", f"{EO}/events/{{listing_id}}/scan-jobs", events_listing),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/end",
+        events_scan_job,
+    ),
     Case("GET", f"{EO}/events/{{listing_id}}/orders", events_listing),
     Case("GET", f"{EO}/orders/{{order_id}}", events_order),
     Case("POST", f"{EO}/orders/{{order_id}}/cancel", events_order, {}),

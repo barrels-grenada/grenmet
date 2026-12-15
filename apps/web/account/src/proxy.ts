@@ -111,7 +111,7 @@ function route(
   }
   if (isPublicPath(pathname)) return next();
   if (!request.cookies.get(env.ACCOUNT_SESSION_COOKIE_NAME)?.value) {
-    const signInUrl = new URL("/auth/start", request.url);
+    const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
     return withCsp(NextResponse.redirect(signInUrl));
   }

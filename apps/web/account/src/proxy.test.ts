@@ -50,7 +50,7 @@ describe("proxy", () => {
     const response = proxy(request("/?tab=photo"));
     expect(response.status).toBe(307);
     const location = new URL(response.headers.get("location") ?? "");
-    expect(location.pathname).toBe("/auth/start");
+    expect(location.pathname).toBe("/signin");
     expect(location.searchParams.get("returnTo")).toBe("/?tab=photo");
   });
 

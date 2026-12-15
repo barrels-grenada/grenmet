@@ -7,11 +7,13 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from cryptography.fernet import Fernet
 from pydantic import SecretStr
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
+from src.auth import totp
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import create_access_token
@@ -36,6 +38,14 @@ from tests.organisations.support import headers_for, make_org
 ORG = "/api/v1/events/org"
 REDEEM = "/api/v1/events/me/scan-grants/redeem"
 SIGNING_KEY = "scan-signing-test-key-0123456789abcdef"
+
+
+@pytest.fixture(autouse=True)
+def _totp_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """So a test can enrol an authenticator for a ticketing session."""
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -443,16 +453,29 @@ def _close_window(listing: Listing) -> None:
 
 
 async def _app_headers(
-    db: AsyncSession, user: User, app: str, *, role_key: str | None
+    db: AsyncSession,
+    user: User,
+    app: str,
+    *,
+    role_key: str | None,
+    mfa: bool = False,
 ) -> dict[str, str]:
-    """A live app session as the app's own sign-in creates it."""
+    """A live app session as the app's own sign-in creates it; ``mfa`` enrols an
+    authenticator and stamps the session as passed."""
     row = await db.get(User, user.id)
     assert row is not None
+    if mfa:
+        row.totp_secret = totp.encrypt_secret(totp.generate_secret())
+        row.totp_enabled = True
     if role_key is not None:
         role, _ = await make_role_with_permission(db, role_key)
         await assign_role(db, user=row, role=role)
     session_row, _ = await auth_service.create_session(
-        session=db, user=row, app_name=app, enforce_approval=False
+        session=db,
+        user=row,
+        app_name=app,
+        enforce_approval=False,
+        mfa_verified_at=utc_now() if mfa else None,
     )
     await db.commit()
     token = create_access_token(
@@ -484,7 +507,7 @@ async def test_redeem_accepts_a_ticketing_session_and_a_pending_registration(
     row.registration_pending = True
     await db_async.commit()
     headers = await _app_headers(
-        db_async, door, "ticketing", role_key="app.ticketing.access"
+        db_async, door, "ticketing", role_key="app.ticketing.access", mfa=True
     )
     opened = await _redeem(headers, created["grant_token"])
     assert opened.status_code == 200, opened.text
@@ -521,7 +544,7 @@ async def test_a_ticketing_session_of_another_organisations_member_is_refused(
         apps=("events",),
     )
     headers = await _app_headers(
-        db_async, outsider, "ticketing", role_key="app.ticketing.access"
+        db_async, outsider, "ticketing", role_key="app.ticketing.access", mfa=True
     )
     refused = await _redeem(headers, created["grant_token"])
     assert refused.status_code == 403

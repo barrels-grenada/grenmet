@@ -49,7 +49,7 @@ from src.auth.constants import (
 )
 from src.auth.models import Role, User
 from src.auth.models import Session as LoginSession
-from src.auth.privileged_mfa import require_privileged_mfa
+from src.auth.privileged_mfa import require_mfa_session, require_privileged_mfa
 from src.auth.utils import decode_access_token
 from src.config import Settings, get_settings
 from src.database import async_session_factory
@@ -226,7 +226,6 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     await require_live_token_session(session, token)
     await require_fresh_account_session(session, token)
     user = await get_authenticated_user(session, user_id)
-    from src.auth.privileged_mfa import require_privileged_mfa
 
     await require_privileged_mfa(session, user, token=token)
     # ADR-0037: the opaque database ID only, never name or email.
@@ -272,7 +271,6 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
         allow_unapproved=app is not None,
         session_app=app,
     )
-    from src.auth.privileged_mfa import require_privileged_mfa
 
     if app is None:
         await require_privileged_mfa(session, user, token=token)
@@ -352,9 +350,10 @@ async def get_scan_user(session: SessionDep, token: TokenDep) -> User:
     user = await _own_account_any_user(session, token, SCAN_APPS)
     app = _token_app_claim(token)
     if app == "ticketing":
-        # As the ticketing organiser routes do (``get_own_account_user``): the app is
-        # privileged, so every request needs a session that passed the authenticator.
-        await require_privileged_mfa(session, user, token=token, app_key=app)
+        # As the ticketing routes do (``require_ticketing_app_user``): the app is
+        # privileged for everyone, so every request, ordinary door staff included,
+        # needs an enrolled authenticator and a session that passed it.
+        await require_mfa_session(session, user, token=token, app_key=app)
     return user
 
 

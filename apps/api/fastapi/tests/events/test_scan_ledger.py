@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
+from cryptography.fernet import Fernet
 from pydantic import SecretStr
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,6 +35,14 @@ from tests.organisations.support import headers_for, make_org
 ORG = "/api/v1/events/org"
 ME = "/api/v1/events/me"
 SIGNING_KEY = "scan-signing-test-key-0123456789abcdef"
+
+
+@pytest.fixture(autouse=True)
+def _totp_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """So a test can enrol an authenticator for a ticketing session."""
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -685,12 +694,16 @@ async def test_a_ticketing_session_may_list_and_sync(
     events_db: SessionFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "disabled")
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
     shop = await _shop(db_async, events_db)
     job = await _job(shop)
     code = await _ticket(events_db, shop)
     headers = await _app_headers(
-        db_async, shop.owner, "ticketing", role_key="app.ticketing.access"
+        db_async,
+        shop.owner,
+        "ticketing",
+        role_key="app.ticketing.access",
+        mfa=True,
     )
     listed = await _list(shop, job, headers=headers)
     assert listed.status_code == 200, listed.text
@@ -706,7 +719,7 @@ async def test_a_ticketing_token_without_the_app_access_is_401(
     events_db: SessionFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "disabled")
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
     shop = await _shop(db_async, events_db)
     job = await _job(shop)
     headers = await _app_headers(db_async, shop.owner, "ticketing", role_key=None)
@@ -720,8 +733,8 @@ async def test_a_privileged_ticketing_session_without_the_authenticator_is_refus
     events_db: SessionFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The same per-request check as the ticketing organiser routes: a privileged
-    person (here a superuser) whose session did not pass the authenticator."""
+    """The same per-request check as the ticketing routes: a superuser whose session
+    did not pass the authenticator."""
     monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
     shop = await _shop(db_async, events_db)
     job = await _job(shop)
@@ -730,8 +743,26 @@ async def test_a_privileged_ticketing_session_without_the_authenticator_is_refus
     row.is_superuser = True
     await db_async.commit()
     headers = await _app_headers(db_async, shop.owner, "ticketing", role_key=None)
-    refused = await _list(shop, job, headers=headers)
-    assert refused.status_code in (401, 403), refused.text
+    assert (await _list(shop, job, headers=headers)).status_code == 403
+    assert (await _sync(shop, job, [], headers=headers)).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_ordinary_door_staff_on_an_unverified_ticketing_session_are_refused(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Not privileged, only a door member: the ticketing app still needs a session that
+    passed the authenticator (``require_mfa_session`` is not skipped for them)."""
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    headers = await _app_headers(
+        db_async, shop.owner, "ticketing", role_key="app.ticketing.access", mfa=False
+    )
+    assert (await _list(shop, job, headers=headers)).status_code == 403
+    assert (await _sync(shop, job, [], headers=headers)).status_code == 403
 
 
 @pytest.mark.asyncio

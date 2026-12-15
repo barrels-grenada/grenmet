@@ -29,6 +29,9 @@ vi.mock("@/components/dash/door-console", () => ({
 vi.mock("@/components/dash/open-scan", () => ({
   OpenScan: () => <p>Open Scan control</p>,
 }));
+vi.mock("@/components/dash/volunteer-invites", () => ({
+  VolunteerInvites: () => <p>Volunteer links control</p>,
+}));
 vi.mock("@/components/dash/dash-shell", () => ({
   DashShell: (props: { children: ReactNode }) => {
     shell(props);
@@ -61,6 +64,7 @@ describe("Door page", () => {
     render(await show());
     expect(screen.getByRole("heading", { name: "Door" })).toBeInTheDocument();
     expect(screen.getByText("Open Scan control")).toBeInTheDocument();
+    expect(screen.getByText("Volunteer links control")).toBeInTheDocument();
     expect(shell).toHaveBeenCalledWith(
       expect.objectContaining({
         active: "door",

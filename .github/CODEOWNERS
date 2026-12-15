@@ -19,6 +19,7 @@
 
 # CI, repository rules, git hooks, secret scanning.
 /.github/                        @Marcus100
+/.github/workflows/              @Marcus100
 /.husky/                         @Marcus100
 /.gitleaks.toml                  @Marcus100
 CODEOWNERS                       @Marcus100

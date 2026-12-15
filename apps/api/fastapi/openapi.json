@@ -160905,6 +160905,18 @@
             ],
             "title": "Wigos Id"
           },
+          "aerodrome_icao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerodrome Icao"
+          },
           "source_kind": {
             "$ref": "#/components/schemas/StationCreatePropertiesSourceKindEnum"
           },
@@ -160968,6 +160980,18 @@
             ],
             "title": "Wigos Id",
             "description": "WIGOS identifier, for example 0-20000-0-78958."
+          },
+          "aerodrome_icao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerodrome Icao",
+            "description": "ICAO location indicator of the station's aerodrome, used in the METAR the register builds; null uses the default TGPY."
           },
           "source_kind": {
             "$ref": "#/components/schemas/StationCreatePropertiesSourceKindEnum"
@@ -161211,6 +161235,18 @@
               }
             ],
             "title": "Wigos Id"
+          },
+          "aerodrome_icao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerodrome Icao"
           },
           "source_kind": {
             "anyOf": [

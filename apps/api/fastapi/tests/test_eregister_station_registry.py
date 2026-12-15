@@ -423,3 +423,38 @@ def test_the_0007_migration_is_additive_and_reversible(
         assert connection.execute(index).scalar_one() == 0
         command.upgrade(config, "head")
         assert connection.execute(columns).scalar_one() == 2
+
+
+async def test_aerodrome_is_seeded_for_78958_and_drives_the_expected_metar(
+    staff_client: httpx.AsyncClient,
+) -> None:
+    [station] = (await staff_client.get(URL)).json()["stations"]
+    assert station["aerodrome_icao"] == "TGPY"
+    created = await staff_client.post(
+        URL, json={**AWS, "station_id": "78959", "aerodrome_icao": "TFFR"}
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["aerodrome_icao"] == "TFFR"
+    validate = "/api/v1/eregister/observations/validate-synop"
+    row = {**base.PAPER_ROW, "station_id": "78959"}
+    checked = await staff_client.post(validate, json={"workbook": row})
+    assert checked.status_code == 200, checked.text
+    assert checked.json()["expected_metar"].startswith("METAR TFFR ")
+    # A station with no aerodrome set keeps the default.
+    await staff_client.post(
+        URL, json={**AWS, "station_id": "78960", "wigos_id": "0-20000-0-99002"}
+    )
+    row = {**base.PAPER_ROW, "station_id": "78960"}
+    checked = await staff_client.post(validate, json={"workbook": row})
+    assert checked.json()["expected_metar"].startswith("METAR TGPY ")
+
+
+async def test_aerodrome_format_is_validated_and_can_be_changed(
+    staff_client: httpx.AsyncClient,
+) -> None:
+    bad = await staff_client.post(URL, json={**AWS, "aerodrome_icao": "tg"})
+    assert bad.status_code == 422
+    await staff_client.post(URL, json=AWS)
+    changed = await staff_client.patch(f"{URL}/AWS-1", json={"aerodrome_icao": "TGPY"})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["aerodrome_icao"] == "TGPY"

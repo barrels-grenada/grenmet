@@ -15,6 +15,7 @@ export type StationCreate = {
   station_id: string;
   name?: string | null;
   wigos_id?: string | null;
+  aerodrome_icao?: string | null;
   source_kind: StationCreatePropertiesSourceKindEnum;
   /**
    * @description Manual stations only; omitted means all 24 hours.

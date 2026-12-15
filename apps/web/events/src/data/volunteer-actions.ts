@@ -141,6 +141,9 @@ export async function createVolunteerInvite(
       ...(await apiOptions(context.accessToken)),
       headers: { "X-Barrels-Organisation": context.organisationId },
     };
+    // Two first taps at the same moment can each find no open job and each make
+    // one. That is harmless: both jobs are open for the same event, each invite
+    // belongs to exactly one, and the list reuses the newest from then on.
     const existing = await eventsOrgListScanVolunteerInvites({
       ...options,
       path: { listing_id: parsed.data },

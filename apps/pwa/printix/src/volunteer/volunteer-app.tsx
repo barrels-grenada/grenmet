@@ -98,10 +98,21 @@ export function VolunteerApp({ apiOrigin }: VolunteerAppProps) {
     );
   }
 
+  function forget() {
+    forgetInvite(browserLocalStorage());
+    secret.current = null;
+    setPhase({ kind: "no-link" });
+  }
+
   return (
     <main className={PAGE}>
       <Heading />
       <Body onRetry={open} phase={phase} />
+      {phase.kind === "no-link" ? null : (
+        <button className={BUTTON_SECONDARY} onClick={forget} type="button">
+          Forget this link
+        </button>
+      )}
     </main>
   );
 }

@@ -365,3 +365,20 @@ async def test_list_is_org_scoped(
     stranger = await make_user(db_async)
     denied = await _list(theirs, user=stranger, org=theirs.organisation_id)
     assert denied.status_code in (403, 404)
+
+
+@pytest.mark.asyncio
+async def test_list_offers_no_job_once_the_event_is_over(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop, job_id, _ = await _ready(db_async, events_db)
+    assert (await _list(shop)).json()["open_job_id"] == job_id
+    async with events_db() as events:
+        listing = await events.get(Listing, shop.listing_id)
+        assert listing is not None
+        listing.starts_at = utc_now() - timedelta(hours=10)
+        listing.ends_at = utc_now() - timedelta(hours=5)
+        await events.commit()
+    body = (await _list(shop)).json()
+    assert body["open_job_id"] is None
+    assert len(body["invites"]) == 1

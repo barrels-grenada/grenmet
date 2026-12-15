@@ -42,7 +42,7 @@ export interface SessionStorageLike {
   setItem: (key: string, value: string) => void;
 }
 
-/** This browser's localStorage, or null where it blocks it. Holds only the not-secret fresh-sign-in flag. */
+/** This browser's localStorage, or null where it blocks it. Holds the not-secret fresh-sign-in flag, and the volunteer screen's invite secret and device id (`src/volunteer/invite.ts`). */
 export function browserLocalStorage(): SessionStorageLike | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;

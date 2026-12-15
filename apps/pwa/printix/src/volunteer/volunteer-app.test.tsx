@@ -115,6 +115,20 @@ describe("VolunteerApp", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it("forgets the saved link but keeps the device id", async () => {
+    answer(403);
+    render(<VolunteerApp apiOrigin={ORIGIN} />);
+    await screen.findByText(OTHER_PHONE);
+    const device = window.localStorage.getItem(DEVICE_KEY);
+    fireEvent.click(screen.getByRole("button", { name: "Forget this link" }));
+    expect(window.localStorage.getItem(INVITE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(DEVICE_KEY)).toBe(device);
+    expect(screen.getByText(NEEDS_LINK)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Forget this link" })
+    ).toBeNull();
+  });
+
   it("says so when the build is not connected", () => {
     render(<VolunteerApp apiOrigin="" />);
     expect(screen.getByRole("alert")).toHaveTextContent(NOT_CONNECTED);

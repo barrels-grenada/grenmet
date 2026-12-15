@@ -107,21 +107,28 @@ async def list_invites(
 ) -> scan_schemas.VolunteerInviteList:
     """Every volunteer link of one event (newest first) and its open job, if any."""
     listing = await db.scalar(
-        select(Listing.id)
+        select(Listing)
         .join(Organiser, Organiser.id == Listing.organiser_id)
         .where(Listing.id == listing_id, Organiser.organisation_id == organisation_id)
     )
     if listing is None:
         raise EventsNotFound("Event not found")
-    open_job = await db.scalar(
-        select(ScanJob.id)
-        .where(
-            ScanJob.listing_id == listing_id,
-            ScanJob.organisation_id == organisation_id,
-            ScanJob.state == "open",
+    # Only a job a new invite can still go on: create_invite refuses once the
+    # event's end plus the grace has passed, so a stale job is not offered.
+    usable = listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES) > utc_now()
+    open_job = (
+        None
+        if not usable
+        else await db.scalar(
+            select(ScanJob.id)
+            .where(
+                ScanJob.listing_id == listing_id,
+                ScanJob.organisation_id == organisation_id,
+                ScanJob.state == "open",
+            )
+            .order_by(ScanJob.created_at.desc())
+            .limit(1)
         )
-        .order_by(ScanJob.created_at.desc())
-        .limit(1)
     )
     rows = (
         await db.scalars(

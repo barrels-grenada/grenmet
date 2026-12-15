@@ -15,7 +15,19 @@ DOMAIN = Domain(
         # Platform — feature flags (ADR-0020)
         PermissionDef(
             "feature_flags.manage",
-            "Create, change and delete feature flags and their audience rules",
+            "Umbrella key kept for existing roles; the routes check read, write and delete",
+        ),
+        PermissionDef(
+            "feature_flags.read",
+            "List feature flags, see their audience rules, stale list and change history",
+        ),
+        PermissionDef(
+            "feature_flags.write",
+            "Create feature flags and change their audience, switch and metadata",
+        ),
+        PermissionDef(
+            "feature_flags.delete",
+            "Delete a feature flag",
         ),
     ),
 )

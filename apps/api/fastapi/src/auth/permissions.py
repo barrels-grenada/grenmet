@@ -78,6 +78,14 @@ USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
 # migration hremploymentrostersplits20261217 copies them to existing roles.
 EMPLOYMENT_SPLIT_KEYS: tuple[str, ...] = ("hr.employment.transfer", "hr.employment.end")
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
+# Single-action keys split from ``feature_flags.manage`` (#3424): read, write and
+# delete. Holders of manage hold all three (migration featureflagkeysplits20261220
+# copies existing roles).
+FEATURE_FLAG_SPLIT_KEYS: tuple[str, ...] = (
+    "feature_flags.read",
+    "feature_flags.write",
+    "feature_flags.delete",
+)
 # Account-administration keys whose holders always need an authenticator and are
 # never set up by another manager (sign-in setup ceiling, account security page).
 USER_ADMIN_KEYS: tuple[str, ...] = ("user.manage", *USER_MANAGE_SPLIT_KEYS)
@@ -109,6 +117,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "platform.logs.read",
             "organisations.api_keys.read",
             "feature_flags.manage",
+            *FEATURE_FLAG_SPLIT_KEYS,
         ),
     ),
     "console-staff": (

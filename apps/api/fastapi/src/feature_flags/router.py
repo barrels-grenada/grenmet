@@ -109,7 +109,7 @@ async def evaluate_for_me(*, session: SessionDep, user: AccountUser) -> Any:
 async def list_flags(
     *, session: SessionDep, admin: AdminUser, pagination: PaginationDep
 ) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.manage")
+    require_permission(current_user=admin, permission_key="feature_flags.read")
     rows, total = await service.list_flags(
         session, offset=pagination.skip, limit=pagination.limit
     )
@@ -127,7 +127,7 @@ async def list_flags(
     responses={**AUTHENTICATED},
 )
 async def list_stale_flags(*, session: SessionDep, admin: AdminUser) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.manage")
+    require_permission(current_user=admin, permission_key="feature_flags.read")
     rows = await service.list_stale(session)
     return FeatureFlagAdminList(
         data=[service.to_admin(r) for r in rows], count=len(rows)
@@ -148,7 +148,7 @@ async def list_stale_flags(*, session: SessionDep, admin: AdminUser) -> Any:
 async def create_flag(
     *, session: SessionDep, admin: StepUpAdminUser, payload: FeatureFlagCreate
 ) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.manage")
+    require_permission(current_user=admin, permission_key="feature_flags.write")
     flag = await service.create_flag(session, admin, payload)
     await session.commit()
     service.clear_cache()
@@ -165,7 +165,7 @@ async def create_flag(
 async def get_flag(
     *, session: SessionDep, admin: AdminUser, flag_id: str = FlagId
 ) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.manage")
+    require_permission(current_user=admin, permission_key="feature_flags.read")
     return service.to_admin(await service.get_flag(session, flag_id))
 
 
@@ -186,7 +186,7 @@ async def update_flag(
     payload: FeatureFlagUpdate,
     flag_id: str = FlagId,
 ) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.manage")
+    require_permission(current_user=admin, permission_key="feature_flags.write")
     flag = await service.update_flag(session, admin, flag_id, payload)
     await session.commit()
     service.clear_cache()
@@ -203,7 +203,7 @@ async def update_flag(
 async def delete_flag(
     *, session: SessionDep, admin: StepUpAdminUser, flag_id: str = FlagId
 ) -> None:
-    require_permission(current_user=admin, permission_key="feature_flags.manage")
+    require_permission(current_user=admin, permission_key="feature_flags.delete")
     await service.delete_flag(session, admin, flag_id)
     await session.commit()
     service.clear_cache()

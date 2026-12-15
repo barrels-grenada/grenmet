@@ -8,7 +8,7 @@ from src.auth.policy import has_permission
 
 from .models import FeatureFlag
 
-PERMISSION = "feature_flags.manage"
+PERMISSION = "feature_flags.read"
 
 
 async def _flag_manager(_session: AsyncSession, actor: User, _entity_id: str) -> bool:

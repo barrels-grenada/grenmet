@@ -5,8 +5,26 @@
 tunnel: TUNNEL_UUID
 credentials-file: /home/CHANGEME/.cloudflared/TUNNEL_UUID.json
 
+# Rules match top to bottom; `path` is a regular expression.
 ingress:
-  # Staging names first (bring-up), production names after the smoke checks pass.
+  # --- SURFACE: second layer behind nginx, which also returns 404 for /data/ ---
+  - hostname: surface.staging.barrels.gd
+    path: ^/data/
+    service: http_status:404
+  - hostname: surface.barrels.gd
+    path: ^/data/
+    service: http_status:404
+  # --- wis2box: only the UI, /oapi and /data (signed by wis2box-auth) go public ---
+  # /wis2box-incoming/ is the MinIO S3 write endpoint, /wis2box-webapp/ is the
+  # admin app, /mqtt is the broker websocket, /sns is internal.
+  - hostname: wis2box.staging.barrels.gd
+    path: ^/(wis2box-incoming|wis2box-webapp|mqtt|sns)(/|$)
+    service: http_status:404
+  - hostname: wis2box.barrels.gd
+    path: ^/(wis2box-incoming|wis2box-webapp|mqtt|sns)(/|$)
+    service: http_status:404
+  # --- routes ---
+  # STAGING NAMES: delete these two entries (and their DNS routes) after promotion.
   - hostname: surface.staging.barrels.gd
     service: http://127.0.0.1:8081
   - hostname: wis2box.staging.barrels.gd

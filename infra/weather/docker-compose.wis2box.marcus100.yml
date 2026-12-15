@@ -2,12 +2,14 @@
 #   wis2box/docker-compose.yml, wis2box/docker-compose.monitoring.yml,
 #   docker-compose.wis2box.yml, docker-compose.wis2box-images.yml, then this file.
 # No Traefik, no LAN ports: the host cloudflared tunnel connects to the loopback
-# port below. MQTT stays internal; global WIS2 is off until the owner says so.
+# port below. The tunnel (cloudflared/config.yml.example) exposes only the UI and
+# OGC API paths; /wis2box-incoming/ (MinIO S3), /wis2box-webapp/, /mqtt and /sns
+# are answered 404 there and stay reachable locally only. The wis2box nginx still
+# serves them on 127.0.0.1:8082. Global WIS2 is off until the owner says so.
+# The logging driver is NOT overridden: monitoring.yml sends every service's logs
+# to Loki through its Docker driver (Grafana depends on that).
 x-cap: &cap
   restart: unless-stopped
-  logging:
-    driver: json-file
-    options: {max-size: "10m", max-file: "3"}
 
 services:
   elasticsearch:
@@ -57,6 +59,9 @@ services:
       - "127.0.0.1:${WIS2BOX_LOCAL_PORT:-8082}:80"
     networks: !override [default]
     labels: !reset []
+    # Client address from the tunnel; trusted only from the Docker bridge.
+    volumes:
+      - ../infra/weather/wis2box-realip.marcus100.conf:/etc/nginx/conf.d/00-realip.conf:ro
   loki:
     <<: *cap
     mem_limit: 96m

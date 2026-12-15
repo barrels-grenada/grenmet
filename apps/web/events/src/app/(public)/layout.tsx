@@ -6,14 +6,20 @@ import {
   SiteHeader,
 } from "@/components/site/site-chrome";
 import { getViewer } from "@/data/viewer";
+import { getSession } from "@/lib/session";
 
 export default async function PublicLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const viewer = await getViewer();
+  const session = await getSession();
 
   return (
-    <PostHogProvider app="events" privacyHref="/privacy">
+    <PostHogProvider
+      app="events"
+      privacyHref="/privacy"
+      userId={session?.userId ?? null}
+    >
       <SiteHeader viewer={viewer} />
       {/* The wrapper gives the footer room above a fixed phone buy bar. */}
       <div className={BUY_BAR_SPACE_CLASS}>

@@ -128,6 +128,7 @@ jobs:
           BOOKINGS_SELF_SIGNUP_ENABLED: ${{ vars.BOOKINGS_SELF_SIGNUP_ENABLED }}
           # Turnstile on the Events ticket claim (#2349). Unset is off.
           EVENTS_TURNSTILE_ENABLED: ${{ vars.EVENTS_TURNSTILE_ENABLED }}
+          PUBLIC_CLIENT_EMAIL_CODE_ENABLED: ${{ vars.PUBLIC_CLIENT_EMAIL_CODE_ENABLED }}
           # Production emergency switch (#2665): true lets production deploy and report
           # ready without the bot check requirement. Unset is off; remove it afterwards.
           TURNSTILE_EMERGENCY_OFF: ${{ vars.TURNSTILE_EMERGENCY_OFF }}

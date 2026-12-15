@@ -2131,6 +2131,54 @@ test("EVENTS_SCAN_SIGNING_KEY renders empty by default, needs 32 characters with
   assert.ok(api.includes(line));
 });
 
+test("PUBLIC_CLIENT_EMAIL_CODE_ENABLED renders true unless false, refuses other values, comes from a variable and reaches only the API", () => {
+  for (const [value, expected] of [
+    [undefined, "true"],
+    ["", "true"],
+    ["true", "true"],
+    ["false", "false"],
+  ]) {
+    const { result, output } = render({
+      PUBLIC_CLIENT_EMAIL_CODE_ENABLED: value,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "PUBLIC_CLIENT_EMAIL_CODE_ENABLED"),
+      `PUBLIC_CLIENT_EMAIL_CODE_ENABLED="${expected}"`,
+      String(value)
+    );
+  }
+  for (const value of ["yes", "1", "TRUE", "off", " false"]) {
+    const { result } = render({ PUBLIC_CLIENT_EMAIL_CODE_ENABLED: value });
+    assert.notEqual(result.status, 0, value);
+    assert.ok(result.stderr.includes("PUBLIC_CLIENT_EMAIL_CODE_ENABLED"));
+  }
+
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  const compose = readFileSync(
+    "infra/docker/docker-compose.deploy.yml",
+    "utf8"
+  );
+  const DOLLAR = "$";
+  assert.ok(
+    workflow.includes(
+      `PUBLIC_CLIENT_EMAIL_CODE_ENABLED: ${DOLLAR}{{ vars.PUBLIC_CLIENT_EMAIL_CODE_ENABLED }}`
+    )
+  );
+  assert.equal(
+    workflow.includes("secrets.PUBLIC_CLIENT_EMAIL_CODE_ENABLED"),
+    false
+  );
+  const line = `PUBLIC_CLIENT_EMAIL_CODE_ENABLED: ${DOLLAR}{PUBLIC_CLIENT_EMAIL_CODE_ENABLED:-true}`;
+  const lines = compose.split("\n").filter((entry) => entry.includes(line));
+  assert.equal(lines.length, 1);
+  const api = compose.slice(
+    compose.indexOf("\n  api:\n"),
+    compose.indexOf("\n  redis:\n")
+  );
+  assert.ok(api.includes(line));
+});
+
 const POSTGRES_18 = `postgres:18@sha256:${"f".repeat(64)}`;
 const POSTGRES_17 = `postgres:17@sha256:${"a".repeat(64)}`;
 const VOLUME_SWITCH_PASS =

@@ -473,6 +473,12 @@ def render(config, environment, notices=None):
     if events_turnstile_enabled not in {"", "true", "false"}:
         raise ValueError("EVENTS_TURNSTILE_ENABLED must be true or false")
     values["EVENTS_TURNSTILE_ENABLED"] = "true" if events_turnstile_enabled == "true" else "false"
+    # Phone apps' own email-code sign-in routes (ADR-0086 step 5, #3777). On unless the
+    # GitHub environment variable says false (the API then answers 410 on them).
+    email_code_enabled = environment.get("PUBLIC_CLIENT_EMAIL_CODE_ENABLED", "")
+    if email_code_enabled not in {"", "true", "false"}:
+        raise ValueError("PUBLIC_CLIENT_EMAIL_CODE_ENABLED must be true or false")
+    values["PUBLIC_CLIENT_EMAIL_CODE_ENABLED"] = "false" if email_code_enabled == "false" else "true"
     # Optional: hostnames an Events claim token may be solved on. Empty keeps the
     # API default (the production and staging Events hosts).
     events_hostnames = environment.get("EVENTS_TURNSTILE_HOSTNAMES", "").strip()

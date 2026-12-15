@@ -15,13 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.analytics import sources
 
-from .events import event_for_status, events_for_creation
+from .events import (
+    RESCHEDULE_NOTE_PREFIX,
+    event_for_status,
+    events_for_creation,
+)
 from .models import BookingEvent, BookingStatus
 
 APP = "bookings"
 RESCHEDULED = "booking_rescheduled"
-#: Start of the history note both reschedule paths write (public and studio).
-RESCHEDULE_NOTE = "Rescheduled from "
 
 
 async def events_per_organisation(
@@ -30,7 +32,7 @@ async def events_per_organisation(
     start = datetime.combine(day, time.min)
     creation = BookingEvent.from_status.is_(None)
     same_status = BookingEvent.from_status == BookingEvent.to_status
-    rescheduled = BookingEvent.note.startswith(RESCHEDULE_NOTE)
+    rescheduled = BookingEvent.note.startswith(RESCHEDULE_NOTE_PREFIX)
     rows = (
         await session.execute(
             select(

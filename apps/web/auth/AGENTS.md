@@ -49,6 +49,10 @@ Redis (production requirement): the emailed-code send cap and login lockout coun
 
 Turnstile on the code start step (#959): `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY`, off when empty (docs/env.md). Passkey UI: the staff second step (`/second-step`) and the admin step-up approval page (`/step-up`). Passkeys (ADR-0082, #3093): `/` and `/code` show "Sign in with a passkey" (and email-box autofill) only on a browser that can do passkeys when the API flag is on; `/passkeys/new` is the one-time "Use Face ID or fingerprint" prompt after a code sign-in (offer marker `passkey_offer`, 90 days, no passkey on the account). Ceremony tokens live in the `__Host-passkey_sign_in` and `__Host-passkey_register` cookies, set and cleared only by `app/passkeys/actions.ts`; the routes are called through `authApiFetch` with the api-client schemas.
 
+## Continue link and newsletter box (#3976)
+
+- The email step has an unticked "Send me the Barrels newsletter" box; `emailCodeAction` sends `newsletter_opt_in` only when ticked, and a `browser_nonce` from `lib/code-link-cookies.ts` (host cookie `code_browser`, 10 minutes, also `code_return_to`). `/code/link?token=` only shows a Continue button; `linkSignInAction` posts the token and the cookie value, so another device gets "open this on the device you started on" and nothing is spent. Plain forms, work with scripts off. `/newsletter/confirm?token=` only shows the address and a "Confirm subscription" button (opening it subscribes nobody; the button is the POST), then `/newsletter/confirm/done` offers "Create your Barrels account" (front door, address filled in). Cookies are `__Host-` in production; both pages send `no-referrer`. Never log or report a token.
+
 ## Key conventions
 
 - Look: the Barrels platform (decided 2026-11-15). Shared Barrels tokens from the generated block in `globals.css` (kept in step by `pnpm design-system:sync`), Inter, navy `primary` for the one main action. No `--gm-*` tokens. Signed-out pages never list other organisations' apps: `AuthShell` takes a `sidebar` only on signed-in account pages. Fields are 16px on phones and links keep a 44px tap target.

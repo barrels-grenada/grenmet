@@ -24,6 +24,8 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 - `src/proxy.ts` is closed by default: only `/signin`, `/auth/*` and `/api/*`
   pass without a cookie. Every page needs a session.
 
+- **Newsletter switch (#3976):** the home shows `NewsletterSwitch` (a plain form, `src/app/newsletter/actions.ts`) for a verified account; switching on confirms at once (the mailbox is proven), off never touches a pending row. A failed read hides it.
+
 ## Browser-to-API calls
 
 - The browser calls `/api/v1/*` on this host. `src/app/api/[...path]/route.ts`

@@ -25,7 +25,10 @@ export default async function EmailCodePage({
       <AuthHeading title="Sign in with an email code">
         No password needed. We’ll email you a one-time code.
       </AuthHeading>
-      <EmailCodeForm returnTo={returnTo} />
+      <EmailCodeForm
+        email={readQueryParam(params.email) ?? undefined}
+        returnTo={returnTo}
+      />
       <PasskeySignIn returnTo={returnTo} />
       <MoreWaysToSignIn
         passwordHref={signInPath("/", {

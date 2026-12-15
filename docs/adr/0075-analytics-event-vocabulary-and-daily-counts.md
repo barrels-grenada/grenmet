@@ -8,8 +8,9 @@ supersedes ADR-0045 (analytics stays on free external tools; first-party
 analytics deferred). Uses ADR-0033 (data ownership), ADR-0037 (monitoring
 vendors), ADR-0044 (organisation-scoped permissions) and ADR-0072 (Barrels ID)
 and changes none of them. Where this section differs from the earlier text
-(consent, PostHog mode, retention, the GAA and GMS totals), the decisions
-section wins. Stories: Sprint 4 milestone, under the R1 epic (#3969).
+(identity, consent, PostHog mode, retention, the GAA and GMS totals), the
+decisions section wins. ADR-0072 is amended on one point: analytics identity
+uses the Barrels user ID. Stories: Sprint 4 milestone, under the R1 epic (#3969).
 
 ## Context
 
@@ -92,10 +93,11 @@ it, so both carry only the origin and an allowlisted section name (never an
 id, query or fragment), and `page_referrer` is empty. Raw page URLs are never
 sent to GA4 or PostHog.
 
-**Personal, so consent tier only:** a random `device_id`, created after
-Accept, kept for 183 days and cleared on Decline or withdrawal; later a
-per-app opaque `user_ref` for signed-in people (the per-app identifier of
-ADR-0072), never the account id. Events without either are not personal.
+**Identity:** cookieless counting stores nothing in the browser. At sign-in,
+when analytics is accepted, `identify()` links events to the Barrels user ID,
+one profile across apps (decision 6). Analytics is accepted by default
+outside the EU and UK; EU and UK visitors start on denied. Never the email.
+Anonymous events carry no identifier and are not personal.
 
 **No events at all:** HR, payroll, health, eRegister and the CAP desk, and
 behavioural events on anything aimed at children under 13.
@@ -103,16 +105,14 @@ behavioural events on anything aimed at children under 13.
 ### 2. PostHog: individual consented events
 
 PostHog is the tool for individual events. It may receive exactly: the event
-name, the wrapper fields, that event's allowed properties, and, only after
-Accept, `device_id` (later `user_ref`). The existing cookie-free funnels keep
-sending vocabulary events, now as cookieless counting without consent
-(decision 1). After Decline they still send a random `distinct_id` that
-lives in memory for one page load and is reused for that page load's events
-(`packages/ui/src/lib/funnel-analytics.ts`). It is stored nowhere, is not
-linked across page loads or to an account, and is not a `device_id`, but
-PostHog does receive it. Visitors with Global Privacy Control
-or Do Not Track send nothing. Autocapture, session replay
-and person profiles stay off; replay is a separate later decision.
+name, the wrapper fields, that event's allowed properties and, after sign-in
+with analytics accepted, the Barrels user ID through `identify()`.
+Cookieless counting runs for everyone, including visitors who send Global
+Privacy Control (GPC) or Do Not Track (DNT): no identifier is stored in the
+browser and the IP address is dropped. GPC or DNT only turn off identified
+linking (`identify()`) and GA4 cookies. Autocapture, session replay and
+person profiles for anonymous visitors stay off; replay is a separate later
+decision.
 
 IP rule: the PostHog project discards client IPs (since 5 December 2026) and
 location lookup stays disabled (`$geoip_disable`). Any new PostHog project
@@ -154,7 +154,7 @@ for its own sites.
 | --- | --- |
 | A business (organisation-bound key `analytics.view`, ADR-0044) | Its own rows only |
 | Barrels staff (global key `analytics.read`) | Totals across organisations without names; a named organisation only with a live sharing grant |
-| GAA and GMS | Their own rows only (section 5) |
+| GAA and GMS | Their own rows, like any organisation (section 5) |
 
 No subtraction: a total must not let a grant holder work out another
 organisation's exact count. A Barrels total cell (day range, app, event,
@@ -172,12 +172,13 @@ is owner-reviewed).
 
 ### 5. GAA and GMS
 
-GAA (with GMS) owns its data and Barrels processes it (ADR-0033). Their rows
-carry their organisation, never enter Barrels' anonymous totals (decision 2),
-and are read by Barrels staff only as processor on GAA's instruction. Their
-sites get their own PostHog project, one project per data controller, and the
-weather site and MBIA stay off until it exists. Counts from the weather and
-operations databases are computed there; only the count is copied.
+Every app is tracked, including GAA and GMS, the weather site and MBIA. Their
+rows carry their own organisation (ADR-0033 still applies: they own their
+data and Barrels processes it) and are included in Barrels' totals like any
+other organisation. They may keep their own PostHog project, one per data
+controller; that is a technical separation of data, not an exclusion from
+the totals. Counts from the weather and operations databases are computed
+there; only the count is copied.
 
 ### 6. Slice order
 
@@ -189,7 +190,7 @@ operations databases are computed there; only the count is copied.
 | 3 | Worker pulls daily PostHog totals, one project per data controller | standard |
 | 4 | Cookie-free public ingest endpoint: rate limit, origin allowlist, IP never stored | high |
 | 5 | Dashboards in admin, Studio and the organiser console | standard |
-| 6 | Raw consented events, 35 days, erased with the account (later) | high |
+| 6 | Identified events kept about 24 months and erased with the account; daily totals kept indefinitely (later) | high |
 
 GA4 stays as it is; switching it off is decided once the first-party counts
 are trusted.
@@ -198,24 +199,23 @@ are trusted.
 
 1. **Counting continues for visitors who decline.** PostHog runs cookieless
    and counts everyone: no identifier is stored in the browser and the IP
-   address is dropped. This replaces the in-memory `distinct_id` of section 2
-   for cookieless counting.
-2. **GAA and GMS apps are tracked like every other app.** Under ADR-0033
-   their rows still carry their own organisation and stay scoped to their own
-   data owner.
+   address is dropped. This includes visitors who send GPC or DNT.
+2. **GAA and GMS apps are tracked like every other app.** Their rows carry
+   their own organisation (ADR-0033) and are included in Barrels' totals.
 3. **Retention.** Daily totals are kept indefinitely. Identified per-person
-   events are kept for about 24 months. Small counts (under 5) stay visible
-   only to the owner. This replaces the 35-day figure for raw events.
+   events are kept for 24 months, and account deletion erases them. Small
+   counts (under 5) are visible to Barrels' owner only.
 4. **Client dashboards switch on with the owner role.** Each organisation's
    owner role turns on its client dashboard. Barrels staff do this for GAA,
    with a reference to the agreement.
-5. **Consent.** One small, simple accept or deny popup is shown to everyone,
-   as a notice that we track, using Shopify-style purposes: analytics,
-   marketing and personalisation. GA4 cookies follow the choice. Visitors from
-   the EU and UK, detected by the Cloudflare country header, default to
-   denied. Cookieless counting always runs, whatever the choice.
+5. **Consent.** A popup for everyone: one small, simple accept or deny
+   notice that we track, using Shopify-style purposes (analytics, marketing,
+   personalisation). EU and UK visitors, detected by the Cloudflare country
+   header, start on denied; elsewhere analytics starts accepted. GA4 cookies
+   and identified linking follow the choice. Cookieless counting always runs.
 6. **Identity.** `identify()` is called only at sign-in, with the Barrels user
-   ID and never the email. Logout resets the identity.
+   ID and never the email, one profile across apps, when analytics is
+   accepted. Logout resets the identity.
 7. **Business events and the headline metric.** Each app has a named list of
    business events in the vocabulary. The headline metric per app is
    retention state: new, current, at-risk, dormant and resurrected.
@@ -224,7 +224,7 @@ are trusted.
 9. **Personalisation** is only for signed-in users, with an off switch in
    Account.
 10. **Transparency.** Barrels publishes a statement that it never sells
-    personal data, and the subprocessor list.
+    personal data, and the subprocessor list (issue #3998).
 11. **Sentry stays free of personal data.** ADR-0037 is unchanged.
 
 Still for the owner, not assumed here: the two permission keys, the public
@@ -238,9 +238,9 @@ project.
   totals without holding personal data; Bishop gets a stable feed.
 - Harder: a new schema, worker jobs and two keys to secure; a parity test to
   keep the Python and browser lists in step.
-- Forbidden: personal fields in counts, IP storage anywhere, collection on
-  staging, and GAA or GMS rows in Barrels' totals.
-- `device_id` and `user_ref` sit only in PostHog until slice 6; account
-  deletion must remove `user_ref` data there when that field ships.
+- Forbidden: personal fields in counts, IP storage anywhere, and collection
+  on staging.
+- Identified events (Barrels user ID) sit in PostHog; account deletion erases
+  them.
 - `docs/exec-plans/first-party-analytics-design.md` stays as background for
   slice 4; its raw-event and visitor-hash parts are not adopted.

@@ -1,5 +1,8 @@
 export { almanacGetAstronomy } from "./almanacGetAstronomy.js";
 export { almanacGetTides } from "./almanacGetTides.js";
+export { analyticsOrgDashboard } from "./analyticsOrgDashboard.js";
+export { analyticsOrgExport } from "./analyticsOrgExport.js";
+export { analyticsOrgSetDashboardSwitch } from "./analyticsOrgSetDashboardSwitch.js";
 export { auditGetHistory } from "./auditGetHistory.js";
 export { auditListAdminAuditEntries } from "./auditListAdminAuditEntries.js";
 export { authAcceptMyTerms } from "./authAcceptMyTerms.js";

@@ -88,7 +88,11 @@ async def _add_hook(session: AsyncSession, name: str, url: str) -> CapWebhook:
 
 
 async def _publish(session: AsyncSession) -> dict[str, object]:
-    job = CapJobEvent(kind="publish.webhooks", payload={"alert_id": str(uuid.uuid4())})
+    job = CapJobEvent(
+        id=uuid.uuid4(),
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+    )
     async with httpx.AsyncClient() as unused:
         return await publishers.publish_webhooks(
             session=session, job=job, http_client=unused
@@ -264,7 +268,11 @@ async def test_a_cancelled_job_keeps_the_hooks_it_delivered(
     saved as it finished, so the retry does not POST to it again (#2207)."""
     await _add_hook(db_async, "first", "https://first.example.test/hook")
     await _add_hook(db_async, "second", "https://second.example.test/hook")
-    job = CapJobEvent(kind="publish.webhooks", payload={"alert_id": str(uuid.uuid4())})
+    job = CapJobEvent(
+        id=uuid.uuid4(),
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+    )
     db_async.add(job)
     await db_async.commit()
     await db_async.refresh(job)
@@ -434,7 +442,11 @@ async def test_a_retry_starts_where_the_last_attempt_stopped(
         )
     ).all()
     host_of = {str(hook_id): httpx.URL(url).host for hook_id, url in rows}
-    job = CapJobEvent(kind="publish.webhooks", payload={"alert_id": str(uuid.uuid4())})
+    job = CapJobEvent(
+        id=uuid.uuid4(),
+        kind="publish.webhooks",
+        payload={"alert_id": str(uuid.uuid4())},
+    )
     db_async.add(job)
     await db_async.commit()
 

@@ -38,7 +38,7 @@ from src.cap.models import (
 from src.cap.pdf import render_alert_pdf
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
-from src.utils.signing import sign_body
+from src.utils.signing import sign_body, sign_timestamped_event
 from src.webhooks_out import pinned_post
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
@@ -184,8 +184,17 @@ async def _save_progress(
     await session.commit()
 
 
+def webhook_event_id(job_id: uuid.UUID, hook_id: str) -> str:
+    """The id of one delivery (this job to this hook), the same on every retry."""
+    return str(uuid.uuid5(job_id, hook_id))
+
+
 async def _deliver_to_hook(
-    *, url: str, secret_ref: str | None, body: bytes
+    *,
+    url: str,
+    secret_ref: str | None,
+    body: bytes,
+    event_id: str,
 ) -> httpx.Response | str:
     """The receiver's response, or the failure record for a hook refused before any POST.
 
@@ -198,14 +207,26 @@ async def _deliver_to_hook(
     except UnsafeTargetError as exc:
         logger.info("CAP webhook skipped", extra={"reason": str(exc)})
         return "unsafe webhook target"
-    headers = {"Content-Type": "application/json"}
+    # Additive headers (#3396). The timestamp is fresh on each attempt; the event id is
+    # stable across retries so a receiver can de-duplicate. Receivers are not yet
+    # required to check either.
+    timestamp = int(time.time())
+    headers = {
+        "Content-Type": "application/json",
+        "X-Cap-Event-Id": event_id,
+        "X-Cap-Timestamp": str(timestamp),
+    }
     if secret_ref:
         try:
             key = webhook_secrets.read_signing_secret(secret_ref)
         except secret_box.SecretBoxError:
             # Never send unsigned when a secret was set: skip this receiver.
             return "signing secret unreadable"
+        # V1 is unchanged byte for byte (#3245). V2 signs "<timestamp>.<event id>.<body>".
         headers["X-Cap-Signature"] = sign_body(key, body)
+        headers["X-Cap-Signature-V2"] = sign_timestamped_event(
+            key, body, timestamp, event_id
+        )
     # One connection pool per hook. Hooks whose hostnames share an address would
     # otherwise share a pooled TLS connection, and with it the first hook's SNI
     # (#2207). The pool is closed when this hook's POST is done.
@@ -232,6 +253,9 @@ async def publish_webhooks(
     ``HOOK_BUDGET_SECONDS``. Failure records hold only the error class or the HTTP
     status, never the URL.
     """
+    # The event id derives from the job id, so jobs must be persisted first.
+    if job.id is None:
+        raise ValueError("publish_webhooks needs a persisted job (job.id is None)")
     del http_client  # dispatch passes it to every publisher; this one pins its own
     if deadline is None:
         deadline = batch_deadline()
@@ -269,7 +293,12 @@ async def publish_webhooks(
             break
         try:
             async with asyncio.timeout(HOOK_BUDGET_SECONDS):
-                sent = await _deliver_to_hook(url=url, secret_ref=secret_ref, body=body)
+                sent = await _deliver_to_hook(
+                    url=url,
+                    secret_ref=secret_ref,
+                    body=body,
+                    event_id=webhook_event_id(job.id, hook_id),
+                )
         except Exception as exc:
             failures.append({"webhook_id": hook_id, "error": type(exc).__name__})
         else:

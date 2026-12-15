@@ -81,7 +81,7 @@ What already exists and is reused:
    run one at a time, so a lost or doubled refresh does not sign the person out. Nothing goes in `localStorage`, IndexedDB, a
    service worker cache or a URL.
 3. **Session length:** a new per-app field caps how long a session of that app may
-   last, counted from the **original sign-in**. Printix: **12 hours**. Today a
+   last, counted from the **original sign-in**. Printix: **12 hours** (since 15 Dec 2026, #3757, no per-app value: the privileged rule gives it, ADR-0086). Today a
    refresh starts a fresh 30-day session, so the original sign-in time must be
    carried through every refresh; this changes a shared routine and is tested for
    every app. Apps without a cap keep today's behaviour.

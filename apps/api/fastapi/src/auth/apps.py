@@ -40,12 +40,6 @@ Scope = Literal["app", "staff"]
 FRESH_LOGIN_SECONDS = 600
 FRESH_LOGIN_REQUIRED_CODE = "fresh_login_required"
 
-#: Janitor and Shop Keeper phones (#3630, ADR-0086): at most 24 hours from sign-in
-#: (the owner's ceiling) and 4 hours unused. The Events Scanner stays
-#: at 12 hours with the privileged 30-minute idle timeout.
-SHARED_PHONE_SESSION_HOURS = 24
-SHARED_PHONE_IDLE_MINUTES = 240
-
 
 @dataclass(frozen=True)
 class AppDefinition:
@@ -354,7 +348,7 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
+        # No per-app cap (#3757): privileged_members puts it on the privileged rule.
         fresh_login_max_age_seconds=FRESH_LOGIN_SECONDS,
         require_authenticator=True,
         privileged_members=True,
@@ -374,10 +368,8 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        # Owner decision 14 Dec 2026 (#3630): the 12-hour cap is lifted to at most
-        # 24 hours absolute (the owner's ceiling) with a 4-hour idle timeout.
-        max_session_hours=SHARED_PHONE_SESSION_HOURS,
-        max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
+        # No per-app session cap (owner decision, 15 Dec 2026, #3757): the everyday
+        # rule applies (ADR-0086).
         # ADR-0086 step 2 (#3749): a public client for the PKCE handoff.
         public_client=True,
         redirect_uris=_shopkeeper_redirect_uris(),
@@ -413,8 +405,6 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=SHARED_PHONE_SESSION_HOURS,
-        max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
         public_client=True,
         redirect_uris=_janitor_redirect_uris(),
     )

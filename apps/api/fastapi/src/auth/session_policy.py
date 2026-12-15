@@ -8,8 +8,9 @@ idle timeout, counted from its last activity:
   ``SESSION_PRIVILEGED_IDLE_MINUTES`` (30).
 - **Ordinary** sessions (account, self-service apps): ``SESSION_EXPIRE_DAYS`` (30)
   and ``SESSION_IDLE_DAYS`` (14).
-- An app's own ``max_session_hours`` (ADR-0061) and ``max_idle_minutes`` (#3630) can
-  only shorten the absolute lifetime and the idle timeout.
+- An app's own ``max_session_hours`` (ADR-0061) and ``max_idle_minutes`` can only
+  shorten the absolute lifetime and the idle timeout. No registered app sets either
+  (owner decision, 15 Dec 2026, #3757): every app follows the two rules above.
 
 ``rotate_session`` carries ``signed_in_at`` through each refresh, so refreshing
 never extends the absolute lifetime. The idle clock is ``last_used_at``, set by

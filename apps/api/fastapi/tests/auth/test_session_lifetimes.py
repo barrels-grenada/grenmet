@@ -74,16 +74,23 @@ def test_ordinary_sessions_get_thirty_days_and_fourteen_days_idle(app_name):
     assert policy.idle == timedelta(days=14)
 
 
-@pytest.mark.parametrize("app_name", ["shopkeeper", "janitor"])
-def test_shared_phone_apps_get_a_day_at_most_and_four_hours_idle(app_name):
+@pytest.mark.parametrize("app_name", ["shopkeeper", "janitor", "salesbus"])
+def test_phone_apps_get_the_everyday_rule(app_name):
+    """#3757: the per-app caps are lifted; no phone app is shortened."""
     policy = session_policy.session_policy(app_name)
-    assert policy.absolute == timedelta(hours=24)
-    assert policy.idle == timedelta(hours=4)
-    # Owner ceiling: never more than a day (#3630).
-    assert policy.absolute <= timedelta(hours=24)
+    assert policy.absolute == timedelta(days=30)
+    assert policy.idle == timedelta(days=14)
 
 
-def test_the_scanner_stays_at_twelve_hours_and_thirty_minutes():
+def test_no_registered_app_has_its_own_session_cap():
+    from src.auth import apps
+
+    for app in apps.all_apps():
+        assert app.max_session_hours is None, app.key
+        assert app.max_idle_minutes is None, app.key
+
+
+def test_the_scanner_is_privileged_without_a_cap_of_its_own():
     policy = session_policy.session_policy("ticketing")
     assert (policy.absolute, policy.idle) == (
         timedelta(hours=12),
@@ -92,8 +99,13 @@ def test_the_scanner_stays_at_twelve_hours_and_thirty_minutes():
 
 
 def test_an_app_idle_limit_never_lengthens_the_idle_timeout(monkeypatch):
+    from dataclasses import replace
+
+    from src.auth import apps
+
     monkeypatch.setattr(auth_settings, "SESSION_IDLE_DAYS", 0)
-    monkeypatch.setattr(auth_settings, "SESSION_PRIVILEGED_IDLE_MINUTES", 30)
+    capped = replace(apps.get_app("shopkeeper"), max_idle_minutes=240)
+    monkeypatch.setattr(session_policy, "find_app", lambda _name: capped)
     assert session_policy.session_policy("shopkeeper").idle == timedelta(0)
 
 
@@ -182,30 +194,28 @@ async def test_a_staff_session_idle_for_half_an_hour_is_refused_with_its_own_cod
     assert (await stored(db_async, secret)).revoked_at is not None
 
 
-@pytest.mark.parametrize("app_name", ["janitor", "shopkeeper"])
-async def test_a_shared_phone_session_idle_for_four_hours_ends_as_idle(
+@pytest.mark.parametrize("app_name", ["janitor", "shopkeeper", "salesbus"])
+async def test_a_phone_app_session_gets_the_everyday_lifetime(
     db_async, clock, app_name
 ):
+    """#3757: no per-app cap; 30 days absolute, 14 days idle."""
     _, row, _ = await open_session(db_async, app_name=app_name)
-    advance(clock, hours=3, minutes=59)
+    assert row.expires_at == clock["at"] + timedelta(days=30)
+    advance(clock, hours=25)  # past the old 24-hour cap and 4-hour idle limit
     assert session_policy.end_reason(row, clock["at"]) is None
-    advance(clock, minutes=2)
+    advance(clock, days=14)
     assert session_policy.end_reason(row, clock["at"]) == "idle"
 
 
-@pytest.mark.parametrize("app_name", ["janitor", "shopkeeper"])
-async def test_a_busy_shared_phone_session_still_ends_after_a_day(
-    db_async, clock, app_name
+async def test_a_privileged_person_on_a_phone_app_keeps_the_privileged_rule(
+    db_async, clock
 ):
-    _, row, _ = await open_session(db_async, app_name=app_name)
-    assert row.expires_at == clock["at"] + timedelta(hours=24)
-    for _ in range(11):  # busy for 22 hours, never idle for 4
-        advance(clock, hours=2)
-        row.last_used_at = clock["at"]
-        assert session_policy.end_reason(row, clock["at"]) is None
-    advance(clock, hours=2, minutes=1)
-    row.last_used_at = clock["at"]
-    assert session_policy.end_reason(row, clock["at"]) == "expired"
+    user = await make_user(db_async, superuser=True)
+    row, _ = await sessions.create_session(
+        session=db_async, user=user, app_name="janitor", enforce_approval=False
+    )
+    assert row.privileged is True
+    assert row.expires_at == clock["at"] + timedelta(hours=12)
 
 
 async def test_use_moves_the_idle_clock_but_not_the_absolute_end(

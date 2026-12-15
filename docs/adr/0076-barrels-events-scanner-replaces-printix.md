@@ -229,6 +229,11 @@ listed in the launcher grid, the barrels.gd store or any category. A person find
 because a host app opened it. This amends nothing in the model, boundary or migration
 slices above.
 
+**This amendment supersedes decision 1 and the title.** People no longer see "Barrels
+Events Scanner" (home screen label "Scanner"); the tool is called **Scan**. The ADR title
+and decision 1 stay as history. The `ticketing` product, its names and the rest of the
+decisions are unchanged.
+
 Stories: #4001 (shared scan engine), #4002 (scan job and grant link), #4003 (volunteer
 invite link), #4004 (offline ticket list and sync).
 
@@ -264,6 +269,7 @@ invite link), #4004 (offline ticket list and sync).
   it, never as an advertised app.
 - User-facing copy must not present Scan as a standalone Barrels product ("Download Barrels
   Scan"); it says what the tool does for the host app ("Open Scan to check guests in").
-  The rename in #3946 follows this rule.
-- The Printix catalogue id and the `ticketing` registry key are unchanged (ADR-0072
-  decision 4).
+  ADR-0087 decision 5 also rules out a "Barrels X" name for it, so the title "Barrels Scan"
+  proposed in #3946 must be reworded to "Scan" (the installed app name and the catalogue
+  display name stay equal, because a guardrail compares them).
+- The Printix catalogue id and the `ticketing` registry key are unchanged (ADR-0072, Consequences, forbids renaming catalogue ids that have notify lists).

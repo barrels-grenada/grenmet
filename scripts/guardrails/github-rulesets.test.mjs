@@ -13,6 +13,13 @@ import {
 
 const MISSING_SECOND_CHECK = /^missing .*\[1\]\.context = "Type Check"/u;
 const MENTIONS_CHECKS = /required_status_checks/u;
+const OWNER_BYPASS = [
+  {
+    actor_id: 1,
+    actor_type: "OrganizationAdmin",
+    bypass_mode: "pull_request",
+  },
+];
 const ADDED_BYPASS_ACTOR = /^added .*bypass_actors\[0\]/u;
 
 const live = (overrides = {}) => ({
@@ -129,6 +136,18 @@ test("bypass actors hidden from a non-admin token are not compared, visible ones
   );
 });
 
+test("dev requires code-owner review, with the owner as the only bypass", () => {
+  const dev = readSnapshot().find((ruleset) => ruleset.name === "Protect dev");
+  const review = dev.rules.find((rule) => rule.type === "pull_request");
+  assert.equal(review.parameters.require_code_owner_review, true);
+  assert.ok(
+    dev.bypass_actors.every(
+      (actor) => actor.actor_type === "OrganizationAdmin"
+    ),
+    "no App, team or role on the bypass list"
+  );
+});
+
 test("the committed snapshot protects staging and main with a PR and CI Success", () => {
   const snapshot = readSnapshot();
   const names = snapshot.map((ruleset) => ruleset.name);
@@ -136,7 +155,13 @@ test("the committed snapshot protects staging and main with a PR and CI Success"
   assert.ok(names.includes("Protect staging"), names.join(", "));
   for (const ruleset of snapshot) {
     assert.equal(ruleset.enforcement, "active", ruleset.name);
-    assert.deepEqual(ruleset.bypass_actors, [], `${ruleset.name} bypass`);
+    // ADR-0084: only the owner (organisation admin, by pull request) may bypass
+    // `dev`'s code-owner review. The App `barrels-factory` is never listed.
+    assert.deepEqual(
+      ruleset.bypass_actors,
+      ruleset.name === "Protect dev" ? OWNER_BYPASS : [],
+      `${ruleset.name} bypass`
+    );
     const types = ruleset.rules.map((rule) => rule.type);
     assert.ok(types.includes("pull_request"), `${ruleset.name} pull_request`);
     assert.ok(types.includes("non_fast_forward"), `${ruleset.name} non-ff`);

@@ -1,6 +1,12 @@
 [
   {
-    "bypass_actors": [],
+    "bypass_actors": [
+      {
+        "actor_id": 1,
+        "actor_type": "OrganizationAdmin",
+        "bypass_mode": "pull_request"
+      }
+    ],
     "conditions": {
       "ref_name": {
         "exclude": [],
@@ -32,7 +38,7 @@
         "parameters": {
           "allowed_merge_methods": ["merge"],
           "dismiss_stale_reviews_on_push": false,
-          "require_code_owner_review": false,
+          "require_code_owner_review": true,
           "require_extra_approval_for_unattributed_changes": true,
           "require_last_push_approval": false,
           "required_approving_review_count": 0,

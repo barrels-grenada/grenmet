@@ -15,16 +15,6 @@ export const newsletterSubscribeSchema = z.object({
    */
   email: z.email(),
   /**
-   * Terms Version
-   */
-  terms_version: z.union([z.string().max(20), z.null().nullable()]).optional(),
-  /**
-   * Privacy Version
-   */
-  privacy_version: z
-    .union([z.string().max(20), z.null().nullable()])
-    .optional(),
-  /**
    * Turnstile Token
    */
   turnstile_token: z

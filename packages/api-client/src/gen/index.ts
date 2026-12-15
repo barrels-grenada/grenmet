@@ -1224,6 +1224,8 @@ export type { MyProfilePropertiesVisibilityEnum } from "./models/MyProfileProper
 export type { NetworkPublic } from "./models/NetworkPublic.js";
 export type { NewPassword } from "./models/NewPassword.js";
 export type { NewsletterChoice } from "./models/NewsletterChoice.js";
+export type { NewsletterConfirm } from "./models/NewsletterConfirm.js";
+export type { NewsletterConfirmed } from "./models/NewsletterConfirmed.js";
 export type { NewsletterStatus } from "./models/NewsletterStatus.js";
 export type { NewsletterStatusPropertiesStatusEnum } from "./models/NewsletterStatusPropertiesStatusEnum.js";
 export type { NewsletterSubscribe } from "./models/NewsletterSubscribe.js";
@@ -2164,6 +2166,7 @@ export { authLoginAccessToken } from "./clients/authLoginAccessToken.js";
 export { authLoginSession } from "./clients/authLoginSession.js";
 export { authLogoutAllSessions } from "./clients/authLogoutAllSessions.js";
 export { authLogoutSession } from "./clients/authLogoutSession.js";
+export { authNewsletterConfirm } from "./clients/authNewsletterConfirm.js";
 export { authNewsletterSubscribe } from "./clients/authNewsletterSubscribe.js";
 export { authPasskeyEligibility } from "./clients/authPasskeyEligibility.js";
 export { authRecordAccessReview } from "./clients/authRecordAccessReview.js";
@@ -3601,6 +3604,11 @@ export {
   authLogoutSessionMutationOptions,
   useAuthLogoutSession,
 } from "./hooks/useAuthLogoutSession.js";
+export {
+  authNewsletterConfirmMutationKey,
+  authNewsletterConfirmMutationOptions,
+  useAuthNewsletterConfirm,
+} from "./hooks/useAuthNewsletterConfirm.js";
 export {
   authNewsletterSubscribeMutationKey,
   authNewsletterSubscribeMutationOptions,
@@ -9833,6 +9841,15 @@ export {
   authLogoutSessionStatus200Schema,
   authLogoutSessionStatus422Schema,
 } from "./zod/authLogoutSessionSchema.js";
+export {
+  authNewsletterConfirmBodySchema,
+  authNewsletterConfirmErrorSchema,
+  authNewsletterConfirmResponseSchema,
+  authNewsletterConfirmStatus200Schema,
+  authNewsletterConfirmStatus400Schema,
+  authNewsletterConfirmStatus422Schema,
+  authNewsletterConfirmStatus429Schema,
+} from "./zod/authNewsletterConfirmSchema.js";
 export {
   authNewsletterSubscribeBodySchema,
   authNewsletterSubscribeErrorSchema,
@@ -18799,6 +18816,8 @@ export { myProfileSchema } from "./zod/myProfileSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
 export { newPasswordSchema } from "./zod/newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./zod/newsletterChoiceSchema.js";
+export { newsletterConfirmSchema } from "./zod/newsletterConfirmSchema.js";
+export { newsletterConfirmedSchema } from "./zod/newsletterConfirmedSchema.js";
 export { newsletterStatusPropertiesStatusEnumSchema } from "./zod/newsletterStatusPropertiesStatusEnumSchema.js";
 export { newsletterStatusSchema } from "./zod/newsletterStatusSchema.js";
 export { newsletterSubscribeSchema } from "./zod/newsletterSubscribeSchema.js";

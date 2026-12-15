@@ -925,6 +925,8 @@ export { myProfilePropertiesVisibilityEnum } from "./MyProfilePropertiesVisibili
 export type { NetworkPublic } from "./NetworkPublic.js";
 export type { NewPassword } from "./NewPassword.js";
 export type { NewsletterChoice } from "./NewsletterChoice.js";
+export type { NewsletterConfirm } from "./NewsletterConfirm.js";
+export type { NewsletterConfirmed } from "./NewsletterConfirmed.js";
 export type { NewsletterStatus } from "./NewsletterStatus.js";
 export type { NewsletterStatusPropertiesStatusEnum } from "./NewsletterStatusPropertiesStatusEnum.js";
 export { newsletterStatusPropertiesStatusEnum } from "./NewsletterStatusPropertiesStatusEnum.js";

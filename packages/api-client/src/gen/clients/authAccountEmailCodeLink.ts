@@ -21,7 +21,7 @@ type AuthAccountEmailCodeLinkResponses = {
 
 /**
  * `POST /api/v1/auth/email-code/link`
- * @description Finish the sign-in the code email started, with its one-use Continue link (10 minutes, the same challenge as the code: using either spends both). A sign-in started in a browser is finished only by that browser (`browser_nonce`); another device gets 403 `other_device` and nothing is spent. A link from the website newsletter box has no browser to match.
+ * @description Finish the sign-in the code email started, with its one-use Continue link (10 minutes, the same challenge as the code: using either spends both). A sign-in started in a browser is finished only by that browser (`browser_nonce`); another device gets 403 `other_device` and nothing is spent.
  * @summary Sign in with the Continue link of a code email
  */
 export function authAccountEmailCodeLink<ThrowOnError extends boolean = true>(

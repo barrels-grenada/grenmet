@@ -516,6 +516,11 @@ export {
   useAuthLogoutSession,
 } from "./useAuthLogoutSession.js";
 export {
+  authNewsletterConfirmMutationKey,
+  authNewsletterConfirmMutationOptions,
+  useAuthNewsletterConfirm,
+} from "./useAuthNewsletterConfirm.js";
+export {
   authNewsletterSubscribeMutationKey,
   authNewsletterSubscribeMutationOptions,
   useAuthNewsletterSubscribe,

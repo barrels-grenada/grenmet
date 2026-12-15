@@ -11,7 +11,5 @@ export type NewsletterSubscribe = {
    * Format: `email`
    */
   email: string;
-  terms_version?: string | null;
-  privacy_version?: string | null;
   turnstile_token?: string | null;
 };

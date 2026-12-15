@@ -64,10 +64,20 @@ class NewsletterSubscribe(BaseModel):
     """The public website newsletter box."""
 
     email: EmailStr
-    terms_version: str | None = Field(default=None, max_length=20)
-    privacy_version: str | None = Field(default=None, max_length=20)
     #: Required while AUTH_TURNSTILE_SECRET_KEY is set on the API.
     turnstile_token: str | None = Field(default=None, max_length=2048)
+
+
+class NewsletterConfirm(BaseModel):
+    """The token of the newsletter confirmation email."""
+
+    token: str = Field(min_length=32, max_length=200)
+
+
+class NewsletterConfirmed(BaseModel):
+    """The address that is now subscribed (it opens the front door pre-filled)."""
+
+    email: EmailStr
 
 
 class AppEmailCodeVerify(BaseModel):

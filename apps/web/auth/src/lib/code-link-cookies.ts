@@ -3,6 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { hostCookieName } from "./host-cookie";
 
 /**
  * The browser that asked for an emailed code keeps a random value in a cookie
@@ -32,8 +33,12 @@ export async function startCodeBrowser(
 ): Promise<string> {
   const nonce = randomBytes(32).toString("base64url");
   const store = await cookies();
-  store.set(CODE_BROWSER_COOKIE, nonce, options(CODE_SECONDS));
-  store.set(CODE_RETURN_COOKIE, returnTo ?? "", options(CODE_SECONDS));
+  store.set(hostCookieName(CODE_BROWSER_COOKIE), nonce, options(CODE_SECONDS));
+  store.set(
+    hostCookieName(CODE_RETURN_COOKIE),
+    returnTo ?? "",
+    options(CODE_SECONDS)
+  );
   return nonce;
 }
 
@@ -43,13 +48,13 @@ export async function readCodeBrowser(): Promise<{
 }> {
   const store = await cookies();
   return {
-    nonce: store.get(CODE_BROWSER_COOKIE)?.value || null,
-    returnTo: store.get(CODE_RETURN_COOKIE)?.value || null,
+    nonce: store.get(hostCookieName(CODE_BROWSER_COOKIE))?.value || null,
+    returnTo: store.get(hostCookieName(CODE_RETURN_COOKIE))?.value || null,
   };
 }
 
 export async function clearCodeBrowser(): Promise<void> {
   const store = await cookies();
-  store.set(CODE_BROWSER_COOKIE, "", options(0));
-  store.set(CODE_RETURN_COOKIE, "", options(0));
+  store.set(hostCookieName(CODE_BROWSER_COOKIE), "", options(0));
+  store.set(hostCookieName(CODE_RETURN_COOKIE), "", options(0));
 }

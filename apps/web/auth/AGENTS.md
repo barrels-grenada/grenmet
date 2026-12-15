@@ -51,7 +51,7 @@ Turnstile on the code start step (#959): `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY`, 
 
 ## Continue link and newsletter box (#3976)
 
-- The email step has an unticked "Send me the Barrels newsletter" box; `emailCodeAction` sends `newsletter_opt_in` only when ticked, and a `browser_nonce` from `lib/code-link-cookies.ts` (host cookie `code_browser`, 10 minutes, also `code_return_to`). `/code/link?token=` only shows a Continue button; `linkSignInAction` posts the token and the cookie value, so another device gets "open this on the device you started on" and nothing is spent. Plain forms, work with scripts off. Never log or report the token.
+- The email step has an unticked "Send me the Barrels newsletter" box; `emailCodeAction` sends `newsletter_opt_in` only when ticked, and a `browser_nonce` from `lib/code-link-cookies.ts` (host cookie `code_browser`, 10 minutes, also `code_return_to`). `/code/link?token=` only shows a Continue button; `linkSignInAction` posts the token and the cookie value, so another device gets "open this on the device you started on" and nothing is spent. Plain forms, work with scripts off. `/newsletter/confirm?token=` only confirms the newsletter and offers "Create your Barrels account" (front door, address filled in). Cookies are `__Host-` in production; both pages send `no-referrer`. Never log or report a token.
 
 ## Key conventions
 

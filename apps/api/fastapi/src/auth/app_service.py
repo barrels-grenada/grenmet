@@ -43,6 +43,8 @@ from src.auth.app_schemas import (
     AppPhoneCodeStart,
     AppPhoneCodeVerify,
     ConnectionSource,
+    NewsletterConfirm,
+    NewsletterConfirmed,
     NewsletterSubscribe,
 )
 from src.auth.apps import (
@@ -102,6 +104,9 @@ logger = logging.getLogger(__name__)
 CODE_TTL_MINUTES = 10
 #: The Continue link of a code email: its own challenge row, bound to the code's.
 LINK_PURPOSE = "code-link"
+#: The newsletter confirmation mail of the website box: it confirms the list only.
+NEWSLETTER_PURPOSE = "newsletter-confirm"
+NEWSLETTER_LINK_HOURS = 24
 #: The mailing list the sign-in newsletter box joins (``subscriptions``).
 NEWSLETTER_LIST_KEY = "barrels"
 MAX_CODE_ATTEMPTS = 5
@@ -219,7 +224,12 @@ async def _verify_sign_in_code(
 async def _account_by_email(session: AsyncSession, email: str) -> User | None:
     """The account for an address, whatever its letter case."""
     user: User | None = await session.scalar(
-        select(User).where(func.lower(User.email) == email.lower()).limit(1)
+        select(User)
+        .where(func.lower(User.email) == email.lower())
+        # Two rows that differ only by case must resolve the same way every time:
+        # the oldest verified account first, then the id.
+        .order_by(User.email_verified_at.asc().nulls_last(), User.id)
+        .limit(1)
     )
     return user
 
@@ -688,8 +698,7 @@ async def email_code_start(
     """Send a code. New addresses get an account only after verifying it.
 
     ``link`` adds a Continue link to the mail (#3976): bound to the browser that holds
-    ``browser_nonce``, or, with no nonce (the website newsletter box), to whoever
-    presses its button. ``newsletter`` confirms the ``barrels`` list at verify."""
+    ``browser_nonce``; with no nonce there is no link. ``newsletter`` confirms the ``barrels`` list at verify."""
     _require_own_pages_sign_in(app)
     require_method(app, "email_code")
     email = str(body.email).lower()
@@ -1421,24 +1430,97 @@ async def account_email_code_start(
     )
 
 
+def _schedule_newsletter_email(*, email: str, link: str) -> None:
+    task = asyncio.get_running_loop().create_task(
+        _deliver_newsletter_email(email=email, link=link)
+    )
+    _pending_code_emails.add(task)
+    task.add_done_callback(_pending_code_emails.discard)
+
+
+async def _deliver_newsletter_email(*, email: str, link: str) -> None:
+    try:
+        await run_send(
+            send_email,
+            email_to=email,
+            subject="Confirm your Barrels newsletter subscription",
+            html_content=(
+                "<p>Someone, probably you, asked to get the Barrels newsletter at "
+                "this address.</p>"
+                f'<p><a href="{html.escape(link, quote=True)}" style="display:'
+                "inline-block;padding:12px 20px;background:#0b2a5b;color:#ffffff;"
+                'border-radius:8px;text-decoration:none;font-weight:600">'
+                "Confirm my subscription</a></p>"
+                "<p>This only subscribes you to the newsletter. It does not sign "
+                "you in or make an account. If you did not ask for it, ignore this "
+                "email and nothing happens.</p>"
+            ),
+        )
+    except Exception as exc:
+        logger.warning(
+            "Newsletter confirmation email could not be sent",
+            extra={"error_type": type(exc).__name__},
+        )
+
+
 async def newsletter_subscribe(
     *, session: AsyncSession, body: NewsletterSubscribe, client_ip: str | None = None
 ) -> Message:
-    """The public website box (#3976): the same sign-in mail with the newsletter
-    flag and a link that no browser is bound to. Always the same reply."""
-    agreement = terms.Agreement(body.terms_version, body.privacy_version)
-    # Before any lookup, so a missing version never depends on the address.
-    terms.require_given(agreement)
-    await email_code_start(
-        session=session,
-        app=_account(),
-        body=AccountEmailCodeStart(email=body.email),
-        client_ip=client_ip,
-        agreement=agreement,
-        newsletter=True,
-        link=True,
-    )
+    """The public website box (#3976): a newsletter confirmation mail whose link only
+    confirms the list. It never signs in, makes an account or records Terms, so a
+    link nobody is bound to cannot open a session for whoever presses it. Always the
+    same reply, whatever the address."""
+    email = str(body.email).lower()
+    if await _code_request_allowed(client_ip, normalised_address(email)):
+        token = secrets.token_urlsafe(48)
+        session.add(
+            AuthChallenge(
+                token_hash=modern_service.digest(token),
+                purpose=NEWSLETTER_PURPOSE,
+                user_id=None,
+                expires_at=utc_now() + timedelta(hours=NEWSLETTER_LINK_HOURS),
+                data={"email": email},
+            )
+        )
+        await session.commit()
+        if email_settings.EMAILS_ENABLED:
+            _schedule_newsletter_email(
+                email=email,
+                link=(
+                    f"{auth_settings.AUTH_FRONTEND_URL.rstrip('/')}"
+                    f"/newsletter/confirm?{urlencode({'token': token})}"
+                ),
+            )
+        elif auth_settings.ENVIRONMENT == "local":
+            logger.warning("Newsletter confirmation for %s sent", email)
     return Message(message=NEWSLETTER_CHECK_EMAIL)
+
+
+async def newsletter_confirm(
+    *, session: AsyncSession, body: NewsletterConfirm
+) -> NewsletterConfirmed:
+    """Follow the confirmation mail: subscribe the address, nothing else. The mailbox
+    holder is the only person who has the token, which is the double opt-in."""
+    invalid = AppException("That link is wrong or has expired.", 400)
+    row = await session.scalar(
+        select(AuthChallenge)
+        .where(
+            AuthChallenge.token_hash == modern_service.digest(body.token),
+            AuthChallenge.purpose == NEWSLETTER_PURPOSE,
+        )
+        .with_for_update()
+    )
+    if row is None or row.expires_at < utc_now():
+        raise invalid
+    email = str(row.data.get("email", ""))
+    from src.subscriptions import service as subscriptions
+
+    await session.delete(row)
+    await subscriptions.confirm_verified(
+        session, list_key=NEWSLETTER_LIST_KEY, email=email
+    )
+    await session.commit()
+    return NewsletterConfirmed(email=email)
 
 
 async def account_email_code_verify(
@@ -1507,7 +1589,10 @@ async def account_email_code_link_verify(
     ):
         raise invalid
     bound = str(challenge.data.get("browser_hash", ""))
-    if bound and not (
+    # A link is only ever issued with a browser to bind to; one without is refused.
+    if not bound:
+        raise invalid
+    if not (
         body.browser_nonce
         and secrets.compare_digest(bound, modern_service.digest(body.browser_nonce))
     ):

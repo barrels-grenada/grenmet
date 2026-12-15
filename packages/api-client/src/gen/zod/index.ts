@@ -1156,6 +1156,15 @@ export {
   authLogoutSessionStatus422Schema,
 } from "./authLogoutSessionSchema.js";
 export {
+  authNewsletterConfirmBodySchema,
+  authNewsletterConfirmErrorSchema,
+  authNewsletterConfirmResponseSchema,
+  authNewsletterConfirmStatus200Schema,
+  authNewsletterConfirmStatus400Schema,
+  authNewsletterConfirmStatus422Schema,
+  authNewsletterConfirmStatus429Schema,
+} from "./authNewsletterConfirmSchema.js";
+export {
   authNewsletterSubscribeBodySchema,
   authNewsletterSubscribeErrorSchema,
   authNewsletterSubscribeResponseSchema,
@@ -10121,6 +10130,8 @@ export { myProfileSchema } from "./myProfileSchema.js";
 export { networkPublicSchema } from "./networkPublicSchema.js";
 export { newPasswordSchema } from "./newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./newsletterChoiceSchema.js";
+export { newsletterConfirmedSchema } from "./newsletterConfirmedSchema.js";
+export { newsletterConfirmSchema } from "./newsletterConfirmSchema.js";
 export { newsletterStatusPropertiesStatusEnumSchema } from "./newsletterStatusPropertiesStatusEnumSchema.js";
 export { newsletterStatusSchema } from "./newsletterStatusSchema.js";
 export { newsletterSubscribeSchema } from "./newsletterSubscribeSchema.js";

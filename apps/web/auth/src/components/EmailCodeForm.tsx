@@ -25,6 +25,8 @@ import { mailLinksFor } from "@/lib/mail-links";
 import { useHydrated } from "@/lib/use-hydrated";
 
 interface EmailCodeFormProps {
+  /** An address to start with (from the newsletter confirmation page). */
+  readonly email?: string;
   readonly returnTo: string | null;
 }
 
@@ -63,13 +65,14 @@ interface EmailCodeStepProps extends EmailCodeFormProps {
 }
 
 function EmailCodeStep({
+  email,
   focusEmail,
   onChangeEmail,
   returnTo,
 }: EmailCodeStepProps) {
   const [state, formAction, pending] = useActionState(
     emailCodeAction,
-    initialEmailCodeState
+    email ? { ...initialEmailCodeState, email } : initialEmailCodeState
   );
   const hydrated = useHydrated();
   const sent = state.step !== "email";

@@ -15,6 +15,8 @@ from src.auth.app_schemas import (
     AccountEmailCodeLink,
     AccountEmailCodeStart,
     AppEmailCodeVerify,
+    NewsletterConfirm,
+    NewsletterConfirmed,
     NewsletterSubscribe,
 )
 from src.auth.code_risk import code_request_risk
@@ -309,7 +311,7 @@ async def account_email_code_start(
     response_model=SessionLoginResponse,
     status_code=200,
     summary="Sign in with the Continue link of a code email",
-    description="Finish the sign-in the code email started, with its one-use Continue link (10 minutes, the same challenge as the code: using either spends both). A sign-in started in a browser is finished only by that browser (`browser_nonce`); another device gets 403 `other_device` and nothing is spent. A link from the website newsletter box has no browser to match.",
+    description="Finish the sign-in the code email started, with its one-use Continue link (10 minutes, the same challenge as the code: using either spends both). A sign-in started in a browser is finished only by that browser (`browser_nonce`); another device gets 403 `other_device` and nothing is spent.",
     responses={
         400: {"model": ApiError, "description": "Wrong, used or expired link"},
         403: {
@@ -333,11 +335,11 @@ async def account_email_code_link(
     response_model=Message,
     status_code=200,
     summary="Subscribe to the Barrels newsletter from a website box",
-    description="Takes an email and the Terms and Privacy versions the box agreed to. The reply is the same for every address and says to check the email: the mail is the ordinary sign-in email (a link and a code). Following the link or typing the code confirms the newsletter and signs in or creates the account. Turnstile is required on every call while AUTH_TURNSTILE_SECRET_KEY is set; the code limits apply (one mail per mailbox per minute, five per hour, twenty per client per hour).",
+    description="Takes an email. The reply is the same for every address and says to check the email: the mail is a newsletter confirmation (it says so), and its link only confirms the `barrels` subscription: it never signs in, makes an account or records Terms. Turnstile is required on every call while AUTH_TURNSTILE_SECRET_KEY is set; the code limits apply (one mail per mailbox per minute, five per hour, twenty per client per hour).",
     responses={
         400: {
             "model": ApiError,
-            "description": "Not agreed to the Terms, or Turnstile failed",
+            "description": "Turnstile failed",
         },
         429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
     },
@@ -353,6 +355,25 @@ async def newsletter_subscribe(
     return await app_service.newsletter_subscribe(
         session=session, body=body, client_ip=mail_limit_address(request)
     )
+
+
+@router.post(
+    "/newsletter/confirm",
+    response_model=NewsletterConfirmed,
+    status_code=200,
+    summary="Confirm the newsletter from its confirmation email",
+    description="Subscribes the address in the confirmation email to the `barrels` newsletter. One use, 24 hours. It opens no session and makes no account.",
+    responses={
+        400: {"model": ApiError, "description": "Wrong, used or expired link"},
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+    },
+)
+@limiter.limit("10/minute")
+async def newsletter_confirm(
+    *, request: Request, session: SessionDep, body: NewsletterConfirm
+) -> NewsletterConfirmed:
+    del request  # the rate limiter reads it
+    return await app_service.newsletter_confirm(session=session, body=body)
 
 
 @router.get(

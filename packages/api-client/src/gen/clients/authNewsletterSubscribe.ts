@@ -20,7 +20,7 @@ type AuthNewsletterSubscribeResponses = {
 
 /**
  * `POST /api/v1/auth/newsletter/subscribe`
- * @description Takes an email and the Terms and Privacy versions the box agreed to. The reply is the same for every address and says to check the email: the mail is the ordinary sign-in email (a link and a code). Following the link or typing the code confirms the newsletter and signs in or creates the account. Turnstile is required on every call while AUTH_TURNSTILE_SECRET_KEY is set; the code limits apply (one mail per mailbox per minute, five per hour, twenty per client per hour).
+ * @description Takes an email. The reply is the same for every address and says to check the email: the mail is a newsletter confirmation (it says so), and its link only confirms the `barrels` subscription: it never signs in, makes an account or records Terms. Turnstile is required on every call while AUTH_TURNSTILE_SECRET_KEY is set; the code limits apply (one mail per mailbox per minute, five per hour, twenty per client per hour).
  * @summary Subscribe to the Barrels newsletter from a website box
  */
 export function authNewsletterSubscribe<ThrowOnError extends boolean = true>(

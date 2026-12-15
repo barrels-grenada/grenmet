@@ -154,6 +154,31 @@ async def test_list_holds_codes_and_tokens_only_for_valid_tickets(
 
 
 @pytest.mark.asyncio
+async def test_list_download_is_audited_with_ids_and_a_count_only(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    other = await _shop(db_async, events_db)
+    other_job = await _job(other)
+    assert (await _list(shop, job)).status_code == 200
+    # A refused download (another organisation) leaves no row.
+    assert (
+        await _list(other, job, headers=headers_for(other.owner))
+    ).status_code == 403
+    rows = await activity_rows(events_db, action="scan_job.list_pulled")
+    assert len(rows) == 1
+    assert rows[0].entity_id == job
+    assert rows[0].actor_id == shop.owner.id
+    assert rows[0].summary["ticket_count"] == 1
+    assert code not in str(rows[0].summary)
+    assert not await activity_rows(
+        events_db, action="scan_job.list_pulled", entity_id=other_job
+    )
+
+
+@pytest.mark.asyncio
 async def test_list_marks_tickets_already_admitted(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:

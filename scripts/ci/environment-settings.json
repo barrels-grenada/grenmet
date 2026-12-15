@@ -21,6 +21,7 @@
       "EMAIL_HASH_PEPPER",
       "EMAIL_RENDER_SECRET",
       "EREGISTER_DB_PASSWORD",
+      "EVENTS_SCAN_SIGNING_KEY",
       "EVENTS_SSO_CLIENT_SECRET",
       "FASTAPI_DB_PASSWORD",
       "FIRST_SUPERUSER",
@@ -79,6 +80,7 @@
       },
       "variables": {
         "NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY": "Sign-in bot check (#959): the owner decided on 21 Nov to turn it on in production too. Move to shared once production has it.",
+        "PUBLIC_CLIENT_EMAIL_CODE_ENABLED": "Phone apps' own email-code sign-in switch (ADR-0086 step 5, docs/env.md); set to false on staging. Production sets it on 22 Dec 2026 (owner); move to shared once both have it.",
         "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS": "Staging email allowlist; render-env.py requires it on staging only."
       }
     },
@@ -122,7 +124,6 @@
         "CORE_PGDATA_VOLUME": "PostgreSQL 18 data volume (docs/operations/postgres-18-upgrade.md): set on each environment at its upgrade, absent before. Move to shared once both run 18.",
         "BOOKINGS_SELF_SIGNUP_ENABLED": "Bookings business self sign-up switch (ADR-0066, docs/env.md); off when absent. Set on staging first, then production; move to shared once both set it.",
         "EVENTS_TURNSTILE_ENABLED": "Events ticket claim bot check (#2349, docs/env.md); off when absent. The owner sets it only after confirming the Cloudflare site key allows the events hostname; move to shared once both set it.",
-        "PUBLIC_CLIENT_EMAIL_CODE_ENABLED": "Phone apps' own email-code sign-in switch (ADR-0086 step 5, docs/env.md); on when absent. The owner sets false only once no installed copy of a phone app calls those routes.",
         "PAYMENTS_WIPAY_COUNTRY_CODE": "WiPay setting (#1671, docs/env.md): optional; render-env.py uses the app default when unset. Move to shared once both environments set it.",
         "PAYMENTS_WIPAY_FEE_STRUCTURE": "WiPay setting (#1671, docs/env.md): optional; render-env.py uses the app default when unset. Move to shared once both environments set it.",
         "PAYMENTS_WIPAY_METHOD": "WiPay setting (#1671, docs/env.md): optional; render-env.py uses the app default when unset. Move to shared once both environments set it.",
@@ -155,7 +156,6 @@
         "BILLING_STRIPE_LIVE_ENABLED": "App subscription live money switch (ADR-0065 Going live, issue #2234); off when absent. Production only: render-env.py refuses true on staging.",
         "BOOKINGS_SELF_SIGNUP_ENABLED": "Bookings business self sign-up switch (ADR-0066, docs/env.md); off when absent. Set on staging first, then production; move to shared once both set it.",
         "EVENTS_TURNSTILE_ENABLED": "Events ticket claim bot check (#2349, docs/env.md); off when absent. The owner sets it only after confirming the Cloudflare site key allows the events hostname; move to shared once both set it.",
-        "PUBLIC_CLIENT_EMAIL_CODE_ENABLED": "Phone apps' own email-code sign-in switch (ADR-0086 step 5, docs/env.md); on when absent. The owner sets false only once no installed copy of a phone app calls those routes.",
         "MONITORING_DEPLOY_ENABLED": "Probe install switch (docs/env.md, docs/operations/launch-monitoring-inputs.md); deploy.yml runs scripts/monitoring/install.sh only when it is 'true', off when absent. Production set it on 30 Nov 2026; move to shared once staging sets it too.",
         "PAYMENTS_WIPAY_COUNTRY_CODE": "WiPay setting (#1671, docs/env.md): optional; render-env.py uses the app default when unset. Move to shared once both environments set it.",
         "PAYMENTS_WIPAY_FEE_STRUCTURE": "WiPay setting (#1671, docs/env.md): optional; render-env.py uses the app default when unset. Move to shared once both environments set it.",

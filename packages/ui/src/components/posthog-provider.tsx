@@ -11,6 +11,8 @@ import {
 import {
   captureMarkedLink,
   capturePage,
+  identifyUser,
+  resetIdentity,
   startAnalytics,
   stopAnalytics,
 } from "../lib/analytics-runtime";
@@ -48,7 +50,13 @@ function configForBrowser(app: PublicApp) {
  * has accepted, and stops them when the choice is withdrawn. Renders nothing:
  * the question itself is `ConsentPrompt`.
  */
-function PublicAnalytics({ app }: { app: PublicApp }) {
+function PublicAnalytics({
+  app,
+  userId,
+}: {
+  app: PublicApp;
+  userId?: string | null;
+}) {
   const pathname = usePathname();
   const [preference, setPreference] = useState(false);
   useEffect(() => {
@@ -72,13 +80,17 @@ function PublicAnalytics({ app }: { app: PublicApp }) {
     const config = configForBrowser(app);
     if (preference && config)
       startAnalytics(config).then(() => {
-        if (!(active && pathname)) return;
+        if (!active) return;
+        // Signed in: link to the Barrels user ID. Signed out: forget it.
+        if (userId) identifyUser(userId);
+        else resetIdentity();
+        if (!pathname) return;
         capturePage(pathname, pageSection(pathname));
       });
     return () => {
       active = false;
     };
-  }, [app, preference, pathname]);
+  }, [app, preference, pathname, userId]);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const link =
@@ -94,10 +106,16 @@ function PublicAnalytics({ app }: { app: PublicApp }) {
 }
 
 /** Collection is limited to an app's public routes; the prompt is not. */
-function AnalyticsForRoute({ app }: { app: PublicApp }) {
+function AnalyticsForRoute({
+  app,
+  userId,
+}: {
+  app: PublicApp;
+  userId?: string | null;
+}) {
   const pathname = usePathname();
   return pathname && analyticsAllowedOnPath(app, pathname) ? (
-    <PublicAnalytics app={app} />
+    <PublicAnalytics app={app} userId={userId} />
   ) : null;
 }
 
@@ -112,9 +130,12 @@ export function PostHogProvider({
   children,
   app,
   privacyHref,
+  userId,
 }: {
   children: React.ReactNode;
   app?: PublicApp;
+  /** The signed-in person's opaque Barrels user ID, never an email or name. Null or absent when signed out. */
+  userId?: string | null;
   /** The app's privacy page, linked from the prompt when it has one. */
   privacyHref?: string;
   apiKey?: string;
@@ -126,7 +147,7 @@ export function PostHogProvider({
       {app ? (
         <>
           <Suspense fallback={null}>
-            <AnalyticsForRoute app={app} />
+            <AnalyticsForRoute app={app} userId={userId} />
           </Suspense>
           <ConsentPrompt
             localOnly={LOCAL_ONLY_APPS.includes(app)}

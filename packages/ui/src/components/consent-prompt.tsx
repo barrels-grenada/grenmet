@@ -7,7 +7,6 @@ import {
   browserOptOut,
   OPEN_PRIVACY_CHOICES_EVENT,
   onConsentChange,
-  readConsent,
   readSavedConsent,
   saveConsent,
   setRegionDefault,
@@ -56,11 +55,17 @@ function restoreFocus(opener: { current: Element | null }) {
   if (from instanceof HTMLElement && from.isConnected) from.focus();
 }
 
-function status(choice: ConsentChoice | null, optedOut: boolean): string {
+function status(
+  choice: ConsentChoice | null,
+  optedOut: boolean,
+  regionDefault: ConsentChoice | null
+): string {
   if (optedOut)
     return "Your browser asks sites not to track you, so analytics stays off.";
   if (choice === "accepted") return "You accepted analytics.";
   if (choice === "declined") return "You declined analytics.";
+  if (regionDefault === "accepted") return "Analytics is on until you decline.";
+  if (regionDefault === "declined") return "Analytics is off until you accept.";
   return "";
 }
 
@@ -109,9 +114,12 @@ export function ConsentPrompt({
   useEffect(() => {
     const node = region.current;
     if (view === "closed" || !node) return;
-    const previous = document.body.style.paddingBottom;
+    const phone = window.matchMedia?.("(max-width: 639px)");
+    if (phone && !phone.matches) return;
+    const original = document.body.style.paddingBottom;
+    const base = Number.parseFloat(original) || 0;
     const reserve = () => {
-      document.body.style.paddingBottom = `${node.offsetHeight}px`;
+      document.body.style.paddingBottom = `${base + node.offsetHeight}px`;
     };
     reserve();
     const observer =
@@ -121,7 +129,7 @@ export function ConsentPrompt({
     observer?.observe(node);
     return () => {
       observer?.disconnect();
-      document.body.style.paddingBottom = previous;
+      document.body.style.paddingBottom = original;
     };
   }, [view]);
 
@@ -168,7 +176,7 @@ export function ConsentPrompt({
       // The person has seen the question: it does not also arrive on a timer.
       cancelAsk.current?.();
       opener.current = document.activeElement;
-      setChoice(readConsent());
+      setChoice(readSavedConsent());
       setOptedOut(browserOptOut());
       setView("reopened");
     };
@@ -210,7 +218,8 @@ export function ConsentPrompt({
   }
 
   if (view === "closed") return null;
-  const note = view === "reopened" ? status(choice, optedOut) : "";
+  const note =
+    view === "reopened" ? status(choice, optedOut, regionDefault) : "";
   // Portalled to the body: a transformed ancestor would trap `fixed`.
   return createPortal(
     <section

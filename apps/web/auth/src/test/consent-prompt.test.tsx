@@ -502,7 +502,49 @@ describe("the starting point by region (#3995)", () => {
   });
 });
 
+describe("what the reopened popup says about a region default (#3995)", () => {
+  it("does not claim an Accept the person never made", () => {
+    show();
+    cleanup();
+    render(
+      <>
+        <PrivacyChoicesButton />
+        <ConsentPrompt regionDefault="accepted" />
+      </>
+    );
+    reopen();
+    expect(screen.queryByText("You accepted analytics.")).toBeNull();
+    expect(
+      screen.getByText("Analytics is on until you decline.")
+    ).toBeVisible();
+  });
+
+  it("says analytics is off until you accept inside the EU and UK", () => {
+    render(
+      <>
+        <PrivacyChoicesButton />
+        <ConsentPrompt regionDefault="declined" />
+      </>
+    );
+    reopen();
+    expect(
+      screen.getByText("Analytics is off until you accept.")
+    ).toBeVisible();
+  });
+});
+
 describe("room for form buttons on phones (#3995)", () => {
+  it("keeps any padding the page already had", () => {
+    document.body.style.paddingBottom = "10px";
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+    show();
+    wait(ASK_AFTER_MS);
+    expect(document.body.style.paddingBottom).toBe("110px");
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(document.body.style.paddingBottom).toBe("10px");
+    vi.restoreAllMocks();
+  });
+
   it("reserves the popup's height under the page while open, and gives it back", () => {
     const height = vi
       .spyOn(HTMLElement.prototype, "offsetHeight", "get")

@@ -1,5 +1,6 @@
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
+import { defaultConsentForCountry } from "@barrelsgd/ui/lib/consent";
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
@@ -41,7 +42,11 @@ export default async function RootLayout({
   // request headers renders every route per request: a page built at deploy
   // time has no nonce, and its scripts would be blocked. The theme script is
   // the one inline script this app renders itself, so it takes the nonce.
-  const nonce = scriptNonceFromHeaders(await headers());
+  const requestHeaders = await headers();
+  const nonce = scriptNonceFromHeaders(requestHeaders);
+  const regionDefault = defaultConsentForCountry(
+    requestHeaders.get("cf-ipcountry")
+  );
   return (
     // next-themes sets the theme class before hydration.
     <html className={inter.variable} lang="en" suppressHydrationWarning>
@@ -52,6 +57,7 @@ export default async function RootLayout({
           apiHost={env.NEXT_PUBLIC_POSTHOG_HOST}
           apiKey={env.NEXT_PUBLIC_POSTHOG_KEY}
           nonce={nonce}
+          regionDefault={regionDefault}
         >
           {children}
         </Providers>

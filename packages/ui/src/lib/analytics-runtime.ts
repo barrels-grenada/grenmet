@@ -8,7 +8,7 @@ import {
   sanitizeEvent,
 } from "./analytics-policy";
 import { writeBrowserCookie } from "./browser-cookie";
-import { readConsent } from "./consent-store";
+import { analyticsAllowed } from "./consent-store";
 import {
   captureGoogleEvent,
   startGoogleAnalytics,
@@ -22,7 +22,7 @@ let generation = 0;
 let lastPage: string | null = null;
 
 function enabled() {
-  return config !== null && readConsent() === "accepted";
+  return config !== null && analyticsAllowed();
 }
 
 /** The provider adds many automatic fields. Rebuild the payload from reviewed fields. */
@@ -100,7 +100,7 @@ export function capturePage(pathname: string, section: string) {
   });
 }
 export async function startAnalytics(next: AnalyticsConfig): Promise<void> {
-  if (readConsent() !== "accepted") return;
+  if (!analyticsAllowed()) return;
   if (config && JSON.stringify(config) !== JSON.stringify(next)) return;
   if (initializing) return await initializing;
   config = next;

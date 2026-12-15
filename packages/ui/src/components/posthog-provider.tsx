@@ -14,8 +14,7 @@ import {
   startAnalytics,
   stopAnalytics,
 } from "../lib/analytics-runtime";
-import type { ConsentChoice } from "../lib/consent";
-import { onConsentChange, readConsent } from "../lib/consent-store";
+import { analyticsAllowed, onConsentChange } from "../lib/consent-store";
 import { readPublicEnv } from "../lib/public-env";
 import { ConsentPrompt } from "./consent-prompt";
 
@@ -51,12 +50,12 @@ function configForBrowser(app: PublicApp) {
  */
 function PublicAnalytics({ app }: { app: PublicApp }) {
   const pathname = usePathname();
-  const [preference, setPreference] = useState<ConsentChoice | null>(null);
+  const [preference, setPreference] = useState(false);
   useEffect(() => {
     const update = () => {
-      const value = readConsent();
-      setPreference(value);
-      if (value !== "accepted") stopAnalytics();
+      const allowed = analyticsAllowed();
+      setPreference(allowed);
+      if (!allowed) stopAnalytics();
     };
     update();
     const unsubscribe = onConsentChange(update);
@@ -71,7 +70,7 @@ function PublicAnalytics({ app }: { app: PublicApp }) {
   useEffect(() => {
     let active = true;
     const config = configForBrowser(app);
-    if (preference === "accepted" && config)
+    if (preference && config)
       startAnalytics(config).then(() => {
         if (!(active && pathname)) return;
         capturePage(pathname, pageSection(pathname));

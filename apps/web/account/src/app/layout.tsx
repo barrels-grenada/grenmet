@@ -1,9 +1,9 @@
 import "./globals.css";
 import { ConsentPrompt } from "@barrelsgd/ui/components/consent-prompt";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
-
 import { ThemeProvider } from "@barrelsgd/ui/components/theme-provider";
 import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
+import { defaultConsentForCountry } from "@barrelsgd/ui/lib/consent";
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
@@ -36,7 +36,11 @@ export default async function RootLayout({
   // request headers renders every route per request: a page built at deploy
   // time has no nonce, and its scripts would be blocked. The theme script is
   // the one inline script this app renders itself, so it takes the nonce.
-  const nonce = scriptNonceFromHeaders(await headers());
+  const requestHeaders = await headers();
+  const nonce = scriptNonceFromHeaders(requestHeaders);
+  const regionDefault = defaultConsentForCountry(
+    requestHeaders.get("cf-ipcountry")
+  );
   return (
     // next-themes sets the theme class before hydration.
     <html className={manrope.variable} lang="en" suppressHydrationWarning>
@@ -46,7 +50,10 @@ export default async function RootLayout({
         <SkipLink />
         <ThemeProvider nonce={nonce}>
           {children}
-          <ConsentPrompt privacyHref="https://barrels.gd/privacy" />
+          <ConsentPrompt
+            privacyHref="https://barrels.gd/privacy"
+            regionDefault={regionDefault}
+          />
         </ThemeProvider>
       </body>
     </html>

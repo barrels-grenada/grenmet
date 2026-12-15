@@ -25,6 +25,8 @@ import { mailLinksFor } from "@/lib/mail-links";
 import { useHydrated } from "@/lib/use-hydrated";
 
 interface EmailCodeFormProps {
+  /** False when the page shows the one agreement line itself, below both buttons. */
+  readonly agreement?: boolean;
   /** An address to start with (from the newsletter confirmation page). */
   readonly email?: string;
   readonly returnTo: string | null;
@@ -65,6 +67,7 @@ interface EmailCodeStepProps extends EmailCodeFormProps {
 }
 
 function EmailCodeStep({
+  agreement = true,
   email,
   focusEmail,
   onChangeEmail,
@@ -238,7 +241,7 @@ function EmailCodeStep({
           <span>Send me the Barrels newsletter</span>
         </label>
       )}
-      {sent ? null : <AgreementLine />}
+      {sent || !agreement ? null : <AgreementLine />}
       <button
         className={primaryButtonClass}
         disabled={pending || !hydrated || (!sent && check.waiting)}

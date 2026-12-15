@@ -87,7 +87,7 @@ src/app/
   [orgSlug]/setup/notifications/page.tsx, notifications/[eventKey]/page.tsx ← notification settings (`GET /notifications/settings?organisation_id=`, `PUT /notifications/settings/{event_key}`, `notifications.manage`); the action re-reads the slug and the organisation's events (a foreign key is refused) and accepts only the timing settings that event already has. Snoozes stay in the portal
   [orgSlug]/setup/baseline/page.tsx, baseline/[userId]/page.tsx ← staff baseline: service and probation dates, employee number, employment type (`PUT /hr/setup/staff/{user_id}`) and an audited leave balance (`POST /hr/setup/staff/{user_id}/balance`). The person is found in the organisation's own staff list; department, grade, supervisor and mailbox come from that record, never the form. Approval policies and the CSV balance import stay in the portal
   [orgSlug]/advanced/page.tsx ← advanced settings (including the setup tools not built here), each linking to its portal screen (GAA_ADMIN_APP_URL; slice 8)
-  signin/page.tsx          ← hand-off to auth; `sign_in=expired` says so
+  signin/page.tsx          ← server redirect to `/auth/start`; only `sign_in=expired` renders a page
   auth/start|callback|logout
   api/health/route.ts
   runtime-env.js/route.ts  ← public settings for the browser

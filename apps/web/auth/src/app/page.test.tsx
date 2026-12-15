@@ -78,6 +78,9 @@ import Home, { generateMetadata } from "./page";
 
 const FOR_BARRELS_ACCOUNT = /for Barrels account/u;
 
+const BARRELS_BOOKINGS = /Barrels Bookings/u;
+const AGREEMENT = /By continuing, you agree to the/u;
+
 it("shows a fresh sign-in despite an existing session when MFA reauthentication is requested", async () => {
   const returnTo = "/continue?app=gaa-admin&state=verified-handoff-state";
   render(
@@ -148,6 +151,20 @@ it("keeps the password route behind 'More ways to sign in', after the code and G
   expect(controls.indexOf(google)).toBeLessThan(controls.indexOf(more));
 });
 
+it("names the app once: the icon block names it, so the heading does not", async () => {
+  directoryName.mockReturnValueOnce("Bookings");
+  render(
+    await Home({
+      searchParams: Promise.resolve({ app: "bookings", returnTo: "/studio" }),
+    })
+  );
+  expect(screen.getByTestId("app-identity")).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Sign in or create an account" })
+  ).toBeInTheDocument();
+  expect(screen.queryByText(BARRELS_BOOKINGS)).toBeNull();
+});
+
 it("has a plain heading when no app is named", async () => {
   directoryName.mockReturnValueOnce(null);
   render(await Home({ searchParams: Promise.resolve({}) }));
@@ -170,10 +187,10 @@ it("names the app a handoff is for, from the registry and not from ?app=", async
   );
   expect(directoryName).toHaveBeenLastCalledWith("bookings");
   expect(fetchAppLabel).toHaveBeenCalledWith("bookings", 1500);
+  // The icon block names the app, so the heading does not repeat it.
+  expect(screen.getByTestId("app-identity")).toHaveTextContent("Bookings");
   expect(
-    screen.getByRole("heading", {
-      name: "Sign in or create an account for Barrels Bookings",
-    })
+    screen.getByRole("heading", { name: "Sign in or create an account" })
   ).toBeInTheDocument();
 });
 
@@ -459,4 +476,14 @@ it("shows no icon or app row for another organisation's app or no app", async ()
   );
   expect(screen.queryByTestId("app-identity")).toBeNull();
   expect(screen.queryByRole("region", { name: "Barrels apps" })).toBeNull();
+});
+
+it("shows the Terms line once on the first screen, below both buttons", async () => {
+  render(await Home({ searchParams: Promise.resolve({}) }));
+  expect(screen.getAllByText(AGREEMENT)).toHaveLength(1);
+  const line = screen.getByText(AGREEMENT);
+  const google = screen.getByRole("link", { name: "Continue with Google" });
+  expect(google.compareDocumentPosition(line)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING
+  );
 });

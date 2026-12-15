@@ -12,10 +12,16 @@ const GOOGLE_LABEL = "Continue with Google";
  * client-side navigation would fetch a cross-origin redirect (it fails
  * connect-src and CORS rejects it). A full page load goes straight to Google.
  */
-export function GoogleSignInLink({ returnTo }: { returnTo: string | null }) {
+export function GoogleSignInLink({
+  agreement = true,
+  returnTo,
+}: {
+  agreement?: boolean;
+  returnTo: string | null;
+}) {
   return (
     <div className="space-y-3">
-      <AgreementLine />
+      {agreement ? <AgreementLine /> : null}
       <a
         className={secondaryButtonClass}
         href={signInPath("/google/start", { returnTo })}

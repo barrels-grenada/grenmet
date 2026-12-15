@@ -26,11 +26,18 @@ export function getAuthConfig(): AuthConfig {
 }
 
 /**
- * Where Log out lands (ADR-0017). Returning straight to the app would sign the
- * browser back in through the live account session, so auth explains first.
+ * Where "Sign out" lands (ADR-0017). Returning straight to the account app
+ * would sign the browser back in through the live account session, so auth
+ * explains first. `all` marks a sign-out of every app, which auth's page may
+ * then say in those words.
  */
-export function getSignedOutUrl(): string {
+export function getSignedOutUrl({
+  all = false,
+}: {
+  all?: boolean;
+} = {}): string {
   const url = new URL("/signed-out", getAuthConfig().authAppUrl);
   url.searchParams.set("app", APP_NAME);
+  if (all) url.searchParams.set("all", "1");
   return url.toString();
 }

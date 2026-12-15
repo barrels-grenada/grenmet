@@ -20,8 +20,12 @@ vi.mock("@/env", async (importOriginal) => {
   };
 });
 
-function request(path: string, cookie?: string) {
-  const headers = new Headers();
+function request(
+  path: string,
+  cookie?: string,
+  extra?: Record<string, string>
+) {
+  const headers = new Headers(extra);
   if (cookie) headers.set("cookie", cookie);
   return new NextRequest(`http://localhost:3018${path}`, { headers });
 }
@@ -48,6 +52,17 @@ describe("proxy", () => {
     const location = new URL(response.headers.get("location") ?? "");
     expect(location.pathname).toBe("/signin");
     expect(location.searchParams.get("returnTo")).toBe("/?tab=photo");
+  });
+
+  it("answers a client fetch of sign-in with a plain page, never a cross-origin redirect (#2348)", () => {
+    for (const path of ["/signin", "/auth/start?returnTo=%2F"]) {
+      const response = proxy(request(path, undefined, { rsc: "1" }));
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("location"), path).toBeNull();
+      expect(response.headers.get("content-type"), path).toContain(
+        "text/plain"
+      );
+    }
   });
 
   it("lets a request with the account session cookie through", () => {

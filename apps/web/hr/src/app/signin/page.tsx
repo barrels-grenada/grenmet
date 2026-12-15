@@ -1,6 +1,6 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
-import type { Metadata } from "next";
-import { SignInHandOff } from "@/components/sign-in-hand-off";
+import type { Metadata, Route } from "next";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -28,9 +28,7 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
   const returnTo = getSafeLocalReturnTo(first(params.returnTo)) ?? "/";
   const start = `/auth/start?${new URLSearchParams({ returnTo })}`;
 
-  if (first(params.sign_in) !== "expired") {
-    return <SignInHandOff href={start} />;
-  }
+  if (first(params.sign_in) !== "expired") redirect(start as Route);
 
   return (
     <main

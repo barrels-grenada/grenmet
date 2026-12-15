@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import placeholders
 from src.auth.models import User
 from src.database import async_session_factory
 
@@ -32,6 +33,9 @@ from .schemas import (
     ProductWriteAdapter,
     PublishedProduct,
     PublishedProductAdapter,
+    StoredProduct,
+    StoredProductAdapter,
+    stored_record,
     values_as_dict,
 )
 from .validation import ISSUE_HOURS, local_time
@@ -67,6 +71,65 @@ def is_current(product: PublishedProduct, now: datetime) -> bool:
         return False
 
 
+FORECASTER_ID = "forecasterId"
+FORMER_STAFF = "Former staff member"
+
+
+def display_name(user: User) -> str:
+    """The name shown for a user; an anonymised account shows as former staff."""
+    if user.full_name:
+        return user.full_name
+    if placeholders.is_placeholder_email(user.email):
+        return FORMER_STAFF
+    return user.email
+
+
+async def name_forecasters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Put the forecaster's name on product content that stores the id only (#3423).
+
+    Each row is a dict with ``values`` (draft, published snapshot or revision
+    content). A row with ``forecasterId`` gets ``forecaster`` from the main database
+    (an account no longer found reads as former staff) and loses the id; a row
+    written before #3423 keeps the name it stored. Returns copies.
+    """
+    ids: dict[str, UUID] = {}
+    for row in rows:
+        values = row.get("values")
+        if isinstance(values, dict) and isinstance(values.get(FORECASTER_ID), str):
+            try:
+                ids[values[FORECASTER_ID]] = UUID(values[FORECASTER_ID])
+            except ValueError:
+                continue
+    found: dict[str, str] = {}
+    if ids:
+        async with async_session_factory() as main_session:
+            users = (
+                (
+                    await main_session.execute(
+                        select(User).where(User.id.in_(ids.values()))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        found = {str(user.id): display_name(user) for user in users}
+    named: list[dict[str, Any]] = []
+    for row in rows:
+        values = row.get("values")
+        if isinstance(values, dict) and FORECASTER_ID in values:
+            stamped = {k: v for k, v in values.items() if k != FORECASTER_ID}
+            stamped["forecaster"] = found.get(str(values[FORECASTER_ID]), FORMER_STAFF)
+            row = {**row, "values": stamped}
+        named.append(row)
+    return named
+
+
+async def stored_products(rows: list[AuthoredProduct]) -> list[StoredProduct]:
+    """Authored products as the desk reads them, with the forecaster's name."""
+    named = await name_forecasters([stored_record(row) for row in rows])
+    return [StoredProductAdapter.validate_python(row) for row in named]
+
+
 async def list_published_products(
     session: AsyncSession, kind: ProductKind | None, *, now: datetime | None = None
 ) -> list[PublishedProduct]:
@@ -80,9 +143,9 @@ async def list_published_products(
     rows = await session.execute(text(query), parameters)
     instant = now if now is not None else datetime.now(UTC)
     products: list[PublishedProduct] = []
-    for row in rows.scalars():
-        if row is None:
-            continue
+    for row in await name_forecasters(
+        [row for row in rows.scalars() if row is not None]
+    ):
         try:
             products.append(PublishedProductAdapter.validate_python(row))
         except ValidationError:
@@ -133,7 +196,7 @@ async def latest_current_outlook(
         logger.warning("Unreadable outlook validity; using the full current check")
         current = await list_published_products(session, "outlook", now=instant)
         return current[0] if current else None
-    for row in rows:
+    for row in await name_forecasters(rows):
         try:
             product = PublishedProductAdapter.validate_python(row)
         except ValidationError:
@@ -173,7 +236,7 @@ async def list_issued_products(
         text(ISSUED_PRODUCTS_SQL), {"limit": limit, "now": instant}
     )
     issued: list[tuple[PublishedProduct, bool]] = []
-    for row in rows.scalars():
+    for row in await name_forecasters(list(rows.scalars())):
         try:
             product = PublishedProductAdapter.validate_python(row)
             if datetime.fromisoformat(product.publishedAt) > instant:
@@ -201,7 +264,9 @@ async def get_published_product(
     if row is None:
         return None
     try:
-        product = PublishedProductAdapter.validate_python(row)
+        product = PublishedProductAdapter.validate_python(
+            (await name_forecasters([row]))[0]
+        )
     except ValidationError:
         logger.warning("Ignoring invalid published weather product row")
         return None
@@ -268,9 +333,9 @@ async def actor_names(
         if ids
         else []
     )
-    found = {str(user.id): user.full_name or user.email for user in users}
+    found = {str(user.id): display_name(user) for user in users}
     return {
-        row.actor_id: found.get(row.actor_id) or row.actor_name or "Former staff member"
+        row.actor_id: found.get(row.actor_id) or row.actor_name or FORMER_STAFF
         for row in rows
     }
 
@@ -418,7 +483,7 @@ async def write_product(
     normalized = validation.normalize(
         body.kind,
         guidance.compose(body.kind, values_as_dict(body.values), body.guidance),
-        forecaster=actor.full_name or actor.email,
+        forecaster=display_name(actor),
         advisories=advisories,
     )
     body = ProductWriteAdapter.validate_python(
@@ -446,7 +511,14 @@ async def write_product(
         )
         revision = body.expectedRevision + 1
         now = datetime.now(UTC)
-        values = values_as_dict(body.values)
+        values = {
+            k: v
+            for k, v in values_as_dict(body.values).items()
+            if k not in ("forecaster", FORECASTER_ID)
+        }
+        if "forecaster" in normalized:
+            # The byline is stored as the id only; reads put the name back (#3423).
+            values[FORECASTER_ID] = str(actor.id)
         if body.kind in validation.BULLETIN_KINDS and body.action != "withdraw":
             # The reference is server-owned: a posted value is discarded.
             values = {k: v for k, v in values.items() if k != "reference"}
@@ -651,12 +723,13 @@ async def pdf_source(
     if row is None:
         raise NotFoundError("Saved product revision not found")
     record, product = row
+    (named,) = await name_forecasters([record.content])
     return ProductPdfSourceAdapter.validate_python(
         {
             "product_id": product_id,
             "revision": revision,
             "kind": record.content["kind"],
-            "values": record.content["values"],
+            "values": named["values"],
             "guidance": record.content.get("guidance"),
             "action": record.action,
             "recorded_at": record.created_at,

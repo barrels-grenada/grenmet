@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { crc32, deflateSync } from "node:zlib";
 import {
   applyBaselines,
+  decodePng,
   diffPngs,
   encodePng,
   promoteBaselines,
@@ -46,7 +54,10 @@ test("diffPngs: different sizes are a full change; junk is rejected", () => {
   const result = diffPngs(solid(4, 4, [1, 2, 3]), solid(4, 6, [1, 2, 3]));
   assert.equal(result.percent, 100);
   assert.equal(result.sizeMismatch, true);
-  assert.throws(() => diffPngs(Buffer.from("nope"), solid(1, 1, [0, 0, 0])), RE_NOT_PNG);
+  assert.throws(
+    () => diffPngs(Buffer.from("nope"), solid(1, 1, [0, 0, 0])),
+    RE_NOT_PNG
+  );
 });
 
 const setup = () => {
@@ -123,5 +134,102 @@ test("promoteBaselines copies the screenshots into the baseline dir", () => {
     outDir: out,
   });
   assert.equal(count, 1);
-  assert.equal(diffPngs(solid(4, 4, [9, 9, 9]), readFileSync(join(base, "app/a.png"))).percent, 0);
+  assert.equal(
+    diffPngs(solid(4, 4, [9, 9, 9]), readFileSync(join(base, "app/a.png")))
+      .percent,
+    0
+  );
+});
+
+// An RGB PNG whose rows use filters None, Sub, Up, Average and Paeth.
+const filteredPng = (width, height, pixels) => {
+  const bpp = 3;
+  const stride = width * bpp;
+  const rows = [];
+  for (let y = 0; y < height; y++) {
+    const filter = y % 5;
+    const row = Buffer.alloc(stride + 1);
+    row[0] = filter;
+    for (let x = 0; x < stride; x++) {
+      const at = (xx, yy) => (xx < 0 || yy < 0 ? 0 : pixels[yy * stride + xx]);
+      const a = at(x - bpp, y);
+      const b = at(x, y - 1);
+      const c = at(x - bpp, y - 1);
+      const p = a + b - c;
+      const pa = Math.abs(p - a);
+      const pb = Math.abs(p - b);
+      const pc = Math.abs(p - c);
+      let paeth = c;
+      if (pa <= pb && pa <= pc) paeth = a;
+      else if (pb <= pc) paeth = b;
+      const predictors = [0, a, b, Math.floor((a + b) / 2), paeth];
+      // Buffer stores wrap modulo 256, as PNG filtering requires.
+      row[x + 1] = pixels[y * stride + x] - predictors[filter];
+    }
+    rows.push(row);
+  }
+  const png = encodePng({
+    data: Buffer.alloc(width * height * 4),
+    height,
+    width,
+  });
+  // Swap in our own header (RGB) and filtered data.
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const parts = [png.subarray(0, 8)];
+  const wrap = (type, body) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(body.length);
+    const typed = Buffer.concat([Buffer.from(type, "latin1"), body]);
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE(crc32(typed));
+    return Buffer.concat([head, typed, tail]);
+  };
+  parts.push(
+    wrap("IHDR", header),
+    wrap("IDAT", deflateSync(Buffer.concat(rows))),
+    wrap("IEND", Buffer.alloc(0))
+  );
+  return Buffer.concat(parts);
+};
+
+test("decodePng reverses every row filter (None, Sub, Up, Average, Paeth)", () => {
+  const width = 7;
+  const height = 10;
+  const pixels = Buffer.alloc(width * height * 3);
+  for (let i = 0; i < pixels.length; i++)
+    pixels[i] = (i * 37 + Math.floor(i / 8) * 11) % 256;
+  const decoded = decodePng(filteredPng(width, height, pixels));
+  for (let i = 0; i < width * height; i++) {
+    assert.deepEqual(
+      [...decoded.data.subarray(i * 4, i * 4 + 4)],
+      [pixels[i * 3], pixels[i * 3 + 1], pixels[i * 3 + 2], 255]
+    );
+  }
+});
+
+test("decodePng rejects a data length that does not match the header", () => {
+  const good = filteredPng(4, 4, Buffer.alloc(48));
+  const lying = Buffer.from(good);
+  lying.writeUInt32BE(8, 16 + 4 - 4 + 0); // width 8 in IHDR (offset 16)
+  assert.throws(() => decodePng(lying));
+});
+
+test("promoteBaselines prunes step files the run no longer has", () => {
+  const { base, out } = setup();
+  writeFileSync(join(out, "app/f-phone-01.png"), solid(2, 2, [1, 1, 1]));
+  for (const n of ["01", "02", "03"])
+    writeFileSync(join(base, `app/f-phone-${n}.png`), "old");
+  writeFileSync(join(base, "app/other-phone-01.png"), "keep");
+  promoteBaselines(manifestFor("app/f-phone-01.png"), {
+    baselineDir: base,
+    outDir: out,
+  });
+  assert.ok(existsSync(join(base, "app/f-phone-01.png")));
+  assert.ok(!existsSync(join(base, "app/f-phone-02.png")));
+  assert.ok(!existsSync(join(base, "app/f-phone-03.png")));
+  assert.ok(existsSync(join(base, "app/other-phone-01.png")));
 });

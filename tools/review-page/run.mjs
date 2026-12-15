@@ -18,8 +18,8 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { captureApp } from "./capture.mjs";
 import { applyBaselines, promoteBaselines } from "./baseline.mjs";
+import { captureApp } from "./capture.mjs";
 import { buildComment, upsertComment } from "./comment.mjs";
 import { writeFilmstrip } from "./filmstrip.mjs";
 import { parseFlowFile } from "./flows.mjs";
@@ -92,7 +92,10 @@ export function parseArgs(argv) {
   const options = {
     apps: [],
     baseline: true,
-    comment: true, pr: null, repo: DEFAULT_REPO };
+    comment: true,
+    pr: null,
+    repo: DEFAULT_REPO,
+  };
   readFlags(argv, options);
   if (!Number.isInteger(options.pr) || options.pr < 1)
     throw new Error("Pass --pr <number>.");
@@ -193,7 +196,7 @@ async function main() {
   writeFilmstrip(outDir, manifest);
   const url = `${serve}/pr-${options.pr}/${sha}/`;
   say(`published ${url}`);
-  if (options.comment) {
+  if (options.comment && !options.updateBaseline) {
     const result = upsertComment({
       body: buildComment({ manifest, sha, url }),
       pr: options.pr,

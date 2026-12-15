@@ -5,15 +5,20 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  unlinkSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 /** A pixel differs when any channel moves by more than this (of 255). */
 const TOLERANCE = 8;
 const CHANNELS = { 2: 3, 6: 4 };
+const MAX_SIDE = 20_000;
+const MAX_PIXELS = 200_000_000;
+const STEP_FILE = /^(.*)-\d\d\.png$/u;
 
 const paeth = (a, b, c) => {
   const p = a + b - c;
@@ -39,24 +44,31 @@ function readChunks(buffer) {
   return chunks;
 }
 
+const predict = (filter, left, up, upLeft) => {
+  if (filter === 0) return 0;
+  if (filter === 1) return left;
+  if (filter === 2) return up;
+  if (filter === 3) return Math.floor((left + up) / 2);
+  if (filter === 4) return paeth(left, up, upLeft);
+  throw new Error("bad PNG filter");
+};
+
 function unfilter(raw, width, height, bpp) {
   const stride = width * bpp;
   const out = Buffer.alloc(stride * height);
+  const sample = (x, y) => (x < 0 || y < 0 ? 0 : out[y * stride + x]);
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)];
     const src = y * (stride + 1) + 1;
     for (let x = 0; x < stride; x++) {
-      const left = x >= bpp ? out[y * stride + x - bpp] : 0;
-      const up = y > 0 ? out[(y - 1) * stride + x] : 0;
-      const upLeft = y > 0 && x >= bpp ? out[(y - 1) * stride + x - bpp] : 0;
-      const value = raw[src + x];
-      let add = 0;
-      if (filter === 1) add = left;
-      else if (filter === 2) add = up;
-      else if (filter === 3) add = (left + up) >> 1;
-      else if (filter === 4) add = paeth(left, up, upLeft);
-      else if (filter !== 0) throw new Error("bad PNG filter");
-      out[y * stride + x] = (value + add) & 255;
+      const add = predict(
+        filter,
+        sample(x - bpp, y),
+        sample(x, y - 1),
+        sample(x - bpp, y - 1)
+      );
+      // A Buffer store wraps modulo 256, as PNG filtering requires.
+      out[y * stride + x] = raw[src + x] + add;
     }
   }
   return out;
@@ -72,9 +84,20 @@ export function decodePng(buffer) {
   const channels = CHANNELS[header[9]];
   if (header[8] !== 8 || !channels || header[12] !== 0)
     throw new Error("unsupported PNG (need 8-bit RGB/RGBA, not interlaced)");
+  if (
+    width < 1 ||
+    height < 1 ||
+    width > MAX_SIDE ||
+    height > MAX_SIDE ||
+    width * height > MAX_PIXELS
+  )
+    throw new Error("unsupported PNG (size out of range)");
+  const expected = (width * channels + 1) * height;
   const raw = inflateSync(
-    Buffer.concat(chunks.filter((c) => c.type === "IDAT").map((c) => c.data))
+    Buffer.concat(chunks.filter((c) => c.type === "IDAT").map((c) => c.data)),
+    { maxOutputLength: expected }
   );
+  if (raw.length !== expected) throw new Error("bad PNG: data length");
   const pixels = unfilter(raw, width, height, channels);
   if (channels === 4) return { data: pixels, height, width };
   const data = Buffer.alloc(width * height * 4, 255);
@@ -177,17 +200,42 @@ export function applyBaselines(manifest, { baselineDir, outDir }) {
   return summary;
 }
 
-/** Copies this run's screenshots in as the new baseline; returns the count. */
+/** Removes baseline step files of a flow that this run no longer has. */
+function pruneStale(baselineDir, kept) {
+  const prefixes = new Map();
+  for (const rel of kept) {
+    const match = STEP_FILE.exec(basename(rel));
+    if (match) prefixes.set(join(dirname(rel), match[1]), dirname(rel));
+  }
+  for (const [prefix, dir] of prefixes) {
+    const dirPath = join(baselineDir, dir);
+    if (!existsSync(dirPath)) continue;
+    for (const name of readdirSync(dirPath)) {
+      const rel = join(dir, name);
+      const match = STEP_FILE.exec(name);
+      if (match && join(dir, match[1]) === prefix && !kept.has(rel))
+        unlinkSync(join(baselineDir, rel));
+    }
+  }
+}
+
+/**
+ * Copies this run's screenshots in as the new baseline and prunes step files
+ * of the same flow and viewport that this run no longer produces.
+ */
 export function promoteBaselines(manifest, { baselineDir, outDir }) {
   let count = 0;
+  const kept = new Set();
   for (const step of eachStep(manifest)) {
     const from = join(outDir, step.screenshot);
     if (!existsSync(from)) continue;
+    kept.add(step.screenshot);
     const to = join(baselineDir, step.screenshot);
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(from, to);
     count++;
   }
+  pruneStale(baselineDir, kept);
   return count;
 }
 

@@ -315,3 +315,42 @@ def test_long_token_is_truncated_in_the_reason() -> None:
         text="TAF TGPY 150500Z 1506/1612 09010KT " + "Z" * 200, issued_at=ISSUED
     )
     assert len(record["errors"][0]) < 120
+
+
+def test_hour_24_with_minutes_is_refused() -> None:
+    with pytest.raises(iwxxm_taf.TafParseError, match="hour 24"):
+        iwxxm_taf.parse(
+            "TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 FM162430 09010KT", ISSUED
+        )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "TAF TGPY 150500Z 1506/1612 09010KT 9999 RA FEW020 TEMPO 1510/1512 NSW",
+        "TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 BECMG 1510/1512 NSC",
+        "TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 BECMG 1610/1612 08010KT",
+        "TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 TEMPO 1506/1508 4000 RA",
+        "TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 FM150600 08010KT 9999 SCT020",
+    ],
+    ids=[
+        "nsw-after-rain",
+        "nsc-after-cloud",
+        "ends-at-valid-to",
+        "starts-at-valid-from",
+        "fm-at-valid-from",
+    ],
+)
+def test_edge_groups_stay_accepted(text: str) -> None:
+    require_schemas()
+    record = iwxxm_taf.record_for_taf(text=text, issued_at=ISSUED)
+    assert record["errors"] == []
+    assert record["valid"] is True
+
+
+@pytest.mark.parametrize("token", ["FM161200", "FM161300"])
+def test_fm_at_or_after_valid_to_is_refused(token: str) -> None:
+    with pytest.raises(iwxxm_taf.TafParseError, match="outside the validity"):
+        iwxxm_taf.parse(
+            f"TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 {token} 08010KT", ISSUED
+        )

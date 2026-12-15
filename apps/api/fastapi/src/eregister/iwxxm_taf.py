@@ -55,6 +55,8 @@ MAX_WEATHER_GROUPS = 3
 CAVOK_VISIBILITY_M = 10_000
 
 MAX_TEXT_CHARS = 4096
+MAX_DAY = 31
+MAX_HOUR = 24
 MAX_SHOWN_CHARS = 24
 _TIME_Z = re.compile(r"^(\d{2})(\d{2})(\d{2})Z$")
 _PERIOD = re.compile(r"^(\d{2})(\d{2})/(\d{2})(\d{2})$")
@@ -114,10 +116,6 @@ def _show(token: str) -> str:
     return token if len(token) <= MAX_SHOWN_CHARS else token[:MAX_SHOWN_CHARS] + "..."
 
 
-MAX_DAY = 31
-MAX_HOUR = 24
-
-
 class _Resolver:
     """Turns day and hour into a UTC moment in the month nearest the issue time."""
 
@@ -129,8 +127,10 @@ class _Resolver:
             raise TafParseError(
                 f"day {day}, hour {hour}, minute {minute} is not a valid time"
             )
+        if hour == MAX_HOUR and minute != 0:
+            raise TafParseError("hour 24 is only valid with minute 00")
         extra_day = 0
-        if hour == 24:
+        if hour == MAX_HOUR:
             hour, extra_day = 0, 1
         best: datetime | None = None
         for shift in (-1, 0, 1):

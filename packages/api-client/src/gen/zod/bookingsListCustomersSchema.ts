@@ -38,6 +38,15 @@ export const bookingsListCustomersQueryOffsetSchema = z
   .default(0);
 
 /**
+ * Retention
+ * Also return `retention`: counts of customers per retention state (new, current, at risk, dormant, resurrected).
+ */
+export const bookingsListCustomersQueryRetentionSchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
  * X-Barrels-Organisation
  * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
  */
@@ -107,6 +116,7 @@ export const bookingsListCustomersQuerySchema = z.object({
   q: bookingsListCustomersQueryQSchema,
   limit: bookingsListCustomersQueryLimitSchema,
   offset: bookingsListCustomersQueryOffsetSchema,
+  retention: bookingsListCustomersQueryRetentionSchema,
 });
 
 export const bookingsListCustomersHeadersSchema = z.object({

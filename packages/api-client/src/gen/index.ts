@@ -683,6 +683,8 @@ export type { BookingPublicProvider } from "./models/BookingPublicProvider.js";
 export type { BookingPublicReceipt } from "./models/BookingPublicReceipt.js";
 export type { BookingPublicReschedule } from "./models/BookingPublicReschedule.js";
 export type { BookingPublicService } from "./models/BookingPublicService.js";
+export type { BookingRetentionCounts } from "./models/BookingRetentionCounts.js";
+export type { BookingRetentionSummary } from "./models/BookingRetentionSummary.js";
 export type { BookingServiceCreate } from "./models/BookingServiceCreate.js";
 export type { BookingServicePublic } from "./models/BookingServicePublic.js";
 export type { BookingServiceUpdate } from "./models/BookingServiceUpdate.js";
@@ -10825,6 +10827,8 @@ export { bookingPublicProviderSchema } from "./zod/bookingPublicProviderSchema.j
 export { bookingPublicReceiptSchema } from "./zod/bookingPublicReceiptSchema.js";
 export { bookingPublicRescheduleSchema } from "./zod/bookingPublicRescheduleSchema.js";
 export { bookingPublicServiceSchema } from "./zod/bookingPublicServiceSchema.js";
+export { bookingRetentionCountsSchema } from "./zod/bookingRetentionCountsSchema.js";
+export { bookingRetentionSummarySchema } from "./zod/bookingRetentionSummarySchema.js";
 export { bookingServiceCreateSchema } from "./zod/bookingServiceCreateSchema.js";
 export { bookingServicePublicSchema } from "./zod/bookingServicePublicSchema.js";
 export { bookingServiceUpdateSchema } from "./zod/bookingServiceUpdateSchema.js";
@@ -11473,6 +11477,7 @@ export {
   bookingsListCustomersQueryLimitSchema,
   bookingsListCustomersQueryOffsetSchema,
   bookingsListCustomersQueryQSchema,
+  bookingsListCustomersQueryRetentionSchema,
   bookingsListCustomersQuerySchema,
   bookingsListCustomersResponseSchema,
   bookingsListCustomersStatus200Schema,

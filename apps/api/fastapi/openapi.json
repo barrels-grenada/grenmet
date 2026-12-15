@@ -18980,7 +18980,7 @@
           "bookings"
         ],
         "summary": "List the business's customers",
-        "description": "One row per customer with a booking that was not cancelled: name, email, phone, how many bookings, the last visit and the next booking. `q` matches name, email or phone, any case. Whoever has a booking coming up is first (soonest first), then the most recent visit. Page with `limit` and `offset`. For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.",
+        "description": "One row per customer with a booking that was not cancelled: name, email, phone, how many bookings, the last visit and the next booking. `q` matches name, email or phone, any case. Whoever has a booking coming up is first (soonest first), then the most recent visit. Page with `limit` and `offset`. `retention=true` adds the retention-state counts (ADR-0075). For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.",
         "operationId": "bookingsListCustomers",
         "security": [
           {
@@ -19030,6 +19030,18 @@
               "default": 0,
               "title": "Offset"
             }
+          },
+          {
+            "name": "retention",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return `retention`: counts of customers per retention state (new, current, at risk, dormant, resurrected).",
+              "default": false,
+              "title": "Retention"
+            },
+            "description": "Also return `retention`: counts of customers per retention state (new, current, at risk, dormant, resurrected)."
           },
           {
             "name": "X-Barrels-Organisation",
@@ -108934,6 +108946,16 @@
             },
             "type": "array",
             "title": "Customers"
+          },
+          "retention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingRetentionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -112248,6 +112270,58 @@
           "deposit_minor"
         ],
         "title": "BookingPublicService"
+      },
+      "BookingRetentionCounts": {
+        "properties": {
+          "new": {
+            "type": "integer",
+            "title": "New"
+          },
+          "current": {
+            "type": "integer",
+            "title": "Current"
+          },
+          "at_risk": {
+            "type": "integer",
+            "title": "At Risk"
+          },
+          "dormant": {
+            "type": "integer",
+            "title": "Dormant"
+          },
+          "resurrected": {
+            "type": "integer",
+            "title": "Resurrected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new",
+          "current",
+          "at_risk",
+          "dormant",
+          "resurrected"
+        ],
+        "title": "BookingRetentionCounts",
+        "description": "Customers per retention state (counts only, never a customer)."
+      },
+      "BookingRetentionSummary": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BookingRetentionCounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "counts"
+        ],
+        "title": "BookingRetentionSummary",
+        "description": "The headline Bookings metric (ADR-0075 decision 7): how many customers\nare in each retention state. `total` is the sum of the counts."
       },
       "BookingServiceCreate": {
         "properties": {

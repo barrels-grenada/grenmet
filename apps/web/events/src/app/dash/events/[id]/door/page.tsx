@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { DashShell } from "@/components/dash/dash-shell";
 import { DoorConsole } from "@/components/dash/door-console";
 import { NoOrganiserAccess } from "@/components/dash/no-organiser-access";
+import { OpenScan } from "@/components/dash/open-scan";
 import { getDoorManifest, getManagedOrganiser } from "@/data/events-api";
 import { requireViewer } from "@/data/viewer";
 import { shellEventOf } from "@/lib/dash-navigation";
@@ -55,6 +56,7 @@ export default async function DoorPage({
             {formatEventDate(manifest.startsAt)}
           </p>
         </div>
+        <OpenScan listingId={id} returnTo={`/dash/events/${id}/door`} />
         <DoorConsole listingId={id} manifest={manifest} />
       </main>
     </DashShell>

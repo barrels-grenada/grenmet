@@ -1,0 +1,68 @@
+// Holding a Scan grant link's token between the address bar and the redeem call.
+// The token is in the fragment so it never reaches a server log. It is read once,
+// removed from the address bar, and kept only in this tab's sessionStorage while
+// the person signs in (the sign-in comes back to /organiser, which the registry
+// lists exactly). Never in localStorage, a log, an error report or analytics.
+
+import type { SessionStorageLike } from "@/organiser/session";
+
+/** The one key in this tab's sessionStorage that holds a waiting grant token. */
+export const PENDING_GRANT_KEY = "printix-scan.pending-grant";
+
+const FRAGMENT_NAME = "grant";
+
+/** The token in `#grant=<token>`, or null when the fragment has none. */
+export function grantFromFragment(hash: string): string | null {
+  const params = new URLSearchParams(
+    hash.startsWith("#") ? hash.slice(1) : hash
+  );
+  const token = params.get(FRAGMENT_NAME)?.trim() ?? "";
+  return token === "" ? null : token;
+}
+
+export function holdGrant(
+  storage: SessionStorageLike | null,
+  token: string
+): void {
+  try {
+    storage?.setItem(PENDING_GRANT_KEY, token);
+  } catch {
+    // The token is still in memory for this page load; only a sign-in round trip needs storage.
+  }
+}
+
+export function heldGrant(storage: SessionStorageLike | null): string | null {
+  try {
+    return storage?.getItem(PENDING_GRANT_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function dropGrant(storage: SessionStorageLike | null): void {
+  try {
+    storage?.removeItem(PENDING_GRANT_KEY);
+  } catch {
+    // Nothing more to do: the key is only a waiting token.
+  }
+}
+
+/**
+ * Reads the token from the address once and removes the fragment from the
+ * address bar, then falls back to the one held across a sign-in.
+ */
+export function takeGrant(
+  storage: SessionStorageLike | null,
+  location: Pick<Location, "hash" | "pathname" | "search">,
+  replaceAddress: (url: string) => void
+): string | null {
+  const fromAddress = grantFromFragment(location.hash);
+  if (location.hash !== "") {
+    replaceAddress(`${location.pathname}${location.search}`);
+  }
+  if (fromAddress !== null) {
+    holdGrant(storage, fromAddress);
+    return fromAddress;
+  }
+  return heldGrant(storage);
+}

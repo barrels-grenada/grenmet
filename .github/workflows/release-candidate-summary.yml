@@ -74,10 +74,14 @@ jobs:
           fi
 
           # One comment per Grenada day, also on a re-run.
-          if [ "$DRY_RUN" != "true" ] && gh api "repos/${GH_REPO}/issues/${issue}/comments" --paginate \
-              --jq '.[] | select(.user.login == "github-actions[bot]") | .body' | grep -qF "$marker"; then
-            echo "Summary for ${today} is already on #${issue}."
-            exit 0
+          if [ "$DRY_RUN" != "true" ]; then
+            # Capture first: no pipe into grep -q (an early exit would SIGPIPE under pipefail).
+            bot_bodies="$(gh api "repos/${GH_REPO}/issues/${issue}/comments" --paginate \
+              --jq '.[] | select(.user.login == "github-actions[bot]") | .body')"
+            if grep -qF "$marker" <<<"$bot_bodies"; then
+              echo "Summary for ${today} is already on #${issue}."
+              exit 0
+            fi
           fi
 
           staging_sha="$(gh api "repos/${GH_REPO}/commits/staging" --jq .sha)"

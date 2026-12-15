@@ -77667,6 +77667,133 @@
         }
       }
     },
+    "/api/v1/events/org/events/{listing_id}/scan-jobs": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Create a Scan job and its single-use grant link",
+        "description": "Opens a door-check job for one of the organisation's events and returns a single-use grant link that expires in minutes. The token is shown once.",
+        "operationId": "eventsOrgCreateScanJob",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJobCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scan jobs are not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/admin/events": {
       "get": {
         "tags": [
@@ -77924,6 +78051,93 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/events/me/scan-grants/redeem": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Open a Scan job with a grant link",
+        "description": "Redeems a single-use grant link and returns the job with its own verification key. A second redeem of the same link answers 410.",
+        "operationId": "eventsRedeemScanGrant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanGrantRedeem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJobOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is unknown, expired or already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/auth/onboarding/accounts": {
@@ -154966,6 +155180,131 @@
         ],
         "title": "SalesbusVisitPublic"
       },
+      "ScanGrantRedeem": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 20,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "ScanGrantRedeem"
+      },
+      "ScanJobCreated": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScanJobCreatedPropertiesStateEnum"
+          },
+          "grant_token": {
+            "type": "string",
+            "title": "Grant Token",
+            "description": "Single-use token, shown once and kept only as a hash."
+          },
+          "grant_link": {
+            "type": "string",
+            "title": "Grant Link",
+            "description": "Opens Scan for this job; the token is in the fragment, so it never reaches a server log."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "state",
+          "grant_token",
+          "grant_link",
+          "expires_at"
+        ],
+        "title": "ScanJobCreated"
+      },
+      "ScanJobOpened": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScanJobCreatedPropertiesStateEnum"
+          },
+          "event_title": {
+            "type": "string",
+            "title": "Event Title"
+          },
+          "verification_key": {
+            "type": "string",
+            "title": "Verification Key",
+            "description": "This job's own HMAC key, unpadded URL-safe base64. Derived per job; never the application secret."
+          },
+          "token_format": {
+            "$ref": "#/components/schemas/ScanTokenFormat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "organisation_id",
+          "state",
+          "event_title",
+          "verification_key",
+          "token_format"
+        ],
+        "title": "ScanJobOpened"
+      },
+      "ScanTokenFormat": {
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "title": "Prefix"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "tag_bytes": {
+            "type": "integer",
+            "title": "Tag Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prefix",
+          "purpose",
+          "tag_bytes"
+        ],
+        "title": "ScanTokenFormat",
+        "description": "How the device checks a job token (matches pwa-kit ``ScanTokenFormat``)."
+      },
       "ScopeKind": {
         "type": "string",
         "enum": [
@@ -173952,6 +174291,13 @@
           "trackthetropics",
           "uwyo",
           "gnca"
+        ]
+      },
+      "ScanJobCreatedPropertiesStateEnum": {
+        "type": "string",
+        "enum": [
+          "open",
+          "ended"
         ]
       },
       "SectorOutlookItemPropertiesSourceEnum": {

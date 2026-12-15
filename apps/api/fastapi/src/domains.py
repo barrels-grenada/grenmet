@@ -210,6 +210,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "events.moderation",
     "events.org",
     "events.staff",
+    "events.scan",
     "auth.onboarding",
     "auth.modern",
     "auth.passkeys",

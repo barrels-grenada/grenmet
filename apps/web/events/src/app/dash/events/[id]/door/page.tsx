@@ -5,6 +5,7 @@ import { DashShell } from "@/components/dash/dash-shell";
 import { DoorConsole } from "@/components/dash/door-console";
 import { NoOrganiserAccess } from "@/components/dash/no-organiser-access";
 import { OpenScan } from "@/components/dash/open-scan";
+import { VolunteerInvites } from "@/components/dash/volunteer-invites";
 import { getDoorManifest, getManagedOrganiser } from "@/data/events-api";
 import { requireViewer } from "@/data/viewer";
 import { shellEventOf } from "@/lib/dash-navigation";
@@ -57,6 +58,7 @@ export default async function DoorPage({
           </p>
         </div>
         <OpenScan listingId={id} returnTo={`/dash/events/${id}/door`} />
+        <VolunteerInvites listingId={id} returnTo={`/dash/events/${id}/door`} />
         <DoorConsole listingId={id} manifest={manifest} />
       </main>
     </DashShell>

@@ -10,6 +10,10 @@ vi.mock("@/organiser/organiser-app", () => ({
   OrganiserApp: () => "organiser screens",
 }));
 
+vi.mock("@/scan-job/open-app", () => ({
+  OpenApp: () => "scan link screen",
+}));
+
 import { ScannerRoot } from "@/app-root";
 
 afterEach(() => {
@@ -20,6 +24,12 @@ describe("ScannerRoot", () => {
   it("renders the organiser screens at /organiser", () => {
     render(<ScannerRoot pathname="/organiser" />);
     expect(screen.getByText("organiser screens")).toBeInTheDocument();
+    expect(screen.queryByText("gate scanner")).toBeNull();
+  });
+
+  it("renders the Scan link screen at /open", () => {
+    render(<ScannerRoot pathname="/open" />);
+    expect(screen.getByText("scan link screen")).toBeInTheDocument();
     expect(screen.queryByText("gate scanner")).toBeNull();
   });
 

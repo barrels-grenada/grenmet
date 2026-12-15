@@ -9,41 +9,60 @@ import { invoiceDetailPublicSchema } from "./invoiceDetailPublicSchema.js";
 import { paymentCreateSchema } from "./paymentCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Invoice Id
+ */
 export const billingRecordPaymentPathInvoiceIdSchema = z.uuid();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const billingRecordPaymentHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * InvoiceDetailPublic
+ */
 export const billingRecordPaymentStatus201Schema = invoiceDetailPublicSchema;
 
-export const billingRecordPaymentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingRecordPaymentStatus400Schema = apiErrorSchema;
 
-export const billingRecordPaymentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingRecordPaymentStatus401Schema = apiErrorSchema;
 
-export const billingRecordPaymentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingRecordPaymentStatus403Schema = apiErrorSchema;
 
-export const billingRecordPaymentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingRecordPaymentStatus404Schema = apiErrorSchema;
 
-export const billingRecordPaymentStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingRecordPaymentStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingRecordPaymentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingRecordPaymentResponseSchema =
   billingRecordPaymentStatus201Schema;
@@ -57,17 +76,15 @@ export const billingRecordPaymentErrorSchema = z.union([
   billingRecordPaymentStatus422Schema,
 ]);
 
+/**
+ * PaymentCreate
+ */
 export const billingRecordPaymentBodySchema = paymentCreateSchema;
 
 export const billingRecordPaymentPathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingRecordPaymentPathInvoiceIdSchema,
 });
 
 export const billingRecordPaymentHeadersSchema = z.object({
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "Idempotency-Key": billingRecordPaymentHeaderIdempotencyKeySchema,
 });

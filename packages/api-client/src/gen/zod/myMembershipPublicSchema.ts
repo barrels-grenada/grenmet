@@ -8,10 +8,28 @@ import { membershipRoleSchema } from "./membershipRoleSchema.js";
 import { membershipStatusSchema } from "./membershipStatusSchema.js";
 import { organisationSummarySchema } from "./organisationSummarySchema.js";
 
+/**
+ * MyMembershipPublic
+ */
 export const myMembershipPublicSchema = z.object({
+  /**
+   * Membership Id
+   */
   membership_id: z.string(),
+  /**
+   * MembershipRole
+   */
   role: membershipRoleSchema,
+  /**
+   * MembershipStatus
+   */
   status: membershipStatusSchema,
+  /**
+   * Joined At
+   */
   joined_at: z.iso.datetime(),
+  /**
+   * OrganisationSummary
+   */
   organisation: organisationSummarySchema,
 });

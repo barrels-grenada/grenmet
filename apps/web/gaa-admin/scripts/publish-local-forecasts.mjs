@@ -54,7 +54,7 @@ export function localForecasts(date) {
       values: {
         ...emptyProduct("evening", date),
         forecaster:
-          "LOCAL TEST — adapted from Vondi Cyrus’s 10 September report; fourth day invented",
+          "LOCAL TEST — adapted from an Example Forecaster’s 10 September report; fourth day invented",
         summary:
           "LOCAL TEST — historical weather, not an operational forecast. Partly cloudy to cloudy and breezy, with a few brief showers.",
         minTemperature: "25.0",

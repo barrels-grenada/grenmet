@@ -6,16 +6,22 @@
 import * as z from "zod";
 import { ticketingOfflineAdmissionResultSchema } from "./ticketingOfflineAdmissionResultSchema.js";
 
+/**
+ * TicketingOfflineSyncResult
+ */
 export const ticketingOfflineSyncResultSchema = z.object({
-  results: z
-    .array(ticketingOfflineAdmissionResultSchema)
-    .describe(
-      "One answer per admission the server handled, in the order sent. Anything other than admitted is a conflict: the person was let in offline, but the server did not record this admission."
-    ),
-  deferred: z
-    .int()
-    .describe(
-      "Admissions at the end of the batch that were not handled, because too many unknown values were sent in the last minute. Keep them and send them again after retry_after_seconds."
-    ),
-  retry_after_seconds: z.union([z.int(), z.null()]).optional(),
+  /**
+   * Results
+   * One answer per admission the server handled, in the order sent. Anything other than admitted is a conflict: the person was let in offline, but the server did not record this admission.
+   */
+  results: z.array(ticketingOfflineAdmissionResultSchema),
+  /**
+   * Deferred
+   * Admissions at the end of the batch that were not handled, because too many unknown values were sent in the last minute. Keep them and send them again after retry_after_seconds.
+   */
+  deferred: z.int(),
+  /**
+   * Retry After Seconds
+   */
+  retry_after_seconds: z.union([z.int(), z.null().nullable()]).optional(),
 });

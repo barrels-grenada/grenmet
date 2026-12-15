@@ -11,32 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsListMine } from "../clients/rewardsListMine.js";
-import type {
-  RewardsListMineStatus200,
-  RewardsListMineStatus401,
-  RewardsListMineStatus403,
-  RewardsListMineStatus422,
-} from "../models/RewardsListMine.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardCardPublic } from "../models/RewardCardPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMineStatus200 = RewardCardPublic[];
 
 export const rewardsListMineQueryKey = () =>
   [{ url: "/api/v1/rewards/me" }] as const;
 
-type RewardsListMineQueryKey = ReturnType<typeof rewardsListMineQueryKey>;
+export type RewardsListMineQueryKey = ReturnType<
+  typeof rewardsListMineQueryKey
+>;
 
 export function rewardsListMineQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsListMineQueryKey();
   return queryOptions<
     RewardsListMineStatus200,
-    ResponseErrorConfig<
-      | RewardsListMineStatus401
-      | RewardsListMineStatus403
-      | RewardsListMineStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     RewardsListMineStatus200,
     typeof queryKey
   >({
@@ -52,9 +53,9 @@ export function rewardsListMineQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me`
  * @description The signed-in account's stamp cards with balances computed from the ledger. Stamps are non-monetary and cannot be transferred.
  * @summary List my reward cards
- * {@link /api/v1/rewards/me}
  */
 export function useRewardsListMine<
   TData = RewardsListMineStatus200,
@@ -65,18 +66,23 @@ export function useRewardsListMine<
     query?: Partial<
       QueryObserverOptions<
         RewardsListMineStatus200,
-        ResponseErrorConfig<
-          | RewardsListMineStatus401
-          | RewardsListMineStatus403
-          | RewardsListMineStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +99,8 @@ export function useRewardsListMine<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsListMineStatus401
-      | RewardsListMineStatus403
-      | RewardsListMineStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

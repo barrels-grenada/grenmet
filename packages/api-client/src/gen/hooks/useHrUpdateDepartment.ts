@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateDepartment } from "../clients/hrUpdateDepartment.js";
-import type {
-  HrUpdateDepartmentOptions,
-  HrUpdateDepartmentStatus200,
-  HrUpdateDepartmentStatus400,
-  HrUpdateDepartmentStatus401,
-  HrUpdateDepartmentStatus403,
-  HrUpdateDepartmentStatus404,
-  HrUpdateDepartmentStatus422,
-} from "../models/HrUpdateDepartment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentPublic } from "../models/DepartmentPublic.js";
+import type { DepartmentUpdate } from "../models/DepartmentUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateDepartmentOptions = {
+  body: DepartmentUpdate;
+  path: {
+    department_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateDepartmentMutationKey = () =>
   [{ url: "/api/v1/hr/departments/:department_id" }] as const;
 
 export function hrUpdateDepartmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateDepartmentMutationKey();
   return mutationOptions<
-    HrUpdateDepartmentStatus200,
+    DepartmentPublic,
     ResponseErrorConfig<
-      | HrUpdateDepartmentStatus400
-      | HrUpdateDepartmentStatus401
-      | HrUpdateDepartmentStatus403
-      | HrUpdateDepartmentStatus404
-      | HrUpdateDepartmentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateDepartmentOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateDepartmentMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Update a department's name. Requires user.manage permission.
+ * `PATCH /api/v1/hr/departments/{department_id}`
+ * @description Update a department's name. Requires hr.departments.manage permission.
  * @summary Rename department
- * {@link /api/v1/hr/departments/:department_id}
  */
 export function useHrUpdateDepartment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateDepartmentStatus200,
+      DepartmentPublic,
       ResponseErrorConfig<
-        | HrUpdateDepartmentStatus400
-        | HrUpdateDepartmentStatus401
-        | HrUpdateDepartmentStatus403
-        | HrUpdateDepartmentStatus404
-        | HrUpdateDepartmentStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateDepartmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateDepartment<TContext>(
   const baseOptions = hrUpdateDepartmentMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateDepartmentStatus200,
+    DepartmentPublic,
     ResponseErrorConfig<
-      | HrUpdateDepartmentStatus400
-      | HrUpdateDepartmentStatus401
-      | HrUpdateDepartmentStatus403
-      | HrUpdateDepartmentStatus404
-      | HrUpdateDepartmentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateDepartmentOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateDepartmentStatus200,
+    DepartmentPublic,
     ResponseErrorConfig<
-      | HrUpdateDepartmentStatus400
-      | HrUpdateDepartmentStatus401
-      | HrUpdateDepartmentStatus403
-      | HrUpdateDepartmentStatus404
-      | HrUpdateDepartmentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateDepartmentOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateDepartment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateDepartmentStatus200,
+    DepartmentPublic,
     ResponseErrorConfig<
-      | HrUpdateDepartmentStatus400
-      | HrUpdateDepartmentStatus401
-      | HrUpdateDepartmentStatus403
-      | HrUpdateDepartmentStatus404
-      | HrUpdateDepartmentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateDepartmentOptions,
     TContext

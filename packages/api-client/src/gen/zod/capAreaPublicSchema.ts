@@ -7,17 +7,56 @@ import * as z from "zod";
 import { capAreaKindSchema } from "./capAreaKindSchema.js";
 import { capNameValueSchema } from "./capNameValueSchema.js";
 
+/**
+ * CapAreaPublic
+ */
 export const capAreaPublicSchema = z.object({
+  /**
+   * CapAreaKind
+   */
   kind: capAreaKindSchema.optional().default("AREA"),
+  /**
+   * Area Desc
+   */
   area_desc: z.string().min(1).max(1000),
-  predefined_area_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Predefined Area Id
+   */
+  predefined_area_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Polygons
+   */
   polygons: z.array(z.array(z.array(z.number()))).optional(),
+  /**
+   * Multipolygons
+   */
   multipolygons: z.array(z.array(z.array(z.array(z.number())))).optional(),
+  /**
+   * Circles
+   */
   circles: z.array(z.record(z.string(), z.number())).optional(),
+  /**
+   * Geocodes
+   */
   geocodes: z.array(capNameValueSchema).optional(),
-  geometry: z.union([z.looseObject({}), z.null()]).optional(),
-  altitude: z.union([z.number(), z.null()]).optional(),
-  ceiling: z.union([z.number(), z.null()]).optional(),
+  /**
+   * Geometry
+   */
+  geometry: z.union([z.looseObject({}), z.null().nullable()]).optional(),
+  /**
+   * Altitude
+   */
+  altitude: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Ceiling
+   */
+  ceiling: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Sequence
+   */
   sequence: z.int(),
 });

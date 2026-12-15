@@ -5,24 +5,18 @@
 
 export type TerminalUserPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
   device_user_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   employee_name: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

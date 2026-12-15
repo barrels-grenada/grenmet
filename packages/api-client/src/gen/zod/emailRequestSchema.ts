@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * EmailRequest
+ */
 export const emailRequestSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
 });

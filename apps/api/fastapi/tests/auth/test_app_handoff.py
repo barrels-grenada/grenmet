@@ -498,3 +498,78 @@ async def test_hr_signs_in_approved_gaa_staff_with_staff_tokens(
     )
     assert response.status_code == 200, response.text
     assert [(org["id"], org["scope"]) for org in response.json()] == [("gaa", "SELF")]
+
+
+async def _age_sign_in(db_async, secret: str, *, minutes: int) -> None:
+    """Make the account session's credential check ``minutes`` old (its auth_time)."""
+    row = await service.get_session_by_secret(session=db_async, session_secret=secret)
+    row.signed_in_at = utc_now() - timedelta(minutes=minutes)
+    db_async.add(row)
+    await db_async.commit()
+
+
+@pytest.mark.asyncio
+async def test_a_staff_tool_refuses_a_handoff_from_an_old_sign_in(
+    async_client, db_async, seeded
+):
+    """ADR-0086 decision f: staff tools check auth_time, not just a live session."""
+    _ = seeded
+    secret = await _account_session(db_async)
+    await _age_sign_in(db_async, secret, minutes=11)
+
+    started = await _start(async_client, secret, _state(), base=ADMIN)
+
+    assert started.status_code == 403, started.text
+    assert started.json()["code"] == "fresh_login_required"
+
+
+@pytest.mark.asyncio
+async def test_a_staff_tool_accepts_a_recent_sign_in(async_client, db_async, seeded):
+    _ = seeded
+    secret = await _account_session(db_async)
+    await _age_sign_in(db_async, secret, minutes=9)
+
+    started = await _start(async_client, secret, _state(), base=ADMIN)
+
+    assert started.status_code == 200, started.text
+
+
+@pytest.mark.asyncio
+async def test_a_staff_tool_rechecks_auth_time_when_the_code_is_redeemed(
+    async_client, db_async, seeded
+):
+    """The check is the app's own: a code minted on a fresh sign-in is refused if the
+    sign-in was already too old when it is redeemed (beyond the one-minute code)."""
+    _ = seeded
+    secret = await _account_session(db_async)
+    await _age_sign_in(db_async, secret, minutes=9)
+    state = _state()
+    code = (await _start(async_client, secret, state, base=ADMIN)).json()["code"]
+    await _age_sign_in(db_async, secret, minutes=12)
+
+    redeemed = await _redeem(async_client, code, state, base=ADMIN)
+
+    assert redeemed.status_code == 403, redeemed.text
+    assert redeemed.json()["code"] == "fresh_login_required"
+
+
+@pytest.mark.asyncio
+async def test_everyday_apps_do_not_ask_for_a_fresh_sign_in(
+    async_client, db_async, seeded
+):
+    _ = seeded
+    secret = await _account_session(db_async)
+    await _age_sign_in(db_async, secret, minutes=60 * 24 * 5)
+
+    started = await _start(async_client, secret, _state(), join=True)
+
+    assert started.status_code == 200, started.text
+
+
+def test_the_scanner_and_every_staff_app_carry_the_step_up_window():
+    assert apps.get_app("ticketing").fresh_login_seconds == apps.FRESH_LOGIN_SECONDS
+    for app in apps.registered_apps():
+        if app.scope == "staff":
+            assert app.fresh_login_seconds == apps.FRESH_LOGIN_SECONDS, app.key
+    for key in ("events", "salesbus", "janitor", "shopkeeper"):
+        assert apps.get_app(key).fresh_login_seconds is None, key

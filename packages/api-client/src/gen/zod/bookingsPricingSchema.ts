@@ -6,16 +6,38 @@
 import * as z from "zod";
 import { bookingsPriceQuoteSchema } from "./bookingsPriceQuoteSchema.js";
 
-export const bookingsPricingSchema = z
-  .object({
-    currency: z.enum(["XCD"]),
-    base_monthly_minor: z.int(),
-    extra_login_monthly_minor: z.int(),
-    premium_monthly_minor: z.int(),
-    premium_messages_included: z.int(),
-    premium_features: z.array(z.string()),
-    quote: z.union([bookingsPriceQuoteSchema, z.null()]).optional(),
-  })
-  .describe(
-    "The Bookings price list in XCD minor units, with an optional worked quote."
-  );
+/**
+ * BookingsPricing
+ * The Bookings price list in XCD minor units, with an optional worked quote.
+ */
+export const bookingsPricingSchema = z.object({
+  /**
+   * Currency
+   */
+  currency: z.enum(["XCD"]),
+  /**
+   * Base Monthly Minor
+   */
+  base_monthly_minor: z.int(),
+  /**
+   * Extra Login Monthly Minor
+   */
+  extra_login_monthly_minor: z.int(),
+  /**
+   * Premium Monthly Minor
+   */
+  premium_monthly_minor: z.int(),
+  /**
+   * Premium Messages Included
+   */
+  premium_messages_included: z.int(),
+  /**
+   * Premium Features
+   */
+  premium_features: z.array(z.string()),
+  /**
+   * Premium Features Available
+   */
+  premium_features_available: z.array(z.string()),
+  quote: z.union([bookingsPriceQuoteSchema, z.null().nullable()]).optional(),
+});

@@ -4,29 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingListOrgTicketsOptions,
-  TicketingListOrgTicketsResponses,
-} from "../models/TicketingListOrgTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPage } from "../models/TicketingTicketPage.js";
+import type { TicketingTicketStatus } from "../models/TicketingTicketStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListOrgTicketsResponses = {
+  "200": TicketingTicketPage;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/tickets`
  * @description Tickets of one event in printed-number order, with the same filters as the administrator route. Barcode values are never returned. Needs ticketing.events.manage.
  * @summary List tickets of my organisation's event
- * {@link /api/v1/ticketing/org/events/:event_id/tickets}
  */
 export function ticketingListOrgTickets<ThrowOnError extends boolean = true>(
-  options: Options<TicketingListOrgTicketsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: {
+        status?: TicketingTicketStatus | null;
+        admitted?: boolean | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingListOrgTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingListOrgTicketsResponses, ThrowOnError>
+  >(
+    apiClient<TicketingListOrgTicketsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/org/events/{event_id}/tickets",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingListOrgTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

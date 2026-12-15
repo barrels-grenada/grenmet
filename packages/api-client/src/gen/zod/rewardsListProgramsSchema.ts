@@ -8,35 +8,48 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { programPublicSchema } from "./programPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key.
+ */
 export const rewardsListProgramsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Response Rewardslistprograms
+ */
 export const rewardsListProgramsStatus200Schema = z.array(programPublicSchema);
 
-export const rewardsListProgramsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListProgramsStatus400Schema = apiErrorSchema;
 
-export const rewardsListProgramsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListProgramsStatus401Schema = apiErrorSchema;
 
-export const rewardsListProgramsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListProgramsStatus403Schema = apiErrorSchema;
 
-export const rewardsListProgramsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListProgramsStatus404Schema = apiErrorSchema;
 
-export const rewardsListProgramsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const rewardsListProgramsStatus422Schema = validationErrorResponseSchema;
 
 export const rewardsListProgramsResponseSchema =
   rewardsListProgramsStatus200Schema;
@@ -50,10 +63,5 @@ export const rewardsListProgramsErrorSchema = z.union([
 ]);
 
 export const rewardsListProgramsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation": rewardsListProgramsHeaderXBarrelsOrganisationSchema,
 });

@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrDeleteDraftTimesheet } from "../clients/hrDeleteDraftTimesheet.js";
-import type {
-  HrDeleteDraftTimesheetOptions,
-  HrDeleteDraftTimesheetStatus204,
-  HrDeleteDraftTimesheetStatus400,
-  HrDeleteDraftTimesheetStatus401,
-  HrDeleteDraftTimesheetStatus403,
-  HrDeleteDraftTimesheetStatus404,
-  HrDeleteDraftTimesheetStatus422,
-} from "../models/HrDeleteDraftTimesheet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteDraftTimesheetOptions = {
+  body?: never;
+  path: {
+    timesheet_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrDeleteDraftTimesheetMutationKey = () =>
   [{ url: "/api/v1/hr/timesheets/:timesheet_id" }] as const;
 
 export function hrDeleteDraftTimesheetMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrDeleteDraftTimesheetMutationKey();
   return mutationOptions<
-    HrDeleteDraftTimesheetStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteDraftTimesheetStatus400
-      | HrDeleteDraftTimesheetStatus401
-      | HrDeleteDraftTimesheetStatus403
-      | HrDeleteDraftTimesheetStatus404
-      | HrDeleteDraftTimesheetStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteDraftTimesheetOptions,
     TContext
@@ -54,26 +55,31 @@ export function hrDeleteDraftTimesheetMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/timesheets/{timesheet_id}`
  * @description Delete the caller's own unsubmitted draft timesheet and its entries, so an editor can replace a draft instead of leaving a duplicate. Requires timesheet.submit.self and live employment; another user's timesheet is a 404. Submitted timesheets are retained.
  * @summary Delete a draft timesheet
- * {@link /api/v1/hr/timesheets/:timesheet_id}
  */
 export function useHrDeleteDraftTimesheet<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrDeleteDraftTimesheetStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrDeleteDraftTimesheetStatus400
-        | HrDeleteDraftTimesheetStatus401
-        | HrDeleteDraftTimesheetStatus403
-        | HrDeleteDraftTimesheetStatus404
-        | HrDeleteDraftTimesheetStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrDeleteDraftTimesheetOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useHrDeleteDraftTimesheet<TContext>(
   const baseOptions = hrDeleteDraftTimesheetMutationOptions(
     config
   ) as UseMutationOptions<
-    HrDeleteDraftTimesheetStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteDraftTimesheetStatus400
-      | HrDeleteDraftTimesheetStatus401
-      | HrDeleteDraftTimesheetStatus403
-      | HrDeleteDraftTimesheetStatus404
-      | HrDeleteDraftTimesheetStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteDraftTimesheetOptions,
     TContext
   >;
 
   return useMutation<
-    HrDeleteDraftTimesheetStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteDraftTimesheetStatus400
-      | HrDeleteDraftTimesheetStatus401
-      | HrDeleteDraftTimesheetStatus403
-      | HrDeleteDraftTimesheetStatus404
-      | HrDeleteDraftTimesheetStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteDraftTimesheetOptions,
     TContext
@@ -116,13 +114,9 @@ export function useHrDeleteDraftTimesheet<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrDeleteDraftTimesheetStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteDraftTimesheetStatus400
-      | HrDeleteDraftTimesheetStatus401
-      | HrDeleteDraftTimesheetStatus403
-      | HrDeleteDraftTimesheetStatus404
-      | HrDeleteDraftTimesheetStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteDraftTimesheetOptions,
     TContext

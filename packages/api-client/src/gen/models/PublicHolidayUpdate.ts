@@ -6,20 +6,16 @@
 export type PublicHolidayUpdate = {
   name: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   holiday_date: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_recurring?: boolean;
   source?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   needs_verification?: boolean;
 };

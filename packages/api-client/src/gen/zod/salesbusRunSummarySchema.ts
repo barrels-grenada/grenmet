@@ -7,16 +7,45 @@ import * as z from "zod";
 import { currencySchema } from "./currencySchema.js";
 import { salesbusProductTotalSchema } from "./salesbusProductTotalSchema.js";
 
+/**
+ * SalesbusRunSummary
+ */
 export const salesbusRunSummarySchema = z.object({
+  /**
+   * Run Id
+   */
   run_id: z.uuid(),
+  /**
+   * Run Date
+   */
   run_date: z.iso.date(),
-  currency: currencySchema.describe(
-    "ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3)."
-  ),
+  /**
+   * Currency
+   * ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3).
+   */
+  currency: currencySchema,
+  /**
+   * Stops Total
+   */
   stops_total: z.int(),
+  /**
+   * Visited Count
+   */
   visited_count: z.int(),
+  /**
+   * Skipped Count
+   */
   skipped_count: z.int(),
+  /**
+   * Sales Total Minor
+   */
   sales_total_minor: z.int(),
+  /**
+   * Cash Collected Minor
+   */
   cash_collected_minor: z.int(),
+  /**
+   * Products
+   */
   products: z.array(salesbusProductTotalSchema),
 });

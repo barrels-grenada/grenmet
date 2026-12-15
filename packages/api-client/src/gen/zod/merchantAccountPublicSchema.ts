@@ -7,17 +7,42 @@ import * as z from "zod";
 import { merchantEnvironmentSchema } from "./merchantEnvironmentSchema.js";
 import { providerKeySchema } from "./providerKeySchema.js";
 
+/**
+ * MerchantAccountPublic
+ */
 export const merchantAccountPublicSchema = z.object({
+  /**
+   * ProviderKey
+   */
   provider: providerKeySchema,
+  /**
+   * MerchantEnvironment
+   */
   environment: merchantEnvironmentSchema,
+  /**
+   * Enabled
+   */
   enabled: z.boolean(),
+  /**
+   * Has Credentials
+   */
   has_credentials: z.boolean(),
+  /**
+   * Has Webhook Secret
+   */
   has_webhook_secret: z.boolean(),
-  sandbox_verified_at: z
-    .union([z.iso.datetime(), z.null()])
-    .describe("When a sandbox test payment was verified; live needs this."),
-  live_approved_at: z
-    .union([z.iso.datetime(), z.null()])
-    .describe("When the owner approved live payments; null when not approved."),
+  /**
+   * Sandbox Verified At
+   * When a sandbox test payment was verified; live needs this.
+   */
+  sandbox_verified_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Live Approved At
+   * When the owner approved live payments; null when not approved.
+   */
+  live_approved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

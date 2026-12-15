@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsJoinWaitlistOptions,
-  BookingsJoinWaitlistResponses,
-} from "../models/BookingsJoinWaitlist.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistJoin } from "../models/BookingWaitlistJoin.js";
+import type { BookingWaitlistReceipt } from "../models/BookingWaitlistReceipt.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsJoinWaitlistResponses = {
+  "201": BookingWaitlistReceipt;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/waitlist`
  * @description Asks to be told when a time opens for one service on one date, optionally one provider and a part of the day. Needs `email_proof` (or a signed-in account that vouches for the email). Joining again for the same service and date returns the entry already held. A business with the waitlist off, or a customer with three active entries, answers 409 with a `code` (`WAITLIST_CLOSED`, `WAITLIST_FULL`); so does a day with no working hours for the service (or a whole-business closure), `WAITLIST_DAY_CLOSED`. Turnstile is always required. The receipt is the same whether or not the address is a customer.
  * @summary Join the waitlist for a day
- * {@link /api/v1/bookings/public/:slug/waitlist}
  */
 export function bookingsJoinWaitlist<ThrowOnError extends boolean = true>(
-  options: Options<BookingsJoinWaitlistOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingWaitlistJoin;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsJoinWaitlistResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BookingsJoinWaitlistResponses, ThrowOnError>>(
+    apiClient<BookingsJoinWaitlistResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/{slug}/waitlist",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsJoinWaitlistResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

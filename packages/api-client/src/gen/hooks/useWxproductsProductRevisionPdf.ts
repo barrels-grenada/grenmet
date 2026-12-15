@@ -11,16 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsProductRevisionPdf } from "../clients/wxproductsProductRevisionPdf.js";
-import type {
-  WxproductsProductRevisionPdfOptions,
-  WxproductsProductRevisionPdfStatus200,
-  WxproductsProductRevisionPdfStatus401,
-  WxproductsProductRevisionPdfStatus403,
-  WxproductsProductRevisionPdfStatus404,
-  WxproductsProductRevisionPdfStatus422,
-  WxproductsProductRevisionPdfStatus503,
-} from "../models/WxproductsProductRevisionPdf.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsProductRevisionPdfOptions = {
+  body?: never;
+  path: {
+    product_id: string;
+    revision: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsProductRevisionPdfQueryKey = ({
   path,
@@ -32,27 +36,30 @@ export const wxproductsProductRevisionPdfQueryKey = ({
     },
   ] as const;
 
-type WxproductsProductRevisionPdfQueryKey = ReturnType<
+export type WxproductsProductRevisionPdfQueryKey = ReturnType<
   typeof wxproductsProductRevisionPdfQueryKey
 >;
 
 export function wxproductsProductRevisionPdfQueryOptions(
   { path }: WxproductsProductRevisionPdfOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsProductRevisionPdfQueryKey({ path });
   return queryOptions<
-    WxproductsProductRevisionPdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | WxproductsProductRevisionPdfStatus401
-      | WxproductsProductRevisionPdfStatus403
-      | WxproductsProductRevisionPdfStatus404
-      | WxproductsProductRevisionPdfStatus422
-      | WxproductsProductRevisionPdfStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | ValidationErrorResponse
+      | AuthoringError
     >,
-    WxproductsProductRevisionPdfStatus200,
+    Blob,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +75,13 @@ export function wxproductsProductRevisionPdfQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/products/{product_id}/revisions/{revision}/pdf`
  * @description Staff-only saved revision export; drafts and historical publications are explicitly labelled. Does not publish or change records. Every authored kind has a sheet, including the Marine Forecast and Climate Bulletin; a kind with no layout returns 422. The download file name is human and dated, for example 'GMS Morning Forecast 2026-10-23 0700 (rev 3).pdf'.
  * @summary Download a saved weather revision PDF
- * {@link /api/v1/wxproducts/products/:product_id/revisions/:revision/pdf}
  */
 export function useWxproductsProductRevisionPdf<
-  TData = WxproductsProductRevisionPdfStatus200,
-  TQueryData = WxproductsProductRevisionPdfStatus200,
+  TData = Blob,
+  TQueryData = Blob,
   TQueryKey extends QueryKey = WxproductsProductRevisionPdfQueryKey,
 >(
   {
@@ -87,13 +94,13 @@ export function useWxproductsProductRevisionPdf<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsProductRevisionPdfStatus200,
+        Blob,
         ResponseErrorConfig<
-          | WxproductsProductRevisionPdfStatus401
-          | WxproductsProductRevisionPdfStatus403
-          | WxproductsProductRevisionPdfStatus404
-          | WxproductsProductRevisionPdfStatus422
-          | WxproductsProductRevisionPdfStatus503
+          | AuthoringError
+          | AuthoringError
+          | AuthoringError
+          | ValidationErrorResponse
+          | AuthoringError
         >,
         TData,
         TQueryData,
@@ -101,7 +108,16 @@ export function useWxproductsProductRevisionPdf<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +138,13 @@ export function useWxproductsProductRevisionPdf<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsProductRevisionPdfStatus401
-      | WxproductsProductRevisionPdfStatus403
-      | WxproductsProductRevisionPdfStatus404
-      | WxproductsProductRevisionPdfStatus422
-      | WxproductsProductRevisionPdfStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | ValidationErrorResponse
+      | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -4,32 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsConfirmRedemptionOptions,
-  RewardsConfirmRedemptionResponses,
-} from "../models/RewardsConfirmRedemption.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RedemptionConfirm } from "../models/RedemptionConfirm.js";
+import type { RedemptionConfirmed } from "../models/RedemptionConfirmed.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsConfirmRedemptionResponses = {
+  "200": RedemptionConfirmed;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/redemptions/confirm`
  * @description Staff of the funding organisation confirm a one-time code. A code from another organisation answers 404.
  * @summary Confirm a customer's redemption code
- * {@link /api/v1/rewards/redemptions/confirm}
  */
 export function rewardsConfirmRedemption<ThrowOnError extends boolean = true>(
-  options: Options<RewardsConfirmRedemptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RedemptionConfirm;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsConfirmRedemptionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsConfirmRedemptionResponses, ThrowOnError>
+  >(
+    apiClient<RewardsConfirmRedemptionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/redemptions/confirm",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsConfirmRedemptionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

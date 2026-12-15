@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminRevokeRoleLink } from "../clients/authAdminRevokeRoleLink.js";
-import type {
-  AuthAdminRevokeRoleLinkOptions,
-  AuthAdminRevokeRoleLinkStatus200,
-  AuthAdminRevokeRoleLinkStatus401,
-  AuthAdminRevokeRoleLinkStatus403,
-  AuthAdminRevokeRoleLinkStatus404,
-  AuthAdminRevokeRoleLinkStatus422,
-} from "../models/AuthAdminRevokeRoleLink.js";
+import type { AdminRoleHolderGrant } from "../models/AdminRoleHolderGrant.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminRevokeRoleLinkOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+    role_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminRevokeRoleLinkMutationKey = () =>
   [{ url: "/api/v1/auth/admin/people/:user_id/roles/:role_id" }] as const;
 
 export function authAdminRevokeRoleLinkMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminRevokeRoleLinkMutationKey();
   return mutationOptions<
-    AuthAdminRevokeRoleLinkStatus200,
+    AdminRoleHolderGrant,
     ResponseErrorConfig<
-      | AuthAdminRevokeRoleLinkStatus401
-      | AuthAdminRevokeRoleLinkStatus403
-      | AuthAdminRevokeRoleLinkStatus404
-      | AuthAdminRevokeRoleLinkStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminRevokeRoleLinkOptions,
     TContext
@@ -52,25 +57,31 @@ export function authAdminRevokeRoleLinkMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/auth/admin/people/{user_id}/roles/{role_id}`
  * @description Idempotent. Superuser with an authenticator only. Audited as role_revoke.
  * @summary Revoke a plain role link from a person
- * {@link /api/v1/auth/admin/people/:user_id/roles/:role_id}
  */
 export function useAuthAdminRevokeRoleLink<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminRevokeRoleLinkStatus200,
+      AdminRoleHolderGrant,
       ResponseErrorConfig<
-        | AuthAdminRevokeRoleLinkStatus401
-        | AuthAdminRevokeRoleLinkStatus403
-        | AuthAdminRevokeRoleLinkStatus404
-        | AuthAdminRevokeRoleLinkStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthAdminRevokeRoleLinkOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +93,18 @@ export function useAuthAdminRevokeRoleLink<TContext>(
   const baseOptions = authAdminRevokeRoleLinkMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminRevokeRoleLinkStatus200,
+    AdminRoleHolderGrant,
     ResponseErrorConfig<
-      | AuthAdminRevokeRoleLinkStatus401
-      | AuthAdminRevokeRoleLinkStatus403
-      | AuthAdminRevokeRoleLinkStatus404
-      | AuthAdminRevokeRoleLinkStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminRevokeRoleLinkOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminRevokeRoleLinkStatus200,
+    AdminRoleHolderGrant,
     ResponseErrorConfig<
-      | AuthAdminRevokeRoleLinkStatus401
-      | AuthAdminRevokeRoleLinkStatus403
-      | AuthAdminRevokeRoleLinkStatus404
-      | AuthAdminRevokeRoleLinkStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminRevokeRoleLinkOptions,
     TContext
@@ -111,12 +116,9 @@ export function useAuthAdminRevokeRoleLink<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminRevokeRoleLinkStatus200,
+    AdminRoleHolderGrant,
     ResponseErrorConfig<
-      | AuthAdminRevokeRoleLinkStatus401
-      | AuthAdminRevokeRoleLinkStatus403
-      | AuthAdminRevokeRoleLinkStatus404
-      | AuthAdminRevokeRoleLinkStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminRevokeRoleLinkOptions,
     TContext

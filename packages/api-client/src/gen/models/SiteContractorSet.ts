@@ -5,9 +5,7 @@
 
 export type SiteContractorSet = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   startsOn: string;
   endsOn?: string | null;

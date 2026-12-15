@@ -4,36 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterListAwcCrosscheckOptions,
-  EregisterListAwcCrosscheckResponses,
-} from "../models/EregisterListAwcCrosscheck.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AwcCrosscheckList } from "../models/AwcCrosscheckList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterListAwcCrosscheckResponses = {
+  "200": AwcCrosscheckList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/eregister/awc-crosscheck`
  * @description Advisory only. For each station and UTC hour, the observer's METAR is compared with the Aviation Weather Center report for that hour (free public data, fetched every 30 minutes by the worker). `match`, `mismatch` (with each element that differs, both values shown), `missing_gms` (no observer METAR) or `missing_awc` (no AWC report yet). Filter by `outcome` and a UTC time range (`observed_from` inclusive, `observed_to` exclusive), newest hours first, with `limit`/`offset` paging. `last_failure` is the latest fetch that produced no payload. Never changes an observation or a send. Requires the register access keys.
  * @summary List METAR cross-check results against the Aviation Weather Center
- * {@link /api/v1/eregister/awc-crosscheck}
  */
 export function eregisterListAwcCrosscheck<ThrowOnError extends boolean = true>(
-  options: Options<EregisterListAwcCrosscheckOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        outcome?: string | null;
+        observed_from?: string | null;
+        observed_to?: string | null;
+        limit?: number;
+        offset?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EregisterListAwcCrosscheckResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterListAwcCrosscheckResponses, ThrowOnError>
+  >(
+    apiClient<EregisterListAwcCrosscheckResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/awc-crosscheck",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterListAwcCrosscheckResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

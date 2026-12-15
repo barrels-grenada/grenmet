@@ -7,12 +7,33 @@ import * as z from "zod";
 import { flightBoardResponsePropertiesBoardEnumSchema } from "./flightBoardResponsePropertiesBoardEnumSchema.js";
 import { flightRowSchema } from "./flightRowSchema.js";
 
+/**
+ * FlightBoardResponse
+ */
 export const flightBoardResponseSchema = z.object({
+  /**
+   * Available
+   */
   available: z.boolean(),
+  /**
+   * Airport
+   */
   airport: z.string(),
   board: flightBoardResponsePropertiesBoardEnumSchema,
-  source: z.union([z.string(), z.null()]).optional(),
-  fetched_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Source
+   */
+  source: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Fetched At
+   */
+  fetched_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Is Sample
+   */
   is_sample: z.boolean().optional().default(false),
+  /**
+   * Rows
+   */
   rows: z.array(flightRowSchema).optional().default([]),
 });

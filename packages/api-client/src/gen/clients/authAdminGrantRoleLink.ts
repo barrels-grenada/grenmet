@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminGrantRoleLinkOptions,
-  AuthAdminGrantRoleLinkResponses,
-} from "../models/AuthAdminGrantRoleLink.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminRoleHolderGrant } from "../models/AdminRoleHolderGrant.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminGrantRoleLinkResponses = {
+  "200": AdminRoleHolderGrant;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/auth/admin/people/{user_id}/roles/{role_id}`
  * @description Plain role link, the way console roles are granted (ADR-0070 section 1). Idempotent. Superuser with an authenticator only. Audited as role_grant.
  * @summary Grant a role to a person without an organisation
- * {@link /api/v1/auth/admin/people/:user_id/roles/:role_id}
  */
 export function authAdminGrantRoleLink<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminGrantRoleLinkOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        user_id: string;
+        role_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminGrantRoleLinkResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminGrantRoleLinkResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminGrantRoleLinkResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/auth/admin/people/{user_id}/roles/{role_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminGrantRoleLinkResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

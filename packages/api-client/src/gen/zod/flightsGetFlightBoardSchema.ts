@@ -8,6 +8,9 @@ import { flightBoardResponsePropertiesBoardEnumSchema } from "./flightBoardRespo
 import { flightBoardResponseSchema } from "./flightBoardResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Airport
+ */
 export const flightsGetFlightBoardQueryAirportSchema = z
   .enum(["TGPY"])
   .optional()
@@ -16,12 +19,17 @@ export const flightsGetFlightBoardQueryAirportSchema = z
 export const flightsGetFlightBoardQueryBoardSchema =
   flightBoardResponsePropertiesBoardEnumSchema.optional();
 
+/**
+ * FlightBoardResponse
+ */
 export const flightsGetFlightBoardStatus200Schema = flightBoardResponseSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const flightsGetFlightBoardStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const flightsGetFlightBoardResponseSchema =
   flightsGetFlightBoardStatus200Schema;
@@ -30,6 +38,6 @@ export const flightsGetFlightBoardErrorSchema =
   flightsGetFlightBoardStatus422Schema;
 
 export const flightsGetFlightBoardQuerySchema = z.object({
-  airport: z.enum(["TGPY"]).optional().default("TGPY"),
-  board: flightBoardResponsePropertiesBoardEnumSchema.optional(),
+  airport: flightsGetFlightBoardQueryAirportSchema,
+  board: flightsGetFlightBoardQueryBoardSchema,
 });

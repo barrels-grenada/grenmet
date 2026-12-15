@@ -5,27 +5,21 @@
 
 /**
  * @description Ask for the code that proves the address before joining the waitlist.
- * @type object
  */
 export type BookingWaitlistCodeRequest = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
    * @description The local date to wait for.
    *
    * Format: `date`
-   * @type string
    */
   wanted_on: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   customer_email: string;
   turnstile_token?: string | null;

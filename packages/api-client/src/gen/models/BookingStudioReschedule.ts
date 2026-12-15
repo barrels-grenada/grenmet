@@ -8,7 +8,6 @@ export type BookingStudioReschedule = {
    * @description The new start time. Staff are not held to opening hours, lead time or the booking horizon (as when entering a booking by hand); the time must be in the future and free for the booking's provider.
    *
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
 };

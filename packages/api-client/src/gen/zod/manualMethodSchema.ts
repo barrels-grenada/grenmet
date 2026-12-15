@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * ManualMethod
+ */
 export const manualMethodSchema = z.enum([
   "cash",
   "bank_transfer",

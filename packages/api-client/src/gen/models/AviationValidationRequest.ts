@@ -7,19 +7,16 @@ import type { AviationDraftReadPropertiesKindEnum } from "./AviationDraftReadPro
 
 /**
  * @description A coded message to check; same fields as a draft, nothing is saved.
- * @type object
  */
 export type AviationValidationRequest = {
   kind: AviationDraftReadPropertiesKindEnum;
   /**
    * @pattern ^[A-Z]{4}$
-   * @type string
    */
   station: string;
   /**
    * @minLength 1
    * @maxLength 6000
-   * @type string
    */
   message: string;
   observed_at?: string | null;

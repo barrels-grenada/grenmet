@@ -4,34 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsGetPreferencesOptions,
-  SubscriptionsGetPreferencesResponses,
-} from "../models/SubscriptionsGetPreferences.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SubscriptionPreferences } from "../models/SubscriptionPreferences.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsGetPreferencesResponses = {
+  "200": SubscriptionPreferences;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/subscriptions/preferences`
  * @description For the signed token from a list email. Returns the lists the address is confirmed on, so the reader can stop each one. Read only. Any token that is missing, forged, expired or unknown gets the same 400.
  * @summary List the mailing lists behind an emailed link
- * {@link /api/v1/subscriptions/preferences}
  */
 export function subscriptionsGetPreferences<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsGetPreferencesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        token: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<SubscriptionsGetPreferencesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsGetPreferencesResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsGetPreferencesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/subscriptions/preferences",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsGetPreferencesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

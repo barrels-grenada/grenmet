@@ -6,16 +6,52 @@
 import * as z from "zod";
 import { capIntegrationStatusSchema } from "./capIntegrationStatusSchema.js";
 
+/**
+ * CapFeedImportPublic
+ */
 export const capFeedImportPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Url
+   */
   url: z.string(),
+  /**
+   * CapIntegrationStatus
+   */
   status: capIntegrationStatusSchema,
-  last_checked_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  last_error: z.union([z.string(), z.null()]).optional(),
-  insecure_since: z.union([z.iso.datetime(), z.null()]).optional(),
-  grace_ends_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Last Checked At
+   */
+  last_checked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Last Error
+   */
+  last_error: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Insecure Since
+   */
+  insecure_since: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Grace Ends At
+   */
+  grace_ends_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Grace Expired
+   */
   grace_expired: z.boolean().optional().default(false),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

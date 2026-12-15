@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsUpdateMyProfile } from "../clients/eventsUpdateMyProfile.js";
-import type {
-  EventsUpdateMyProfileOptions,
-  EventsUpdateMyProfileStatus200,
-  EventsUpdateMyProfileStatus401,
-  EventsUpdateMyProfileStatus404,
-  EventsUpdateMyProfileStatus409,
-  EventsUpdateMyProfileStatus422,
-  EventsUpdateMyProfileStatus429,
-} from "../models/EventsUpdateMyProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { MyProfile } from "../models/MyProfile.js";
+import type { ProfileUpdate } from "../models/ProfileUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUpdateMyProfileStatus429 = ApiError | ErrorMessage;
+
+type EventsUpdateMyProfileOptions = {
+  body: ProfileUpdate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eventsUpdateMyProfileMutationKey = () =>
   [{ url: "/api/v1/events/me/profile" }] as const;
 
 export function eventsUpdateMyProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsUpdateMyProfileMutationKey();
   return mutationOptions<
-    EventsUpdateMyProfileStatus200,
+    MyProfile,
     ResponseErrorConfig<
-      | EventsUpdateMyProfileStatus401
-      | EventsUpdateMyProfileStatus404
-      | EventsUpdateMyProfileStatus409
-      | EventsUpdateMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateMyProfileStatus429
     >,
     EventsUpdateMyProfileOptions,
@@ -54,26 +62,35 @@ export function eventsUpdateMyProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/events/me/profile`
  * @description Change handle, name, headline, bio, parish, interests, intents or visibility.
  * @summary Update my profile
- * {@link /api/v1/events/me/profile}
  */
 export function useEventsUpdateMyProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsUpdateMyProfileStatus200,
+      MyProfile,
       ResponseErrorConfig<
-        | EventsUpdateMyProfileStatus401
-        | EventsUpdateMyProfileStatus404
-        | EventsUpdateMyProfileStatus409
-        | EventsUpdateMyProfileStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsUpdateMyProfileStatus429
       >,
       EventsUpdateMyProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useEventsUpdateMyProfile<TContext>(
   const baseOptions = eventsUpdateMyProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsUpdateMyProfileStatus200,
+    MyProfile,
     ResponseErrorConfig<
-      | EventsUpdateMyProfileStatus401
-      | EventsUpdateMyProfileStatus404
-      | EventsUpdateMyProfileStatus409
-      | EventsUpdateMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateMyProfileStatus429
     >,
     EventsUpdateMyProfileOptions,
@@ -98,12 +115,12 @@ export function useEventsUpdateMyProfile<TContext>(
   >;
 
   return useMutation<
-    EventsUpdateMyProfileStatus200,
+    MyProfile,
     ResponseErrorConfig<
-      | EventsUpdateMyProfileStatus401
-      | EventsUpdateMyProfileStatus404
-      | EventsUpdateMyProfileStatus409
-      | EventsUpdateMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateMyProfileStatus429
     >,
     EventsUpdateMyProfileOptions,
@@ -116,12 +133,12 @@ export function useEventsUpdateMyProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsUpdateMyProfileStatus200,
+    MyProfile,
     ResponseErrorConfig<
-      | EventsUpdateMyProfileStatus401
-      | EventsUpdateMyProfileStatus404
-      | EventsUpdateMyProfileStatus409
-      | EventsUpdateMyProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateMyProfileStatus429
     >,
     EventsUpdateMyProfileOptions,

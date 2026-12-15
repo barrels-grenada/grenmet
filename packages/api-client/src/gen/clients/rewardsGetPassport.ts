@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsGetPassportOptions,
-  RewardsGetPassportResponses,
-} from "../models/RewardsGetPassport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PassportTrailPublic } from "../models/PassportTrailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsGetPassportResponses = {
+  "200": PassportTrailPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/passport`
  * @description Trails with the stops the account has stamped, derived from check-ins.
  * @summary My passport
- * {@link /api/v1/rewards/me/passport}
  */
 export function rewardsGetPassport<ThrowOnError extends boolean = true>(
-  options: Options<RewardsGetPassportOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsGetPassportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsGetPassportResponses, ThrowOnError>>(
+    apiClient<RewardsGetPassportResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/passport",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsGetPassportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

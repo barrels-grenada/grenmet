@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsKeyInfoOptions,
-  OrganisationsKeyInfoResponses,
-} from "../models/OrganisationsKeyInfo.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyInfoPublic } from "../models/ApiKeyInfoPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsKeyInfoResponses = {
+  "200": ApiKeyInfoPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/org/key-info`
  * @description Authenticated with `Authorization: Bearer bk_...` (an organisation API key, not a user session). Any valid key may call it. 401 for an unknown, expired or revoked key; 403 for a suspended organisation.
  * @summary Describe the calling API key
- * {@link /api/v1/organisations/org/key-info}
  */
 export function organisationsKeyInfo<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsKeyInfoOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<OrganisationsKeyInfoResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OrganisationsKeyInfoResponses, ThrowOnError>>(
+    apiClient<OrganisationsKeyInfoResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/org/key-info",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.OrganisationApiKey],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OrganisationsKeyInfoResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

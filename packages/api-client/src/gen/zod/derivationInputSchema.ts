@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { jsonValueSchema } from "./jsonValueSchema.js";
 
+/**
+ * DerivationInput
+ */
 export const derivationInputSchema = z.object({
+  /**
+   * Input Asset Ids
+   */
   input_asset_ids: z.array(z.uuid()).min(1).max(100),
+  /**
+   * Output Asset Id
+   */
   output_asset_id: z.uuid(),
+  /**
+   * Processor
+   */
   processor: z.string().min(1).max(200),
+  /**
+   * Processor Version
+   */
   processor_version: z.string().min(1).max(200),
+  /**
+   * Options
+   */
   options: z.record(z.string(), jsonValueSchema).optional(),
-  generated_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Generated At
+   */
+  generated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

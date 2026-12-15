@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { publicPublishedProductSchema } from "./publicPublishedProductSchema.js";
 
+/**
+ * PublishedProducts
+ */
 export const publishedProductsSchema = z.object({
+  /**
+   * Products
+   */
   products: z.array(publicPublishedProductSchema),
 });

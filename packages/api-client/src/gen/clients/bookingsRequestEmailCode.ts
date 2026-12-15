@@ -4,31 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsRequestEmailCodeOptions,
-  BookingsRequestEmailCodeResponses,
-} from "../models/BookingsRequestEmailCode.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingEmailCodeRequest } from "../models/BookingEmailCodeRequest.js";
+import type { BookingEmailCodeSent } from "../models/BookingEmailCodeSent.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRequestEmailCodeResponses = {
+  "200": BookingEmailCodeSent;
+  "400": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/email-code`
  * @description When a deposit is due for the service, emails a 6-digit code (valid 10 minutes) to `customer_email`. `required: false` means no step is needed (no deposit, or the signed-in account already vouches for the email) and nothing was sent. Turnstile is always required. Limited per visitor, to 5 codes per email per business per hour and 10 per email across all businesses (the same 429 either way). Unknown, disabled and unentitled pages answer 404.
  * @summary Email a verification code before a deposit booking
- * {@link /api/v1/bookings/public/:slug/email-code}
  */
 export function bookingsRequestEmailCode<ThrowOnError extends boolean = true>(
-  options: Options<BookingsRequestEmailCodeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingEmailCodeRequest;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsRequestEmailCodeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsRequestEmailCodeResponses, ThrowOnError>
+  >(
+    apiClient<BookingsRequestEmailCodeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/{slug}/email-code",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsRequestEmailCodeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

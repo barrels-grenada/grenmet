@@ -8,9 +8,7 @@ import type { CapProfilePublicPropertiesStateEnum } from "./CapProfilePublicProp
 
 export type CapProfilePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   key: string;
@@ -18,15 +16,11 @@ export type CapProfilePublic = {
   definition: CapProfileDefinition;
   state: CapProfilePublicPropertiesStateEnum;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   created_by: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   approved_by: string | null;

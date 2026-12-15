@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * DeliveryLine
+ */
 export const deliveryLineSchema = z.object({
+  /**
+   * Line Id
+   */
   line_id: z.uuid(),
+  /**
+   * Quantity
+   */
   quantity: z.int().max(1000000).gt(0),
 });

@@ -8,11 +8,32 @@ import { emailOutboxBacklogSchema } from "./emailOutboxBacklogSchema.js";
 import { feedFreshnessSchema } from "./feedFreshnessSchema.js";
 import { jobFreshnessSchema } from "./jobFreshnessSchema.js";
 
+/**
+ * FreshnessReport
+ */
 export const freshnessReportSchema = z.object({
+  /**
+   * Healthy
+   */
   healthy: z.boolean(),
+  /**
+   * Checked At
+   */
   checked_at: z.iso.datetime(),
+  /**
+   * Telemetry Available
+   */
   telemetry_available: z.boolean(),
+  /**
+   * Feeds
+   */
   feeds: z.array(feedFreshnessSchema),
+  /**
+   * Jobs
+   */
   jobs: z.array(jobFreshnessSchema),
+  /**
+   * EmailOutboxBacklog
+   */
   email_outbox: emailOutboxBacklogSchema,
 });

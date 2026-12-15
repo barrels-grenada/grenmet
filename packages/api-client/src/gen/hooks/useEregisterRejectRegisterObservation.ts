@@ -11,15 +11,23 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterRejectRegisterObservation } from "../clients/eregisterRejectRegisterObservation.js";
-import type {
-  EregisterRejectRegisterObservationOptions,
-  EregisterRejectRegisterObservationStatus200,
-  EregisterRejectRegisterObservationStatus401,
-  EregisterRejectRegisterObservationStatus403,
-  EregisterRejectRegisterObservationStatus404,
-  EregisterRejectRegisterObservationStatus409,
-  EregisterRejectRegisterObservationStatus422,
-} from "../models/EregisterRejectRegisterObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { QcDecisionBody } from "../models/QcDecisionBody.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterRejectRegisterObservationStatus422 =
+  | ApiError
+  | ValidationErrorResponse;
+
+type EregisterRejectRegisterObservationOptions = {
+  body?: QcDecisionBody;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterRejectRegisterObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/:observation_id/reject" }] as const;
@@ -28,17 +36,20 @@ export function eregisterRejectRegisterObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterRejectRegisterObservationMutationKey();
   return mutationOptions<
-    EregisterRejectRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterRejectRegisterObservationStatus401
-      | EregisterRejectRegisterObservationStatus403
-      | EregisterRejectRegisterObservationStatus404
-      | EregisterRejectRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterRejectRegisterObservationStatus422
     >,
     EregisterRejectRegisterObservationOptions,
@@ -57,26 +68,35 @@ export function eregisterRejectRegisterObservationMutationOptions<
 }
 
 /**
- * @description Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires register staff access. Audited.
+ * `POST /api/v1/eregister/observations/{observation_id}/reject`
+ * @description Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires `eregister.observations.reject`. Audited.
  * @summary Reject a register observation (QC)
- * {@link /api/v1/eregister/observations/:observation_id/reject}
  */
 export function useEregisterRejectRegisterObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterRejectRegisterObservationStatus200,
+      RegisterObservationRead,
       ResponseErrorConfig<
-        | EregisterRejectRegisterObservationStatus401
-        | EregisterRejectRegisterObservationStatus403
-        | EregisterRejectRegisterObservationStatus404
-        | EregisterRejectRegisterObservationStatus409
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterRejectRegisterObservationStatus422
       >,
       EregisterRejectRegisterObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,12 +109,12 @@ export function useEregisterRejectRegisterObservation<TContext>(
   const baseOptions = eregisterRejectRegisterObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterRejectRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterRejectRegisterObservationStatus401
-      | EregisterRejectRegisterObservationStatus403
-      | EregisterRejectRegisterObservationStatus404
-      | EregisterRejectRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterRejectRegisterObservationStatus422
     >,
     EregisterRejectRegisterObservationOptions,
@@ -102,12 +122,12 @@ export function useEregisterRejectRegisterObservation<TContext>(
   >;
 
   return useMutation<
-    EregisterRejectRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterRejectRegisterObservationStatus401
-      | EregisterRejectRegisterObservationStatus403
-      | EregisterRejectRegisterObservationStatus404
-      | EregisterRejectRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterRejectRegisterObservationStatus422
     >,
     EregisterRejectRegisterObservationOptions,
@@ -120,12 +140,12 @@ export function useEregisterRejectRegisterObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterRejectRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterRejectRegisterObservationStatus401
-      | EregisterRejectRegisterObservationStatus403
-      | EregisterRejectRegisterObservationStatus404
-      | EregisterRejectRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterRejectRegisterObservationStatus422
     >,
     EregisterRejectRegisterObservationOptions,

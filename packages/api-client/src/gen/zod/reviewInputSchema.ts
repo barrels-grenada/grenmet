@@ -6,7 +6,13 @@
 import * as z from "zod";
 import { reviewInputPropertiesDecisionEnumSchema } from "./reviewInputPropertiesDecisionEnumSchema.js";
 
+/**
+ * ReviewInput
+ */
 export const reviewInputSchema = z.object({
   decision: reviewInputPropertiesDecisionEnumSchema,
+  /**
+   * Reason
+   */
   reason: z.string().min(5).max(1000),
 });

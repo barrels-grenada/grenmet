@@ -13,19 +13,21 @@ export const environmentGetAirQueryPointSchema =
     .optional()
     .default("st-georges");
 
+/**
+ * AirResponse
+ */
 export const environmentGetAirStatus200Schema = airResponseSchema;
 
-export const environmentGetAirStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const environmentGetAirStatus422Schema = validationErrorResponseSchema;
 
 export const environmentGetAirResponseSchema = environmentGetAirStatus200Schema;
 
 export const environmentGetAirErrorSchema = environmentGetAirStatus422Schema;
 
 export const environmentGetAirQuerySchema = z.object({
-  point: environmentGetMarineParametersSchemaEnumSchema
-    .optional()
-    .default("st-georges"),
+  point: environmentGetAirQueryPointSchema,
 });

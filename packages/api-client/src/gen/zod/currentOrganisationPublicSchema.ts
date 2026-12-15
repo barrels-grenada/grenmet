@@ -7,11 +7,17 @@ import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 import { organisationSummarySchema } from "./organisationSummarySchema.js";
 
-export const currentOrganisationPublicSchema = z
-  .object({
-    organisation: organisationSummarySchema,
-    role: membershipRoleSchema,
-  })
-  .describe(
-    "The organisation resolved from ``X-Barrels-Organisation`` and the caller's role."
-  );
+/**
+ * CurrentOrganisationPublic
+ * The organisation resolved from ``X-Barrels-Organisation`` and the caller's role.
+ */
+export const currentOrganisationPublicSchema = z.object({
+  /**
+   * OrganisationSummary
+   */
+  organisation: organisationSummarySchema,
+  /**
+   * MembershipRole
+   */
+  role: membershipRoleSchema,
+});

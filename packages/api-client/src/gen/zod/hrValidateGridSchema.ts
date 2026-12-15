@@ -9,24 +9,34 @@ import { rosterGridImportRequestSchema } from "./rosterGridImportRequestSchema.j
 import { rosterGridPreviewSchema } from "./rosterGridPreviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RosterGridPreview
+ */
 export const hrValidateGridStatus200Schema = rosterGridPreviewSchema;
 
-export const hrValidateGridStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrValidateGridStatus401Schema = apiErrorSchema;
 
-export const hrValidateGridStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrValidateGridStatus403Schema = apiErrorSchema;
 
-export const hrValidateGridStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrValidateGridStatus404Schema = apiErrorSchema;
 
-export const hrValidateGridStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrValidateGridStatus422Schema = validationErrorResponseSchema;
 
 export const hrValidateGridResponseSchema = hrValidateGridStatus200Schema;
 
@@ -37,4 +47,7 @@ export const hrValidateGridErrorSchema = z.union([
   hrValidateGridStatus422Schema,
 ]);
 
+/**
+ * RosterGridImportRequest
+ */
 export const hrValidateGridBodySchema = rosterGridImportRequestSchema;

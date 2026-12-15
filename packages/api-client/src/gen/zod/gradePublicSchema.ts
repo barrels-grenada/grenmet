@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * GradePublic
+ */
 export const gradePublicSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Rank
+   */
   rank: z.int(),
-  establishment_band: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Establishment Band
+   */
+  establishment_band: z.union([z.string(), z.null().nullable()]).optional(),
 });

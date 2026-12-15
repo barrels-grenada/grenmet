@@ -1,0 +1,43 @@
+---
+title: Session lifetimes, sign-in polish and a page per release
+summary: Version 1.24.0 gives every session an absolute lifetime and idle timeout, polishes sign-in, lets code-only accounts turn off two-step, builds large scan exports in the background and gives this blog a page per release.
+date: 2026-12-09
+release: 1.24.0
+apps: [account, api, commit, events]
+highlights:
+  - "Every session has an absolute lifetime and an idle timeout."
+  - "Password reset signs you in and returns you to where you were."
+  - "Sign-in polish: the code in every email subject, open-mail buttons and an account chip."
+  - "Large ticket scan exports are built in the background."
+  - "This blog has a page per release, a versions list and heading links."
+---
+
+Version 1.24.0 carries the work merged after v1.23.1. It is mostly sign-in
+and session work, plus a better reading experience for this blog.
+
+<New>
+<Entry app="account">Added the code to every sign-in email subject, buttons that open your mail and an account chip (#3130).</Entry>
+<Entry app="account">Set up two-step in one step: scan, enter one code and keep your recovery codes (#3151).</Entry>
+<Entry app="account">Let a password reset sign you in and return you to where you were (#3119).</Entry>
+<Entry app="account">Finished Google sign-in inside the callback (#3120).</Entry>
+<Entry app="commit">Gave each release its own page, with a versions list and heading links (#3186).</Entry>
+<Entry app="commit">Added structured entries with app labels, pull request links and a breaking callout (#3200).</Entry>
+<Entry app="api">Added the libraries for passkeys, with ADR-0082 describing the plan (#3103, #3097).</Entry>
+</New>
+
+<Improved>
+<Entry app="account">Gave every session an absolute lifetime and an idle timeout, and audited a lifetime end (#3128, #3198).</Entry>
+<Entry app="account">Asked for the bot check only on a risk signal and rewrote sign-in copy in plain language (#3131).</Entry>
+<Entry app="account">Let people with a self-service app straight in, without a Join page (#3121).</Entry>
+<Entry app="events">Built large ticket scan exports in the worker and handed back a short-lived link (#3202, #3212).</Entry>
+<Entry app="api">Recorded sign-in, lockout, two-step and password events in the audit log (#3179).</Entry>
+<Entry app="api">Declared the shared 400, 401 and 403 answers once in the API contract (#3106).</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="account">Let accounts that sign in with a code turn off two-step and reach the code form on reauth (#3112).</Entry>
+<Entry app="account">Allowed adding a first password without a second email (#3105).</Entry>
+<Entry app="account">Stopped the sign-in column moving while the page streams in (#3205).</Entry>
+<Entry>Cleared accessibility failures on several public sites (#3098).</Entry>
+<Entry app="events">Dropped the end line from the stored background scans export (#3223).</Entry>
+</Fixed>

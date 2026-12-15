@@ -7,7 +7,6 @@ import type { BookingListingReview } from "./BookingListingReview.js";
 
 /**
  * @description One page of listings for staff review, oldest business first.
- * @type object
  */
 export type BookingListingReviewList = {
   data: BookingListingReview[];

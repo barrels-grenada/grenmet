@@ -7,22 +7,47 @@ import * as z from "zod";
 import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingSignupCreatePropertiesTemplateAnyOfEnumSchema } from "./bookingSignupCreatePropertiesTemplateAnyOfEnumSchema.js";
 
-export const bookingSignupReceiptSchema = z
-  .object({
-    organisation_id: z.string(),
-    slug: z.string(),
-    public_slug: z.string(),
-    display_name: z.string(),
-    business_type: bookingBusinessTypeSchema.describe(
-      "The fixed business types a home page visitor filters by (owner request\n24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is\nseparate and unchanged."
-    ),
-    template: z.union([
-      bookingSignupCreatePropertiesTemplateAnyOfEnumSchema,
-      z.null(),
-    ]),
-    trial_ends_at: z.iso.datetime(),
-    name_flagged: z.boolean(),
-  })
-  .describe(
-    "What a sign-up created. ``name_flagged`` means staff will review the name."
-  );
+/**
+ * BookingSignupReceipt
+ * What a sign-up created. ``name_flagged`` means staff will review the name.
+ */
+export const bookingSignupReceiptSchema = z.object({
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+  /**
+   * Slug
+   */
+  slug: z.string(),
+  /**
+   * Public Slug
+   */
+  public_slug: z.string(),
+  /**
+   * Display Name
+   */
+  display_name: z.string(),
+  /**
+   * BookingBusinessType
+   * The fixed business types a home page visitor filters by (owner request
+   * 24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is
+   * separate and unchanged.
+   */
+  business_type: bookingBusinessTypeSchema,
+  /**
+   * Template
+   */
+  template: z.union([
+    bookingSignupCreatePropertiesTemplateAnyOfEnumSchema,
+    z.null().nullable(),
+  ]),
+  /**
+   * Trial Ends At
+   */
+  trial_ends_at: z.iso.datetime(),
+  /**
+   * Name Flagged
+   */
+  name_flagged: z.boolean(),
+});

@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authUpdateRoleAssignment } from "../clients/authUpdateRoleAssignment.js";
-import type {
-  AuthUpdateRoleAssignmentOptions,
-  AuthUpdateRoleAssignmentStatus200,
-  AuthUpdateRoleAssignmentStatus401,
-  AuthUpdateRoleAssignmentStatus403,
-  AuthUpdateRoleAssignmentStatus404,
-  AuthUpdateRoleAssignmentStatus422,
-} from "../models/AuthUpdateRoleAssignment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { UserRoleAssignmentUpdate } from "../models/UserRoleAssignmentUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateRoleAssignmentOptions = {
+  body: UserRoleAssignmentUpdate;
+  path: {
+    assignment_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authUpdateRoleAssignmentMutationKey = () =>
   [{ url: "/api/v1/auth/role-assignments/:assignment_id" }] as const;
 
 export function authUpdateRoleAssignmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authUpdateRoleAssignmentMutationKey();
   return mutationOptions<
-    AuthUpdateRoleAssignmentStatus200,
+    UserRoleAssignmentPublic,
     ResponseErrorConfig<
-      | AuthUpdateRoleAssignmentStatus401
-      | AuthUpdateRoleAssignmentStatus403
-      | AuthUpdateRoleAssignmentStatus404
-      | AuthUpdateRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleAssignmentOptions,
     TContext
@@ -53,25 +58,31 @@ export function authUpdateRoleAssignmentMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Update a user-role assignment (within active user.manage scope).
+ * `PATCH /api/v1/auth/role-assignments/{assignment_id}`
+ * @description Update a user-role assignment (within active user.roles.assign scope).
  * @summary Update role assignment
- * {@link /api/v1/auth/role-assignments/:assignment_id}
  */
 export function useAuthUpdateRoleAssignment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthUpdateRoleAssignmentStatus200,
+      UserRoleAssignmentPublic,
       ResponseErrorConfig<
-        | AuthUpdateRoleAssignmentStatus401
-        | AuthUpdateRoleAssignmentStatus403
-        | AuthUpdateRoleAssignmentStatus404
-        | AuthUpdateRoleAssignmentStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthUpdateRoleAssignmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useAuthUpdateRoleAssignment<TContext>(
   const baseOptions = authUpdateRoleAssignmentMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthUpdateRoleAssignmentStatus200,
+    UserRoleAssignmentPublic,
     ResponseErrorConfig<
-      | AuthUpdateRoleAssignmentStatus401
-      | AuthUpdateRoleAssignmentStatus403
-      | AuthUpdateRoleAssignmentStatus404
-      | AuthUpdateRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleAssignmentOptions,
     TContext
   >;
 
   return useMutation<
-    AuthUpdateRoleAssignmentStatus200,
+    UserRoleAssignmentPublic,
     ResponseErrorConfig<
-      | AuthUpdateRoleAssignmentStatus401
-      | AuthUpdateRoleAssignmentStatus403
-      | AuthUpdateRoleAssignmentStatus404
-      | AuthUpdateRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleAssignmentOptions,
     TContext
@@ -112,12 +117,9 @@ export function useAuthUpdateRoleAssignment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthUpdateRoleAssignmentStatus200,
+    UserRoleAssignmentPublic,
     ResponseErrorConfig<
-      | AuthUpdateRoleAssignmentStatus401
-      | AuthUpdateRoleAssignmentStatus403
-      | AuthUpdateRoleAssignmentStatus404
-      | AuthUpdateRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthUpdateRoleAssignmentOptions,
     TContext

@@ -8,26 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timesheetDetailsSchema } from "./timesheetDetailsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Timesheet Id
+ */
 export const hrGetTimesheetPathTimesheetIdSchema = z.uuid();
 
+/**
+ * TimesheetDetails
+ */
 export const hrGetTimesheetStatus200Schema = timesheetDetailsSchema;
 
-export const hrGetTimesheetStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTimesheetStatus401Schema = apiErrorSchema;
 
-export const hrGetTimesheetStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTimesheetStatus403Schema = apiErrorSchema;
 
-export const hrGetTimesheetStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetTimesheetStatus404Schema = apiErrorSchema;
 
-export const hrGetTimesheetStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetTimesheetStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetTimesheetResponseSchema = hrGetTimesheetStatus200Schema;
 
@@ -39,5 +52,5 @@ export const hrGetTimesheetErrorSchema = z.union([
 ]);
 
 export const hrGetTimesheetPathSchema = z.object({
-  timesheet_id: z.uuid(),
+  timesheet_id: hrGetTimesheetPathTimesheetIdSchema,
 });

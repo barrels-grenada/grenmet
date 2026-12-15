@@ -4,35 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsSubscribeToSiteOptions,
-  SubscriptionsSubscribeToSiteResponses,
-} from "../models/SubscriptionsSubscribeToSite.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SiteSubscribeRequest } from "../models/SiteSubscribeRequest.js";
+import type { SubscribeAccepted } from "../models/SubscribeAccepted.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsSubscribeToSiteResponses = {
+  "202": SubscribeAccepted;
+  "400": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/subscriptions/public/{site_key}`
  * @description Starts a double opt-in subscription to the list of the public site named by `site_key` and emails a confirmation link. Applies the site's Turnstile policy. The reply is identical whether or not the address is already known or suppressed. 404 when the site is unknown, its organisation is suspended or it has no mailing list.
  * @summary Subscribe to a site's mailing list
- * {@link /api/v1/subscriptions/public/:site_key}
  */
 export function subscriptionsSubscribeToSite<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsSubscribeToSiteOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SiteSubscribeRequest;
+      path: {
+        site_key: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<SubscriptionsSubscribeToSiteResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsSubscribeToSiteResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsSubscribeToSiteResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/subscriptions/public/{site_key}",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsSubscribeToSiteResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

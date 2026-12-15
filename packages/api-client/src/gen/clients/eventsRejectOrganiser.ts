@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsRejectOrganiserOptions,
-  EventsRejectOrganiserResponses,
-} from "../models/EventsRejectOrganiser.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { VerificationCaseDetail } from "../models/VerificationCaseDetail.js";
+import type { VerificationRejection } from "../models/VerificationRejection.js";
+
+type EventsRejectOrganiserResponses = {
+  "200": VerificationCaseDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `POST /api/v1/admin/moderation/organisers/{organisation_id}/reject`
  * @description MFA superuser only. Records the reason, leaves the organiser unverified and queues `organiser.rejected` with the reason. The organiser can resubmit. 409 when already rejected or verified.
  * @summary Reject an organiser
- * {@link /api/v1/admin/moderation/organisers/:organisation_id/reject}
  */
 export function eventsRejectOrganiser<ThrowOnError extends boolean = true>(
-  options: Options<EventsRejectOrganiserOptions, ThrowOnError>
+  options: Options<
+    {
+      body: VerificationRejection;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsRejectOrganiserResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsRejectOrganiserResponses, ThrowOnError>
+  >(
+    apiClient<EventsRejectOrganiserResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/admin/moderation/organisers/{organisation_id}/reject",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsRejectOrganiserResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

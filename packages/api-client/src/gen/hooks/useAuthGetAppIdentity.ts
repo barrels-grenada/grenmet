@@ -11,34 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetAppIdentity } from "../clients/authGetAppIdentity.js";
-import type {
-  AuthGetAppIdentityOptions,
-  AuthGetAppIdentityStatus200,
-  AuthGetAppIdentityStatus401,
-  AuthGetAppIdentityStatus422,
-} from "../models/AuthGetAppIdentity.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppIdentityPublic } from "../models/AppIdentityPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetAppIdentityOptions = {
+  body?: never;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetAppIdentityQueryKey = ({
   path,
 }: Omit<AuthGetAppIdentityOptions, "headers">) =>
   [{ url: "/api/v1/auth/apps/:app/me", params: path }] as const;
 
-type AuthGetAppIdentityQueryKey = ReturnType<typeof authGetAppIdentityQueryKey>;
+export type AuthGetAppIdentityQueryKey = ReturnType<
+  typeof authGetAppIdentityQueryKey
+>;
 
 export function authGetAppIdentityQueryOptions(
   { path }: AuthGetAppIdentityOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetAppIdentityQueryKey({ path });
   return queryOptions<
-    AuthGetAppIdentityStatus200,
-    ResponseErrorConfig<
-      AuthGetAppIdentityStatus401 | AuthGetAppIdentityStatus422
-    >,
-    AuthGetAppIdentityStatus200,
+    AppIdentityPublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    AppIdentityPublic,
     typeof queryKey
   >({
     queryKey,
@@ -54,13 +64,13 @@ export function authGetAppIdentityQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/apps/{app}/me`
  * @description Read live identity and CMS editorial permissions using this app's bearer token.
  * @summary Read app-scoped identity
- * {@link /api/v1/auth/apps/:app/me}
  */
 export function useAuthGetAppIdentity<
-  TData = AuthGetAppIdentityStatus200,
-  TQueryData = AuthGetAppIdentityStatus200,
+  TData = AppIdentityPublic,
+  TQueryData = AppIdentityPublic,
   TQueryKey extends QueryKey = AuthGetAppIdentityQueryKey,
 >(
   {
@@ -73,17 +83,24 @@ export function useAuthGetAppIdentity<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetAppIdentityStatus200,
-        ResponseErrorConfig<
-          AuthGetAppIdentityStatus401 | AuthGetAppIdentityStatus422
-        >,
+        AppIdentityPublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -102,12 +119,8 @@ export function useAuthGetAppIdentity<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      AuthGetAppIdentityStatus401 | AuthGetAppIdentityStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

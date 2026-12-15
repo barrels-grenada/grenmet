@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingGetInvoiceOptions,
-  BillingGetInvoiceResponses,
-} from "../models/BillingGetInvoice.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingGetInvoiceResponses = {
+  "200": InvoiceDetailPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/billing/invoices/{invoice_id}`
  * @description One invoice with its lines and payments.
  * @summary Read an invoice
- * {@link /api/v1/billing/invoices/:invoice_id}
  */
 export function billingGetInvoice<ThrowOnError extends boolean = true>(
-  options: Options<BillingGetInvoiceOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        invoice_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BillingGetInvoiceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BillingGetInvoiceResponses, ThrowOnError>>(
+    apiClient<BillingGetInvoiceResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/billing/invoices/{invoice_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingGetInvoiceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

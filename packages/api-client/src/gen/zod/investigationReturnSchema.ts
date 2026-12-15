@@ -5,8 +5,13 @@
 
 import * as z from "zod";
 
-export const investigationReturnSchema = z
-  .object({
-    reason: z.string().min(1).max(1000),
-  })
-  .describe("Why an investigation goes back to draft. Kept on the record.");
+/**
+ * InvestigationReturn
+ * Why an investigation goes back to draft. Kept on the record.
+ */
+export const investigationReturnSchema = z.object({
+  /**
+   * Reason
+   */
+  reason: z.string().min(1).max(1000),
+});

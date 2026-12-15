@@ -414,3 +414,131 @@ async def test_a_refresh_does_not_invent_a_confirmation(db_async):
     )
     new, _ = await service.rotate_session(session=db_async, db_session=old, user=user)
     assert new.identity_confirmed_at is None
+
+
+async def test_a_wrong_emailed_code_is_counted_and_audited(
+    async_client, db_async, monkeypatch
+):
+    """#3679: the emailed-code branch fails like the password one: audited as
+    ``identity_conf_failed``, counted on the sign-in lockout, no stamp."""
+    from src.auth import confirm_identity, lockout
+
+    sent = _capture_emails(monkeypatch)
+    counted: list[str] = []
+    real_record = lockout.record_sign_in_failure
+
+    async def record(email: str, address: str) -> bool:
+        counted.append(email)
+        return await real_record(email, address)
+
+    monkeypatch.setattr(confirm_identity, "record_sign_in_failure", record)
+    user = await _code_only(db_async)
+    db_session, headers = await _old_session(db_async, user)
+    await async_client.post(CODE, headers=headers)
+    wrong = "000000" if sent[0] != "000000" else "111111"
+
+    response = await async_client.post(
+        CONFIRM, json={"email_code": wrong}, headers=headers
+    )
+    assert response.status_code == 400
+    assert await _stamp(db_async, db_session) is None
+    actions = await _audit_actions(db_async, user)
+    assert "identity_conf_failed" in actions
+    assert "identity_confirmed" not in actions
+    assert counted == [user.email]
+
+
+async def test_a_studio_refresh_keeps_the_confirmation(db_async):
+    """#3679: a Bookings Studio session (``app="bookings"``) keeps its confirmation
+    across a refresh, like an account session, and gains no step-up stamp."""
+    user = await make_user(db_async)
+    old, _ = await service.create_session(
+        session=db_async,
+        user=user,
+        client_type="web",
+        app_name="bookings",
+        enforce_approval=False,
+    )
+    stamp = datetime.now(UTC) - timedelta(minutes=2)
+    old.identity_confirmed_at = stamp
+    old.step_up_verified_at = stamp
+    db_async.add(old)
+    await db_async.commit()
+
+    new, _ = await service.rotate_session(session=db_async, db_session=old, user=user)
+    await db_async.refresh(new)
+    assert new.app_name == "bookings"
+    assert new.identity_confirmed_at == stamp
+    assert new.step_up_verified_at is None
+
+
+async def test_turning_two_step_on_clears_every_confirmation(
+    db_async, monkeypatch: pytest.MonkeyPatch
+):
+    """#3679: a password-only confirmation made before two-step was on is not proof of
+    the new factor, so activation clears it on every session of the account (and the
+    step-up stamp it wrote), and ``require_confirmation`` asks again."""
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
+    user = await make_user(db_async)
+    account_session, account_headers = await _old_session(db_async, user)
+    studio_session, _ = await service.create_session(
+        session=db_async,
+        user=user,
+        client_type="web",
+        app_name="bookings",
+        enforce_approval=False,
+    )
+    stamp = datetime.now(UTC) - timedelta(minutes=1)
+    for db_session in (account_session, studio_session):
+        db_session.identity_confirmed_at = stamp
+        db_session.step_up_verified_at = stamp
+        db_async.add(db_session)
+    await db_async.commit()
+    token = account_headers["Authorization"].removeprefix("Bearer ")
+    # Confirmed before: the check passes.
+    await account_security.require_confirmation(db_async, user, token)
+
+    secret = await service.begin_totp_setup(session=db_async, user=user)
+    assert await service.activate_totp(
+        session=db_async,
+        user=user,
+        code=pyotp.TOTP(secret).now(),
+        keep_session_id=account_session.id,
+    )
+
+    for db_session in (account_session, studio_session):
+        await db_async.refresh(db_session)
+        assert db_session.identity_confirmed_at is None
+        assert db_session.step_up_verified_at is None
+    with pytest.raises(AppException) as refused:
+        await account_security.require_confirmation(db_async, user, token)
+    assert refused.value.status_code == 403
+
+
+async def test_only_the_account_app_sees_the_full_security_answer(
+    async_client, db_async, monkeypatch
+):
+    """#3673 item 1: any app other than the account app (or an unscoped session) gets
+    the minimal answer, so an app later added to ``CONFIRM_IDENTITY_APPS`` cannot read
+    sessions or addresses."""
+    from src.auth import modern
+
+    assert modern.gets_full_security_view(None)
+    assert modern.gets_full_security_view("account")
+    assert not modern.gets_full_security_view("bookings")
+    assert not modern.gets_full_security_view("events")
+
+    user = await make_user(db_async)
+    _, headers = await _old_session(db_async, user)
+    full = await async_client.get("/api/v1/auth/users/me/security", headers=headers)
+    assert full.status_code == 200, full.text
+    assert full.json()["sessions"]
+
+    monkeypatch.setattr(modern, "token_app_claim", lambda _token: "events")
+    minimal = await async_client.get("/api/v1/auth/users/me/security", headers=headers)
+    assert minimal.status_code == 200, minimal.text
+    assert minimal.json()["sessions"] == []

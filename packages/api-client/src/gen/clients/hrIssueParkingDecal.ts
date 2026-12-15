@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrIssueParkingDecalOptions,
-  HrIssueParkingDecalResponses,
-} from "../models/HrIssueParkingDecal.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitIssue } from "../models/ParkingPermitIssue.js";
+import type { ParkingPermitPublic } from "../models/ParkingPermitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrIssueParkingDecalResponses = {
+  "200": ParkingPermitPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/parking-permits/{permit_id}/issue`
  * @description Record issuance only after approval, within active organisation/department scope. Identical retries preserve the original issuer/date; renewals and replacements are separate applications.
  * @summary Issue a parking decal
- * {@link /api/v1/hr/parking-permits/:permit_id/issue}
  */
 export function hrIssueParkingDecal<ThrowOnError extends boolean = true>(
-  options: Options<HrIssueParkingDecalOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ParkingPermitIssue;
+      path: {
+        permit_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrIssueParkingDecalResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrIssueParkingDecalResponses, ThrowOnError>>(
+    apiClient<HrIssueParkingDecalResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/parking-permits/{permit_id}/issue",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrIssueParkingDecalResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

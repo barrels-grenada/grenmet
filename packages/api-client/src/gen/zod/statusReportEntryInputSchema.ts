@@ -6,14 +6,38 @@
 import * as z from "zod";
 import { personnelStatusSchema } from "./personnelStatusSchema.js";
 
+/**
+ * StatusReportEntryInput
+ */
 export const statusReportEntryInputSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * PersonnelStatus
+   */
   personnel_status: personnelStatusSchema,
+  /**
+   * Arrival Time
+   */
   arrival_time: z
-    .union([z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), z.null()])
+    .union([
+      z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+      z.null().nullable(),
+    ])
     .optional(),
+  /**
+   * Departure Time
+   */
   departure_time: z
-    .union([z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), z.null()])
+    .union([
+      z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+      z.null().nullable(),
+    ])
     .optional(),
-  notes: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

@@ -5,15 +5,25 @@
 
 import * as z from "zod";
 
+/**
+ * RosterGridImportResult
+ */
 export const rosterGridImportResultSchema = z.object({
+  /**
+   * Roster Period Id
+   */
   roster_period_id: z.uuid(),
+  /**
+   * Total Assignments
+   */
   total_assignments: z.int(),
+  /**
+   * Published
+   */
   published: z.boolean(),
-  rule_warning_count: z
-    .int()
-    .optional()
-    .default(0)
-    .describe(
-      "Roster rule warnings that stopped publishing; review them and publish from the roster screen."
-    ),
+  /**
+   * Rule Warning Count
+   * Roster rule warnings that stopped publishing; review them and publish from the roster screen.
+   */
+  rule_warning_count: z.int().optional().default(0),
 });

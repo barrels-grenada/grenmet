@@ -6,9 +6,21 @@
 import * as z from "zod";
 import { awcFailureReadPropertiesOutcomeEnumSchema } from "./awcFailureReadPropertiesOutcomeEnumSchema.js";
 
+/**
+ * AwcFailureRead
+ */
 export const awcFailureReadSchema = z.object({
+  /**
+   * Station Icao
+   */
   station_icao: z.string(),
+  /**
+   * Failed At
+   */
   failed_at: z.iso.datetime(),
   outcome: awcFailureReadPropertiesOutcomeEnumSchema,
-  detail: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Detail
+   */
+  detail: z.union([z.string(), z.null().nullable()]).optional(),
 });

@@ -9,45 +9,65 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseAdminPersonPublicSchema } from "./paginatedResponseAdminPersonPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Search
+ */
 export const authAdminListPeopleQuerySearchSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Status
+ */
 export const authAdminListPeopleQueryStatusSchema = z
-  .union([adminPersonDetailPropertiesStatusEnumSchema, z.null()])
+  .union([adminPersonDetailPropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const authAdminListPeopleQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const authAdminListPeopleQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[AdminPersonPublic]
+ */
 export const authAdminListPeopleStatus200Schema =
   paginatedResponseAdminPersonPublicSchema;
 
-export const authAdminListPeopleStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListPeopleStatus401Schema = apiErrorSchema;
 
-export const authAdminListPeopleStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListPeopleStatus403Schema = apiErrorSchema;
 
-export const authAdminListPeopleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAdminListPeopleStatus422Schema = validationErrorResponseSchema;
 
 export const authAdminListPeopleResponseSchema =
   authAdminListPeopleStatus200Schema;
@@ -59,22 +79,8 @@ export const authAdminListPeopleErrorSchema = z.union([
 ]);
 
 export const authAdminListPeopleQuerySchema = z.object({
-  search: z.union([z.string().max(100), z.null()]).optional(),
-  status: z
-    .union([adminPersonDetailPropertiesStatusEnumSchema, z.null()])
-    .optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  search: authAdminListPeopleQuerySearchSchema,
+  status: authAdminListPeopleQueryStatusSchema,
+  page: authAdminListPeopleQueryPageSchema,
+  size: authAdminListPeopleQuerySizeSchema,
 });

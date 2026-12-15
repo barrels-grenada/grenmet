@@ -160,6 +160,8 @@ class WarningPublic(BaseModel):
     valid_from: UtcDateTime
     valid_to: UtcDateTime
     status: WarningStatus
+    #: The issued warning this one amends (an amendment draft or its issue).
+    supersedes_id: str | None
     revision: int
     sequence: int | None
     #: The text form: as issued once issued, otherwise how it would read now.

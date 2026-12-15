@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterPutStationSettings } from "../clients/eregisterPutStationSettings.js";
-import type {
-  EregisterPutStationSettingsOptions,
-  EregisterPutStationSettingsStatus200,
-  EregisterPutStationSettingsStatus401,
-  EregisterPutStationSettingsStatus403,
-  EregisterPutStationSettingsStatus404,
-  EregisterPutStationSettingsStatus422,
-} from "../models/EregisterPutStationSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationSettings } from "../models/StationSettings.js";
+import type { StationSettingsUpdate } from "../models/StationSettingsUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterPutStationSettingsOptions = {
+  body: StationSettingsUpdate;
+  path: {
+    station_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterPutStationSettingsMutationKey = () =>
   [{ url: "/api/v1/eregister/stations/:station_id/settings" }] as const;
 
 export function eregisterPutStationSettingsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterPutStationSettingsMutationKey();
   return mutationOptions<
-    EregisterPutStationSettingsStatus200,
+    StationSettings,
     ResponseErrorConfig<
-      | EregisterPutStationSettingsStatus401
-      | EregisterPutStationSettingsStatus403
-      | EregisterPutStationSettingsStatus404
-      | EregisterPutStationSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     EregisterPutStationSettingsOptions,
     TContext
@@ -53,25 +58,31 @@ export function eregisterPutStationSettingsMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Replaces all four amounts; every key is required and an explicit null clears one. The change is recorded in the change history (entity `eregister_station_settings`) with the amounts before and after and the actor. Requires `eregister.qc`.
+ * `PUT /api/v1/eregister/stations/{station_id}/settings`
+ * @description Replaces all four amounts; every key is required and an explicit null clears one. The change is recorded in the change history (entity `eregister_station_settings`) with the amounts before and after and the actor. Requires `eregister.stations.manage`.
  * @summary Set the station pressure amounts
- * {@link /api/v1/eregister/stations/:station_id/settings}
  */
 export function useEregisterPutStationSettings<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterPutStationSettingsStatus200,
+      StationSettings,
       ResponseErrorConfig<
-        | EregisterPutStationSettingsStatus401
-        | EregisterPutStationSettingsStatus403
-        | EregisterPutStationSettingsStatus404
-        | EregisterPutStationSettingsStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       EregisterPutStationSettingsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useEregisterPutStationSettings<TContext>(
   const baseOptions = eregisterPutStationSettingsMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterPutStationSettingsStatus200,
+    StationSettings,
     ResponseErrorConfig<
-      | EregisterPutStationSettingsStatus401
-      | EregisterPutStationSettingsStatus403
-      | EregisterPutStationSettingsStatus404
-      | EregisterPutStationSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     EregisterPutStationSettingsOptions,
     TContext
   >;
 
   return useMutation<
-    EregisterPutStationSettingsStatus200,
+    StationSettings,
     ResponseErrorConfig<
-      | EregisterPutStationSettingsStatus401
-      | EregisterPutStationSettingsStatus403
-      | EregisterPutStationSettingsStatus404
-      | EregisterPutStationSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     EregisterPutStationSettingsOptions,
     TContext
@@ -112,12 +117,9 @@ export function useEregisterPutStationSettings<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterPutStationSettingsStatus200,
+    StationSettings,
     ResponseErrorConfig<
-      | EregisterPutStationSettingsStatus401
-      | EregisterPutStationSettingsStatus403
-      | EregisterPutStationSettingsStatus404
-      | EregisterPutStationSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     EregisterPutStationSettingsOptions,
     TContext

@@ -6,7 +6,6 @@
 export type DepartmentUpdate = {
   /**
    * @maxLength 255
-   * @type string
    */
   name: string;
 };

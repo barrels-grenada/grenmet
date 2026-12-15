@@ -10,9 +10,7 @@ import type { GroupDetailPropertiesViewerStatusAnyOfEnum } from "./GroupDetailPr
 
 export type GroupSummary = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   slug: string;

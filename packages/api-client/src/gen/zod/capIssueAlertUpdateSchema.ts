@@ -7,29 +7,45 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capAlertPublicSchema } from "./capAlertPublicSchema.js";
 
+/**
+ * Alert Id
+ */
 export const capIssueAlertUpdatePathAlertIdSchema = z.uuid();
 
+/**
+ * CapAlertPublic
+ */
 export const capIssueAlertUpdateStatus201Schema = capAlertPublicSchema;
 
-export const capIssueAlertUpdateStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capIssueAlertUpdateStatus401Schema = apiErrorSchema;
 
-export const capIssueAlertUpdateStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capIssueAlertUpdateStatus403Schema = apiErrorSchema;
 
-export const capIssueAlertUpdateStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capIssueAlertUpdateStatus404Schema = apiErrorSchema;
 
-export const capIssueAlertUpdateStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capIssueAlertUpdateStatus409Schema = apiErrorSchema;
 
-export const capIssueAlertUpdateStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capIssueAlertUpdateStatus422Schema = apiErrorSchema;
 
 export const capIssueAlertUpdateResponseSchema =
   capIssueAlertUpdateStatus201Schema;
@@ -43,5 +59,5 @@ export const capIssueAlertUpdateErrorSchema = z.union([
 ]);
 
 export const capIssueAlertUpdatePathSchema = z.object({
-  alert_id: z.uuid(),
+  alert_id: capIssueAlertUpdatePathAlertIdSchema,
 });

@@ -11,16 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialSetSiteContractor } from "../clients/janitorialSetSiteContractor.js";
-import type {
-  JanitorialSetSiteContractorOptions,
-  JanitorialSetSiteContractorStatus200,
-  JanitorialSetSiteContractorStatus401,
-  JanitorialSetSiteContractorStatus403,
-  JanitorialSetSiteContractorStatus404,
-  JanitorialSetSiteContractorStatus409,
-  JanitorialSetSiteContractorStatus422,
-  JanitorialSetSiteContractorStatus503,
-} from "../models/JanitorialSetSiteContractor.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
+import type { SiteContractorSet } from "../models/SiteContractorSet.js";
+
+type JanitorialSetSiteContractorOptions = {
+  body: SiteContractorSet;
+  path: {
+    site_id: number;
+    contractor_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialSetSiteContractorMutationKey = () =>
   [
@@ -29,19 +32,17 @@ export const janitorialSetSiteContractorMutationKey = () =>
 
 export function janitorialSetSiteContractorMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialSetSiteContractorMutationKey();
   return mutationOptions<
-    JanitorialSetSiteContractorStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialSetSiteContractorStatus401
-      | JanitorialSetSiteContractorStatus403
-      | JanitorialSetSiteContractorStatus404
-      | JanitorialSetSiteContractorStatus409
-      | JanitorialSetSiteContractorStatus422
-      | JanitorialSetSiteContractorStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
@@ -59,27 +60,31 @@ export function janitorialSetSiteContractorMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/janitorial/sites/{site_id}/contractors/{contractor_id}`
  * @description Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.
  * @summary Link a contractor to a site it serves
- * {@link /api/v1/janitorial/sites/:site_id/contractors/:contractor_id}
  */
 export function useJanitorialSetSiteContractor<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialSetSiteContractorStatus200,
+      JanitorialSiteLinks,
       ResponseErrorConfig<
-        | JanitorialSetSiteContractorStatus401
-        | JanitorialSetSiteContractorStatus403
-        | JanitorialSetSiteContractorStatus404
-        | JanitorialSetSiteContractorStatus409
-        | JanitorialSetSiteContractorStatus422
-        | JanitorialSetSiteContractorStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialSetSiteContractorOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +96,18 @@ export function useJanitorialSetSiteContractor<TContext>(
   const baseOptions = janitorialSetSiteContractorMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialSetSiteContractorStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialSetSiteContractorStatus401
-      | JanitorialSetSiteContractorStatus403
-      | JanitorialSetSiteContractorStatus404
-      | JanitorialSetSiteContractorStatus409
-      | JanitorialSetSiteContractorStatus422
-      | JanitorialSetSiteContractorStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialSetSiteContractorStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialSetSiteContractorStatus401
-      | JanitorialSetSiteContractorStatus403
-      | JanitorialSetSiteContractorStatus404
-      | JanitorialSetSiteContractorStatus409
-      | JanitorialSetSiteContractorStatus422
-      | JanitorialSetSiteContractorStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
@@ -124,14 +119,9 @@ export function useJanitorialSetSiteContractor<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialSetSiteContractorStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialSetSiteContractorStatus401
-      | JanitorialSetSiteContractorStatus403
-      | JanitorialSetSiteContractorStatus404
-      | JanitorialSetSiteContractorStatus409
-      | JanitorialSetSiteContractorStatus422
-      | JanitorialSetSiteContractorStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext

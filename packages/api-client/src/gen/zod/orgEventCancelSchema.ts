@@ -6,12 +6,16 @@
 import * as z from "zod";
 import { cancelEventPropertiesRefundEnumSchema } from "./cancelEventPropertiesRefundEnumSchema.js";
 
+/**
+ * OrgEventCancel
+ */
 export const orgEventCancelSchema = z.object({
+  /**
+   * Confirm
+   */
   confirm: z.literal(true),
-  refund: cancelEventPropertiesRefundEnumSchema
-    .optional()
-    .default("none")
-    .describe(
-      "Money already paid for online orders is always refunded in full when the event is cancelled. This field is accepted for compatibility and ignored."
-    ),
+  /**
+   * Money already paid for online orders is always refunded in full when the event is cancelled. This field is accepted for compatibility and ignored.
+   */
+  refund: cancelEventPropertiesRefundEnumSchema.optional().default("none"),
 });

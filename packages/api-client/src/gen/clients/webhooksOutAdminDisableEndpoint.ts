@@ -4,36 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutAdminDisableEndpointOptions,
-  WebhooksOutAdminDisableEndpointResponses,
-} from "../models/WebhooksOutAdminDisableEndpoint.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookAdminDisable } from "../models/WebhookAdminDisable.js";
+import type { WebhookEndpointPublic } from "../models/WebhookEndpointPublic.js";
+
+type WebhooksOutAdminDisableEndpointResponses = {
+  "200": WebhookEndpointPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `POST /api/v1/webhooks-out/admin/endpoints/{endpoint_id}/disable`
  * @description Needs `webhooks.admin.disable` (superusers hold it). Stops deliveries and emails the organisation's admins.
  * @summary Disable a webhook endpoint
- * {@link /api/v1/webhooks-out/admin/endpoints/:endpoint_id/disable}
  */
 export function webhooksOutAdminDisableEndpoint<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WebhooksOutAdminDisableEndpointOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WebhookAdminDisable;
+      path: {
+        endpoint_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WebhooksOutAdminDisableEndpointResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutAdminDisableEndpointResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutAdminDisableEndpointResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/webhooks-out/admin/endpoints/{endpoint_id}/disable",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WebhooksOutAdminDisableEndpointResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

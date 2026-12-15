@@ -5,7 +5,6 @@
 
 /**
  * @description A reset that also signs the person in (#3085).
- * @type object
  */
 export type PasswordResetSignIn = {
   token: string;
@@ -13,7 +12,6 @@ export type PasswordResetSignIn = {
    * @description At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
    * @minLength 12
    * @maxLength 128
-   * @type string
    */
   new_password: string;
   totp_code?: string | null;
@@ -21,7 +19,6 @@ export type PasswordResetSignIn = {
    * @minLength 1
    * @maxLength 50
    * @default 'web'
-   * @type string | undefined
    */
   client_type?: string;
   app_name?: string | null;

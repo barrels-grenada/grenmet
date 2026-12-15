@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { statusReportPublicSchema } from "./statusReportPublicSchema.js";
 
+/**
+ * StatusReportListPublic
+ */
 export const statusReportListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(statusReportPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
 });

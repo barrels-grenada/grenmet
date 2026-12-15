@@ -7,18 +7,36 @@ import * as z from "zod";
 import { productFeedErrorSchema } from "./productFeedErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const wxproductsPublicProductPdfPathProductIdSchema = z.uuid();
 
 export const wxproductsPublicProductPdfStatus200Schema = z.instanceof(Blob);
 
+/**
+ * ProductFeedError
+ */
 export const wxproductsPublicProductPdfStatus404Schema = productFeedErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsPublicProductPdfStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * ProductFeedError
+ */
 export const wxproductsPublicProductPdfStatus503Schema = productFeedErrorSchema;
+
+export const wxproductsPublicProductPdfStatus200HeadersSchema = z.object({
+  /**
+   * Inline, with a human, dated file name (ASCII filename plus RFC 6266 filename*).
+   */
+  "Content-Disposition": z.string().optional(),
+});
 
 export const wxproductsPublicProductPdfResponseSchema =
   wxproductsPublicProductPdfStatus200Schema;
@@ -30,5 +48,5 @@ export const wxproductsPublicProductPdfErrorSchema = z.union([
 ]);
 
 export const wxproductsPublicProductPdfPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: wxproductsPublicProductPdfPathProductIdSchema,
 });

@@ -5,30 +5,22 @@
 
 /**
  * @description One gallery photograph as the studio sees it.
- * @type object
  */
 export type BookingGalleryPhotoPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   file_id: string;
   /**
    * @description The position the business arranged, from 0, with no gaps.
-   * @type integer
    */
   sort_order: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

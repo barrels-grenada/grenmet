@@ -9,26 +9,45 @@ import { stationSettingsSchema } from "./stationSettingsSchema.js";
 import { stationSettingsUpdateSchema } from "./stationSettingsUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Station Id
+ */
 export const eregisterPutStationSettingsPathStationIdSchema = z.string();
 
-export const eregisterPutStationSettingsStatus200Schema =
-  stationSettingsSchema.describe(
-    "Fixed amounts (hPa) the register uses to work out the pressures.\n\nStation pressure = barometer as read + total correction; QFE = station\npressure + QFE offset; mean sea level pressure = station pressure + sea level\noffset; QNH = mean sea level pressure + QNH offset. 78958 is seeded with the\nowner-confirmed 0.0, 0.3, 1.0 and 0.1; other stations start empty."
-  );
+/**
+ * StationSettings
+ * Fixed amounts (hPa) the register uses to work out the pressures.
+ * Station pressure = barometer as read + total correction; QFE = station
+ * pressure + QFE offset; mean sea level pressure = station pressure + sea level
+ * offset; QNH = mean sea level pressure + QNH offset. 78958 is seeded with the
+ * owner-confirmed 0.0, 0.3, 1.0 and 0.1; other stations start empty.
+ */
+export const eregisterPutStationSettingsStatus200Schema = stationSettingsSchema;
 
-export const eregisterPutStationSettingsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterPutStationSettingsStatus401Schema = apiErrorSchema;
 
-export const eregisterPutStationSettingsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterPutStationSettingsStatus403Schema = apiErrorSchema;
 
-export const eregisterPutStationSettingsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterPutStationSettingsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eregisterPutStationSettingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eregisterPutStationSettingsResponseSchema =
   eregisterPutStationSettingsStatus200Schema;
@@ -40,11 +59,13 @@ export const eregisterPutStationSettingsErrorSchema = z.union([
   eregisterPutStationSettingsStatus422Schema,
 ]);
 
+/**
+ * StationSettingsUpdate
+ * All four amounts are required: send an explicit null to clear one.
+ */
 export const eregisterPutStationSettingsBodySchema =
-  stationSettingsUpdateSchema.describe(
-    "All four amounts are required: send an explicit null to clear one."
-  );
+  stationSettingsUpdateSchema;
 
 export const eregisterPutStationSettingsPathSchema = z.object({
-  station_id: z.string(),
+  station_id: eregisterPutStationSettingsPathStationIdSchema,
 });

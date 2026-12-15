@@ -4,29 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PushSubscribeOptions,
-  PushSubscribeResponses,
-} from "../models/PushSubscribe.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PushAccepted } from "../models/PushAccepted.js";
+import type { PushSubscribeRequest } from "../models/PushSubscribeRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PushSubscribeResponses = {
+  "201": PushAccepted;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/push/subscriptions`
  * @description Stores a browser PushSubscription for the list. Public and browser-origin only; the endpoint must belong to a known push service.
  * @summary Subscribe a browser to push alerts
- * {@link /api/v1/push/subscriptions}
  */
 export function pushSubscribe<ThrowOnError extends boolean = true>(
-  options: Options<PushSubscribeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PushSubscribeRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PushSubscribeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PushSubscribeResponses, ThrowOnError>>(
+    apiClient<PushSubscribeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/push/subscriptions",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PushSubscribeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

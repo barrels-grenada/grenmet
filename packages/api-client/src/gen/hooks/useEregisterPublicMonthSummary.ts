@@ -11,14 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterPublicMonthSummary } from "../clients/eregisterPublicMonthSummary.js";
-import type {
-  EregisterPublicMonthSummaryOptions,
-  EregisterPublicMonthSummaryStatus200,
-  EregisterPublicMonthSummaryStatus422,
-  EregisterPublicMonthSummaryStatus429,
-  EregisterPublicMonthSummaryStatus503,
-} from "../models/EregisterPublicMonthSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PublicMonthSummaryResponse } from "../models/PublicMonthSummaryResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterPublicMonthSummaryOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    month?: string | null;
+  };
+  headers?: never;
+};
+
+type EregisterPublicMonthSummaryStatus429 = ApiError | ErrorMessage;
 
 export const eregisterPublicMonthSummaryQueryKey = ({
   query,
@@ -28,25 +37,26 @@ export const eregisterPublicMonthSummaryQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EregisterPublicMonthSummaryQueryKey = ReturnType<
+export type EregisterPublicMonthSummaryQueryKey = ReturnType<
   typeof eregisterPublicMonthSummaryQueryKey
 >;
 
 export function eregisterPublicMonthSummaryQueryOptions(
   { query }: EregisterPublicMonthSummaryOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterPublicMonthSummaryQueryKey({ query });
   return queryOptions<
-    EregisterPublicMonthSummaryStatus200,
+    PublicMonthSummaryResponse,
     ResponseErrorConfig<
-      | EregisterPublicMonthSummaryStatus422
-      | EregisterPublicMonthSummaryStatus429
-      | EregisterPublicMonthSummaryStatus503
+      ValidationErrorResponse | EregisterPublicMonthSummaryStatus429 | unknown
     >,
-    EregisterPublicMonthSummaryStatus200,
+    PublicMonthSummaryResponse,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +72,13 @@ export function eregisterPublicMonthSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/public/month-summary`
  * @description Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact R10mm and CDD), highest and lowest temperature, mean wind with the prevailing direction and the top gust, from non-rejected SYNOPs for station 78958, for one UTC month (default: the current month to date). Provisional until every contributing reading is accepted. `summary` is null with no readings; individual figures are null when not reported, never zero. Returns 503 when the register is unavailable.
  * @summary MBIA month-to-date summary
- * {@link /api/v1/eregister/public/month-summary}
  */
 export function useEregisterPublicMonthSummary<
-  TData = EregisterPublicMonthSummaryStatus200,
-  TQueryData = EregisterPublicMonthSummaryStatus200,
+  TData = PublicMonthSummaryResponse,
+  TQueryData = PublicMonthSummaryResponse,
   TQueryKey extends QueryKey = EregisterPublicMonthSummaryQueryKey,
 >(
   {
@@ -81,11 +91,11 @@ export function useEregisterPublicMonthSummary<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EregisterPublicMonthSummaryStatus200,
+        PublicMonthSummaryResponse,
         ResponseErrorConfig<
-          | EregisterPublicMonthSummaryStatus422
+          | ValidationErrorResponse
           | EregisterPublicMonthSummaryStatus429
-          | EregisterPublicMonthSummaryStatus503
+          | unknown
         >,
         TData,
         TQueryData,
@@ -93,7 +103,16 @@ export function useEregisterPublicMonthSummary<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,13 +135,9 @@ export function useEregisterPublicMonthSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EregisterPublicMonthSummaryStatus422
-      | EregisterPublicMonthSummaryStatus429
-      | EregisterPublicMonthSummaryStatus503
+      ValidationErrorResponse | EregisterPublicMonthSummaryStatus429 | unknown
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

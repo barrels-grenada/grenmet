@@ -9,43 +9,65 @@ import { memberPublicSchema } from "./memberPublicSchema.js";
 import { memberRoleUpdateSchema } from "./memberRoleUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsUpdateMemberPathOrganisationIdSchema = z.string();
 
+/**
+ * Membership Id
+ */
 export const organisationsUpdateMemberPathMembershipIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsUpdateMemberHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * MemberPublic
+ */
 export const organisationsUpdateMemberStatus200Schema = memberPublicSchema;
 
-export const organisationsUpdateMemberStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberStatus400Schema = apiErrorSchema;
 
-export const organisationsUpdateMemberStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberStatus401Schema = apiErrorSchema;
 
-export const organisationsUpdateMemberStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberStatus403Schema = apiErrorSchema;
 
-export const organisationsUpdateMemberStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberStatus404Schema = apiErrorSchema;
 
-export const organisationsUpdateMemberStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateMemberStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsUpdateMemberStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsUpdateMemberResponseSchema =
   organisationsUpdateMemberStatus200Schema;
@@ -59,18 +81,17 @@ export const organisationsUpdateMemberErrorSchema = z.union([
   organisationsUpdateMemberStatus422Schema,
 ]);
 
+/**
+ * MemberRoleUpdate
+ */
 export const organisationsUpdateMemberBodySchema = memberRoleUpdateSchema;
 
 export const organisationsUpdateMemberPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: organisationsUpdateMemberPathOrganisationIdSchema,
+  membership_id: organisationsUpdateMemberPathMembershipIdSchema,
 });
 
 export const organisationsUpdateMemberHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsUpdateMemberHeaderXBarrelsOrganisationSchema,
 });

@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapCreateEscalationOptions,
-  CapCreateEscalationResponses,
-} from "../models/CapCreateEscalation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapEscalationCreate } from "../models/CapEscalationCreate.js";
+import type { CapEscalationPublic } from "../models/CapEscalationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCreateEscalationResponses = {
+  "201": CapEscalationPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/escalations`
  * @description Creates a pre-filled CAP draft from one saved GMS alert revision, linked to it through the GMS source parameters. Returns 200 with the existing warning when a draft, submitted, approved or published CAP alert already links the product; an expired or cancelled one does not block. Needs cap.alert.escalate and product access to the alert's kind.
  * @summary Raise a saved GMS alert to a CAP warning draft
- * {@link /api/v1/cap/escalations}
  */
 export function capCreateEscalation<ThrowOnError extends boolean = true>(
-  options: Options<CapCreateEscalationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapEscalationCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapCreateEscalationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapCreateEscalationResponses, ThrowOnError>>(
+    apiClient<CapCreateEscalationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/escalations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapCreateEscalationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,29 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsOrgListOrdersOptions,
-  EventsOrgListOrdersResponses,
-} from "../models/EventsOrgListOrders.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrderPublicPropertiesStatusEnum } from "../models/OrderPublicPropertiesStatusEnum.js";
+import type { PaginatedResponseOrgOrderRow } from "../models/PaginatedResponseOrgOrderRow.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgListOrdersResponses = {
+  "200": PaginatedResponseOrgOrderRow;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/org/events/{listing_id}/orders`
  * @description Orders for one of the organisation's events, newest first, optionally by status.
  * @summary List an event's orders
- * {@link /api/v1/events/org/events/:listing_id/orders}
  */
 export function eventsOrgListOrders<ThrowOnError extends boolean = true>(
-  options: Options<EventsOrgListOrdersOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        status?: OrderPublicPropertiesStatusEnum | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsOrgListOrdersResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsOrgListOrdersResponses, ThrowOnError>>(
+    apiClient<EventsOrgListOrdersResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/org/events/{listing_id}/orders",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsOrgListOrdersResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

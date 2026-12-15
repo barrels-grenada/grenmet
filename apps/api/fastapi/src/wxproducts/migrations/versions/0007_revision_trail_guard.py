@@ -4,8 +4,8 @@
 history of the weather products (#2906). They were immutable by convention only.
 Triggers now refuse UPDATE, DELETE and TRUNCATE on both, so the application cannot
 change history, as migration 0006 does for ``tropical_system_changes``. This is not
-tamper-proofing: the database owner role can still disable or drop the triggers
-(#3410 review). New rows store the user id only and ``actor_name`` becomes nullable
+tamper-proofing: the database owner role can still disable or drop the triggers, and
+the API currently connects as that owner role (#3420). New rows store the user id only and ``actor_name`` becomes nullable
 (existing rows keep theirs); names are looked up when the history is shown. Expand
 only: nothing is dropped. The downgrade removes the guards, fills any missing name
 from the user id and restores NOT NULL.

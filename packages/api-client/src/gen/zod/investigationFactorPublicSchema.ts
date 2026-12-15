@@ -6,15 +6,27 @@
 import * as z from "zod";
 import { factorCategorySchema } from "./factorCategorySchema.js";
 
-export const investigationFactorPublicSchema = z
-  .object({
-    id: z.string(),
-    category: factorCategorySchema.describe(
-      "Categories of contributing factor, after ICAO Doc 9859 and the SHELL model."
-    ),
-    name: z.string(),
-    is_active: z.boolean(),
-  })
-  .describe(
-    "A factor chosen for an investigation. For an approved or not-needed one, name\nand category are as they were at approval; ``is_active`` is current."
-  );
+/**
+ * InvestigationFactorPublic
+ * A factor chosen for an investigation. For an approved or not-needed one, name
+ * and category are as they were at approval; ``is_active`` is current.
+ */
+export const investigationFactorPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * FactorCategory
+   * Categories of contributing factor, after ICAO Doc 9859 and the SHELL model.
+   */
+  category: factorCategorySchema,
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Is Active
+   */
+  is_active: z.boolean(),
+});

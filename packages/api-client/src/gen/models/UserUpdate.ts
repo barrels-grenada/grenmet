@@ -9,7 +9,6 @@ import type { Title } from "./Title.js";
 export type UserUpdate = {
   /**
    * @default 'none'
-   * @type string | undefined
    */
   cms_access?: StaffMePublicPropertiesCmsAccessEnum;
   email?: string | null;

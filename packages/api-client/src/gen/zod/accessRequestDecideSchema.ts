@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { guidanceDecisionSchema } from "./guidanceDecisionSchema.js";
 
+/**
+ * AccessRequestDecide
+ */
 export const accessRequestDecideSchema = z.object({
+  /**
+   * GuidanceDecision
+   */
   decision: guidanceDecisionSchema,
-  note: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

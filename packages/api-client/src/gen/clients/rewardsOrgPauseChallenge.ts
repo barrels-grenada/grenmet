@@ -4,31 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgPauseChallengeOptions,
-  RewardsOrgPauseChallengeResponses,
-} from "../models/RewardsOrgPauseChallenge.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsChallengePublic } from "../models/RewardsChallengePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgPauseChallengeResponses = {
+  "200": RewardsChallengePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/org/challenges/{challenge_id}/pause`
  * @description Paused challenges are hidden from members. Idempotent. Answers 404 while its feature flag is off.
  * @summary Pause a challenge
- * {@link /api/v1/rewards/org/challenges/:challenge_id/pause}
  */
 export function rewardsOrgPauseChallenge<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgPauseChallengeOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        challenge_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsOrgPauseChallengeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgPauseChallengeResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgPauseChallengeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/org/challenges/{challenge_id}/pause",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOrgPauseChallengeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

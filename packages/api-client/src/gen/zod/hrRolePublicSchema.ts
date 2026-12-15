@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
 
+/**
+ * HrRolePublic
+ */
 export const hrRolePublicSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * RoleAssignmentScope
+   */
   scope: roleAssignmentScopeSchema,
 });

@@ -10,35 +10,51 @@ import { rosterAssignmentPublicSchema } from "./rosterAssignmentPublicSchema.js"
 import { rosterRuleWarningsErrorPublicSchema } from "./rosterRuleWarningsErrorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Hrbulkassignments
+ */
 export const hrBulkAssignmentsStatus200Schema = z.array(
   rosterAssignmentPublicSchema
 );
 
-export const hrBulkAssignmentsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrBulkAssignmentsStatus400Schema = apiErrorSchema;
 
-export const hrBulkAssignmentsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrBulkAssignmentsStatus401Schema = apiErrorSchema;
 
-export const hrBulkAssignmentsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrBulkAssignmentsStatus403Schema = apiErrorSchema;
 
-export const hrBulkAssignmentsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrBulkAssignmentsStatus404Schema = apiErrorSchema;
 
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
 export const hrBulkAssignmentsStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+  rosterRuleWarningsErrorPublicSchema;
 
-export const hrBulkAssignmentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrBulkAssignmentsStatus422Schema = validationErrorResponseSchema;
 
 export const hrBulkAssignmentsResponseSchema = hrBulkAssignmentsStatus200Schema;
 
@@ -51,4 +67,7 @@ export const hrBulkAssignmentsErrorSchema = z.union([
   hrBulkAssignmentsStatus422Schema,
 ]);
 
+/**
+ * RosterAssignmentBulkCreate
+ */
 export const hrBulkAssignmentsBodySchema = rosterAssignmentBulkCreateSchema;

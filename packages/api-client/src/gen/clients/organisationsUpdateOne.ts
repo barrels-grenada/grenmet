@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsUpdateOneOptions,
-  OrganisationsUpdateOneResponses,
-} from "../models/OrganisationsUpdateOne.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { PlatformOrganisationUpdate } from "../models/PlatformOrganisationUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsUpdateOneResponses = {
+  "200": OrganisationAdminDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Superuser only. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.
+ * `PATCH /api/v1/organisations/{organisation_id}`
+ * @description Needs `organisations.platform.manage`. Changes name, slug, kind or status (active or suspended). A suspended organisation is refused by every organisation-scoped route. Sending `status` needs a fresh step-up (403 `step_up_required`); a name, slug or kind change does not. 409 when the slug is taken.
  * @summary Edit an organisation
- * {@link /api/v1/organisations/:organisation_id}
  */
 export function organisationsUpdateOne<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsUpdateOneOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PlatformOrganisationUpdate;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OrganisationsUpdateOneResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsUpdateOneResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsUpdateOneResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/organisations/{organisation_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OrganisationsUpdateOneResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

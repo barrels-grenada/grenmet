@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { profileImagesGetMine } from "../clients/profileImagesGetMine.js";
-import type {
-  ProfileImagesGetMineStatus200,
-  ProfileImagesGetMineStatus401,
-  ProfileImagesGetMineStatus403,
-  ProfileImagesGetMineStatus404,
-  ProfileImagesGetMineStatus422,
-} from "../models/ProfileImagesGetMine.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProfileImagePublic } from "../models/ProfileImagePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const profileImagesGetMineQueryKey = () =>
   [{ url: "/api/v1/profile-images/me" }] as const;
 
-type ProfileImagesGetMineQueryKey = ReturnType<
+export type ProfileImagesGetMineQueryKey = ReturnType<
   typeof profileImagesGetMineQueryKey
 >;
 
 export function profileImagesGetMineQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = profileImagesGetMineQueryKey();
   return queryOptions<
-    ProfileImagesGetMineStatus200,
+    ProfileImagePublic,
     ResponseErrorConfig<
-      | ProfileImagesGetMineStatus401
-      | ProfileImagesGetMineStatus403
-      | ProfileImagesGetMineStatus404
-      | ProfileImagesGetMineStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    ProfileImagesGetMineStatus200,
+    ProfileImagePublic,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function profileImagesGetMineQueryOptions(
 }
 
 /**
+ * `GET /api/v1/profile-images/me`
  * @description 404 when you have no photo. Read the image itself through GET /profile-images/org/{user_id} with your own user id.
  * @summary Get your profile photo details
- * {@link /api/v1/profile-images/me}
  */
 export function useProfileImagesGetMine<
-  TData = ProfileImagesGetMineStatus200,
-  TQueryData = ProfileImagesGetMineStatus200,
+  TData = ProfileImagePublic,
+  TQueryData = ProfileImagePublic,
   TQueryKey extends QueryKey = ProfileImagesGetMineQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        ProfileImagesGetMineStatus200,
+        ProfileImagePublic,
         ResponseErrorConfig<
-          | ProfileImagesGetMineStatus401
-          | ProfileImagesGetMineStatus403
-          | ProfileImagesGetMineStatus404
-          | ProfileImagesGetMineStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useProfileImagesGetMine<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +102,9 @@ export function useProfileImagesGetMine<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | ProfileImagesGetMineStatus401
-      | ProfileImagesGetMineStatus403
-      | ProfileImagesGetMineStatus404
-      | ProfileImagesGetMineStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

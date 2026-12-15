@@ -7,7 +7,6 @@ export type WebhookEndpointCreate = {
   /**
    * @minLength 8
    * @maxLength 2048
-   * @type string
    */
   url: string;
   description?: string | null;

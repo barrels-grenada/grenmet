@@ -7,10 +7,28 @@ import * as z from "zod";
 import { employeeGrossPublicSchema } from "./employeeGrossPublicSchema.js";
 import { payLineAmountPublicSchema } from "./payLineAmountPublicSchema.js";
 
+/**
+ * PayPeriodAmountsPublic
+ */
 export const payPeriodAmountsPublicSchema = z.object({
+  /**
+   * Period Id
+   */
   period_id: z.uuid(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Gross Minor
+   */
   gross_minor: z.int(),
+  /**
+   * Employees
+   */
   employees: z.array(employeeGrossPublicSchema),
+  /**
+   * Lines
+   */
   lines: z.array(payLineAmountPublicSchema),
 });

@@ -1,6 +1,7 @@
 "use server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { hostCookieDeletion, hostCookieName } from "@/lib/host-cookie";
 import { googleFinish } from "@/lib/modern-auth";
 import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
@@ -12,8 +13,10 @@ export async function completeGoogle(
   form: FormData
 ): Promise<string> {
   const jar = await cookies();
-  const challenge = jar.get("google_challenge")?.value;
-  const returnTo = getSafeReturnTo(jar.get("google_return")?.value);
+  const challenge = jar.get(hostCookieName("google_challenge"))?.value;
+  const returnTo = getSafeReturnTo(
+    jar.get(hostCookieName("google_return"))?.value
+  );
   if (!challenge) return "Sign-in expired. Start Google sign-in again.";
   let accessToken: string | null = null;
   try {
@@ -21,8 +24,8 @@ export async function completeGoogle(
       challenge,
       totp_code: String(form.get("totp_code") ?? ""),
     });
-    jar.delete("google_challenge");
-    jar.delete("google_return");
+    jar.delete(hostCookieDeletion("google_challenge"));
+    jar.delete(hostCookieDeletion("google_return"));
     await writeSessionCookie(result.session_token, result.session_expires_at);
     accessToken = result.access_token;
   } catch (error) {

@@ -5,10 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * Body_hrImportTerminalPunches
+ */
 export const bodyHrImportTerminalPunchesSchema = z.object({
-  file: z
-    .instanceof(Blob)
-    .describe("ZKTeco ATTLOG text export or CSV (device_user_id,punched_at)"),
+  /**
+   * File
+   * ZKTeco ATTLOG text export or CSV (device_user_id,punched_at)
+   */
+  file: z.instanceof(Blob),
+  /**
+   * Department Id
+   */
   department_id: z.string().min(1).max(64),
+  /**
+   * Terminal
+   */
   terminal: z.string().min(1).max(60),
 });

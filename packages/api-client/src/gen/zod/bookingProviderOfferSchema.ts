@@ -5,19 +5,35 @@
 
 import * as z from "zod";
 
-export const bookingProviderOfferSchema = z
-  .object({
-    provider_id: z.uuid(),
-    service_id: z.uuid(),
-    price_minor: z
-      .union([z.int(), z.null()])
-      .describe("The override, or null when the service's own price applies."),
-    duration_min: z
-      .union([z.int(), z.null()])
-      .describe("The override, or null when the service's own length applies."),
-    effective_price_minor: z.int(),
-    effective_duration_min: z.int(),
-  })
-  .describe(
-    "An override a provider has set for a service, with the values bookings use."
-  );
+/**
+ * BookingProviderOffer
+ * An override a provider has set for a service, with the values bookings use.
+ */
+export const bookingProviderOfferSchema = z.object({
+  /**
+   * Provider Id
+   */
+  provider_id: z.uuid(),
+  /**
+   * Service Id
+   */
+  service_id: z.uuid(),
+  /**
+   * Price Minor
+   * The override, or null when the service's own price applies.
+   */
+  price_minor: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Duration Min
+   * The override, or null when the service's own length applies.
+   */
+  duration_min: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Effective Price Minor
+   */
+  effective_price_minor: z.int(),
+  /**
+   * Effective Duration Min
+   */
+  effective_duration_min: z.int(),
+});

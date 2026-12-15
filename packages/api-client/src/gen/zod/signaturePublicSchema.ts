@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * SignaturePublic
+ */
 export const signaturePublicSchema = z.object({
+  /**
+   * Version
+   */
   version: z.uuid(),
+  /**
+   * Image Data Url
+   */
   image_data_url: z.string(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

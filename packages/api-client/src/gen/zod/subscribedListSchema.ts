@@ -5,9 +5,17 @@
 
 import * as z from "zod";
 
-export const subscribedListSchema = z
-  .object({
-    list_key: z.string(),
-    list_name: z.string(),
-  })
-  .describe("A mailing list the address behind the link is confirmed on.");
+/**
+ * SubscribedList
+ * A mailing list the address behind the link is confirmed on.
+ */
+export const subscribedListSchema = z.object({
+  /**
+   * List Key
+   */
+  list_key: z.string(),
+  /**
+   * List Name
+   */
+  list_name: z.string(),
+});

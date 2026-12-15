@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { observationRecordSchema } from "./observationRecordSchema.js";
 
+/**
+ * ObservationList
+ */
 export const observationListSchema = z.object({
+  /**
+   * Observations
+   */
   observations: z.array(observationRecordSchema),
 });

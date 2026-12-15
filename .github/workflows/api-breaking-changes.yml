@@ -37,7 +37,7 @@ jobs:
     outputs:
       apiContract: ${{ steps.select.outputs.apiContract }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
@@ -90,7 +90,7 @@ jobs:
       - name: Check openapi.json with oasdiff
         if: ${{ !cancelled() }}
         continue-on-error: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-change') }}
-        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
+        uses: oasdiff/oasdiff-action/breaking@4fc02a4f34e165ff69cb89d6f3e3794f6afeeb7a # v0.2.5
         env:
           OASDIFF_CONFIG: scripts/api/oasdiff.yaml
         with:

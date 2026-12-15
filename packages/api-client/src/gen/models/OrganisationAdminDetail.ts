@@ -17,15 +17,11 @@ export type OrganisationAdminDetail = {
   verified_at?: string | null;
   active_member_count: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   apps: OrganisationAppPublic[];

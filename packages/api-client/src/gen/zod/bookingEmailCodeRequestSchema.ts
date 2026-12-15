@@ -5,20 +5,33 @@
 
 import * as z from "zod";
 
-export const bookingEmailCodeRequestSchema = z
-  .object({
-    service_id: z.uuid(),
-    starts_at: z.iso
-      .datetime()
-      .describe("The slot being booked; the proof is bound to it."),
-    customer_email: z.email().max(254),
-    add_on_ids: z
-      .array(z.uuid())
-      .max(5)
-      .optional()
-      .describe(
-        "The add-ons the booking will include, so the code is asked for when the combined price is a deposit. Same ids as the booking's `add_on_ids`."
-      ),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
-  })
-  .describe("Ask for a code to be emailed before a deposit booking.");
+/**
+ * BookingEmailCodeRequest
+ * Ask for a code to be emailed before a deposit booking.
+ */
+export const bookingEmailCodeRequestSchema = z.object({
+  /**
+   * Service Id
+   */
+  service_id: z.uuid(),
+  /**
+   * Starts At
+   * The slot being booked; the proof is bound to it.
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Customer Email
+   */
+  customer_email: z.email().max(254),
+  /**
+   * Add On Ids
+   * The add-ons the booking will include, so the code is asked for when the combined price is a deposit. Same ids as the booking's `add_on_ids`.
+   */
+  add_on_ids: z.array(z.uuid()).max(5).optional(),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
+});

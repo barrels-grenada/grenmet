@@ -4,39 +4,69 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterExportRegisterObservationsOptions,
-  EregisterExportRegisterObservationsResponses,
-} from "../models/EregisterExportRegisterObservations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ExportFormat } from "../models/ExportFormat.js";
+
+type EregisterExportRegisterObservationsResponses = {
+  "200":
+    | {
+        contentType: "application/json";
+        data: unknown[];
+      }
+    | {
+        contentType: "text/csv";
+        data: string;
+      };
+  "401": ApiError;
+  "403": ApiError;
+  "413": ApiError;
+  "422": ApiError;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/eregister/export`
  * @description Streams every QC-accepted register observation observed in `start` (inclusive) to `end` (exclusive), at most 366 days, optionally for one station, as CSV or JSON with the same columns: id, station, name, kind, observation time, state, review time and the coded fields. Observer initials, user ids and free-text entries are left out. Read-only; needs `eregister.observations.export`. Each export writes an audit entry when it starts and an `export_done` entry when it finishes; a file with no finish entry was cut short.
  * @summary Export register observations
- * {@link /api/v1/eregister/export}
  */
 export function eregisterExportRegisterObservations<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterExportRegisterObservationsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        start: string;
+        end: string;
+        station_id?: string | null;
+        format?: ExportFormat;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterExportRegisterObservationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterExportRegisterObservationsResponses, ThrowOnError>
+  >(
+    apiClient<EregisterExportRegisterObservationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/export",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
-      responseType: { "application/json": "json", "text/csv": "text" },
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterExportRegisterObservationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

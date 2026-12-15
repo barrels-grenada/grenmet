@@ -7,13 +7,34 @@ import * as z from "zod";
 import { genderSchema } from "./genderSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
+/**
+ * ProfileDetailsPublic
+ */
 export const profileDetailsPublicSchema = z.object({
-  title: z.union([titleSchema, z.null()]).optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
+  /**
+   * First Name
+   */
   first_name: z.string(),
-  middle_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
   last_name: z.string(),
-  display_name: z.union([z.string(), z.null()]).optional(),
-  date_of_birth: z.union([z.iso.date(), z.null()]).optional(),
-  nationality: z.union([z.string(), z.null()]).optional(),
-  gender: z.union([genderSchema, z.null()]).optional(),
+  /**
+   * Display Name
+   */
+  display_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Date Of Birth
+   */
+  date_of_birth: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Nationality
+   */
+  nationality: z.union([z.string(), z.null().nullable()]).optional(),
+  gender: z.union([genderSchema, z.null().nullable()]).optional(),
 });

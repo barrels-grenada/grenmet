@@ -9,27 +9,47 @@ import { superuserActionReasonSchema } from "./superuserActionReasonSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { verificationResendSchema } from "./verificationResendSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminResendVerificationPathUserIdSchema = z.uuid();
 
+/**
+ * VerificationResend
+ */
 export const authAdminResendVerificationStatus200Schema =
   verificationResendSchema;
 
-export const authAdminResendVerificationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminResendVerificationStatus401Schema = apiErrorSchema;
 
-export const authAdminResendVerificationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminResendVerificationStatus403Schema = apiErrorSchema;
 
-export const authAdminResendVerificationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminResendVerificationStatus404Schema = apiErrorSchema;
 
-export const authAdminResendVerificationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminResendVerificationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAdminResendVerificationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authAdminResendVerificationResponseSchema =
   authAdminResendVerificationStatus200Schema;
@@ -42,11 +62,13 @@ export const authAdminResendVerificationErrorSchema = z.union([
   authAdminResendVerificationStatus422Schema,
 ]);
 
+/**
+ * SuperuserActionReason
+ * Why a superuser is using an admin power; stored in the audit trail.
+ */
 export const authAdminResendVerificationBodySchema =
-  superuserActionReasonSchema.describe(
-    "Why a superuser is using an admin power; stored in the audit trail."
-  );
+  superuserActionReasonSchema;
 
 export const authAdminResendVerificationPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminResendVerificationPathUserIdSchema,
 });

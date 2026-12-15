@@ -9,26 +9,40 @@ import { organisationPublicSchema } from "./organisationPublicSchema.js";
 import { organisationUpdateSchema } from "./organisationUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrRenameOrganisationPathOrganisationIdSchema = z.string();
 
+/**
+ * OrganisationPublic
+ */
 export const hrRenameOrganisationStatus200Schema = organisationPublicSchema;
 
-export const hrRenameOrganisationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRenameOrganisationStatus401Schema = apiErrorSchema;
 
-export const hrRenameOrganisationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRenameOrganisationStatus403Schema = apiErrorSchema;
 
-export const hrRenameOrganisationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRenameOrganisationStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrRenameOrganisationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrRenameOrganisationResponseSchema =
   hrRenameOrganisationStatus200Schema;
@@ -40,8 +54,11 @@ export const hrRenameOrganisationErrorSchema = z.union([
   hrRenameOrganisationStatus422Schema,
 ]);
 
+/**
+ * OrganisationUpdate
+ */
 export const hrRenameOrganisationBodySchema = organisationUpdateSchema;
 
 export const hrRenameOrganisationPathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: hrRenameOrganisationPathOrganisationIdSchema,
 });

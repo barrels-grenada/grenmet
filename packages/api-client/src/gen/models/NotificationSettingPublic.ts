@@ -21,7 +21,6 @@ export type NotificationSettingPublic = {
   default_body_template: string;
   /**
    * @description Tunable timings. Each event uses only the ones it lists as defaults.
-   * @type object
    */
   params: NotificationParams;
   customised: boolean;

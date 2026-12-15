@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { sectorOutlookItemSchema } from "./sectorOutlookItemSchema.js";
 
+/**
+ * SectorOutlook
+ */
 export const sectorOutlookSchema = z.object({
+  /**
+   * As Of
+   */
   as_of: z.iso.datetime(),
+  /**
+   * Window Start
+   */
   window_start: z.iso.datetime(),
+  /**
+   * Window End
+   */
   window_end: z.iso.datetime(),
+  /**
+   * Complete
+   */
   complete: z.boolean(),
+  /**
+   * Items
+   */
   items: z.array(sectorOutlookItemSchema),
 });

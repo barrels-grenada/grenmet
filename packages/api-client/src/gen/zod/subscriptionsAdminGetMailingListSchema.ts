@@ -8,29 +8,45 @@ import { adminMailingListSchema } from "./adminMailingListSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * List Key
+ */
 export const subscriptionsAdminGetMailingListPathListKeySchema = z
   .string()
   .max(40)
   .regex(/^[a-z0-9-]+$/);
 
+/**
+ * AdminMailingList
+ * One mailing list with how many addresses are in each state (admin zone).
+ */
 export const subscriptionsAdminGetMailingListStatus200Schema =
-  adminMailingListSchema.describe(
-    "One mailing list with how many addresses are in each state (admin zone)."
-  );
+  adminMailingListSchema;
 
-export const subscriptionsAdminGetMailingListStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsAdminGetMailingListStatus401Schema = apiErrorSchema;
 
-export const subscriptionsAdminGetMailingListStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsAdminGetMailingListStatus403Schema = apiErrorSchema;
 
-export const subscriptionsAdminGetMailingListStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsAdminGetMailingListStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsAdminGetMailingListStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsAdminGetMailingListResponseSchema =
   subscriptionsAdminGetMailingListStatus200Schema;
@@ -43,8 +59,5 @@ export const subscriptionsAdminGetMailingListErrorSchema = z.union([
 ]);
 
 export const subscriptionsAdminGetMailingListPathSchema = z.object({
-  list_key: z
-    .string()
-    .max(40)
-    .regex(/^[a-z0-9-]+$/),
+  list_key: subscriptionsAdminGetMailingListPathListKeySchema,
 });

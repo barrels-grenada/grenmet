@@ -7,12 +7,33 @@ import * as z from "zod";
 import { observationProvenanceSchema } from "./observationProvenanceSchema.js";
 import { observationRecordPropertiesKindEnumSchema } from "./observationRecordPropertiesKindEnumSchema.js";
 
+/**
+ * ObservationRecord
+ */
 export const observationRecordSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
   kind: observationRecordPropertiesKindEnumSchema,
+  /**
+   * Station
+   */
   station: z.string(),
-  observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Payload
+   */
   payload: z.looseObject({}),
+  /**
+   * ObservationProvenance
+   */
   provenance: observationProvenanceSchema,
 });

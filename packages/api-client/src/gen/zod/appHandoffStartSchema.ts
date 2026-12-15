@@ -5,10 +5,25 @@
 
 import * as z from "zod";
 
+/**
+ * AppHandoffStart
+ */
 export const appHandoffStartSchema = z.object({
+  /**
+   * Session Token
+   */
   session_token: z.string().min(1).max(500),
+  /**
+   * State
+   */
   state: z.string().min(16).max(200),
+  /**
+   * Join
+   */
   join: z.boolean().optional().default(false),
+  /**
+   * Code Challenge
+   */
   code_challenge: z
     .union([
       z
@@ -16,9 +31,17 @@ export const appHandoffStartSchema = z.object({
         .min(43)
         .max(43)
         .regex(/^[A-Za-z0-9_-]{43}$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
-  code_challenge_method: z.union([z.enum(["S256"]), z.null()]).optional(),
-  redirect_uri: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Code Challenge Method
+   */
+  code_challenge_method: z
+    .union([z.enum(["S256"]), z.null().nullable()])
+    .optional(),
+  /**
+   * Redirect Uri
+   */
+  redirect_uri: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

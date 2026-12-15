@@ -10,29 +10,44 @@ import { passkeyRegisteredSchema } from "./passkeyRegisteredSchema.js";
 import { passkeyRegisterVerifySchema } from "./passkeyRegisterVerifySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PasskeyRegistered
+ */
 export const authRegisterVerifyStatus201Schema = passkeyRegisteredSchema;
 
-export const authRegisterVerifyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterVerifyStatus400Schema = apiErrorSchema;
 
-export const authRegisterVerifyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterVerifyStatus401Schema = apiErrorSchema;
 
-export const authRegisterVerifyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterVerifyStatus403Schema = apiErrorSchema;
 
-export const authRegisterVerifyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterVerifyStatus404Schema = apiErrorSchema;
 
-export const authRegisterVerifyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authRegisterVerifyStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authregisterverify
+ */
 export const authRegisterVerifyStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -50,4 +65,7 @@ export const authRegisterVerifyErrorSchema = z.union([
   authRegisterVerifyStatus429Schema,
 ]);
 
+/**
+ * PasskeyRegisterVerify
+ */
 export const authRegisterVerifyBodySchema = passkeyRegisterVerifySchema;

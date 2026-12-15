@@ -14,7 +14,10 @@ vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve(mockCookies),
 }));
 vi.mock("@/lib/env", () => ({
-  env: { AUTH_APP_URL: "https://auth.staging.barrels.gd" },
+  env: {
+    AUTH_APP_URL: "https://auth.staging.barrels.gd",
+    NODE_ENV: "production",
+  },
 }));
 vi.mock("@/lib/modern-auth", () => ({
   googleComplete: vi
@@ -25,7 +28,13 @@ vi.mock("@/lib/modern-auth", () => ({
     session_token: "session-token",
     session_expires_at: "2030-01-01T00:00:00Z",
   }),
-  modernCookieOptions: {},
+  modernCookieOptions: {
+    httpOnly: true,
+    maxAge: 600,
+    path: "/",
+    sameSite: "lax",
+    secure: true,
+  },
 }));
 vi.mock("@/lib/session", () => ({ writeSessionCookie: vi.fn() }));
 vi.mock("@/lib/return-to", () => ({
@@ -68,7 +77,11 @@ function redirectTarget(response: Response): URL {
 }
 
 function expectBindingCleared() {
-  expect(mockCookies.delete).toHaveBeenCalledWith("google_binding");
+  expect(mockCookies.delete).toHaveBeenCalledWith({
+    name: "__Host-google_binding",
+    path: "/",
+    secure: true,
+  });
 }
 
 beforeEach(() => {
@@ -80,8 +93,8 @@ afterEach(() => vi.clearAllMocks());
 
 function cookiesByName(returnTo?: string) {
   mockCookies.get.mockImplementation((name?: string) => {
-    if (name === "google_binding") return { value: "binding" };
-    return name === "google_return" && returnTo
+    if (name === "__Host-google_binding") return { value: "binding" };
+    return name === "__Host-google_return" && returnTo
       ? { value: returnTo }
       : undefined;
   });
@@ -98,7 +111,11 @@ it("finishes sign-in in the callback when no code is needed, with no page betwee
     "session-token",
     "2030-01-01T00:00:00Z"
   );
-  expect(mockCookies.delete).toHaveBeenCalledWith("google_return");
+  expect(mockCookies.delete).toHaveBeenCalledWith({
+    name: "__Host-google_return",
+    path: "/",
+    secure: true,
+  });
   expect(reportError).not.toHaveBeenCalled();
   expectBindingCleared();
 });
@@ -143,9 +160,9 @@ it("sends a person with an authenticator to the code page and signs nobody in", 
     "https://auth.staging.barrels.gd/google/confirm?mfa=1"
   );
   expect(mockCookies.set).toHaveBeenCalledWith(
-    "google_challenge",
+    "__Host-google_challenge",
     "two-step-challenge",
-    {}
+    expect.anything()
   );
   expect(googleFinish).not.toHaveBeenCalled();
   expect(writeSessionCookie).not.toHaveBeenCalled();
@@ -313,5 +330,27 @@ it("goes straight to the return address when no offer is due (has a passkey, or 
   expect(passkeyUpgradeDestination).toHaveBeenCalledOnce();
   expect(response.headers.get("location")).toBe(
     "https://auth.staging.barrels.gd/continue?app=docs"
+  );
+});
+
+it("ignores a bare google_binding planted by a sibling subdomain (#3133)", async () => {
+  mockCookies.get.mockImplementation((name?: string) =>
+    name === "google_binding" ? { value: "planted" } : undefined
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("expired");
+  expect(googleComplete).not.toHaveBeenCalled();
+});
+
+it("ignores a bare google_return planted by a sibling subdomain (#3133)", async () => {
+  mockCookies.get.mockImplementation((name?: string) => {
+    if (name === "__Host-google_binding") return { value: "binding" };
+    return name === "google_return"
+      ? { value: "/continue?app=docs" }
+      : undefined;
+  });
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(response.headers.get("location")).toBe(
+    "https://auth.staging.barrels.gd/"
   );
 });

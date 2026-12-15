@@ -5,12 +5,21 @@
 
 import * as z from "zod";
 
-export const rewardsQrTokenPublicSchema = z
-  .object({
-    token: z.string(),
-    window_seconds: z.int(),
-    refresh_after_seconds: z.int(),
-  })
-  .describe(
-    "The current code for the venue's display screen; refetch before it expires."
-  );
+/**
+ * RewardsQrTokenPublic
+ * The current code for the venue's display screen; refetch before it expires.
+ */
+export const rewardsQrTokenPublicSchema = z.object({
+  /**
+   * Token
+   */
+  token: z.string(),
+  /**
+   * Window Seconds
+   */
+  window_seconds: z.int(),
+  /**
+   * Refresh After Seconds
+   */
+  refresh_after_seconds: z.int(),
+});

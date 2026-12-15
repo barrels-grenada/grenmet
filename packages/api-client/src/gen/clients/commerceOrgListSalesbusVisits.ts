@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgListSalesbusVisitsOptions,
-  CommerceOrgListSalesbusVisitsResponses,
-} from "../models/CommerceOrgListSalesbusVisits.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusVisitPublic } from "../models/SalesbusVisitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgListSalesbusVisitsResponses = {
+  "200": SalesbusVisitPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/org/salesbus/runs/{run_id}/visits`
  * @description Every visit of a run in arrival order, with its lines.
  * @summary List run visits
- * {@link /api/v1/commerce/org/salesbus/runs/:run_id/visits}
  */
 export function commerceOrgListSalesbusVisits<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CommerceOrgListSalesbusVisitsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        run_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CommerceOrgListSalesbusVisitsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgListSalesbusVisitsResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgListSalesbusVisitsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/org/salesbus/runs/{run_id}/visits",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgListSalesbusVisitsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,39 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterAcceptRegisterObservationOptions,
-  EregisterAcceptRegisterObservationResponses,
-} from "../models/EregisterAcceptRegisterObservation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EregisterValidationError } from "../models/EregisterValidationError.js";
+import type { QcDecisionBody } from "../models/QcDecisionBody.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterAcceptRegisterObservationResponses = {
+  "200": RegisterObservationRead;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": EregisterValidationError | ValidationErrorResponse;
+};
 
 /**
- * @description Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. Audited.
+ * `POST /api/v1/eregister/observations/{observation_id}/accept`
+ * @description Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observations.accept`. Audited.
  * @summary Accept a register observation
- * {@link /api/v1/eregister/observations/:observation_id/accept}
  */
 export function eregisterAcceptRegisterObservation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterAcceptRegisterObservationOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: QcDecisionBody;
+      path: {
+        observation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterAcceptRegisterObservationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterAcceptRegisterObservationResponses, ThrowOnError>
+  >(
+    apiClient<EregisterAcceptRegisterObservationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/eregister/observations/{observation_id}/accept",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterAcceptRegisterObservationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

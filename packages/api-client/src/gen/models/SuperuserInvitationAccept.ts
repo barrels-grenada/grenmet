@@ -7,7 +7,6 @@ export type SuperuserInvitationAccept = {
   /**
    * @minLength 32
    * @maxLength 256
-   * @type string
    */
   token: string;
 };

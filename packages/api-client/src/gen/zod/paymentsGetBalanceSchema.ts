@@ -8,31 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paymentBalanceListPublicSchema } from "./paymentBalanceListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsGetBalanceHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaymentBalanceListPublic
+ */
 export const paymentsGetBalanceStatus200Schema = paymentBalanceListPublicSchema;
 
-export const paymentsGetBalanceStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetBalanceStatus400Schema = apiErrorSchema;
 
-export const paymentsGetBalanceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetBalanceStatus401Schema = apiErrorSchema;
 
-export const paymentsGetBalanceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetBalanceStatus403Schema = apiErrorSchema;
 
-export const paymentsGetBalanceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const paymentsGetBalanceStatus422Schema = validationErrorResponseSchema;
 
 export const paymentsGetBalanceResponseSchema =
   paymentsGetBalanceStatus200Schema;
@@ -45,10 +56,5 @@ export const paymentsGetBalanceErrorSchema = z.union([
 ]);
 
 export const paymentsGetBalanceHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": paymentsGetBalanceHeaderXBarrelsOrganisationSchema,
 });

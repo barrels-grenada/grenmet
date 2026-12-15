@@ -5,15 +5,37 @@
 
 import * as z from "zod";
 
-export const accountEmailCodeStartSchema = z
-  .object({
-    email: z.email(),
-    first_name: z.union([z.string().max(100), z.null()]).optional(),
-    last_name: z.union([z.string().max(100), z.null()]).optional(),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
-    terms_version: z.union([z.string().max(20), z.null()]).optional(),
-    privacy_version: z.union([z.string().max(20), z.null()]).optional(),
-  })
-  .describe(
-    "The account's code start: also carries the Turnstile token (#959)."
-  );
+/**
+ * AccountEmailCodeStart
+ * The account's code start: also carries the Turnstile token (#959).
+ */
+export const accountEmailCodeStartSchema = z.object({
+  /**
+   * Email
+   */
+  email: z.email(),
+  /**
+   * First Name
+   */
+  first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
+  last_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Terms Version
+   */
+  terms_version: z.union([z.string().max(20), z.null().nullable()]).optional(),
+  /**
+   * Privacy Version
+   */
+  privacy_version: z
+    .union([z.string().max(20), z.null().nullable()])
+    .optional(),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
+});

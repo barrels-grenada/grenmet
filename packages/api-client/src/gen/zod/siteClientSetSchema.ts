@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * SiteClientSet
+ */
 export const siteClientSetSchema = z.object({
-  organisationSlug: z.union([z.string().min(1).max(100), z.null()]),
+  /**
+   * Organisationslug
+   */
+  organisationSlug: z.union([z.string().min(1).max(100), z.null().nullable()]),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(1).max(2147483647),
 });

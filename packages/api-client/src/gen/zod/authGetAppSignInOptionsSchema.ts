@@ -8,20 +8,30 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { appPublicSchema } from "./appPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authGetAppSignInOptionsPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * AppPublic
+ */
 export const authGetAppSignInOptionsStatus200Schema = appPublicSchema;
 
-export const authGetAppSignInOptionsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetAppSignInOptionsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authGetAppSignInOptionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authGetAppSignInOptionsResponseSchema =
   authGetAppSignInOptionsStatus200Schema;
@@ -32,5 +42,5 @@ export const authGetAppSignInOptionsErrorSchema = z.union([
 ]);
 
 export const authGetAppSignInOptionsPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authGetAppSignInOptionsPathAppSchema,
 });

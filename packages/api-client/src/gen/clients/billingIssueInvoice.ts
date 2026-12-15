@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingIssueInvoiceOptions,
-  BillingIssueInvoiceResponses,
-} from "../models/BillingIssueInvoice.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { InvoiceIssueBody } from "../models/InvoiceIssueBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingIssueInvoiceResponses = {
+  "200": InvoiceDetailPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/billing/invoices/{invoice_id}/issue`
  * @description Assign the next gapless number, set the issue and due dates (net 30 by default), render and store the PDF, and email the customer through the outbox.
  * @summary Issue an invoice
- * {@link /api/v1/billing/invoices/:invoice_id/issue}
  */
 export function billingIssueInvoice<ThrowOnError extends boolean = true>(
-  options: Options<BillingIssueInvoiceOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: InvoiceIssueBody;
+      path: {
+        invoice_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BillingIssueInvoiceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BillingIssueInvoiceResponses, ThrowOnError>>(
+    apiClient<BillingIssueInvoiceResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/billing/invoices/{invoice_id}/issue",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingIssueInvoiceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

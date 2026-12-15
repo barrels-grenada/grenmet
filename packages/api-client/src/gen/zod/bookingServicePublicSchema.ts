@@ -5,24 +5,88 @@
 
 import * as z from "zod";
 
+/**
+ * BookingServicePublic
+ */
 export const bookingServicePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
-  category: z.union([z.string(), z.null()]),
-  description: z.union([z.string(), z.null()]),
+  /**
+   * Category
+   */
+  category: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Duration Min
+   */
   duration_min: z.int(),
+  /**
+   * Buffer Before Min
+   */
   buffer_before_min: z.int(),
+  /**
+   * Buffer After Min
+   */
   buffer_after_min: z.int(),
+  /**
+   * Price Minor
+   */
   price_minor: z.int(),
+  /**
+   * Price Varies
+   */
   price_varies: z.boolean().optional().default(false),
+  /**
+   * Deposit Minor
+   */
   deposit_minor: z.int(),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Sort Order
+   */
   sort_order: z.int(),
+  /**
+   * Is Add On
+   */
   is_add_on: z.boolean().optional().default(false),
+  /**
+   * Also Add On
+   */
   also_add_on: z.boolean().optional().default(false),
-  add_on_categories: z.union([z.array(z.string()), z.null()]).optional(),
+  /**
+   * Add On Categories
+   */
+  add_on_categories: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
+  /**
+   * New Clients Only
+   */
   new_clients_only: z.boolean().optional().default(false),
-  first_visit_lead_days: z.union([z.int(), z.null()]).optional(),
-  first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
-  rebook_after_days: z.union([z.int(), z.null()]).optional(),
+  /**
+   * First Visit Lead Days
+   */
+  first_visit_lead_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * First Visit Categories
+   */
+  first_visit_categories: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
+  /**
+   * Rebook After Days
+   */
+  rebook_after_days: z.union([z.int(), z.null().nullable()]).optional(),
 });

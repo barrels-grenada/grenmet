@@ -6,11 +6,9 @@
 export type CheckoutSessionPublic = {
   id: string;
   /**
-   * @description
    * Format: `uri`
    * @minLength 1
    * @maxLength 2083
-   * @type string
    */
   url: string;
 };

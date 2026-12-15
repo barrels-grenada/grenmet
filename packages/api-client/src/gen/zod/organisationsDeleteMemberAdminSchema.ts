@@ -8,29 +8,49 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { platformMemberRemoveSchema } from "./platformMemberRemoveSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsDeleteMemberAdminPathOrganisationIdSchema =
   z.string();
 
+/**
+ * Membership Id
+ */
 export const organisationsDeleteMemberAdminPathMembershipIdSchema = z.string();
 
 export const organisationsDeleteMemberAdminStatus204Schema = z.unknown();
 
-export const organisationsDeleteMemberAdminStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberAdminStatus401Schema = apiErrorSchema;
 
-export const organisationsDeleteMemberAdminStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberAdminStatus403Schema = apiErrorSchema;
 
-export const organisationsDeleteMemberAdminStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberAdminStatus404Schema = apiErrorSchema;
 
-export const organisationsDeleteMemberAdminStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberAdminStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsDeleteMemberAdminStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsDeleteMemberAdminResponseSchema =
   organisationsDeleteMemberAdminStatus204Schema;
@@ -43,10 +63,13 @@ export const organisationsDeleteMemberAdminErrorSchema = z.union([
   organisationsDeleteMemberAdminStatus422Schema,
 ]);
 
+/**
+ * PlatformMemberRemove
+ */
 export const organisationsDeleteMemberAdminBodySchema =
   platformMemberRemoveSchema;
 
 export const organisationsDeleteMemberAdminPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: organisationsDeleteMemberAdminPathOrganisationIdSchema,
+  membership_id: organisationsDeleteMemberAdminPathMembershipIdSchema,
 });

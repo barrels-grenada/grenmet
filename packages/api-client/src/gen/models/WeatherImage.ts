@@ -15,7 +15,6 @@ export type WeatherImage = {
   productKey?: string | null;
   /**
    * @default 'legacy_unknown'
-   * @type string | undefined
    */
   timeBasis?: string;
   id: number;
@@ -27,9 +26,7 @@ export type WeatherImage = {
   isAnimated: boolean | null;
   fileSizeBytes: number | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   fetchedAt: string;
   name: string | null;

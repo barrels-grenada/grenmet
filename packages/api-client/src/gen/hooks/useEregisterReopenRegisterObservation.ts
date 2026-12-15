@@ -11,15 +11,23 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterReopenRegisterObservation } from "../clients/eregisterReopenRegisterObservation.js";
-import type {
-  EregisterReopenRegisterObservationOptions,
-  EregisterReopenRegisterObservationStatus200,
-  EregisterReopenRegisterObservationStatus401,
-  EregisterReopenRegisterObservationStatus403,
-  EregisterReopenRegisterObservationStatus404,
-  EregisterReopenRegisterObservationStatus409,
-  EregisterReopenRegisterObservationStatus422,
-} from "../models/EregisterReopenRegisterObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { QcDecisionBody } from "../models/QcDecisionBody.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterReopenRegisterObservationStatus422 =
+  | ApiError
+  | ValidationErrorResponse;
+
+type EregisterReopenRegisterObservationOptions = {
+  body?: QcDecisionBody;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterReopenRegisterObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/:observation_id/reopen" }] as const;
@@ -28,17 +36,20 @@ export function eregisterReopenRegisterObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterReopenRegisterObservationMutationKey();
   return mutationOptions<
-    EregisterReopenRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterReopenRegisterObservationStatus401
-      | EregisterReopenRegisterObservationStatus403
-      | EregisterReopenRegisterObservationStatus404
-      | EregisterReopenRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterReopenRegisterObservationStatus422
     >,
     EregisterReopenRegisterObservationOptions,
@@ -57,26 +68,35 @@ export function eregisterReopenRegisterObservationMutationOptions<
 }
 
 /**
- * @description Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires register staff access. Audited.
+ * `POST /api/v1/eregister/observations/{observation_id}/reopen`
+ * @description Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires `eregister.observations.reopen`. Audited.
  * @summary Reopen an accepted or rejected observation
- * {@link /api/v1/eregister/observations/:observation_id/reopen}
  */
 export function useEregisterReopenRegisterObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterReopenRegisterObservationStatus200,
+      RegisterObservationRead,
       ResponseErrorConfig<
-        | EregisterReopenRegisterObservationStatus401
-        | EregisterReopenRegisterObservationStatus403
-        | EregisterReopenRegisterObservationStatus404
-        | EregisterReopenRegisterObservationStatus409
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterReopenRegisterObservationStatus422
       >,
       EregisterReopenRegisterObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,12 +109,12 @@ export function useEregisterReopenRegisterObservation<TContext>(
   const baseOptions = eregisterReopenRegisterObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterReopenRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterReopenRegisterObservationStatus401
-      | EregisterReopenRegisterObservationStatus403
-      | EregisterReopenRegisterObservationStatus404
-      | EregisterReopenRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterReopenRegisterObservationStatus422
     >,
     EregisterReopenRegisterObservationOptions,
@@ -102,12 +122,12 @@ export function useEregisterReopenRegisterObservation<TContext>(
   >;
 
   return useMutation<
-    EregisterReopenRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterReopenRegisterObservationStatus401
-      | EregisterReopenRegisterObservationStatus403
-      | EregisterReopenRegisterObservationStatus404
-      | EregisterReopenRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterReopenRegisterObservationStatus422
     >,
     EregisterReopenRegisterObservationOptions,
@@ -120,12 +140,12 @@ export function useEregisterReopenRegisterObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterReopenRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterReopenRegisterObservationStatus401
-      | EregisterReopenRegisterObservationStatus403
-      | EregisterReopenRegisterObservationStatus404
-      | EregisterReopenRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterReopenRegisterObservationStatus422
     >,
     EregisterReopenRegisterObservationOptions,

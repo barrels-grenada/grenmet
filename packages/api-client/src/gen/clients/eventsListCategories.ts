@@ -4,28 +4,39 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsListCategoriesOptions,
-  EventsListCategoriesResponses,
-} from "../models/EventsListCategories.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { EventCategoryTree } from "../models/EventCategoryTree.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListCategoriesResponses = {
+  "200": EventCategoryTree;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/public/categories`
  * @description Active categories with their subcategories and the number of upcoming published public listings in each (ADR-0046).
  * @summary List event categories
- * {@link /api/v1/events/public/categories}
  */
 export function eventsListCategories<ThrowOnError extends boolean = true>(
-  options: Options<EventsListCategoriesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EventsListCategoriesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsListCategoriesResponses, ThrowOnError>>(
+    apiClient<EventsListCategoriesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/public/categories",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsListCategoriesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

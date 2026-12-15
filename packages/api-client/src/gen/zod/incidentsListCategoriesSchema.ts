@@ -8,41 +8,58 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { incidentCategoryListSchema } from "./incidentCategoryListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Include Archived
+ */
 export const incidentsListCategoriesQueryIncludeArchivedSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsListCategoriesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * IncidentCategoryList
+ */
 export const incidentsListCategoriesStatus200Schema =
   incidentCategoryListSchema;
 
-export const incidentsListCategoriesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsListCategoriesStatus400Schema = apiErrorSchema;
 
-export const incidentsListCategoriesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsListCategoriesStatus401Schema = apiErrorSchema;
 
-export const incidentsListCategoriesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsListCategoriesStatus403Schema = apiErrorSchema;
 
-export const incidentsListCategoriesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsListCategoriesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const incidentsListCategoriesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const incidentsListCategoriesResponseSchema =
   incidentsListCategoriesStatus200Schema;
@@ -56,14 +73,10 @@ export const incidentsListCategoriesErrorSchema = z.union([
 ]);
 
 export const incidentsListCategoriesQuerySchema = z.object({
-  include_archived: z.boolean().optional().default(false),
+  include_archived: incidentsListCategoriesQueryIncludeArchivedSchema,
 });
 
 export const incidentsListCategoriesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsListCategoriesHeaderXBarrelsOrganisationSchema,
 });

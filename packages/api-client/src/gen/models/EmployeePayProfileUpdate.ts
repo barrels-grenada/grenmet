@@ -7,7 +7,6 @@ export type EmployeePayProfileUpdate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   calendar_id?: string | null;

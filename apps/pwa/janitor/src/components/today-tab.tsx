@@ -169,7 +169,7 @@ function ClockInRow(props: {
 /**
  * Today: the signed-in cleaner's shifts and areas, scanning an area's label to
  * record a visit, and reporting a problem. With no signal a scan, a "done" and a
- * report wait in the work queue (sessionStorage) and go out once on reconnect. A failed load says so with "Try again" and never shows sample data.
+ * report wait in the work queue (localStorage) and go out once on reconnect. A failed load says so with "Try again" and never shows sample data.
  */
 export function TodayTab(props: {
   readonly now?: () => Date;
@@ -213,14 +213,29 @@ export function TodayTab(props: {
   // One key per shift until the server has answered, so a retry after a lost
   // answer returns the same record. Memory only: nothing is stored on the phone.
   const clockKeys = useRef(new Map<string, string>());
+  // A refresh can still be waiting on the network when the tab closes; its
+  // answer is then dropped instead of updating a screen that is gone.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     const outcome = await loadToday(session, clock ? clock() : new Date());
+    if (!mounted.current) {
+      return;
+    }
     if (outcome.ok) {
       setActionProblem(null);
       // Photos are optional: learn whether they are set up, and keep the last answer
       // when there is no signal (the organisation id is needed to send later).
       const setup = await loadPhotoSetup(session);
+      if (!mounted.current) {
+        return;
+      }
       if (setup.ok) {
         setPhotoSetup(setup.value);
       }

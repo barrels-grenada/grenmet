@@ -9,31 +9,46 @@ import { clockRequestSchema } from "./clockRequestSchema.js";
 import { clockResultSchema } from "./clockResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ClockResult
+ */
 export const hrClockStatus200Schema = clockResultSchema;
 
-export const hrClockStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClockStatus400Schema = apiErrorSchema;
 
-export const hrClockStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClockStatus401Schema = apiErrorSchema;
 
-export const hrClockStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClockStatus403Schema = apiErrorSchema;
 
-export const hrClockStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClockStatus404Schema = apiErrorSchema;
 
-export const hrClockStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClockStatus409Schema = apiErrorSchema;
 
-export const hrClockStatus422Schema = validationErrorResponseSchema.describe(
-  "Validation error envelope returned for malformed requests."
-);
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrClockStatus422Schema = validationErrorResponseSchema;
 
 export const hrClockResponseSchema = hrClockStatus200Schema;
 
@@ -46,4 +61,7 @@ export const hrClockErrorSchema = z.union([
   hrClockStatus422Schema,
 ]);
 
+/**
+ * ClockRequest
+ */
 export const hrClockBodySchema = clockRequestSchema;

@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthDescribeStepUpOptions,
-  AuthDescribeStepUpResponses,
-} from "../models/AuthDescribeStepUp.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { StepUpRequestInfo } from "../models/StepUpRequestInfo.js";
+import type { StepUpRequestRef } from "../models/StepUpRequestRef.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthDescribeStepUpResponses = {
+  "200": StepUpRequestInfo;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/describe`
  * @description For the auth page, which must show what is being approved. The signed-in account must be the request's person; another account gets 400 and the request is not used up by reading it.
  * @summary Name the app and action of a step-up request
- * {@link /api/v1/auth/passkeys/step-up/describe}
  */
 export function authDescribeStepUp<ThrowOnError extends boolean = true>(
-  options: Options<AuthDescribeStepUpOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StepUpRequestRef;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthDescribeStepUpResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthDescribeStepUpResponses, ThrowOnError>>(
+    apiClient<AuthDescribeStepUpResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/step-up/describe",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthDescribeStepUpResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

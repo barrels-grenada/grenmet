@@ -5,7 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * ContractorCreate
+ */
 export const contractorCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(200),
-  organisationSlug: z.union([z.string().min(1).max(100), z.null()]).optional(),
+  /**
+   * Organisationslug
+   */
+  organisationSlug: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
 });

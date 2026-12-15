@@ -9,19 +9,55 @@ import { cleanerProblemPropertiesStatusEnumSchema } from "./cleanerProblemProper
 import { proofPhotoSchema } from "./proofPhotoSchema.js";
 import { supervisorProblemPropertiesSourceEnumSchema } from "./supervisorProblemPropertiesSourceEnumSchema.js";
 
+/**
+ * SupervisorProblem
+ */
 export const supervisorProblemSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Areaid
+   */
   areaId: z.int(),
+  /**
+   * Areacode
+   */
   areaCode: z.string(),
+  /**
+   * Areaname
+   */
   areaName: z.string(),
   category: cleanerProblemPropertiesCategoryEnumSchema,
+  /**
+   * Description
+   */
   description: z.string(),
   status: cleanerProblemPropertiesStatusEnumSchema,
+  /**
+   * Reportedat
+   */
   reportedAt: z.iso.datetime(),
-  resolvedAt: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Resolvedat
+   */
+  resolvedAt: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Photos
+   */
   photos: z.array(proofPhotoSchema),
+  /**
+   * Buildingid
+   */
   buildingId: z.int(),
   source: supervisorProblemPropertiesSourceEnumSchema,
-  reporterStaffId: z.union([z.uuid(), z.null()]),
-  resolutionNote: z.union([z.string(), z.null()]),
+  /**
+   * Reporterstaffid
+   */
+  reporterStaffId: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Resolutionnote
+   */
+  resolutionNote: z.union([z.string(), z.null().nullable()]),
 });

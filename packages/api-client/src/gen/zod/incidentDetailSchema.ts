@@ -14,33 +14,103 @@ import { incidentStatusSchema } from "./incidentStatusSchema.js";
 import { incidentTimelinePublicSchema } from "./incidentTimelinePublicSchema.js";
 import { incidentWeatherSchema } from "./incidentWeatherSchema.js";
 
-export const incidentDetailSchema = z
-  .object({
-    id: z.string(),
-    reference: z.string(),
-    category_id: z.union([z.string(), z.null()]),
-    title: z.string(),
-    summary: z.union([z.string(), z.null()]),
-    location: z.union([z.string(), z.null()]),
-    occurred_at: z.iso.datetime(),
-    exercise: z.boolean(),
-    status: incidentStatusSchema,
-    reported_by: z.uuid(),
-    reported_by_name: z.union([z.string(), z.null()]),
-    weather: z.union([incidentWeatherSchema, z.null()]).optional(),
-    opened_at: z.union([z.iso.datetime(), z.null()]),
-    closed_at: z.union([z.iso.datetime(), z.null()]),
-    closed_by: z.union([z.uuid(), z.null()]),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-    checks: z.array(incidentCheckPublicSchema),
-    timeline: z.array(incidentTimelinePublicSchema),
-    notes: z.array(incidentNotePublicSchema),
-    attachments: z.array(incidentAttachmentPublicSchema).optional().default([]),
-    parties: z.array(incidentPartyPublicSchema).optional().default([]),
-    damage: z.array(incidentDamagePublicSchema).optional().default([]),
-    resources: z.array(incidentResourcePublicSchema).optional().default([]),
-  })
-  .describe(
-    "Checks in order, the timeline oldest first, notes oldest first. Private\nnotes appear only for holders of ``incidents.incidents.private``."
-  );
+/**
+ * IncidentDetail
+ * Checks in order, the timeline oldest first, notes oldest first. Private
+ * notes appear only for holders of ``incidents.incidents.private``.
+ */
+export const incidentDetailSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Reference
+   */
+  reference: z.string(),
+  /**
+   * Category Id
+   */
+  category_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Title
+   */
+  title: z.string(),
+  /**
+   * Summary
+   */
+  summary: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.iso.datetime(),
+  /**
+   * Exercise
+   */
+  exercise: z.boolean(),
+  /**
+   * IncidentStatus
+   */
+  status: incidentStatusSchema,
+  /**
+   * Reported By
+   */
+  reported_by: z.uuid(),
+  /**
+   * Reported By Name
+   */
+  reported_by_name: z.union([z.string(), z.null().nullable()]),
+  weather: z.union([incidentWeatherSchema, z.null().nullable()]).optional(),
+  /**
+   * Opened At
+   */
+  opened_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Closed At
+   */
+  closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Closed By
+   */
+  closed_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
+   * Checks
+   */
+  checks: z.array(incidentCheckPublicSchema),
+  /**
+   * Timeline
+   */
+  timeline: z.array(incidentTimelinePublicSchema),
+  /**
+   * Notes
+   */
+  notes: z.array(incidentNotePublicSchema),
+  /**
+   * Attachments
+   */
+  attachments: z.array(incidentAttachmentPublicSchema).optional().default([]),
+  /**
+   * Parties
+   */
+  parties: z.array(incidentPartyPublicSchema).optional().default([]),
+  /**
+   * Damage
+   */
+  damage: z.array(incidentDamagePublicSchema).optional().default([]),
+  /**
+   * Resources
+   */
+  resources: z.array(incidentResourcePublicSchema).optional().default([]),
+});

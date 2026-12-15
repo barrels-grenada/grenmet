@@ -9,20 +9,15 @@ import type { BookingAgendaDay } from "./BookingAgendaDay.js";
  * @description Bookings grouped by local day. `total` counts every match so a client
  * can page with `limit` and `offset`; days arrive in order and only days with
  * bookings are listed.
- * @type object
  */
 export type BookingAgenda = {
   timezone: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   from_date: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   to_date: string;
   total: number;

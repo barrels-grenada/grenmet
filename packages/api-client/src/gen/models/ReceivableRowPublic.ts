@@ -7,17 +7,13 @@ import type { AgeingBucket } from "./AgeingBucket.js";
 
 export type ReceivableRowPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   invoice_id: string;
   number: string;
   customer_name: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   due_date: string;
   days_overdue: number;

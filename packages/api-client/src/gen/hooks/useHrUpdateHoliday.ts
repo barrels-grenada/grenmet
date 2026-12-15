@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateHoliday } from "../clients/hrUpdateHoliday.js";
-import type {
-  HrUpdateHolidayOptions,
-  HrUpdateHolidayStatus200,
-  HrUpdateHolidayStatus400,
-  HrUpdateHolidayStatus401,
-  HrUpdateHolidayStatus403,
-  HrUpdateHolidayStatus404,
-  HrUpdateHolidayStatus422,
-} from "../models/HrUpdateHoliday.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicHolidayPublic } from "../models/PublicHolidayPublic.js";
+import type { PublicHolidayUpdate } from "../models/PublicHolidayUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateHolidayOptions = {
+  body: PublicHolidayUpdate;
+  path: {
+    holiday_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateHolidayMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/public-holidays/:holiday_id" }] as const;
 
 export function hrUpdateHolidayMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateHolidayMutationKey();
   return mutationOptions<
-    HrUpdateHolidayStatus200,
+    PublicHolidayPublic,
     ResponseErrorConfig<
-      | HrUpdateHolidayStatus400
-      | HrUpdateHolidayStatus401
-      | HrUpdateHolidayStatus403
-      | HrUpdateHolidayStatus404
-      | HrUpdateHolidayStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateHolidayOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateHolidayMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/rosters/public-holidays/{holiday_id}`
  * @description Edit a public holiday's name, date, source or verification flag. Requires global roster.manage permission.
  * @summary Update public holiday
- * {@link /api/v1/hr/rosters/public-holidays/:holiday_id}
  */
 export function useHrUpdateHoliday<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateHolidayStatus200,
+      PublicHolidayPublic,
       ResponseErrorConfig<
-        | HrUpdateHolidayStatus400
-        | HrUpdateHolidayStatus401
-        | HrUpdateHolidayStatus403
-        | HrUpdateHolidayStatus404
-        | HrUpdateHolidayStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateHolidayOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateHoliday<TContext>(
   const baseOptions = hrUpdateHolidayMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateHolidayStatus200,
+    PublicHolidayPublic,
     ResponseErrorConfig<
-      | HrUpdateHolidayStatus400
-      | HrUpdateHolidayStatus401
-      | HrUpdateHolidayStatus403
-      | HrUpdateHolidayStatus404
-      | HrUpdateHolidayStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateHolidayOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateHolidayStatus200,
+    PublicHolidayPublic,
     ResponseErrorConfig<
-      | HrUpdateHolidayStatus400
-      | HrUpdateHolidayStatus401
-      | HrUpdateHolidayStatus403
-      | HrUpdateHolidayStatus404
-      | HrUpdateHolidayStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateHolidayOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateHoliday<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateHolidayStatus200,
+    PublicHolidayPublic,
     ResponseErrorConfig<
-      | HrUpdateHolidayStatus400
-      | HrUpdateHolidayStatus401
-      | HrUpdateHolidayStatus403
-      | HrUpdateHolidayStatus404
-      | HrUpdateHolidayStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateHolidayOptions,
     TContext

@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsNoShowStudioBooking } from "../clients/bookingsNoShowStudioBooking.js";
-import type {
-  BookingsNoShowStudioBookingOptions,
-  BookingsNoShowStudioBookingStatus200,
-  BookingsNoShowStudioBookingStatus400,
-  BookingsNoShowStudioBookingStatus401,
-  BookingsNoShowStudioBookingStatus403,
-  BookingsNoShowStudioBookingStatus404,
-  BookingsNoShowStudioBookingStatus409,
-  BookingsNoShowStudioBookingStatus422,
-} from "../models/BookingsNoShowStudioBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsNoShowStudioBookingOptions = {
+  body?: never;
+  path: {
+    booking_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsNoShowStudioBookingMutationKey = () =>
   [{ url: "/api/v1/bookings/org/bookings/:booking_id/no-show" }] as const;
 
 export function bookingsNoShowStudioBookingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsNoShowStudioBookingMutationKey();
   return mutationOptions<
-    BookingsNoShowStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsNoShowStudioBookingStatus400
-      | BookingsNoShowStudioBookingStatus401
-      | BookingsNoShowStudioBookingStatus403
-      | BookingsNoShowStudioBookingStatus404
-      | BookingsNoShowStudioBookingStatus409
-      | BookingsNoShowStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsNoShowStudioBookingOptions,
     TContext
@@ -57,27 +64,36 @@ export function bookingsNoShowStudioBookingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/no-show`
  * @description Moves a `confirmed` booking to `no_show`. 409 for any other status. A member needs `bookings.bookings.no_show` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Mark a booking as a no-show
- * {@link /api/v1/bookings/org/bookings/:booking_id/no-show}
  */
 export function useBookingsNoShowStudioBooking<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsNoShowStudioBookingStatus200,
+      BookingStudioDetail,
       ResponseErrorConfig<
-        | BookingsNoShowStudioBookingStatus400
-        | BookingsNoShowStudioBookingStatus401
-        | BookingsNoShowStudioBookingStatus403
-        | BookingsNoShowStudioBookingStatus404
-        | BookingsNoShowStudioBookingStatus409
-        | BookingsNoShowStudioBookingStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsNoShowStudioBookingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useBookingsNoShowStudioBooking<TContext>(
   const baseOptions = bookingsNoShowStudioBookingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsNoShowStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsNoShowStudioBookingStatus400
-      | BookingsNoShowStudioBookingStatus401
-      | BookingsNoShowStudioBookingStatus403
-      | BookingsNoShowStudioBookingStatus404
-      | BookingsNoShowStudioBookingStatus409
-      | BookingsNoShowStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsNoShowStudioBookingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsNoShowStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsNoShowStudioBookingStatus400
-      | BookingsNoShowStudioBookingStatus401
-      | BookingsNoShowStudioBookingStatus403
-      | BookingsNoShowStudioBookingStatus404
-      | BookingsNoShowStudioBookingStatus409
-      | BookingsNoShowStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsNoShowStudioBookingOptions,
     TContext
@@ -122,14 +138,14 @@ export function useBookingsNoShowStudioBooking<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsNoShowStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsNoShowStudioBookingStatus400
-      | BookingsNoShowStudioBookingStatus401
-      | BookingsNoShowStudioBookingStatus403
-      | BookingsNoShowStudioBookingStatus404
-      | BookingsNoShowStudioBookingStatus409
-      | BookingsNoShowStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsNoShowStudioBookingOptions,
     TContext

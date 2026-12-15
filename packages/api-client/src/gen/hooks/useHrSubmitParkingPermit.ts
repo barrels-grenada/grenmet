@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSubmitParkingPermit } from "../clients/hrSubmitParkingPermit.js";
-import type {
-  HrSubmitParkingPermitOptions,
-  HrSubmitParkingPermitStatus200,
-  HrSubmitParkingPermitStatus400,
-  HrSubmitParkingPermitStatus401,
-  HrSubmitParkingPermitStatus403,
-  HrSubmitParkingPermitStatus404,
-  HrSubmitParkingPermitStatus422,
-} from "../models/HrSubmitParkingPermit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitPublic } from "../models/ParkingPermitPublic.js";
+import type { ParkingPermitSubmit } from "../models/ParkingPermitSubmit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitParkingPermitOptions = {
+  body: ParkingPermitSubmit;
+  path: {
+    permit_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSubmitParkingPermitMutationKey = () =>
   [{ url: "/api/v1/hr/parking-permits/:permit_id/submit" }] as const;
 
 export function hrSubmitParkingPermitMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSubmitParkingPermitMutationKey();
   return mutationOptions<
-    HrSubmitParkingPermitStatus200,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrSubmitParkingPermitStatus400
-      | HrSubmitParkingPermitStatus401
-      | HrSubmitParkingPermitStatus403
-      | HrSubmitParkingPermitStatus404
-      | HrSubmitParkingPermitStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSubmitParkingPermitOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrSubmitParkingPermitMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/parking-permits/{permit_id}/submit`
  * @description Submit a reporter-owned draft to the configured approval workflow, with optional fresh saved-signature consent.
  * @summary Submit a parking application draft
- * {@link /api/v1/hr/parking-permits/:permit_id/submit}
  */
 export function useHrSubmitParkingPermit<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSubmitParkingPermitStatus200,
+      ParkingPermitPublic,
       ResponseErrorConfig<
-        | HrSubmitParkingPermitStatus400
-        | HrSubmitParkingPermitStatus401
-        | HrSubmitParkingPermitStatus403
-        | HrSubmitParkingPermitStatus404
-        | HrSubmitParkingPermitStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrSubmitParkingPermitOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrSubmitParkingPermit<TContext>(
   const baseOptions = hrSubmitParkingPermitMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSubmitParkingPermitStatus200,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrSubmitParkingPermitStatus400
-      | HrSubmitParkingPermitStatus401
-      | HrSubmitParkingPermitStatus403
-      | HrSubmitParkingPermitStatus404
-      | HrSubmitParkingPermitStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSubmitParkingPermitOptions,
     TContext
   >;
 
   return useMutation<
-    HrSubmitParkingPermitStatus200,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrSubmitParkingPermitStatus400
-      | HrSubmitParkingPermitStatus401
-      | HrSubmitParkingPermitStatus403
-      | HrSubmitParkingPermitStatus404
-      | HrSubmitParkingPermitStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSubmitParkingPermitOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrSubmitParkingPermit<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSubmitParkingPermitStatus200,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrSubmitParkingPermitStatus400
-      | HrSubmitParkingPermitStatus401
-      | HrSubmitParkingPermitStatus403
-      | HrSubmitParkingPermitStatus404
-      | HrSubmitParkingPermitStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSubmitParkingPermitOptions,
     TContext

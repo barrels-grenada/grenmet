@@ -4,33 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingOrgEventAnalyticsOptions,
-  TicketingOrgEventAnalyticsResponses,
-} from "../models/TicketingOrgEventAnalytics.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventAnalytics } from "../models/TicketingEventAnalytics.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingOrgEventAnalyticsResponses = {
+  "200": TicketingEventAnalytics;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/analytics`
  * @description Arrivals per five minutes, the entry rate over the last ten minutes, the busiest periods, each gate's admitted and refused scans, typed share and last scan time, refusals by reason, offline syncs and conflicts, totals and the no-show rate. Times follow America/Grenada. No barcode is ever returned. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.
  * @summary Live analytics and report for my organisation's event
- * {@link /api/v1/ticketing/org/events/:event_id/analytics}
  */
 export function ticketingOrgEventAnalytics<ThrowOnError extends boolean = true>(
-  options: Options<TicketingOrgEventAnalyticsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TicketingOrgEventAnalyticsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingOrgEventAnalyticsResponses, ThrowOnError>
+  >(
+    apiClient<TicketingOrgEventAnalyticsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/org/events/{event_id}/analytics",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingOrgEventAnalyticsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

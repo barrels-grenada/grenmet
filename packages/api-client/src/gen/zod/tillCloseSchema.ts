@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * TillClose
+ */
 export const tillCloseSchema = z.object({
+  /**
+   * Counted Minor
+   */
   counted_minor: z.int().min(0).max(1000000000),
-  note: z.union([z.string().max(300), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(300), z.null().nullable()]).optional(),
 });

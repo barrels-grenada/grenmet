@@ -8,19 +8,36 @@ import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { productHistorySchema } from "./productHistorySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const wxproductsLoadHistoryPathProductIdSchema = z.uuid();
 
+/**
+ * ProductHistory
+ */
 export const wxproductsLoadHistoryStatus200Schema = productHistorySchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadHistoryStatus401Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadHistoryStatus403Schema = authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsLoadHistoryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadHistoryStatus503Schema = authoringErrorSchema;
 
 export const wxproductsLoadHistoryResponseSchema =
@@ -34,5 +51,5 @@ export const wxproductsLoadHistoryErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadHistoryPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: wxproductsLoadHistoryPathProductIdSchema,
 });

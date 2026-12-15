@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSaveAttendance } from "../clients/hrSaveAttendance.js";
-import type {
-  HrSaveAttendanceOptions,
-  HrSaveAttendanceStatus200,
-  HrSaveAttendanceStatus400,
-  HrSaveAttendanceStatus401,
-  HrSaveAttendanceStatus403,
-  HrSaveAttendanceStatus404,
-  HrSaveAttendanceStatus409,
-  HrSaveAttendanceStatus422,
-} from "../models/HrSaveAttendance.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AttendanceSave } from "../models/AttendanceSave.js";
+import type { AttendanceShiftPublic } from "../models/AttendanceShiftPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSaveAttendanceOptions = {
+  body: AttendanceSave;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrSaveAttendanceMutationKey = () =>
   [{ url: "/api/v1/hr/attendance" }] as const;
 
 export function hrSaveAttendanceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSaveAttendanceMutationKey();
   return mutationOptions<
-    HrSaveAttendanceStatus200,
+    AttendanceShiftPublic,
     ResponseErrorConfig<
-      | HrSaveAttendanceStatus400
-      | HrSaveAttendanceStatus401
-      | HrSaveAttendanceStatus403
-      | HrSaveAttendanceStatus404
-      | HrSaveAttendanceStatus409
-      | HrSaveAttendanceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSaveAttendanceOptions,
     TContext
@@ -52,27 +56,36 @@ export function hrSaveAttendanceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/attendance`
  * @description Records actual attendance against a published work shift. Uses existing self/proxy timesheet permissions. Identical retries are idempotent; changed records require their latest revision.
  * @summary Save employee arrival and departure
- * {@link /api/v1/hr/attendance}
  */
 export function useHrSaveAttendance<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSaveAttendanceStatus200,
+      AttendanceShiftPublic,
       ResponseErrorConfig<
-        | HrSaveAttendanceStatus400
-        | HrSaveAttendanceStatus401
-        | HrSaveAttendanceStatus403
-        | HrSaveAttendanceStatus404
-        | HrSaveAttendanceStatus409
-        | HrSaveAttendanceStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrSaveAttendanceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,28 +97,28 @@ export function useHrSaveAttendance<TContext>(
   const baseOptions = hrSaveAttendanceMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSaveAttendanceStatus200,
+    AttendanceShiftPublic,
     ResponseErrorConfig<
-      | HrSaveAttendanceStatus400
-      | HrSaveAttendanceStatus401
-      | HrSaveAttendanceStatus403
-      | HrSaveAttendanceStatus404
-      | HrSaveAttendanceStatus409
-      | HrSaveAttendanceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSaveAttendanceOptions,
     TContext
   >;
 
   return useMutation<
-    HrSaveAttendanceStatus200,
+    AttendanceShiftPublic,
     ResponseErrorConfig<
-      | HrSaveAttendanceStatus400
-      | HrSaveAttendanceStatus401
-      | HrSaveAttendanceStatus403
-      | HrSaveAttendanceStatus404
-      | HrSaveAttendanceStatus409
-      | HrSaveAttendanceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSaveAttendanceOptions,
     TContext
@@ -117,14 +130,14 @@ export function useHrSaveAttendance<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSaveAttendanceStatus200,
+    AttendanceShiftPublic,
     ResponseErrorConfig<
-      | HrSaveAttendanceStatus400
-      | HrSaveAttendanceStatus401
-      | HrSaveAttendanceStatus403
-      | HrSaveAttendanceStatus404
-      | HrSaveAttendanceStatus409
-      | HrSaveAttendanceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSaveAttendanceOptions,
     TContext

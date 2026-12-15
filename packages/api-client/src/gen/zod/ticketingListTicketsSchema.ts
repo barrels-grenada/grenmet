@@ -9,52 +9,78 @@ import { ticketingTicketPageSchema } from "./ticketingTicketPageSchema.js";
 import { ticketingTicketStatusSchema } from "./ticketingTicketStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingListTicketsPathEventIdSchema = z.uuid();
 
+/**
+ * Status
+ * Only valid or only void tickets.
+ */
 export const ticketingListTicketsQueryStatusSchema = z
-  .union([ticketingTicketStatusSchema, z.null()])
-  .optional()
-  .describe("Only valid or only void tickets.");
+  .union([ticketingTicketStatusSchema, z.null().nullable()])
+  .optional();
 
+/**
+ * Admitted
+ * True for admitted tickets, false for those not yet in.
+ */
 export const ticketingListTicketsQueryAdmittedSchema = z
-  .union([z.boolean(), z.null()])
-  .optional()
-  .describe("True for admitted tickets, false for those not yet in.");
+  .union([z.boolean(), z.null().nullable()])
+  .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const ticketingListTicketsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const ticketingListTicketsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * TicketingTicketPage
+ */
 export const ticketingListTicketsStatus200Schema = ticketingTicketPageSchema;
 
-export const ticketingListTicketsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListTicketsStatus401Schema = apiErrorSchema;
 
-export const ticketingListTicketsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListTicketsStatus403Schema = apiErrorSchema;
 
-export const ticketingListTicketsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListTicketsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingListTicketsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingListTicketsResponseSchema =
   ticketingListTicketsStatus200Schema;
@@ -67,30 +93,12 @@ export const ticketingListTicketsErrorSchema = z.union([
 ]);
 
 export const ticketingListTicketsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingListTicketsPathEventIdSchema,
 });
 
 export const ticketingListTicketsQuerySchema = z.object({
-  status: z
-    .union([ticketingTicketStatusSchema, z.null()])
-    .optional()
-    .describe("Only valid or only void tickets."),
-  admitted: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe("True for admitted tickets, false for those not yet in."),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: ticketingListTicketsQueryStatusSchema,
+  admitted: ticketingListTicketsQueryAdmittedSchema,
+  page: ticketingListTicketsQueryPageSchema,
+  size: ticketingListTicketsQuerySizeSchema,
 });

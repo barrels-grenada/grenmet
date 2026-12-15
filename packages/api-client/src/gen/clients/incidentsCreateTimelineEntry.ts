@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsCreateTimelineEntryOptions,
-  IncidentsCreateTimelineEntryResponses,
-} from "../models/IncidentsCreateTimelineEntry.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentTimelineCreate } from "../models/IncidentTimelineCreate.js";
+import type { IncidentTimelinePublic } from "../models/IncidentTimelinePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateTimelineEntryResponses = {
+  "201": IncidentTimelinePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/timeline`
  * @description A time-stamped action on the shared timeline. `occurred_at` defaults to now. Timeline entries are never changed or removed.
  * @summary Record a response action
- * {@link /api/v1/incidents/org/incidents/:incident_id/timeline}
  */
 export function incidentsCreateTimelineEntry<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<IncidentsCreateTimelineEntryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentTimelineCreate;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<IncidentsCreateTimelineEntryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsCreateTimelineEntryResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsCreateTimelineEntryResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/incidents/{incident_id}/timeline",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<IncidentsCreateTimelineEntryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

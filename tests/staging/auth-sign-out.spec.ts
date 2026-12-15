@@ -1,0 +1,95 @@
+import {
+  expect,
+  host,
+  signInWithPassword,
+  test,
+  watchPageErrors,
+} from "./staging";
+
+/**
+ * Read-only journey (#3748, child of #2902): the staging test account signs in
+ * by password at auth, lands signed in, signs out, and a protected page then
+ * sends it back to sign-in. Email-code sign-in stays on the journeys stack
+ * (Mailpit, #3066): staging has no mailbox the test can read. Skipped, with a
+ * reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are set.
+ *
+ * The final step ends this browser's account session only ("Sign out of
+ * Barrels on this phone", apps/web/auth/src/app/signed-out/page.tsx), not
+ * "Sign out of all apps": that revokes every session of the account and would
+ * sign out the other journeys using the same test account while they run.
+ */
+
+const AUTH_HOST = /^auth\./u;
+const ACCOUNT_HOST = /^account\./u;
+const ERROR_BOUNDARY = /something went wrong/iu;
+const PERSONAL_INFO = /^personal info$/iu;
+const ACCOUNT_MENU = /your account menu$/iu;
+const SIGN_OUT_OF_APP = /^sign out of this app$/iu;
+const SIGNED_OUT_OF_APP = /^you signed out of /iu;
+const SIGN_OUT_THIS_DEVICE = /^sign out of barrels on this phone$/iu;
+const SIGNED_OUT_OF_ALL = /^you.re signed out of all apps$/iu;
+const SIGN_IN_HEADING = /^sign in/iu;
+
+test.describe("Auth, sign-in and sign-out", {
+  tag: "@journey-auth-sign-out",
+}, () => {
+  test("the test account signs in by password, signs out, and a protected page asks for sign-in again", async ({
+    page,
+    account,
+    requireAccount,
+    stagingDomain,
+  }) => {
+    // The release gate sets STAGING_REQUIRE_ACCOUNT=1: a missing account is a
+    // failure there, never a skip that lets an unverified tree pass (#3436).
+    if (!account && requireAccount) {
+      throw new Error(
+        "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
+      );
+    }
+    test.skip(
+      !account,
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set"
+    );
+    if (!account) return;
+    const errors = watchPageErrors(page);
+    const hostname = () => new URL(page.url()).hostname;
+
+    // 1. A protected page hands the visitor to auth; the password signs in.
+    await page.goto(host(stagingDomain, "account", "/profile"));
+    await expect.poll(hostname).toMatch(AUTH_HOST);
+    await signInWithPassword(page, account);
+    await expect.poll(hostname, { timeout: 30_000 }).toMatch(ACCOUNT_HOST);
+    await expect(
+      page.getByRole("heading", { level: 1, name: PERSONAL_INFO })
+    ).toBeVisible();
+    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+
+    // 2. Sign out of the app: auth says so and offers to end the session.
+    await page.getByRole("button", { name: ACCOUNT_MENU }).click();
+    await page.getByText(SIGN_OUT_OF_APP).click();
+    await expect.poll(hostname, { timeout: 30_000 }).toMatch(AUTH_HOST);
+    await expect(
+      page.getByRole("heading", { name: SIGNED_OUT_OF_APP })
+    ).toBeVisible();
+
+    // 3. End this browser's account session (not every session of the account).
+    await page.goto(
+      host(stagingDomain, "auth", "/signed-out?app=account&device=1")
+    );
+    await page.getByRole("button", { name: SIGN_OUT_THIS_DEVICE }).click();
+    await expect(
+      page.getByRole("heading", { name: SIGNED_OUT_OF_ALL })
+    ).toBeVisible();
+
+    // 4. The protected page no longer opens: it goes back to sign-in.
+    await page.goto(host(stagingDomain, "account", "/profile"));
+    await expect.poll(hostname, { timeout: 30_000 }).toMatch(AUTH_HOST);
+    await expect(
+      page.getByRole("heading", { name: SIGN_IN_HEADING })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: PERSONAL_INFO })
+    ).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});

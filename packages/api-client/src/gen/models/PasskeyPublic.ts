@@ -5,9 +5,7 @@
 
 export type PasskeyPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   nickname: string;
@@ -16,20 +14,15 @@ export type PasskeyPublic = {
   backup_eligible: boolean;
   backup_state: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   last_used_at: string;
   /**
    * @description True after a refused copy: the passkey cannot sign in; remove it.
-   * @type boolean
    */
   disabled: boolean;
 };

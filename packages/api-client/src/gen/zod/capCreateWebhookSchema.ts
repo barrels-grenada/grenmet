@@ -8,17 +8,23 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capWebhookCreatedSchema } from "./capWebhookCreatedSchema.js";
 import { capWebhookCreateSchema } from "./capWebhookCreateSchema.js";
 
-export const capCreateWebhookStatus201Schema = capWebhookCreatedSchema.describe(
-  "Returned once by create. ``signing_secret`` is shown to staff then and never again."
-);
+/**
+ * CapWebhookCreated
+ * Returned once by create. ``signing_secret`` is shown to staff then and never again.
+ */
+export const capCreateWebhookStatus201Schema = capWebhookCreatedSchema;
 
-export const capCreateWebhookStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreateWebhookStatus401Schema = apiErrorSchema;
 
-export const capCreateWebhookStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreateWebhookStatus403Schema = apiErrorSchema;
 
 export const capCreateWebhookStatus422Schema = z.unknown();
 
@@ -30,4 +36,7 @@ export const capCreateWebhookErrorSchema = z.union([
   capCreateWebhookStatus422Schema,
 ]);
 
+/**
+ * CapWebhookCreate
+ */
 export const capCreateWebhookBodySchema = capWebhookCreateSchema;

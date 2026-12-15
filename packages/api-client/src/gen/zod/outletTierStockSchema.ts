@@ -6,12 +6,33 @@
 import * as z from "zod";
 import { listingCardPropertiesCurrencyEnumSchema } from "./listingCardPropertiesCurrencyEnumSchema.js";
 
+/**
+ * OutletTierStock
+ */
 export const outletTierStockSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Price Minor
+   */
   price_minor: z.int(),
   currency: listingCardPropertiesCurrencyEnumSchema,
+  /**
+   * Allocation
+   */
   allocation: z.int(),
+  /**
+   * Sold
+   */
   sold: z.int(),
+  /**
+   * Remaining
+   */
   remaining: z.int(),
 });

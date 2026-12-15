@@ -10,7 +10,7 @@ import uuid
 from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from src.auth import admin_service, dob, service, step_up, usernames
 from src.auth.admin_schemas import (
@@ -43,6 +43,7 @@ from src.dependencies import (
     SessionDep,
     StepUpAdminUser,
     TokenDep,
+    require_global_permission_step_up,
 )
 from src.exceptions import AuthorizationError, NotFoundError
 from src.models import ApiError
@@ -52,6 +53,19 @@ from src.rate_limit import account_address, limiter
 from src.utils.datetime import utc_now
 
 router = APIRouter(prefix="/auth/admin", tags=["admin-roles"])
+
+# Role definition writes: one global key per action, held by a superuser implicitly
+# (#3424 B3). A holder who is not a superuser needs a second factor; every caller needs a
+# fresh step-up, as StepUpAdminUser demanded.
+RoleCreator = Annotated[
+    User, Depends(require_global_permission_step_up("auth.roles.create"))
+]
+RoleUpdater = Annotated[
+    User, Depends(require_global_permission_step_up("auth.roles.update"))
+]
+RoleDeleter = Annotated[
+    User, Depends(require_global_permission_step_up("auth.roles.delete"))
+]
 
 _NOT_SUPERUSER: dict[int | str, dict[str, Any]] = {
     status.HTTP_403_FORBIDDEN: {
@@ -144,11 +158,11 @@ async def admin_list_role_holders(
     response_model=AdminRolePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create a role definition",
-    description="Superuser with an authenticator only. Audited as role_create.",
+    description="Needs auth.roles.create and a recent step-up (a superuser holds it). Audited as role_create.",
     responses={**AUTHENTICATED, **_NOT_SUPERUSER},
 )
 async def admin_create_role(
-    *, session: SessionDep, admin: StepUpAdminUser, role_in: RoleCreate
+    *, session: SessionDep, admin: RoleCreator, role_in: RoleCreate
 ) -> Any:
     role_id = await admin_service.create_role(session, admin, role_in)
     return await admin_service.get_role(session, role_id)
@@ -158,7 +172,7 @@ async def admin_create_role(
     "/roles/{role_id}",
     response_model=AdminRolePublic,
     summary="Update a role definition",
-    description="Rename a role or change its description. Superuser with an authenticator only. Audited as role_update.",
+    description="Rename a role or change its description. Needs auth.roles.update and a recent step-up (a superuser holds it). Audited as role_update.",
     responses={
         **AUTHENTICATED,
         **_NOT_SUPERUSER,
@@ -168,7 +182,7 @@ async def admin_create_role(
 async def admin_update_role(
     *,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: RoleUpdater,
     role_id: uuid.UUID,
     role_in: RoleUpdate,
 ) -> Any:
@@ -180,7 +194,7 @@ async def admin_update_role(
     "/roles/{role_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a role definition",
-    description="Fails while anyone still holds the role. Superuser with an authenticator only. Audited as role_delete.",
+    description="Fails while anyone still holds the role. Needs auth.roles.delete and a recent step-up (a superuser holds it). Audited as role_delete.",
     responses={
         **AUTHENTICATED,
         **_NOT_SUPERUSER,
@@ -192,7 +206,7 @@ async def admin_update_role(
     },
 )
 async def admin_delete_role(
-    *, session: SessionDep, admin: StepUpAdminUser, role_id: uuid.UUID
+    *, session: SessionDep, admin: RoleDeleter, role_id: uuid.UUID
 ) -> Response:
     await admin_service.delete_role(session, admin, role_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

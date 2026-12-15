@@ -11,27 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetPublicAlerts } from "../clients/capGetPublicAlerts.js";
-import type {
-  CapGetPublicAlertsStatus200,
-  CapGetPublicAlertsStatus422,
-} from "../models/CapGetPublicAlerts.js";
+import type { CapAlertListPublicView } from "../models/CapAlertListPublicView.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const capGetPublicAlertsQueryKey = () =>
   [{ url: "/api/cap/alerts" }] as const;
 
-type CapGetPublicAlertsQueryKey = ReturnType<typeof capGetPublicAlertsQueryKey>;
+export type CapGetPublicAlertsQueryKey = ReturnType<
+  typeof capGetPublicAlertsQueryKey
+>;
 
 export function capGetPublicAlertsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetPublicAlertsQueryKey();
   return queryOptions<
-    CapGetPublicAlertsStatus200,
-    ResponseErrorConfig<CapGetPublicAlertsStatus422>,
-    CapGetPublicAlertsStatus200,
+    CapAlertListPublicView,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    CapAlertListPublicView,
     typeof queryKey
   >({
     queryKey,
@@ -46,27 +50,36 @@ export function capGetPublicAlertsQueryOptions(
 }
 
 /**
+ * `GET /api/cap/alerts`
  * @description Returns all public CAP alerts available through the public feed.
  * @summary List public CAP alerts
- * {@link /api/cap/alerts}
  */
 export function useCapGetPublicAlerts<
-  TData = CapGetPublicAlertsStatus200,
-  TQueryData = CapGetPublicAlertsStatus200,
+  TData = CapAlertListPublicView,
+  TQueryData = CapAlertListPublicView,
   TQueryKey extends QueryKey = CapGetPublicAlertsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetPublicAlertsStatus200,
-        ResponseErrorConfig<CapGetPublicAlertsStatus422>,
+        CapAlertListPublicView,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,12 +94,9 @@ export function useCapGetPublicAlerts<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<CapGetPublicAlertsStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

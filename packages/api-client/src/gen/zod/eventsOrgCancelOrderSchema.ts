@@ -9,41 +9,60 @@ import { orgOrderCancelResultSchema } from "./orgOrderCancelResultSchema.js";
 import { orgOrderCancelSchema } from "./orgOrderCancelSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Order Id
+ */
 export const eventsOrgCancelOrderPathOrderIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgCancelOrderHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * OrgOrderCancelResult
+ */
 export const eventsOrgCancelOrderStatus200Schema = orgOrderCancelResultSchema;
 
-export const eventsOrgCancelOrderStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgCancelOrderStatus400Schema = apiErrorSchema;
 
-export const eventsOrgCancelOrderStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgCancelOrderStatus401Schema = apiErrorSchema;
 
-export const eventsOrgCancelOrderStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgCancelOrderStatus403Schema = apiErrorSchema;
 
-export const eventsOrgCancelOrderStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgCancelOrderStatus404Schema = apiErrorSchema;
 
-export const eventsOrgCancelOrderStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgCancelOrderStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsOrgCancelOrderStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eventsOrgCancelOrderResponseSchema =
   eventsOrgCancelOrderStatus200Schema;
@@ -57,17 +76,16 @@ export const eventsOrgCancelOrderErrorSchema = z.union([
   eventsOrgCancelOrderStatus422Schema,
 ]);
 
+/**
+ * OrgOrderCancel
+ */
 export const eventsOrgCancelOrderBodySchema = orgOrderCancelSchema;
 
 export const eventsOrgCancelOrderPathSchema = z.object({
-  order_id: z.uuid(),
+  order_id: eventsOrgCancelOrderPathOrderIdSchema,
 });
 
 export const eventsOrgCancelOrderHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
+  "X-Barrels-Organisation":
+    eventsOrgCancelOrderHeaderXBarrelsOrganisationSchema,
 });

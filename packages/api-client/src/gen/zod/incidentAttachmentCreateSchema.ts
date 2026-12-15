@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const incidentAttachmentCreateSchema = z
-  .object({
-    file_id: z.uuid(),
-    caption: z.union([z.string().max(200), z.null()]).optional(),
-  })
-  .describe(
-    "A finished ``incident-photo`` upload (``POST /storage/uploads``)."
-  );
+/**
+ * IncidentAttachmentCreate
+ * A finished ``incident-photo`` upload (``POST /storage/uploads``).
+ */
+export const incidentAttachmentCreateSchema = z.object({
+  /**
+   * File Id
+   */
+  file_id: z.uuid(),
+  /**
+   * Caption
+   */
+  caption: z.union([z.string().max(200), z.null().nullable()]).optional(),
+});

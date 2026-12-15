@@ -14,22 +14,18 @@ export type ClockResult = {
   punch: ClockPunchPublic;
   /**
    * @default 0
-   * @type integer | undefined
    */
   late_minutes?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   early_departure_minutes?: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   overtime_minutes?: number;
   /**
    * @default false
-   * @type boolean | undefined
    */
   duplicate?: boolean;
 };

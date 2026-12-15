@@ -6,20 +6,52 @@
 import * as z from "zod";
 import { grantInactiveReasonSchema } from "./grantInactiveReasonSchema.js";
 
-export const grantRevokePublicSchema = z
-  .object({
-    id: z.string(),
-    membership_id: z.string(),
-    member_name: z.string(),
-    role_key: z.string(),
-    granted_by_name: z.union([z.string(), z.null()]).optional(),
-    granted_at: z.iso.datetime(),
-    expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    revoked_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    active: z.boolean().optional().default(true),
-    inactive_reason: z.union([grantInactiveReasonSchema, z.null()]).optional(),
-    cascaded_revocations: z.int().optional().default(0),
-  })
-  .describe(
-    "The revoked grant and how many other grants the cascade ended (#527)."
-  );
+/**
+ * GrantRevokePublic
+ * The revoked grant and how many other grants the cascade ended (#527).
+ */
+export const grantRevokePublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Membership Id
+   */
+  membership_id: z.string(),
+  /**
+   * Member Name
+   */
+  member_name: z.string(),
+  /**
+   * Role Key
+   */
+  role_key: z.string(),
+  /**
+   * Granted By Name
+   */
+  granted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Granted At
+   */
+  granted_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Revoked At
+   */
+  revoked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Active
+   */
+  active: z.boolean().optional().default(true),
+  inactive_reason: z
+    .union([grantInactiveReasonSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Cascaded Revocations
+   */
+  cascaded_revocations: z.int().optional().default(0),
+});

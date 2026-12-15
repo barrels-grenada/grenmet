@@ -8,36 +8,54 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { buildingUpdateSchema } from "./buildingUpdateSchema.js";
 import { janitorialBuildingSchema } from "./janitorialBuildingSchema.js";
 
+/**
+ * Building Id
+ */
 export const janitorialUpdateBuildingPathBuildingIdSchema = z
   .int()
   .min(1)
   .max(2147483647);
 
+/**
+ * JanitorialBuilding
+ */
 export const janitorialUpdateBuildingStatus200Schema = janitorialBuildingSchema;
 
-export const janitorialUpdateBuildingStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateBuildingStatus401Schema = apiErrorSchema;
 
-export const janitorialUpdateBuildingStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateBuildingStatus403Schema = apiErrorSchema;
 
-export const janitorialUpdateBuildingStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateBuildingStatus404Schema = apiErrorSchema;
 
-export const janitorialUpdateBuildingStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateBuildingStatus409Schema = apiErrorSchema;
 
-export const janitorialUpdateBuildingStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateBuildingStatus422Schema = apiErrorSchema;
 
-export const janitorialUpdateBuildingStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateBuildingStatus503Schema = apiErrorSchema;
 
 export const janitorialUpdateBuildingResponseSchema =
   janitorialUpdateBuildingStatus200Schema;
@@ -51,8 +69,11 @@ export const janitorialUpdateBuildingErrorSchema = z.union([
   janitorialUpdateBuildingStatus503Schema,
 ]);
 
+/**
+ * BuildingUpdate
+ */
 export const janitorialUpdateBuildingBodySchema = buildingUpdateSchema;
 
 export const janitorialUpdateBuildingPathSchema = z.object({
-  building_id: z.int().min(1).max(2147483647),
+  building_id: janitorialUpdateBuildingPathBuildingIdSchema,
 });

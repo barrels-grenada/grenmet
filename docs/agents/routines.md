@@ -1,10 +1,12 @@
 # Scheduled agent routines
 
-**Status:** Reference; the scheduled routines are planned, not connected (1 Dec 2026)  
+**Status:** Reference; the scheduled build routines are planned, not connected (1 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
-**No routine runs on a schedule today.** The Claude cloud scheduled tasks are
+**No build routine runs on a schedule today.** Two advisory jobs do run on a
+timer (the review worker and the audit worker); they never build or merge, and
+[review-worker.md](review-worker.md) → What runs on a schedule lists them. The Claude cloud scheduled tasks are
 not set up, and the Codex GitHub review is not connected to this repository
 (#1991); both are open follow-ups in [factory.md](factory.md). Everything below
 describes the plan: when connected, routines would run as Claude cloud
@@ -69,9 +71,11 @@ Owner decisions, 21 Nov 2026:
   Run `claim-issue.mjs release <n>` when you finish. A cloud sandbox cannot delete
   refs, so release may report that the remote refused; say so in the run record and
   carry on. The lock then stays until the issue is closed and a maintainer runs
-  `pnpm agents:sweep` (it deletes the locks of closed issues), or it passes 12 hours
-  and may be taken over. Never take over a lock whose issue has an open PR from an
-  `agent/<n>-*` branch.
+  `pnpm agents:sweep` (it deletes the locks of closed issues), or it passes 24 hours
+  with no open PR for the issue and `claim` takes it over (it logs that it did). A lock
+  under 24 hours, or one whose issue has an open PR (a closing reference, `#<n>` as a whole token in title or body, or an
+  `agent/<n>-*` branch), is never taken over, and neither is one when `gh` cannot
+  answer.
 - **Cloud sandbox limits.** `gh pr` and `gh issue` are blocked (they use
   GraphQL); `gh api` over REST works. Create the PR, list checks, comment, label
   and merge with the REST forms in [tool-usage.md](tool-usage.md) → Cloud

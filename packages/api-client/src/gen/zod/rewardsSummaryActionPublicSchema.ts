@@ -5,13 +5,25 @@
 
 import * as z from "zod";
 
-export const rewardsSummaryActionPublicSchema = z
-  .object({
-    app: z.string(),
-    kind: z.string(),
-    label: z.string(),
-    occurred_at: z.iso.datetime(),
-  })
-  .describe(
-    "One recent qualifying action. No amounts and no other person's data."
-  );
+/**
+ * RewardsSummaryActionPublic
+ * One recent qualifying action. No amounts and no other person's data.
+ */
+export const rewardsSummaryActionPublicSchema = z.object({
+  /**
+   * App
+   */
+  app: z.string(),
+  /**
+   * Kind
+   */
+  kind: z.string(),
+  /**
+   * Label
+   */
+  label: z.string(),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.iso.datetime(),
+});

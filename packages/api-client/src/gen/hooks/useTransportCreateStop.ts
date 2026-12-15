@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportCreateStop } from "../clients/transportCreateStop.js";
-import type {
-  TransportCreateStopOptions,
-  TransportCreateStopStatus201,
-  TransportCreateStopStatus401,
-  TransportCreateStopStatus403,
-  TransportCreateStopStatus409,
-  TransportCreateStopStatus422,
-  TransportCreateStopStatus503,
-} from "../models/TransportCreateStop.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportStop } from "../models/TransportStop.js";
+import type { TransportStopInput } from "../models/TransportStopInput.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportCreateStopOptions = {
+  body: TransportStopInput;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const transportCreateStopMutationKey = () =>
   [{ url: "/api/v1/transport/stops" }] as const;
 
 export function transportCreateStopMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportCreateStopMutationKey();
   return mutationOptions<
-    TransportCreateStopStatus201,
+    TransportStop,
     ResponseErrorConfig<
-      | TransportCreateStopStatus401
-      | TransportCreateStopStatus403
-      | TransportCreateStopStatus409
-      | TransportCreateStopStatus422
-      | TransportCreateStopStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportCreateStopOptions,
     TContext
@@ -54,26 +55,31 @@ export function transportCreateStopMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/transport/stops`
  * @description Adds a pickup/drop-off point. Stop codes are unique and printable on signs and QR labels.
  * @summary Create a stop
- * {@link /api/v1/transport/stops}
  */
 export function useTransportCreateStop<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportCreateStopStatus201,
+      TransportStop,
       ResponseErrorConfig<
-        | TransportCreateStopStatus401
-        | TransportCreateStopStatus403
-        | TransportCreateStopStatus409
-        | TransportCreateStopStatus422
-        | TransportCreateStopStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       TransportCreateStopOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useTransportCreateStop<TContext>(
   const baseOptions = transportCreateStopMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportCreateStopStatus201,
+    TransportStop,
     ResponseErrorConfig<
-      | TransportCreateStopStatus401
-      | TransportCreateStopStatus403
-      | TransportCreateStopStatus409
-      | TransportCreateStopStatus422
-      | TransportCreateStopStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportCreateStopOptions,
     TContext
   >;
 
   return useMutation<
-    TransportCreateStopStatus201,
+    TransportStop,
     ResponseErrorConfig<
-      | TransportCreateStopStatus401
-      | TransportCreateStopStatus403
-      | TransportCreateStopStatus409
-      | TransportCreateStopStatus422
-      | TransportCreateStopStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportCreateStopOptions,
     TContext
@@ -116,13 +114,9 @@ export function useTransportCreateStop<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportCreateStopStatus201,
+    TransportStop,
     ResponseErrorConfig<
-      | TransportCreateStopStatus401
-      | TransportCreateStopStatus403
-      | TransportCreateStopStatus409
-      | TransportCreateStopStatus422
-      | TransportCreateStopStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportCreateStopOptions,
     TContext

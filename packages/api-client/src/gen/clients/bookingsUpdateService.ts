@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsUpdateServiceOptions,
-  BookingsUpdateServiceResponses,
-} from "../models/BookingsUpdateService.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingServicePublic } from "../models/BookingServicePublic.js";
+import type { BookingServiceUpdate } from "../models/BookingServiceUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsUpdateServiceResponses = {
+  "200": BookingServicePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/bookings/org/services/{service_id}`
  * @description Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor` or `new_clients_only`; the price (`price_minor`) stays with the services key. Such a change also needs a fresh "Confirm it's you" on the session (403 `recent_sign_in_required` otherwise).
  * @summary Update a service
- * {@link /api/v1/bookings/org/services/:service_id}
  */
 export function bookingsUpdateService<ThrowOnError extends boolean = true>(
-  options: Options<BookingsUpdateServiceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingServiceUpdate;
+      path: {
+        service_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsUpdateServiceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsUpdateServiceResponses, ThrowOnError>
+  >(
+    apiClient<BookingsUpdateServiceResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/bookings/org/services/{service_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsUpdateServiceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

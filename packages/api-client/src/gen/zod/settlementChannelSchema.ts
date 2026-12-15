@@ -6,15 +6,45 @@
 import * as z from "zod";
 import { settlementChannelPropertiesChannelEnumSchema } from "./settlementChannelPropertiesChannelEnumSchema.js";
 
+/**
+ * SettlementChannel
+ */
 export const settlementChannelSchema = z.object({
+  /**
+   * Issued
+   */
   issued: z.int(),
+  /**
+   * Claimed
+   */
   claimed: z.int(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
+  /**
+   * Waiting
+   */
   waiting: z.int(),
+  /**
+   * Cancelled
+   */
   cancelled: z.int(),
+  /**
+   * Refunded
+   */
   refunded: z.int(),
+  /**
+   * Value Minor
+   */
   value_minor: z.int(),
   channel: settlementChannelPropertiesChannelEnumSchema,
+  /**
+   * Collected Minor
+   */
   collected_minor: z.int(),
+  /**
+   * Refunded Minor
+   */
   refunded_minor: z.int(),
 });

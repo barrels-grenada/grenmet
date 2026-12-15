@@ -11,37 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authIssueSignInSetup } from "../clients/authIssueSignInSetup.js";
-import type {
-  AuthIssueSignInSetupOptions,
-  AuthIssueSignInSetupStatus201,
-  AuthIssueSignInSetupStatus400,
-  AuthIssueSignInSetupStatus401,
-  AuthIssueSignInSetupStatus403,
-  AuthIssueSignInSetupStatus404,
-  AuthIssueSignInSetupStatus409,
-  AuthIssueSignInSetupStatus422,
-  AuthIssueSignInSetupStatus429,
-} from "../models/AuthIssueSignInSetup.js";
+import type { ActivationLink } from "../models/ActivationLink.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SignInSetupIssue } from "../models/SignInSetupIssue.js";
+
+type AuthIssueSignInSetupOptions = {
+  body: SignInSetupIssue;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authIssueSignInSetupMutationKey = () =>
   [{ url: "/api/v1/auth/onboarding/:user_id/sign-in-setup" }] as const;
 
 export function authIssueSignInSetupMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authIssueSignInSetupMutationKey();
   return mutationOptions<
-    AuthIssueSignInSetupStatus201,
+    ActivationLink,
     ResponseErrorConfig<
-      | AuthIssueSignInSetupStatus400
-      | AuthIssueSignInSetupStatus401
-      | AuthIssueSignInSetupStatus403
-      | AuthIssueSignInSetupStatus404
-      | AuthIssueSignInSetupStatus409
-      | AuthIssueSignInSetupStatus422
-      | AuthIssueSignInSetupStatus429
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     AuthIssueSignInSetupOptions,
     TContext
@@ -59,28 +57,37 @@ export function authIssueSignInSetupMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Manager with `user.manage` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.
+ * `POST /api/v1/auth/onboarding/{user_id}/sign-in-setup`
+ * @description Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.
  * @summary Issue a one-use sign-in setup link
- * {@link /api/v1/auth/onboarding/:user_id/sign-in-setup}
  */
 export function useAuthIssueSignInSetup<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthIssueSignInSetupStatus201,
+      ActivationLink,
       ResponseErrorConfig<
-        | AuthIssueSignInSetupStatus400
-        | AuthIssueSignInSetupStatus401
-        | AuthIssueSignInSetupStatus403
-        | AuthIssueSignInSetupStatus404
-        | AuthIssueSignInSetupStatus409
-        | AuthIssueSignInSetupStatus422
-        | AuthIssueSignInSetupStatus429
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
       >,
       AuthIssueSignInSetupOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,30 +99,18 @@ export function useAuthIssueSignInSetup<TContext>(
   const baseOptions = authIssueSignInSetupMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthIssueSignInSetupStatus201,
+    ActivationLink,
     ResponseErrorConfig<
-      | AuthIssueSignInSetupStatus400
-      | AuthIssueSignInSetupStatus401
-      | AuthIssueSignInSetupStatus403
-      | AuthIssueSignInSetupStatus404
-      | AuthIssueSignInSetupStatus409
-      | AuthIssueSignInSetupStatus422
-      | AuthIssueSignInSetupStatus429
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     AuthIssueSignInSetupOptions,
     TContext
   >;
 
   return useMutation<
-    AuthIssueSignInSetupStatus201,
+    ActivationLink,
     ResponseErrorConfig<
-      | AuthIssueSignInSetupStatus400
-      | AuthIssueSignInSetupStatus401
-      | AuthIssueSignInSetupStatus403
-      | AuthIssueSignInSetupStatus404
-      | AuthIssueSignInSetupStatus409
-      | AuthIssueSignInSetupStatus422
-      | AuthIssueSignInSetupStatus429
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     AuthIssueSignInSetupOptions,
     TContext
@@ -127,15 +122,9 @@ export function useAuthIssueSignInSetup<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthIssueSignInSetupStatus201,
+    ActivationLink,
     ResponseErrorConfig<
-      | AuthIssueSignInSetupStatus400
-      | AuthIssueSignInSetupStatus401
-      | AuthIssueSignInSetupStatus403
-      | AuthIssueSignInSetupStatus404
-      | AuthIssueSignInSetupStatus409
-      | AuthIssueSignInSetupStatus422
-      | AuthIssueSignInSetupStatus429
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     AuthIssueSignInSetupOptions,
     TContext

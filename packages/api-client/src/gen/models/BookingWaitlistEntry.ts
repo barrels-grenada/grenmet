@@ -7,51 +7,39 @@ import type { BookingWaitlistWindow } from "./BookingWaitlistWindow.js";
 
 /**
  * @description One waitlist entry as staff see it (organisation zone).
- * @type object
  */
 export type BookingWaitlistEntry = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description active, booked, left, removed or expired.
-   * @type string
    */
   status: string;
   customer_name: string | null;
   customer_email: string | null;
   customer_phone: string | null;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   wanted_on: string;
   /**
    * @description The part of the day a waitlist customer will take (local time).
-   * @type string
    */
   window: BookingWaitlistWindow;
   provider_id: string | null;
   /**
    * @description Notices queued for this entry: 'a time opened' mails (at most 3).
-   * @type integer
    */
   notify_count: number;
   notified_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
   closed_at: string | null;

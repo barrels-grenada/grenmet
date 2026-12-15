@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrRenameOrganisationOptions,
-  HrRenameOrganisationResponses,
-} from "../models/HrRenameOrganisation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationPublic } from "../models/OrganisationPublic.js";
+import type { OrganisationUpdate } from "../models/OrganisationUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRenameOrganisationResponses = {
+  "200": OrganisationPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/organisations/{organisation_id}`
  * @description Superuser-only display-name change. Stable IDs, ownership and access remain unchanged.
  * @summary Rename an HR organisation
- * {@link /api/v1/hr/organisations/:organisation_id}
  */
 export function hrRenameOrganisation<ThrowOnError extends boolean = true>(
-  options: Options<HrRenameOrganisationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrganisationUpdate;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrRenameOrganisationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrRenameOrganisationResponses, ThrowOnError>>(
+    apiClient<HrRenameOrganisationResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/organisations/{organisation_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrRenameOrganisationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

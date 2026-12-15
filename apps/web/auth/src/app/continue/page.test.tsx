@@ -9,28 +9,46 @@ const redirect = vi.hoisted(() =>
 );
 const startHandoff = vi.hoisted(() => vi.fn());
 const readSessionCookie = vi.hoisted(() => vi.fn());
+const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
+const isAuthApiError = vi.hoisted(() =>
+  vi.fn((e: unknown) => typeof (e as { status?: unknown })?.status === "number")
+);
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/cache", () => ({ unstable_noStore: () => undefined }));
-vi.mock("@/lib/session", () => ({ readSessionCookie }));
+vi.mock("@/lib/session", () => ({
+  readSessionCookie,
+  exchangeSessionForAccessToken,
+  isAuthApiError,
+}));
 vi.mock("@/lib/handoff", () => ({
   continuePath: ({ app, state }: { app: string; state: string }) =>
     `/continue?app=${app}&state=${state}`,
   parseHandoffRequest: (
     app: string | null,
     state: string | null,
-    pkce?: { prompt?: string | null }
+    pkce?: {
+      prompt?: string | null;
+      codeChallenge?: string | null;
+      redirectUri?: string | null;
+    }
   ) =>
     app && state && state.length >= 16
       ? {
           app,
           state,
+          ...(pkce?.codeChallenge && pkce?.redirectUri
+            ? {
+                codeChallenge: pkce.codeChallenge,
+                redirectUri: pkce.redirectUri,
+              }
+            : {}),
           ...(pkce?.prompt === "login" ? { promptLogin: true } : {}),
         }
       : null,
   pkceFromQuery: (read: (name: string) => string | null) => ({
-    codeChallenge: null,
-    codeChallengeMethod: null,
-    redirectUri: null,
+    codeChallenge: read("code_challenge"),
+    codeChallengeMethod: read("code_challenge_method"),
+    redirectUri: read("redirect_uri"),
     prompt: read("prompt"),
   }),
   startHandoff,
@@ -41,7 +59,11 @@ vi.mock("@/lib/handoff", () => ({
 }));
 const agreeDestinationForSession = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/terms-api", () => ({ agreeDestinationForSession }));
-vi.mock("./actions", () => ({ joinApp: vi.fn(), signInAgain: vi.fn() }));
+vi.mock("./actions", () => ({
+  continueAsAccount: vi.fn(),
+  joinApp: vi.fn(),
+  signInAgain: vi.fn(),
+}));
 vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("@/components/auth-shell", () => ({
   AuthShell: ({ children }: { children: React.ReactNode }) => (
@@ -203,7 +225,7 @@ describe("/continue", () => {
     readSessionCookie.mockResolvedValue(null);
     expect(await redirectedTo({ app: "events", state: STATE })).toBe(
       `/?app=events&returnTo=${encodeURIComponent(
-        `/continue?app=events&state=${STATE}`
+        `/continue?app=events&state=${STATE}&continue=1`
       )}`
     );
     expect(startHandoff).not.toHaveBeenCalled();
@@ -300,7 +322,20 @@ it("offers an explicit fresh challenge while preserving the handoff", async () =
   const target = new URL(href ?? "", "https://auth.example.com");
   expect(target.searchParams.get("reauth")).toBe("1");
   expect(target.searchParams.get("returnTo")).toBe(
-    `/continue?app=gaa-admin&state=${STATE}`
+    `/continue?app=gaa-admin&state=${STATE}&continue=1`
+  );
+});
+
+it("sends a staff tool or the scanner to a fresh sign-in, then back to the handoff (ADR-0086 f)", async () => {
+  readSessionCookie.mockResolvedValue("old-account-session");
+  startHandoff.mockResolvedValue({ kind: "reauth" });
+  const target = new URL(
+    `https://auth.example.com${await redirectedTo({ app: "gaa-admin", state: STATE })}`
+  );
+  expect(target.searchParams.get("reauth")).toBe("1");
+  expect(target.searchParams.get("app")).toBe("gaa-admin");
+  expect(target.searchParams.get("returnTo")).toBe(
+    `/continue?app=gaa-admin&state=${STATE}&continue=1`
   );
 });
 
@@ -316,4 +351,110 @@ it("offers the passkey second step and returns to the same handoff", async () =>
   expect(target.searchParams.get("returnTo")).toBe(
     `/continue?app=barrels-admin&state=${STATE}`
   );
+});
+
+describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
+  const CHALLENGE = "c".repeat(43);
+  const phone = {
+    app: "salesbus",
+    state: STATE,
+    code_challenge: CHALLENGE,
+    code_challenge_method: "S256",
+    redirect_uri: "https://salesbus.barrels.gd/",
+  };
+
+  it("shows the name and Use another account, and hands nothing over yet", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { full_name: "Ada Lovelace", email: "ada@example.com" },
+    });
+    render(await page(phone));
+    expect(
+      screen.getByRole("button", { name: "Continue as Ada Lovelace" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Use another account" })
+    ).toBeTruthy();
+    expect(startHandoff).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the email when the name is blank", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      user: { full_name: " ", email: "ada@example.com" },
+    });
+    render(await page(phone));
+    expect(
+      screen.getByRole("button", { name: "Continue as ada@example.com" })
+    ).toBeTruthy();
+  });
+
+  it("after the person confirms it runs the hand-off", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    startHandoff.mockResolvedValue({
+      kind: "redirect",
+      url: "https://salesbus.barrels.gd/?code=c&state=s",
+    });
+    expect(await redirectedTo({ ...phone, continue: "1" })).toBe(
+      "https://salesbus.barrels.gd/?code=c&state=s"
+    );
+  });
+
+  it("keeps the confirmation through the Agree screen", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    await redirectedTo({ ...phone, continue: "1" });
+    expect(agreeDestinationForSession).toHaveBeenCalledWith(
+      "account-session",
+      `/continue?app=salesbus&state=${STATE}&continue=1`
+    );
+  });
+
+  it("never asks on prompt=login: that screen stays the only one", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    render(await page({ ...phone, prompt: "login" }));
+    expect(
+      screen.getByRole("heading", { name: "Sign in again to continue" })
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: CONTINUE_BUTTON })).toBeNull();
+    expect(exchangeSessionForAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("leaves the scanner and unlisted apps on their own rules", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    startHandoff.mockResolvedValue({
+      kind: "redirect",
+      url: "https://scan.barrels.gd/organiser?code=c&state=s",
+    });
+    expect(
+      await redirectedTo({
+        ...phone,
+        app: "ticketing",
+        redirect_uri: "https://scan.barrels.gd/organiser",
+      })
+    ).toBe("https://scan.barrels.gd/organiser?code=c&state=s");
+    expect(exchangeSessionForAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("an app that sends no PKCE challenge is not asked", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    startHandoff.mockResolvedValue({
+      kind: "redirect",
+      url: "https://x.test/",
+    });
+    await redirectedTo({ app: "salesbus", state: STATE });
+    expect(exchangeSessionForAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("sends a dead session to sign-in", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue({ status: 401 });
+    expect(await redirectedTo(phone)).toContain("/?app=salesbus");
+  });
+
+  it("does not treat an outage as a dead session", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue({ status: 503 });
+    await expect(page(phone)).rejects.toEqual({ status: 503 });
+  });
 });

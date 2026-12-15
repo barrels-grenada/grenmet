@@ -6,26 +6,20 @@
 /**
  * @description A service the caller booked with this business, and the provider they had
  * for it most recently. Ids only: the page matches them to its own storefront.
- * @type object
  */
 export type BookingMyChoice = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   /**
    * @description The start time of the latest such booking (when the appointment was, or is), not when it was made.
    *
    * Format: `date-time`
-   * @type string
    */
   last_booked_at: string;
 };

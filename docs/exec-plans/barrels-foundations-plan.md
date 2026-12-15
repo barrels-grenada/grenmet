@@ -2,7 +2,7 @@
 
 **Status:** Mostly built; kept as the record of the slices and owner decisions of 2026-10-18 to 2026-10-20. New work is ordered in [backlog-queue.md](backlog-queue.md)  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-12-11 (slice status reconciled with `dev`: "pending merge" rows are merged; earlier: 2026-10-31, PF-series)
+**Last updated:** 2026-12-12 (rows 12 and 26 updated; 2026-12-11: slice status reconciled with `dev`, "pending merge" rows are merged; earlier: 2026-10-31, PF-series)
 
 ## Ecosystem follow-on planning — 31 October 2026
 
@@ -134,7 +134,7 @@ section decides.
 - Email identity for the Cloudflare Access policy on the admin tools (item 22).
 - Security contact address for `security.txt` (item 28).
 - Later, each on its own go: DMARC `quarantine`, CSP enforcement, HSTS preload.
-- Optional: compact Docker Desktop's disk (`diskpart /s C:\Users\eugin\compact-docker.txt` after `wsl --shutdown`).
+- Optional: compact Docker Desktop's disk (run `diskpart` with a script that compacts the Docker virtual disk, after `wsl --shutdown`).
 
 ## Next work list (from the 2026-10-18 codebase audit)
 
@@ -161,7 +161,7 @@ backup. GMS real data sources are ready; the work is integration.
 | 9 | Staleness 90 min / 12 h / 30 min and a shared provenance chip (source, time, status, "not a GMS product") | GMS | M | — | Done, on staging |
 | 10 | Public latest-satellite endpoint (wxwatch) and the satellite page | GMS | M | — | Done, on staging |
 | 11 | Storm mode: cache headers on alert pages and feeds; last-known-good alerts page written to object storage on publish | GMS | M | — | Done, on staging |
-| 12 | Uptime monitors for the alert hub, feeds and production API | Platform | S | Monitor account | Open |
+| 12 | Uptime monitors for the alert hub, feeds and production API | Platform | S | Monitor account | Partly done: Better Stack monitors the production API readiness, the CAP alert hub and data freshness (`scripts/monitoring/betterstack.json`); the feeds have no monitor of their own |
 | 13 | Copernicus Marine (waves, swell, SST) and CAMS (UV, dust) ingestion and pages | GMS | L | Copernicus credentials | Done, on staging (needs credentials) |
 | 14 | Climate importer for GMS spreadsheets with QC flags; normals, monthly, records, rainfall pages | GMS | L | Spreadsheets in `/private/` | Open (request form only) |
 | 15 | ECMWF open data / AIFS / GFS point meteograms in the worker; `apps/web/gmsdash` (3013) scaffold with org access requests | GMS | L | — | Done, on staging (sign-in needs `GMSDASH_SSO_CLIENT_SECRET`) |
@@ -207,7 +207,7 @@ Owner decisions (2026-10-18):
 | 23 | `__Host-` prefix on every app session cookie when `secure` is true (localhost keeps plain names); one forced sign-out per app; check the Payload CMS and FastAPI cookies separately | Platform | M | — | Open |
 | 24 | DMARC: add a `rua=` reporting address (Cloudflare DMARC Management) and `sp=`; review 2–4 weeks, then `quarantine`, then `reject` | Platform | S | Go for quarantine | Approved (reporting) |
 | 25 | CAA records: `issue "letsencrypt.org"` plus the CAs Vercel and Cloudflare need (verify first), and an `iodef` contact | Platform | S | — | Approved |
-| 26 | Security headers: nonce-based CSP in report-only, then enforced; Permissions-Policy; HSTS from 30 days to 1 year after a clean week; preload later | Platform | M | Go to enforce; go to preload | Open |
+| 26 | Security headers: nonce-based CSP in report-only, then enforced; Permissions-Policy; HSTS from 30 days to 1 year after a clean week; preload later | Platform | M | Go to enforce; go to preload | In progress (#2348): per-request nonce CSP in Report-Only on bookings, gmsdash, hr and gaa-admin; nonce `script-src` on auth, account and admin; enforcing, Permissions-Policy and longer HSTS open |
 | 27 | Health checks: every web app serves `/api/health` (cap and gmsdash already do) and Traefik and compose use it; document the API's liveness and readiness probes | Platform | S | — | Partly: catalogue origin and examples updated 2026-10-21 |
 | 28 | `/.well-known/security.txt` (RFC 9116: `Contact`, `Expires` under a year) on barrels.gd and the public apps | Platform | S | Security contact | Open |
 | 29 | Explicit DNS records for every host, then remove the wildcard | Platform | S | — | Open |

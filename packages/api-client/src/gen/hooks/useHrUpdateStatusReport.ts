@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateStatusReport } from "../clients/hrUpdateStatusReport.js";
-import type {
-  HrUpdateStatusReportOptions,
-  HrUpdateStatusReportStatus200,
-  HrUpdateStatusReportStatus400,
-  HrUpdateStatusReportStatus401,
-  HrUpdateStatusReportStatus403,
-  HrUpdateStatusReportStatus404,
-  HrUpdateStatusReportStatus422,
-} from "../models/HrUpdateStatusReport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportCreate } from "../models/StatusReportCreate.js";
+import type { StatusReportPublic } from "../models/StatusReportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateStatusReportOptions = {
+  body: StatusReportCreate;
+  path: {
+    report_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateStatusReportMutationKey = () =>
   [{ url: "/api/v1/hr/status-reports/:report_id" }] as const;
 
 export function hrUpdateStatusReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateStatusReportMutationKey();
   return mutationOptions<
-    HrUpdateStatusReportStatus200,
+    StatusReportPublic,
     ResponseErrorConfig<
-      | HrUpdateStatusReportStatus400
-      | HrUpdateStatusReportStatus401
-      | HrUpdateStatusReportStatus403
-      | HrUpdateStatusReportStatus404
-      | HrUpdateStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateStatusReportOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateStatusReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/status-reports/{report_id}`
  * @description Update a still-DRAFT status report (and its personnel entries) in place. Requires status.report.create permission and ownership.
  * @summary Edit a draft status report
- * {@link /api/v1/hr/status-reports/:report_id}
  */
 export function useHrUpdateStatusReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateStatusReportStatus200,
+      StatusReportPublic,
       ResponseErrorConfig<
-        | HrUpdateStatusReportStatus400
-        | HrUpdateStatusReportStatus401
-        | HrUpdateStatusReportStatus403
-        | HrUpdateStatusReportStatus404
-        | HrUpdateStatusReportStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateStatusReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateStatusReport<TContext>(
   const baseOptions = hrUpdateStatusReportMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateStatusReportStatus200,
+    StatusReportPublic,
     ResponseErrorConfig<
-      | HrUpdateStatusReportStatus400
-      | HrUpdateStatusReportStatus401
-      | HrUpdateStatusReportStatus403
-      | HrUpdateStatusReportStatus404
-      | HrUpdateStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateStatusReportOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateStatusReportStatus200,
+    StatusReportPublic,
     ResponseErrorConfig<
-      | HrUpdateStatusReportStatus400
-      | HrUpdateStatusReportStatus401
-      | HrUpdateStatusReportStatus403
-      | HrUpdateStatusReportStatus404
-      | HrUpdateStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateStatusReportOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateStatusReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateStatusReportStatus200,
+    StatusReportPublic,
     ResponseErrorConfig<
-      | HrUpdateStatusReportStatus400
-      | HrUpdateStatusReportStatus401
-      | HrUpdateStatusReportStatus403
-      | HrUpdateStatusReportStatus404
-      | HrUpdateStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateStatusReportOptions,
     TContext

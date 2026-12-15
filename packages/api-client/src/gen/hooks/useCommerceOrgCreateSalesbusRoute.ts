@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgCreateSalesbusRoute } from "../clients/commerceOrgCreateSalesbusRoute.js";
-import type {
-  CommerceOrgCreateSalesbusRouteOptions,
-  CommerceOrgCreateSalesbusRouteStatus201,
-  CommerceOrgCreateSalesbusRouteStatus400,
-  CommerceOrgCreateSalesbusRouteStatus401,
-  CommerceOrgCreateSalesbusRouteStatus403,
-  CommerceOrgCreateSalesbusRouteStatus404,
-  CommerceOrgCreateSalesbusRouteStatus409,
-  CommerceOrgCreateSalesbusRouteStatus422,
-} from "../models/CommerceOrgCreateSalesbusRoute.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusRouteCreate } from "../models/SalesbusRouteCreate.js";
+import type { SalesbusRoutePublic } from "../models/SalesbusRoutePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgCreateSalesbusRouteOptions = {
+  body: SalesbusRouteCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const commerceOrgCreateSalesbusRouteMutationKey = () =>
   [{ url: "/api/v1/commerce/org/salesbus/routes" }] as const;
@@ -29,19 +33,22 @@ export function commerceOrgCreateSalesbusRouteMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgCreateSalesbusRouteMutationKey();
   return mutationOptions<
-    CommerceOrgCreateSalesbusRouteStatus201,
+    SalesbusRoutePublic,
     ResponseErrorConfig<
-      | CommerceOrgCreateSalesbusRouteStatus400
-      | CommerceOrgCreateSalesbusRouteStatus401
-      | CommerceOrgCreateSalesbusRouteStatus403
-      | CommerceOrgCreateSalesbusRouteStatus404
-      | CommerceOrgCreateSalesbusRouteStatus409
-      | CommerceOrgCreateSalesbusRouteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgCreateSalesbusRouteOptions,
     TContext
@@ -59,27 +66,36 @@ export function commerceOrgCreateSalesbusRouteMutationOptions<
 }
 
 /**
+ * `POST /api/v1/commerce/org/salesbus/routes`
  * @description Adds a route with its stops in driving order. A stop names a customer of this organisation or is free text. Names are unique per organisation.
  * @summary Create van route
- * {@link /api/v1/commerce/org/salesbus/routes}
  */
 export function useCommerceOrgCreateSalesbusRoute<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgCreateSalesbusRouteStatus201,
+      SalesbusRoutePublic,
       ResponseErrorConfig<
-        | CommerceOrgCreateSalesbusRouteStatus400
-        | CommerceOrgCreateSalesbusRouteStatus401
-        | CommerceOrgCreateSalesbusRouteStatus403
-        | CommerceOrgCreateSalesbusRouteStatus404
-        | CommerceOrgCreateSalesbusRouteStatus409
-        | CommerceOrgCreateSalesbusRouteStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CommerceOrgCreateSalesbusRouteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +107,28 @@ export function useCommerceOrgCreateSalesbusRoute<TContext>(
   const baseOptions = commerceOrgCreateSalesbusRouteMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgCreateSalesbusRouteStatus201,
+    SalesbusRoutePublic,
     ResponseErrorConfig<
-      | CommerceOrgCreateSalesbusRouteStatus400
-      | CommerceOrgCreateSalesbusRouteStatus401
-      | CommerceOrgCreateSalesbusRouteStatus403
-      | CommerceOrgCreateSalesbusRouteStatus404
-      | CommerceOrgCreateSalesbusRouteStatus409
-      | CommerceOrgCreateSalesbusRouteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgCreateSalesbusRouteOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgCreateSalesbusRouteStatus201,
+    SalesbusRoutePublic,
     ResponseErrorConfig<
-      | CommerceOrgCreateSalesbusRouteStatus400
-      | CommerceOrgCreateSalesbusRouteStatus401
-      | CommerceOrgCreateSalesbusRouteStatus403
-      | CommerceOrgCreateSalesbusRouteStatus404
-      | CommerceOrgCreateSalesbusRouteStatus409
-      | CommerceOrgCreateSalesbusRouteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgCreateSalesbusRouteOptions,
     TContext
@@ -124,14 +140,14 @@ export function useCommerceOrgCreateSalesbusRoute<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgCreateSalesbusRouteStatus201,
+    SalesbusRoutePublic,
     ResponseErrorConfig<
-      | CommerceOrgCreateSalesbusRouteStatus400
-      | CommerceOrgCreateSalesbusRouteStatus401
-      | CommerceOrgCreateSalesbusRouteStatus403
-      | CommerceOrgCreateSalesbusRouteStatus404
-      | CommerceOrgCreateSalesbusRouteStatus409
-      | CommerceOrgCreateSalesbusRouteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgCreateSalesbusRouteOptions,
     TContext

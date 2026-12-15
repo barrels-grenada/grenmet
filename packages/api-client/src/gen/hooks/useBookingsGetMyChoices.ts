@@ -11,16 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetMyChoices } from "../clients/bookingsGetMyChoices.js";
-import type {
-  BookingsGetMyChoicesOptions,
-  BookingsGetMyChoicesStatus200,
-  BookingsGetMyChoicesStatus401,
-  BookingsGetMyChoicesStatus403,
-  BookingsGetMyChoicesStatus404,
-  BookingsGetMyChoicesStatus422,
-  BookingsGetMyChoicesStatus429,
-} from "../models/BookingsGetMyChoices.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingMyChoices } from "../models/BookingMyChoices.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetMyChoicesOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type BookingsGetMyChoicesStatus429 = ApiError | ErrorMessage;
 
 export const bookingsGetMyChoicesQueryKey = ({
   path,
@@ -29,27 +36,30 @@ export const bookingsGetMyChoicesQueryKey = ({
     { url: "/api/v1/bookings/me/businesses/:slug/choices", params: path },
   ] as const;
 
-type BookingsGetMyChoicesQueryKey = ReturnType<
+export type BookingsGetMyChoicesQueryKey = ReturnType<
   typeof bookingsGetMyChoicesQueryKey
 >;
 
 export function bookingsGetMyChoicesQueryOptions(
   { path }: BookingsGetMyChoicesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsGetMyChoicesQueryKey({ path });
   return queryOptions<
-    BookingsGetMyChoicesStatus200,
+    BookingMyChoices,
     ResponseErrorConfig<
-      | BookingsGetMyChoicesStatus401
-      | BookingsGetMyChoicesStatus403
-      | BookingsGetMyChoicesStatus404
-      | BookingsGetMyChoicesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsGetMyChoicesStatus429
     >,
-    BookingsGetMyChoicesStatus200,
+    BookingMyChoices,
     typeof queryKey
   >({
     queryKey,
@@ -65,13 +75,13 @@ export function bookingsGetMyChoicesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/me/businesses/{slug}/choices`
  * @description For a signed-in person about to book: up to three services they booked with this business before (the latest per service, with the provider used last) and a phone number to prefill. Built only from bookings whose business contact is linked to the caller's account (the same rule as My bookings, ADR-0058); nothing from other customers. Accepts an account token or the bookings app session. Unknown and disabled pages answer 404.
  * @summary What my earlier bookings suggest for my next one with a business
- * {@link /api/v1/bookings/me/businesses/:slug/choices}
  */
 export function useBookingsGetMyChoices<
-  TData = BookingsGetMyChoicesStatus200,
-  TQueryData = BookingsGetMyChoicesStatus200,
+  TData = BookingMyChoices,
+  TQueryData = BookingMyChoices,
   TQueryKey extends QueryKey = BookingsGetMyChoicesQueryKey,
 >(
   {
@@ -84,12 +94,12 @@ export function useBookingsGetMyChoices<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetMyChoicesStatus200,
+        BookingMyChoices,
         ResponseErrorConfig<
-          | BookingsGetMyChoicesStatus401
-          | BookingsGetMyChoicesStatus403
-          | BookingsGetMyChoicesStatus404
-          | BookingsGetMyChoicesStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | BookingsGetMyChoicesStatus429
         >,
         TData,
@@ -98,7 +108,16 @@ export function useBookingsGetMyChoices<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,15 +137,13 @@ export function useBookingsGetMyChoices<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetMyChoicesStatus401
-      | BookingsGetMyChoicesStatus403
-      | BookingsGetMyChoicesStatus404
-      | BookingsGetMyChoicesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsGetMyChoicesStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

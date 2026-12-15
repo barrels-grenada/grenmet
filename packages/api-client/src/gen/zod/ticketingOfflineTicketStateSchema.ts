@@ -5,8 +5,12 @@
 
 import * as z from "zod";
 
-export const ticketingOfflineTicketStateSchema = z
-  .enum(["valid", "void", "admitted"])
-  .describe(
-    "A ticket's state in the offline list: may enter, void, or already in."
-  );
+/**
+ * TicketingOfflineTicketState
+ * A ticket's state in the offline list: may enter, void, or already in.
+ */
+export const ticketingOfflineTicketStateSchema = z.enum([
+  "valid",
+  "void",
+  "admitted",
+]);

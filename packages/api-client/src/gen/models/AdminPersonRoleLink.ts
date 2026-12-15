@@ -5,13 +5,10 @@
 
 /**
  * @description A plain role link (no organisation) held by one person.
- * @type object
  */
 export type AdminPersonRoleLink = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   role_id: string;
   role_name: string;

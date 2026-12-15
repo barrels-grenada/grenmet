@@ -18,12 +18,12 @@ Ops picture: a per-organisation read model kept up to date by integration events
 - An end event (cancelled, expired) sets `active` false; an issue never reopens it, so an end that
   arrives first stays ended. The read also hides items past `valid_until`.
 - An unknown or new event name is ignored (logged at info), never an error.
-  `aviationmet.*_amended` (#2884) needs a handler and a `consumes` entry once it is declared.
+  `aviationmet.*_amended` (#3492): the handler adds the new item and ends the one in `supersedes_id`; only the `consumes` entry waits for the publisher to declare it (add `"amended"` to `_STEPS` in `register.py`).
 - A section whose product the organisation has not switched on is returned empty with
   `enabled: false`. Rows hold titles and times only, no personal details.
-- Incidents section (#2887 slice 2): `incidents.incident_opened`/`incident_closed` feed it through `on_incident` (an opening never reopens a closed item; a reopening publishes nothing yet; exercises publish nothing).
+- Incidents section (#2887 slice 2): `incidents.incident_opened`/`incident_closed`/`incident_reopened` feed it through `on_incident`: the newest step by event time wins (a late older step is ignored; the item's `occurred_at` is the time of the step applied); exercises publish nothing.
 - The ops log section (#2887 slice 3): `opslog.entry_posted` (published for non-private entries only, key = entry id) becomes one item titled with the entry text cut to 200 characters. A section that shows another module's free text needs that module's read key too (`READ_KEYS` in `service.py`: `opslog.entries.read`); without it the section is returned `enabled: false` and empty.
-- Not yet: pruning of old rows, catch-up replay (#2887 slice 4).
+- Upkeep (#2887 slice 4, `maintenance.py`, worker job `maintain_opspicture` hourly at :25, `jobs.py`): `catch_up` replays from the stored events, the outbox rows of the `event:opspicture:*` topics of the last 48 h: dead rows are re-armed (`outbox.rearm`) at most `AUTO_REARMS` (1) times by this job, leaving the rest of `MAX_REARMS` to the operator (a row past that is counted in `refused` and skipped); dead rows that failed terminally (`last_error` `TerminalFailure`) are left dead, and pending rows waiting over an hour (longer than any back-off) are brought forward. A delivered row's payload is cleared, so only rows that never finished can be replayed; erased payloads are skipped. Safe to run repeatedly (receipt plus upserts). `prune` deletes rows 48 h after they ended (`active` false, by `updated_at`), lapsed (`valid_until`) or, for the ops log, were posted; an open item with no end time stays. Not yet: the p95 < 100 ms read check on staging data (not run yet).
 
 ## Tests
 

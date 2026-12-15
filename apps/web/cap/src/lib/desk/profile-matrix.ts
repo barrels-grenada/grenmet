@@ -34,7 +34,7 @@ export const PROFILE_COLOUR_MEANING: Record<GmsColour, string> = {
 
 /**
  * The standard WMO grid, offered as a starting point only. Copied from
- * `WMO_MATRIX` in apps/api/fastapi/src/cap/ibf.py. The API validates every
+ * `WMO_MATRIX` in apps/api/fastapi/src/utils/risk_matrix.py. The API validates every
  * saved grid, and GMS must review it before the version is approved.
  */
 export function wmoStarterMatrix(): CapProfileMatrix {

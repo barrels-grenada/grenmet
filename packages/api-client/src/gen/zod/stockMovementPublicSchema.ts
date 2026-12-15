@@ -6,18 +6,60 @@
 import * as z from "zod";
 import { movementKindSchema } from "./movementKindSchema.js";
 
+/**
+ * StockMovementPublic
+ */
 export const stockMovementPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Item Id
+   */
   item_id: z.uuid(),
+  /**
+   * Sku
+   */
   sku: z.string(),
+  /**
+   * Item Name
+   */
   item_name: z.string(),
+  /**
+   * Location Id
+   */
   location_id: z.uuid(),
+  /**
+   * Location Name
+   */
   location_name: z.string(),
+  /**
+   * MovementKind
+   */
   kind: movementKindSchema,
+  /**
+   * Quantity Delta
+   */
   quantity_delta: z.int(),
+  /**
+   * Balance After
+   */
   balance_after: z.int(),
-  reason: z.union([z.string(), z.null()]),
-  requisition_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Requisition Id
+   */
+  requisition_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created By User Id
+   */
   created_by_user_id: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * FlagResolve
+ */
 export const flagResolveSchema = z.object({
+  /**
+   * Note
+   */
   note: z.string().min(3).max(500),
 });

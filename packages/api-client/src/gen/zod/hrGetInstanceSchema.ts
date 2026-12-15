@@ -8,26 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { workflowInstanceDetailsSchema } from "./workflowInstanceDetailsSchema.js";
 
+/**
+ * Instance Id
+ */
 export const hrGetInstancePathInstanceIdSchema = z.uuid();
 
+/**
+ * WorkflowInstanceDetails
+ */
 export const hrGetInstanceStatus200Schema = workflowInstanceDetailsSchema;
 
-export const hrGetInstanceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetInstanceStatus401Schema = apiErrorSchema;
 
-export const hrGetInstanceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetInstanceStatus403Schema = apiErrorSchema;
 
-export const hrGetInstanceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetInstanceStatus404Schema = apiErrorSchema;
 
-export const hrGetInstanceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetInstanceStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetInstanceResponseSchema = hrGetInstanceStatus200Schema;
 
@@ -39,5 +52,5 @@ export const hrGetInstanceErrorSchema = z.union([
 ]);
 
 export const hrGetInstancePathSchema = z.object({
-  instance_id: z.uuid(),
+  instance_id: hrGetInstancePathInstanceIdSchema,
 });

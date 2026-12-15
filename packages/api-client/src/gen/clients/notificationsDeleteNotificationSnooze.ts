@@ -4,38 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  NotificationsDeleteNotificationSnoozeOptions,
-  NotificationsDeleteNotificationSnoozeResponses,
-} from "../models/NotificationsDeleteNotificationSnooze.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsDeleteNotificationSnoozeResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/notifications/snoozes/{snooze_id}`
  * @description Removes a snooze so the notification resumes. Requires notifications.manage.
  * @summary End a notification snooze
- * {@link /api/v1/notifications/snoozes/:snooze_id}
  */
 export function notificationsDeleteNotificationSnooze<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<NotificationsDeleteNotificationSnoozeOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        snooze_id: string;
+      };
+      query?: {
+        organisation_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<NotificationsDeleteNotificationSnoozeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<NotificationsDeleteNotificationSnoozeResponses, ThrowOnError>
+  >(
+    apiClient<NotificationsDeleteNotificationSnoozeResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/notifications/snoozes/{snooze_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        NotificationsDeleteNotificationSnoozeResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

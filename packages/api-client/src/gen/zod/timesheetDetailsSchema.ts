@@ -7,7 +7,16 @@ import * as z from "zod";
 import { timesheetEntryPublicSchema } from "./timesheetEntryPublicSchema.js";
 import { timesheetPublicSchema } from "./timesheetPublicSchema.js";
 
+/**
+ * TimesheetDetails
+ */
 export const timesheetDetailsSchema = z.object({
+  /**
+   * TimesheetPublic
+   */
   timesheet: timesheetPublicSchema,
+  /**
+   * Entries
+   */
   entries: z.array(timesheetEntryPublicSchema),
 });

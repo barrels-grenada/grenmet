@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetSetupDepartmentsOptions,
-  HrGetSetupDepartmentsResponses,
-} from "../models/HrGetSetupDepartments.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentSetup } from "../models/DepartmentSetup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetSetupDepartmentsResponses = {
+  "200": DepartmentSetup[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/setup/departments`
  * @description List departments, with their organisation, for HR setup. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary List department names for HR setup
- * {@link /api/v1/hr/setup/departments}
  */
 export function hrGetSetupDepartments<ThrowOnError extends boolean = true>(
-  options: Options<HrGetSetupDepartmentsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetSetupDepartmentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetSetupDepartmentsResponses, ThrowOnError>
+  >(
+    apiClient<HrGetSetupDepartmentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/setup/departments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetSetupDepartmentsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

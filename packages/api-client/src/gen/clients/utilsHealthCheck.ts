@@ -4,28 +4,38 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  UtilsHealthCheckOptions,
-  UtilsHealthCheckResponses,
-} from "../models/UtilsHealthCheck.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type UtilsHealthCheckResponses = {
+  "200": boolean;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/utils/health-check/`
  * @description Simple liveness probe; returns 200 if the process is running.
  * @summary Liveness
- * {@link /api/v1/utils/health-check/}
  */
 export function utilsHealthCheck<ThrowOnError extends boolean = true>(
-  options: Options<UtilsHealthCheckOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<UtilsHealthCheckResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<UtilsHealthCheckResponses, ThrowOnError>>(
+    apiClient<UtilsHealthCheckResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/utils/health-check/",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<UtilsHealthCheckResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

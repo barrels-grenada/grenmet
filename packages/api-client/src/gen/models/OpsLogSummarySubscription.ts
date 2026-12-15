@@ -5,7 +5,6 @@
 
 /**
  * @description Whether you get this log's daily summary (bell and email).
- * @type object
  */
 export type OpsLogSummarySubscription = {
   subscribed: boolean;

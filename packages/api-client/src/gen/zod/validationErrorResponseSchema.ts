@@ -6,9 +6,17 @@
 import * as z from "zod";
 import { validationErrorItemSchema } from "./validationErrorItemSchema.js";
 
-export const validationErrorResponseSchema = z
-  .object({
-    detail: z.string().optional().default("Validation error"),
-    errors: z.array(validationErrorItemSchema),
-  })
-  .describe("Validation error envelope returned for malformed requests.");
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const validationErrorResponseSchema = z.object({
+  /**
+   * Detail
+   */
+  detail: z.string().optional().default("Validation error"),
+  /**
+   * Errors
+   */
+  errors: z.array(validationErrorItemSchema),
+});

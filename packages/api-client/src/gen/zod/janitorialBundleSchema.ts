@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { janitorialBundleItemSchema } from "./janitorialBundleItemSchema.js";
 
+/**
+ * JanitorialBundle
+ */
 export const janitorialBundleSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Items
+   */
   items: z.array(janitorialBundleItemSchema),
 });

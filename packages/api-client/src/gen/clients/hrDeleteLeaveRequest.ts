@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrDeleteLeaveRequestOptions,
-  HrDeleteLeaveRequestResponses,
-} from "../models/HrDeleteLeaveRequest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteLeaveRequestResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/hr/leave-requests/{leave_request_id}`
  * @description Delete an own DRAFT leave request. Requires leave.request.create.self permission and ownership.
  * @summary Delete a draft leave request
- * {@link /api/v1/hr/leave-requests/:leave_request_id}
  */
 export function hrDeleteLeaveRequest<ThrowOnError extends boolean = true>(
-  options: Options<HrDeleteLeaveRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        leave_request_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrDeleteLeaveRequestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrDeleteLeaveRequestResponses, ThrowOnError>>(
+    apiClient<HrDeleteLeaveRequestResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/hr/leave-requests/{leave_request_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrDeleteLeaveRequestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

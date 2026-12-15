@@ -6,13 +6,37 @@
 import * as z from "zod";
 import { listingCardPropertiesCurrencyEnumSchema } from "./listingCardPropertiesCurrencyEnumSchema.js";
 
+/**
+ * TierPublic
+ */
 export const tierPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Price Minor
+   */
   price_minor: z.int(),
   currency: listingCardPropertiesCurrencyEnumSchema,
+  /**
+   * Allocation
+   */
   allocation: z.int(),
+  /**
+   * Per Account Limit
+   */
   per_account_limit: z.int().optional().default(4),
+  /**
+   * Remaining
+   */
   remaining: z.int().optional().default(0),
+  /**
+   * Held
+   */
   held: z.int().optional().default(0),
 });

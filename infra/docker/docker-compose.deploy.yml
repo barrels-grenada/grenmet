@@ -63,9 +63,11 @@ services:
       # 18: /var/lib/postgresql) and refuses an image and a volume of different
       # majors (docs/operations/postgres-18-upgrade.md).
       - pgdata:${CORE_POSTGRES_DATA_MOUNT:?Rendered by render-env.py from CORE_POSTGRES_IMAGE}
-      - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
-      - ../postgres/grant-api-runtime.sh:/opt/grenmet/grant-api-runtime.sh:ro
-      - ../postgres/grant-wxproducts-runtime.sh:/opt/grenmet/grant-wxproducts-runtime.sh:ro
+      # core.sh copies these to CORE_DB_SCRIPTS_DIR (default /opt/grenmet/infra/postgres), a
+      # path no other CI job touches; never mount them from the runner workspace (#3917).
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/grant-api-runtime.sh:/opt/grenmet/grant-api-runtime.sh:ro
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/grant-wxproducts-runtime.sh:/opt/grenmet/grant-wxproducts-runtime.sh:ro
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -1268,7 +1270,7 @@ services:
   # ── Database UI (staging only, via COMPOSE_PROFILES=staging) ─────────────────
   adminer:
     logging: *bounded-logging
-    image: adminer:6.3.1@sha256:7fee0b5a0992f5641b47d4dc788468dbf044fd0487a57500b349f135dbd65886
+    image: adminer:6.3.1@sha256:f80d7046f15b716c3f04cd68a3572c649d26a6f1296784c038f4092bb6897ff7
     mem_limit: 128m
     restart: always
     profiles: ["staging"]

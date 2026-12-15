@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PushAccepted
+ */
 export const pushAcceptedSchema = z.object({
+  /**
+   * Message
+   */
   message: z.string(),
 });

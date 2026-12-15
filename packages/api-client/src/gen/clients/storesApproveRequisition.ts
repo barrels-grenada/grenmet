@@ -4,32 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresApproveRequisitionOptions,
-  StoresApproveRequisitionResponses,
-} from "../models/StoresApproveRequisition.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionApprove } from "../models/RequisitionApprove.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresApproveRequisitionResponses = {
+  "200": RequisitionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/requisitions/{requisition_id}/approve`
  * @description Needs stores.approve for the requisition's department; the requester can never approve their own. Quantities may be reduced per line.
  * @summary Approve a submitted requisition
- * {@link /api/v1/stores/requisitions/:requisition_id/approve}
  */
 export function storesApproveRequisition<ThrowOnError extends boolean = true>(
-  options: Options<StoresApproveRequisitionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RequisitionApprove;
+      path: {
+        requisition_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresApproveRequisitionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresApproveRequisitionResponses, ThrowOnError>
+  >(
+    apiClient<StoresApproveRequisitionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/requisitions/{requisition_id}/approve",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<StoresApproveRequisitionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

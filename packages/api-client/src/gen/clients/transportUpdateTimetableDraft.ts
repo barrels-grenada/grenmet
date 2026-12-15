@@ -4,39 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TransportUpdateTimetableDraftOptions,
-  TransportUpdateTimetableDraftResponses,
-} from "../models/TransportUpdateTimetableDraft.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableVersionDetail } from "../models/TimetableVersionDetail.js";
+import type { TimetableVersionUpdate } from "../models/TimetableVersionUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportUpdateTimetableDraftResponses = {
+  "200": TimetableVersionDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `PUT /api/v1/transport/timetable/versions/{version_id}`
  * @description Changes the draft's label, notes and source reference.
  * @summary Update a timetable draft
- * {@link /api/v1/transport/timetable/versions/:version_id}
  */
 export function transportUpdateTimetableDraft<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<TransportUpdateTimetableDraftOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TimetableVersionUpdate;
+      path: {
+        version_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TransportUpdateTimetableDraftResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TransportUpdateTimetableDraftResponses, ThrowOnError>
+  >(
+    apiClient<TransportUpdateTimetableDraftResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/transport/timetable/versions/{version_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TransportUpdateTimetableDraftResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

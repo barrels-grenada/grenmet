@@ -11,16 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOptInToLeaderboard } from "../clients/rewardsOptInToLeaderboard.js";
-import type {
-  RewardsOptInToLeaderboardOptions,
-  RewardsOptInToLeaderboardStatus200,
-  RewardsOptInToLeaderboardStatus400,
-  RewardsOptInToLeaderboardStatus401,
-  RewardsOptInToLeaderboardStatus403,
-  RewardsOptInToLeaderboardStatus404,
-  RewardsOptInToLeaderboardStatus409,
-  RewardsOptInToLeaderboardStatus422,
-} from "../models/RewardsOptInToLeaderboard.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsLeaderboardOptInCreate } from "../models/RewardsLeaderboardOptInCreate.js";
+import type { RewardsLeaderboardOptInPublic } from "../models/RewardsLeaderboardOptInPublic.js";
+import type { ScopeKind } from "../models/ScopeKind.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOptInToLeaderboardOptions = {
+  body: RewardsLeaderboardOptInCreate;
+  path: {
+    scope_kind: ScopeKind;
+    scope_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const rewardsOptInToLeaderboardMutationKey = () =>
   [
@@ -29,19 +34,22 @@ export const rewardsOptInToLeaderboardMutationKey = () =>
 
 export function rewardsOptInToLeaderboardMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOptInToLeaderboardMutationKey();
   return mutationOptions<
-    RewardsOptInToLeaderboardStatus200,
+    RewardsLeaderboardOptInPublic,
     ResponseErrorConfig<
-      | RewardsOptInToLeaderboardStatus400
-      | RewardsOptInToLeaderboardStatus401
-      | RewardsOptInToLeaderboardStatus403
-      | RewardsOptInToLeaderboardStatus404
-      | RewardsOptInToLeaderboardStatus409
-      | RewardsOptInToLeaderboardStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOptInToLeaderboardOptions,
     TContext
@@ -59,27 +67,36 @@ export function rewardsOptInToLeaderboardMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}`
  * @description Consent to appear on the organisation or trail board. Names stay hidden unless show_name is set; otherwise the alias (default 'Anonymous explorer') is shown. Answers 404 while its feature flag is off.
  * @summary Opt in to a leaderboard
- * {@link /api/v1/rewards/me/leaderboard-opt-ins/:scope_kind/:scope_id}
  */
 export function useRewardsOptInToLeaderboard<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOptInToLeaderboardStatus200,
+      RewardsLeaderboardOptInPublic,
       ResponseErrorConfig<
-        | RewardsOptInToLeaderboardStatus400
-        | RewardsOptInToLeaderboardStatus401
-        | RewardsOptInToLeaderboardStatus403
-        | RewardsOptInToLeaderboardStatus404
-        | RewardsOptInToLeaderboardStatus409
-        | RewardsOptInToLeaderboardStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsOptInToLeaderboardOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +108,28 @@ export function useRewardsOptInToLeaderboard<TContext>(
   const baseOptions = rewardsOptInToLeaderboardMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOptInToLeaderboardStatus200,
+    RewardsLeaderboardOptInPublic,
     ResponseErrorConfig<
-      | RewardsOptInToLeaderboardStatus400
-      | RewardsOptInToLeaderboardStatus401
-      | RewardsOptInToLeaderboardStatus403
-      | RewardsOptInToLeaderboardStatus404
-      | RewardsOptInToLeaderboardStatus409
-      | RewardsOptInToLeaderboardStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOptInToLeaderboardOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOptInToLeaderboardStatus200,
+    RewardsLeaderboardOptInPublic,
     ResponseErrorConfig<
-      | RewardsOptInToLeaderboardStatus400
-      | RewardsOptInToLeaderboardStatus401
-      | RewardsOptInToLeaderboardStatus403
-      | RewardsOptInToLeaderboardStatus404
-      | RewardsOptInToLeaderboardStatus409
-      | RewardsOptInToLeaderboardStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOptInToLeaderboardOptions,
     TContext
@@ -124,14 +141,14 @@ export function useRewardsOptInToLeaderboard<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOptInToLeaderboardStatus200,
+    RewardsLeaderboardOptInPublic,
     ResponseErrorConfig<
-      | RewardsOptInToLeaderboardStatus400
-      | RewardsOptInToLeaderboardStatus401
-      | RewardsOptInToLeaderboardStatus403
-      | RewardsOptInToLeaderboardStatus404
-      | RewardsOptInToLeaderboardStatus409
-      | RewardsOptInToLeaderboardStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOptInToLeaderboardOptions,
     TContext

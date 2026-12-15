@@ -4,33 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAccountEmailCodeStartOptions,
-  AuthAccountEmailCodeStartResponses,
-} from "../models/AuthAccountEmailCodeStart.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AccountEmailCodeStart } from "../models/AccountEmailCodeStart.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAccountEmailCodeStartResponses = {
+  "200": Message;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/email-code/start`
  * @description Email a 6-digit code for signing in at auth.barrels.gd. The reply is the same for every address and never waits on mail. A request past the limits (one code per mailbox per minute, five per mailbox per hour, twenty per client per hour) gets the same reply and sends nothing. While the API has AUTH_TURNSTILE_SECRET_KEY set, a Cloudflare Turnstile token (turnstile_token) is needed only on a risk signal the server decides (repeated requests, a flagged network, or no Redis, which always needs it); then a missing or rejected token is 400 "Verification failed" for every address, before any lookup.
  * @summary Send a Barrels account sign-in code
- * {@link /api/v1/auth/email-code/start}
  */
 export function authAccountEmailCodeStart<ThrowOnError extends boolean = true>(
-  options: Options<AuthAccountEmailCodeStartOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AccountEmailCodeStart;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthAccountEmailCodeStartResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAccountEmailCodeStartResponses, ThrowOnError>
+  >(
+    apiClient<AuthAccountEmailCodeStartResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/email-code/start",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAccountEmailCodeStartResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

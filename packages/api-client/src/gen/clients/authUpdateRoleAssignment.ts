@@ -4,32 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthUpdateRoleAssignmentOptions,
-  AuthUpdateRoleAssignmentResponses,
-} from "../models/AuthUpdateRoleAssignment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { UserRoleAssignmentUpdate } from "../models/UserRoleAssignmentUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateRoleAssignmentResponses = {
+  "200": UserRoleAssignmentPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Update a user-role assignment (within active user.manage scope).
+ * `PATCH /api/v1/auth/role-assignments/{assignment_id}`
+ * @description Update a user-role assignment (within active user.roles.assign scope).
  * @summary Update role assignment
- * {@link /api/v1/auth/role-assignments/:assignment_id}
  */
 export function authUpdateRoleAssignment<ThrowOnError extends boolean = true>(
-  options: Options<AuthUpdateRoleAssignmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UserRoleAssignmentUpdate;
+      path: {
+        assignment_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthUpdateRoleAssignmentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthUpdateRoleAssignmentResponses, ThrowOnError>
+  >(
+    apiClient<AuthUpdateRoleAssignmentResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/auth/role-assignments/{assignment_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthUpdateRoleAssignmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

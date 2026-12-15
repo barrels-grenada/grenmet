@@ -5,8 +5,13 @@
 
 import * as z from "zod";
 
-export const emailChangeCodeRequestSchema = z
-  .object({
-    email: z.email(),
-  })
-  .describe("The new address a code is sent to (#3083).");
+/**
+ * EmailChangeCodeRequest
+ * The new address a code is sent to (#3083).
+ */
+export const emailChangeCodeRequestSchema = z.object({
+  /**
+   * Email
+   */
+  email: z.email(),
+});

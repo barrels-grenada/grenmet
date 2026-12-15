@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsUpdatePartyOptions,
-  IncidentsUpdatePartyResponses,
-} from "../models/IncidentsUpdateParty.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentPartyPublic } from "../models/IncidentPartyPublic.js";
+import type { IncidentPartyUpdate } from "../models/IncidentPartyUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsUpdatePartyResponses = {
+  "200": IncidentPartyPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/incidents/org/incidents/{incident_id}/parties/{party_id}`
  * @description Only the fields sent change; the earlier values stay in the history.
  * @summary Correct a person's details
- * {@link /api/v1/incidents/org/incidents/:incident_id/parties/:party_id}
  */
 export function incidentsUpdateParty<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsUpdatePartyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentPartyUpdate;
+      path: {
+        incident_id: string;
+        party_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsUpdatePartyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<IncidentsUpdatePartyResponses, ThrowOnError>>(
+    apiClient<IncidentsUpdatePartyResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/incidents/org/incidents/{incident_id}/parties/{party_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsUpdatePartyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthListAssignableRolesOptions,
-  AuthListAssignableRolesResponses,
-} from "../models/AuthListAssignableRoles.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RolesPublic } from "../models/RolesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthListAssignableRolesResponses = {
+  "200": RolesPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/org/roles`
  * @description Needs `auth.roles.read` for the organisation (403 otherwise). Lists only ordinary roles within the caller's own delegation ceiling there, the same rule a role assignment is checked against, so it never shows a role the caller could not grant. Superusers see every ordinary role.
  * @summary List the roles you may assign in an organisation
- * {@link /api/v1/auth/org/roles}
  */
 export function authListAssignableRoles<ThrowOnError extends boolean = true>(
-  options: Options<AuthListAssignableRolesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        organisation_id: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthListAssignableRolesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthListAssignableRolesResponses, ThrowOnError>
+  >(
+    apiClient<AuthListAssignableRolesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/org/roles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthListAssignableRolesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

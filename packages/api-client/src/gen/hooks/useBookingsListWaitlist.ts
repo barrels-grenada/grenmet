@@ -11,46 +11,57 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListWaitlist } from "../clients/bookingsListWaitlist.js";
-import type {
-  BookingsListWaitlistOptions,
-  BookingsListWaitlistStatus200,
-  BookingsListWaitlistStatus400,
-  BookingsListWaitlistStatus401,
-  BookingsListWaitlistStatus403,
-  BookingsListWaitlistStatus404,
-  BookingsListWaitlistStatus422,
-} from "../models/BookingsListWaitlist.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistList } from "../models/BookingWaitlistList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListWaitlistOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    service_id: string;
+    wanted_on: string;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsListWaitlistQueryKey = ({
   query,
-}: Omit<BookingsListWaitlistOptions, "headers">) =>
+  headers,
+}: Omit<BookingsListWaitlistOptions, "headers"> & {
+  headers?: BookingsListWaitlistOptions["headers"];
+}) =>
   [
     { url: "/api/v1/bookings/org/waitlist" },
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsListWaitlistQueryKey = ReturnType<
+export type BookingsListWaitlistQueryKey = ReturnType<
   typeof bookingsListWaitlistQueryKey
 >;
 
 export function bookingsListWaitlistQueryOptions(
   { query, headers }: BookingsListWaitlistOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListWaitlistQueryKey({ query });
+  const queryKey = bookingsListWaitlistQueryKey({ query, headers });
   return queryOptions<
-    BookingsListWaitlistStatus200,
+    BookingWaitlistList,
     ResponseErrorConfig<
-      | BookingsListWaitlistStatus400
-      | BookingsListWaitlistStatus401
-      | BookingsListWaitlistStatus403
-      | BookingsListWaitlistStatus404
-      | BookingsListWaitlistStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BookingsListWaitlistStatus200,
+    BookingWaitlistList,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +78,13 @@ export function bookingsListWaitlistQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/waitlist`
  * @description Every waitlist entry for one service and local date, in join order, with its status and how many mails it got. `enabled` tells Studio whether the business takes waitlist requests.
  * @summary List the waitlist for a day
- * {@link /api/v1/bookings/org/waitlist}
  */
 export function useBookingsListWaitlist<
-  TData = BookingsListWaitlistStatus200,
-  TQueryData = BookingsListWaitlistStatus200,
+  TData = BookingWaitlistList,
+  TQueryData = BookingWaitlistList,
   TQueryKey extends QueryKey = BookingsListWaitlistQueryKey,
 >(
   {
@@ -90,13 +101,9 @@ export function useBookingsListWaitlist<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsListWaitlistStatus200,
+        BookingWaitlistList,
         ResponseErrorConfig<
-          | BookingsListWaitlistStatus400
-          | BookingsListWaitlistStatus401
-          | BookingsListWaitlistStatus403
-          | BookingsListWaitlistStatus404
-          | BookingsListWaitlistStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +111,16 @@ export function useBookingsListWaitlist<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +143,9 @@ export function useBookingsListWaitlist<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListWaitlistStatus400
-      | BookingsListWaitlistStatus401
-      | BookingsListWaitlistStatus403
-      | BookingsListWaitlistStatus404
-      | BookingsListWaitlistStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

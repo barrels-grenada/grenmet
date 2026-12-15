@@ -7,7 +7,6 @@ export type FlagResolve = {
   /**
    * @minLength 3
    * @maxLength 500
-   * @type string
    */
   note: string;
 };

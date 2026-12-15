@@ -5,8 +5,30 @@
 
 import * as z from "zod";
 
+/**
+ * AppEmailCodeStart
+ */
 export const appEmailCodeStartSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
-  first_name: z.union([z.string().max(100), z.null()]).optional(),
-  last_name: z.union([z.string().max(100), z.null()]).optional(),
+  /**
+   * First Name
+   */
+  first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
+  last_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Terms Version
+   */
+  terms_version: z.union([z.string().max(20), z.null().nullable()]).optional(),
+  /**
+   * Privacy Version
+   */
+  privacy_version: z
+    .union([z.string().max(20), z.null().nullable()])
+    .optional(),
 });

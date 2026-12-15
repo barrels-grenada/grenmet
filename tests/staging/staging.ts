@@ -6,9 +6,11 @@ import {
 } from "@playwright/test";
 import { claimTotp } from "../kit/totp";
 import {
+  type AccessApp,
   accessHeadersFor,
   type CloudflareAccessCredentials,
-  routeEventsRequest,
+  parseSetCookie,
+  routeAccessRequest,
 } from "./access-headers";
 import {
   conditionsFor,
@@ -61,12 +63,11 @@ export interface StagingOptions {
    */
   networkProfile: NetworkProfileName;
   /**
-   * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The files
-   * hold the emailed sign-in code and the authenticator secret; never printed.
+   * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The file
+   * holds the authenticator secret; never printed.
    */
   printixRehearsal:
     | {
-        emailCodeFile: string;
         totpFile: string;
         /** PRINTIX_SECOND_GATE_BROWSER: "webkit" (default) or "chromium". */
         secondGateBrowser: "webkit" | "chromium";
@@ -151,38 +152,67 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   basicAuth: [undefined, { option: true }],
   cloudflareAccess: [undefined, { option: true }],
   eventsAccess: [false, { option: true }],
-  // Adds the Access headers to requests for the Events origin, and only in the
-  // journeys that opt in (eventsAccess). The request is made with Node's fetch, not
-  // a Playwright request, so no Playwright log can hold the headers; see
-  // routeEventsRequest for the redirect and error rules.
+  // Adds the Access headers to requests for an Access-gated app's origin, and
+  // only in the journeys that opt in (eventsAccess). The request
+  // is made with Node's fetch, not a Playwright request, so no Playwright log can
+  // hold the headers; see routeAccessRequest for the redirect and error rules.
+  // The GMS Dashboard keeps its Set-Cookie values (the signed-in journey needs
+  // its session); they are stored on the context, never printed.
   accessHeaders: [
-    async ({ context, cloudflareAccess, eventsAccess, stagingDomain }, use) => {
-      if (
-        eventsAccess &&
-        accessHeadersFor(
-          `https://events.${stagingDomain}/`,
-          stagingDomain,
-          cloudflareAccess
-        )
-      ) {
+    async (
+      { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
+      use
+    ) => {
+      const gated: {
+        app: AccessApp;
+        credentials: CloudflareAccessCredentials | undefined;
+        enabled: boolean;
+      }[] = [
+        { app: "events", credentials: cloudflareAccess, enabled: eventsAccess },
+      ];
+      for (const { app, credentials, enabled } of gated) {
+        if (
+          !(
+            enabled &&
+            accessHeadersFor(
+              `https://${app}.${stagingDomain}/`,
+              stagingDomain,
+              credentials,
+              app
+            )
+          )
+        ) {
+          continue;
+        }
         await context.route(
-          `https://events.${stagingDomain}/**`,
+          `https://${app}.${stagingDomain}/**`,
           async (route) => {
             const request = route.request();
-            const decision = await routeEventsRequest(
+            const decision = await routeAccessRequest(
               {
                 url: request.url(),
                 method: request.method(),
                 headers: request.headers(),
                 body: request.postDataBuffer(),
               },
-              { domain: stagingDomain, credentials: cloudflareAccess }
+              {
+                app,
+                domain: stagingDomain,
+                credentials,
+                // The staging basic-auth gate is Traefik's; the Worker has none.
+                basicAuth,
+              }
             );
             if (decision.kind === "fallback") {
               await route.fallback();
             } else if (decision.kind === "abort") {
               await route.abort("failed").catch(() => undefined);
             } else {
+              const cookies = decision.setCookies.flatMap((value) => {
+                const cookie = parseSetCookie(value, request.url());
+                return cookie ? [cookie] : [];
+              });
+              if (cookies.length > 0) await context.addCookies(cookies);
               await route.fulfill({
                 status: decision.status,
                 headers: decision.headers,
@@ -264,6 +294,26 @@ export async function openPasswordSignIn(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until React has attached to the sign-in form. The form is a server
+ * action form: a click before hydration submits it natively, which reloads the
+ * same password URL with empty fields and no authenticator step ever appears
+ * (#3731). React stores its props on the DOM node once it has hydrated it.
+ */
+async function waitForFormHydration(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const form = document.querySelector("#password")?.closest("form");
+      return (
+        !!form &&
+        Object.keys(form).some((key) => key.startsWith("__reactProps$"))
+      );
+    },
+    undefined,
+    { timeout: STEP_TIMEOUT_MS }
+  );
+}
+
+/**
  * Signs in by password from the sign-in page and clicks Sign in. Confirms the
  * Email value stuck before submitting, so a lost keystroke fails here, not as
  * a browser "fill out this field" tooltip. When the account has two-step
@@ -274,6 +324,9 @@ export async function signInWithPassword(
   account: StagingAccount
 ): Promise<void> {
   await openPasswordSignIn(page);
+  // Before filling: hydration can reset a controlled field, and a click before
+  // it submits the form natively.
+  await waitForFormHydration(page);
   const email = page.getByLabel(EMAIL).first();
   await fillSecret(email, account.email, "the email field");
   await expect(email).toHaveValue(account.email);
@@ -345,3 +398,26 @@ async function enterAuthenticatorCode(
 const AUTHENTICATOR_CODE = /^authenticator code$/iu;
 const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
 const STEP_TIMEOUT_MS = 15_000;
+
+const AUTH_HOST_URL = /^https:\/\/auth\./u;
+
+/**
+ * Opens an app's own sign-in entry (a page that sends a signed-out visitor to
+ * the auth host), signs in by password, and waits until the browser is back on
+ * the app's host. The caller then opens the page it wants, so each journey's
+ * assertions start from a known URL.
+ */
+export async function signInThroughApp(
+  page: Page,
+  account: StagingAccount,
+  stagingDomain: string,
+  app: string,
+  entryPath: string
+): Promise<void> {
+  await page.goto(host(stagingDomain, app, entryPath));
+  await expect(page).toHaveURL(AUTH_HOST_URL);
+  await signInWithPassword(page, account);
+  await page.waitForURL((url) => url.hostname === `${app}.${stagingDomain}`, {
+    timeout: 30_000,
+  });
+}

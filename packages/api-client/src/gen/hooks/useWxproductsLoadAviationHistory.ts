@@ -11,15 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsLoadAviationHistory } from "../clients/wxproductsLoadAviationHistory.js";
-import type {
-  WxproductsLoadAviationHistoryOptions,
-  WxproductsLoadAviationHistoryStatus200,
-  WxproductsLoadAviationHistoryStatus401,
-  WxproductsLoadAviationHistoryStatus403,
-  WxproductsLoadAviationHistoryStatus422,
-  WxproductsLoadAviationHistoryStatus503,
-} from "../models/WxproductsLoadAviationHistory.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { AviationHistory } from "../models/AviationHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadAviationHistoryOptions = {
+  body?: never;
+  path: {
+    draft_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsLoadAviationHistoryQueryKey = ({
   path,
@@ -31,26 +37,26 @@ export const wxproductsLoadAviationHistoryQueryKey = ({
     },
   ] as const;
 
-type WxproductsLoadAviationHistoryQueryKey = ReturnType<
+export type WxproductsLoadAviationHistoryQueryKey = ReturnType<
   typeof wxproductsLoadAviationHistoryQueryKey
 >;
 
 export function wxproductsLoadAviationHistoryQueryOptions(
   { path }: WxproductsLoadAviationHistoryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsLoadAviationHistoryQueryKey({ path });
   return queryOptions<
-    WxproductsLoadAviationHistoryStatus200,
+    AviationHistory,
     ResponseErrorConfig<
-      | WxproductsLoadAviationHistoryStatus401
-      | WxproductsLoadAviationHistoryStatus403
-      | WxproductsLoadAviationHistoryStatus422
-      | WxproductsLoadAviationHistoryStatus503
+      ApiError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
-    WxproductsLoadAviationHistoryStatus200,
+    AviationHistory,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +72,13 @@ export function wxproductsLoadAviationHistoryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/aviation/drafts/{draft_id}/history`
  * @description Returns the recorded revisions of an aviation product draft in revision order.
  * @summary List aviation draft history
- * {@link /api/v1/wxproducts/aviation/drafts/:draft_id/history}
  */
 export function useWxproductsLoadAviationHistory<
-  TData = WxproductsLoadAviationHistoryStatus200,
-  TQueryData = WxproductsLoadAviationHistoryStatus200,
+  TData = AviationHistory,
+  TQueryData = AviationHistory,
   TQueryKey extends QueryKey = WxproductsLoadAviationHistoryQueryKey,
 >(
   {
@@ -85,12 +91,9 @@ export function useWxproductsLoadAviationHistory<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsLoadAviationHistoryStatus200,
+        AviationHistory,
         ResponseErrorConfig<
-          | WxproductsLoadAviationHistoryStatus401
-          | WxproductsLoadAviationHistoryStatus403
-          | WxproductsLoadAviationHistoryStatus422
-          | WxproductsLoadAviationHistoryStatus503
+          ApiError | AuthoringError | ValidationErrorResponse | AuthoringError
         >,
         TData,
         TQueryData,
@@ -98,7 +101,16 @@ export function useWxproductsLoadAviationHistory<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,14 +131,9 @@ export function useWxproductsLoadAviationHistory<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsLoadAviationHistoryStatus401
-      | WxproductsLoadAviationHistoryStatus403
-      | WxproductsLoadAviationHistoryStatus422
-      | WxproductsLoadAviationHistoryStatus503
+      ApiError | AuthoringError | ValidationErrorResponse | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

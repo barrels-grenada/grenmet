@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsClaimTicketsOptions,
-  EventsClaimTicketsResponses,
-} from "../models/EventsClaimTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrderCreate } from "../models/OrderCreate.js";
+import type { OrderPublic } from "../models/OrderPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsClaimTicketsResponses = {
+  "201": OrderPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/events/listings/{slug}/orders`
  * @description Claim tickets as the signed-in member. Free tiers issue tickets at once. A paid tier creates the order as `pending_payment`, holds the stock until `payment_expires_at` and returns `checkout_url` (null when the organiser records the payment by hand); the tickets appear once the payment is captured. Each tier has an allocation and a per-account limit. An optional `Idempotency-Key` header makes a retry return the same order (a different request with the same key is 409). While the API has EVENTS_TURNSTILE_ENABLED (separate from the TURNSTILE_ENABLED switch of the other public forms), a missing or rejected Cloudflare Turnstile token (`turnstile_token`) is 400 "Verification failed" before anything is held; a replay of an order already started with the same `Idempotency-Key` is not checked again.
  * @summary Claim or order tickets
- * {@link /api/v1/events/listings/:slug/orders}
  */
 export function eventsClaimTickets<ThrowOnError extends boolean = true>(
-  options: Options<EventsClaimTicketsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrderCreate;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: {
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsClaimTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsClaimTicketsResponses, ThrowOnError>>(
+    apiClient<EventsClaimTicketsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/listings/{slug}/orders",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsClaimTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgSaveSettingsOptions,
-  CommerceOrgSaveSettingsResponses,
-} from "../models/CommerceOrgSaveSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VatSettingsPublic } from "../models/VatSettingsPublic.js";
+import type { VatSettingsUpdate } from "../models/VatSettingsUpdate.js";
+
+type CommerceOrgSaveSettingsResponses = {
+  "200": VatSettingsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/commerce/org/settings`
  * @description Replaces the whole settings record: VAT registration, the standard rate (basis points) and the registration number. A full replacement, not a patch: an omitted standard rate resets to 1500 (15%), and an omitted registration number clears it. Receipts show VAT only while registered.
  * @summary Save commerce settings
- * {@link /api/v1/commerce/org/settings}
  */
 export function commerceOrgSaveSettings<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgSaveSettingsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: VatSettingsUpdate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgSaveSettingsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgSaveSettingsResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgSaveSettingsResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/commerce/org/settings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgSaveSettingsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

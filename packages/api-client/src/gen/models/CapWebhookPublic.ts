@@ -7,28 +7,21 @@ import type { CapIntegrationStatus } from "./CapIntegrationStatus.js";
 
 /**
  * @description A webhook as staff see it. The signing secret is not part of this shape.
- * @type object
  */
 export type CapWebhookPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   url: string;
   status: CapIntegrationStatus;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

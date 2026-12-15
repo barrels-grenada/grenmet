@@ -7,7 +7,6 @@ import type { FeatureFlagAudience } from "./FeatureFlagAudience.js";
 
 /**
  * @description Partial update; send ``null`` to clear a nullable field. The key is immutable.
- * @type object
  */
 export type FeatureFlagUpdate = {
   description?: string | null;

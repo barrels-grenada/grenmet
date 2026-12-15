@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthStepUpSessionOptions,
-  AuthStepUpSessionResponses,
-} from "../models/AuthStepUpSession.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StepUpPublic } from "../models/StepUpPublic.js";
+import type { StepUpRequest } from "../models/StepUpRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthStepUpSessionResponses = {
+  "200": StepUpPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError;
+};
 
 /**
+ * `POST /api/v1/auth/sessions/me/step-up`
  * @description Verify a current authenticator code on a barrels-admin session that already passed two-step sign-in. Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.
  * @summary Step up this admin session
- * {@link /api/v1/auth/sessions/me/step-up}
  */
 export function authStepUpSession<ThrowOnError extends boolean = true>(
-  options: Options<AuthStepUpSessionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StepUpRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthStepUpSessionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthStepUpSessionResponses, ThrowOnError>>(
+    apiClient<AuthStepUpSessionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/sessions/me/step-up",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthStepUpSessionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

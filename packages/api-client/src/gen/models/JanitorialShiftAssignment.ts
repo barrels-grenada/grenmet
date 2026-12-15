@@ -7,22 +7,16 @@ import type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./Janitorial
 
 export type JanitorialShiftAssignment = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   workDate: string;
   shiftPatternId: number;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   staffId: string;
   zoneId: number;

@@ -7,13 +7,25 @@ import * as z from "zod";
 import { rosterRulesPublicSchema } from "./rosterRulesPublicSchema.js";
 import { ruleViolationPublicSchema } from "./ruleViolationPublicSchema.js";
 
-export const shiftSwapRuleCheckPublicSchema = z
-  .object({
-    shift_swap_id: z.uuid(),
-    rules: rosterRulesPublicSchema,
-    violations: z.array(ruleViolationPublicSchema),
-    count: z.int(),
-  })
-  .describe(
-    "Warn-only rule breaches the exchange would introduce, never blocking it."
-  );
+/**
+ * ShiftSwapRuleCheckPublic
+ * Warn-only rule breaches the exchange would introduce, never blocking it.
+ */
+export const shiftSwapRuleCheckPublicSchema = z.object({
+  /**
+   * Shift Swap Id
+   */
+  shift_swap_id: z.uuid(),
+  /**
+   * RosterRulesPublic
+   */
+  rules: rosterRulesPublicSchema,
+  /**
+   * Violations
+   */
+  violations: z.array(ruleViolationPublicSchema),
+  /**
+   * Count
+   */
+  count: z.int(),
+});

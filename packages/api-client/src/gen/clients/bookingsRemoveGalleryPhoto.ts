@@ -4,33 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsRemoveGalleryPhotoOptions,
-  BookingsRemoveGalleryPhotoResponses,
-} from "../models/BookingsRemoveGalleryPhoto.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRemoveGalleryPhotoResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/bookings/org/gallery/{photo_id}`
  * @description Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within about an hour, and the file is permanently deleted within 25 hours. A member needs `bookings.gallery.remove` (owners and admins hold it).
  * @summary Remove a gallery photograph
- * {@link /api/v1/bookings/org/gallery/:photo_id}
  */
 export function bookingsRemoveGalleryPhoto<ThrowOnError extends boolean = true>(
-  options: Options<BookingsRemoveGalleryPhotoOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        photo_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsRemoveGalleryPhotoResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsRemoveGalleryPhotoResponses, ThrowOnError>
+  >(
+    apiClient<BookingsRemoveGalleryPhotoResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/bookings/org/gallery/{photo_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsRemoveGalleryPhotoResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

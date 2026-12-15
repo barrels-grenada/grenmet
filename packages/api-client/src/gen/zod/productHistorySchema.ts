@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { productHistoryEntrySchema } from "./productHistoryEntrySchema.js";
 
+/**
+ * ProductHistory
+ */
 export const productHistorySchema = z.object({
+  /**
+   * History
+   */
   history: z.array(productHistoryEntrySchema),
 });

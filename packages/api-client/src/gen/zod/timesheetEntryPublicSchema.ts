@@ -7,23 +7,69 @@ import * as z from "zod";
 import { overtimeBandPublicSchema } from "./overtimeBandPublicSchema.js";
 import { rosterAvailabilitySchema } from "./rosterAvailabilitySchema.js";
 
+/**
+ * TimesheetEntryPublic
+ */
 export const timesheetEntryPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Timesheet Id
+   */
   timesheet_id: z.uuid(),
+  /**
+   * Entry Date
+   */
   entry_date: z.iso.date(),
-  shift_code: z.union([z.string(), z.null()]).optional(),
-  roster_assignment_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Shift Code
+   */
+  shift_code: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Roster Assignment Id
+   */
+  roster_assignment_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Roster Hours
+   */
   roster_hours: z.string(),
+  /**
+   * Actual Hours
+   */
   actual_hours: z.string(),
+  /**
+   * Total Hours
+   */
   total_hours: z.string(),
+  /**
+   * Overtime Hours
+   */
   overtime_hours: z.string(),
+  /**
+   * Break Hours
+   */
   break_hours: z.string(),
+  /**
+   * Hours Worked
+   */
   hours_worked: z.string(),
+  /**
+   * Medical Certificate Attached
+   */
   medical_certificate_attached: z.boolean(),
-  comments: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Comments
+   */
+  comments: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * RosterAvailability
+   */
   availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),
-  overtime_bands: z
-    .array(overtimeBandPublicSchema)
-    .optional()
-    .describe("Overtime hours by rate multiplier (hours only, no pay)."),
+  /**
+   * Overtime Bands
+   * Overtime hours by rate multiplier (hours only, no pay).
+   */
+  overtime_bands: z.array(overtimeBandPublicSchema).optional(),
 });

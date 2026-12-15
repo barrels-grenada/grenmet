@@ -5,8 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * BookingWorkingPeriodIn
+ */
 export const bookingWorkingPeriodInSchema = z.object({
-  weekday: z.int().min(0).max(6).describe("Monday = 0"),
+  /**
+   * Weekday
+   * Monday = 0
+   */
+  weekday: z.int().min(0).max(6),
+  /**
+   * Start Time
+   */
   start_time: z.iso.time(),
+  /**
+   * End Time
+   */
   end_time: z.iso.time(),
 });

@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { notificationsGetNotificationSettings } from "../clients/notificationsGetNotificationSettings.js";
-import type {
-  NotificationsGetNotificationSettingsOptions,
-  NotificationsGetNotificationSettingsStatus200,
-  NotificationsGetNotificationSettingsStatus401,
-  NotificationsGetNotificationSettingsStatus403,
-  NotificationsGetNotificationSettingsStatus422,
-} from "../models/NotificationsGetNotificationSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationSettingsPublic } from "../models/NotificationSettingsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsGetNotificationSettingsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const notificationsGetNotificationSettingsQueryKey = ({
   query,
@@ -28,25 +34,24 @@ export const notificationsGetNotificationSettingsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type NotificationsGetNotificationSettingsQueryKey = ReturnType<
+export type NotificationsGetNotificationSettingsQueryKey = ReturnType<
   typeof notificationsGetNotificationSettingsQueryKey
 >;
 
 export function notificationsGetNotificationSettingsQueryOptions(
   { query }: NotificationsGetNotificationSettingsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = notificationsGetNotificationSettingsQueryKey({ query });
   return queryOptions<
-    NotificationsGetNotificationSettingsStatus200,
-    ResponseErrorConfig<
-      | NotificationsGetNotificationSettingsStatus401
-      | NotificationsGetNotificationSettingsStatus403
-      | NotificationsGetNotificationSettingsStatus422
-    >,
-    NotificationsGetNotificationSettingsStatus200,
+    NotificationSettingsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    NotificationSettingsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +67,13 @@ export function notificationsGetNotificationSettingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/notifications/settings`
  * @description Every notification with its effective settings for the organisation. Requires notifications.manage.
  * @summary Read organisation notification settings
- * {@link /api/v1/notifications/settings}
  */
 export function useNotificationsGetNotificationSettings<
-  TData = NotificationsGetNotificationSettingsStatus200,
-  TQueryData = NotificationsGetNotificationSettingsStatus200,
+  TData = NotificationSettingsPublic,
+  TQueryData = NotificationSettingsPublic,
   TQueryKey extends QueryKey = NotificationsGetNotificationSettingsQueryKey,
 >(
   {
@@ -81,19 +86,24 @@ export function useNotificationsGetNotificationSettings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        NotificationsGetNotificationSettingsStatus200,
-        ResponseErrorConfig<
-          | NotificationsGetNotificationSettingsStatus401
-          | NotificationsGetNotificationSettingsStatus403
-          | NotificationsGetNotificationSettingsStatus422
-        >,
+        NotificationSettingsPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,14 +128,8 @@ export function useNotificationsGetNotificationSettings<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | NotificationsGetNotificationSettingsStatus401
-      | NotificationsGetNotificationSettingsStatus403
-      | NotificationsGetNotificationSettingsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

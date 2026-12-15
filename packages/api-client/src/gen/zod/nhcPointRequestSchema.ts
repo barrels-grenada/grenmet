@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * NhcPointRequest
+ */
 export const nhcPointRequestSchema = z.object({
+  /**
+   * Edition Id
+   */
   edition_id: z.uuid(),
+  /**
+   * Latitude
+   */
   latitude: z.number().min(-90).max(90),
+  /**
+   * Longitude
+   */
   longitude: z.number().min(-180).max(180),
 });

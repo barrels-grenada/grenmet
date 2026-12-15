@@ -5,14 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * ReviewDayResult
+ */
 export const reviewDayResultSchema = z.object({
-  reviewed: z.int().describe("Records marked by this request."),
-  skipped_own: z
-    .int()
-    .describe(
-      "Left alone: recorded by the reviewer (a different person reviews)."
-    ),
-  skipped_already: z
-    .int()
-    .describe("Left alone: already reviewed (reviewed or query)."),
+  /**
+   * Reviewed
+   * Records marked by this request.
+   */
+  reviewed: z.int(),
+  /**
+   * Skipped Own
+   * Left alone: recorded by the reviewer (a different person reviews).
+   */
+  skipped_own: z.int(),
+  /**
+   * Skipped Already
+   * Left alone: already reviewed (reviewed or query).
+   */
+  skipped_already: z.int(),
+  /**
+   * Skipped Changed
+   * Left alone: saved or added after the reviewer loaded the day (only when `seen` was sent); open the day again to review them.
+   */
+  skipped_changed: z.int().optional().default(0),
 });

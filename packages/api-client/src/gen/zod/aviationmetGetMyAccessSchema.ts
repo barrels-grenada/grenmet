@@ -8,38 +8,50 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { aviationAccessSchema } from "./aviationAccessSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const aviationmetGetMyAccessHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const aviationmetGetMyAccessStatus200Schema =
-  aviationAccessSchema.describe(
-    "The ``aviationmet.*`` keys the caller holds in the organisation (sorted)."
-  );
+/**
+ * AviationAccess
+ * The ``aviationmet.*`` keys the caller holds in the organisation (sorted).
+ */
+export const aviationmetGetMyAccessStatus200Schema = aviationAccessSchema;
 
-export const aviationmetGetMyAccessStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetGetMyAccessStatus400Schema = apiErrorSchema;
 
-export const aviationmetGetMyAccessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetGetMyAccessStatus401Schema = apiErrorSchema;
 
-export const aviationmetGetMyAccessStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetGetMyAccessStatus403Schema = apiErrorSchema;
 
-export const aviationmetGetMyAccessStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetGetMyAccessStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const aviationmetGetMyAccessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const aviationmetGetMyAccessResponseSchema =
   aviationmetGetMyAccessStatus200Schema;
@@ -53,10 +65,6 @@ export const aviationmetGetMyAccessErrorSchema = z.union([
 ]);
 
 export const aviationmetGetMyAccessHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    aviationmetGetMyAccessHeaderXBarrelsOrganisationSchema,
 });

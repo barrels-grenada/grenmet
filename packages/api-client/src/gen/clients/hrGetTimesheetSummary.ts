@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetTimesheetSummaryOptions,
-  HrGetTimesheetSummaryResponses,
-} from "../models/HrGetTimesheetSummary.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetSummaryByShift } from "../models/TimesheetSummaryByShift.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTimesheetSummaryResponses = {
+  "200": TimesheetSummaryByShift;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/timesheets/{timesheet_id}/summary`
  * @description Return hours aggregated by shift code. Owner, explicitly named reviewer, or timesheet.read.department within the filing department. Employee transfers do not change historical access.
  * @summary Get timesheet summary by shift
- * {@link /api/v1/hr/timesheets/:timesheet_id/summary}
  */
 export function hrGetTimesheetSummary<ThrowOnError extends boolean = true>(
-  options: Options<HrGetTimesheetSummaryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        timesheet_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetTimesheetSummaryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetTimesheetSummaryResponses, ThrowOnError>
+  >(
+    apiClient<HrGetTimesheetSummaryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/timesheets/{timesheet_id}/summary",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetTimesheetSummaryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -57,11 +57,10 @@ export const SITES: Site[] = [
   {
     name: "docs",
     host: { kind: "staging", app: "docs" },
-    home: { path: "/", heading: /met office documentation/iu },
-    inner: {
-      path: "/authentication",
-      heading: /signing in and account security/iu,
-    },
+    // docs.barrels.gd carries Barrels documentation only; the GMS guides moved
+    // to gms.barrels.gd/docs and their old paths 301 there (#2908).
+    home: { path: "/", heading: /barrels documentation/iu },
+    inner: { path: "/search", heading: /search the documentation/iu },
   },
   {
     // "/admin" sends a signed-out visitor to the Barrels sign-in; the CMS has

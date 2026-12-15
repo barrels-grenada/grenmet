@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListServices } from "../clients/bookingsListServices.js";
-import type {
-  BookingsListServicesOptions,
-  BookingsListServicesStatus200,
-  BookingsListServicesStatus400,
-  BookingsListServicesStatus401,
-  BookingsListServicesStatus403,
-  BookingsListServicesStatus404,
-  BookingsListServicesStatus422,
-} from "../models/BookingsListServices.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingServicePublic } from "../models/BookingServicePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const bookingsListServicesQueryKey = () =>
-  [{ url: "/api/v1/bookings/org/services" }] as const;
+type BookingsListServicesOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type BookingsListServicesQueryKey = ReturnType<
+type BookingsListServicesStatus200 = BookingServicePublic[];
+
+export const bookingsListServicesQueryKey = ({
+  headers,
+}: Omit<BookingsListServicesOptions, "headers"> & {
+  headers?: BookingsListServicesOptions["headers"];
+} = {}) => [{ url: "/api/v1/bookings/org/services" }] as const;
+
+export type BookingsListServicesQueryKey = ReturnType<
   typeof bookingsListServicesQueryKey
 >;
 
 export function bookingsListServicesQueryOptions(
   { headers }: BookingsListServicesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListServicesQueryKey();
+  const queryKey = bookingsListServicesQueryKey({ headers });
   return queryOptions<
     BookingsListServicesStatus200,
     ResponseErrorConfig<
-      | BookingsListServicesStatus400
-      | BookingsListServicesStatus401
-      | BookingsListServicesStatus403
-      | BookingsListServicesStatus404
-      | BookingsListServicesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsListServicesStatus200,
     typeof queryKey
@@ -61,9 +69,9 @@ export function bookingsListServicesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/services`
  * @description All services, active and inactive, in menu order.
  * @summary List my services
- * {@link /api/v1/bookings/org/services}
  */
 export function useBookingsListServices<
   TData = BookingsListServicesStatus200,
@@ -82,11 +90,7 @@ export function useBookingsListServices<
       QueryObserverOptions<
         BookingsListServicesStatus200,
         ResponseErrorConfig<
-          | BookingsListServicesStatus400
-          | BookingsListServicesStatus401
-          | BookingsListServicesStatus403
-          | BookingsListServicesStatus404
-          | BookingsListServicesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useBookingsListServices<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,7 +116,8 @@ export function useBookingsListServices<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? bookingsListServicesQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? bookingsListServicesQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -115,15 +129,9 @@ export function useBookingsListServices<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListServicesStatus400
-      | BookingsListServicesStatus401
-      | BookingsListServicesStatus403
-      | BookingsListServicesStatus404
-      | BookingsListServicesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * ConsentPurpose
+ */
 export const consentPurposeSchema = z.enum([
   "marketing",
   "service",

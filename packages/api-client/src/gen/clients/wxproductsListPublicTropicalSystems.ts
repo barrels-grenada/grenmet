@@ -4,37 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsListPublicTropicalSystemsOptions,
-  WxproductsListPublicTropicalSystemsResponses,
-} from "../models/WxproductsListPublicTropicalSystems.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemPublicList } from "../models/TropicalSystemPublicList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsListPublicTropicalSystemsResponses = {
+  "200": TropicalSystemPublicList;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/public/tropical-systems`
  * @description Anonymous list of active tracked systems that appear in a published outlook, each with its latest published entry. Drafts are never shown.
  * @summary List active tropical systems
- * {@link /api/v1/wxproducts/public/tropical-systems}
  */
 export function wxproductsListPublicTropicalSystems<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    WxproductsListPublicTropicalSystemsOptions,
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
     ThrowOnError
   > = {}
 ): Unwrappable<
   RequestResult<WxproductsListPublicTropicalSystemsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsListPublicTropicalSystemsResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsListPublicTropicalSystemsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/public/tropical-systems",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsListPublicTropicalSystemsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

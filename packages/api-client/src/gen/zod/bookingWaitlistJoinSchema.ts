@@ -6,30 +6,55 @@
 import * as z from "zod";
 import { bookingWaitlistWindowSchema } from "./bookingWaitlistWindowSchema.js";
 
-export const bookingWaitlistJoinSchema = z
-  .object({
-    service_id: z.uuid(),
-    wanted_on: z.iso.date().describe("The local date to wait for."),
-    window: bookingWaitlistWindowSchema
-      .optional()
-      .default("any")
-      .describe(
-        "The part of the day a waitlist customer will take (local time)."
-      ),
-    provider_id: z
-      .union([z.uuid(), z.null()])
-      .optional()
-      .describe("Omit to be told about any provider."),
-    customer_name: z.string().min(1).max(120),
-    customer_email: z.email().max(254),
-    customer_phone: z.union([z.string().max(40), z.null()]).optional(),
-    email_proof: z
-      .union([z.string().max(1024), z.null()])
-      .optional()
-      .describe(
-        "Proof from `waitlist/email-code/confirm`, after the code was emailed by `waitlist/email-code`. Bound to this email, service and date; single use. A signed-in account that already vouches for `customer_email` needs none, but only while Cloudflare Turnstile is reachable; otherwise the proof is always needed."
-      ),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
-    website: z.union([z.string().max(200), z.null()]).optional(),
-  })
-  .describe("A customer's request to be told when a time opens on one date.");
+/**
+ * BookingWaitlistJoin
+ * A customer's request to be told when a time opens on one date.
+ */
+export const bookingWaitlistJoinSchema = z.object({
+  /**
+   * Service Id
+   */
+  service_id: z.uuid(),
+  /**
+   * Wanted On
+   * The local date to wait for.
+   */
+  wanted_on: z.iso.date(),
+  /**
+   * BookingWaitlistWindow
+   * The part of the day a waitlist customer will take (local time).
+   */
+  window: bookingWaitlistWindowSchema.optional().default("any"),
+  /**
+   * Provider Id
+   * Omit to be told about any provider.
+   */
+  provider_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Customer Name
+   */
+  customer_name: z.string().min(1).max(120),
+  /**
+   * Customer Email
+   */
+  customer_email: z.email().max(254),
+  /**
+   * Customer Phone
+   */
+  customer_phone: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  /**
+   * Email Proof
+   * Proof from `waitlist/email-code/confirm`, after the code was emailed by `waitlist/email-code`. Bound to this email, service and date; single use. A signed-in account that already vouches for `customer_email` needs none, but only while Cloudflare Turnstile is reachable; otherwise the proof is always needed.
+   */
+  email_proof: z.union([z.string().max(1024), z.null().nullable()]).optional(),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
+  /**
+   * Website
+   */
+  website: z.union([z.string().max(200), z.null().nullable()]).optional(),
+});

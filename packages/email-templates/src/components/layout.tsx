@@ -276,6 +276,66 @@ function CodeBlock({ code }: { code: string }) {
   );
 }
 
+function LinkFallback({
+  accent,
+  href,
+}: {
+  accent: string;
+  href: string | null;
+}) {
+  if (!href) return null;
+  return (
+    <p style={{ ...quietText, margin: "0 0 16px" }}>
+      If the button does not work, copy this link into your browser:
+      <br />
+      <Link
+        href={href}
+        style={{
+          color: accent,
+          wordBreak: "break-all",
+          textDecoration: "underline",
+        }}
+      >
+        {href}
+      </Link>
+    </p>
+  );
+}
+
+function QuietNote({
+  accent,
+  link,
+  linkHref,
+  text,
+}: {
+  accent: string;
+  link: { label: string } | null;
+  linkHref: string | null;
+  text: string | null | undefined;
+}) {
+  if (!text) return null;
+  return (
+    <p style={{ ...quietText, margin: "16px 0 0" }}>
+      {text}
+      {link ? (
+        <>
+          {" "}
+          <Link
+            href={linkHref ?? undefined}
+            style={{
+              color: accent,
+              fontWeight: "bold",
+              textDecoration: "underline",
+            }}
+          >
+            {link.label}
+          </Link>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
 export function EmailLayout(props: EmailLayoutProps) {
   const accent = safeAccent(props.accent);
   const paragraphs = props.paragraphs ?? [];
@@ -395,48 +455,18 @@ export function EmailLayout(props: EmailLayoutProps) {
                             primary={false}
                           />
                         ))}
-                        {fallback ? (
-                          <p style={{ ...quietText, margin: "0 0 16px" }}>
-                            If the button does not work, copy this link into
-                            your browser:
-                            <br />
-                            <Link
-                              href={fallback}
-                              style={{
-                                color: accent,
-                                wordBreak: "break-all",
-                                textDecoration: "underline",
-                              }}
-                            >
-                              {fallback}
-                            </Link>
-                          </p>
-                        ) : null}
+                        <LinkFallback accent={accent} href={fallback} />
                         {(props.policy ?? []).map((line) => (
                           <p key={line} style={policyText}>
                             {line}
                           </p>
                         ))}
-                        {props.quiet ? (
-                          <p style={{ ...quietText, margin: "16px 0 0" }}>
-                            {props.quiet}
-                            {quietLink ? (
-                              <>
-                                {" "}
-                                <Link
-                                  href={quietHref ?? undefined}
-                                  style={{
-                                    color: accent,
-                                    fontWeight: "bold",
-                                    textDecoration: "underline",
-                                  }}
-                                >
-                                  {quietLink.label}
-                                </Link>
-                              </>
-                            ) : null}
-                          </p>
-                        ) : null}
+                        <QuietNote
+                          accent={accent}
+                          link={quietLink}
+                          linkHref={quietHref}
+                          text={props.quiet}
+                        />
                         <hr
                           style={{
                             border: 0,

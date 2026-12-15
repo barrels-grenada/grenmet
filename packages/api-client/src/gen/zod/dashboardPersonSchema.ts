@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * DashboardPerson
+ */
 export const dashboardPersonSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Department
+   */
   department: z.string(),
+  /**
+   * Shift
+   */
   shift: z.string(),
 });

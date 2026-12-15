@@ -9,17 +9,14 @@ export type WorkflowConfigurationInput = {
   /**
    * @minLength 2
    * @maxLength 150
-   * @type string
    */
   name: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   allow_self_approval?: boolean;
   /**
    * @default true
-   * @type boolean | undefined
    */
   require_distinct_approvers?: boolean;
   steps: WorkflowStepTemplateCreate[];

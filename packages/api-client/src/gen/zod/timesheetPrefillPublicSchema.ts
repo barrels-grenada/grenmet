@@ -7,12 +7,36 @@ import * as z from "zod";
 import { timesheetPrefillEntrySchema } from "./timesheetPrefillEntrySchema.js";
 import { timesheetPrefillHolidaySchema } from "./timesheetPrefillHolidaySchema.js";
 
+/**
+ * TimesheetPrefillPublic
+ */
 export const timesheetPrefillPublicSchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Department Id
+   */
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Period
+   */
   period: z.string(),
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
+  /**
+   * Roster Published
+   */
   roster_published: z.boolean(),
+  /**
+   * Entries
+   */
   entries: z.array(timesheetPrefillEntrySchema),
+  /**
+   * Holidays
+   */
   holidays: z.array(timesheetPrefillHolidaySchema).optional().default([]),
 });

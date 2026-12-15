@@ -7,22 +7,55 @@ import * as z from "zod";
 import { grenadaAddressSchema } from "./grenadaAddressSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
-export const accountProfilePublicSchema = z
-  .object({
-    email: z.string(),
-    first_name: z.string(),
-    last_name: z.string(),
-    name_is_placeholder: z.boolean(),
-    phone: z.union([z.string(), z.null()]).optional(),
-    title: z.union([titleSchema, z.null()]).optional(),
-    middle_name: z.union([z.string(), z.null()]).optional(),
-    date_of_birth: z.union([z.iso.date(), z.null()]).optional(),
-    kid_safe_defaults: z.boolean().optional().default(true),
-    date_of_birth_ever_set: z.boolean().optional().default(false),
-    address: z.union([grenadaAddressSchema, z.null()]).optional(),
-    preferred_name: z.union([z.string(), z.null()]).optional(),
-    onboarding_skipped: z.boolean().optional().default(false),
-  })
-  .describe(
-    "The signed-in person's own profile fields, for the account app's checklist."
-  );
+/**
+ * AccountProfilePublic
+ * The signed-in person's own profile fields, for the account app's checklist.
+ */
+export const accountProfilePublicSchema = z.object({
+  /**
+   * Email
+   */
+  email: z.string(),
+  /**
+   * First Name
+   */
+  first_name: z.string(),
+  /**
+   * Last Name
+   */
+  last_name: z.string(),
+  /**
+   * Name Is Placeholder
+   */
+  name_is_placeholder: z.boolean(),
+  /**
+   * Phone
+   */
+  phone: z.union([z.string(), z.null().nullable()]).optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Date Of Birth
+   */
+  date_of_birth: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Kid Safe Defaults
+   */
+  kid_safe_defaults: z.boolean().optional().default(true),
+  /**
+   * Date Of Birth Ever Set
+   */
+  date_of_birth_ever_set: z.boolean().optional().default(false),
+  address: z.union([grenadaAddressSchema, z.null().nullable()]).optional(),
+  /**
+   * Preferred Name
+   */
+  preferred_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Onboarding Skipped
+   */
+  onboarding_skipped: z.boolean().optional().default(false),
+});

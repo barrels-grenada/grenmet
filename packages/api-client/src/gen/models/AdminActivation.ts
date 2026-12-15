@@ -5,19 +5,15 @@
 
 /**
  * @description The operator vouches for the exact address they saw on the account.
- * @type object
  */
 export type AdminActivation = {
   /**
    * @minLength 10
    * @maxLength 500
-   * @type string
    */
   reason: string;
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   expected_email: string;
 };

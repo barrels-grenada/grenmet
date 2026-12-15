@@ -9,16 +9,24 @@ import { preferencesUnsubscribeRequestSchema } from "./preferencesUnsubscribeReq
 import { subscriptionPreferencesSchema } from "./subscriptionPreferencesSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SubscriptionPreferences
+ */
 export const subscriptionsUnsubscribeOneListStatus200Schema =
   subscriptionPreferencesSchema;
 
-export const subscriptionsUnsubscribeOneListStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsUnsubscribeOneListStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsUnsubscribeOneListStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsUnsubscribeOneListResponseSchema =
   subscriptionsUnsubscribeOneListStatus200Schema;
@@ -28,7 +36,9 @@ export const subscriptionsUnsubscribeOneListErrorSchema = z.union([
   subscriptionsUnsubscribeOneListStatus422Schema,
 ]);
 
+/**
+ * PreferencesUnsubscribeRequest
+ * The signed token from a mail, and the one list to stop.
+ */
 export const subscriptionsUnsubscribeOneListBodySchema =
-  preferencesUnsubscribeRequestSchema.describe(
-    "The signed token from a mail, and the one list to stop."
-  );
+  preferencesUnsubscribeRequestSchema;

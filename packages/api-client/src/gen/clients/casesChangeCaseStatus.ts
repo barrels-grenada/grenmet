@@ -4,30 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesChangeCaseStatusOptions,
-  CasesChangeCaseStatusResponses,
-} from "../models/CasesChangeCaseStatus.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseDetail } from "../models/CaseDetail.js";
+import type { CaseStatusChange } from "../models/CaseStatusChange.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesChangeCaseStatusResponses = {
+  "200": CaseDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/status`
  * @description Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the close key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.
  * @summary Move a case to another stage
- * {@link /api/v1/cases/org/:programme/cases/:case_id/status}
  */
 export function casesChangeCaseStatus<ThrowOnError extends boolean = true>(
-  options: Options<CasesChangeCaseStatusOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CaseStatusChange;
+      path: {
+        case_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesChangeCaseStatusResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CasesChangeCaseStatusResponses, ThrowOnError>
+  >(
+    apiClient<CasesChangeCaseStatusResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/status",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CasesChangeCaseStatusResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

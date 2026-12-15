@@ -4,31 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListEmployeeDeductionsOptions,
-  HrListEmployeeDeductionsResponses,
-} from "../models/HrListEmployeeDeductions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDeductionsPublic } from "../models/EmployeeDeductionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListEmployeeDeductionsResponses = {
+  "200": EmployeeDeductionsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/employee-deductions`
  * @description Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
  * @summary List employee deduction enrolments
- * {@link /api/v1/hr/payroll/employee-deductions}
  */
 export function hrListEmployeeDeductions<ThrowOnError extends boolean = true>(
-  options: Options<HrListEmployeeDeductionsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        organisation_id: string;
+        user_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListEmployeeDeductionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrListEmployeeDeductionsResponses, ThrowOnError>
+  >(
+    apiClient<HrListEmployeeDeductionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/employee-deductions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrListEmployeeDeductionsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

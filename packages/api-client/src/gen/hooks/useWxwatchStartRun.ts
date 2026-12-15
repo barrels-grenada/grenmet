@@ -11,24 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxwatchStartRun } from "../clients/wxwatchStartRun.js";
-import type {
-  WxwatchStartRunOptions,
-  WxwatchStartRunStatus200,
-  WxwatchStartRunStatus422,
-} from "../models/WxwatchStartRun.js";
+import type { RunInput } from "../models/RunInput.js";
+import type { RunResult } from "../models/RunResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchStartRunOptions = {
+  body: RunInput;
+  path?: never;
+  query?: never;
+  headers?: {
+    authorization?: string | null;
+  };
+};
 
 export const wxwatchStartRunMutationKey = () =>
   [{ url: "/api/v1/wxwatch/runs" }] as const;
 
 export function wxwatchStartRunMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxwatchStartRunMutationKey();
   return mutationOptions<
-    WxwatchStartRunStatus200,
-    ResponseErrorConfig<WxwatchStartRunStatus422>,
+    RunResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchStartRunOptions,
     TContext
   >({
@@ -45,20 +55,29 @@ export function wxwatchStartRunMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxwatch/runs`
  * @description Opens an authenticated worker ingestion run for a configured weather-image source.
  * @summary Start an archive ingestion run
- * {@link /api/v1/wxwatch/runs}
  */
 export function useWxwatchStartRun<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxwatchStartRunStatus200,
-      ResponseErrorConfig<WxwatchStartRunStatus422>,
+      RunResult,
+      ResponseErrorConfig<ValidationErrorResponse>,
       WxwatchStartRunOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -70,15 +89,15 @@ export function useWxwatchStartRun<TContext>(
   const baseOptions = wxwatchStartRunMutationOptions(
     config
   ) as UseMutationOptions<
-    WxwatchStartRunStatus200,
-    ResponseErrorConfig<WxwatchStartRunStatus422>,
+    RunResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchStartRunOptions,
     TContext
   >;
 
   return useMutation<
-    WxwatchStartRunStatus200,
-    ResponseErrorConfig<WxwatchStartRunStatus422>,
+    RunResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchStartRunOptions,
     TContext
   >(
@@ -89,8 +108,8 @@ export function useWxwatchStartRun<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxwatchStartRunStatus200,
-    ResponseErrorConfig<WxwatchStartRunStatus422>,
+    RunResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchStartRunOptions,
     TContext
   >;

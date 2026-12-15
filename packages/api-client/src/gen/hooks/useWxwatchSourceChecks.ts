@@ -11,16 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchSourceChecks } from "../clients/wxwatchSourceChecks.js";
-import type {
-  WxwatchSourceChecksOptions,
-  WxwatchSourceChecksStatus200,
-  WxwatchSourceChecksStatus401,
-  WxwatchSourceChecksStatus403,
-  WxwatchSourceChecksStatus404,
-  WxwatchSourceChecksStatus422,
-  WxwatchSourceChecksStatus503,
-} from "../models/WxwatchSourceChecks.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcSourceCheck } from "../models/NhcSourceCheck.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchSourceChecksOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    edition_ids: string[];
+  };
+  headers?: never;
+};
+
+type WxwatchSourceChecksStatus200 = NhcSourceCheck[];
 
 export const wxwatchSourceChecksQueryKey = ({
   query,
@@ -30,25 +36,24 @@ export const wxwatchSourceChecksQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxwatchSourceChecksQueryKey = ReturnType<
+export type WxwatchSourceChecksQueryKey = ReturnType<
   typeof wxwatchSourceChecksQueryKey
 >;
 
 export function wxwatchSourceChecksQueryOptions(
   { query }: WxwatchSourceChecksOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchSourceChecksQueryKey({ query });
   return queryOptions<
     WxwatchSourceChecksStatus200,
     ResponseErrorConfig<
-      | WxwatchSourceChecksStatus401
-      | WxwatchSourceChecksStatus403
-      | WxwatchSourceChecksStatus404
-      | WxwatchSourceChecksStatus422
-      | WxwatchSourceChecksStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchSourceChecksStatus200,
     typeof queryKey
@@ -66,9 +71,9 @@ export function wxwatchSourceChecksQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/nhc/source-checks`
  * @description Identify newer editions without changing authored content or publications.
  * @summary Check selected NHC sources
- * {@link /api/v1/wxwatch/nhc/source-checks}
  */
 export function useWxwatchSourceChecks<
   TData = WxwatchSourceChecksStatus200,
@@ -87,11 +92,7 @@ export function useWxwatchSourceChecks<
       QueryObserverOptions<
         WxwatchSourceChecksStatus200,
         ResponseErrorConfig<
-          | WxwatchSourceChecksStatus401
-          | WxwatchSourceChecksStatus403
-          | WxwatchSourceChecksStatus404
-          | WxwatchSourceChecksStatus422
-          | WxwatchSourceChecksStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
         >,
         TData,
         TQueryData,
@@ -99,7 +100,16 @@ export function useWxwatchSourceChecks<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,15 +131,9 @@ export function useWxwatchSourceChecks<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxwatchSourceChecksStatus401
-      | WxwatchSourceChecksStatus403
-      | WxwatchSourceChecksStatus404
-      | WxwatchSourceChecksStatus422
-      | WxwatchSourceChecksStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

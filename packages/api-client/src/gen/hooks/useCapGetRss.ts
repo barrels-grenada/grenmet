@@ -11,26 +11,27 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetRss } from "../clients/capGetRss.js";
-import type {
-  CapGetRssStatus200,
-  CapGetRssStatus422,
-} from "../models/CapGetRss.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const capGetRssQueryKey = () => [{ url: "/api/cap/rss.xml" }] as const;
 
-type CapGetRssQueryKey = ReturnType<typeof capGetRssQueryKey>;
+export type CapGetRssQueryKey = ReturnType<typeof capGetRssQueryKey>;
 
 export function capGetRssQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetRssQueryKey();
   return queryOptions<
-    CapGetRssStatus200,
-    ResponseErrorConfig<CapGetRssStatus422>,
-    CapGetRssStatus200,
+    Blob,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    Blob,
     typeof queryKey
   >({
     queryKey,
@@ -45,27 +46,36 @@ export function capGetRssQueryOptions(
 }
 
 /**
+ * `GET /api/cap/rss.xml`
  * @description Returns active Actual public CAP alerts and Actual Cancel messages published in the last 24 hours as RSS 2.0.
  * @summary Get the public CAP RSS feed
- * {@link /api/cap/rss.xml}
  */
 export function useCapGetRss<
-  TData = CapGetRssStatus200,
-  TQueryData = CapGetRssStatus200,
+  TData = Blob,
+  TQueryData = Blob,
   TQueryKey extends QueryKey = CapGetRssQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetRssStatus200,
-        ResponseErrorConfig<CapGetRssStatus422>,
+        Blob,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,11 +90,9 @@ export function useCapGetRss<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<TData, ResponseErrorConfig<CapGetRssStatus422>> & {
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
     queryKey: TQueryKey;
   };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

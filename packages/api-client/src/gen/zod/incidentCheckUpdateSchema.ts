@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentCheckUpdate
+ */
 export const incidentCheckUpdateSchema = z.object({
+  /**
+   * Done
+   */
   done: z.boolean(),
 });

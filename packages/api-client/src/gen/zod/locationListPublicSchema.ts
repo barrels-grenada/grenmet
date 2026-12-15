@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { locationPublicSchema } from "./locationPublicSchema.js";
 
+/**
+ * LocationListPublic
+ */
 export const locationListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(locationPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

@@ -7,7 +7,6 @@ export type ContactMerge = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   drop_contact_id: string;
 };

@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsUnblockMemberOptions,
-  EventsUnblockMemberResponses,
-} from "../models/EventsUnblockMember.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUnblockMemberResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `DELETE /api/v1/events/blocks/{handle}`
  * @description Remove a block. Idempotent.
  * @summary Unblock a member
- * {@link /api/v1/events/blocks/:handle}
  */
 export function eventsUnblockMember<ThrowOnError extends boolean = true>(
-  options: Options<EventsUnblockMemberOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        handle: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsUnblockMemberResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsUnblockMemberResponses, ThrowOnError>>(
+    apiClient<EventsUnblockMemberResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/events/blocks/{handle}",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsUnblockMemberResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

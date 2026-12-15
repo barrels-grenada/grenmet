@@ -5,21 +5,17 @@
 
 export type NhcPointRequest = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   edition_id: string;
   /**
    * @minimum -90
    * @maximum 90
-   * @type number
    */
   latitude: number;
   /**
    * @minimum -180
    * @maximum 180
-   * @type number
    */
   longitude: number;
 };

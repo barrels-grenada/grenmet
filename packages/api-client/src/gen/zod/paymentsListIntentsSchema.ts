@@ -9,59 +9,85 @@ import { intentStatusSchema } from "./intentStatusSchema.js";
 import { paymentIntentListPublicSchema } from "./paymentIntentListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Status
+ */
 export const paymentsListIntentsQueryStatusSchema = z
-  .union([intentStatusSchema, z.null()])
+  .union([intentStatusSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Source Type
+ */
 export const paymentsListIntentsQuerySourceTypeSchema = z
-  .union([z.string().max(60), z.null()])
+  .union([z.string().max(60), z.null().nullable()])
   .optional();
 
+/**
+ * Source Id
+ */
 export const paymentsListIntentsQuerySourceIdSchema = z
-  .union([z.string().max(120), z.null()])
+  .union([z.string().max(120), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const paymentsListIntentsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const paymentsListIntentsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsListIntentsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaymentIntentListPublic
+ */
 export const paymentsListIntentsStatus200Schema = paymentIntentListPublicSchema;
 
-export const paymentsListIntentsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsListIntentsStatus400Schema = apiErrorSchema;
 
-export const paymentsListIntentsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsListIntentsStatus401Schema = apiErrorSchema;
 
-export const paymentsListIntentsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsListIntentsStatus403Schema = apiErrorSchema;
 
-export const paymentsListIntentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const paymentsListIntentsStatus422Schema = validationErrorResponseSchema;
 
 export const paymentsListIntentsResponseSchema =
   paymentsListIntentsStatus200Schema;
@@ -74,30 +100,13 @@ export const paymentsListIntentsErrorSchema = z.union([
 ]);
 
 export const paymentsListIntentsQuerySchema = z.object({
-  status: z.union([intentStatusSchema, z.null()]).optional(),
-  source_type: z.union([z.string().max(60), z.null()]).optional(),
-  source_id: z.union([z.string().max(120), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: paymentsListIntentsQueryStatusSchema,
+  source_type: paymentsListIntentsQuerySourceTypeSchema,
+  source_id: paymentsListIntentsQuerySourceIdSchema,
+  page: paymentsListIntentsQueryPageSchema,
+  size: paymentsListIntentsQuerySizeSchema,
 });
 
 export const paymentsListIntentsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": paymentsListIntentsHeaderXBarrelsOrganisationSchema,
 });

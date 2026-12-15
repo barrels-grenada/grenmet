@@ -7,7 +7,13 @@ import * as z from "zod";
 import { legacyStoredProductSchema } from "./legacyStoredProductSchema.js";
 import { outlookStoredProductSchema } from "./outlookStoredProductSchema.js";
 
+/**
+ * AuthoredProducts
+ */
 export const authoredProductsSchema = z.object({
+  /**
+   * Products
+   */
   products: z.array(
     z.discriminatedUnion("kind", [
       outlookStoredProductSchema.extend({

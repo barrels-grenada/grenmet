@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingScanExportStatus
+ */
 export const ticketingScanExportStatusSchema = z.enum([
   "queued",
   "building",

@@ -11,35 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppEmailCodeStart } from "../clients/authAppEmailCodeStart.js";
-import type {
-  AuthAppEmailCodeStartOptions,
-  AuthAppEmailCodeStartStatus200,
-  AuthAppEmailCodeStartStatus400,
-  AuthAppEmailCodeStartStatus403,
-  AuthAppEmailCodeStartStatus404,
-  AuthAppEmailCodeStartStatus422,
-  AuthAppEmailCodeStartStatus429,
-  AuthAppEmailCodeStartStatus503,
-} from "../models/AuthAppEmailCodeStart.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppEmailCodeStart } from "../models/AppEmailCodeStart.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppEmailCodeStartStatus429 = ApiError | ErrorMessage;
+
+type AuthAppEmailCodeStartOptions = {
+  body: AppEmailCodeStart;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppEmailCodeStartMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/email-code/start" }] as const;
 
 export function authAppEmailCodeStartMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppEmailCodeStartMutationKey();
   return mutationOptions<
-    AuthAppEmailCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppEmailCodeStartStatus400
-      | AuthAppEmailCodeStartStatus403
-      | AuthAppEmailCodeStartStatus404
-      | AuthAppEmailCodeStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppEmailCodeStartStatus429
-      | AuthAppEmailCodeStartStatus503
+      | unknown
     >,
     AuthAppEmailCodeStartOptions,
     TContext
@@ -57,27 +67,37 @@ export function authAppEmailCodeStartMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/email-code/start`
  * @description Send a 6-digit code. The reply is the same for every address and never waits on mail. A request past the limits gets the same reply and sends nothing.
  * @summary Send an email sign-in code
- * {@link /api/v1/auth/apps/:app/email-code/start}
  */
 export function useAuthAppEmailCodeStart<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppEmailCodeStartStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthAppEmailCodeStartStatus400
-        | AuthAppEmailCodeStartStatus403
-        | AuthAppEmailCodeStartStatus404
-        | AuthAppEmailCodeStartStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppEmailCodeStartStatus429
-        | AuthAppEmailCodeStartStatus503
+        | unknown
       >,
       AuthAppEmailCodeStartOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +109,30 @@ export function useAuthAppEmailCodeStart<TContext>(
   const baseOptions = authAppEmailCodeStartMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppEmailCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppEmailCodeStartStatus400
-      | AuthAppEmailCodeStartStatus403
-      | AuthAppEmailCodeStartStatus404
-      | AuthAppEmailCodeStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppEmailCodeStartStatus429
-      | AuthAppEmailCodeStartStatus503
+      | unknown
     >,
     AuthAppEmailCodeStartOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppEmailCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppEmailCodeStartStatus400
-      | AuthAppEmailCodeStartStatus403
-      | AuthAppEmailCodeStartStatus404
-      | AuthAppEmailCodeStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppEmailCodeStartStatus429
-      | AuthAppEmailCodeStartStatus503
+      | unknown
     >,
     AuthAppEmailCodeStartOptions,
     TContext
@@ -122,14 +144,15 @@ export function useAuthAppEmailCodeStart<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppEmailCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppEmailCodeStartStatus400
-      | AuthAppEmailCodeStartStatus403
-      | AuthAppEmailCodeStartStatus404
-      | AuthAppEmailCodeStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppEmailCodeStartStatus429
-      | AuthAppEmailCodeStartStatus503
+      | unknown
     >,
     AuthAppEmailCodeStartOptions,
     TContext

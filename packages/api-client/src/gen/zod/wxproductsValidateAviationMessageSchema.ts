@@ -10,19 +10,30 @@ import { aviationValidationRequestSchema } from "./aviationValidationRequestSche
 import { aviationValidationResponseSchema } from "./aviationValidationResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * AviationValidationResponse
+ */
 export const wxproductsValidateAviationMessageStatus200Schema =
   aviationValidationResponseSchema;
 
-export const wxproductsValidateAviationMessageStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxproductsValidateAviationMessageStatus401Schema = apiErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsValidateAviationMessageStatus403Schema =
   authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsValidateAviationMessageStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const wxproductsValidateAviationMessageResponseSchema =
   wxproductsValidateAviationMessageStatus200Schema;
@@ -33,7 +44,9 @@ export const wxproductsValidateAviationMessageErrorSchema = z.union([
   wxproductsValidateAviationMessageStatus422Schema,
 ]);
 
+/**
+ * AviationValidationRequest
+ * A coded message to check; same fields as a draft, nothing is saved.
+ */
 export const wxproductsValidateAviationMessageBodySchema =
-  aviationValidationRequestSchema.describe(
-    "A coded message to check; same fields as a draft, nothing is saved."
-  );
+  aviationValidationRequestSchema;

@@ -9,25 +9,42 @@ import { timetableVersionCreateSchema } from "./timetableVersionCreateSchema.js"
 import { timetableVersionDetailSchema } from "./timetableVersionDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TimetableVersionDetail
+ */
 export const transportCreateTimetableDraftStatus201Schema =
   timetableVersionDetailSchema;
 
-export const transportCreateTimetableDraftStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateTimetableDraftStatus401Schema = apiErrorSchema;
 
-export const transportCreateTimetableDraftStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateTimetableDraftStatus403Schema = apiErrorSchema;
 
-export const transportCreateTimetableDraftStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateTimetableDraftStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const transportCreateTimetableDraftStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const transportCreateTimetableDraftStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportCreateTimetableDraftStatus503Schema = apiErrorSchema;
 
 export const transportCreateTimetableDraftResponseSchema =
   transportCreateTimetableDraftStatus201Schema;
@@ -40,5 +57,8 @@ export const transportCreateTimetableDraftErrorSchema = z.union([
   transportCreateTimetableDraftStatus503Schema,
 ]);
 
+/**
+ * TimetableVersionCreate
+ */
 export const transportCreateTimetableDraftBodySchema =
   timetableVersionCreateSchema;

@@ -7,20 +7,65 @@ import * as z from "zod";
 import { payPeriodStatusSchema } from "./payPeriodStatusSchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
+/**
+ * PayPeriodPublic
+ */
 export const payPeriodPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Calendar Id
+   */
   calendar_id: z.uuid(),
+  /**
+   * Calendar Name
+   */
   calendar_name: z.string(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Start Date
+   */
   start_date: z.iso.date(),
+  /**
+   * End Date
+   */
   end_date: z.iso.date(),
+  /**
+   * PayPeriodStatus
+   */
   status: payPeriodStatusSchema,
-  workflow_instance_id: z.union([z.uuid(), z.null()]),
-  review_status: z.union([workflowStatusSchema, z.null()]),
-  computed_at: z.union([z.iso.datetime(), z.null()]),
-  submitted_at: z.union([z.iso.datetime(), z.null()]),
-  approved_at: z.union([z.iso.datetime(), z.null()]),
-  exported_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Workflow Instance Id
+   */
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]),
+  review_status: z.union([workflowStatusSchema, z.null().nullable()]),
+  /**
+   * Computed At
+   */
+  computed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Approved At
+   */
+  approved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Exported At
+   */
+  exported_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Export Count
+   */
   export_count: z.int(),
-  closed_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Closed At
+   */
+  closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

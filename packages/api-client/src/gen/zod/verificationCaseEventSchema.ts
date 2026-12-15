@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * VerificationCaseEvent
+ */
 export const verificationCaseEventSchema = z.object({
+  /**
+   * Action
+   */
   action: z.string(),
-  reason: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Actor Name
+   */
   actor_name: z.string(),
+  /**
+   * At
+   */
   at: z.iso.datetime(),
 });

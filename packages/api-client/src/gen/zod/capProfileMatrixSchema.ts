@@ -6,10 +6,13 @@
 import * as z from "zod";
 import { gmsColourSchema } from "./gmsColourSchema.js";
 
-export const capProfileMatrixSchema = z
-  .object({
-    cells: z.array(z.array(gmsColourSchema)),
-  })
-  .describe(
-    "A hazard's own likelihood-by-impact grid; absent means the WMO grid."
-  );
+/**
+ * CapProfileMatrix
+ * A hazard's own likelihood-by-impact grid; absent means the WMO grid.
+ */
+export const capProfileMatrixSchema = z.object({
+  /**
+   * Cells
+   */
+  cells: z.array(z.array(gmsColourSchema)),
+});

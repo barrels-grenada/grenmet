@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { attendanceShiftPublicSchema } from "./attendanceShiftPublicSchema.js";
 
+/**
+ * AttendanceWeekPublic
+ */
 export const attendanceWeekPublicSchema = z.object({
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
+  /**
+   * Shifts
+   */
   shifts: z.array(attendanceShiftPublicSchema),
+  /**
+   * Approved Hours
+   */
   approved_hours: z.string(),
+  /**
+   * Recorded Hours
+   */
   recorded_hours: z.string(),
 });

@@ -7,24 +7,20 @@ export type AppSubscriptionCheckoutCreate = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   plan_key: string;
   /**
    * @default 'XCD'
-   * @type string | undefined
    */
   currency?: "XCD";
   /**
    * @minimum 1
    * @maximum 100
    * @default 1
-   * @type integer | undefined
    */
   staff_logins?: number;
   /**
    * @default false
-   * @type boolean | undefined
    */
   premium?: boolean;
 };

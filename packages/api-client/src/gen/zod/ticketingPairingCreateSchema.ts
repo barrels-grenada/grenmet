@@ -5,19 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingPairingCreate
+ */
 export const ticketingPairingCreateSchema = z.object({
+  /**
+   * Gate
+   */
   gate: z.string().min(1).max(40),
-  expires_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe(
-      "Defaults to six hours after the event closes. At most a day after close."
-    ),
-  allow_typed_numbers: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Off by default: only an exact barcode admits. On, a typed printed number admits too, under a lower cap (20 a minute)."
-    ),
+  /**
+   * Expires At
+   * Defaults to six hours after the event closes. At most a day after close.
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Allow Typed Numbers
+   * Off by default: only an exact barcode admits. On, a typed printed number admits too, under a lower cap (20 a minute).
+   */
+  allow_typed_numbers: z.boolean().optional().default(false),
 });

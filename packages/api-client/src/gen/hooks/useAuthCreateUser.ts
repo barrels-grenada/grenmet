@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authCreateUser } from "../clients/authCreateUser.js";
-import type {
-  AuthCreateUserOptions,
-  AuthCreateUserStatus201,
-  AuthCreateUserStatus400,
-  AuthCreateUserStatus401,
-  AuthCreateUserStatus403,
-  AuthCreateUserStatus422,
-} from "../models/AuthCreateUser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserCreate } from "../models/UserCreate.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreateUserOptions = {
+  body: UserCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authCreateUserMutationKey = () =>
   [{ url: "/api/v1/auth/users" }] as const;
 
 export function authCreateUserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authCreateUserMutationKey();
   return mutationOptions<
-    AuthCreateUserStatus201,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthCreateUserStatus400
-      | AuthCreateUserStatus401
-      | AuthCreateUserStatus403
-      | AuthCreateUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthCreateUserOptions,
     TContext
@@ -48,25 +51,31 @@ export function authCreateUserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users`
  * @description Create a global account (superuser only). HR placement and app admission are separate explicit actions. Superuser status is never granted here (403): send a superuser invitation instead (POST /api/v1/auth/superuser-invitations).
  * @summary Create user
- * {@link /api/v1/auth/users}
  */
 export function useAuthCreateUser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthCreateUserStatus201,
+      UserPublic,
       ResponseErrorConfig<
-        | AuthCreateUserStatus400
-        | AuthCreateUserStatus401
-        | AuthCreateUserStatus403
-        | AuthCreateUserStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthCreateUserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,24 +87,18 @@ export function useAuthCreateUser<TContext>(
   const baseOptions = authCreateUserMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthCreateUserStatus201,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthCreateUserStatus400
-      | AuthCreateUserStatus401
-      | AuthCreateUserStatus403
-      | AuthCreateUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthCreateUserOptions,
     TContext
   >;
 
   return useMutation<
-    AuthCreateUserStatus201,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthCreateUserStatus400
-      | AuthCreateUserStatus401
-      | AuthCreateUserStatus403
-      | AuthCreateUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthCreateUserOptions,
     TContext
@@ -107,12 +110,9 @@ export function useAuthCreateUser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthCreateUserStatus201,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthCreateUserStatus400
-      | AuthCreateUserStatus401
-      | AuthCreateUserStatus403
-      | AuthCreateUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthCreateUserOptions,
     TContext

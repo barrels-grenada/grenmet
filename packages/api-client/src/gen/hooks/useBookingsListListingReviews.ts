@@ -11,14 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListListingReviews } from "../clients/bookingsListListingReviews.js";
-import type {
-  BookingsListListingReviewsOptions,
-  BookingsListListingReviewsStatus200,
-  BookingsListListingReviewsStatus401,
-  BookingsListListingReviewsStatus403,
-  BookingsListListingReviewsStatus422,
-} from "../models/BookingsListListingReviews.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingListingQueue } from "../models/BookingListingQueue.js";
+import type { BookingListingReviewList } from "../models/BookingListingReviewList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListListingReviewsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    queue?: BookingListingQueue;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const bookingsListListingReviewsQueryKey = ({
   query,
@@ -28,25 +37,24 @@ export const bookingsListListingReviewsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsListListingReviewsQueryKey = ReturnType<
+export type BookingsListListingReviewsQueryKey = ReturnType<
   typeof bookingsListListingReviewsQueryKey
 >;
 
 export function bookingsListListingReviewsQueryOptions(
   { query }: BookingsListListingReviewsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsListListingReviewsQueryKey({ query });
   return queryOptions<
-    BookingsListListingReviewsStatus200,
-    ResponseErrorConfig<
-      | BookingsListListingReviewsStatus401
-      | BookingsListListingReviewsStatus403
-      | BookingsListListingReviewsStatus422
-    >,
-    BookingsListListingReviewsStatus200,
+    BookingListingReviewList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    BookingListingReviewList,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +70,13 @@ export function bookingsListListingReviewsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/admin/listing-reviews`
  * @description Businesses by review state, oldest business first. `queue=pending` (the default) lists businesses that asked for the home page listing and wait for approval; `approved` lists approved ones; `flagged` lists businesses whose owner left or whose sign-up name was refused for email; `all` lists every business. Page with `page` and `size`.
  * @summary List business listings for review (Barrels staff)
- * {@link /api/v1/bookings/admin/listing-reviews}
  */
 export function useBookingsListListingReviews<
-  TData = BookingsListListingReviewsStatus200,
-  TQueryData = BookingsListListingReviewsStatus200,
+  TData = BookingListingReviewList,
+  TQueryData = BookingListingReviewList,
   TQueryKey extends QueryKey = BookingsListListingReviewsQueryKey,
 >(
   {
@@ -81,19 +89,24 @@ export function useBookingsListListingReviews<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsListListingReviewsStatus200,
-        ResponseErrorConfig<
-          | BookingsListListingReviewsStatus401
-          | BookingsListListingReviewsStatus403
-          | BookingsListListingReviewsStatus422
-        >,
+        BookingListingReviewList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +128,8 @@ export function useBookingsListListingReviews<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | BookingsListListingReviewsStatus401
-      | BookingsListListingReviewsStatus403
-      | BookingsListListingReviewsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

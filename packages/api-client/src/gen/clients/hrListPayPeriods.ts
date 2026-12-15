@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListPayPeriodsOptions,
-  HrListPayPeriodsResponses,
-} from "../models/HrListPayPeriods.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodsPublic } from "../models/PayPeriodsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPayPeriodsResponses = {
+  "200": PayPeriodsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/periods`
  * @description Newest first. Any payroll permission in the organisation can list them.
  * @summary List pay periods
- * {@link /api/v1/hr/payroll/periods}
  */
 export function hrListPayPeriods<ThrowOnError extends boolean = true>(
-  options: Options<HrListPayPeriodsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+        calendar_id?: string | null;
+        skip?: number;
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrListPayPeriodsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListPayPeriodsResponses, ThrowOnError>>(
+    apiClient<HrListPayPeriodsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/periods",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListPayPeriodsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

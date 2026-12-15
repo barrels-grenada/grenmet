@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsUpdateReportOptions,
-  EventsUpdateReportResponses,
-} from "../models/EventsUpdateReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ReportPublic } from "../models/ReportPublic.js";
+import type { ReportUpdate } from "../models/ReportUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUpdateReportResponses = {
+  "200": ReportPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PATCH /api/v1/events/moderation/reports/{report_id}`
  * @description Mark a report actioned or dismissed.
  * @summary Resolve a report
- * {@link /api/v1/events/moderation/reports/:report_id}
  */
 export function eventsUpdateReport<ThrowOnError extends boolean = true>(
-  options: Options<EventsUpdateReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ReportUpdate;
+      path: {
+        report_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsUpdateReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsUpdateReportResponses, ThrowOnError>>(
+    apiClient<EventsUpdateReportResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/events/moderation/reports/{report_id}",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsUpdateReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

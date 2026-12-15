@@ -23,7 +23,11 @@ from src.payments.providers import registry
 from src.payments.providers import stripe as stripe_module
 from src.payments.providers.base import EventKind
 from src.payments.providers.manual import ManualProvider
-from src.payments.providers.stripe import StripeProvider, verify_signature
+from src.payments.providers.stripe import (
+    StripeProvider,
+    verify_event,
+    verify_signature,
+)
 from tests.naive_time import naive_utc
 from tests.payments.conftest import (
     WEBHOOK_SIGNING_KEY,
@@ -142,6 +146,32 @@ def test_signature_accepts_any_matching_v1_for_a_rotated_secret() -> None:
     verify_signature(
         header, body, WEBHOOK_SIGNING_KEY, tolerance_seconds=300, now=float(now)
     )
+
+
+def test_verify_event_checks_the_signature_then_returns_the_json_object() -> None:
+    now = 1_800_000_000
+    kwargs = {"tolerance_seconds": 300, "now": float(now)}
+    body = b'{"id":"evt_1","type":"x"}'
+    header = {"Stripe-Signature": _header(body, now)}
+    assert verify_event(header, body, WEBHOOK_SIGNING_KEY, **kwargs) == {
+        "id": "evt_1",
+        "type": "x",
+    }
+    # A bad signature, a missing header, and signed bodies that are not objects.
+    with pytest.raises(InvalidCallbackError):
+        verify_event(
+            {"Stripe-Signature": _header(b"{}", now)}, body, "whsec_x", **kwargs
+        )
+    with pytest.raises(InvalidCallbackError):
+        verify_event({}, body, WEBHOOK_SIGNING_KEY, **kwargs)
+    for payload in (b"not json", b"[1]"):
+        with pytest.raises(InvalidCallbackError):
+            verify_event(
+                {"stripe-signature": _header(payload, now)},
+                payload,
+                WEBHOOK_SIGNING_KEY,
+                **kwargs,
+            )
 
 
 @pytest.mark.usefixtures("stripe_env")
@@ -463,3 +493,18 @@ async def test_an_unacceptable_global_fallback_is_refused(
     with pytest.raises(ProviderUnavailableError):
         await StripeProvider().create_payment(_intent())
     assert stripe_env.requests == []
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "t=1800000000,v1=éé",
+        f"t={'9' * 400},v1={'a' * 64}",
+        "t=1800000000,v1=",
+    ],
+)
+def test_malformed_signature_headers_are_refused_not_crashed(header: str) -> None:
+    with pytest.raises(InvalidCallbackError):
+        verify_signature(
+            header, b"{}", WEBHOOK_SIGNING_KEY, tolerance_seconds=300, now=1.8e9
+        )

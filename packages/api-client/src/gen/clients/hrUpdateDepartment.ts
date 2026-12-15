@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateDepartmentOptions,
-  HrUpdateDepartmentResponses,
-} from "../models/HrUpdateDepartment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentPublic } from "../models/DepartmentPublic.js";
+import type { DepartmentUpdate } from "../models/DepartmentUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateDepartmentResponses = {
+  "200": DepartmentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Update a department's name. Requires user.manage permission.
+ * `PATCH /api/v1/hr/departments/{department_id}`
+ * @description Update a department's name. Requires hr.departments.manage permission.
  * @summary Rename department
- * {@link /api/v1/hr/departments/:department_id}
  */
 export function hrUpdateDepartment<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateDepartmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: DepartmentUpdate;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateDepartmentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateDepartmentResponses, ThrowOnError>>(
+    apiClient<HrUpdateDepartmentResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/departments/{department_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateDepartmentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

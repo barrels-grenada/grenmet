@@ -5,10 +5,15 @@
 
 import * as z from "zod";
 
-export const billingPortalSessionPublicSchema = z
-  .object({
-    url: z.string(),
-  })
-  .describe(
-    "A Stripe Customer Portal session URL. The studio only redirects to it after\nchecking the host is billing.stripe.com. A plain string: the URL is Stripe's own,\nso it is returned exactly as Stripe sent it."
-  );
+/**
+ * BillingPortalSessionPublic
+ * A Stripe Customer Portal session URL. The studio only redirects to it after
+ * checking the host is billing.stripe.com. A plain string: the URL is Stripe's own,
+ * so it is returned exactly as Stripe sent it.
+ */
+export const billingPortalSessionPublicSchema = z.object({
+  /**
+   * Url
+   */
+  url: z.string(),
+});

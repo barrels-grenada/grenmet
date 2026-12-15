@@ -9,23 +9,66 @@ import { payItemMethodSchema } from "./payItemMethodSchema.js";
 import { payItemUnitSchema } from "./payItemUnitSchema.js";
 import { ruleStateSchema } from "./ruleStateSchema.js";
 
+/**
+ * PayItemPublic
+ */
 export const payItemPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * PayItemKind
+   */
   kind: payItemKindSchema,
+  /**
+   * PayItemUnit
+   */
   unit: payItemUnitSchema,
-  method: payItemMethodSchema.describe(
-    "How a pay item's quantity is found (``params`` holds the rule's numbers)."
-  ),
+  /**
+   * PayItemMethod
+   * How a pay item's quantity is found (``params`` holds the rule's numbers).
+   */
+  method: payItemMethodSchema,
+  /**
+   * Params
+   */
   params: z.looseObject({}),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  rule_state: ruleStateSchema.describe(
-    "PROVISIONAL until the organisation confirms the rule in writing."
-  ),
-  source_reference: z.union([z.string(), z.null()]),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * RuleState
+   * PROVISIONAL until the organisation confirms the rule in writing.
+   */
+  rule_state: ruleStateSchema,
+  /**
+   * Source Reference
+   */
+  source_reference: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Is Active
+   */
   is_active: z.boolean(),
+  /**
+   * Accepts Manual Lines
+   */
   accepts_manual_lines: z.boolean(),
 });

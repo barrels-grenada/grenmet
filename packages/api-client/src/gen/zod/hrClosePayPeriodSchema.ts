@@ -8,34 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payPeriodDetailSchema } from "./payPeriodDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrClosePayPeriodPathPeriodIdSchema = z.uuid();
 
+/**
+ * PayPeriodDetail
+ */
 export const hrClosePayPeriodStatus200Schema = payPeriodDetailSchema;
 
-export const hrClosePayPeriodStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePayPeriodStatus400Schema = apiErrorSchema;
 
-export const hrClosePayPeriodStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePayPeriodStatus401Schema = apiErrorSchema;
 
-export const hrClosePayPeriodStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePayPeriodStatus403Schema = apiErrorSchema;
 
-export const hrClosePayPeriodStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePayPeriodStatus404Schema = apiErrorSchema;
 
-export const hrClosePayPeriodStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrClosePayPeriodStatus409Schema = apiErrorSchema;
 
-export const hrClosePayPeriodStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrClosePayPeriodStatus422Schema = validationErrorResponseSchema;
 
 export const hrClosePayPeriodResponseSchema = hrClosePayPeriodStatus200Schema;
 
@@ -49,5 +66,5 @@ export const hrClosePayPeriodErrorSchema = z.union([
 ]);
 
 export const hrClosePayPeriodPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrClosePayPeriodPathPeriodIdSchema,
 });

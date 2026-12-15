@@ -8,25 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { apiKeyPublicSchema } from "./apiKeyPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Key Id
+ */
 export const organisationsRevokeAdminApiKeyPathKeyIdSchema = z
   .string()
   .max(100);
 
+/**
+ * ApiKeyPublic
+ */
 export const organisationsRevokeAdminApiKeyStatus200Schema = apiKeyPublicSchema;
 
-export const organisationsRevokeAdminApiKeyStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsRevokeAdminApiKeyStatus401Schema = apiErrorSchema;
 
-export const organisationsRevokeAdminApiKeyStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsRevokeAdminApiKeyStatus403Schema = apiErrorSchema;
 
-export const organisationsRevokeAdminApiKeyStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsRevokeAdminApiKeyStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsRevokeAdminApiKeyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsRevokeAdminApiKeyResponseSchema =
   organisationsRevokeAdminApiKeyStatus200Schema;
@@ -39,5 +56,5 @@ export const organisationsRevokeAdminApiKeyErrorSchema = z.union([
 ]);
 
 export const organisationsRevokeAdminApiKeyPathSchema = z.object({
-  key_id: z.string().max(100),
+  key_id: organisationsRevokeAdminApiKeyPathKeyIdSchema,
 });

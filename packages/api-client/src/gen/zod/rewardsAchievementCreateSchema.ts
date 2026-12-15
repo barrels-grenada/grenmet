@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { achievementRuleSchema } from "./achievementRuleSchema.js";
 
+/**
+ * RewardsAchievementCreate
+ */
 export const rewardsAchievementCreateSchema = z.object({
+  /**
+   * Key
+   */
   key: z.string().min(2).max(60),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * Description
+   */
   description: z.string().max(500).optional().default(""),
+  /**
+   * AchievementRule
+   */
   rule_type: achievementRuleSchema,
+  /**
+   * Parameters
+   */
   parameters: z.looseObject({}).optional(),
 });

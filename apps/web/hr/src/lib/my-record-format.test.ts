@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   codeLabel,
   employmentTypeLabel,
+  formatMinorAmount,
   formatRecordDate,
   leaveBalanceWords,
 } from "@/lib/my-record-format";
@@ -30,5 +31,15 @@ describe("my record wording", () => {
     expect(employmentTypeLabel("PART_TIME")).toBe("Part time");
     expect(employmentTypeLabel(null)).toBe("Not set");
     expect(employmentTypeLabel(undefined)).toBe("Not set");
+  });
+});
+
+describe("formatMinorAmount", () => {
+  it("shows minor units as a currency code and two decimals", () => {
+    expect(formatMinorAmount(123_450, "XCD")).toBe("XCD 1,234.50");
+  });
+
+  it("falls back to the code for an unknown currency", () => {
+    expect(formatMinorAmount(500, "??")).toBe("?? 5.00");
   });
 });

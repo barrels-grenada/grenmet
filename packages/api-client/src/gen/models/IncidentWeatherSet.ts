@@ -6,13 +6,11 @@
 /**
  * @description Leave ``report`` out to look the report up from Met Service observations
  * (the METAR or SPECI nearest the incident's time). Send it to type one in.
- * @type object
  */
 export type IncidentWeatherSet = {
   /**
    * @description ICAO location indicator, e.g. TGPY.
    * @pattern ^[A-Za-z]{4}$
-   * @type string
    */
   station: string;
   report?: string | null;

@@ -5,9 +5,17 @@
 
 import * as z from "zod";
 
-export const fileAccessSchema = z
-  .object({
-    url: z.string(),
-    expires_in: z.int(),
-  })
-  .describe("A short-lived presigned GET for a private read.");
+/**
+ * FileAccess
+ * A short-lived presigned GET for a private read.
+ */
+export const fileAccessSchema = z.object({
+  /**
+   * Url
+   */
+  url: z.string(),
+  /**
+   * Expires In
+   */
+  expires_in: z.int(),
+});

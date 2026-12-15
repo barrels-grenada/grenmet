@@ -8,12 +8,30 @@ import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemP
 import { tropicalSystemPublicEntrySchema } from "./tropicalSystemPublicEntrySchema.js";
 import { tropicalSystemPublicPropertiesStatusEnumSchema } from "./tropicalSystemPublicPropertiesStatusEnumSchema.js";
 
+/**
+ * TropicalSystemPublicHistory
+ */
 export const tropicalSystemPublicHistorySchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
   feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
-  nhc_storm_id: z.union([z.string(), z.null()]),
+  /**
+   * Nhc Storm Id
+   */
+  nhc_storm_id: z.union([z.string(), z.null().nullable()]),
   status: tropicalSystemPublicPropertiesStatusEnumSchema,
+  /**
+   * Entries
+   */
   entries: z.array(tropicalSystemPublicEntrySchema),
 });

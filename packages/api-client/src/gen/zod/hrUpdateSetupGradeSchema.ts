@@ -9,30 +9,45 @@ import { gradeInputSchema } from "./gradeInputSchema.js";
 import { gradeSetupSchema } from "./gradeSetupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Grade Id
+ */
 export const hrUpdateSetupGradePathGradeIdSchema = z.string();
 
+/**
+ * GradeSetup
+ */
 export const hrUpdateSetupGradeStatus200Schema = gradeSetupSchema;
 
-export const hrUpdateSetupGradeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateSetupGradeStatus401Schema = apiErrorSchema;
 
-export const hrUpdateSetupGradeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateSetupGradeStatus403Schema = apiErrorSchema;
 
-export const hrUpdateSetupGradeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateSetupGradeStatus404Schema = apiErrorSchema;
 
-export const hrUpdateSetupGradeStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateSetupGradeStatus409Schema = apiErrorSchema;
 
-export const hrUpdateSetupGradeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrUpdateSetupGradeStatus422Schema = validationErrorResponseSchema;
 
 export const hrUpdateSetupGradeResponseSchema =
   hrUpdateSetupGradeStatus200Schema;
@@ -45,8 +60,11 @@ export const hrUpdateSetupGradeErrorSchema = z.union([
   hrUpdateSetupGradeStatus422Schema,
 ]);
 
+/**
+ * GradeInput
+ */
 export const hrUpdateSetupGradeBodySchema = gradeInputSchema;
 
 export const hrUpdateSetupGradePathSchema = z.object({
-  grade_id: z.string(),
+  grade_id: hrUpdateSetupGradePathGradeIdSchema,
 });

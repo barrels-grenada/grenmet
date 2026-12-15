@@ -10,7 +10,6 @@ import type { CaseRiskSeverity } from "./CaseRiskSeverity.js";
 /**
  * @description ``cells`` maps an index such as ``4B`` to its band. ``custom`` is false
  * while the organisation uses the ICAO Doc 9859 example grid.
- * @type object
  */
 export type CaseRiskGridPublic = {
   likelihoods: CaseRiskLikelihood[];

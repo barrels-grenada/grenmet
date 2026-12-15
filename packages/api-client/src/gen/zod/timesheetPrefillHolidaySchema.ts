@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * TimesheetPrefillHoliday
+ */
 export const timesheetPrefillHolidaySchema = z.object({
+  /**
+   * Holiday Date
+   */
   holiday_date: z.iso.date(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Provisional
+   */
   provisional: z.boolean(),
 });

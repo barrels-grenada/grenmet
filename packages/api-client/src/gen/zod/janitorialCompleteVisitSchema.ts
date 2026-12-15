@@ -8,30 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { cleanerVisitSchema } from "./cleanerVisitSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Visit Id
+ */
 export const janitorialCompleteVisitPathVisitIdSchema = z.uuid();
 
+/**
+ * CleanerVisit
+ */
 export const janitorialCompleteVisitStatus200Schema = cleanerVisitSchema;
 
-export const janitorialCompleteVisitStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCompleteVisitStatus401Schema = apiErrorSchema;
 
-export const janitorialCompleteVisitStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCompleteVisitStatus403Schema = apiErrorSchema;
 
-export const janitorialCompleteVisitStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCompleteVisitStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialCompleteVisitStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialCompleteVisitStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCompleteVisitStatus503Schema = apiErrorSchema;
 
 export const janitorialCompleteVisitResponseSchema =
   janitorialCompleteVisitStatus200Schema;
@@ -45,5 +61,5 @@ export const janitorialCompleteVisitErrorSchema = z.union([
 ]);
 
 export const janitorialCompleteVisitPathSchema = z.object({
-  visit_id: z.uuid(),
+  visit_id: janitorialCompleteVisitPathVisitIdSchema,
 });

@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateDepartment } from "../clients/hrCreateDepartment.js";
-import type {
-  HrCreateDepartmentOptions,
-  HrCreateDepartmentStatus201,
-  HrCreateDepartmentStatus400,
-  HrCreateDepartmentStatus401,
-  HrCreateDepartmentStatus403,
-  HrCreateDepartmentStatus422,
-} from "../models/HrCreateDepartment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentCreate } from "../models/DepartmentCreate.js";
+import type { DepartmentPublic } from "../models/DepartmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateDepartmentOptions = {
+  body: DepartmentCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateDepartmentMutationKey = () =>
   [{ url: "/api/v1/hr/departments" }] as const;
 
 export function hrCreateDepartmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateDepartmentMutationKey();
   return mutationOptions<
-    HrCreateDepartmentStatus201,
+    DepartmentPublic,
     ResponseErrorConfig<
-      | HrCreateDepartmentStatus400
-      | HrCreateDepartmentStatus401
-      | HrCreateDepartmentStatus403
-      | HrCreateDepartmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateDepartmentOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrCreateDepartmentMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Create a department. Requires user.manage permission.
+ * `POST /api/v1/hr/departments`
+ * @description Create a department. Requires hr.departments.manage permission.
  * @summary Create department
- * {@link /api/v1/hr/departments}
  */
 export function useHrCreateDepartment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateDepartmentStatus201,
+      DepartmentPublic,
       ResponseErrorConfig<
-        | HrCreateDepartmentStatus400
-        | HrCreateDepartmentStatus401
-        | HrCreateDepartmentStatus403
-        | HrCreateDepartmentStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateDepartmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrCreateDepartment<TContext>(
   const baseOptions = hrCreateDepartmentMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateDepartmentStatus201,
+    DepartmentPublic,
     ResponseErrorConfig<
-      | HrCreateDepartmentStatus400
-      | HrCreateDepartmentStatus401
-      | HrCreateDepartmentStatus403
-      | HrCreateDepartmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateDepartmentOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateDepartmentStatus201,
+    DepartmentPublic,
     ResponseErrorConfig<
-      | HrCreateDepartmentStatus400
-      | HrCreateDepartmentStatus401
-      | HrCreateDepartmentStatus403
-      | HrCreateDepartmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateDepartmentOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrCreateDepartment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateDepartmentStatus201,
+    DepartmentPublic,
     ResponseErrorConfig<
-      | HrCreateDepartmentStatus400
-      | HrCreateDepartmentStatus401
-      | HrCreateDepartmentStatus403
-      | HrCreateDepartmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateDepartmentOptions,
     TContext

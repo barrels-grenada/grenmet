@@ -9,30 +9,46 @@ import { statusReportPublicSchema } from "./statusReportPublicSchema.js";
 import { statusReportSubmitSchema } from "./statusReportSubmitSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Report Id
+ */
 export const hrSubmitStatusReportPathReportIdSchema = z.uuid();
 
+/**
+ * StatusReportPublic
+ */
 export const hrSubmitStatusReportStatus200Schema = statusReportPublicSchema;
 
-export const hrSubmitStatusReportStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitStatusReportStatus400Schema = apiErrorSchema;
 
-export const hrSubmitStatusReportStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitStatusReportStatus401Schema = apiErrorSchema;
 
-export const hrSubmitStatusReportStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitStatusReportStatus403Schema = apiErrorSchema;
 
-export const hrSubmitStatusReportStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitStatusReportStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrSubmitStatusReportStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrSubmitStatusReportResponseSchema =
   hrSubmitStatusReportStatus200Schema;
@@ -45,8 +61,11 @@ export const hrSubmitStatusReportErrorSchema = z.union([
   hrSubmitStatusReportStatus422Schema,
 ]);
 
+/**
+ * StatusReportSubmit
+ */
 export const hrSubmitStatusReportBodySchema = statusReportSubmitSchema;
 
 export const hrSubmitStatusReportPathSchema = z.object({
-  report_id: z.uuid(),
+  report_id: hrSubmitStatusReportPathReportIdSchema,
 });

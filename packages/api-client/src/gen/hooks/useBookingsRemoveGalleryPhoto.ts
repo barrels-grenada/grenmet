@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsRemoveGalleryPhoto } from "../clients/bookingsRemoveGalleryPhoto.js";
-import type {
-  BookingsRemoveGalleryPhotoOptions,
-  BookingsRemoveGalleryPhotoStatus204,
-  BookingsRemoveGalleryPhotoStatus400,
-  BookingsRemoveGalleryPhotoStatus401,
-  BookingsRemoveGalleryPhotoStatus403,
-  BookingsRemoveGalleryPhotoStatus404,
-  BookingsRemoveGalleryPhotoStatus409,
-  BookingsRemoveGalleryPhotoStatus422,
-} from "../models/BookingsRemoveGalleryPhoto.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRemoveGalleryPhotoOptions = {
+  body?: never;
+  path: {
+    photo_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsRemoveGalleryPhotoMutationKey = () =>
   [{ url: "/api/v1/bookings/org/gallery/:photo_id" }] as const;
 
 export function bookingsRemoveGalleryPhotoMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsRemoveGalleryPhotoMutationKey();
   return mutationOptions<
-    BookingsRemoveGalleryPhotoStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsRemoveGalleryPhotoStatus400
-      | BookingsRemoveGalleryPhotoStatus401
-      | BookingsRemoveGalleryPhotoStatus403
-      | BookingsRemoveGalleryPhotoStatus404
-      | BookingsRemoveGalleryPhotoStatus409
-      | BookingsRemoveGalleryPhotoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRemoveGalleryPhotoOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsRemoveGalleryPhotoMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/bookings/org/gallery/{photo_id}`
  * @description Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within about an hour, and the file is permanently deleted within 25 hours. A member needs `bookings.gallery.remove` (owners and admins hold it).
  * @summary Remove a gallery photograph
- * {@link /api/v1/bookings/org/gallery/:photo_id}
  */
 export function useBookingsRemoveGalleryPhoto<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsRemoveGalleryPhotoStatus204,
+      unknown,
       ResponseErrorConfig<
-        | BookingsRemoveGalleryPhotoStatus400
-        | BookingsRemoveGalleryPhotoStatus401
-        | BookingsRemoveGalleryPhotoStatus403
-        | BookingsRemoveGalleryPhotoStatus404
-        | BookingsRemoveGalleryPhotoStatus409
-        | BookingsRemoveGalleryPhotoStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsRemoveGalleryPhotoOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsRemoveGalleryPhoto<TContext>(
   const baseOptions = bookingsRemoveGalleryPhotoMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsRemoveGalleryPhotoStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsRemoveGalleryPhotoStatus400
-      | BookingsRemoveGalleryPhotoStatus401
-      | BookingsRemoveGalleryPhotoStatus403
-      | BookingsRemoveGalleryPhotoStatus404
-      | BookingsRemoveGalleryPhotoStatus409
-      | BookingsRemoveGalleryPhotoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRemoveGalleryPhotoOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsRemoveGalleryPhotoStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsRemoveGalleryPhotoStatus400
-      | BookingsRemoveGalleryPhotoStatus401
-      | BookingsRemoveGalleryPhotoStatus403
-      | BookingsRemoveGalleryPhotoStatus404
-      | BookingsRemoveGalleryPhotoStatus409
-      | BookingsRemoveGalleryPhotoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRemoveGalleryPhotoOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsRemoveGalleryPhoto<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsRemoveGalleryPhotoStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsRemoveGalleryPhotoStatus400
-      | BookingsRemoveGalleryPhotoStatus401
-      | BookingsRemoveGalleryPhotoStatus403
-      | BookingsRemoveGalleryPhotoStatus404
-      | BookingsRemoveGalleryPhotoStatus409
-      | BookingsRemoveGalleryPhotoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRemoveGalleryPhotoOptions,
     TContext

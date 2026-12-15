@@ -11,30 +11,25 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrDeleteMySignature } from "../clients/hrDeleteMySignature.js";
-import type {
-  HrDeleteMySignatureStatus204,
-  HrDeleteMySignatureStatus400,
-  HrDeleteMySignatureStatus401,
-  HrDeleteMySignatureStatus403,
-  HrDeleteMySignatureStatus422,
-} from "../models/HrDeleteMySignature.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrDeleteMySignatureMutationKey = () =>
   [{ url: "/api/v1/hr/signature/me" }] as const;
 
 export function hrDeleteMySignatureMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrDeleteMySignatureMutationKey();
   return mutationOptions<
-    HrDeleteMySignatureStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteMySignatureStatus400
-      | HrDeleteMySignatureStatus401
-      | HrDeleteMySignatureStatus403
-      | HrDeleteMySignatureStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
@@ -47,25 +42,31 @@ export function hrDeleteMySignatureMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/signature/me`
  * @description Deletes the reusable signature, retaining existing signed documents.
  * @summary Delete my saved signature
- * {@link /api/v1/hr/signature/me}
  */
 export function useHrDeleteMySignature<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrDeleteMySignatureStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrDeleteMySignatureStatus400
-        | HrDeleteMySignatureStatus401
-        | HrDeleteMySignatureStatus403
-        | HrDeleteMySignatureStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -77,24 +78,18 @@ export function useHrDeleteMySignature<TContext>(
   const baseOptions = hrDeleteMySignatureMutationOptions(
     config
   ) as UseMutationOptions<
-    HrDeleteMySignatureStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteMySignatureStatus400
-      | HrDeleteMySignatureStatus401
-      | HrDeleteMySignatureStatus403
-      | HrDeleteMySignatureStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
   >;
 
   return useMutation<
-    HrDeleteMySignatureStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteMySignatureStatus400
-      | HrDeleteMySignatureStatus401
-      | HrDeleteMySignatureStatus403
-      | HrDeleteMySignatureStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
@@ -106,12 +101,9 @@ export function useHrDeleteMySignature<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrDeleteMySignatureStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteMySignatureStatus400
-      | HrDeleteMySignatureStatus401
-      | HrDeleteMySignatureStatus403
-      | HrDeleteMySignatureStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext

@@ -7,14 +7,12 @@ import type { GmsColour } from "./GmsColour.js";
 
 /**
  * @description What the public should do at one colour; "[...locations...]" marks a gap.
- * @type object
  */
 export type CapProfileColourResponse = {
   colour: GmsColour;
   /**
    * @maxLength 10000
    * @default ''
-   * @type string | undefined
    */
   response?: string;
 };

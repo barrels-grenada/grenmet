@@ -4,33 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetManagedOrganiserOptions,
-  EventsGetManagedOrganiserResponses,
-} from "../models/EventsGetManagedOrganiser.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ManagedOrganiser } from "../models/ManagedOrganiser.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetManagedOrganiserResponses = {
+  "200": ManagedOrganiser;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/manage`
  * @description The organiser I belong to and all its listings, including drafts.
  * @summary Get my organiser workspace
- * {@link /api/v1/events/manage}
  */
 export function eventsGetManagedOrganiser<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetManagedOrganiserOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EventsGetManagedOrganiserResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsGetManagedOrganiserResponses, ThrowOnError>
+  >(
+    apiClient<EventsGetManagedOrganiserResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/manage",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsGetManagedOrganiserResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

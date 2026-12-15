@@ -11,35 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateSection } from "../clients/janitorialCreateSection.js";
-import type {
-  JanitorialCreateSectionOptions,
-  JanitorialCreateSectionStatus201,
-  JanitorialCreateSectionStatus401,
-  JanitorialCreateSectionStatus403,
-  JanitorialCreateSectionStatus404,
-  JanitorialCreateSectionStatus409,
-  JanitorialCreateSectionStatus422,
-  JanitorialCreateSectionStatus503,
-} from "../models/JanitorialCreateSection.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSection } from "../models/JanitorialSection.js";
+import type { SectionCreate } from "../models/SectionCreate.js";
+
+type JanitorialCreateSectionOptions = {
+  body: SectionCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateSectionMutationKey = () =>
   [{ url: "/api/v1/janitorial/sections" }] as const;
 
 export function janitorialCreateSectionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateSectionMutationKey();
   return mutationOptions<
-    JanitorialCreateSectionStatus201,
+    JanitorialSection,
     ResponseErrorConfig<
-      | JanitorialCreateSectionStatus401
-      | JanitorialCreateSectionStatus403
-      | JanitorialCreateSectionStatus404
-      | JanitorialCreateSectionStatus409
-      | JanitorialCreateSectionStatus422
-      | JanitorialCreateSectionStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateSectionOptions,
     TContext
@@ -56,27 +54,31 @@ export function janitorialCreateSectionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/sections`
  * @description Adds a named group of areas to a building.
  * @summary Add a section
- * {@link /api/v1/janitorial/sections}
  */
 export function useJanitorialCreateSection<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateSectionStatus201,
+      JanitorialSection,
       ResponseErrorConfig<
-        | JanitorialCreateSectionStatus401
-        | JanitorialCreateSectionStatus403
-        | JanitorialCreateSectionStatus404
-        | JanitorialCreateSectionStatus409
-        | JanitorialCreateSectionStatus422
-        | JanitorialCreateSectionStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialCreateSectionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +90,18 @@ export function useJanitorialCreateSection<TContext>(
   const baseOptions = janitorialCreateSectionMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateSectionStatus201,
+    JanitorialSection,
     ResponseErrorConfig<
-      | JanitorialCreateSectionStatus401
-      | JanitorialCreateSectionStatus403
-      | JanitorialCreateSectionStatus404
-      | JanitorialCreateSectionStatus409
-      | JanitorialCreateSectionStatus422
-      | JanitorialCreateSectionStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateSectionOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateSectionStatus201,
+    JanitorialSection,
     ResponseErrorConfig<
-      | JanitorialCreateSectionStatus401
-      | JanitorialCreateSectionStatus403
-      | JanitorialCreateSectionStatus404
-      | JanitorialCreateSectionStatus409
-      | JanitorialCreateSectionStatus422
-      | JanitorialCreateSectionStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateSectionOptions,
     TContext
@@ -121,14 +113,9 @@ export function useJanitorialCreateSection<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateSectionStatus201,
+    JanitorialSection,
     ResponseErrorConfig<
-      | JanitorialCreateSectionStatus401
-      | JanitorialCreateSectionStatus403
-      | JanitorialCreateSectionStatus404
-      | JanitorialCreateSectionStatus409
-      | JanitorialCreateSectionStatus422
-      | JanitorialCreateSectionStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateSectionOptions,
     TContext

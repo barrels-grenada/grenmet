@@ -11,30 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { utilsTestEmail } from "../clients/utilsTestEmail.js";
-import type {
-  UtilsTestEmailOptions,
-  UtilsTestEmailStatus201,
-  UtilsTestEmailStatus401,
-  UtilsTestEmailStatus403,
-  UtilsTestEmailStatus422,
-} from "../models/UtilsTestEmail.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type UtilsTestEmailOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    email_to: string;
+  };
+  headers?: never;
+};
 
 export const utilsTestEmailMutationKey = () =>
   [{ url: "/api/v1/utils/test-email/" }] as const;
 
 export function utilsTestEmailMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = utilsTestEmailMutationKey();
   return mutationOptions<
-    UtilsTestEmailStatus201,
-    ResponseErrorConfig<
-      | UtilsTestEmailStatus401
-      | UtilsTestEmailStatus403
-      | UtilsTestEmailStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     UtilsTestEmailOptions,
     TContext
   >({
@@ -46,24 +50,29 @@ export function utilsTestEmailMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/utils/test-email/`
  * @description Sends a test email to the requested address. This administrative endpoint requires an active superuser.
  * @summary Send a test email
- * {@link /api/v1/utils/test-email/}
  */
 export function useUtilsTestEmail<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      UtilsTestEmailStatus201,
-      ResponseErrorConfig<
-        | UtilsTestEmailStatus401
-        | UtilsTestEmailStatus403
-        | UtilsTestEmailStatus422
-      >,
+      Message,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       UtilsTestEmailOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +84,15 @@ export function useUtilsTestEmail<TContext>(
   const baseOptions = utilsTestEmailMutationOptions(
     config
   ) as UseMutationOptions<
-    UtilsTestEmailStatus201,
-    ResponseErrorConfig<
-      | UtilsTestEmailStatus401
-      | UtilsTestEmailStatus403
-      | UtilsTestEmailStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     UtilsTestEmailOptions,
     TContext
   >;
 
   return useMutation<
-    UtilsTestEmailStatus201,
-    ResponseErrorConfig<
-      | UtilsTestEmailStatus401
-      | UtilsTestEmailStatus403
-      | UtilsTestEmailStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     UtilsTestEmailOptions,
     TContext
   >(
@@ -102,12 +103,8 @@ export function useUtilsTestEmail<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    UtilsTestEmailStatus201,
-    ResponseErrorConfig<
-      | UtilsTestEmailStatus401
-      | UtilsTestEmailStatus403
-      | UtilsTestEmailStatus422
-    >,
+    Message,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     UtilsTestEmailOptions,
     TContext
   >;

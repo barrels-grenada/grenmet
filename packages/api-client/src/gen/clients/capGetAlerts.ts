@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetAlertsOptions,
-  CapGetAlertsResponses,
-} from "../models/CapGetAlerts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertListPublic } from "../models/CapAlertListPublic.js";
+import type { CapLifecycleState } from "../models/CapLifecycleState.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetAlertsResponses = {
+  "200": CapAlertListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/alerts`
  * @description Returns a paginated list of CAP alerts accessible to the current user, optionally filtered by lifecycle state.
  * @summary List CAP alerts
- * {@link /api/v1/cap/alerts}
  */
 export function capGetAlerts<ThrowOnError extends boolean = true>(
-  options: Options<CapGetAlertsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        lifecycle_state?: CapLifecycleState | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetAlertsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetAlertsResponses, ThrowOnError>>(
+    apiClient<CapGetAlertsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/alerts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetAlertsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

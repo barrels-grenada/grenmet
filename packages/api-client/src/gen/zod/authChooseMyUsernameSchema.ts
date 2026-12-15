@@ -9,27 +9,40 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { usernameChooseSchema } from "./usernameChooseSchema.js";
 import { usernameStatusSchema } from "./usernameStatusSchema.js";
 
-export const authChooseMyUsernameStatus200Schema =
-  usernameStatusSchema.describe(
-    "Where the signed-in person stands with their username (#2680). The server\ndecides every field; the web app only mirrors it."
-  );
+/**
+ * UsernameStatus
+ * Where the signed-in person stands with their username (#2680). The server
+ * decides every field; the web app only mirrors it.
+ */
+export const authChooseMyUsernameStatus200Schema = usernameStatusSchema;
 
-export const authChooseMyUsernameStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authChooseMyUsernameStatus401Schema = apiErrorSchema;
 
-export const authChooseMyUsernameStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authChooseMyUsernameStatus403Schema = apiErrorSchema;
 
-export const authChooseMyUsernameStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authChooseMyUsernameStatus409Schema = apiErrorSchema;
 
-export const authChooseMyUsernameStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authChooseMyUsernameStatus422Schema = apiErrorSchema;
 
+/**
+ * Response 429 Authchoosemyusername
+ */
 export const authChooseMyUsernameStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -46,4 +59,7 @@ export const authChooseMyUsernameErrorSchema = z.union([
   authChooseMyUsernameStatus429Schema,
 ]);
 
+/**
+ * UsernameChoose
+ */
 export const authChooseMyUsernameBodySchema = usernameChooseSchema;

@@ -6,19 +6,45 @@
 import * as z from "zod";
 import { rosterPeriodStatusSchema } from "./rosterPeriodStatusSchema.js";
 
+/**
+ * RosterPeriodPublic
+ */
 export const rosterPeriodPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
+  /**
+   * RosterPeriodStatus
+   */
   status: rosterPeriodStatusSchema,
+  /**
+   * Created By User Id
+   */
   created_by_user_id: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
-  allowed_actions: z
-    .array(z.string())
-    .optional()
-    .describe(
-      "What this status allows: edit, publish, close. Computed from the status alone; permissions, department scope and roster rule warnings are still checked when the action is taken."
-    ),
+  /**
+   * Allowed Actions
+   * What this status allows: edit, publish, close. Computed from the status alone; permissions, department scope and roster rule warnings are still checked when the action is taken.
+   */
+  allowed_actions: z.array(z.string()).optional(),
 });

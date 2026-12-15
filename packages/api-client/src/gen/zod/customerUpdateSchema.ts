@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * CustomerUpdate
+ */
 export const customerUpdateSchema = z.object({
-  billing_email: z.union([z.email(), z.null()]).optional(),
-  address: z.union([z.string().max(1000), z.null()]).optional(),
+  /**
+   * Billing Email
+   */
+  billing_email: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * Address
+   */
+  address: z.union([z.string().max(1000), z.null().nullable()]).optional(),
 });

@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * PayrollExportSettingsPublic
+ */
 export const payrollExportSettingsPublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Bank Columns
+   */
   bank_columns: z.array(z.string()),
+  /**
+   * Gl Accounts
+   */
   gl_accounts: z.record(z.string(), z.string()),
+  /**
+   * Available Bank Columns
+   */
   available_bank_columns: z.array(z.string()),
 });

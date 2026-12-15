@@ -9,26 +9,19 @@ import type { BookingStatus } from "./BookingStatus.js";
  * @description A booking the caller can claim, past or upcoming: it was made with the caller's verified
  * email address and its business contact is not linked to any account. Carries
  * no address, name, phone, notes or link: only what identifies the visit.
- * @type object
  */
 export type BookingClaimable = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   status: BookingStatus;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   service_name: string;

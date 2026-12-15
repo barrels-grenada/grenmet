@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrImportCsvOptions,
-  HrImportCsvResponses,
-} from "../models/HrImportCsv.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterCsvImportResponse } from "../models/RosterCsvImportResponse.js";
+import type { RosterCsvValidationRequest } from "../models/RosterCsvValidationRequest.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportCsvResponses = {
+  "200": RosterCsvImportResponse;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/rosters/import-csv`
  * @description Create roster import job and optionally apply valid rows. Requires roster.import permission.
  * @summary Import roster from CSV
- * {@link /api/v1/hr/rosters/import-csv}
  */
 export function hrImportCsv<ThrowOnError extends boolean = true>(
-  options: Options<HrImportCsvOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterCsvValidationRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrImportCsvResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrImportCsvResponses, ThrowOnError>>(
+    apiClient<HrImportCsvResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/rosters/import-csv",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrImportCsvResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

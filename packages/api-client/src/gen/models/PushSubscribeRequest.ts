@@ -9,14 +9,12 @@ export type PushSubscribeRequest = {
   /**
    * @description Push list key, e.g. 'gms-alerts'.
    * @default 'gms-alerts'
-   * @type string | undefined
    */
   list_key?: string;
   /**
    * @description PushSubscription.endpoint from the browser.
    * @minLength 10
    * @maxLength 2048
-   * @type string
    */
   endpoint: string;
   keys: PushKeys;

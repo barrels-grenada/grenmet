@@ -11,35 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialRevokeGrant } from "../clients/janitorialRevokeGrant.js";
-import type {
-  JanitorialRevokeGrantOptions,
-  JanitorialRevokeGrantStatus204,
-  JanitorialRevokeGrantStatus401,
-  JanitorialRevokeGrantStatus403,
-  JanitorialRevokeGrantStatus404,
-  JanitorialRevokeGrantStatus409,
-  JanitorialRevokeGrantStatus422,
-  JanitorialRevokeGrantStatus503,
-} from "../models/JanitorialRevokeGrant.js";
+import type { ApiError } from "../models/ApiError.js";
+
+type JanitorialRevokeGrantOptions = {
+  body?: never;
+  path: {
+    grant_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialRevokeGrantMutationKey = () =>
   [{ url: "/api/v1/janitorial/grants/:grant_id/revoke" }] as const;
 
 export function janitorialRevokeGrantMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialRevokeGrantMutationKey();
   return mutationOptions<
-    JanitorialRevokeGrantStatus204,
+    unknown,
     ResponseErrorConfig<
-      | JanitorialRevokeGrantStatus401
-      | JanitorialRevokeGrantStatus403
-      | JanitorialRevokeGrantStatus404
-      | JanitorialRevokeGrantStatus409
-      | JanitorialRevokeGrantStatus422
-      | JanitorialRevokeGrantStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialRevokeGrantOptions,
     TContext
@@ -56,27 +54,31 @@ export function janitorialRevokeGrantMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/grants/{grant_id}/revoke`
  * @description Ends a building grant. The grant is kept in history.
  * @summary Revoke a building grant
- * {@link /api/v1/janitorial/grants/:grant_id/revoke}
  */
 export function useJanitorialRevokeGrant<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialRevokeGrantStatus204,
+      unknown,
       ResponseErrorConfig<
-        | JanitorialRevokeGrantStatus401
-        | JanitorialRevokeGrantStatus403
-        | JanitorialRevokeGrantStatus404
-        | JanitorialRevokeGrantStatus409
-        | JanitorialRevokeGrantStatus422
-        | JanitorialRevokeGrantStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialRevokeGrantOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +90,18 @@ export function useJanitorialRevokeGrant<TContext>(
   const baseOptions = janitorialRevokeGrantMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialRevokeGrantStatus204,
+    unknown,
     ResponseErrorConfig<
-      | JanitorialRevokeGrantStatus401
-      | JanitorialRevokeGrantStatus403
-      | JanitorialRevokeGrantStatus404
-      | JanitorialRevokeGrantStatus409
-      | JanitorialRevokeGrantStatus422
-      | JanitorialRevokeGrantStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialRevokeGrantOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialRevokeGrantStatus204,
+    unknown,
     ResponseErrorConfig<
-      | JanitorialRevokeGrantStatus401
-      | JanitorialRevokeGrantStatus403
-      | JanitorialRevokeGrantStatus404
-      | JanitorialRevokeGrantStatus409
-      | JanitorialRevokeGrantStatus422
-      | JanitorialRevokeGrantStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialRevokeGrantOptions,
     TContext
@@ -121,14 +113,9 @@ export function useJanitorialRevokeGrant<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialRevokeGrantStatus204,
+    unknown,
     ResponseErrorConfig<
-      | JanitorialRevokeGrantStatus401
-      | JanitorialRevokeGrantStatus403
-      | JanitorialRevokeGrantStatus404
-      | JanitorialRevokeGrantStatus409
-      | JanitorialRevokeGrantStatus422
-      | JanitorialRevokeGrantStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialRevokeGrantOptions,
     TContext

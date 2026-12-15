@@ -7,12 +7,10 @@ export type CapEmergencyPublish = {
   /**
    * @minLength 1
    * @maxLength 2000
-   * @type string
    */
   reason: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   confirm_imported?: boolean;
 };

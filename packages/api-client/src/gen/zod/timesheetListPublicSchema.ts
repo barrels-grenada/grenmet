@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { timesheetPublicSchema } from "./timesheetPublicSchema.js";
 
+/**
+ * TimesheetListPublic
+ */
 export const timesheetListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(timesheetPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
 });

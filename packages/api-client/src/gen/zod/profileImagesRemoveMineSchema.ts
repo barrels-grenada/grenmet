@@ -9,22 +9,30 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const profileImagesRemoveMineStatus204Schema = z.unknown();
 
-export const profileImagesRemoveMineStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesRemoveMineStatus401Schema = apiErrorSchema;
 
-export const profileImagesRemoveMineStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesRemoveMineStatus403Schema = apiErrorSchema;
 
-export const profileImagesRemoveMineStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesRemoveMineStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const profileImagesRemoveMineStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const profileImagesRemoveMineResponseSchema =
   profileImagesRemoveMineStatus204Schema;

@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * PayItemUnit
+ */
 export const payItemUnitSchema = z.enum(["HOURS", "COUNT"]);

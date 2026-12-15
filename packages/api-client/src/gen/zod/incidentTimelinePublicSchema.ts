@@ -6,14 +6,37 @@
 import * as z from "zod";
 import { incidentTimelineKindSchema } from "./incidentTimelineKindSchema.js";
 
+/**
+ * IncidentTimelinePublic
+ */
 export const incidentTimelinePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
-  kind: incidentTimelineKindSchema.describe(
-    "``action`` is written by a responder; the others record a status change."
-  ),
+  /**
+   * IncidentTimelineKind
+   * ``action`` is written by a responder; the others record a status change.
+   */
+  kind: incidentTimelineKindSchema,
+  /**
+   * Occurred At
+   */
   occurred_at: z.iso.datetime(),
+  /**
+   * Author Id
+   */
   author_id: z.uuid(),
-  author_name: z.union([z.string(), z.null()]),
+  /**
+   * Author Name
+   */
+  author_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Text
+   */
   text: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

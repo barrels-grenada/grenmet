@@ -8,20 +8,59 @@ import { personnelStatusSchema } from "./personnelStatusSchema.js";
 import { rosterAvailabilitySchema } from "./rosterAvailabilitySchema.js";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
+/**
+ * StatusStaffingEntry
+ */
 export const statusStaffingEntrySchema = z.object({
+  /**
+   * Roster Assignment Id
+   */
   roster_assignment_id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
+  /**
+   * Scheduled Shift Code
+   */
   scheduled_shift_code: z.string(),
-  scheduled_start_time: z.union([z.string(), z.null()]).optional(),
-  scheduled_end_time: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Scheduled Start Time
+   */
+  scheduled_start_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Scheduled End Time
+   */
+  scheduled_end_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Ends Next Day
+   */
   ends_next_day: z.boolean(),
+  /**
+   * RosterAvailability
+   */
   availability: rosterAvailabilitySchema,
+  /**
+   * PersonnelStatus
+   */
   personnel_status: personnelStatusSchema,
-  attendance_id: z.union([z.uuid(), z.null()]).optional(),
-  arrived_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  departed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Attendance Id
+   */
+  attendance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Arrived At
+   */
+  arrived_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Departed At
+   */
+  departed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   attendance_review_status: z
-    .union([workflowStatusSchema, z.null()])
+    .union([workflowStatusSchema, z.null().nullable()])
     .optional(),
 });

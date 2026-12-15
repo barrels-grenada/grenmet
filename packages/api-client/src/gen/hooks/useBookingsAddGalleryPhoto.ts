@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsAddGalleryPhoto } from "../clients/bookingsAddGalleryPhoto.js";
-import type {
-  BookingsAddGalleryPhotoOptions,
-  BookingsAddGalleryPhotoStatus201,
-  BookingsAddGalleryPhotoStatus400,
-  BookingsAddGalleryPhotoStatus401,
-  BookingsAddGalleryPhotoStatus403,
-  BookingsAddGalleryPhotoStatus404,
-  BookingsAddGalleryPhotoStatus409,
-  BookingsAddGalleryPhotoStatus422,
-} from "../models/BookingsAddGalleryPhoto.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingGalleryPhotoCreate } from "../models/BookingGalleryPhotoCreate.js";
+import type { BookingGalleryPhotoPublic } from "../models/BookingGalleryPhotoPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsAddGalleryPhotoOptions = {
+  body: BookingGalleryPhotoCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsAddGalleryPhotoMutationKey = () =>
   [{ url: "/api/v1/bookings/org/gallery" }] as const;
 
 export function bookingsAddGalleryPhotoMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsAddGalleryPhotoMutationKey();
   return mutationOptions<
-    BookingsAddGalleryPhotoStatus201,
+    BookingGalleryPhotoPublic,
     ResponseErrorConfig<
-      | BookingsAddGalleryPhotoStatus400
-      | BookingsAddGalleryPhotoStatus401
-      | BookingsAddGalleryPhotoStatus403
-      | BookingsAddGalleryPhotoStatus404
-      | BookingsAddGalleryPhotoStatus409
-      | BookingsAddGalleryPhotoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsAddGalleryPhotoOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsAddGalleryPhotoMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/gallery`
  * @description Add a completed `booking-gallery` upload of this business to the end of its gallery. At most 12 photographs; a further one, or a file that is not a finished upload of this business, is refused with 409. Adding a file that is already there answers the photograph that is there. A member needs `bookings.gallery.add` (owners and admins hold it).
  * @summary Add a gallery photograph
- * {@link /api/v1/bookings/org/gallery}
  */
 export function useBookingsAddGalleryPhoto<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsAddGalleryPhotoStatus201,
+      BookingGalleryPhotoPublic,
       ResponseErrorConfig<
-        | BookingsAddGalleryPhotoStatus400
-        | BookingsAddGalleryPhotoStatus401
-        | BookingsAddGalleryPhotoStatus403
-        | BookingsAddGalleryPhotoStatus404
-        | BookingsAddGalleryPhotoStatus409
-        | BookingsAddGalleryPhotoStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsAddGalleryPhotoOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsAddGalleryPhoto<TContext>(
   const baseOptions = bookingsAddGalleryPhotoMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsAddGalleryPhotoStatus201,
+    BookingGalleryPhotoPublic,
     ResponseErrorConfig<
-      | BookingsAddGalleryPhotoStatus400
-      | BookingsAddGalleryPhotoStatus401
-      | BookingsAddGalleryPhotoStatus403
-      | BookingsAddGalleryPhotoStatus404
-      | BookingsAddGalleryPhotoStatus409
-      | BookingsAddGalleryPhotoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsAddGalleryPhotoOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsAddGalleryPhotoStatus201,
+    BookingGalleryPhotoPublic,
     ResponseErrorConfig<
-      | BookingsAddGalleryPhotoStatus400
-      | BookingsAddGalleryPhotoStatus401
-      | BookingsAddGalleryPhotoStatus403
-      | BookingsAddGalleryPhotoStatus404
-      | BookingsAddGalleryPhotoStatus409
-      | BookingsAddGalleryPhotoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsAddGalleryPhotoOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsAddGalleryPhoto<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsAddGalleryPhotoStatus201,
+    BookingGalleryPhotoPublic,
     ResponseErrorConfig<
-      | BookingsAddGalleryPhotoStatus400
-      | BookingsAddGalleryPhotoStatus401
-      | BookingsAddGalleryPhotoStatus403
-      | BookingsAddGalleryPhotoStatus404
-      | BookingsAddGalleryPhotoStatus409
-      | BookingsAddGalleryPhotoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsAddGalleryPhotoOptions,
     TContext

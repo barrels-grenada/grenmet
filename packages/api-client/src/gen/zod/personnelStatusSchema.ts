@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * PersonnelStatus
+ */
 export const personnelStatusSchema = z.enum([
   "UNCONFIRMED",
   "PRESENT",

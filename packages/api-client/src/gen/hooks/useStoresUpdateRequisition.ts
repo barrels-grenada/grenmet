@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesUpdateRequisition } from "../clients/storesUpdateRequisition.js";
-import type {
-  StoresUpdateRequisitionOptions,
-  StoresUpdateRequisitionStatus200,
-  StoresUpdateRequisitionStatus400,
-  StoresUpdateRequisitionStatus401,
-  StoresUpdateRequisitionStatus403,
-  StoresUpdateRequisitionStatus404,
-  StoresUpdateRequisitionStatus409,
-  StoresUpdateRequisitionStatus422,
-} from "../models/StoresUpdateRequisition.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { RequisitionUpdate } from "../models/RequisitionUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresUpdateRequisitionOptions = {
+  body: RequisitionUpdate;
+  path: {
+    requisition_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const storesUpdateRequisitionMutationKey = () =>
   [{ url: "/api/v1/stores/requisitions/:requisition_id" }] as const;
 
 export function storesUpdateRequisitionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storesUpdateRequisitionMutationKey();
   return mutationOptions<
-    StoresUpdateRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresUpdateRequisitionStatus400
-      | StoresUpdateRequisitionStatus401
-      | StoresUpdateRequisitionStatus403
-      | StoresUpdateRequisitionStatus404
-      | StoresUpdateRequisitionStatus409
-      | StoresUpdateRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateRequisitionOptions,
     TContext
@@ -57,27 +63,36 @@ export function storesUpdateRequisitionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/stores/requisitions/{requisition_id}`
  * @description Requester only, while the requisition is a draft.
  * @summary Edit a draft requisition
- * {@link /api/v1/stores/requisitions/:requisition_id}
  */
 export function useStoresUpdateRequisition<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StoresUpdateRequisitionStatus200,
+      RequisitionPublic,
       ResponseErrorConfig<
-        | StoresUpdateRequisitionStatus400
-        | StoresUpdateRequisitionStatus401
-        | StoresUpdateRequisitionStatus403
-        | StoresUpdateRequisitionStatus404
-        | StoresUpdateRequisitionStatus409
-        | StoresUpdateRequisitionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       StoresUpdateRequisitionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useStoresUpdateRequisition<TContext>(
   const baseOptions = storesUpdateRequisitionMutationOptions(
     config
   ) as UseMutationOptions<
-    StoresUpdateRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresUpdateRequisitionStatus400
-      | StoresUpdateRequisitionStatus401
-      | StoresUpdateRequisitionStatus403
-      | StoresUpdateRequisitionStatus404
-      | StoresUpdateRequisitionStatus409
-      | StoresUpdateRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateRequisitionOptions,
     TContext
   >;
 
   return useMutation<
-    StoresUpdateRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresUpdateRequisitionStatus400
-      | StoresUpdateRequisitionStatus401
-      | StoresUpdateRequisitionStatus403
-      | StoresUpdateRequisitionStatus404
-      | StoresUpdateRequisitionStatus409
-      | StoresUpdateRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateRequisitionOptions,
     TContext
@@ -122,14 +137,14 @@ export function useStoresUpdateRequisition<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StoresUpdateRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresUpdateRequisitionStatus400
-      | StoresUpdateRequisitionStatus401
-      | StoresUpdateRequisitionStatus403
-      | StoresUpdateRequisitionStatus404
-      | StoresUpdateRequisitionStatus409
-      | StoresUpdateRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresUpdateRequisitionOptions,
     TContext

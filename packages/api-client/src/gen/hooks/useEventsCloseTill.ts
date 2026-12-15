@@ -11,34 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsCloseTill } from "../clients/eventsCloseTill.js";
-import type {
-  EventsCloseTillOptions,
-  EventsCloseTillStatus200,
-  EventsCloseTillStatus401,
-  EventsCloseTillStatus403,
-  EventsCloseTillStatus404,
-  EventsCloseTillStatus409,
-  EventsCloseTillStatus422,
-  EventsCloseTillStatus429,
-} from "../models/EventsCloseTill.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TillClose } from "../models/TillClose.js";
+import type { TillPublic } from "../models/TillPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCloseTillStatus429 = ApiError | ErrorMessage;
+
+type EventsCloseTillOptions = {
+  body: TillClose;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsCloseTillMutationKey = () =>
   [{ url: "/api/v1/events/manage/:listing_id/outlet/till/close" }] as const;
 
 export function eventsCloseTillMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsCloseTillMutationKey();
   return mutationOptions<
-    EventsCloseTillStatus200,
+    TillPublic,
     ResponseErrorConfig<
-      | EventsCloseTillStatus401
-      | EventsCloseTillStatus403
-      | EventsCloseTillStatus404
-      | EventsCloseTillStatus409
-      | EventsCloseTillStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCloseTillStatus429
     >,
     EventsCloseTillOptions,
@@ -58,27 +69,36 @@ export function eventsCloseTillMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/outlet/till/close`
  * @description Record the counted cash. The response shows expected cash and the difference.
  * @summary Close my cash till
- * {@link /api/v1/events/manage/:listing_id/outlet/till/close}
  */
 export function useEventsCloseTill<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsCloseTillStatus200,
+      TillPublic,
       ResponseErrorConfig<
-        | EventsCloseTillStatus401
-        | EventsCloseTillStatus403
-        | EventsCloseTillStatus404
-        | EventsCloseTillStatus409
-        | EventsCloseTillStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsCloseTillStatus429
       >,
       EventsCloseTillOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,13 +110,13 @@ export function useEventsCloseTill<TContext>(
   const baseOptions = eventsCloseTillMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsCloseTillStatus200,
+    TillPublic,
     ResponseErrorConfig<
-      | EventsCloseTillStatus401
-      | EventsCloseTillStatus403
-      | EventsCloseTillStatus404
-      | EventsCloseTillStatus409
-      | EventsCloseTillStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCloseTillStatus429
     >,
     EventsCloseTillOptions,
@@ -104,13 +124,13 @@ export function useEventsCloseTill<TContext>(
   >;
 
   return useMutation<
-    EventsCloseTillStatus200,
+    TillPublic,
     ResponseErrorConfig<
-      | EventsCloseTillStatus401
-      | EventsCloseTillStatus403
-      | EventsCloseTillStatus404
-      | EventsCloseTillStatus409
-      | EventsCloseTillStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCloseTillStatus429
     >,
     EventsCloseTillOptions,
@@ -123,13 +143,13 @@ export function useEventsCloseTill<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsCloseTillStatus200,
+    TillPublic,
     ResponseErrorConfig<
-      | EventsCloseTillStatus401
-      | EventsCloseTillStatus403
-      | EventsCloseTillStatus404
-      | EventsCloseTillStatus409
-      | EventsCloseTillStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCloseTillStatus429
     >,
     EventsCloseTillOptions,

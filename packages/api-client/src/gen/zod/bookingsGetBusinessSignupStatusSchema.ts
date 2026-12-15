@@ -9,16 +9,24 @@ import { bookingBusinessSignupStatusSchema } from "./bookingBusinessSignupStatus
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * BookingBusinessSignupStatus
+ * Whether a business can sign itself up right now (ADR-0066). Public, so the home
+ * page and the Studio can offer the sign-up only while it works.
+ */
 export const bookingsGetBusinessSignupStatusStatus200Schema =
-  bookingBusinessSignupStatusSchema.describe(
-    "Whether a business can sign itself up right now (ADR-0066). Public, so the home\npage and the Studio can offer the sign-up only while it works."
-  );
+  bookingBusinessSignupStatusSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetBusinessSignupStatusStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsgetbusinesssignupstatus
+ */
 export const bookingsGetBusinessSignupStatusStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetTimesheetOptions,
-  HrGetTimesheetResponses,
-} from "../models/HrGetTimesheet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetDetails } from "../models/TimesheetDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTimesheetResponses = {
+  "200": TimesheetDetails;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/timesheets/{timesheet_id}`
  * @description Return a timesheet and its entries. Owner, explicitly named reviewer, or timesheet.read.department within the filing department. Employee transfers do not change historical access.
  * @summary Get timesheet details
- * {@link /api/v1/hr/timesheets/:timesheet_id}
  */
 export function hrGetTimesheet<ThrowOnError extends boolean = true>(
-  options: Options<HrGetTimesheetOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        timesheet_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetTimesheetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetTimesheetResponses, ThrowOnError>>(
+    apiClient<HrGetTimesheetResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/timesheets/{timesheet_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetTimesheetResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

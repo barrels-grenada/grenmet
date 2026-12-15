@@ -11,17 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListPeriodPayslips } from "../clients/hrListPeriodPayslips.js";
-import type {
-  HrListPeriodPayslipsOptions,
-  HrListPeriodPayslipsStatus200,
-  HrListPeriodPayslipsStatus400,
-  HrListPeriodPayslipsStatus401,
-  HrListPeriodPayslipsStatus403,
-  HrListPeriodPayslipsStatus404,
-  HrListPeriodPayslipsStatus409,
-  HrListPeriodPayslipsStatus422,
-} from "../models/HrListPeriodPayslips.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayslipsPublic } from "../models/PayslipsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPeriodPayslipsOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrListPeriodPayslipsQueryKey = ({
   path,
@@ -30,28 +33,31 @@ export const hrListPeriodPayslipsQueryKey = ({
     { url: "/api/v1/hr/payroll/periods/:period_id/payslips", params: path },
   ] as const;
 
-type HrListPeriodPayslipsQueryKey = ReturnType<
+export type HrListPeriodPayslipsQueryKey = ReturnType<
   typeof hrListPeriodPayslipsQueryKey
 >;
 
 export function hrListPeriodPayslipsQueryOptions(
   { path }: HrListPeriodPayslipsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListPeriodPayslipsQueryKey({ path });
   return queryOptions<
-    HrListPeriodPayslipsStatus200,
+    PayslipsPublic,
     ResponseErrorConfig<
-      | HrListPeriodPayslipsStatus400
-      | HrListPeriodPayslipsStatus401
-      | HrListPeriodPayslipsStatus403
-      | HrListPeriodPayslipsStatus404
-      | HrListPeriodPayslipsStatus409
-      | HrListPeriodPayslipsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListPeriodPayslipsStatus200,
+    PayslipsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +73,13 @@ export function hrListPeriodPayslipsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/periods/{period_id}/payslips`
  * @description Needs organisation-wide hr.payroll.read.amounts and a session verified with two-step verification.
  * @summary List a period's payslips
- * {@link /api/v1/hr/payroll/periods/:period_id/payslips}
  */
 export function useHrListPeriodPayslips<
-  TData = HrListPeriodPayslipsStatus200,
-  TQueryData = HrListPeriodPayslipsStatus200,
+  TData = PayslipsPublic,
+  TQueryData = PayslipsPublic,
   TQueryKey extends QueryKey = HrListPeriodPayslipsQueryKey,
 >(
   {
@@ -86,14 +92,14 @@ export function useHrListPeriodPayslips<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListPeriodPayslipsStatus200,
+        PayslipsPublic,
         ResponseErrorConfig<
-          | HrListPeriodPayslipsStatus400
-          | HrListPeriodPayslipsStatus401
-          | HrListPeriodPayslipsStatus403
-          | HrListPeriodPayslipsStatus404
-          | HrListPeriodPayslipsStatus409
-          | HrListPeriodPayslipsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -101,7 +107,16 @@ export function useHrListPeriodPayslips<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,16 +136,14 @@ export function useHrListPeriodPayslips<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListPeriodPayslipsStatus400
-      | HrListPeriodPayslipsStatus401
-      | HrListPeriodPayslipsStatus403
-      | HrListPeriodPayslipsStatus404
-      | HrListPeriodPayslipsStatus409
-      | HrListPeriodPayslipsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

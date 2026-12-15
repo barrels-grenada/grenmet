@@ -4,29 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListClosuresOptions,
-  BookingsListClosuresResponses,
-} from "../models/BookingsListClosures.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingClosurePublic } from "../models/BookingClosurePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListClosuresResponses = {
+  "200": BookingClosurePublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/closures`
  * @description Days the business is closed for every provider, earliest first. Pass `ends_on_from` to list only closures that have not yet ended.
  * @summary List whole-business closures
- * {@link /api/v1/bookings/org/closures}
  */
 export function bookingsListClosures<ThrowOnError extends boolean = true>(
-  options: Options<BookingsListClosuresOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        ends_on_from?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<BookingsListClosuresResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BookingsListClosuresResponses, ThrowOnError>>(
+    apiClient<BookingsListClosuresResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/closures",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsListClosuresResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * ConnectOnboardingLinkPublic
+ */
 export const connectOnboardingLinkPublicSchema = z.object({
-  url: z
-    .string()
-    .describe(
-      "Where the business completes Stripe onboarding. Give it only to the signed-in admin."
-    ),
+  /**
+   * Url
+   * Where the business completes Stripe onboarding. Give it only to the signed-in admin.
+   */
+  url: z.string(),
 });

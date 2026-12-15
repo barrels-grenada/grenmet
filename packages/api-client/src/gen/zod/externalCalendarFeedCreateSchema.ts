@@ -5,19 +5,27 @@
 
 import * as z from "zod";
 
-export const externalCalendarFeedCreateSchema = z
-  .object({
-    provider_id: z.uuid(),
-    url: z
-      .string()
-      .min(8)
-      .max(2048)
-      .describe(
-        "The https address of the provider's calendar (ICS). Treated as a secret."
-      ),
-    enabled: z.boolean().optional().default(true),
-    stale_after_minutes: z.int().min(15).max(1440).optional().default(60),
-  })
-  .describe(
-    "An external ICS calendar for one provider. ``url`` is a secret: it is stored\nas given and never returned in full."
-  );
+/**
+ * ExternalCalendarFeedCreate
+ * An external ICS calendar for one provider. ``url`` is a secret: it is stored
+ * as given and never returned in full.
+ */
+export const externalCalendarFeedCreateSchema = z.object({
+  /**
+   * Provider Id
+   */
+  provider_id: z.uuid(),
+  /**
+   * Url
+   * The https address of the provider's calendar (ICS). Treated as a secret.
+   */
+  url: z.string().min(8).max(2048),
+  /**
+   * Enabled
+   */
+  enabled: z.boolean().optional().default(true),
+  /**
+   * Stale After Minutes
+   */
+  stale_after_minutes: z.int().min(15).max(1440).optional().default(60),
+});

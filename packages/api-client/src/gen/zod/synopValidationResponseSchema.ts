@@ -8,21 +8,31 @@ import { synopDecodedSchema } from "./synopDecodedSchema.js";
 import { synopValidationIssueSchema } from "./synopValidationIssueSchema.js";
 import { synopWorkbookSchema } from "./synopWorkbookSchema.js";
 
+/**
+ * SynopValidationResponse
+ */
 export const synopValidationResponseSchema = z.object({
+  /**
+   * Valid
+   */
   valid: z.boolean(),
+  /**
+   * Issues
+   */
   issues: z.array(synopValidationIssueSchema).optional(),
-  normalized: synopWorkbookSchema.describe(
-    "Structured FM-12 workbook values before TAC/BUFR encoding."
-  ),
-  decoded: synopDecodedSchema
-    .optional()
-    .describe(
-      "SI values decoded from the coded groups; missing or unobserved is null."
-    ),
-  expected_metar: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "The METAR the observation implies, for the observer to copy and edit."
-    ),
+  /**
+   * SynopWorkbook
+   * Structured FM-12 workbook values before TAC/BUFR encoding.
+   */
+  normalized: synopWorkbookSchema,
+  /**
+   * SynopDecoded
+   * SI values decoded from the coded groups; missing or unobserved is null.
+   */
+  decoded: synopDecodedSchema.optional(),
+  /**
+   * Expected Metar
+   * The METAR the observation implies, for the observer to copy and edit.
+   */
+  expected_metar: z.union([z.string(), z.null().nullable()]).optional(),
 });

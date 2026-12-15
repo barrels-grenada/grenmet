@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppPhoneCodeStartOptions,
-  AuthAppPhoneCodeStartResponses,
-} from "../models/AuthAppPhoneCodeStart.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPhoneCodeStart } from "../models/AppPhoneCodeStart.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPhoneCodeStartResponses = {
+  "200": Message;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/phone-code/start`
  * @description Send a code to a phone number already linked to an account. Disabled until a provider is configured.
  * @summary Send a phone or WhatsApp sign-in code
- * {@link /api/v1/auth/apps/:app/phone-code/start}
  */
 export function authAppPhoneCodeStart<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppPhoneCodeStartOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppPhoneCodeStart;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppPhoneCodeStartResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAppPhoneCodeStartResponses, ThrowOnError>
+  >(
+    apiClient<AuthAppPhoneCodeStartResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/phone-code/start",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppPhoneCodeStartResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

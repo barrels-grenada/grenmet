@@ -11,41 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetOnboardingStatus } from "../clients/authGetOnboardingStatus.js";
-import type {
-  AuthGetOnboardingStatusOptions,
-  AuthGetOnboardingStatusStatus200,
-  AuthGetOnboardingStatusStatus401,
-  AuthGetOnboardingStatusStatus403,
-  AuthGetOnboardingStatusStatus404,
-  AuthGetOnboardingStatusStatus422,
-} from "../models/AuthGetOnboardingStatus.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OnboardingStatus } from "../models/OnboardingStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetOnboardingStatusOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetOnboardingStatusQueryKey = ({
   path,
 }: Omit<AuthGetOnboardingStatusOptions, "headers">) =>
   [{ url: "/api/v1/auth/onboarding/:user_id", params: path }] as const;
 
-type AuthGetOnboardingStatusQueryKey = ReturnType<
+export type AuthGetOnboardingStatusQueryKey = ReturnType<
   typeof authGetOnboardingStatusQueryKey
 >;
 
 export function authGetOnboardingStatusQueryOptions(
   { path }: AuthGetOnboardingStatusOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetOnboardingStatusQueryKey({ path });
   return queryOptions<
-    AuthGetOnboardingStatusStatus200,
+    OnboardingStatus,
     ResponseErrorConfig<
-      | AuthGetOnboardingStatusStatus401
-      | AuthGetOnboardingStatusStatus403
-      | AuthGetOnboardingStatusStatus404
-      | AuthGetOnboardingStatusStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthGetOnboardingStatusStatus200,
+    OnboardingStatus,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function authGetOnboardingStatusQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/onboarding/{user_id}`
  * @description Superuser view of account activation and staff/CMS access blockers. Domain workflow readiness remains domain-owned.
  * @summary Explain account and app readiness
- * {@link /api/v1/auth/onboarding/:user_id}
  */
 export function useAuthGetOnboardingStatus<
-  TData = AuthGetOnboardingStatusStatus200,
-  TQueryData = AuthGetOnboardingStatusStatus200,
+  TData = OnboardingStatus,
+  TQueryData = OnboardingStatus,
   TQueryKey extends QueryKey = AuthGetOnboardingStatusQueryKey,
 >(
   {
@@ -80,12 +85,9 @@ export function useAuthGetOnboardingStatus<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetOnboardingStatusStatus200,
+        OnboardingStatus,
         ResponseErrorConfig<
-          | AuthGetOnboardingStatusStatus401
-          | AuthGetOnboardingStatusStatus403
-          | AuthGetOnboardingStatusStatus404
-          | AuthGetOnboardingStatusStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +95,16 @@ export function useAuthGetOnboardingStatus<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +125,9 @@ export function useAuthGetOnboardingStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthGetOnboardingStatusStatus401
-      | AuthGetOnboardingStatusStatus403
-      | AuthGetOnboardingStatusStatus404
-      | AuthGetOnboardingStatusStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

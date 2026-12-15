@@ -8,22 +8,33 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { synopticImageGroupsSchema } from "./synopticImageGroupsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Day
+ */
 export const wxwatchMetadataQueryDaySchema = z.iso.date();
 
+/**
+ * SynopticImageGroups
+ */
 export const wxwatchMetadataStatus200Schema = synopticImageGroupsSchema;
 
-export const wxwatchMetadataStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchMetadataStatus401Schema = apiErrorSchema;
 
-export const wxwatchMetadataStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchMetadataStatus403Schema = apiErrorSchema;
 
-export const wxwatchMetadataStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchMetadataStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchMetadataResponseSchema = wxwatchMetadataStatus200Schema;
 
@@ -34,5 +45,5 @@ export const wxwatchMetadataErrorSchema = z.union([
 ]);
 
 export const wxwatchMetadataQuerySchema = z.object({
-  day: z.iso.date(),
+  day: wxwatchMetadataQueryDaySchema,
 });

@@ -4,39 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterReviewRegisterObservationOptions,
-  EregisterReviewRegisterObservationResponses,
-} from "../models/EregisterReviewRegisterObservation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ReviewRequest } from "../models/ReviewRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterReviewRegisterObservationResponses = {
+  "200": RegisterObservationRead;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError | ValidationErrorResponse;
+};
 
 /**
- * @description Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
+ * `POST /api/v1/eregister/observations/{observation_id}/review`
+ * @description Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.
  * @summary Record a review of a register observation
- * {@link /api/v1/eregister/observations/:observation_id/review}
  */
 export function eregisterReviewRegisterObservation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterReviewRegisterObservationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ReviewRequest;
+      path: {
+        observation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EregisterReviewRegisterObservationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterReviewRegisterObservationResponses, ThrowOnError>
+  >(
+    apiClient<EregisterReviewRegisterObservationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/eregister/observations/{observation_id}/review",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterReviewRegisterObservationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

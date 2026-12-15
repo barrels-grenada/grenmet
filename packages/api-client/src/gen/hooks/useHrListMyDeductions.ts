@@ -11,39 +11,39 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListMyDeductions } from "../clients/hrListMyDeductions.js";
-import type {
-  HrListMyDeductionsStatus200,
-  HrListMyDeductionsStatus400,
-  HrListMyDeductionsStatus401,
-  HrListMyDeductionsStatus403,
-  HrListMyDeductionsStatus404,
-  HrListMyDeductionsStatus409,
-  HrListMyDeductionsStatus422,
-} from "../models/HrListMyDeductions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MyDeductionsPublic } from "../models/MyDeductionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrListMyDeductionsQueryKey = () =>
   [{ url: "/api/v1/hr/payroll/me/deductions" }] as const;
 
-type HrListMyDeductionsQueryKey = ReturnType<typeof hrListMyDeductionsQueryKey>;
+export type HrListMyDeductionsQueryKey = ReturnType<
+  typeof hrListMyDeductionsQueryKey
+>;
 
 export function hrListMyDeductionsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListMyDeductionsQueryKey();
   return queryOptions<
-    HrListMyDeductionsStatus200,
+    MyDeductionsPublic,
     ResponseErrorConfig<
-      | HrListMyDeductionsStatus400
-      | HrListMyDeductionsStatus401
-      | HrListMyDeductionsStatus403
-      | HrListMyDeductionsStatus404
-      | HrListMyDeductionsStatus409
-      | HrListMyDeductionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListMyDeductionsStatus200,
+    MyDeductionsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -58,26 +58,26 @@ export function hrListMyDeductionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/me/deductions`
  * @description Deductions set up for the caller, and whether they have confirmed each. Needs hr.payroll.read.self.
  * @summary List my deductions
- * {@link /api/v1/hr/payroll/me/deductions}
  */
 export function useHrListMyDeductions<
-  TData = HrListMyDeductionsStatus200,
-  TQueryData = HrListMyDeductionsStatus200,
+  TData = MyDeductionsPublic,
+  TQueryData = MyDeductionsPublic,
   TQueryKey extends QueryKey = HrListMyDeductionsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListMyDeductionsStatus200,
+        MyDeductionsPublic,
         ResponseErrorConfig<
-          | HrListMyDeductionsStatus400
-          | HrListMyDeductionsStatus401
-          | HrListMyDeductionsStatus403
-          | HrListMyDeductionsStatus404
-          | HrListMyDeductionsStatus409
-          | HrListMyDeductionsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -85,7 +85,16 @@ export function useHrListMyDeductions<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,16 +112,14 @@ export function useHrListMyDeductions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListMyDeductionsStatus400
-      | HrListMyDeductionsStatus401
-      | HrListMyDeductionsStatus403
-      | HrListMyDeductionsStatus404
-      | HrListMyDeductionsStatus409
-      | HrListMyDeductionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

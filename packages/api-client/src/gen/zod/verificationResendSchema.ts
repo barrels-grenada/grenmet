@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * VerificationResend
+ */
 export const verificationResendSchema = z.object({
+  /**
+   * Delivered
+   */
   delivered: z.boolean(),
+  /**
+   * Message
+   */
   message: z.string(),
 });

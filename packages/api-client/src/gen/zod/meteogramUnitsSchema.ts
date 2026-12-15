@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * MeteogramUnits
+ */
 export const meteogramUnitsSchema = z.object({
+  /**
+   * Temperature C
+   */
   temperature_c: z.string(),
+  /**
+   * Wind Speed Ms
+   */
   wind_speed_ms: z.string(),
+  /**
+   * Wind Direction Deg
+   */
   wind_direction_deg: z.string(),
+  /**
+   * Wind Gust Ms
+   */
   wind_gust_ms: z.string(),
+  /**
+   * Precipitation Mm
+   */
   precipitation_mm: z.string(),
+  /**
+   * Mslp Hpa
+   */
   mslp_hpa: z.string(),
+  /**
+   * Cloud Cover Pct
+   */
   cloud_cover_pct: z.string(),
 });

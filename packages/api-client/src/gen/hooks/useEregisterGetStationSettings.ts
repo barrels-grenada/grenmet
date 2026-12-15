@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterGetStationSettings } from "../clients/eregisterGetStationSettings.js";
-import type {
-  EregisterGetStationSettingsOptions,
-  EregisterGetStationSettingsStatus200,
-  EregisterGetStationSettingsStatus401,
-  EregisterGetStationSettingsStatus403,
-  EregisterGetStationSettingsStatus404,
-  EregisterGetStationSettingsStatus422,
-} from "../models/EregisterGetStationSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationSettings } from "../models/StationSettings.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterGetStationSettingsOptions = {
+  body?: never;
+  path: {
+    station_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterGetStationSettingsQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const eregisterGetStationSettingsQueryKey = ({
     { url: "/api/v1/eregister/stations/:station_id/settings", params: path },
   ] as const;
 
-type EregisterGetStationSettingsQueryKey = ReturnType<
+export type EregisterGetStationSettingsQueryKey = ReturnType<
   typeof eregisterGetStationSettingsQueryKey
 >;
 
 export function eregisterGetStationSettingsQueryOptions(
   { path }: EregisterGetStationSettingsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterGetStationSettingsQueryKey({ path });
   return queryOptions<
-    EregisterGetStationSettingsStatus200,
+    StationSettings,
     ResponseErrorConfig<
-      | EregisterGetStationSettingsStatus401
-      | EregisterGetStationSettingsStatus403
-      | EregisterGetStationSettingsStatus404
-      | EregisterGetStationSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    EregisterGetStationSettingsStatus200,
+    StationSettings,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function eregisterGetStationSettingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/stations/{station_id}/settings`
  * @description The fixed amounts (hPa) the register uses to work out the pressures from the barometer as read: station pressure = barometer + `total_correction_hpa`; QFE = station + `qfe_offset_hpa`; mean sea level pressure = station + `sea_level_offset_hpa`; QNH = sea level + `qnh_offset_hpa`. 78958 holds the owner-confirmed 0.0, 0.3, 1.0 and 0.1; an amount not yet supplied is null and listed in `pending`. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary Station pressure amounts
- * {@link /api/v1/eregister/stations/:station_id/settings}
  */
 export function useEregisterGetStationSettings<
-  TData = EregisterGetStationSettingsStatus200,
-  TQueryData = EregisterGetStationSettingsStatus200,
+  TData = StationSettings,
+  TQueryData = StationSettings,
   TQueryKey extends QueryKey = EregisterGetStationSettingsQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useEregisterGetStationSettings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EregisterGetStationSettingsStatus200,
+        StationSettings,
         ResponseErrorConfig<
-          | EregisterGetStationSettingsStatus401
-          | EregisterGetStationSettingsStatus403
-          | EregisterGetStationSettingsStatus404
-          | EregisterGetStationSettingsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useEregisterGetStationSettings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,14 +127,9 @@ export function useEregisterGetStationSettings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EregisterGetStationSettingsStatus401
-      | EregisterGetStationSettingsStatus403
-      | EregisterGetStationSettingsStatus404
-      | EregisterGetStationSettingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

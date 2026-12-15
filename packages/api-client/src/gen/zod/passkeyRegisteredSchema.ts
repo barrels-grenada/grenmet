@@ -6,12 +6,19 @@
 import * as z from "zod";
 import { passkeyPublicSchema } from "./passkeyPublicSchema.js";
 
+/**
+ * PasskeyRegistered
+ */
 export const passkeyRegisteredSchema = z.object({
+  /**
+   * PasskeyPublic
+   */
   passkey: passkeyPublicSchema,
+  /**
+   * Recovery Codes
+   * Eight recovery codes, shown once, with the first passkey of a privileged account that is not a superuser. Only hashes are stored.
+   */
   recovery_codes: z
-    .union([z.array(z.string()), z.null()])
-    .optional()
-    .describe(
-      "Eight recovery codes, shown once, with the first passkey of a privileged account that is not a superuser. Only hashes are stored."
-    ),
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
 });

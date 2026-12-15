@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * PostponeEvent
+ */
 export const postponeEventSchema = z.object({
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
 });

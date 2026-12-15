@@ -11,17 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetPayPeriodAmounts } from "../clients/hrGetPayPeriodAmounts.js";
-import type {
-  HrGetPayPeriodAmountsOptions,
-  HrGetPayPeriodAmountsStatus200,
-  HrGetPayPeriodAmountsStatus400,
-  HrGetPayPeriodAmountsStatus401,
-  HrGetPayPeriodAmountsStatus403,
-  HrGetPayPeriodAmountsStatus404,
-  HrGetPayPeriodAmountsStatus409,
-  HrGetPayPeriodAmountsStatus422,
-} from "../models/HrGetPayPeriodAmounts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodAmountsPublic } from "../models/PayPeriodAmountsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPayPeriodAmountsOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetPayPeriodAmountsQueryKey = ({
   path,
@@ -30,28 +33,31 @@ export const hrGetPayPeriodAmountsQueryKey = ({
     { url: "/api/v1/hr/payroll/periods/:period_id/amounts", params: path },
   ] as const;
 
-type HrGetPayPeriodAmountsQueryKey = ReturnType<
+export type HrGetPayPeriodAmountsQueryKey = ReturnType<
   typeof hrGetPayPeriodAmountsQueryKey
 >;
 
 export function hrGetPayPeriodAmountsQueryOptions(
   { path }: HrGetPayPeriodAmountsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetPayPeriodAmountsQueryKey({ path });
   return queryOptions<
-    HrGetPayPeriodAmountsStatus200,
+    PayPeriodAmountsPublic,
     ResponseErrorConfig<
-      | HrGetPayPeriodAmountsStatus400
-      | HrGetPayPeriodAmountsStatus401
-      | HrGetPayPeriodAmountsStatus403
-      | HrGetPayPeriodAmountsStatus404
-      | HrGetPayPeriodAmountsStatus409
-      | HrGetPayPeriodAmountsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrGetPayPeriodAmountsStatus200,
+    PayPeriodAmountsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +73,13 @@ export function hrGetPayPeriodAmountsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/periods/{period_id}/amounts`
  * @description Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money.
  * @summary Read a pay period's gross amounts
- * {@link /api/v1/hr/payroll/periods/:period_id/amounts}
  */
 export function useHrGetPayPeriodAmounts<
-  TData = HrGetPayPeriodAmountsStatus200,
-  TQueryData = HrGetPayPeriodAmountsStatus200,
+  TData = PayPeriodAmountsPublic,
+  TQueryData = PayPeriodAmountsPublic,
   TQueryKey extends QueryKey = HrGetPayPeriodAmountsQueryKey,
 >(
   {
@@ -86,14 +92,14 @@ export function useHrGetPayPeriodAmounts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetPayPeriodAmountsStatus200,
+        PayPeriodAmountsPublic,
         ResponseErrorConfig<
-          | HrGetPayPeriodAmountsStatus400
-          | HrGetPayPeriodAmountsStatus401
-          | HrGetPayPeriodAmountsStatus403
-          | HrGetPayPeriodAmountsStatus404
-          | HrGetPayPeriodAmountsStatus409
-          | HrGetPayPeriodAmountsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -101,7 +107,16 @@ export function useHrGetPayPeriodAmounts<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,16 +136,14 @@ export function useHrGetPayPeriodAmounts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetPayPeriodAmountsStatus400
-      | HrGetPayPeriodAmountsStatus401
-      | HrGetPayPeriodAmountsStatus403
-      | HrGetPayPeriodAmountsStatus404
-      | HrGetPayPeriodAmountsStatus409
-      | HrGetPayPeriodAmountsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

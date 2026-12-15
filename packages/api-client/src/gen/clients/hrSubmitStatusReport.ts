@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSubmitStatusReportOptions,
-  HrSubmitStatusReportResponses,
-} from "../models/HrSubmitStatusReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportPublic } from "../models/StatusReportPublic.js";
+import type { StatusReportSubmit } from "../models/StatusReportSubmit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitStatusReportResponses = {
+  "200": StatusReportPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/status-reports/{report_id}/submit`
  * @description Submit a previously-saved DRAFT status report, attaching named co-approvers. Requires status.report.create permission and ownership of the report.
  * @summary Submit a draft status report
- * {@link /api/v1/hr/status-reports/:report_id/submit}
  */
 export function hrSubmitStatusReport<ThrowOnError extends boolean = true>(
-  options: Options<HrSubmitStatusReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StatusReportSubmit;
+      path: {
+        report_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSubmitStatusReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrSubmitStatusReportResponses, ThrowOnError>>(
+    apiClient<HrSubmitStatusReportResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/status-reports/{report_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSubmitStatusReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

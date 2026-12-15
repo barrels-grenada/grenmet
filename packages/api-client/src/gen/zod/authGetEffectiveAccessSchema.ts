@@ -8,24 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { effectiveAccessSchema } from "./effectiveAccessSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * EffectiveAccess
+ */
 export const authGetEffectiveAccessStatus200Schema = effectiveAccessSchema;
 
-export const authGetEffectiveAccessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetEffectiveAccessStatus401Schema = apiErrorSchema;
 
-export const authGetEffectiveAccessStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetEffectiveAccessStatus403Schema = apiErrorSchema;
 
-export const authGetEffectiveAccessStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetEffectiveAccessStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authGetEffectiveAccessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authGetEffectiveAccessResponseSchema =
   authGetEffectiveAccessStatus200Schema;

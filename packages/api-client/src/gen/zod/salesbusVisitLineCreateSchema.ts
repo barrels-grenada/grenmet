@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * SalesbusVisitLineCreate
+ */
 export const salesbusVisitLineCreateSchema = z.object({
+  /**
+   * Product Id
+   */
   product_id: z.uuid(),
-  unit_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Unit Id
+   */
+  unit_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Quantity
+   */
   quantity: z.int().min(1).max(100000),
+  /**
+   * Unit Price Minor
+   */
   unit_price_minor: z.int().min(0).max(10000000000),
 });

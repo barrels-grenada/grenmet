@@ -10,15 +10,48 @@ import { capProfileColourResponseSchema } from "./capProfileColourResponseSchema
 import { capProfileImpactLevelSchema } from "./capProfileImpactLevelSchema.js";
 import { capProfileRuleSchema } from "./capProfileRuleSchema.js";
 
+/**
+ * CapProfileSubtype
+ */
 export const capProfileSubtypeSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid().optional(),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(200),
+  /**
+   * Categories
+   */
   categories: z.array(capCategorySchema).min(1).optional(),
+  /**
+   * Rules
+   */
   rules: z.array(capProfileRuleSchema).max(50).optional(),
+  /**
+   * Impacts
+   */
   impacts: z.array(z.string()).max(50).optional(),
+  /**
+   * Responses
+   */
   responses: z.array(z.string()).max(50).optional(),
+  /**
+   * Affected Groups
+   */
   affected_groups: z.array(z.string()).max(50).optional(),
+  /**
+   * Impact Levels
+   */
   impact_levels: z.array(capProfileImpactLevelSchema).max(4).optional(),
+  /**
+   * Colour Responses
+   */
   colour_responses: z.array(capProfileColourResponseSchema).max(4).optional(),
+  /**
+   * Cell Texts
+   */
   cell_texts: z.array(capProfileCellTextSchema).max(16).optional(),
 });

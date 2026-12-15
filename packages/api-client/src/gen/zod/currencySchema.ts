@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 
-export const currencySchema = z
-  .enum(["XCD"])
-  .describe(
-    "ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3)."
-  );
+/**
+ * Currency
+ * ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3).
+ */
+export const currencySchema = z.enum(["XCD"]);

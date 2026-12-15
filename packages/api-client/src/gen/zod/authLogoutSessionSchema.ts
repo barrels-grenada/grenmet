@@ -7,15 +7,22 @@ import { messageSchema } from "./messageSchema.js";
 import { sessionTokenRequestSchema } from "./sessionTokenRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authLogoutSessionStatus200Schema = messageSchema;
 
-export const authLogoutSessionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authLogoutSessionStatus422Schema = validationErrorResponseSchema;
 
 export const authLogoutSessionResponseSchema = authLogoutSessionStatus200Schema;
 
 export const authLogoutSessionErrorSchema = authLogoutSessionStatus422Schema;
 
+/**
+ * SessionTokenRequest
+ */
 export const authLogoutSessionBodySchema = sessionTokenRequestSchema;

@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * OpsLogEntryCreate
+ */
 export const opsLogEntryCreateSchema = z.object({
+  /**
+   * Text
+   */
   text: z.string().min(1).max(5000),
-  occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  category_id: z.union([z.string().max(100), z.null()]).optional(),
-  location: z.union([z.string().max(200), z.null()]).optional(),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Category Id
+   */
+  category_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Location
+   */
+  location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Private
+   */
   private: z.boolean().optional().default(false),
 });

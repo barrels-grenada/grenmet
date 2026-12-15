@@ -11,31 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsLeaveGroup } from "../clients/eventsLeaveGroup.js";
-import type {
-  EventsLeaveGroupOptions,
-  EventsLeaveGroupStatus204,
-  EventsLeaveGroupStatus401,
-  EventsLeaveGroupStatus404,
-  EventsLeaveGroupStatus422,
-  EventsLeaveGroupStatus429,
-} from "../models/EventsLeaveGroup.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsLeaveGroupStatus429 = ApiError | ErrorMessage;
+
+type EventsLeaveGroupOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsLeaveGroupMutationKey = () =>
   [{ url: "/api/v1/events/groups/:slug/membership" }] as const;
 
 export function eventsLeaveGroupMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsLeaveGroupMutationKey();
   return mutationOptions<
-    EventsLeaveGroupStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsLeaveGroupStatus401
-      | EventsLeaveGroupStatus404
-      | EventsLeaveGroupStatus422
-      | EventsLeaveGroupStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsLeaveGroupStatus429
     >,
     EventsLeaveGroupOptions,
     TContext
@@ -48,25 +54,34 @@ export function eventsLeaveGroupMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/events/groups/{slug}/membership`
  * @description Leave a group or withdraw a join request. Idempotent.
  * @summary Leave a group
- * {@link /api/v1/events/groups/:slug/membership}
  */
 export function useEventsLeaveGroup<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsLeaveGroupStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsLeaveGroupStatus401
-        | EventsLeaveGroupStatus404
-        | EventsLeaveGroupStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsLeaveGroupStatus429
       >,
       EventsLeaveGroupOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,24 +93,18 @@ export function useEventsLeaveGroup<TContext>(
   const baseOptions = eventsLeaveGroupMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsLeaveGroupStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsLeaveGroupStatus401
-      | EventsLeaveGroupStatus404
-      | EventsLeaveGroupStatus422
-      | EventsLeaveGroupStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsLeaveGroupStatus429
     >,
     EventsLeaveGroupOptions,
     TContext
   >;
 
   return useMutation<
-    EventsLeaveGroupStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsLeaveGroupStatus401
-      | EventsLeaveGroupStatus404
-      | EventsLeaveGroupStatus422
-      | EventsLeaveGroupStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsLeaveGroupStatus429
     >,
     EventsLeaveGroupOptions,
     TContext
@@ -107,12 +116,9 @@ export function useEventsLeaveGroup<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsLeaveGroupStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsLeaveGroupStatus401
-      | EventsLeaveGroupStatus404
-      | EventsLeaveGroupStatus422
-      | EventsLeaveGroupStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsLeaveGroupStatus429
     >,
     EventsLeaveGroupOptions,
     TContext

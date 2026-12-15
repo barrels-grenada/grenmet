@@ -1,14 +1,7 @@
 import { test as setup } from "@playwright/test";
-import {
-  declinedConsent,
-  processEnv,
-  sessionStorageState,
-  signInViaApi,
-  storageStatePath,
-  writeStorageState,
-} from "../../../../tests/kit";
 import { isLoopbackApi } from "../../../../tests/kit/accounts";
-import { ACCOUNTS, ORIGIN, REQUESTER_INDEX } from "./hr-accounts";
+import { API_URL, signInToStorage } from "./fresh-session";
+import { ACCOUNTS, REQUESTER_INDEX } from "./hr-accounts";
 import { isJourneyStack } from "./journey-stack";
 
 // Signs the two accounts of the HR request journey in through the API and saves
@@ -16,7 +9,6 @@ import { isJourneyStack } from "./journey-stack";
 // apps/api/fastapi/scripts/seed_e2e_hr.py, which scripts/verification/e2e-api.sh
 // runs in `prepare`; they exist only in a throwaway local database.
 
-const API_URL = processEnv.E2E_API_URL ?? "http://127.0.0.1:8000/api/v1";
 // A plain black 16 by 16 PNG: a valid signature image (the API accepts 16 to 2000
 // pixels wide).
 const SIGNATURE_DATA_URL =
@@ -30,17 +22,7 @@ setup("the HR journey accounts are signed in through the API", async () => {
   // skips instead of approving and emailing there.
   setup.skip(!(await isJourneyStack(API_URL)), "Not the browser-journeys API.");
   for (const [index, account] of ACCOUNTS.entries()) {
-    const session = await signInViaApi(API_URL, account);
-    await writeStorageState(
-      storageStatePath(index),
-      sessionStorageState({
-        cookieName: "admin_session",
-        sessionToken: session.sessionToken,
-        expiresAt: session.expiresAt,
-        origin: ORIGIN,
-        origins: [declinedConsent(ORIGIN)],
-      })
-    );
+    const sessionToken = await signInToStorage(index, account);
     if (index !== REQUESTER_INDEX) {
       continue;
     }
@@ -49,7 +31,7 @@ setup("the HR journey accounts are signed in through the API", async () => {
     const exchange = await fetch(`${API_URL}/auth/sessions/access-token`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ session_token: session.sessionToken }),
+      body: JSON.stringify({ session_token: sessionToken }),
     });
     if (!exchange.ok) {
       throw new Error(

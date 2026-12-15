@@ -9,37 +9,61 @@ import { manualPaymentCreateSchema } from "./manualPaymentCreateSchema.js";
 import { paymentIntentPublicSchema } from "./paymentIntentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Intent Id
+ */
 export const paymentsRecordManualPaymentPathIntentIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsRecordManualPaymentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaymentIntentPublic
+ */
 export const paymentsRecordManualPaymentStatus201Schema =
   paymentIntentPublicSchema;
 
-export const paymentsRecordManualPaymentStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordManualPaymentStatus400Schema = apiErrorSchema;
 
-export const paymentsRecordManualPaymentStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordManualPaymentStatus401Schema = apiErrorSchema;
 
-export const paymentsRecordManualPaymentStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordManualPaymentStatus403Schema = apiErrorSchema;
 
-export const paymentsRecordManualPaymentStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordManualPaymentStatus404Schema = apiErrorSchema;
 
-export const paymentsRecordManualPaymentStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordManualPaymentStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsRecordManualPaymentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsRecordManualPaymentResponseSchema =
   paymentsRecordManualPaymentStatus201Schema;
@@ -53,17 +77,16 @@ export const paymentsRecordManualPaymentErrorSchema = z.union([
   paymentsRecordManualPaymentStatus422Schema,
 ]);
 
+/**
+ * ManualPaymentCreate
+ */
 export const paymentsRecordManualPaymentBodySchema = manualPaymentCreateSchema;
 
 export const paymentsRecordManualPaymentPathSchema = z.object({
-  intent_id: z.uuid(),
+  intent_id: paymentsRecordManualPaymentPathIntentIdSchema,
 });
 
 export const paymentsRecordManualPaymentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    paymentsRecordManualPaymentHeaderXBarrelsOrganisationSchema,
 });

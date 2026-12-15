@@ -9,12 +9,10 @@ export type DepartmentCreate = {
   /**
    * @maxLength 100
    * @pattern ^[a-z0-9_-]+$
-   * @type string
    */
   id: string;
   /**
    * @maxLength 255
-   * @type string
    */
   name: string;
 };

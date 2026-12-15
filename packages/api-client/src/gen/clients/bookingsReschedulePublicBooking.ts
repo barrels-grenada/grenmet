@@ -4,35 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsReschedulePublicBookingOptions,
-  BookingsReschedulePublicBookingResponses,
-} from "../models/BookingsReschedulePublicBooking.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingPublicDetail } from "../models/BookingPublicDetail.js";
+import type { BookingPublicReschedule } from "../models/BookingPublicReschedule.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsReschedulePublicBookingResponses = {
+  "200": BookingPublicDetail;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/public/bookings/{token}/reschedule`
  * @description Moves the booking to another open slot with the same provider and service; the booking stays active and keeps its token. 409 when the slot is taken or the booking is inside the cancellation cutoff.
  * @summary Move a booking to another slot
- * {@link /api/v1/bookings/public/bookings/:token/reschedule}
  */
 export function bookingsReschedulePublicBooking<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsReschedulePublicBookingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingPublicReschedule;
+      path: {
+        token: string;
+      };
+      query?: {
+        business?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsReschedulePublicBookingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsReschedulePublicBookingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsReschedulePublicBookingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/bookings/{token}/reschedule",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsReschedulePublicBookingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

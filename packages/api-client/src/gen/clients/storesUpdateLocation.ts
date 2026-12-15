@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresUpdateLocationOptions,
-  StoresUpdateLocationResponses,
-} from "../models/StoresUpdateLocation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LocationPublic } from "../models/LocationPublic.js";
+import type { LocationUpdate } from "../models/LocationUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresUpdateLocationResponses = {
+  "200": LocationPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/stores/locations/{location_id}`
  * @description Requires an organisation-wide stores.manage grant.
  * @summary Rename or retire a store location
- * {@link /api/v1/stores/locations/:location_id}
  */
 export function storesUpdateLocation<ThrowOnError extends boolean = true>(
-  options: Options<StoresUpdateLocationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: LocationUpdate;
+      path: {
+        location_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresUpdateLocationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StoresUpdateLocationResponses, ThrowOnError>>(
+    apiClient<StoresUpdateLocationResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/stores/locations/{location_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresUpdateLocationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { disputePublicSchema } from "./disputePublicSchema.js";
 
+/**
+ * DisputeListPublic
+ */
 export const disputeListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(disputePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

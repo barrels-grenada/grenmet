@@ -11,6 +11,10 @@ package = false
 # 0.13.8 by digest; astral-sh/setup-uv reads this range in CI. Move to 0.14 in
 # one change: bump the Docker pins and this range together, then re-lock.
 required-version = ">=0.13.8,<0.14"
+# Minimum release age: resolve only package versions published at least 7 days
+# ago (relative form, re-evaluated at each resolve). Security-fix bypass:
+# docs/operations/release-runbook.md, "Minimum release age".
+exclude-newer = "7 days"
 # GDAL 3.6.2 has no Python dependencies, but its legacy setup.py requires the
 # native gdal-config binary even to read package metadata. Supplying that known
 # metadata keeps workspace locking portable; installation still requires GDAL.

@@ -5,13 +5,11 @@
 
 /**
  * @description Why a superuser is using an admin power; stored in the audit trail.
- * @type object
  */
 export type SuperuserActionReason = {
   /**
    * @minLength 10
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

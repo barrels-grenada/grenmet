@@ -11,16 +11,23 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesChangeActionStatus } from "../clients/casesChangeActionStatus.js";
-import type {
-  CasesChangeActionStatusOptions,
-  CasesChangeActionStatusStatus200,
-  CasesChangeActionStatusStatus400,
-  CasesChangeActionStatusStatus401,
-  CasesChangeActionStatusStatus403,
-  CasesChangeActionStatusStatus404,
-  CasesChangeActionStatusStatus409,
-  CasesChangeActionStatusStatus422,
-} from "../models/CasesChangeActionStatus.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseActionPublic } from "../models/CaseActionPublic.js";
+import type { CaseActionStatusChange } from "../models/CaseActionStatusChange.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesChangeActionStatusOptions = {
+  body: CaseActionStatusChange;
+  path: {
+    case_id: string;
+    action_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesChangeActionStatusMutationKey = () =>
   [
@@ -31,19 +38,22 @@ export const casesChangeActionStatusMutationKey = () =>
 
 export function casesChangeActionStatusMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesChangeActionStatusMutationKey();
   return mutationOptions<
-    CasesChangeActionStatusStatus200,
+    CaseActionPublic,
     ResponseErrorConfig<
-      | CasesChangeActionStatusStatus400
-      | CasesChangeActionStatusStatus401
-      | CasesChangeActionStatusStatus403
-      | CasesChangeActionStatusStatus404
-      | CasesChangeActionStatusStatus409
-      | CasesChangeActionStatusStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesChangeActionStatusOptions,
     TContext
@@ -62,27 +72,36 @@ export function casesChangeActionStatusMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}/status`
  * @description Open, done, verified. Verifying needs the verify key and is done by someone other than the action's owner.
  * @summary Mark a corrective action done, verified or open again
- * {@link /api/v1/cases/org/:programme/cases/:case_id/actions/:action_id/status}
  */
 export function useCasesChangeActionStatus<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesChangeActionStatusStatus200,
+      CaseActionPublic,
       ResponseErrorConfig<
-        | CasesChangeActionStatusStatus400
-        | CasesChangeActionStatusStatus401
-        | CasesChangeActionStatusStatus403
-        | CasesChangeActionStatusStatus404
-        | CasesChangeActionStatusStatus409
-        | CasesChangeActionStatusStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesChangeActionStatusOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -94,28 +113,28 @@ export function useCasesChangeActionStatus<TContext>(
   const baseOptions = casesChangeActionStatusMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesChangeActionStatusStatus200,
+    CaseActionPublic,
     ResponseErrorConfig<
-      | CasesChangeActionStatusStatus400
-      | CasesChangeActionStatusStatus401
-      | CasesChangeActionStatusStatus403
-      | CasesChangeActionStatusStatus404
-      | CasesChangeActionStatusStatus409
-      | CasesChangeActionStatusStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesChangeActionStatusOptions,
     TContext
   >;
 
   return useMutation<
-    CasesChangeActionStatusStatus200,
+    CaseActionPublic,
     ResponseErrorConfig<
-      | CasesChangeActionStatusStatus400
-      | CasesChangeActionStatusStatus401
-      | CasesChangeActionStatusStatus403
-      | CasesChangeActionStatusStatus404
-      | CasesChangeActionStatusStatus409
-      | CasesChangeActionStatusStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesChangeActionStatusOptions,
     TContext
@@ -127,14 +146,14 @@ export function useCasesChangeActionStatus<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesChangeActionStatusStatus200,
+    CaseActionPublic,
     ResponseErrorConfig<
-      | CasesChangeActionStatusStatus400
-      | CasesChangeActionStatusStatus401
-      | CasesChangeActionStatusStatus403
-      | CasesChangeActionStatusStatus404
-      | CasesChangeActionStatusStatus409
-      | CasesChangeActionStatusStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesChangeActionStatusOptions,
     TContext

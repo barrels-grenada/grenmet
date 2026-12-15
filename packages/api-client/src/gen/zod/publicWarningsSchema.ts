@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { publicWarningGroupSchema } from "./publicWarningGroupSchema.js";
 
+/**
+ * PublicWarnings
+ */
 export const publicWarningsSchema = z.object({
+  /**
+   * As Of
+   */
   as_of: z.iso.datetime(),
+  /**
+   * Groups
+   */
   groups: z.array(publicWarningGroupSchema),
+  /**
+   * Activecount
+   */
   activeCount: z.int().min(0),
 });

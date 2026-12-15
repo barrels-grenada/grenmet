@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrActionShiftSwap } from "../clients/hrActionShiftSwap.js";
-import type {
-  HrActionShiftSwapOptions,
-  HrActionShiftSwapStatus200,
-  HrActionShiftSwapStatus400,
-  HrActionShiftSwapStatus401,
-  HrActionShiftSwapStatus403,
-  HrActionShiftSwapStatus404,
-  HrActionShiftSwapStatus409,
-  HrActionShiftSwapStatus422,
-} from "../models/HrActionShiftSwap.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ShiftSwapAction } from "../models/ShiftSwapAction.js";
+import type { ShiftSwapRequestPublic } from "../models/ShiftSwapRequestPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrActionShiftSwapOptions = {
+  body: ShiftSwapAction;
+  path: {
+    shift_swap_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrActionShiftSwapMutationKey = () =>
   [{ url: "/api/v1/hr/shift-swaps/:shift_swap_id/action" }] as const;
 
 export function hrActionShiftSwapMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrActionShiftSwapMutationKey();
   return mutationOptions<
-    HrActionShiftSwapStatus200,
+    ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      | HrActionShiftSwapStatus400
-      | HrActionShiftSwapStatus401
-      | HrActionShiftSwapStatus403
-      | HrActionShiftSwapStatus404
-      | HrActionShiftSwapStatus409
-      | HrActionShiftSwapStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrActionShiftSwapOptions,
     TContext
@@ -57,27 +64,36 @@ export function hrActionShiftSwapMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/shift-swaps/{shift_swap_id}/action`
  * @description Approve or reject a shift swap request. Requires shift_swap.request.action and scope over the requesting user.
  * @summary Action shift swap request
- * {@link /api/v1/hr/shift-swaps/:shift_swap_id/action}
  */
 export function useHrActionShiftSwap<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrActionShiftSwapStatus200,
+      ShiftSwapRequestPublic,
       ResponseErrorConfig<
-        | HrActionShiftSwapStatus400
-        | HrActionShiftSwapStatus401
-        | HrActionShiftSwapStatus403
-        | HrActionShiftSwapStatus404
-        | HrActionShiftSwapStatus409
-        | HrActionShiftSwapStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrActionShiftSwapOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useHrActionShiftSwap<TContext>(
   const baseOptions = hrActionShiftSwapMutationOptions(
     config
   ) as UseMutationOptions<
-    HrActionShiftSwapStatus200,
+    ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      | HrActionShiftSwapStatus400
-      | HrActionShiftSwapStatus401
-      | HrActionShiftSwapStatus403
-      | HrActionShiftSwapStatus404
-      | HrActionShiftSwapStatus409
-      | HrActionShiftSwapStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrActionShiftSwapOptions,
     TContext
   >;
 
   return useMutation<
-    HrActionShiftSwapStatus200,
+    ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      | HrActionShiftSwapStatus400
-      | HrActionShiftSwapStatus401
-      | HrActionShiftSwapStatus403
-      | HrActionShiftSwapStatus404
-      | HrActionShiftSwapStatus409
-      | HrActionShiftSwapStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrActionShiftSwapOptions,
     TContext
@@ -122,14 +138,14 @@ export function useHrActionShiftSwap<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrActionShiftSwapStatus200,
+    ShiftSwapRequestPublic,
     ResponseErrorConfig<
-      | HrActionShiftSwapStatus400
-      | HrActionShiftSwapStatus401
-      | HrActionShiftSwapStatus403
-      | HrActionShiftSwapStatus404
-      | HrActionShiftSwapStatus409
-      | HrActionShiftSwapStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrActionShiftSwapOptions,
     TContext

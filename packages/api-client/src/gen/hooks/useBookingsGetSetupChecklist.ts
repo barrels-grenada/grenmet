@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetSetupChecklist } from "../clients/bookingsGetSetupChecklist.js";
-import type {
-  BookingsGetSetupChecklistOptions,
-  BookingsGetSetupChecklistStatus200,
-  BookingsGetSetupChecklistStatus400,
-  BookingsGetSetupChecklistStatus401,
-  BookingsGetSetupChecklistStatus403,
-  BookingsGetSetupChecklistStatus404,
-  BookingsGetSetupChecklistStatus422,
-} from "../models/BookingsGetSetupChecklist.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingSetupChecklist } from "../models/BookingSetupChecklist.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const bookingsGetSetupChecklistQueryKey = () =>
-  [{ url: "/api/v1/bookings/org/setup-checklist" }] as const;
+type BookingsGetSetupChecklistOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type BookingsGetSetupChecklistQueryKey = ReturnType<
+export const bookingsGetSetupChecklistQueryKey = ({
+  headers,
+}: Omit<BookingsGetSetupChecklistOptions, "headers"> & {
+  headers?: BookingsGetSetupChecklistOptions["headers"];
+} = {}) => [{ url: "/api/v1/bookings/org/setup-checklist" }] as const;
+
+export type BookingsGetSetupChecklistQueryKey = ReturnType<
   typeof bookingsGetSetupChecklistQueryKey
 >;
 
 export function bookingsGetSetupChecklistQueryOptions(
   { headers }: BookingsGetSetupChecklistOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetSetupChecklistQueryKey();
+  const queryKey = bookingsGetSetupChecklistQueryKey({ headers });
   return queryOptions<
-    BookingsGetSetupChecklistStatus200,
+    BookingSetupChecklist,
     ResponseErrorConfig<
-      | BookingsGetSetupChecklistStatus400
-      | BookingsGetSetupChecklistStatus401
-      | BookingsGetSetupChecklistStatus403
-      | BookingsGetSetupChecklistStatus404
-      | BookingsGetSetupChecklistStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BookingsGetSetupChecklistStatus200,
+    BookingSetupChecklist,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function bookingsGetSetupChecklistQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/setup-checklist`
  * @description What the business still needs before it can open online booking (ADR-0066): `services` (an active service), `hours` (an active provider with working hours who offers an active service) and `contact` (a phone, WhatsApp, Instagram or email) are required; `branding` (a logo or colour) is optional. A business that signed itself up cannot set `enabled` until `missing` is empty: `PUT /org/profile` answers 409 `SETUP_INCOMPLETE` with `missing`.
  * @summary Get my setup checklist
- * {@link /api/v1/bookings/org/setup-checklist}
  */
 export function useBookingsGetSetupChecklist<
-  TData = BookingsGetSetupChecklistStatus200,
-  TQueryData = BookingsGetSetupChecklistStatus200,
+  TData = BookingSetupChecklist,
+  TQueryData = BookingSetupChecklist,
   TQueryKey extends QueryKey = BookingsGetSetupChecklistQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useBookingsGetSetupChecklist<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetSetupChecklistStatus200,
+        BookingSetupChecklist,
         ResponseErrorConfig<
-          | BookingsGetSetupChecklistStatus400
-          | BookingsGetSetupChecklistStatus401
-          | BookingsGetSetupChecklistStatus403
-          | BookingsGetSetupChecklistStatus404
-          | BookingsGetSetupChecklistStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useBookingsGetSetupChecklist<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useBookingsGetSetupChecklist<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? bookingsGetSetupChecklistQueryKey();
+    resolvedOptions?.queryKey ??
+    bookingsGetSetupChecklistQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useBookingsGetSetupChecklist<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetSetupChecklistStatus400
-      | BookingsGetSetupChecklistStatus401
-      | BookingsGetSetupChecklistStatus403
-      | BookingsGetSetupChecklistStatus404
-      | BookingsGetSetupChecklistStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

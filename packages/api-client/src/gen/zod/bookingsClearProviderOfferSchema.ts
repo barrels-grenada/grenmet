@@ -7,38 +7,62 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Provider Id
+ */
 export const bookingsClearProviderOfferPathProviderIdSchema = z.uuid();
 
+/**
+ * Service Id
+ */
 export const bookingsClearProviderOfferPathServiceIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsClearProviderOfferHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
 export const bookingsClearProviderOfferStatus204Schema = z.unknown();
 
-export const bookingsClearProviderOfferStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsClearProviderOfferStatus400Schema = apiErrorSchema;
 
-export const bookingsClearProviderOfferStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsClearProviderOfferStatus401Schema = apiErrorSchema;
 
-export const bookingsClearProviderOfferStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsClearProviderOfferStatus403Schema = apiErrorSchema;
 
-export const bookingsClearProviderOfferStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsClearProviderOfferStatus404Schema = apiErrorSchema;
 
-export const bookingsClearProviderOfferStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsClearProviderOfferStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsClearProviderOfferStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsClearProviderOfferResponseSchema =
   bookingsClearProviderOfferStatus204Schema;
@@ -53,15 +77,11 @@ export const bookingsClearProviderOfferErrorSchema = z.union([
 ]);
 
 export const bookingsClearProviderOfferPathSchema = z.object({
-  provider_id: z.uuid(),
-  service_id: z.uuid(),
+  provider_id: bookingsClearProviderOfferPathProviderIdSchema,
+  service_id: bookingsClearProviderOfferPathServiceIdSchema,
 });
 
 export const bookingsClearProviderOfferHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsClearProviderOfferHeaderXBarrelsOrganisationSchema,
 });

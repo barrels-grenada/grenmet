@@ -7,7 +7,6 @@ import type { BookingListingNotShownReason } from "./BookingListingNotShownReaso
 
 /**
  * @description Staff view of one business's home page listing and the flags staff review.
- * @type object
  */
 export type BookingListingReview = {
   organisation_id: string;
@@ -22,12 +21,10 @@ export type BookingListingReview = {
   /**
    * @description True when the business is shown on the public home page now: every condition of the public listing holds, not only staff approval.
    * @default false
-   * @type boolean | undefined
    */
   on_home_page?: boolean;
   /**
    * @description Why the business is not on the home page; empty when it is.
-   * @type array | undefined
    */
   not_shown_reasons?: BookingListingNotShownReason[];
 };

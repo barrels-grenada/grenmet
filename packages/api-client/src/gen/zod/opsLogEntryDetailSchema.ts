@@ -9,21 +9,69 @@ import { opsLogCommentPublicSchema } from "./opsLogCommentPublicSchema.js";
 import { opsLogEntrySourceSchema } from "./opsLogEntrySourceSchema.js";
 import { opsLogRecordRefSchema } from "./opsLogRecordRefSchema.js";
 
+/**
+ * OpsLogEntryDetail
+ */
 export const opsLogEntryDetailSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Log Id
+   */
   log_id: z.string(),
-  category_id: z.union([z.string(), z.null()]),
+  /**
+   * Category Id
+   */
+  category_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Occurred At
+   */
   occurred_at: z.iso.datetime(),
-  author_id: z.union([z.uuid(), z.null()]),
-  author_name: z.union([z.string(), z.null()]),
+  /**
+   * Author Id
+   */
+  author_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Author Name
+   */
+  author_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Text
+   */
   text: z.string(),
-  location: z.union([z.string(), z.null()]),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Private
+   */
   private: z.boolean(),
+  /**
+   * OpsLogEntrySource
+   */
   source: opsLogEntrySourceSchema,
-  record: z.union([opsLogRecordRefSchema, z.null()]),
+  record: z.union([opsLogRecordRefSchema, z.null().nullable()]),
+  /**
+   * Comment Count
+   */
   comment_count: z.int(),
-  edited_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Edited At
+   */
+  edited_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Comments
+   */
   comments: z.array(opsLogCommentPublicSchema),
+  /**
+   * Attachments
+   */
   attachments: z.array(opsLogAttachmentPublicSchema).optional().default([]),
 });

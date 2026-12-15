@@ -8,18 +8,62 @@ import { dataFormatSchema } from "./dataFormatSchema.js";
 import { dataParameterSchema } from "./dataParameterSchema.js";
 import { intendedUseSchema } from "./intendedUseSchema.js";
 
+/**
+ * DataRequestCreate
+ */
 export const dataRequestCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(2).max(120),
+  /**
+   * Email
+   */
   email: z.email().max(254),
+  /**
+   * Organisation
+   */
   organisation: z.string().min(1).max(200),
+  /**
+   * Purpose
+   */
   purpose: z.string().min(10).max(2000),
+  /**
+   * Parameters
+   */
   parameters: z.array(dataParameterSchema).min(1).max(6),
+  /**
+   * Stations
+   */
   stations: z.string().min(2).max(500),
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
+  /**
+   * DataFormat
+   */
   data_format: dataFormatSchema,
+  /**
+   * IntendedUse
+   */
   intended_use: intendedUseSchema,
+  /**
+   * Consent
+   */
   consent: z.boolean(),
-  website: z.union([z.string().max(200), z.null()]).optional(),
-  turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
+  /**
+   * Website
+   */
+  website: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
 });

@@ -7,13 +7,33 @@ import * as z from "zod";
 import { gmsColourSchema } from "./gmsColourSchema.js";
 import { ibfLevelPublicSchema } from "./ibfLevelPublicSchema.js";
 
-export const ibfMatrixPublicSchema = z
-  .object({
-    likelihoods: z.array(ibfLevelPublicSchema),
-    impacts: z.array(ibfLevelPublicSchema),
-    cells: z.array(z.array(gmsColourSchema)),
-    meanings: z.partialRecord(gmsColourSchema, z.string()),
-    library_key: z.union([z.string(), z.null()]).optional(),
-    library_version: z.union([z.int(), z.null()]).optional(),
-  })
-  .describe("The grid a forecaster reads for one hazard kind.");
+/**
+ * IbfMatrixPublic
+ * The grid a forecaster reads for one hazard kind.
+ */
+export const ibfMatrixPublicSchema = z.object({
+  /**
+   * Likelihoods
+   */
+  likelihoods: z.array(ibfLevelPublicSchema),
+  /**
+   * Impacts
+   */
+  impacts: z.array(ibfLevelPublicSchema),
+  /**
+   * Cells
+   */
+  cells: z.array(z.array(gmsColourSchema)),
+  /**
+   * Meanings
+   */
+  meanings: z.partialRecord(gmsColourSchema, z.string()),
+  /**
+   * Library Key
+   */
+  library_key: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Library Version
+   */
+  library_version: z.union([z.int(), z.null().nullable()]).optional(),
+});

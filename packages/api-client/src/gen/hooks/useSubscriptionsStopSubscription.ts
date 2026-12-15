@@ -11,12 +11,15 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { subscriptionsStopSubscription } from "../clients/subscriptionsStopSubscription.js";
-import type {
-  SubscriptionsStopSubscriptionOptions,
-  SubscriptionsStopSubscriptionStatus200,
-  SubscriptionsStopSubscriptionStatus400,
-  SubscriptionsStopSubscriptionStatus422,
-} from "../models/SubscriptionsStopSubscription.js";
+
+type SubscriptionsStopSubscriptionOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    token: string;
+  };
+  headers?: never;
+};
 
 export const subscriptionsStopSubscriptionMutationKey = () =>
   [{ url: "/api/v1/subscriptions/unsubscribe" }] as const;
@@ -25,16 +28,16 @@ export function subscriptionsStopSubscriptionMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = subscriptionsStopSubscriptionMutationKey();
   return mutationOptions<
-    SubscriptionsStopSubscriptionStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsStopSubscriptionStatus400
-      | SubscriptionsStopSubscriptionStatus422
-    >,
+    string,
+    ResponseErrorConfig<string | string>,
     SubscriptionsStopSubscriptionOptions,
     TContext
   >({
@@ -50,23 +53,29 @@ export function subscriptionsStopSubscriptionMutationOptions<
 }
 
 /**
+ * `POST /api/v1/subscriptions/unsubscribe`
  * @description Stops the mailing list behind the token. Used by the confirmation page and by one-click mail clients (`List-Unsubscribe-Post`), so it answers with an HTML page and no redirect. Repeating it is harmless. An invalid token gets a 400 page and changes nothing.
  * @summary Unsubscribe from a mailing list
- * {@link /api/v1/subscriptions/unsubscribe}
  */
 export function useSubscriptionsStopSubscription<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      SubscriptionsStopSubscriptionStatus200,
-      ResponseErrorConfig<
-        | SubscriptionsStopSubscriptionStatus400
-        | SubscriptionsStopSubscriptionStatus422
-      >,
+      string,
+      ResponseErrorConfig<string | string>,
       SubscriptionsStopSubscriptionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,21 +87,15 @@ export function useSubscriptionsStopSubscription<TContext>(
   const baseOptions = subscriptionsStopSubscriptionMutationOptions(
     config
   ) as UseMutationOptions<
-    SubscriptionsStopSubscriptionStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsStopSubscriptionStatus400
-      | SubscriptionsStopSubscriptionStatus422
-    >,
+    string,
+    ResponseErrorConfig<string | string>,
     SubscriptionsStopSubscriptionOptions,
     TContext
   >;
 
   return useMutation<
-    SubscriptionsStopSubscriptionStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsStopSubscriptionStatus400
-      | SubscriptionsStopSubscriptionStatus422
-    >,
+    string,
+    ResponseErrorConfig<string | string>,
     SubscriptionsStopSubscriptionOptions,
     TContext
   >(
@@ -103,11 +106,8 @@ export function useSubscriptionsStopSubscription<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    SubscriptionsStopSubscriptionStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsStopSubscriptionStatus400
-      | SubscriptionsStopSubscriptionStatus422
-    >,
+    string,
+    ResponseErrorConfig<string | string>,
     SubscriptionsStopSubscriptionOptions,
     TContext
   >;

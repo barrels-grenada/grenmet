@@ -6,15 +6,32 @@
 import * as z from "zod";
 import { forecastSourcePropertiesKindEnumSchema } from "./forecastSourcePropertiesKindEnumSchema.js";
 
-export const publicProductDetailSchema = z
-  .object({
-    id: z.uuid(),
-    revision: z.int().gt(0),
-    publishedAt: z.iso.datetime(),
-    kind: forecastSourcePropertiesKindEnumSchema,
-    values: z.record(z.string(), z.string()),
-    current: z.boolean(),
-  })
-  .describe(
-    "One published snapshot by id, for editorial links to a product.\n\nUnlike the feed it stays readable after its validity window; `current` says\nwhether it is still in force. Withdrawn products are not returned."
-  );
+/**
+ * PublicProductDetail
+ * One published snapshot by id, for editorial links to a product.
+ * Unlike the feed it stays readable after its validity window; `current` says
+ * whether it is still in force. Withdrawn products are not returned.
+ */
+export const publicProductDetailSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Revision
+   */
+  revision: z.int().gt(0),
+  /**
+   * Publishedat
+   */
+  publishedAt: z.iso.datetime(),
+  kind: forecastSourcePropertiesKindEnumSchema,
+  /**
+   * Values
+   */
+  values: z.record(z.string(), z.string()),
+  /**
+   * Current
+   */
+  current: z.boolean(),
+});

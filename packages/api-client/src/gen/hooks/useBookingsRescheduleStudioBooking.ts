@@ -11,16 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsRescheduleStudioBooking } from "../clients/bookingsRescheduleStudioBooking.js";
-import type {
-  BookingsRescheduleStudioBookingOptions,
-  BookingsRescheduleStudioBookingStatus200,
-  BookingsRescheduleStudioBookingStatus400,
-  BookingsRescheduleStudioBookingStatus401,
-  BookingsRescheduleStudioBookingStatus403,
-  BookingsRescheduleStudioBookingStatus404,
-  BookingsRescheduleStudioBookingStatus409,
-  BookingsRescheduleStudioBookingStatus422,
-} from "../models/BookingsRescheduleStudioBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { BookingStudioReschedule } from "../models/BookingStudioReschedule.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRescheduleStudioBookingOptions = {
+  body: BookingStudioReschedule;
+  path: {
+    booking_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsRescheduleStudioBookingMutationKey = () =>
   [{ url: "/api/v1/bookings/org/bookings/:booking_id/reschedule" }] as const;
@@ -29,19 +34,22 @@ export function bookingsRescheduleStudioBookingMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsRescheduleStudioBookingMutationKey();
   return mutationOptions<
-    BookingsRescheduleStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsRescheduleStudioBookingStatus400
-      | BookingsRescheduleStudioBookingStatus401
-      | BookingsRescheduleStudioBookingStatus403
-      | BookingsRescheduleStudioBookingStatus404
-      | BookingsRescheduleStudioBookingStatus409
-      | BookingsRescheduleStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRescheduleStudioBookingOptions,
     TContext
@@ -60,27 +68,36 @@ export function bookingsRescheduleStudioBookingMutationOptions<
 }
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/reschedule`
  * @description Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing. A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Move a booking to another time
- * {@link /api/v1/bookings/org/bookings/:booking_id/reschedule}
  */
 export function useBookingsRescheduleStudioBooking<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsRescheduleStudioBookingStatus200,
+      BookingStudioDetail,
       ResponseErrorConfig<
-        | BookingsRescheduleStudioBookingStatus400
-        | BookingsRescheduleStudioBookingStatus401
-        | BookingsRescheduleStudioBookingStatus403
-        | BookingsRescheduleStudioBookingStatus404
-        | BookingsRescheduleStudioBookingStatus409
-        | BookingsRescheduleStudioBookingStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsRescheduleStudioBookingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +109,28 @@ export function useBookingsRescheduleStudioBooking<TContext>(
   const baseOptions = bookingsRescheduleStudioBookingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsRescheduleStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsRescheduleStudioBookingStatus400
-      | BookingsRescheduleStudioBookingStatus401
-      | BookingsRescheduleStudioBookingStatus403
-      | BookingsRescheduleStudioBookingStatus404
-      | BookingsRescheduleStudioBookingStatus409
-      | BookingsRescheduleStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRescheduleStudioBookingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsRescheduleStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsRescheduleStudioBookingStatus400
-      | BookingsRescheduleStudioBookingStatus401
-      | BookingsRescheduleStudioBookingStatus403
-      | BookingsRescheduleStudioBookingStatus404
-      | BookingsRescheduleStudioBookingStatus409
-      | BookingsRescheduleStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRescheduleStudioBookingOptions,
     TContext
@@ -125,14 +142,14 @@ export function useBookingsRescheduleStudioBooking<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsRescheduleStudioBookingStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsRescheduleStudioBookingStatus400
-      | BookingsRescheduleStudioBookingStatus401
-      | BookingsRescheduleStudioBookingStatus403
-      | BookingsRescheduleStudioBookingStatus404
-      | BookingsRescheduleStudioBookingStatus409
-      | BookingsRescheduleStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRescheduleStudioBookingOptions,
     TContext

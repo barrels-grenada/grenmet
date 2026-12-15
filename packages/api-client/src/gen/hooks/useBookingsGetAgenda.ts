@@ -11,41 +11,57 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetAgenda } from "../clients/bookingsGetAgenda.js";
-import type {
-  BookingsGetAgendaOptions,
-  BookingsGetAgendaStatus200,
-  BookingsGetAgendaStatus400,
-  BookingsGetAgendaStatus401,
-  BookingsGetAgendaStatus403,
-  BookingsGetAgendaStatus404,
-  BookingsGetAgendaStatus422,
-} from "../models/BookingsGetAgenda.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingAgenda } from "../models/BookingAgenda.js";
+import type { BookingStatus } from "../models/BookingStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetAgendaOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    from_date: string;
+    to_date: string;
+    provider_id?: string | null;
+    status?: BookingStatus[] | null;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsGetAgendaQueryKey = ({
   query,
-}: Omit<BookingsGetAgendaOptions, "headers">) =>
+  headers,
+}: Omit<BookingsGetAgendaOptions, "headers"> & {
+  headers?: BookingsGetAgendaOptions["headers"];
+}) =>
   [{ url: "/api/v1/bookings/org/agenda" }, ...(query ? [query] : [])] as const;
 
-type BookingsGetAgendaQueryKey = ReturnType<typeof bookingsGetAgendaQueryKey>;
+export type BookingsGetAgendaQueryKey = ReturnType<
+  typeof bookingsGetAgendaQueryKey
+>;
 
 export function bookingsGetAgendaQueryOptions(
   { query, headers }: BookingsGetAgendaOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetAgendaQueryKey({ query });
+  const queryKey = bookingsGetAgendaQueryKey({ query, headers });
   return queryOptions<
-    BookingsGetAgendaStatus200,
+    BookingAgenda,
     ResponseErrorConfig<
-      | BookingsGetAgendaStatus400
-      | BookingsGetAgendaStatus401
-      | BookingsGetAgendaStatus403
-      | BookingsGetAgendaStatus404
-      | BookingsGetAgendaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BookingsGetAgendaStatus200,
+    BookingAgenda,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +78,13 @@ export function bookingsGetAgendaQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/agenda`
  * @description Bookings starting on the local days `from_date` to `to_date` (inclusive, at most 62 days), grouped by day in the profile's timezone, optionally for one provider or some statuses. Page with `limit` and `offset`.
  * @summary Get the agenda grouped by day
- * {@link /api/v1/bookings/org/agenda}
  */
 export function useBookingsGetAgenda<
-  TData = BookingsGetAgendaStatus200,
-  TQueryData = BookingsGetAgendaStatus200,
+  TData = BookingAgenda,
+  TQueryData = BookingAgenda,
   TQueryKey extends QueryKey = BookingsGetAgendaQueryKey,
 >(
   {
@@ -85,13 +101,9 @@ export function useBookingsGetAgenda<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetAgendaStatus200,
+        BookingAgenda,
         ResponseErrorConfig<
-          | BookingsGetAgendaStatus400
-          | BookingsGetAgendaStatus401
-          | BookingsGetAgendaStatus403
-          | BookingsGetAgendaStatus404
-          | BookingsGetAgendaStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +111,16 @@ export function useBookingsGetAgenda<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +143,9 @@ export function useBookingsGetAgenda<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetAgendaStatus400
-      | BookingsGetAgendaStatus401
-      | BookingsGetAgendaStatus403
-      | BookingsGetAgendaStatus404
-      | BookingsGetAgendaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

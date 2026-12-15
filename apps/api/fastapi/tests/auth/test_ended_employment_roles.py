@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import AuditEntry
 from src.auth.access import effective_roles
 from src.auth.models import Role, RoleAssignmentScope, UserRoleAssignment
+from src.auth.permissions import EMPLOYMENT_SPLIT_KEYS
 from src.auth.policy import STAFF_ROLE, _active_assignments
 from src.baseline.console_guard import TRUSTED
 from src.exceptions import AppException
@@ -136,7 +137,9 @@ async def test_nobody_edits_their_own_employment_status(
     department = await make_department(db_async, "ended_roles_dept4")
     user = await make_user(db_async)
     await make_employee(db_async, user=user, department_id=department.id)
-    role, _ = await make_role_with_permission(db_async, "hr.employment.manage")
+    role, _ = await make_role_with_permission(
+        db_async, "hr.employment.manage", *EMPLOYMENT_SPLIT_KEYS
+    )
     grant = await assign_role(
         db_async, user=user, role=role, scope=RoleAssignmentScope.ALL
     )
@@ -252,7 +255,9 @@ async def test_ending_in_one_organisation_leaves_another_organisation_alone(
 async def _hr_admin(db: AsyncSession, scope: RoleAssignmentScope, department_id: str):
     admin = await make_user(db)
     await make_employee(db, user=admin, department_id=department_id)
-    role, _ = await make_role_with_permission(db, "hr.employment.manage")
+    role, _ = await make_role_with_permission(
+        db, "hr.employment.manage", *EMPLOYMENT_SPLIT_KEYS
+    )
     await assign_role(
         db,
         user=admin,

@@ -11,16 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesCreateContributingFactor } from "../clients/casesCreateContributingFactor.js";
-import type {
-  CasesCreateContributingFactorOptions,
-  CasesCreateContributingFactorStatus201,
-  CasesCreateContributingFactorStatus400,
-  CasesCreateContributingFactorStatus401,
-  CasesCreateContributingFactorStatus403,
-  CasesCreateContributingFactorStatus404,
-  CasesCreateContributingFactorStatus409,
-  CasesCreateContributingFactorStatus422,
-} from "../models/CasesCreateContributingFactor.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContributingFactorCreate } from "../models/ContributingFactorCreate.js";
+import type { ContributingFactorPublic } from "../models/ContributingFactorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesCreateContributingFactorOptions = {
+  body: ContributingFactorCreate;
+  path: {
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesCreateContributingFactorMutationKey = () =>
   [{ url: "/api/v1/cases/org/:programme/contributing-factors" }] as const;
@@ -29,19 +34,22 @@ export function casesCreateContributingFactorMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesCreateContributingFactorMutationKey();
   return mutationOptions<
-    CasesCreateContributingFactorStatus201,
+    ContributingFactorPublic,
     ResponseErrorConfig<
-      | CasesCreateContributingFactorStatus400
-      | CasesCreateContributingFactorStatus401
-      | CasesCreateContributingFactorStatus403
-      | CasesCreateContributingFactorStatus404
-      | CasesCreateContributingFactorStatus409
-      | CasesCreateContributingFactorStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateContributingFactorOptions,
     TContext
@@ -60,27 +68,36 @@ export function casesCreateContributingFactorMutationOptions<
 }
 
 /**
+ * `POST /api/v1/cases/org/{programme}/contributing-factors`
  * @description Names are unique within the programme, ignoring case. The first write seeds the starting list before this factor is added.
  * @summary Add a contributing factor
- * {@link /api/v1/cases/org/:programme/contributing-factors}
  */
 export function useCasesCreateContributingFactor<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesCreateContributingFactorStatus201,
+      ContributingFactorPublic,
       ResponseErrorConfig<
-        | CasesCreateContributingFactorStatus400
-        | CasesCreateContributingFactorStatus401
-        | CasesCreateContributingFactorStatus403
-        | CasesCreateContributingFactorStatus404
-        | CasesCreateContributingFactorStatus409
-        | CasesCreateContributingFactorStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesCreateContributingFactorOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +109,28 @@ export function useCasesCreateContributingFactor<TContext>(
   const baseOptions = casesCreateContributingFactorMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesCreateContributingFactorStatus201,
+    ContributingFactorPublic,
     ResponseErrorConfig<
-      | CasesCreateContributingFactorStatus400
-      | CasesCreateContributingFactorStatus401
-      | CasesCreateContributingFactorStatus403
-      | CasesCreateContributingFactorStatus404
-      | CasesCreateContributingFactorStatus409
-      | CasesCreateContributingFactorStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateContributingFactorOptions,
     TContext
   >;
 
   return useMutation<
-    CasesCreateContributingFactorStatus201,
+    ContributingFactorPublic,
     ResponseErrorConfig<
-      | CasesCreateContributingFactorStatus400
-      | CasesCreateContributingFactorStatus401
-      | CasesCreateContributingFactorStatus403
-      | CasesCreateContributingFactorStatus404
-      | CasesCreateContributingFactorStatus409
-      | CasesCreateContributingFactorStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateContributingFactorOptions,
     TContext
@@ -125,14 +142,14 @@ export function useCasesCreateContributingFactor<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesCreateContributingFactorStatus201,
+    ContributingFactorPublic,
     ResponseErrorConfig<
-      | CasesCreateContributingFactorStatus400
-      | CasesCreateContributingFactorStatus401
-      | CasesCreateContributingFactorStatus403
-      | CasesCreateContributingFactorStatus404
-      | CasesCreateContributingFactorStatus409
-      | CasesCreateContributingFactorStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateContributingFactorOptions,
     TContext

@@ -8,7 +8,6 @@ export type PaymentBalancePublic = {
   currency: string;
   /**
    * @description What Barrels holds for the organisation.
-   * @type integer
    */
   owed_minor: number;
 };

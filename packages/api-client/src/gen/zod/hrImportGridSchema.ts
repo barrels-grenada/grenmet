@@ -10,33 +10,48 @@ import { rosterGridImportResultSchema } from "./rosterGridImportResultSchema.js"
 import { rosterRuleWarningsErrorPublicSchema } from "./rosterRuleWarningsErrorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RosterGridImportResult
+ */
 export const hrImportGridStatus200Schema = rosterGridImportResultSchema;
 
-export const hrImportGridStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportGridStatus400Schema = apiErrorSchema;
 
-export const hrImportGridStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportGridStatus401Schema = apiErrorSchema;
 
-export const hrImportGridStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportGridStatus403Schema = apiErrorSchema;
 
-export const hrImportGridStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportGridStatus404Schema = apiErrorSchema;
 
-export const hrImportGridStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
+export const hrImportGridStatus409Schema = rosterRuleWarningsErrorPublicSchema;
 
-export const hrImportGridStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrImportGridStatus422Schema = validationErrorResponseSchema;
 
 export const hrImportGridResponseSchema = hrImportGridStatus200Schema;
 
@@ -49,4 +64,7 @@ export const hrImportGridErrorSchema = z.union([
   hrImportGridStatus422Schema,
 ]);
 
+/**
+ * RosterGridImportRequest
+ */
 export const hrImportGridBodySchema = rosterGridImportRequestSchema;

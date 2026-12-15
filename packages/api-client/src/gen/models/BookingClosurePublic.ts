@@ -5,28 +5,20 @@
 
 export type BookingClosurePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   starts_on: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   ends_on: string;
   reason: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

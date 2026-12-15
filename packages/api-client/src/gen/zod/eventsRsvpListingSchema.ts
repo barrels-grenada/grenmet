@@ -8,25 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const eventsRsvpListingPathSlugSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{1,79}$/);
 
 export const eventsRsvpListingStatus204Schema = z.unknown();
 
-export const eventsRsvpListingStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRsvpListingStatus401Schema = apiErrorSchema;
 
-export const eventsRsvpListingStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRsvpListingStatus404Schema = apiErrorSchema;
 
-export const eventsRsvpListingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsRsvpListingStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsrsvplisting
+ */
 export const eventsRsvpListingStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -42,5 +53,5 @@ export const eventsRsvpListingErrorSchema = z.union([
 ]);
 
 export const eventsRsvpListingPathSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/),
+  slug: eventsRsvpListingPathSlugSchema,
 });

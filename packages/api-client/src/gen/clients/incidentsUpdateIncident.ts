@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsUpdateIncidentOptions,
-  IncidentsUpdateIncidentResponses,
-} from "../models/IncidentsUpdateIncident.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { IncidentUpdate } from "../models/IncidentUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsUpdateIncidentResponses = {
+  "200": IncidentDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/incidents/org/incidents/{incident_id}`
  * @description Only the fields sent change. A closed incident is locked (409). The category can change only while it is a draft. Changes are audited.
  * @summary Change an incident
- * {@link /api/v1/incidents/org/incidents/:incident_id}
  */
 export function incidentsUpdateIncident<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsUpdateIncidentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentUpdate;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsUpdateIncidentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsUpdateIncidentResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsUpdateIncidentResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/incidents/org/incidents/{incident_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsUpdateIncidentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

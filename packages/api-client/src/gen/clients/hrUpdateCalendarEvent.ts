@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateCalendarEventOptions,
-  HrUpdateCalendarEventResponses,
-} from "../models/HrUpdateCalendarEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CalendarEventPublic } from "../models/CalendarEventPublic.js";
+import type { CalendarEventUpdate } from "../models/CalendarEventUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateCalendarEventResponses = {
+  "200": CalendarEventPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/calendar/events/{event_id}`
  * @description Edit an entry, or set cancelled=true to strike it from the calendar without deleting the record. The author may change their own entry; changing anyone else's requires calendar.manage.
  * @summary Update or cancel a department calendar event
- * {@link /api/v1/hr/calendar/events/:event_id}
  */
 export function hrUpdateCalendarEvent<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateCalendarEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CalendarEventUpdate;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateCalendarEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrUpdateCalendarEventResponses, ThrowOnError>
+  >(
+    apiClient<HrUpdateCalendarEventResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/calendar/events/{event_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateCalendarEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

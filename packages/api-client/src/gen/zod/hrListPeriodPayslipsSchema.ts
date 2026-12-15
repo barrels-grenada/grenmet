@@ -8,34 +8,52 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payslipsPublicSchema } from "./payslipsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrListPeriodPayslipsPathPeriodIdSchema = z.uuid();
 
+/**
+ * PayslipsPublic
+ */
 export const hrListPeriodPayslipsStatus200Schema = payslipsPublicSchema;
 
-export const hrListPeriodPayslipsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPeriodPayslipsStatus400Schema = apiErrorSchema;
 
-export const hrListPeriodPayslipsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPeriodPayslipsStatus401Schema = apiErrorSchema;
 
-export const hrListPeriodPayslipsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPeriodPayslipsStatus403Schema = apiErrorSchema;
 
-export const hrListPeriodPayslipsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPeriodPayslipsStatus404Schema = apiErrorSchema;
 
-export const hrListPeriodPayslipsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPeriodPayslipsStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListPeriodPayslipsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListPeriodPayslipsResponseSchema =
   hrListPeriodPayslipsStatus200Schema;
@@ -50,5 +68,5 @@ export const hrListPeriodPayslipsErrorSchema = z.union([
 ]);
 
 export const hrListPeriodPayslipsPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrListPeriodPayslipsPathPeriodIdSchema,
 });

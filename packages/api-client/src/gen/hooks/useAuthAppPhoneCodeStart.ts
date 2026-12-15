@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppPhoneCodeStart } from "../clients/authAppPhoneCodeStart.js";
-import type {
-  AuthAppPhoneCodeStartOptions,
-  AuthAppPhoneCodeStartStatus200,
-  AuthAppPhoneCodeStartStatus400,
-  AuthAppPhoneCodeStartStatus403,
-  AuthAppPhoneCodeStartStatus404,
-  AuthAppPhoneCodeStartStatus422,
-  AuthAppPhoneCodeStartStatus429,
-  AuthAppPhoneCodeStartStatus503,
-} from "../models/AuthAppPhoneCodeStart.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPhoneCodeStart } from "../models/AppPhoneCodeStart.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPhoneCodeStartStatus429 = ApiError | ErrorMessage;
+
+type AuthAppPhoneCodeStartOptions = {
+  body: AppPhoneCodeStart;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppPhoneCodeStartMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/phone-code/start" }] as const;
 
 export function authAppPhoneCodeStartMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppPhoneCodeStartMutationKey();
   return mutationOptions<
-    AuthAppPhoneCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneCodeStartStatus400
-      | AuthAppPhoneCodeStartStatus403
-      | AuthAppPhoneCodeStartStatus404
-      | AuthAppPhoneCodeStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneCodeStartStatus429
-      | AuthAppPhoneCodeStartStatus503
+      | unknown
     >,
     AuthAppPhoneCodeStartOptions,
     TContext
@@ -57,27 +66,36 @@ export function authAppPhoneCodeStartMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/phone-code/start`
  * @description Send a code to a phone number already linked to an account. Disabled until a provider is configured.
  * @summary Send a phone or WhatsApp sign-in code
- * {@link /api/v1/auth/apps/:app/phone-code/start}
  */
 export function useAuthAppPhoneCodeStart<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppPhoneCodeStartStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthAppPhoneCodeStartStatus400
-        | AuthAppPhoneCodeStartStatus403
-        | AuthAppPhoneCodeStartStatus404
-        | AuthAppPhoneCodeStartStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppPhoneCodeStartStatus429
-        | AuthAppPhoneCodeStartStatus503
+        | unknown
       >,
       AuthAppPhoneCodeStartOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +107,28 @@ export function useAuthAppPhoneCodeStart<TContext>(
   const baseOptions = authAppPhoneCodeStartMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppPhoneCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneCodeStartStatus400
-      | AuthAppPhoneCodeStartStatus403
-      | AuthAppPhoneCodeStartStatus404
-      | AuthAppPhoneCodeStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneCodeStartStatus429
-      | AuthAppPhoneCodeStartStatus503
+      | unknown
     >,
     AuthAppPhoneCodeStartOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppPhoneCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneCodeStartStatus400
-      | AuthAppPhoneCodeStartStatus403
-      | AuthAppPhoneCodeStartStatus404
-      | AuthAppPhoneCodeStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneCodeStartStatus429
-      | AuthAppPhoneCodeStartStatus503
+      | unknown
     >,
     AuthAppPhoneCodeStartOptions,
     TContext
@@ -122,14 +140,14 @@ export function useAuthAppPhoneCodeStart<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppPhoneCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAppPhoneCodeStartStatus400
-      | AuthAppPhoneCodeStartStatus403
-      | AuthAppPhoneCodeStartStatus404
-      | AuthAppPhoneCodeStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPhoneCodeStartStatus429
-      | AuthAppPhoneCodeStartStatus503
+      | unknown
     >,
     AuthAppPhoneCodeStartOptions,
     TContext

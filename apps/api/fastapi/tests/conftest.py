@@ -467,10 +467,12 @@ async def db_async(test_database: None) -> AsyncGenerator[AsyncSession]:
 def _open_payment_confirmation(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Let tests that save a studio's payment fields reach the profile route's own
-    logic: each would otherwise need a session that confirmed it's you (#3618). A test
-    of the check carries ``@pytest.mark.real_payment_confirmation``
-    (``tests/bookings/test_profile_payment_confirmation.py``)."""
+    """Let tests that save a studio's payment fields (#3618) or the business's WiPay
+    account (#3672) reach the route's own logic: each would otherwise need a session
+    that confirmed it's you. A test of the check carries
+    ``@pytest.mark.real_payment_confirmation``
+    (``tests/bookings/test_profile_payment_confirmation.py``,
+    ``tests/payments/test_merchant_account_confirmation.py``)."""
     if request.node.get_closest_marker("real_payment_confirmation"):
         return
 
@@ -479,6 +481,9 @@ def _open_payment_confirmation(
 
     monkeypatch.setattr(
         "src.bookings.confirmation.require_payment_settings_confirmation", confirmed
+    )
+    monkeypatch.setattr(
+        "src.payments.confirmation.require_merchant_account_confirmation", confirmed
     )
 
 
@@ -726,6 +731,16 @@ def _block_real_network(request: pytest.FixtureRequest) -> Iterator[None]:
     )
     with block_network(allowed):
         yield
+
+
+@pytest.fixture(autouse=True)
+async def _close_weather_engine() -> AsyncGenerator[None]:
+    """Account deletion reaches the weather database (#3423); its cached engine
+    is bound to one test's event loop, so drop it after every test."""
+    yield
+    from src.wxproducts import database as weather_database
+
+    await weather_database.close_engine()
 
 
 @pytest.fixture(autouse=True)

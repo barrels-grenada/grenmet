@@ -11,15 +11,23 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterOverrideRegisterObservationBufr } from "../clients/eregisterOverrideRegisterObservationBufr.js";
-import type {
-  EregisterOverrideRegisterObservationBufrOptions,
-  EregisterOverrideRegisterObservationBufrStatus200,
-  EregisterOverrideRegisterObservationBufrStatus401,
-  EregisterOverrideRegisterObservationBufrStatus403,
-  EregisterOverrideRegisterObservationBufrStatus404,
-  EregisterOverrideRegisterObservationBufrStatus409,
-  EregisterOverrideRegisterObservationBufrStatus422,
-} from "../models/EregisterOverrideRegisterObservationBufr.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BufrOverrideRequest } from "../models/BufrOverrideRequest.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterOverrideRegisterObservationBufrStatus422 =
+  | ApiError
+  | ValidationErrorResponse;
+
+type EregisterOverrideRegisterObservationBufrOptions = {
+  body: BufrOverrideRequest;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterOverrideRegisterObservationBufrMutationKey = () =>
   [
@@ -30,17 +38,20 @@ export function eregisterOverrideRegisterObservationBufrMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterOverrideRegisterObservationBufrMutationKey();
   return mutationOptions<
-    EregisterOverrideRegisterObservationBufrStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterOverrideRegisterObservationBufrStatus401
-      | EregisterOverrideRegisterObservationBufrStatus403
-      | EregisterOverrideRegisterObservationBufrStatus404
-      | EregisterOverrideRegisterObservationBufrStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterOverrideRegisterObservationBufrStatus422
     >,
     EregisterOverrideRegisterObservationBufrOptions,
@@ -59,26 +70,35 @@ export function eregisterOverrideRegisterObservationBufrMutationOptions<
 }
 
 /**
- * @description Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.qc`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.
+ * `POST /api/v1/eregister/observations/{observation_id}/bufr-override`
+ * @description Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.bufr.override`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.
  * @summary Let a failed BUFR check be sent anyway (reviewer override)
- * {@link /api/v1/eregister/observations/:observation_id/bufr-override}
  */
 export function useEregisterOverrideRegisterObservationBufr<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterOverrideRegisterObservationBufrStatus200,
+      RegisterObservationRead,
       ResponseErrorConfig<
-        | EregisterOverrideRegisterObservationBufrStatus401
-        | EregisterOverrideRegisterObservationBufrStatus403
-        | EregisterOverrideRegisterObservationBufrStatus404
-        | EregisterOverrideRegisterObservationBufrStatus409
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterOverrideRegisterObservationBufrStatus422
       >,
       EregisterOverrideRegisterObservationBufrOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,12 +111,12 @@ export function useEregisterOverrideRegisterObservationBufr<TContext>(
   const baseOptions = eregisterOverrideRegisterObservationBufrMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterOverrideRegisterObservationBufrStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterOverrideRegisterObservationBufrStatus401
-      | EregisterOverrideRegisterObservationBufrStatus403
-      | EregisterOverrideRegisterObservationBufrStatus404
-      | EregisterOverrideRegisterObservationBufrStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterOverrideRegisterObservationBufrStatus422
     >,
     EregisterOverrideRegisterObservationBufrOptions,
@@ -104,12 +124,12 @@ export function useEregisterOverrideRegisterObservationBufr<TContext>(
   >;
 
   return useMutation<
-    EregisterOverrideRegisterObservationBufrStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterOverrideRegisterObservationBufrStatus401
-      | EregisterOverrideRegisterObservationBufrStatus403
-      | EregisterOverrideRegisterObservationBufrStatus404
-      | EregisterOverrideRegisterObservationBufrStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterOverrideRegisterObservationBufrStatus422
     >,
     EregisterOverrideRegisterObservationBufrOptions,
@@ -122,12 +142,12 @@ export function useEregisterOverrideRegisterObservationBufr<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterOverrideRegisterObservationBufrStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterOverrideRegisterObservationBufrStatus401
-      | EregisterOverrideRegisterObservationBufrStatus403
-      | EregisterOverrideRegisterObservationBufrStatus404
-      | EregisterOverrideRegisterObservationBufrStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterOverrideRegisterObservationBufrStatus422
     >,
     EregisterOverrideRegisterObservationBufrOptions,

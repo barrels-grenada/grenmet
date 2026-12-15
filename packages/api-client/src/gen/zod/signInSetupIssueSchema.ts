@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * SignInSetupIssue
+ */
 export const signInSetupIssueSchema = z.object({
+  /**
+   * Identity Confirmed
+   */
   identity_confirmed: z.boolean(),
-  reason: z.union([z.string().min(3).max(500), z.null()]).optional(),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string().min(3).max(500), z.null().nullable()]).optional(),
 });

@@ -8,23 +8,39 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationSettingsPublicSchema } from "./notificationSettingsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const notificationsGetNotificationSettingsQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * NotificationSettingsPublic
+ */
 export const notificationsGetNotificationSettingsStatus200Schema =
   notificationSettingsPublicSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsGetNotificationSettingsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsGetNotificationSettingsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsGetNotificationSettingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const notificationsGetNotificationSettingsResponseSchema =
   notificationsGetNotificationSettingsStatus200Schema;
@@ -36,5 +52,6 @@ export const notificationsGetNotificationSettingsErrorSchema = z.union([
 ]);
 
 export const notificationsGetNotificationSettingsQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id:
+    notificationsGetNotificationSettingsQueryOrganisationIdSchema,
 });

@@ -5,16 +5,13 @@
 
 /**
  * @description What staff need to hand over the reward; no personal data.
- * @type object
  */
 export type RedemptionConfirmed = {
   program_name: string;
   reward_description: string;
   stamps: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   confirmed_at: string;
 };

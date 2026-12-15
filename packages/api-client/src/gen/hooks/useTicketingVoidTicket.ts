@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingVoidTicket } from "../clients/ticketingVoidTicket.js";
-import type {
-  TicketingVoidTicketOptions,
-  TicketingVoidTicketStatus200,
-  TicketingVoidTicketStatus401,
-  TicketingVoidTicketStatus403,
-  TicketingVoidTicketStatus404,
-  TicketingVoidTicketStatus409,
-  TicketingVoidTicketStatus422,
-} from "../models/TicketingVoidTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPublic } from "../models/TicketingTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingVoidTicketOptions = {
+  body?: never;
+  path: {
+    ticket_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingVoidTicketMutationKey = () =>
   [{ url: "/api/v1/ticketing/admin/tickets/:ticket_id/void" }] as const;
 
 export function ticketingVoidTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingVoidTicketMutationKey();
   return mutationOptions<
-    TicketingVoidTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingVoidTicketStatus401
-      | TicketingVoidTicketStatus403
-      | TicketingVoidTicketStatus404
-      | TicketingVoidTicketStatus409
-      | TicketingVoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingVoidTicketOptions,
     TContext
@@ -54,26 +56,31 @@ export function ticketingVoidTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/tickets/{ticket_id}/void`
  * @description A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.
  * @summary Void a Printix ticket
- * {@link /api/v1/ticketing/admin/tickets/:ticket_id/void}
  */
 export function useTicketingVoidTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingVoidTicketStatus200,
+      TicketingTicketPublic,
       ResponseErrorConfig<
-        | TicketingVoidTicketStatus401
-        | TicketingVoidTicketStatus403
-        | TicketingVoidTicketStatus404
-        | TicketingVoidTicketStatus409
-        | TicketingVoidTicketStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingVoidTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +92,18 @@ export function useTicketingVoidTicket<TContext>(
   const baseOptions = ticketingVoidTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingVoidTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingVoidTicketStatus401
-      | TicketingVoidTicketStatus403
-      | TicketingVoidTicketStatus404
-      | TicketingVoidTicketStatus409
-      | TicketingVoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingVoidTicketOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingVoidTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingVoidTicketStatus401
-      | TicketingVoidTicketStatus403
-      | TicketingVoidTicketStatus404
-      | TicketingVoidTicketStatus409
-      | TicketingVoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingVoidTicketOptions,
     TContext
@@ -116,13 +115,9 @@ export function useTicketingVoidTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingVoidTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingVoidTicketStatus401
-      | TicketingVoidTicketStatus403
-      | TicketingVoidTicketStatus404
-      | TicketingVoidTicketStatus409
-      | TicketingVoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingVoidTicketOptions,
     TContext

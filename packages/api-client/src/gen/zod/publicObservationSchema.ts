@@ -7,41 +7,127 @@ import * as z from "zod";
 import { publicObservationPropertiesPressureTrendAnyOfEnumSchema } from "./publicObservationPropertiesPressureTrendAnyOfEnumSchema.js";
 import { publicObservationPropertiesStatusEnumSchema } from "./publicObservationPropertiesStatusEnumSchema.js";
 
-export const publicObservationSchema = z
-  .object({
-    station_id: z.string(),
-    station_name: z.union([z.string(), z.null()]).optional(),
-    observed_at: z.iso.datetime(),
-    status: publicObservationPropertiesStatusEnumSchema,
-    temperature_c: z.union([z.number(), z.null()]).optional(),
-    dew_point_c: z.union([z.number(), z.null()]).optional(),
-    relative_humidity: z.union([z.int(), z.null()]).optional(),
-    wind_calm: z.boolean().optional().default(false),
-    wind_direction_deg: z.union([z.int(), z.null()]).optional(),
-    wind_direction: z.union([z.string(), z.null()]).optional(),
-    wind_speed_kt: z.union([z.int(), z.null()]).optional(),
-    wind_speed_mph: z.union([z.int(), z.null()]).optional(),
-    msl_pressure_hpa: z.union([z.number(), z.null()]).optional(),
-    pressure_trend: z
-      .union([
-        publicObservationPropertiesPressureTrendAnyOfEnumSchema,
-        z.null(),
-      ])
-      .optional(),
-    pressure_change_hpa: z.union([z.number(), z.null()]).optional(),
-    rain_mm: z.union([z.number(), z.null()]).optional(),
-    rain_trace: z.boolean().optional().default(false),
-    rain_period_hours: z.union([z.int(), z.null()]).optional(),
-    rain_24h_mm: z.union([z.number(), z.null()]).optional(),
-    weather: z.union([z.string(), z.null()]).optional(),
-    cloud_oktas: z.union([z.int(), z.null()]).optional(),
-    cloud: z.union([z.string(), z.null()]).optional(),
-    visibility_km: z.union([z.number(), z.null()]).optional(),
-    wind_gust_kt: z.union([z.int(), z.null()]).optional(),
-    wind_gust_mph: z.union([z.int(), z.null()]).optional(),
-    max_temperature_c: z.union([z.number(), z.null()]).optional(),
-    min_temperature_c: z.union([z.number(), z.null()]).optional(),
-    cloud_base_min_m: z.union([z.int(), z.null()]).optional(),
-    cloud_base_max_m: z.union([z.int(), z.null()]).optional(),
-  })
-  .describe("Decoded, public subset of one MBIA SYNOP; no staff or QC fields.");
+/**
+ * PublicObservation
+ * Decoded, public subset of one MBIA SYNOP; no staff or QC fields.
+ */
+export const publicObservationSchema = z.object({
+  /**
+   * Station Id
+   */
+  station_id: z.string(),
+  /**
+   * Station Name
+   */
+  station_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Observed At
+   */
+  observed_at: z.iso.datetime(),
+  status: publicObservationPropertiesStatusEnumSchema,
+  /**
+   * Temperature C
+   */
+  temperature_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Dew Point C
+   */
+  dew_point_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Relative Humidity
+   */
+  relative_humidity: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Wind Calm
+   */
+  wind_calm: z.boolean().optional().default(false),
+  /**
+   * Wind Direction Deg
+   */
+  wind_direction_deg: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Wind Direction
+   */
+  wind_direction: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Wind Speed Kt
+   */
+  wind_speed_kt: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Wind Speed Mph
+   */
+  wind_speed_mph: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Msl Pressure Hpa
+   */
+  msl_pressure_hpa: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Pressure Trend
+   */
+  pressure_trend: z
+    .union([
+      publicObservationPropertiesPressureTrendAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Pressure Change Hpa
+   */
+  pressure_change_hpa: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Rain Mm
+   */
+  rain_mm: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Rain Trace
+   */
+  rain_trace: z.boolean().optional().default(false),
+  /**
+   * Rain Period Hours
+   */
+  rain_period_hours: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Rain 24H Mm
+   */
+  rain_24h_mm: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Weather
+   */
+  weather: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Cloud Oktas
+   */
+  cloud_oktas: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Cloud
+   */
+  cloud: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Visibility Km
+   */
+  visibility_km: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Wind Gust Kt
+   */
+  wind_gust_kt: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Wind Gust Mph
+   */
+  wind_gust_mph: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Max Temperature C
+   */
+  max_temperature_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Min Temperature C
+   */
+  min_temperature_c: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Cloud Base Min M
+   */
+  cloud_base_min_m: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Cloud Base Max M
+   */
+  cloud_base_max_m: z.union([z.int(), z.null().nullable()]).optional(),
+});

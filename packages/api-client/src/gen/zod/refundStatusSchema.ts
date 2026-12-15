@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * RefundStatus
+ */
 export const refundStatusSchema = z.enum(["pending", "succeeded", "failed"]);

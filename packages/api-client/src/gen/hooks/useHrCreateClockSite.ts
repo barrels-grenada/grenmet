@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateClockSite } from "../clients/hrCreateClockSite.js";
-import type {
-  HrCreateClockSiteOptions,
-  HrCreateClockSiteStatus201,
-  HrCreateClockSiteStatus401,
-  HrCreateClockSiteStatus403,
-  HrCreateClockSiteStatus404,
-  HrCreateClockSiteStatus422,
-} from "../models/HrCreateClockSite.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockSiteCreate } from "../models/ClockSiteCreate.js";
+import type { ClockSiteIssued } from "../models/ClockSiteIssued.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateClockSiteOptions = {
+  body: ClockSiteCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateClockSiteMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/clock-sites" }] as const;
 
 export function hrCreateClockSiteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateClockSiteMutationKey();
   return mutationOptions<
-    HrCreateClockSiteStatus201,
+    ClockSiteIssued,
     ResponseErrorConfig<
-      | HrCreateClockSiteStatus401
-      | HrCreateClockSiteStatus403
-      | HrCreateClockSiteStatus404
-      | HrCreateClockSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateClockSiteOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrCreateClockSiteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/clock-sites`
  * @description Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage in the department scope.
  * @summary Create a clock site
- * {@link /api/v1/hr/attendance/clock-sites}
  */
 export function useHrCreateClockSite<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateClockSiteStatus201,
+      ClockSiteIssued,
       ResponseErrorConfig<
-        | HrCreateClockSiteStatus401
-        | HrCreateClockSiteStatus403
-        | HrCreateClockSiteStatus404
-        | HrCreateClockSiteStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateClockSiteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrCreateClockSite<TContext>(
   const baseOptions = hrCreateClockSiteMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateClockSiteStatus201,
+    ClockSiteIssued,
     ResponseErrorConfig<
-      | HrCreateClockSiteStatus401
-      | HrCreateClockSiteStatus403
-      | HrCreateClockSiteStatus404
-      | HrCreateClockSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateClockSiteOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateClockSiteStatus201,
+    ClockSiteIssued,
     ResponseErrorConfig<
-      | HrCreateClockSiteStatus401
-      | HrCreateClockSiteStatus403
-      | HrCreateClockSiteStatus404
-      | HrCreateClockSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateClockSiteOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrCreateClockSite<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateClockSiteStatus201,
+    ClockSiteIssued,
     ResponseErrorConfig<
-      | HrCreateClockSiteStatus401
-      | HrCreateClockSiteStatus403
-      | HrCreateClockSiteStatus404
-      | HrCreateClockSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateClockSiteOptions,
     TContext

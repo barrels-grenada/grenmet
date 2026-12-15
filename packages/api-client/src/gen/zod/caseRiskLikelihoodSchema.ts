@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * CaseRiskLikelihood
+ */
 export const caseRiskLikelihoodSchema = z.object({
+  /**
+   * Value
+   */
   value: z.int().min(1).max(9),
+  /**
+   * Label
+   */
   label: z.string().min(1).max(60),
 });

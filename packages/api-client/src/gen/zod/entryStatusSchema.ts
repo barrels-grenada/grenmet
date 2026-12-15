@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * EntryStatus
+ */
 export const entryStatusSchema = z.enum(["pending", "confirmed", "reversed"]);

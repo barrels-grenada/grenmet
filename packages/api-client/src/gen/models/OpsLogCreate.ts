@@ -9,20 +9,17 @@ export type OpsLogCreate = {
   /**
    * @minLength 1
    * @maxLength 80
-   * @type string
    */
   name: string;
   description?: string | null;
   /**
    * @description What may change after an entry is written.
    * @default 'open'
-   * @type string | undefined
    */
   edit_rule?: OpsLogEditRule;
   edit_window_minutes?: number | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   automatic_entries?: boolean;
 };

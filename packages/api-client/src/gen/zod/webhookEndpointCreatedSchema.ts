@@ -6,20 +6,53 @@
 import * as z from "zod";
 import { endpointStatusSchema } from "./endpointStatusSchema.js";
 
-export const webhookEndpointCreatedSchema = z
-  .object({
-    id: z.string(),
-    organisation_id: z.string(),
-    url: z.string(),
-    description: z.union([z.string(), z.null()]).optional(),
-    event_types: z.array(z.string()),
-    status: endpointStatusSchema,
-    consecutive_failures: z.int(),
-    disabled_reason: z.union([z.string(), z.null()]).optional(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-    secret: z.string(),
-  })
-  .describe(
-    "The only response that holds the signing secret (create and rotate)."
-  );
+/**
+ * WebhookEndpointCreated
+ * The only response that holds the signing secret (create and rotate).
+ */
+export const webhookEndpointCreatedSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+  /**
+   * Url
+   */
+  url: z.string(),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Event Types
+   */
+  event_types: z.array(z.string()),
+  /**
+   * EndpointStatus
+   */
+  status: endpointStatusSchema,
+  /**
+   * Consecutive Failures
+   */
+  consecutive_failures: z.int(),
+  /**
+   * Disabled Reason
+   */
+  disabled_reason: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
+   * Secret
+   */
+  secret: z.string(),
+});

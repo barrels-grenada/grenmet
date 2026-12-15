@@ -4,32 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesReturnInvestigationOptions,
-  CasesReturnInvestigationResponses,
-} from "../models/CasesReturnInvestigation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvestigationPublic } from "../models/InvestigationPublic.js";
+import type { InvestigationReturn } from "../models/InvestigationReturn.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesReturnInvestigationResponses = {
+  "200": InvestigationPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/investigation/return`
  * @description Needs the investigation approval key, and the same separation as approval. The reason is kept on the investigation and in its audit history.
  * @summary Return the investigation to draft, with a reason
- * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation/return}
  */
 export function casesReturnInvestigation<ThrowOnError extends boolean = true>(
-  options: Options<CasesReturnInvestigationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: InvestigationReturn;
+      path: {
+        case_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesReturnInvestigationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CasesReturnInvestigationResponses, ThrowOnError>
+  >(
+    apiClient<CasesReturnInvestigationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/investigation/return",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CasesReturnInvestigationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

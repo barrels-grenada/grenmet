@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsOrgCancelEventOptions,
-  EventsOrgCancelEventResponses,
-} from "../models/EventsOrgCancelEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CancelResult } from "../models/CancelResult.js";
+import type { OrgEventCancel } from "../models/OrgEventCancel.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgCancelEventResponses = {
+  "200": CancelResult;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/events/org/events/{listing_id}/cancel`
  * @description Cancels a published event: every valid ticket is cancelled and members are notified. `refund` decides the money already paid online: `full`, `none` or `follow_policy` (default; an organiser-cancelled event is refunded in full). An event with paid online sales is refunded whatever `refund` says, so the caller also needs `events.listings.cancel_refund` (staff: `events.ops.refunds`). A refund that fails is counted in `refunds_failed` and can be retried from the order; it never undoes the cancel. An order whose earlier refund is still waiting for the payment provider is counted in `orders_pending`.
  * @summary Cancel an event
- * {@link /api/v1/events/org/events/:listing_id/cancel}
  */
 export function eventsOrgCancelEvent<ThrowOnError extends boolean = true>(
-  options: Options<EventsOrgCancelEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrgEventCancel;
+      path: {
+        listing_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsOrgCancelEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsOrgCancelEventResponses, ThrowOnError>>(
+    apiClient<EventsOrgCancelEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/org/events/{listing_id}/cancel",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsOrgCancelEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

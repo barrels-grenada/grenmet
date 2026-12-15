@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * ProfileImagePublic
+ */
 export const profileImagePublicSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Version
+   */
   version: z.string(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
+  /**
+   * Sizes
+   */
   sizes: z.array(z.int()),
 });

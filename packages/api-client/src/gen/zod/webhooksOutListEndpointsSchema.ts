@@ -8,52 +8,72 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { webhookEndpointListSchema } from "./webhookEndpointListSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const webhooksOutListEndpointsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const webhooksOutListEndpointsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutListEndpointsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * WebhookEndpointList
+ */
 export const webhooksOutListEndpointsStatus200Schema =
   webhookEndpointListSchema;
 
-export const webhooksOutListEndpointsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutListEndpointsStatus400Schema = apiErrorSchema;
 
-export const webhooksOutListEndpointsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutListEndpointsStatus401Schema = apiErrorSchema;
 
-export const webhooksOutListEndpointsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutListEndpointsStatus403Schema = apiErrorSchema;
 
-export const webhooksOutListEndpointsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutListEndpointsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const webhooksOutListEndpointsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const webhooksOutListEndpointsResponseSchema =
   webhooksOutListEndpointsStatus200Schema;
@@ -67,27 +87,11 @@ export const webhooksOutListEndpointsErrorSchema = z.union([
 ]);
 
 export const webhooksOutListEndpointsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: webhooksOutListEndpointsQueryPageSchema,
+  size: webhooksOutListEndpointsQuerySizeSchema,
 });
 
 export const webhooksOutListEndpointsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutListEndpointsHeaderXBarrelsOrganisationSchema,
 });

@@ -9,13 +9,11 @@ export type CapPredefinedAreaPublic = {
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   name: string;
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   area_desc: string;
   geometry?: {
@@ -29,25 +27,18 @@ export type CapPredefinedAreaPublic = {
   geocodes?: CapNameValue[];
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_active?: boolean;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

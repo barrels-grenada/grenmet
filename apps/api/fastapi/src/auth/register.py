@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="auth",
@@ -28,12 +28,41 @@ DOMAIN = Domain(
         Mount("auth.role_configuration", "src.auth.routers.governance:roles_router"),
         Mount("auth.governance", "src.auth.routers.governance:router"),
     ),
+    # Published through the outbox by ``profile_completed.py`` (#3796).
+    events=(
+        EventDef(
+            "auth.profile_completed", "src.auth.profile_completed:ProfileCompleted"
+        ),
+    ),
     permissions=(
         # Accounts — delegated administration (superuser-only actions are enforced
         # in routes: granting superuser, editing role/permission definitions)
         PermissionDef(
             "user.manage",
             "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
+            risk="privileged",
+        ),
+        # One key per account-administration action, split from user.manage (#3424,
+        # D2). Each copies its risk, so two-step sign-in never drops; migration
+        # usermanagesplits20261212 copies them to every role holding user.manage.
+        PermissionDef(
+            "user.accounts.create",
+            "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.accounts.deactivate",
+            "Deactivate an account; still superuser-only until an organisation route uses it",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.roles.assign",
+            "Grant and revoke ordinary staff roles in your scope, never above your own access",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.sign_in_setup.issue",
+            "Issue or cancel a one-use sign-in setup link for an account in your scope (needs a two-step session)",
             risk="privileged",
         ),
         PermissionDef(
@@ -45,6 +74,28 @@ DOMAIN = Domain(
         PermissionDef(
             "auth.roles.read",
             "List the roles you may assign in the organisation you administer (never roles above your own access)",
+        ),
+        # Role definitions (#3424 B3): were superuser-only with step-up. A superuser holds
+        # every global key; granted to nobody by default.
+        PermissionDef(
+            "auth.roles.create",
+            "Create a role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.roles.update",
+            "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.roles.delete",
+            "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "auth.permissions.create",
+            "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
         ),
         # Date of birth (ADR-0085 s5, #3425): global keys, one action each.
         PermissionDef(
@@ -78,14 +129,27 @@ DOMAIN = Domain(
         PermissionDef(
             "organisations.api_keys.read",
             "See the API keys of any organisation in the admin console (names, scopes and last use; never the secret)",
+            risk="elevated",
         ),
         PermissionDef(
             "organisations.api_keys.revoke",
             "Revoke an organisation's API key in the admin console; needs two-step sign-in",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.platform.read",
+            "See every organisation, its members and apps in the admin console",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.sites.manage",
+            "Create and edit public sites, including their Turnstile secrets, in the admin console",
+            risk="elevated",
         ),
         PermissionDef(
             "organisations.platform.manage",
             "Manage organisations across the platform in the admin console: status, apps and verification",
+            risk="elevated",
         ),
         PermissionDef(
             "moderation.organisers.read",

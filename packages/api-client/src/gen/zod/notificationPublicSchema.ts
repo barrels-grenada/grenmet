@@ -5,16 +5,52 @@
 
 import * as z from "zod";
 
+/**
+ * NotificationPublic
+ */
 export const notificationPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Event Key
+   */
   event_key: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
+  /**
+   * Body
+   */
   body: z.string(),
-  link_path: z.union([z.string(), z.null()]),
-  entity_type: z.union([z.string(), z.null()]),
-  entity_id: z.union([z.string(), z.null()]),
+  /**
+   * Link Path
+   */
+  link_path: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Entity Type
+   */
+  entity_type: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Entity Id
+   */
+  entity_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Repeat Count
+   */
   repeat_count: z.int().optional().default(1),
+  /**
+   * Urgent
+   */
   urgent: z.boolean().optional().default(false),
-  read_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Read At
+   */
+  read_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

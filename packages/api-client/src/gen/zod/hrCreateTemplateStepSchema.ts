@@ -9,29 +9,43 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 import { workflowStepTemplateCreateSchema } from "./workflowStepTemplateCreateSchema.js";
 import { workflowStepTemplatePublicSchema } from "./workflowStepTemplatePublicSchema.js";
 
+/**
+ * Template Id
+ */
 export const hrCreateTemplateStepPathTemplateIdSchema = z.uuid();
 
 export const hrCreateTemplateStepStatus200Schema = z.unknown();
 
+/**
+ * WorkflowStepTemplatePublic
+ */
 export const hrCreateTemplateStepStatus201Schema =
   workflowStepTemplatePublicSchema;
 
-export const hrCreateTemplateStepStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTemplateStepStatus401Schema = apiErrorSchema;
 
-export const hrCreateTemplateStepStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTemplateStepStatus403Schema = apiErrorSchema;
 
-export const hrCreateTemplateStepStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTemplateStepStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateTemplateStepStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateTemplateStepResponseSchema = z.union([
   hrCreateTemplateStepStatus200Schema,
@@ -45,8 +59,11 @@ export const hrCreateTemplateStepErrorSchema = z.union([
   hrCreateTemplateStepStatus422Schema,
 ]);
 
+/**
+ * WorkflowStepTemplateCreate
+ */
 export const hrCreateTemplateStepBodySchema = workflowStepTemplateCreateSchema;
 
 export const hrCreateTemplateStepPathSchema = z.object({
-  template_id: z.uuid(),
+  template_id: hrCreateTemplateStepPathTemplateIdSchema,
 });

@@ -6,14 +6,12 @@
 /**
  * @description A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.
  * The same WiPay reference is the same refund: a repeat is answered with the first.
- * @type object
  */
 export type WiPayRefundRecord = {
   /**
    * @description The amount refunded, in minor units.
    * @minimum 1
    * @maximum 1000000000
-   * @type integer
    */
   amount_minor: number;
   /**
@@ -21,20 +19,17 @@ export type WiPayRefundRecord = {
    * @minLength 1
    * @maxLength 64
    * @pattern ^[A-Za-z0-9._-]+$
-   * @type string
    */
   wipay_reference: string;
   /**
    * @description The day the refund was made (Grenada).
    *
    * Format: `date`
-   * @type string
    */
   refunded_on: string;
   /**
    * @minLength 3
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

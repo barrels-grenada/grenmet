@@ -8,15 +8,11 @@ import type { WorkflowStepInstancePublicPropertiesPurposeEnum } from "./Workflow
 
 export type WorkflowStepTemplatePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   workflow_template_id: string;
   step_order: number;
@@ -26,29 +22,22 @@ export type WorkflowStepTemplatePublic = {
   is_required: boolean;
   /**
    * @default true
-   * @type boolean | undefined
    */
   scope_enforced?: boolean;
   /**
    * @default 'APPROVAL'
-   * @type string | undefined
    */
   purpose?: WorkflowStepInstancePublicPropertiesPurposeEnum;
   /**
    * @default 'Approval'
-   * @type string | undefined
    */
   label?: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

@@ -7,13 +7,26 @@ import * as z from "zod";
 import { ruleOverrideContextSchema } from "./ruleOverrideContextSchema.js";
 import { ruleViolationPublicSchema } from "./ruleViolationPublicSchema.js";
 
-export const rosterRuleWarningsErrorPublicSchema = z
-  .object({
-    detail: z.string(),
-    code: z.union([z.enum(["ROSTER_RULE_WARNINGS"]), z.null()]).optional(),
-    context: z.union([ruleOverrideContextSchema, z.null()]).optional(),
-    violations: z.array(ruleViolationPublicSchema).optional(),
-  })
-  .describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
+export const rosterRuleWarningsErrorPublicSchema = z.object({
+  /**
+   * Detail
+   */
+  detail: z.string(),
+  /**
+   * Code
+   */
+  code: z
+    .union([z.enum(["ROSTER_RULE_WARNINGS"]), z.null().nullable()])
+    .optional(),
+  context: z.union([ruleOverrideContextSchema, z.null().nullable()]).optional(),
+  /**
+   * Violations
+   */
+  violations: z.array(ruleViolationPublicSchema).optional(),
+});

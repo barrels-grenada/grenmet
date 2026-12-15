@@ -8,20 +8,15 @@ import type { TropicalSystemEntryReadPropertiesActionEnum } from "./TropicalSyst
 
 /**
  * @description Staff view of an entry, drafts included.
- * @type object
  */
 export type TropicalSystemEntryRead = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   revision: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   issued_at: string;
   name: string;

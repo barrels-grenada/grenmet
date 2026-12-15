@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCreateMyOrganisationOptions,
-  BookingsCreateMyOrganisationResponses,
-} from "../models/BookingsCreateMyOrganisation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingSignupCreate } from "../models/BookingSignupCreate.js";
+import type { BookingSignupReceipt } from "../models/BookingSignupReceipt.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateMyOrganisationResponses = {
+  "201": BookingSignupReceipt;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/bookings/me/organisations`
  * @description A signed-in account with a verified email creates its own business: closed for online booking and unlisted until it is set up, on a 30-day trial, with the owner, a provider named after the owner with weekday hours and the chosen starter services. One self-created business per account. Requires an `Idempotency-Key` (the same key and body replays the first answer with `Idempotency-Replayed: true`). Turnstile is required outside local development whatever the global switch says. Answers 404 while self sign-up is switched off.
  * @summary Sign a business up to Barrels Bookings
- * {@link /api/v1/bookings/me/organisations}
  */
 export function bookingsCreateMyOrganisation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsCreateMyOrganisationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingSignupCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsCreateMyOrganisationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCreateMyOrganisationResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCreateMyOrganisationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/me/organisations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsCreateMyOrganisationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

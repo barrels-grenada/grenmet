@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetOrganisationCatalogue } from "../clients/hrGetOrganisationCatalogue.js";
-import type {
-  HrGetOrganisationCatalogueStatus200,
-  HrGetOrganisationCatalogueStatus401,
-  HrGetOrganisationCatalogueStatus403,
-  HrGetOrganisationCatalogueStatus409,
-  HrGetOrganisationCatalogueStatus422,
-} from "../models/HrGetOrganisationCatalogue.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationCatalogue } from "../models/OrganisationCatalogue.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrGetOrganisationCatalogueQueryKey = () =>
   [{ url: "/api/v1/hr/organisation" }] as const;
 
-type HrGetOrganisationCatalogueQueryKey = ReturnType<
+export type HrGetOrganisationCatalogueQueryKey = ReturnType<
   typeof hrGetOrganisationCatalogueQueryKey
 >;
 
 export function hrGetOrganisationCatalogueQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetOrganisationCatalogueQueryKey();
   return queryOptions<
-    HrGetOrganisationCatalogueStatus200,
+    OrganisationCatalogue,
     ResponseErrorConfig<
-      | HrGetOrganisationCatalogueStatus401
-      | HrGetOrganisationCatalogueStatus403
-      | HrGetOrganisationCatalogueStatus409
-      | HrGetOrganisationCatalogueStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetOrganisationCatalogueStatus200,
+    OrganisationCatalogue,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function hrGetOrganisationCatalogueQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/organisation`
  * @description Authenticated reference catalogue of GAA departments and positions; no staff identities or grants.
  * @summary Read GAA position catalogue
- * {@link /api/v1/hr/organisation}
  */
 export function useHrGetOrganisationCatalogue<
-  TData = HrGetOrganisationCatalogueStatus200,
-  TQueryData = HrGetOrganisationCatalogueStatus200,
+  TData = OrganisationCatalogue,
+  TQueryData = OrganisationCatalogue,
   TQueryKey extends QueryKey = HrGetOrganisationCatalogueQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetOrganisationCatalogueStatus200,
+        OrganisationCatalogue,
         ResponseErrorConfig<
-          | HrGetOrganisationCatalogueStatus401
-          | HrGetOrganisationCatalogueStatus403
-          | HrGetOrganisationCatalogueStatus409
-          | HrGetOrganisationCatalogueStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useHrGetOrganisationCatalogue<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +103,9 @@ export function useHrGetOrganisationCatalogue<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetOrganisationCatalogueStatus401
-      | HrGetOrganisationCatalogueStatus403
-      | HrGetOrganisationCatalogueStatus409
-      | HrGetOrganisationCatalogueStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -8,34 +8,52 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { myDeductionsPublicSchema } from "./myDeductionsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Deduction Id
+ */
 export const hrConfirmMyDeductionPathDeductionIdSchema = z.uuid();
 
+/**
+ * MyDeductionsPublic
+ */
 export const hrConfirmMyDeductionStatus200Schema = myDeductionsPublicSchema;
 
-export const hrConfirmMyDeductionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrConfirmMyDeductionStatus400Schema = apiErrorSchema;
 
-export const hrConfirmMyDeductionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrConfirmMyDeductionStatus401Schema = apiErrorSchema;
 
-export const hrConfirmMyDeductionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrConfirmMyDeductionStatus403Schema = apiErrorSchema;
 
-export const hrConfirmMyDeductionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrConfirmMyDeductionStatus404Schema = apiErrorSchema;
 
-export const hrConfirmMyDeductionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrConfirmMyDeductionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrConfirmMyDeductionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrConfirmMyDeductionResponseSchema =
   hrConfirmMyDeductionStatus200Schema;
@@ -50,5 +68,5 @@ export const hrConfirmMyDeductionErrorSchema = z.union([
 ]);
 
 export const hrConfirmMyDeductionPathSchema = z.object({
-  deduction_id: z.uuid(),
+  deduction_id: hrConfirmMyDeductionPathDeductionIdSchema,
 });

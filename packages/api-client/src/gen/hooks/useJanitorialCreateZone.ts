@@ -11,35 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialCreateZone } from "../clients/janitorialCreateZone.js";
-import type {
-  JanitorialCreateZoneOptions,
-  JanitorialCreateZoneStatus201,
-  JanitorialCreateZoneStatus401,
-  JanitorialCreateZoneStatus403,
-  JanitorialCreateZoneStatus404,
-  JanitorialCreateZoneStatus409,
-  JanitorialCreateZoneStatus422,
-  JanitorialCreateZoneStatus503,
-} from "../models/JanitorialCreateZone.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialZone } from "../models/JanitorialZone.js";
+import type { ZoneCreate } from "../models/ZoneCreate.js";
+
+type JanitorialCreateZoneOptions = {
+  body: ZoneCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialCreateZoneMutationKey = () =>
   [{ url: "/api/v1/janitorial/zones" }] as const;
 
 export function janitorialCreateZoneMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialCreateZoneMutationKey();
   return mutationOptions<
-    JanitorialCreateZoneStatus201,
+    JanitorialZone,
     ResponseErrorConfig<
-      | JanitorialCreateZoneStatus401
-      | JanitorialCreateZoneStatus403
-      | JanitorialCreateZoneStatus404
-      | JanitorialCreateZoneStatus409
-      | JanitorialCreateZoneStatus422
-      | JanitorialCreateZoneStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateZoneOptions,
     TContext
@@ -56,27 +54,31 @@ export function janitorialCreateZoneMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/zones`
  * @description Groups areas at one site into a zone that staff are assigned to.
  * @summary Add a zone
- * {@link /api/v1/janitorial/zones}
  */
 export function useJanitorialCreateZone<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialCreateZoneStatus201,
+      JanitorialZone,
       ResponseErrorConfig<
-        | JanitorialCreateZoneStatus401
-        | JanitorialCreateZoneStatus403
-        | JanitorialCreateZoneStatus404
-        | JanitorialCreateZoneStatus409
-        | JanitorialCreateZoneStatus422
-        | JanitorialCreateZoneStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialCreateZoneOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +90,18 @@ export function useJanitorialCreateZone<TContext>(
   const baseOptions = janitorialCreateZoneMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialCreateZoneStatus201,
+    JanitorialZone,
     ResponseErrorConfig<
-      | JanitorialCreateZoneStatus401
-      | JanitorialCreateZoneStatus403
-      | JanitorialCreateZoneStatus404
-      | JanitorialCreateZoneStatus409
-      | JanitorialCreateZoneStatus422
-      | JanitorialCreateZoneStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateZoneOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialCreateZoneStatus201,
+    JanitorialZone,
     ResponseErrorConfig<
-      | JanitorialCreateZoneStatus401
-      | JanitorialCreateZoneStatus403
-      | JanitorialCreateZoneStatus404
-      | JanitorialCreateZoneStatus409
-      | JanitorialCreateZoneStatus422
-      | JanitorialCreateZoneStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateZoneOptions,
     TContext
@@ -121,14 +113,9 @@ export function useJanitorialCreateZone<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialCreateZoneStatus201,
+    JanitorialZone,
     ResponseErrorConfig<
-      | JanitorialCreateZoneStatus401
-      | JanitorialCreateZoneStatus403
-      | JanitorialCreateZoneStatus404
-      | JanitorialCreateZoneStatus409
-      | JanitorialCreateZoneStatus422
-      | JanitorialCreateZoneStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateZoneOptions,
     TContext

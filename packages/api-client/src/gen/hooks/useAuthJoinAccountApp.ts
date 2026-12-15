@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authJoinAccountApp } from "../clients/authJoinAccountApp.js";
-import type {
-  AuthJoinAccountAppOptions,
-  AuthJoinAccountAppStatus200,
-  AuthJoinAccountAppStatus401,
-  AuthJoinAccountAppStatus403,
-  AuthJoinAccountAppStatus404,
-  AuthJoinAccountAppStatus422,
-} from "../models/AuthJoinAccountApp.js";
+import type { AccountSessionRequest } from "../models/AccountSessionRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppJoinResult } from "../models/AppJoinResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthJoinAccountAppOptions = {
+  body: AccountSessionRequest;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authJoinAccountAppMutationKey = () =>
   [{ url: "/api/v1/auth/account/apps/:app/join" }] as const;
 
 export function authJoinAccountAppMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authJoinAccountAppMutationKey();
   return mutationOptions<
-    AuthJoinAccountAppStatus200,
+    AppJoinResult,
     ResponseErrorConfig<
-      | AuthJoinAccountAppStatus401
-      | AuthJoinAccountAppStatus403
-      | AuthJoinAccountAppStatus404
-      | AuthJoinAccountAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthJoinAccountAppOptions,
     TContext
@@ -53,25 +58,31 @@ export function authJoinAccountAppMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/account/apps/{app}/join`
  * @description Grant the app's default role. Harmless if already a member.
  * @summary Join an app
- * {@link /api/v1/auth/account/apps/:app/join}
  */
 export function useAuthJoinAccountApp<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthJoinAccountAppStatus200,
+      AppJoinResult,
       ResponseErrorConfig<
-        | AuthJoinAccountAppStatus401
-        | AuthJoinAccountAppStatus403
-        | AuthJoinAccountAppStatus404
-        | AuthJoinAccountAppStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthJoinAccountAppOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useAuthJoinAccountApp<TContext>(
   const baseOptions = authJoinAccountAppMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthJoinAccountAppStatus200,
+    AppJoinResult,
     ResponseErrorConfig<
-      | AuthJoinAccountAppStatus401
-      | AuthJoinAccountAppStatus403
-      | AuthJoinAccountAppStatus404
-      | AuthJoinAccountAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthJoinAccountAppOptions,
     TContext
   >;
 
   return useMutation<
-    AuthJoinAccountAppStatus200,
+    AppJoinResult,
     ResponseErrorConfig<
-      | AuthJoinAccountAppStatus401
-      | AuthJoinAccountAppStatus403
-      | AuthJoinAccountAppStatus404
-      | AuthJoinAccountAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthJoinAccountAppOptions,
     TContext
@@ -112,12 +117,9 @@ export function useAuthJoinAccountApp<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthJoinAccountAppStatus200,
+    AppJoinResult,
     ResponseErrorConfig<
-      | AuthJoinAccountAppStatus401
-      | AuthJoinAccountAppStatus403
-      | AuthJoinAccountAppStatus404
-      | AuthJoinAccountAppStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthJoinAccountAppOptions,
     TContext

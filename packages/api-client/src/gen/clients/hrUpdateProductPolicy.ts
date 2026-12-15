@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateProductPolicyOptions,
-  HrUpdateProductPolicyResponses,
-} from "../models/HrUpdateProductPolicy.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductAccessInput } from "../models/ProductAccessInput.js";
+import type { ProductAccessPublic } from "../models/ProductAccessPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateProductPolicyResponses = {
+  "200": ProductAccessPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/setup/product-access/{kind}`
  * @description Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).
  * @summary Configure authored product grade access
- * {@link /api/v1/hr/setup/product-access/:kind}
  */
 export function hrUpdateProductPolicy<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateProductPolicyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProductAccessInput;
+      path: {
+        kind: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateProductPolicyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrUpdateProductPolicyResponses, ThrowOnError>
+  >(
+    apiClient<HrUpdateProductPolicyResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/setup/product-access/{kind}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateProductPolicyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

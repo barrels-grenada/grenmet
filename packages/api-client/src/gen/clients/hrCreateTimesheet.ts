@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateTimesheetOptions,
-  HrCreateTimesheetResponses,
-} from "../models/HrCreateTimesheet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetCreate } from "../models/TimesheetCreate.js";
+import type { TimesheetDetails } from "../models/TimesheetDetails.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateTimesheetResponses = {
+  "201": TimesheetDetails;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/timesheets`
  * @description Create a timesheet atomically for active employment in the filing department. Validates dates and recorded hours; links only published or closed roster assignments. Policy controls self/proxy submission.
  * @summary Create timesheet
- * {@link /api/v1/hr/timesheets}
  */
 export function hrCreateTimesheet<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateTimesheetOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TimesheetCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateTimesheetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateTimesheetResponses, ThrowOnError>>(
+    apiClient<HrCreateTimesheetResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/timesheets",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateTimesheetResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

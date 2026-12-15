@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapRecordAlertReviewOptions,
-  CapRecordAlertReviewResponses,
-} from "../models/CapRecordAlertReview.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { CapReviewRecord } from "../models/CapReviewRecord.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapRecordAlertReviewResponses = {
+  "200": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/reviews`
  * @description Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.review`. Audited.
  * @summary Record a review of a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/reviews}
  */
 export function capRecordAlertReview<ThrowOnError extends boolean = true>(
-  options: Options<CapRecordAlertReviewOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapReviewRecord;
+      path: {
+        alert_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapRecordAlertReviewResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapRecordAlertReviewResponses, ThrowOnError>>(
+    apiClient<CapRecordAlertReviewResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts/{alert_id}/reviews",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapRecordAlertReviewResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsAddMemberAdmin } from "../clients/organisationsAddMemberAdmin.js";
-import type {
-  OrganisationsAddMemberAdminOptions,
-  OrganisationsAddMemberAdminStatus201,
-  OrganisationsAddMemberAdminStatus401,
-  OrganisationsAddMemberAdminStatus403,
-  OrganisationsAddMemberAdminStatus404,
-  OrganisationsAddMemberAdminStatus409,
-  OrganisationsAddMemberAdminStatus422,
-} from "../models/OrganisationsAddMemberAdmin.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MemberPublic } from "../models/MemberPublic.js";
+import type { PlatformMemberAdd } from "../models/PlatformMemberAdd.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsAddMemberAdminOptions = {
+  body: PlatformMemberAdd;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsAddMemberAdminMutationKey = () =>
   [{ url: "/api/v1/organisations/:organisation_id/admin/members" }] as const;
 
 export function organisationsAddMemberAdminMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsAddMemberAdminMutationKey();
   return mutationOptions<
-    OrganisationsAddMemberAdminStatus201,
+    MemberPublic,
     ResponseErrorConfig<
-      | OrganisationsAddMemberAdminStatus401
-      | OrganisationsAddMemberAdminStatus403
-      | OrganisationsAddMemberAdminStatus404
-      | OrganisationsAddMemberAdminStatus409
-      | OrganisationsAddMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsAddMemberAdminOptions,
     TContext
@@ -55,26 +58,31 @@ export function organisationsAddMemberAdminMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/organisations/{organisation_id}/admin/members`
  * @description Superuser with an enrolled authenticator adds an account (by user id or email) as member, admin or owner. This is how a superuser enters a business's data: there is no organisation bypass, so adding yourself works the same way. A reason is required and recorded with the actor and target. Owner and admin roles need a verified or administrator-activated target. Needs a fresh step-up (403 `step_up_required`). 409 when already a member.
  * @summary Add a member to any organisation (audited)
- * {@link /api/v1/organisations/:organisation_id/admin/members}
  */
 export function useOrganisationsAddMemberAdmin<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsAddMemberAdminStatus201,
+      MemberPublic,
       ResponseErrorConfig<
-        | OrganisationsAddMemberAdminStatus401
-        | OrganisationsAddMemberAdminStatus403
-        | OrganisationsAddMemberAdminStatus404
-        | OrganisationsAddMemberAdminStatus409
-        | OrganisationsAddMemberAdminStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsAddMemberAdminOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useOrganisationsAddMemberAdmin<TContext>(
   const baseOptions = organisationsAddMemberAdminMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsAddMemberAdminStatus201,
+    MemberPublic,
     ResponseErrorConfig<
-      | OrganisationsAddMemberAdminStatus401
-      | OrganisationsAddMemberAdminStatus403
-      | OrganisationsAddMemberAdminStatus404
-      | OrganisationsAddMemberAdminStatus409
-      | OrganisationsAddMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsAddMemberAdminOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsAddMemberAdminStatus201,
+    MemberPublic,
     ResponseErrorConfig<
-      | OrganisationsAddMemberAdminStatus401
-      | OrganisationsAddMemberAdminStatus403
-      | OrganisationsAddMemberAdminStatus404
-      | OrganisationsAddMemberAdminStatus409
-      | OrganisationsAddMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsAddMemberAdminOptions,
     TContext
@@ -117,13 +117,9 @@ export function useOrganisationsAddMemberAdmin<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsAddMemberAdminStatus201,
+    MemberPublic,
     ResponseErrorConfig<
-      | OrganisationsAddMemberAdminStatus401
-      | OrganisationsAddMemberAdminStatus403
-      | OrganisationsAddMemberAdminStatus404
-      | OrganisationsAddMemberAdminStatus409
-      | OrganisationsAddMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsAddMemberAdminOptions,
     TContext

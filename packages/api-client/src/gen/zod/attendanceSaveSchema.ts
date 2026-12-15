@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * AttendanceSave
+ */
 export const attendanceSaveSchema = z.object({
+  /**
+   * Roster Assignment Id
+   */
   roster_assignment_id: z.uuid(),
+  /**
+   * Expected Revision
+   */
   expected_revision: z.int().min(0).optional().default(0),
+  /**
+   * Arrived At
+   */
   arrived_at: z.iso.datetime(),
-  departed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Departed At
+   */
+  departed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Break Minutes
+   */
   break_minutes: z.int().min(0).max(1440).optional().default(0),
-  notes: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(500), z.null().nullable()]).optional(),
 });

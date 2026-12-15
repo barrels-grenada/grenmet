@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const termsVersionsSchema = z
-  .object({
-    terms_version: z.string(),
-    privacy_version: z.string(),
-  })
-  .describe(
-    "The Terms and Privacy Notice versions in force; public, the same for everyone."
-  );
+/**
+ * TermsVersions
+ * The Terms and Privacy Notice versions in force; public, the same for everyone.
+ */
+export const termsVersionsSchema = z.object({
+  /**
+   * Terms Version
+   */
+  terms_version: z.string(),
+  /**
+   * Privacy Version
+   */
+  privacy_version: z.string(),
+});

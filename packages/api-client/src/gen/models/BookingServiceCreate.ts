@@ -7,7 +7,6 @@ export type BookingServiceCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   category?: string | null;
@@ -15,65 +14,55 @@ export type BookingServiceCreate = {
   /**
    * @minimum 5
    * @maximum 720
-   * @type integer
    */
   duration_min: number;
   /**
    * @minimum 0
    * @maximum 240
    * @default 0
-   * @type integer | undefined
    */
   buffer_before_min?: number;
   /**
    * @minimum 0
    * @maximum 240
    * @default 0
-   * @type integer | undefined
    */
   buffer_after_min?: number;
   /**
    * @minimum 0
    * @maximum 100000000
    * @default 0
-   * @type integer | undefined
    */
   price_minor?: number;
   /**
    * @description The price is a starting price ("From EC$150"): length, size or style can make it higher. Display only: deposits and rules still use `price_minor`.
    * @default false
-   * @type boolean | undefined
    */
   price_varies?: boolean;
   /**
    * @minimum 0
    * @maximum 100000000
    * @default 0
-   * @type integer | undefined
    */
   deposit_minor?: number;
   /**
    * @default true
-   * @type boolean | undefined
    */
   active?: boolean;
   /**
    * @minimum 0
    * @maximum 10000
    * @default 0
-   * @type integer | undefined
    */
   sort_order?: number;
   /**
    * @description An add-on is booked with a main service, never alone.
    * @default false
-   * @type boolean | undefined
    */
   is_add_on?: boolean;
   /**
    * @description A main service that is also offered as an add-on: bookable alone, and attachable to other services (see `add_on_categories`). Ignored when `is_add_on` is true.
    * @default false
-   * @type boolean | undefined
    */
   also_add_on?: boolean;
   /**
@@ -83,7 +72,6 @@ export type BookingServiceCreate = {
   /**
    * @description Every public booking of this service is a request the business confirms (`pending`); one from a returning client (a confirmed or completed booking with the business) is flagged for staff only. Cannot be combined with `is_add_on` or `also_add_on`. Staff bookings are never held or flagged.
    * @default false
-   * @type boolean | undefined
    */
   new_clients_only?: boolean;
   /**

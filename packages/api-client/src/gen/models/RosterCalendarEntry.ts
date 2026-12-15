@@ -8,28 +8,22 @@ import type { ShiftCategory } from "./ShiftCategory.js";
 
 /**
  * @description One rostered day for one person, expanded to concrete time.
- *
  * `starts_at_local`/`ends_at_local` are ISO-8601 **without an offset**: they are
  * department-local wall-clock times, exactly as the shift catalog records them
  * and as the printed roster reads. They are deliberately not UtcDateTime — a
  * 05:30 morning shift is 05:30 on the wall in Grenada, and stamping it UTC
  * would move it four hours. Codes with no clock time (Off, Leave, Vacation,
  * Study Leave) carry `all_day: true` and no times.
- * @type object
  */
 export type RosterCalendarEntry = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   display_name: string;
   roster_name?: string | null;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   assignment_date: string;
   shift_code: string;
@@ -41,7 +35,6 @@ export type RosterCalendarEntry = {
   is_draft: boolean;
   /**
    * @default 'SCHEDULED'
-   * @type string | undefined
    */
   availability?: RosterAvailability;
 };

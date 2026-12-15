@@ -4,32 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialSpecOptions,
-  JanitorialSpecResponses,
-} from "../models/JanitorialSpec.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BuildingView } from "../models/BuildingView.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialSpecResponses = {
+  "200": BuildingView[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/janitorial/spec`
  * @description Returns the building, section, area, and task hierarchy used by the janitorial workflow.
  * @summary Get the janitorial catalogue
- * {@link /api/v1/janitorial/spec}
  */
 export function janitorialSpec<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialSpecOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<JanitorialSpecResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialSpecResponses, ThrowOnError>>(
+    apiClient<JanitorialSpecResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/spec",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialSpecResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -13,7 +13,10 @@ import { join } from "node:path";
 const TOTP_STEP_SECONDS = 30;
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const FRESH_MARGIN_MS = 3000;
-const MAX_WAITS = 3;
+// Every sign-in of a run needs its own step, so N sign-ins take N steps in
+// turn however many workers there are. A staging run signs in about ten times
+// (5 minutes); 16 steps (8 minutes) leaves room and fits the 25-minute job.
+const MAX_WAITS = 16;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

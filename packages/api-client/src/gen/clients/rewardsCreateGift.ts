@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsCreateGiftOptions,
-  RewardsCreateGiftResponses,
-} from "../models/RewardsCreateGift.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsGiftCreate } from "../models/RewardsGiftCreate.js";
+import type { RewardsGiftPublic } from "../models/RewardsGiftPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsCreateGiftResponses = {
+  "201": RewardsGiftPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/me/gifts`
  * @description Gives a souvenir copy of a stamp I earned at a venue to another account, found by email. It is a passport collectible, never a redeemable stamp, and cannot be gifted onward. Capped per sender per day (3) and per recipient for life (10); reversible by me for 24 hours. Answers 404 unless the feature flag and the REWARDS_GIFTING_ENABLED setting are on; the setting is refused in production.
  * @summary Gift a passport stamp
- * {@link /api/v1/rewards/me/gifts}
  */
 export function rewardsCreateGift<ThrowOnError extends boolean = true>(
-  options: Options<RewardsCreateGiftOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RewardsGiftCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsCreateGiftResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsCreateGiftResponses, ThrowOnError>>(
+    apiClient<RewardsCreateGiftResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/me/gifts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsCreateGiftResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

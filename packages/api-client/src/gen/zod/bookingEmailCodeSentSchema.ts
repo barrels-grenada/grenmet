@@ -5,15 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * BookingEmailCodeSent
+ */
 export const bookingEmailCodeSentSchema = z.object({
-  required: z
-    .boolean()
-    .describe(
-      "False when no step is needed (no deposit is due, or the signed-in account already vouches for the email); nothing was sent."
-    ),
-  expires_in_seconds: z
-    .int()
-    .optional()
-    .default(0)
-    .describe("Code lifetime; 0 when `required` is false."),
+  /**
+   * Required
+   * False when no step is needed (no deposit is due, or the signed-in account already vouches for the email); nothing was sent.
+   */
+  required: z.boolean(),
+  /**
+   * Expires In Seconds
+   * Code lifetime; 0 when `required` is false.
+   */
+  expires_in_seconds: z.int().optional().default(0),
 });

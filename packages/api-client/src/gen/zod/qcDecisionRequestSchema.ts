@@ -5,9 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * QcDecisionRequest
+ */
 export const qcDecisionRequestSchema = z.object({
-  reason: z
-    .union([z.string().max(1000), z.null()])
-    .optional()
-    .describe("Required to reject or reopen; optional note when accepting."),
+  /**
+   * Reason
+   * Required to reject or reopen; optional note when accepting.
+   */
+  reason: z.union([z.string().max(1000), z.null().nullable()]).optional(),
 });

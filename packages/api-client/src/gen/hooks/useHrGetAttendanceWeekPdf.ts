@@ -11,17 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetAttendanceWeekPdf } from "../clients/hrGetAttendanceWeekPdf.js";
-import type {
-  HrGetAttendanceWeekPdfOptions,
-  HrGetAttendanceWeekPdfStatus200,
-  HrGetAttendanceWeekPdfStatus400,
-  HrGetAttendanceWeekPdfStatus401,
-  HrGetAttendanceWeekPdfStatus403,
-  HrGetAttendanceWeekPdfStatus404,
-  HrGetAttendanceWeekPdfStatus409,
-  HrGetAttendanceWeekPdfStatus422,
-} from "../models/HrGetAttendanceWeekPdf.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetAttendanceWeekPdfOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    day: string;
+    department_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrGetAttendanceWeekPdfQueryKey = ({
   query,
@@ -31,28 +34,31 @@ export const hrGetAttendanceWeekPdfQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrGetAttendanceWeekPdfQueryKey = ReturnType<
+export type HrGetAttendanceWeekPdfQueryKey = ReturnType<
   typeof hrGetAttendanceWeekPdfQueryKey
 >;
 
 export function hrGetAttendanceWeekPdfQueryOptions(
   { query }: HrGetAttendanceWeekPdfOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetAttendanceWeekPdfQueryKey({ query });
   return queryOptions<
-    HrGetAttendanceWeekPdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | HrGetAttendanceWeekPdfStatus400
-      | HrGetAttendanceWeekPdfStatus401
-      | HrGetAttendanceWeekPdfStatus403
-      | HrGetAttendanceWeekPdfStatus404
-      | HrGetAttendanceWeekPdfStatus409
-      | HrGetAttendanceWeekPdfStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrGetAttendanceWeekPdfStatus200,
+    Blob,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +74,13 @@ export function hrGetAttendanceWeekPdfQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/attendance/week/pdf`
  * @description Python-rendered weekly attendance collection using the same authenticated scope as the weekly read. Shows actual times and supervisor review; approved total excludes unapproved records. No payroll inference or signed-document creation.
  * @summary Download weekly shift timesheet PDF
- * {@link /api/v1/hr/attendance/week/pdf}
  */
 export function useHrGetAttendanceWeekPdf<
-  TData = HrGetAttendanceWeekPdfStatus200,
-  TQueryData = HrGetAttendanceWeekPdfStatus200,
+  TData = Blob,
+  TQueryData = Blob,
   TQueryKey extends QueryKey = HrGetAttendanceWeekPdfQueryKey,
 >(
   {
@@ -87,14 +93,14 @@ export function useHrGetAttendanceWeekPdf<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetAttendanceWeekPdfStatus200,
+        Blob,
         ResponseErrorConfig<
-          | HrGetAttendanceWeekPdfStatus400
-          | HrGetAttendanceWeekPdfStatus401
-          | HrGetAttendanceWeekPdfStatus403
-          | HrGetAttendanceWeekPdfStatus404
-          | HrGetAttendanceWeekPdfStatus409
-          | HrGetAttendanceWeekPdfStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -102,7 +108,16 @@ export function useHrGetAttendanceWeekPdf<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -124,16 +139,14 @@ export function useHrGetAttendanceWeekPdf<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetAttendanceWeekPdfStatus400
-      | HrGetAttendanceWeekPdfStatus401
-      | HrGetAttendanceWeekPdfStatus403
-      | HrGetAttendanceWeekPdfStatus404
-      | HrGetAttendanceWeekPdfStatus409
-      | HrGetAttendanceWeekPdfStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ClockSiteActive
+ */
 export const clockSiteActiveSchema = z.object({
+  /**
+   * Is Active
+   */
   is_active: z.boolean(),
 });

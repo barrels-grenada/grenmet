@@ -13,12 +13,17 @@ export const environmentGetMarineQueryPointSchema =
     .optional()
     .default("st-georges");
 
+/**
+ * MarineResponse
+ */
 export const environmentGetMarineStatus200Schema = marineResponseSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const environmentGetMarineStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const environmentGetMarineResponseSchema =
   environmentGetMarineStatus200Schema;
@@ -27,7 +32,5 @@ export const environmentGetMarineErrorSchema =
   environmentGetMarineStatus422Schema;
 
 export const environmentGetMarineQuerySchema = z.object({
-  point: environmentGetMarineParametersSchemaEnumSchema
-    .optional()
-    .default("st-georges"),
+  point: environmentGetMarineQueryPointSchema,
 });

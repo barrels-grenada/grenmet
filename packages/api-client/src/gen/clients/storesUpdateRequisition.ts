@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresUpdateRequisitionOptions,
-  StoresUpdateRequisitionResponses,
-} from "../models/StoresUpdateRequisition.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { RequisitionUpdate } from "../models/RequisitionUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresUpdateRequisitionResponses = {
+  "200": RequisitionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/stores/requisitions/{requisition_id}`
  * @description Requester only, while the requisition is a draft.
  * @summary Edit a draft requisition
- * {@link /api/v1/stores/requisitions/:requisition_id}
  */
 export function storesUpdateRequisition<ThrowOnError extends boolean = true>(
-  options: Options<StoresUpdateRequisitionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RequisitionUpdate;
+      path: {
+        requisition_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresUpdateRequisitionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresUpdateRequisitionResponses, ThrowOnError>
+  >(
+    apiClient<StoresUpdateRequisitionResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/stores/requisitions/{requisition_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresUpdateRequisitionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

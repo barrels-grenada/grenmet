@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PasskeyRename
+ */
 export const passkeyRenameSchema = z.object({
+  /**
+   * Nickname
+   */
   nickname: z.string().min(1).max(60),
 });

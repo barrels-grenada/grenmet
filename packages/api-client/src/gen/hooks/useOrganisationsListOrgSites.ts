@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListOrgSites } from "../clients/organisationsListOrgSites.js";
-import type {
-  OrganisationsListOrgSitesOptions,
-  OrganisationsListOrgSitesStatus200,
-  OrganisationsListOrgSitesStatus400,
-  OrganisationsListOrgSitesStatus401,
-  OrganisationsListOrgSitesStatus403,
-  OrganisationsListOrgSitesStatus404,
-  OrganisationsListOrgSitesStatus422,
-} from "../models/OrganisationsListOrgSites.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicSiteListPublic } from "../models/PublicSiteListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const organisationsListOrgSitesQueryKey = () =>
-  [{ url: "/api/v1/organisations/org/sites" }] as const;
+type OrganisationsListOrgSitesOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type OrganisationsListOrgSitesQueryKey = ReturnType<
+export const organisationsListOrgSitesQueryKey = ({
+  headers,
+}: Omit<OrganisationsListOrgSitesOptions, "headers"> & {
+  headers?: OrganisationsListOrgSitesOptions["headers"];
+} = {}) => [{ url: "/api/v1/organisations/org/sites" }] as const;
+
+export type OrganisationsListOrgSitesQueryKey = ReturnType<
   typeof organisationsListOrgSitesQueryKey
 >;
 
 export function organisationsListOrgSitesQueryOptions(
   { headers }: OrganisationsListOrgSitesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = organisationsListOrgSitesQueryKey();
+  const queryKey = organisationsListOrgSitesQueryKey({ headers });
   return queryOptions<
-    OrganisationsListOrgSitesStatus200,
+    PublicSiteListPublic,
     ResponseErrorConfig<
-      | OrganisationsListOrgSitesStatus400
-      | OrganisationsListOrgSitesStatus401
-      | OrganisationsListOrgSitesStatus403
-      | OrganisationsListOrgSitesStatus404
-      | OrganisationsListOrgSitesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OrganisationsListOrgSitesStatus200,
+    PublicSiteListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function organisationsListOrgSitesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/org/sites`
  * @description The public sites of the organisation in X-Barrels-Organisation. Admins and owners only. Secrets are never returned.
  * @summary List my organisation's public sites
- * {@link /api/v1/organisations/org/sites}
  */
 export function useOrganisationsListOrgSites<
-  TData = OrganisationsListOrgSitesStatus200,
-  TQueryData = OrganisationsListOrgSitesStatus200,
+  TData = PublicSiteListPublic,
+  TQueryData = PublicSiteListPublic,
   TQueryKey extends QueryKey = OrganisationsListOrgSitesQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useOrganisationsListOrgSites<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsListOrgSitesStatus200,
+        PublicSiteListPublic,
         ResponseErrorConfig<
-          | OrganisationsListOrgSitesStatus400
-          | OrganisationsListOrgSitesStatus401
-          | OrganisationsListOrgSitesStatus403
-          | OrganisationsListOrgSitesStatus404
-          | OrganisationsListOrgSitesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useOrganisationsListOrgSites<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useOrganisationsListOrgSites<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? organisationsListOrgSitesQueryKey();
+    resolvedOptions?.queryKey ??
+    organisationsListOrgSitesQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useOrganisationsListOrgSites<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsListOrgSitesStatus400
-      | OrganisationsListOrgSitesStatus401
-      | OrganisationsListOrgSitesStatus403
-      | OrganisationsListOrgSitesStatus404
-      | OrganisationsListOrgSitesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

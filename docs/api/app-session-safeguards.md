@@ -11,6 +11,8 @@ Codex byte budget.
 All three default off, so no existing app changes. Tests: `tests/auth/test_app_session_safeguards.py`
 and `tests/auth/test_app_handoff.py`.
 
+- **`max_idle_minutes`** (idle limit, #3630). `session_policy` takes the shorter of the
+  policy idle timeout and this; it never lengthens one. Janitor and Shop Keeper: 240.
 - **`max_session_hours`** (session cap). `sessions.create_session` sets
   `expires_at = min(normal expiry, signed_in_at + cap)` for every new session of the app.
   `rotate_session` carries `signed_in_at` through each refresh. `session.signed_in_at`
@@ -25,7 +27,7 @@ and `tests/auth/test_app_handoff.py`.
     minted from a refused session afterwards.
 - **`require_authenticator`**. A person with `totp_enabled` false is refused, with
   `apps.authenticator_required_error`:
-  - HTTP 403, with the sentence "Add an authenticator at auth.barrels.gd/security to
+  - HTTP 403, with the sentence "Add an authenticator at account.barrels.gd/security to
     sign in to <app label>." in `detail` and the stable code `authenticator_required`
     in the body's `code` field. The code is not in the OpenAPI schema, which still
     documents only `detail`; the change is additive.

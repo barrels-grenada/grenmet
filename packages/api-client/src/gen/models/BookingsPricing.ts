@@ -7,7 +7,6 @@ import type { BookingsPriceQuote } from "./BookingsPriceQuote.js";
 
 /**
  * @description The Bookings price list in XCD minor units, with an optional worked quote.
- * @type object
  */
 export type BookingsPricing = {
   currency: "XCD";
@@ -16,5 +15,6 @@ export type BookingsPricing = {
   premium_monthly_minor: number;
   premium_messages_included: number;
   premium_features: string[];
+  premium_features_available: string[];
   quote?: BookingsPriceQuote | null;
 };

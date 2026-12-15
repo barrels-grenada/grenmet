@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutAdminListEndpointsOptions,
-  WebhooksOutAdminListEndpointsResponses,
-} from "../models/WebhooksOutAdminListEndpoints.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WebhookEndpointList } from "../models/WebhookEndpointList.js";
+
+type WebhooksOutAdminListEndpointsResponses = {
+  "200": WebhookEndpointList;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/webhooks-out/admin/endpoints`
  * @description Needs `webhooks.admin.read` (superusers hold it). Optionally filter by organisation.
  * @summary List webhook endpoints across organisations
- * {@link /api/v1/webhooks-out/admin/endpoints}
  */
 export function webhooksOutAdminListEndpoints<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WebhooksOutAdminListEndpointsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<WebhooksOutAdminListEndpointsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutAdminListEndpointsResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutAdminListEndpointsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/webhooks-out/admin/endpoints",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WebhooksOutAdminListEndpointsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

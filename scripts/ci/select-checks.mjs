@@ -96,15 +96,49 @@ const pythonFile = /\.py$/u;
 const codeqlIgnored =
   /^(surface\/|wis2box\/|packages\/api-client\/src\/gen\/)|(^|\/)(node_modules|\.next)\//u;
 
+function scanLanguages(path, flags) {
+  if (codeqlIgnored.test(path)) return;
+  if (javascriptFile.test(path)) flags.javascript = true;
+  if (pythonFile.test(path)) flags.python = true;
+}
+
+/** Flags for a path under the API or its generated client. */
+function apiTreeFlags(path, flags) {
+  flags.api = true;
+  flags.storage = true;
+  flags.apiContract = true;
+  // The journeys run the API from source; web tests read its sources and
+  // contract, and the generated client feeds every app.
+  if (webReadsPath.test(path) || path.startsWith("packages/api-client/")) {
+    flags.webtests = true;
+    flags.journeys = true;
+  }
+  if (path.startsWith("apps/api/fastapi/src/")) flags.journeys = true;
+  return flags;
+}
+
+/** Flags for a path under the web apps, phone apps or shared packages. */
+function webTreeFlags(path, flags) {
+  flags.webtests = true;
+  flags.journeys = true;
+  // The core storage job builds the CMS migration configuration, which
+  // reads the shared packages.
+  if (path.startsWith("apps/web/cms/") || path.startsWith("packages/"))
+    flags.storage = true;
+  return flags;
+}
+
+/** Whether a markdown or mdx path is code (apps render it) rather than a doc. */
+function isRenderedContent(path) {
+  return (
+    (markdown.test(path) || mdx.test(path)) &&
+    !path.startsWith("apps/web/commit/content/")
+  );
+}
+
 /** Flags one path selects, or `null` when no rule names it (select all). */
 function classify(path) {
   const flags = none();
-  const scan = () => {
-    if (!codeqlIgnored.test(path)) {
-      if (javascriptFile.test(path)) flags.javascript = true;
-      if (pythonFile.test(path)) flags.python = true;
-    }
-  };
   if (everythingPath.test(path) || everythingAnywhere.test(path)) return null;
   // SURFACE has its own job (selectSurface); no shared suite reads it.
   if (path.startsWith("surface/")) return flags;
@@ -117,33 +151,18 @@ function classify(path) {
   // Agent and editor configuration and app content select everything; .mdx
   // outside docs/ is code (apps render it), except the Commit posts below.
   if (agentConfigPrefix.test(path) || appContent.test(path)) return null;
-  if (
-    (markdown.test(path) || mdx.test(path)) &&
-    !path.startsWith("apps/web/commit/content/")
-  )
-    return null;
+  if (isRenderedContent(path)) return null;
   if (path.startsWith("apps/web/commit/content/")) {
     flags.webtests = true;
     return flags;
   }
-  scan();
+  scanLanguages(path, flags);
   if (apiReadsPath.test(path)) {
     flags.api = true;
     flags.storage = true;
   }
-  if (path.startsWith("apps/api/") || path.startsWith("packages/api-client/")) {
-    flags.api = true;
-    flags.storage = true;
-    flags.apiContract = true;
-    // The journeys run the API from source; web tests read its sources and
-    // contract, and the generated client feeds every app.
-    if (webReadsPath.test(path) || path.startsWith("packages/api-client/")) {
-      flags.webtests = true;
-      flags.journeys = true;
-    }
-    if (path.startsWith("apps/api/fastapi/src/")) flags.journeys = true;
-    return flags;
-  }
+  if (path.startsWith("apps/api/") || path.startsWith("packages/api-client/"))
+    return apiTreeFlags(path, flags);
   if (path === "openapi.json" || path.endsWith("/openapi.json")) {
     flags.api = true;
     flags.storage = true;
@@ -156,15 +175,8 @@ function classify(path) {
     path.startsWith("apps/web/") ||
     path.startsWith("apps/pwa/") ||
     path.startsWith("packages/")
-  ) {
-    flags.webtests = true;
-    flags.journeys = true;
-    // The core storage job builds the CMS migration configuration, which
-    // reads the shared packages.
-    if (path.startsWith("apps/web/cms/") || path.startsWith("packages/"))
-      flags.storage = true;
-    return flags;
-  }
+  )
+    return webTreeFlags(path, flags);
   return null;
 }
 

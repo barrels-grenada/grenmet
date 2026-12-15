@@ -4,36 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsAddMemberAdminOptions,
-  OrganisationsAddMemberAdminResponses,
-} from "../models/OrganisationsAddMemberAdmin.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MemberPublic } from "../models/MemberPublic.js";
+import type { PlatformMemberAdd } from "../models/PlatformMemberAdd.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsAddMemberAdminResponses = {
+  "201": MemberPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/organisations/{organisation_id}/admin/members`
  * @description Superuser with an enrolled authenticator adds an account (by user id or email) as member, admin or owner. This is how a superuser enters a business's data: there is no organisation bypass, so adding yourself works the same way. A reason is required and recorded with the actor and target. Owner and admin roles need a verified or administrator-activated target. Needs a fresh step-up (403 `step_up_required`). 409 when already a member.
  * @summary Add a member to any organisation (audited)
- * {@link /api/v1/organisations/:organisation_id/admin/members}
  */
 export function organisationsAddMemberAdmin<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsAddMemberAdminOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PlatformMemberAdd;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsAddMemberAdminResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsAddMemberAdminResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsAddMemberAdminResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations/{organisation_id}/admin/members",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsAddMemberAdminResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

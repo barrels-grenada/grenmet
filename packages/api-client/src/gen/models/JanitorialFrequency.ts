@@ -9,13 +9,11 @@ export type JanitorialFrequency = {
   /**
    * @minimum 1
    * @maximum 1440
-   * @type integer
    */
   count: number;
   /**
    * @minimum 1
    * @maximum 3650
-   * @type integer
    */
   periodValue: number;
   periodUnit: JanitorialFrequencyPropertiesPeriodUnitEnum;

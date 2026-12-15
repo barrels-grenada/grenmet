@@ -4,35 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsListActiveChallengesOptions,
-  RewardsListActiveChallengesResponses,
-} from "../models/RewardsListActiveChallenges.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsChallengePublic } from "../models/RewardsChallengePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListActiveChallengesResponses = {
+  "200": RewardsChallengePublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/challenges`
  * @description Challenges running now with their collective progress. Aggregate only: no individual identities. Answers 404 while its feature flag is off.
  * @summary Active community challenges
- * {@link /api/v1/rewards/me/challenges}
  */
 export function rewardsListActiveChallenges<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<RewardsListActiveChallengesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<RewardsListActiveChallengesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsListActiveChallengesResponses, ThrowOnError>
+  >(
+    apiClient<RewardsListActiveChallengesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/challenges",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsListActiveChallengesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

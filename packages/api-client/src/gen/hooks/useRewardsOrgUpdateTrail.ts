@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOrgUpdateTrail } from "../clients/rewardsOrgUpdateTrail.js";
-import type {
-  RewardsOrgUpdateTrailOptions,
-  RewardsOrgUpdateTrailStatus200,
-  RewardsOrgUpdateTrailStatus400,
-  RewardsOrgUpdateTrailStatus401,
-  RewardsOrgUpdateTrailStatus403,
-  RewardsOrgUpdateTrailStatus404,
-  RewardsOrgUpdateTrailStatus409,
-  RewardsOrgUpdateTrailStatus422,
-} from "../models/RewardsOrgUpdateTrail.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsTrailPublic } from "../models/RewardsTrailPublic.js";
+import type { RewardsTrailUpdate } from "../models/RewardsTrailUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgUpdateTrailOptions = {
+  body: RewardsTrailUpdate;
+  path: {
+    trail_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgUpdateTrailMutationKey = () =>
   [{ url: "/api/v1/rewards/org/trails/:trail_id" }] as const;
 
 export function rewardsOrgUpdateTrailMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOrgUpdateTrailMutationKey();
   return mutationOptions<
-    RewardsOrgUpdateTrailStatus200,
+    RewardsTrailPublic,
     ResponseErrorConfig<
-      | RewardsOrgUpdateTrailStatus400
-      | RewardsOrgUpdateTrailStatus401
-      | RewardsOrgUpdateTrailStatus403
-      | RewardsOrgUpdateTrailStatus404
-      | RewardsOrgUpdateTrailStatus409
-      | RewardsOrgUpdateTrailStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgUpdateTrailOptions,
     TContext
@@ -58,27 +66,36 @@ export function rewardsOrgUpdateTrailMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/rewards/org/trails/{trail_id}`
  * @description Rename, change the active window, or activate or archive a trail.
  * @summary Update a trail
- * {@link /api/v1/rewards/org/trails/:trail_id}
  */
 export function useRewardsOrgUpdateTrail<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOrgUpdateTrailStatus200,
+      RewardsTrailPublic,
       ResponseErrorConfig<
-        | RewardsOrgUpdateTrailStatus400
-        | RewardsOrgUpdateTrailStatus401
-        | RewardsOrgUpdateTrailStatus403
-        | RewardsOrgUpdateTrailStatus404
-        | RewardsOrgUpdateTrailStatus409
-        | RewardsOrgUpdateTrailStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsOrgUpdateTrailOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useRewardsOrgUpdateTrail<TContext>(
   const baseOptions = rewardsOrgUpdateTrailMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOrgUpdateTrailStatus200,
+    RewardsTrailPublic,
     ResponseErrorConfig<
-      | RewardsOrgUpdateTrailStatus400
-      | RewardsOrgUpdateTrailStatus401
-      | RewardsOrgUpdateTrailStatus403
-      | RewardsOrgUpdateTrailStatus404
-      | RewardsOrgUpdateTrailStatus409
-      | RewardsOrgUpdateTrailStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgUpdateTrailOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOrgUpdateTrailStatus200,
+    RewardsTrailPublic,
     ResponseErrorConfig<
-      | RewardsOrgUpdateTrailStatus400
-      | RewardsOrgUpdateTrailStatus401
-      | RewardsOrgUpdateTrailStatus403
-      | RewardsOrgUpdateTrailStatus404
-      | RewardsOrgUpdateTrailStatus409
-      | RewardsOrgUpdateTrailStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgUpdateTrailOptions,
     TContext
@@ -123,14 +140,14 @@ export function useRewardsOrgUpdateTrail<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOrgUpdateTrailStatus200,
+    RewardsTrailPublic,
     ResponseErrorConfig<
-      | RewardsOrgUpdateTrailStatus400
-      | RewardsOrgUpdateTrailStatus401
-      | RewardsOrgUpdateTrailStatus403
-      | RewardsOrgUpdateTrailStatus404
-      | RewardsOrgUpdateTrailStatus409
-      | RewardsOrgUpdateTrailStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgUpdateTrailOptions,
     TContext

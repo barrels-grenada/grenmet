@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateAbsenteeReport } from "../clients/hrUpdateAbsenteeReport.js";
-import type {
-  HrUpdateAbsenteeReportOptions,
-  HrUpdateAbsenteeReportStatus200,
-  HrUpdateAbsenteeReportStatus400,
-  HrUpdateAbsenteeReportStatus401,
-  HrUpdateAbsenteeReportStatus403,
-  HrUpdateAbsenteeReportStatus404,
-  HrUpdateAbsenteeReportStatus422,
-} from "../models/HrUpdateAbsenteeReport.js";
+import type { AbsenteeReportCreate } from "../models/AbsenteeReportCreate.js";
+import type { AbsenteeReportPublic } from "../models/AbsenteeReportPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateAbsenteeReportOptions = {
+  body: AbsenteeReportCreate;
+  path: {
+    absentee_report_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateAbsenteeReportMutationKey = () =>
   [{ url: "/api/v1/hr/absentee-reports/:absentee_report_id" }] as const;
 
 export function hrUpdateAbsenteeReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateAbsenteeReportMutationKey();
   return mutationOptions<
-    HrUpdateAbsenteeReportStatus200,
+    AbsenteeReportPublic,
     ResponseErrorConfig<
-      | HrUpdateAbsenteeReportStatus400
-      | HrUpdateAbsenteeReportStatus401
-      | HrUpdateAbsenteeReportStatus403
-      | HrUpdateAbsenteeReportStatus404
-      | HrUpdateAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateAbsenteeReportOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateAbsenteeReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/absentee-reports/{absentee_report_id}`
  * @description Update a still-DRAFT absentee report in place. Requires absentee.report.create permission and ownership.
  * @summary Edit a draft absentee report
- * {@link /api/v1/hr/absentee-reports/:absentee_report_id}
  */
 export function useHrUpdateAbsenteeReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateAbsenteeReportStatus200,
+      AbsenteeReportPublic,
       ResponseErrorConfig<
-        | HrUpdateAbsenteeReportStatus400
-        | HrUpdateAbsenteeReportStatus401
-        | HrUpdateAbsenteeReportStatus403
-        | HrUpdateAbsenteeReportStatus404
-        | HrUpdateAbsenteeReportStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateAbsenteeReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateAbsenteeReport<TContext>(
   const baseOptions = hrUpdateAbsenteeReportMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateAbsenteeReportStatus200,
+    AbsenteeReportPublic,
     ResponseErrorConfig<
-      | HrUpdateAbsenteeReportStatus400
-      | HrUpdateAbsenteeReportStatus401
-      | HrUpdateAbsenteeReportStatus403
-      | HrUpdateAbsenteeReportStatus404
-      | HrUpdateAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateAbsenteeReportOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateAbsenteeReportStatus200,
+    AbsenteeReportPublic,
     ResponseErrorConfig<
-      | HrUpdateAbsenteeReportStatus400
-      | HrUpdateAbsenteeReportStatus401
-      | HrUpdateAbsenteeReportStatus403
-      | HrUpdateAbsenteeReportStatus404
-      | HrUpdateAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateAbsenteeReportOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateAbsenteeReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateAbsenteeReportStatus200,
+    AbsenteeReportPublic,
     ResponseErrorConfig<
-      | HrUpdateAbsenteeReportStatus400
-      | HrUpdateAbsenteeReportStatus401
-      | HrUpdateAbsenteeReportStatus403
-      | HrUpdateAbsenteeReportStatus404
-      | HrUpdateAbsenteeReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateAbsenteeReportOptions,
     TContext

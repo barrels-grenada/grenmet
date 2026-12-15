@@ -8,26 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { nhcJobSchema } from "./nhcJobSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Job Id
+ */
 export const wxwatchRequestStatusPathJobIdSchema = z.uuid();
 
+/**
+ * NhcJob
+ */
 export const wxwatchRequestStatusStatus200Schema = nhcJobSchema;
 
-export const wxwatchRequestStatusStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchRequestStatusStatus401Schema = apiErrorSchema;
 
-export const wxwatchRequestStatusStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchRequestStatusStatus403Schema = apiErrorSchema;
 
-export const wxwatchRequestStatusStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchRequestStatusStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxwatchRequestStatusStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const wxwatchRequestStatusStatus503Schema = z.unknown();
 
@@ -43,5 +57,5 @@ export const wxwatchRequestStatusErrorSchema = z.union([
 ]);
 
 export const wxwatchRequestStatusPathSchema = z.object({
-  job_id: z.uuid(),
+  job_id: wxwatchRequestStatusPathJobIdSchema,
 });

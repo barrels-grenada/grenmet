@@ -5,14 +5,44 @@
 
 import * as z from "zod";
 
+/**
+ * PublicHolidayPublic
+ */
 export const publicHolidayPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Holiday Date
+   */
   holiday_date: z.iso.date(),
+  /**
+   * Is Recurring
+   */
   is_recurring: z.boolean(),
+  /**
+   * Country Code
+   */
   country_code: z.string(),
-  source: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Source
+   */
+  source: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Needs Verification
+   */
   needs_verification: z.boolean().optional().default(false),
+  /**
+   * Created By User Id
+   */
   created_by_user_id: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

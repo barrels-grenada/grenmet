@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { shiftSwapRequestPublicSchema } from "./shiftSwapRequestPublicSchema.js";
 
+/**
+ * ShiftSwapRequestsPublic
+ */
 export const shiftSwapRequestsPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(shiftSwapRequestPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
 });

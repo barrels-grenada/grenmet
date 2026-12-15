@@ -5,13 +5,10 @@
 
 /**
  * @description A customer's booking request. Sent with an `Idempotency-Key` header.
- * @type object
  */
 export type BookingPublicCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
@@ -22,38 +19,31 @@ export type BookingPublicCreate = {
    * @description A start time from the availability list.
    *
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   customer_name: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   customer_email: string;
   customer_phone?: string | null;
   notes?: string | null;
   /**
    * @description Add-ons to book with the service, from the storefront's `add_ons`. Prices and lengths are read on the server.
-   * @type array | undefined
    */
   add_on_ids?: string[];
   /**
    * @default false
-   * @type boolean | undefined
    */
   marketing_consent?: boolean;
   /**
    * @description The customer ticked the box to be emailed a reminder to book again (`rebook_after_days` of the service). Ignored when the service offers none.
    * @default false
-   * @type boolean | undefined
    */
   rebook_reminder?: boolean;
   /**

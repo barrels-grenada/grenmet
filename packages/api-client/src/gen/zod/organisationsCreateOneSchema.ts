@@ -9,25 +9,36 @@ import { organisationAdminDetailSchema } from "./organisationAdminDetailSchema.j
 import { platformOrganisationCreateSchema } from "./platformOrganisationCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * OrganisationAdminDetail
+ */
 export const organisationsCreateOneStatus201Schema =
   organisationAdminDetailSchema;
 
-export const organisationsCreateOneStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateOneStatus401Schema = apiErrorSchema;
 
-export const organisationsCreateOneStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateOneStatus403Schema = apiErrorSchema;
 
-export const organisationsCreateOneStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateOneStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsCreateOneStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsCreateOneResponseSchema =
   organisationsCreateOneStatus201Schema;
@@ -39,5 +50,8 @@ export const organisationsCreateOneErrorSchema = z.union([
   organisationsCreateOneStatus422Schema,
 ]);
 
+/**
+ * PlatformOrganisationCreate
+ */
 export const organisationsCreateOneBodySchema =
   platformOrganisationCreateSchema;

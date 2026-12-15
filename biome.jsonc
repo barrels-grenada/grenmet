@@ -47,7 +47,8 @@
         "noProcessEnv": "error",
         "useImportsFirst": "off", // adopt separately
         "useNamedCaptureGroup": "off", // adopt separately
-        "useDomQuerySelector": "off" // adopt separately
+        "useDomQuerySelector": "off", // adopt separately
+        "noDescendingSpecificity": "off" // arrived in Biome 2.6.10; adopt separately
       },
       "performance": {
         "noAwaitInLoops": "off",
@@ -67,10 +68,11 @@
       "complexity": {
         "noRedundantDefaultExport": "off",
         "useArrayFind": "off",
-        // Stays a warning on purpose: 42 functions exceed 20 and each needs a
-        // real refactor, not a mechanical fix (#3272). Warnings do not fail CI.
+        // An error at 20 (#3272): split a function before it grows past this.
+        // Tests, fixtures and the generated or config files listed in the
+        // overrides below stay off.
         "noExcessiveCognitiveComplexity": {
-          "level": "warn",
+          "level": "error",
           "options": { "maxAllowedComplexity": 20 }
         }
       },

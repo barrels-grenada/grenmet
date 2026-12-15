@@ -6,17 +6,41 @@
 import * as z from "zod";
 import { forecastConditionPropertiesQuantityAnyOfEnumSchema } from "./forecastConditionPropertiesQuantityAnyOfEnumSchema.js";
 
-export const forecastConditionSchema = z
-  .object({
-    icon: z.string(),
-    value: z.string(),
-    label: z.string(),
-    quantity: z
-      .union([forecastConditionPropertiesQuantityAnyOfEnumSchema, z.null()])
-      .optional(),
-    low: z.union([z.number(), z.null()]).optional(),
-    high: z.union([z.number(), z.null()]).optional(),
-  })
-  .describe(
-    "One display tile: a lucide icon name, a formatted value and its label.\n\n`value` is the text in GMS's default units. When the tile is a measurement,\n`quantity`, `low` and `high` carry the numbers in WMO storage units (degC,\nknots, metres) so the site can show them in the visitor's unit system."
-  );
+/**
+ * ForecastCondition
+ * One display tile: a lucide icon name, a formatted value and its label.
+ * `value` is the text in GMS's default units. When the tile is a measurement,
+ * `quantity`, `low` and `high` carry the numbers in WMO storage units (degC,
+ * knots, metres) so the site can show them in the visitor's unit system.
+ */
+export const forecastConditionSchema = z.object({
+  /**
+   * Icon
+   */
+  icon: z.string(),
+  /**
+   * Value
+   */
+  value: z.string(),
+  /**
+   * Label
+   */
+  label: z.string(),
+  /**
+   * Quantity
+   */
+  quantity: z
+    .union([
+      forecastConditionPropertiesQuantityAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Low
+   */
+  low: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * High
+   */
+  high: z.union([z.number(), z.null().nullable()]).optional(),
+});

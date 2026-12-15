@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresUpdateItemOptions,
-  StoresUpdateItemResponses,
-} from "../models/StoresUpdateItem.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ItemPublic } from "../models/ItemPublic.js";
+import type { ItemUpdate } from "../models/ItemUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresUpdateItemResponses = {
+  "200": ItemPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/stores/items/{item_id}`
  * @description Requires an organisation-wide stores.manage grant. Items are deactivated, never deleted.
  * @summary Edit or retire a stock item
- * {@link /api/v1/stores/items/:item_id}
  */
 export function storesUpdateItem<ThrowOnError extends boolean = true>(
-  options: Options<StoresUpdateItemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ItemUpdate;
+      path: {
+        item_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresUpdateItemResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StoresUpdateItemResponses, ThrowOnError>>(
+    apiClient<StoresUpdateItemResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/stores/items/{item_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresUpdateItemResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

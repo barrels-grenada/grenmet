@@ -8,23 +8,68 @@ import { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
 import { workflowActionSchema } from "./workflowActionSchema.js";
 import { workflowStepInstancePublicPropertiesPurposeEnumSchema } from "./workflowStepInstancePublicPropertiesPurposeEnumSchema.js";
 
+/**
+ * WorkflowStepInstancePublic
+ */
 export const workflowStepInstancePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Workflow Instance Id
+   */
   workflow_instance_id: z.uuid(),
+  /**
+   * Step Order
+   */
   step_order: z.int(),
-  required_role_id: z.union([z.uuid(), z.null()]).optional(),
-  required_user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Required Role Id
+   */
+  required_role_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Required User Id
+   */
+  required_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * RoleAssignmentScope
+   */
   required_scope: roleAssignmentScopeSchema,
+  /**
+   * Is Required
+   */
   is_required: z.boolean(),
+  /**
+   * Scope Enforced
+   */
   scope_enforced: z.boolean().optional().default(true),
   purpose: workflowStepInstancePublicPropertiesPurposeEnumSchema
     .optional()
     .default("APPROVAL"),
+  /**
+   * Label
+   */
   label: z.string().optional().default("Approval"),
-  approver_user_id: z.union([z.uuid(), z.null()]).optional(),
-  action: z.union([workflowActionSchema, z.null()]).optional(),
-  comments: z.union([z.string(), z.null()]).optional(),
-  acted_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Approver User Id
+   */
+  approver_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  action: z.union([workflowActionSchema, z.null().nullable()]).optional(),
+  /**
+   * Comments
+   */
+  comments: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Acted At
+   */
+  acted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

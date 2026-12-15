@@ -8,37 +8,53 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paymentIntentDetailPublicSchema } from "./paymentIntentDetailPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Intent Id
+ */
 export const paymentsGetIntentPathIntentIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsGetIntentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaymentIntentDetailPublic
+ */
 export const paymentsGetIntentStatus200Schema = paymentIntentDetailPublicSchema;
 
-export const paymentsGetIntentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetIntentStatus400Schema = apiErrorSchema;
 
-export const paymentsGetIntentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetIntentStatus401Schema = apiErrorSchema;
 
-export const paymentsGetIntentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetIntentStatus403Schema = apiErrorSchema;
 
-export const paymentsGetIntentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetIntentStatus404Schema = apiErrorSchema;
 
-export const paymentsGetIntentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const paymentsGetIntentStatus422Schema = validationErrorResponseSchema;
 
 export const paymentsGetIntentResponseSchema = paymentsGetIntentStatus200Schema;
 
@@ -51,14 +67,9 @@ export const paymentsGetIntentErrorSchema = z.union([
 ]);
 
 export const paymentsGetIntentPathSchema = z.object({
-  intent_id: z.uuid(),
+  intent_id: paymentsGetIntentPathIntentIdSchema,
 });
 
 export const paymentsGetIntentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": paymentsGetIntentHeaderXBarrelsOrganisationSchema,
 });

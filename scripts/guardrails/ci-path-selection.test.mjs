@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import { selectChecks } from "../ci/select-checks.mjs";
+import { apiMatrix } from "../ci/select-images.mjs";
 
 const JOBS_HEADER = /^jobs:\n/mu;
 const JOB_SPLIT = /\n(?= {2}[a-z][a-z0-9-]*:\n)/u;
@@ -15,7 +16,9 @@ const JOB_NEEDS = /^ {4}needs: \[([^\]]*)\]/mu;
 const JOB_IF = /^ {4}if: (.*)$/mu;
 const ALWAYS = /always\(\)/u;
 const PYTHON_OUTPUT = /outputs\.python == 'true'/u;
-const FUZZ_MARK = /-m fuzz/u;
+const MATRIX_FROM_SELECTION =
+  /include: \$\{\{ fromJSON\(needs\.image-selection\.outputs\.api_matrix\) \}\}/u;
+const FUZZ_STEP = /if: matrix\.id == 'fuzz'/u;
 const NOT_VERIFIED = /verified != 'true'/u;
 const GATE_RESULT =
   /job\.result !== 'success' && !\(\(omitted \|\| promoted\) && job\.result === 'skipped'\)/u;
@@ -114,7 +117,12 @@ test("ci-api: Run Tests covers the shards, the fuzz suite, the coverage floor an
   ]);
   assert.match(all.test.condition, ALWAYS);
   assert.match(all["test-shard"].condition, PYTHON_OUTPUT);
-  assert.match(all["test-shard"].block, FUZZ_MARK);
+  // The fuzz leg comes from apiMatrix (checked in select-api-tests.test.mjs
+  // too); the job must read that matrix and keep the steps only it runs.
+  assert.match(all["test-shard"].block, MATRIX_FROM_SELECTION);
+  assert.match(all["test-shard"].block, FUZZ_STEP);
+  const full = apiMatrix("", true);
+  assert.ok(full.some((leg) => leg.id === "fuzz" && leg.pytest === "-m fuzz"));
   assert.ok(
     all.test.block.includes('needs.test-shard.result }}" != "success"')
   );

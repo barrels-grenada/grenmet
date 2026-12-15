@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetMyTicketOptions,
-  EventsGetMyTicketResponses,
-} from "../models/EventsGetMyTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketDetail } from "../models/TicketDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetMyTicketResponses = {
+  "200": TicketDetail;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/me/tickets/{ticket_id}`
  * @description A ticket with the signed token to render as its QR code.
  * @summary Get one of my tickets
- * {@link /api/v1/events/me/tickets/:ticket_id}
  */
 export function eventsGetMyTicket<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetMyTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        ticket_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsGetMyTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsGetMyTicketResponses, ThrowOnError>>(
+    apiClient<EventsGetMyTicketResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/me/tickets/{ticket_id}",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsGetMyTicketResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

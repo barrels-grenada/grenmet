@@ -10,29 +10,52 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppEmailCodeVerifyPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * SessionLoginResponse
+ */
 export const authAppEmailCodeVerifyStatus200Schema = sessionLoginResponseSchema;
 
-export const authAppEmailCodeVerifyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppEmailCodeVerifyStatus400Schema = apiErrorSchema;
 
-export const authAppEmailCodeVerifyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppEmailCodeVerifyStatus403Schema = apiErrorSchema;
 
-export const authAppEmailCodeVerifyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppEmailCodeVerifyStatus404Schema = apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppEmailCodeVerifyStatus410Schema = apiErrorSchema;
+
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAppEmailCodeVerifyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authappemailcodeverify
+ */
 export const authAppEmailCodeVerifyStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -47,13 +70,17 @@ export const authAppEmailCodeVerifyErrorSchema = z.union([
   authAppEmailCodeVerifyStatus400Schema,
   authAppEmailCodeVerifyStatus403Schema,
   authAppEmailCodeVerifyStatus404Schema,
+  authAppEmailCodeVerifyStatus410Schema,
   authAppEmailCodeVerifyStatus422Schema,
   authAppEmailCodeVerifyStatus429Schema,
   authAppEmailCodeVerifyStatus503Schema,
 ]);
 
+/**
+ * AppEmailCodeVerify
+ */
 export const authAppEmailCodeVerifyBodySchema = appEmailCodeVerifySchema;
 
 export const authAppEmailCodeVerifyPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppEmailCodeVerifyPathAppSchema,
 });

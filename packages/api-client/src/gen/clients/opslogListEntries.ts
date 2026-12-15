@@ -4,29 +4,64 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogListEntriesOptions,
-  OpslogListEntriesResponses,
-} from "../models/OpslogListEntries.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogEntryPage } from "../models/OpsLogEntryPage.js";
+import type { OpsLogEntrySource } from "../models/OpsLogEntrySource.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogListEntriesResponses = {
+  "200": OpsLogEntryPage;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/opslog/org/logs/{log_id}/entries`
  * @description Newest first by `occurred_at`; keyset: pass `next_cursor` back as `cursor`. `occurred_from` is inclusive and `occurred_to` exclusive. `category_id` includes the categories under it. `q` searches the text. Private entries appear only for holders of `opslog.entries.private`.
  * @summary List a log's entries
- * {@link /api/v1/opslog/org/logs/:log_id/entries}
  */
 export function opslogListEntries<ThrowOnError extends boolean = true>(
-  options: Options<OpslogListEntriesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        log_id: string;
+      };
+      query?: {
+        occurred_from?: string | null;
+        occurred_to?: string | null;
+        category_id?: string | null;
+        author_id?: string | null;
+        source?: OpsLogEntrySource | null;
+        q?: string | null;
+        limit?: number;
+        cursor?: string | null;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogListEntriesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogListEntriesResponses, ThrowOnError>>(
+    apiClient<OpslogListEntriesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/opslog/org/logs/{log_id}/entries",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogListEntriesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

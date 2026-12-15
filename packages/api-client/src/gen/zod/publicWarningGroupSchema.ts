@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { publicWarningSchema } from "./publicWarningSchema.js";
 
+/**
+ * PublicWarningGroup
+ */
 export const publicWarningGroupSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Alerts
+   */
   alerts: z.array(publicWarningSchema),
 });

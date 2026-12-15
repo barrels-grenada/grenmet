@@ -8,41 +8,59 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseStaffOrganiserRowSchema } from "./paginatedResponseStaffOrganiserRowSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Q
+ */
 export const eventsAdminListOrganisersQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const eventsAdminListOrganisersQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const eventsAdminListOrganisersQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[StaffOrganiserRow]
+ */
 export const eventsAdminListOrganisersStatus200Schema =
   paginatedResponseStaffOrganiserRowSchema;
 
-export const eventsAdminListOrganisersStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsAdminListOrganisersStatus401Schema = apiErrorSchema;
 
-export const eventsAdminListOrganisersStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsAdminListOrganisersStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsAdminListOrganisersStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eventsAdminListOrganisersResponseSchema =
   eventsAdminListOrganisersStatus200Schema;
@@ -54,19 +72,7 @@ export const eventsAdminListOrganisersErrorSchema = z.union([
 ]);
 
 export const eventsAdminListOrganisersQuerySchema = z.object({
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  q: eventsAdminListOrganisersQueryQSchema,
+  page: eventsAdminListOrganisersQueryPageSchema,
+  size: eventsAdminListOrganisersQuerySizeSchema,
 });

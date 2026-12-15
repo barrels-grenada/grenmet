@@ -16,7 +16,6 @@ export type WarningDetail = {
   /**
    * @description Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the
    * one a wind-shear warning is about.
-   * @type string
    */
   phenomenon: Phenomenon;
   observed: boolean;
@@ -27,26 +26,21 @@ export type WarningDetail = {
   runway: string | null;
   remarks: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   valid_from: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   valid_to: string;
   status: WarningStatus;
+  supersedes_id: string | null;
   revision: number;
   sequence: number | null;
   text: string;
   cancel_text: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   drafted_by: string;
   checked_by: string | null;
@@ -57,9 +51,7 @@ export type WarningDetail = {
   cancelled_at: string | null;
   cancel_reason: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   transmissions: TransmissionPublic[];

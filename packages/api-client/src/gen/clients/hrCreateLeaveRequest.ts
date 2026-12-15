@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateLeaveRequestOptions,
-  HrCreateLeaveRequestResponses,
-} from "../models/HrCreateLeaveRequest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestCreate } from "../models/LeaveRequestCreate.js";
+import type { LeaveRequestPublic } from "../models/LeaveRequestPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateLeaveRequestResponses = {
+  "201": LeaveRequestPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/leave-requests`
  * @description Create a leave request for the current user. Requires leave.request.create.self permission.
  * @summary Create leave request
- * {@link /api/v1/hr/leave-requests}
  */
 export function hrCreateLeaveRequest<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateLeaveRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: LeaveRequestCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateLeaveRequestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateLeaveRequestResponses, ThrowOnError>>(
+    apiClient<HrCreateLeaveRequestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/leave-requests",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateLeaveRequestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

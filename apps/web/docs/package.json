@@ -12,13 +12,13 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
-    "test": "content-collections build && vitest run && node --test scripts/pages-headers.test.mjs scripts/serve-out.test.mjs scripts/static-export.test.mjs scripts/runtime-guards.test.mjs",
+    "test": "content-collections build && vitest run && node --test scripts/pages-headers.test.mjs scripts/redirects.test.mjs scripts/serve-out.test.mjs scripts/static-export.test.mjs scripts/runtime-guards.test.mjs",
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && content-collections build && tsc --noEmit"
   },
   "type": "module",
   "browserslist": "defaults, not ie <= 11",
   "dependencies": {
-    "@algolia/autocomplete-core": "^1.19.13",
+    "@algolia/autocomplete-core": "^1.19.14",
     "@barrelsgd/api-client": "workspace:*",
     "@barrelsgd/auth": "workspace:*",
     "@barrelsgd/gms": "workspace:*",
@@ -45,7 +45,7 @@
     "remark-gfm": "catalog:",
     "remark-mdx": "^3.1.1",
     "server-only": "catalog:",
-    "shiki": "^4.6.0",
+    "shiki": "^4.6.1",
     "unist-util-visit": "^5.2.0",
     "zod": "catalog:",
     "zustand": "catalog:"

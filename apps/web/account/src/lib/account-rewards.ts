@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   createClient,
+  ResponseError,
   rewardsCreateCheckIn,
   rewardsGetPassport,
   rewardsGetStreak,
@@ -34,7 +35,7 @@ function bearerClient(accessToken: string) {
   // An HTTP error becomes an AuthApiError, so callers read its status with
   // isAuthApiError. Anything that is not an HTTP answer is passed on unchanged.
   client.interceptors.error.use((error) => {
-    if (typeof error.status !== "number") throw error;
+    if (!ResponseError.is(error)) throw error;
     throw new AuthApiError(error.status, errorDetail(error.data), []);
   });
   return client;

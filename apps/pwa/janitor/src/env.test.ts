@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiOriginOf, parseEnv } from "@/env";
+import { apiOriginOf, authOriginOf, parseEnv } from "@/env";
 
 const SITE = "https://janitor.barrels.gd";
 
@@ -33,5 +33,22 @@ describe("apiOriginOf", () => {
     expect(apiOriginOf("  ")).toBeNull();
     expect(apiOriginOf(undefined)).toBeNull();
     expect(apiOriginOf("api barrels")).toBeNull();
+  });
+});
+
+describe("authOriginOf", () => {
+  it("defaults to auth.barrels.gd and refuses an unsafe or unreadable value", () => {
+    expect(parseEnv({}).AUTH_URL).toBe("https://auth.barrels.gd");
+    expect(authOriginOf("http://auth.barrels.gd")).toBe(
+      "https://auth.barrels.gd"
+    );
+    expect(authOriginOf("not a url")).toBe("https://auth.barrels.gd");
+  });
+
+  it("accepts the staging address and a local one", () => {
+    expect(authOriginOf("https://auth.staging.barrels.gd/x")).toBe(
+      "https://auth.staging.barrels.gd"
+    );
+    expect(authOriginOf("http://localhost:3001")).toBe("http://localhost:3001");
   });
 });

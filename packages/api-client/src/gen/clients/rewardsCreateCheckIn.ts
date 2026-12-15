@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsCreateCheckInOptions,
-  RewardsCreateCheckInResponses,
-} from "../models/RewardsCreateCheckIn.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CheckInCreate } from "../models/CheckInCreate.js";
+import type { CheckInPublic } from "../models/CheckInPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsCreateCheckInResponses = {
+  "201": CheckInPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/rewards/me/check-ins`
  * @description Submit the code scanned from the venue's display. One check-in per venue per Grenada day (409 on a repeat); an invalid or expired code answers 400. Credits matching stamp cards and advances trails.
  * @summary Check in at a venue
- * {@link /api/v1/rewards/me/check-ins}
  */
 export function rewardsCreateCheckIn<ThrowOnError extends boolean = true>(
-  options: Options<RewardsCreateCheckInOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CheckInCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsCreateCheckInResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsCreateCheckInResponses, ThrowOnError>>(
+    apiClient<RewardsCreateCheckInResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/me/check-ins",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsCreateCheckInResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

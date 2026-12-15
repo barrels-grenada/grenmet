@@ -310,6 +310,11 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "account",
   "auth",
   "bookings",
+  // Docker-hosted apps with a static policy (unsafe-inline scripts) and no
+  // production CSP report for 14 days on 13 Dec 2026 (#2348; the one events
+  // report was a Facebook script that should stay blocked).
+  "cap",
+  "events",
 ]);
 
 /**

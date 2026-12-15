@@ -4,19 +4,18 @@
  */
 
 import type { RegisterObservationReadPropertiesReviewOutcomeAnyOfEnum } from "./RegisterObservationReadPropertiesReviewOutcomeAnyOfEnum.js";
+import type { ReviewDaySeen } from "./ReviewDaySeen.js";
 
 export type ReviewDayRequest = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   station_id: string;
   /**
    * @description The day in Grenada local time (UTC-4), YYYY-MM-DD.
    *
    * Format: `date`
-   * @type string
    */
   date: string;
   outcome: RegisterObservationReadPropertiesReviewOutcomeAnyOfEnum;
@@ -24,4 +23,8 @@ export type ReviewDayRequest = {
    * @description Required for a query; optional for reviewed.
    */
   note?: string | null;
+  /**
+   * @description The records and `updated_at` values the reviewer loaded for the day. When sent, a record missing from the list or saved since is skipped and counted in `skipped_changed`, never marked. Omit it to mark every unreviewed record (no stale-record guard).
+   */
+  seen?: ReviewDaySeen[] | null;
 };

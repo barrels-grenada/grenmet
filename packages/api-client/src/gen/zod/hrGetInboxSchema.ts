@@ -8,19 +8,28 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { workflowInboxListSchema } from "./workflowInboxListSchema.js";
 
+/**
+ * WorkflowInboxList
+ */
 export const hrGetInboxStatus200Schema = workflowInboxListSchema;
 
-export const hrGetInboxStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetInboxStatus401Schema = apiErrorSchema;
 
-export const hrGetInboxStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetInboxStatus403Schema = apiErrorSchema;
 
-export const hrGetInboxStatus422Schema = validationErrorResponseSchema.describe(
-  "Validation error envelope returned for malformed requests."
-);
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetInboxStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetInboxResponseSchema = hrGetInboxStatus200Schema;
 

@@ -9,24 +9,34 @@ import { capEscalationCreateSchema } from "./capEscalationCreateSchema.js";
 import { capEscalationPublicSchema } from "./capEscalationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CapEscalationPublic
+ */
 export const capCreateEscalationStatus201Schema = capEscalationPublicSchema;
 
-export const capCreateEscalationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreateEscalationStatus401Schema = apiErrorSchema;
 
-export const capCreateEscalationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreateEscalationStatus403Schema = apiErrorSchema;
 
-export const capCreateEscalationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreateEscalationStatus404Schema = apiErrorSchema;
 
-export const capCreateEscalationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capCreateEscalationStatus422Schema = validationErrorResponseSchema;
 
 export const capCreateEscalationResponseSchema =
   capCreateEscalationStatus201Schema;
@@ -38,6 +48,8 @@ export const capCreateEscalationErrorSchema = z.union([
   capCreateEscalationStatus422Schema,
 ]);
 
-export const capCreateEscalationBodySchema = capEscalationCreateSchema.describe(
-  "Raise a saved GMS alert revision to a CAP warning (ADR-0051)."
-);
+/**
+ * CapEscalationCreate
+ * Raise a saved GMS alert revision to a CAP warning (ADR-0051).
+ */
+export const capCreateEscalationBodySchema = capEscalationCreateSchema;

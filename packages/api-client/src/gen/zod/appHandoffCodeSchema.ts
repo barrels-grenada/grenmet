@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * AppHandoffCode
+ */
 export const appHandoffCodeSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Callback Url
+   */
   callback_url: z.string(),
 });

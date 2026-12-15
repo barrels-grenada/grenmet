@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { aviationmetGetMyAccess } from "../clients/aviationmetGetMyAccess.js";
-import type {
-  AviationmetGetMyAccessOptions,
-  AviationmetGetMyAccessStatus200,
-  AviationmetGetMyAccessStatus400,
-  AviationmetGetMyAccessStatus401,
-  AviationmetGetMyAccessStatus403,
-  AviationmetGetMyAccessStatus404,
-  AviationmetGetMyAccessStatus422,
-} from "../models/AviationmetGetMyAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AviationAccess } from "../models/AviationAccess.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const aviationmetGetMyAccessQueryKey = () =>
-  [{ url: "/api/v1/aviationmet/org/access/me" }] as const;
+type AviationmetGetMyAccessOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type AviationmetGetMyAccessQueryKey = ReturnType<
+export const aviationmetGetMyAccessQueryKey = ({
+  headers,
+}: Omit<AviationmetGetMyAccessOptions, "headers"> & {
+  headers?: AviationmetGetMyAccessOptions["headers"];
+} = {}) => [{ url: "/api/v1/aviationmet/org/access/me" }] as const;
+
+export type AviationmetGetMyAccessQueryKey = ReturnType<
   typeof aviationmetGetMyAccessQueryKey
 >;
 
 export function aviationmetGetMyAccessQueryOptions(
   { headers }: AviationmetGetMyAccessOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = aviationmetGetMyAccessQueryKey();
+  const queryKey = aviationmetGetMyAccessQueryKey({ headers });
   return queryOptions<
-    AviationmetGetMyAccessStatus200,
+    AviationAccess,
     ResponseErrorConfig<
-      | AviationmetGetMyAccessStatus400
-      | AviationmetGetMyAccessStatus401
-      | AviationmetGetMyAccessStatus403
-      | AviationmetGetMyAccessStatus404
-      | AviationmetGetMyAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AviationmetGetMyAccessStatus200,
+    AviationAccess,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function aviationmetGetMyAccessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/aviationmet/org/access/me`
  * @description The `aviationmet.*` keys the caller holds in the organisation named in `X-Barrels-Organisation` (role bundle plus live grants), for example issue and cancel. Other modules' keys are never listed. The desk uses it to show only the actions the caller may take; the server still checks every call.
  * @summary My aviation met keys
- * {@link /api/v1/aviationmet/org/access/me}
  */
 export function useAviationmetGetMyAccess<
-  TData = AviationmetGetMyAccessStatus200,
-  TQueryData = AviationmetGetMyAccessStatus200,
+  TData = AviationAccess,
+  TQueryData = AviationAccess,
   TQueryKey extends QueryKey = AviationmetGetMyAccessQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useAviationmetGetMyAccess<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AviationmetGetMyAccessStatus200,
+        AviationAccess,
         ResponseErrorConfig<
-          | AviationmetGetMyAccessStatus400
-          | AviationmetGetMyAccessStatus401
-          | AviationmetGetMyAccessStatus403
-          | AviationmetGetMyAccessStatus404
-          | AviationmetGetMyAccessStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useAviationmetGetMyAccess<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,7 @@ export function useAviationmetGetMyAccess<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? aviationmetGetMyAccessQueryKey();
+    resolvedOptions?.queryKey ?? aviationmetGetMyAccessQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +127,9 @@ export function useAviationmetGetMyAccess<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AviationmetGetMyAccessStatus400
-      | AviationmetGetMyAccessStatus401
-      | AviationmetGetMyAccessStatus403
-      | AviationmetGetMyAccessStatus404
-      | AviationmetGetMyAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

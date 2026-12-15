@@ -4,36 +4,64 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsSaveMerchantAccountOptions,
-  PaymentsSaveMerchantAccountResponses,
-} from "../models/PaymentsSaveMerchantAccount.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MerchantAccountPublic } from "../models/MerchantAccountPublic.js";
+import type { MerchantAccountUpsert } from "../models/MerchantAccountUpsert.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsSaveMerchantAccountResponses = {
+  "200": MerchantAccountPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
- * @description Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts.
+ * `PUT /api/v1/payments/org/merchant-accounts/{provider}`
+ * @description Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts. Needs a fresh "Confirm it's you" on the session (`POST /auth/users/me/confirm`, within AUTH_STEP_UP_MAX_AGE_MINUTES); 403 `recent_sign_in_required` otherwise.
  * @summary Save the business's own WiPay account
- * {@link /api/v1/payments/org/merchant-accounts/:provider}
  */
 export function paymentsSaveMerchantAccount<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<PaymentsSaveMerchantAccountOptions, ThrowOnError>
+  options: Options<
+    {
+      body: MerchantAccountUpsert;
+      path: {
+        provider: "wipay";
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<PaymentsSaveMerchantAccountResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsSaveMerchantAccountResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsSaveMerchantAccountResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/payments/org/merchant-accounts/{provider}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsSaveMerchantAccountResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

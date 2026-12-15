@@ -94,6 +94,14 @@ function waitAfter(failure: Failure, fallback: number): number | null {
   return fallback;
 }
 
+/** Whether the server asked the device to hold its next send back. */
+function serverAskedToWait(result: SyncResult): boolean {
+  return (
+    result.kind === "rate-limited" ||
+    (result.kind === "ok" && result.retryAfterMs !== null)
+  );
+}
+
 /** The wait before the next send, from what the last one returned. */
 function syncDelay(result: SyncResult): number {
   if (result.kind === "offline-unavailable") {
@@ -197,6 +205,28 @@ export function useOffline(
       );
     };
 
+    const applyListResult = (
+      result: Awaited<ReturnType<typeof refreshList>>
+    ): number | null => {
+      if (result.kind === "ok") {
+        refusing = false;
+        setOnline(true);
+        show(result.snapshot);
+        return LIST_REFRESH_MS;
+      }
+      if (result.kind === "offline-unavailable") {
+        refusing = true;
+        setOnline(true);
+        setMode("unavailable");
+        return LIST_REFRESH_MS;
+      }
+      if (result.kind === "skipped") {
+        return LIST_REFRESH_MS;
+      }
+      noteFailure(result);
+      return waitAfter(result, LIST_REFRESH_MS);
+    };
+
     const runList = async () => {
       const current = store.current;
       if (!(wanted() && current && tag.current)) {
@@ -217,24 +247,30 @@ export function useOffline(
           nowRef.current,
           wanted
         );
-        if (result.kind === "ok") {
-          refusing = false;
-          setOnline(true);
-          show(result.snapshot);
-        } else if (result.kind === "offline-unavailable") {
-          refusing = true;
-          setOnline(true);
-          setMode("unavailable");
-        } else if (result.kind !== "skipped") {
-          noteFailure(result);
-          delay = waitAfter(result, LIST_REFRESH_MS);
-        }
+        delay = applyListResult(result);
       } catch (error) {
         reportError(error, "offline-list");
       }
       if (delay !== null && wanted()) {
         scheduleList(delay);
       }
+    };
+
+    // Returns false when the run must stop without scheduling (pairing lost).
+    const applySyncResult = (
+      result: Awaited<ReturnType<typeof syncQueue>>
+    ): boolean => {
+      if (result.kind === "ok") {
+        sendOne = false;
+        show(result.snapshot);
+      } else if (result.kind === "rejected") {
+        // The server refused the whole batch: find the entry it refuses.
+        sendOne = true;
+      } else if (result.kind !== "offline-unavailable") {
+        noteFailure(result);
+        return result.kind !== "pairing";
+      }
+      return true;
     };
 
     const runSync = async () => {
@@ -257,23 +293,11 @@ export function useOffline(
           (admissions) => sendOfflineAdmissions(connection, admissions),
           { now: nowRef.current, one: sendOne }
         );
-        if (result.kind === "ok") {
-          sendOne = false;
-          show(result.snapshot);
-        } else if (result.kind === "rejected") {
-          // The server refused the whole batch: find the entry it refuses.
-          sendOne = true;
-        } else if (result.kind !== "offline-unavailable") {
-          noteFailure(result);
-          if (result.kind === "pairing") {
-            return;
-          }
+        if (!applySyncResult(result)) {
+          return;
         }
         delay = syncDelay(result);
-        const askedToWait =
-          result.kind === "rate-limited" ||
-          (result.kind === "ok" && result.retryAfterMs !== null);
-        serverWaitUntil = askedToWait ? Date.now() + delay : 0;
+        serverWaitUntil = serverAskedToWait(result) ? Date.now() + delay : 0;
       } catch (error) {
         reportError(error, "offline-sync");
       }

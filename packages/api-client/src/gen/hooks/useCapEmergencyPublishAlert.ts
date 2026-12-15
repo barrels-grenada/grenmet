@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capEmergencyPublishAlert } from "../clients/capEmergencyPublishAlert.js";
-import type {
-  CapEmergencyPublishAlertOptions,
-  CapEmergencyPublishAlertStatus200,
-  CapEmergencyPublishAlertStatus401,
-  CapEmergencyPublishAlertStatus403,
-  CapEmergencyPublishAlertStatus404,
-  CapEmergencyPublishAlertStatus422,
-} from "../models/CapEmergencyPublishAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapEmergencyPublish } from "../models/CapEmergencyPublish.js";
+import type { CapPublishPublic } from "../models/CapPublishPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapEmergencyPublishAlertOptions = {
+  body: CapEmergencyPublish;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capEmergencyPublishAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/emergency-publish" }] as const;
 
 export function capEmergencyPublishAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capEmergencyPublishAlertMutationKey();
   return mutationOptions<
-    CapEmergencyPublishAlertStatus200,
+    CapPublishPublic,
     ResponseErrorConfig<
-      | CapEmergencyPublishAlertStatus401
-      | CapEmergencyPublishAlertStatus403
-      | CapEmergencyPublishAlertStatus404
-      | CapEmergencyPublishAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapEmergencyPublishAlertOptions,
     TContext
@@ -53,25 +58,31 @@ export function capEmergencyPublishAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/emergency-publish`
  * @description Duty-supervisor only (cap.alert.publish_emergency). Publishes a draft, submitted or approved alert without approval. A reason is mandatory and the action is always audited as emergency_publish.
  * @summary Emergency-publish a CAP alert without approval
- * {@link /api/v1/cap/alerts/:alert_id/emergency-publish}
  */
 export function useCapEmergencyPublishAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapEmergencyPublishAlertStatus200,
+      CapPublishPublic,
       ResponseErrorConfig<
-        | CapEmergencyPublishAlertStatus401
-        | CapEmergencyPublishAlertStatus403
-        | CapEmergencyPublishAlertStatus404
-        | CapEmergencyPublishAlertStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapEmergencyPublishAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useCapEmergencyPublishAlert<TContext>(
   const baseOptions = capEmergencyPublishAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapEmergencyPublishAlertStatus200,
+    CapPublishPublic,
     ResponseErrorConfig<
-      | CapEmergencyPublishAlertStatus401
-      | CapEmergencyPublishAlertStatus403
-      | CapEmergencyPublishAlertStatus404
-      | CapEmergencyPublishAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapEmergencyPublishAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapEmergencyPublishAlertStatus200,
+    CapPublishPublic,
     ResponseErrorConfig<
-      | CapEmergencyPublishAlertStatus401
-      | CapEmergencyPublishAlertStatus403
-      | CapEmergencyPublishAlertStatus404
-      | CapEmergencyPublishAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapEmergencyPublishAlertOptions,
     TContext
@@ -112,12 +117,9 @@ export function useCapEmergencyPublishAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapEmergencyPublishAlertStatus200,
+    CapPublishPublic,
     ResponseErrorConfig<
-      | CapEmergencyPublishAlertStatus401
-      | CapEmergencyPublishAlertStatus403
-      | CapEmergencyPublishAlertStatus404
-      | CapEmergencyPublishAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapEmergencyPublishAlertOptions,
     TContext

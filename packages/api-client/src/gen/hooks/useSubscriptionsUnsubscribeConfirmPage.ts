@@ -11,13 +11,17 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { subscriptionsUnsubscribeConfirmPage } from "../clients/subscriptionsUnsubscribeConfirmPage.js";
-import type {
-  SubscriptionsUnsubscribeConfirmPageOptions,
-  SubscriptionsUnsubscribeConfirmPageStatus200,
-  SubscriptionsUnsubscribeConfirmPageStatus400,
-  SubscriptionsUnsubscribeConfirmPageStatus422,
-} from "../models/SubscriptionsUnsubscribeConfirmPage.js";
+
+type SubscriptionsUnsubscribeConfirmPageOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    token: string;
+  };
+  headers?: never;
+};
 
 export const subscriptionsUnsubscribeConfirmPageQueryKey = ({
   query,
@@ -27,24 +31,24 @@ export const subscriptionsUnsubscribeConfirmPageQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type SubscriptionsUnsubscribeConfirmPageQueryKey = ReturnType<
+export type SubscriptionsUnsubscribeConfirmPageQueryKey = ReturnType<
   typeof subscriptionsUnsubscribeConfirmPageQueryKey
 >;
 
 export function subscriptionsUnsubscribeConfirmPageQueryOptions(
   { query }: SubscriptionsUnsubscribeConfirmPageOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = subscriptionsUnsubscribeConfirmPageQueryKey({ query });
   return queryOptions<
-    SubscriptionsUnsubscribeConfirmPageStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsUnsubscribeConfirmPageStatus400
-      | SubscriptionsUnsubscribeConfirmPageStatus422
-    >,
-    SubscriptionsUnsubscribeConfirmPageStatus200,
+    string,
+    ResponseErrorConfig<string | string>,
+    string,
     typeof queryKey
   >({
     queryKey,
@@ -60,13 +64,13 @@ export function subscriptionsUnsubscribeConfirmPageQueryOptions(
 }
 
 /**
+ * `GET /api/v1/subscriptions/unsubscribe/confirm`
  * @description HTML page that names the mailing list behind an unsubscribe token and offers the button that unsubscribes. Changes nothing. An invalid token gets a 400 page.
  * @summary Confirm an unsubscribe
- * {@link /api/v1/subscriptions/unsubscribe/confirm}
  */
 export function useSubscriptionsUnsubscribeConfirmPage<
-  TData = SubscriptionsUnsubscribeConfirmPageStatus200,
-  TQueryData = SubscriptionsUnsubscribeConfirmPageStatus200,
+  TData = string,
+  TQueryData = string,
   TQueryKey extends QueryKey = SubscriptionsUnsubscribeConfirmPageQueryKey,
 >(
   {
@@ -79,18 +83,24 @@ export function useSubscriptionsUnsubscribeConfirmPage<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        SubscriptionsUnsubscribeConfirmPageStatus200,
-        ResponseErrorConfig<
-          | SubscriptionsUnsubscribeConfirmPageStatus400
-          | SubscriptionsUnsubscribeConfirmPageStatus422
-        >,
+        string,
+        ResponseErrorConfig<string | string>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,15 +123,9 @@ export function useSubscriptionsUnsubscribeConfirmPage<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<
-      | SubscriptionsUnsubscribeConfirmPageStatus400
-      | SubscriptionsUnsubscribeConfirmPageStatus422
-    >
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<string | string>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

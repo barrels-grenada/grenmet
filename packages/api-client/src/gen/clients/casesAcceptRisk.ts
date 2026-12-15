@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesAcceptRiskOptions,
-  CasesAcceptRiskResponses,
-} from "../models/CasesAcceptRisk.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseRiskAcceptance } from "../models/CaseRiskAcceptance.js";
+import type { CaseRiskAssessmentPublic } from "../models/CaseRiskAssessmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesAcceptRiskResponses = {
+  "200": CaseRiskAssessmentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/risk-assessments/{assessment_id}/acceptance`
  * @description Management's acceptance, with a note. Only the latest residual assessment, and only when its band is `tolerable`: an intolerable risk can never be accepted (ICAO Doc 9859).
  * @summary Accept a tolerable residual risk
- * {@link /api/v1/cases/org/:programme/cases/:case_id/risk-assessments/:assessment_id/acceptance}
  */
 export function casesAcceptRisk<ThrowOnError extends boolean = true>(
-  options: Options<CasesAcceptRiskOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CaseRiskAcceptance;
+      path: {
+        case_id: string;
+        assessment_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesAcceptRiskResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CasesAcceptRiskResponses, ThrowOnError>>(
+    apiClient<CasesAcceptRiskResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/risk-assessments/{assessment_id}/acceptance",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CasesAcceptRiskResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

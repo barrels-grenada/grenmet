@@ -8,20 +8,16 @@ import type { SaleLineCreate } from "./SaleLineCreate.js";
 /**
  * @description A completed cash sale. ``id`` is the client's ID: a retry with the same body
  * returns the stored sale (200); a different body is refused (409 id_reused).
- * @type object
  */
 export type SaleCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   lines: SaleLineCreate[];
   /**
    * @minimum 0
    * @maximum 1000000000
-   * @type integer
    */
   tendered_minor: number;
 };

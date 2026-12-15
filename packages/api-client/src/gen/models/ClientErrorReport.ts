@@ -7,27 +7,22 @@ import type { ClientErrorApp } from "./ClientErrorApp.js";
 
 /**
  * @description One error a phone app caught, sent once per coalesced group (ADR-0037).
- *
  * Unknown fields are refused. ``occurred_at`` is checked against the clock in
  * the service (within the last 24 hours, not in the future).
- * @type object
  */
 export type ClientErrorReport = {
   /**
    * @description Phone apps that report client errors: the old and the new scanner name (#2851).
-   * @type string
    */
   app: ClientErrorApp;
   /**
    * @maxLength 40
    * @pattern ^[a-z][a-z0-9-]{1,39}$
-   * @type string
    */
   area: string;
   /**
    * @maxLength 64
    * @pattern ^[A-Za-z_][A-Za-z0-9_]{0,63}$
-   * @type string
    */
   error_class: string;
   /**
@@ -35,9 +30,7 @@ export type ClientErrorReport = {
    */
   digest?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   occurred_at: string;
   /**
@@ -47,7 +40,6 @@ export type ClientErrorReport = {
   /**
    * @minimum 1
    * @maximum 50
-   * @type integer
    */
   count: number;
 };

@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetRoleAssignmentOptions,
-  AuthGetRoleAssignmentResponses,
-} from "../models/AuthGetRoleAssignment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetRoleAssignmentResponses = {
+  "200": UserRoleAssignmentPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
- * @description Return a role assignment by ID (within active user.manage scope).
+ * `GET /api/v1/auth/role-assignments/{assignment_id}`
+ * @description Return a role assignment by ID (within active user.roles.assign scope).
  * @summary Get role assignment by ID
- * {@link /api/v1/auth/role-assignments/:assignment_id}
  */
 export function authGetRoleAssignment<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetRoleAssignmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        assignment_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGetRoleAssignmentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthGetRoleAssignmentResponses, ThrowOnError>
+  >(
+    apiClient<AuthGetRoleAssignmentResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/role-assignments/{assignment_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetRoleAssignmentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

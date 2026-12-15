@@ -4,34 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetBusinessSignupStatusOptions,
-  BookingsGetBusinessSignupStatusResponses,
-} from "../models/BookingsGetBusinessSignupStatus.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingBusinessSignupStatus } from "../models/BookingBusinessSignupStatus.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetBusinessSignupStatusResponses = {
+  "200": BookingBusinessSignupStatus;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/bookings/public/businesses/sign-up`
  * @description Says whether self sign-up (`POST /bookings/me/organisations`) is switched on, and the free trial's length, so a page offers sign-up only while it works. Needs no sign-in.
  * @summary Whether businesses can sign themselves up
- * {@link /api/v1/bookings/public/businesses/sign-up}
  */
 export function bookingsGetBusinessSignupStatus<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsGetBusinessSignupStatusOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsGetBusinessSignupStatusResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetBusinessSignupStatusResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetBusinessSignupStatusResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/public/businesses/sign-up",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetBusinessSignupStatusResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

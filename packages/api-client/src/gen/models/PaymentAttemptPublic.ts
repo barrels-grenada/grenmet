@@ -8,18 +8,14 @@ import type { ProviderKey } from "./ProviderKey.js";
 
 export type PaymentAttemptPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   provider: ProviderKey;
   status: AttemptStatus;
   failure_code: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

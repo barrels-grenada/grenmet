@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * RosterPeriodCreate
+ */
 export const rosterPeriodCreateSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
 });

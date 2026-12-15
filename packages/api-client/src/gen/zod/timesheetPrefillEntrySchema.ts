@@ -6,15 +6,48 @@
 import * as z from "zod";
 import { rosterAvailabilitySchema } from "./rosterAvailabilitySchema.js";
 
+/**
+ * TimesheetPrefillEntry
+ */
 export const timesheetPrefillEntrySchema = z.object({
+  /**
+   * Entry Date
+   */
   entry_date: z.iso.date(),
+  /**
+   * Shift Code
+   */
   shift_code: z.string(),
+  /**
+   * Shift Label
+   */
   shift_label: z.string(),
-  start_time: z.union([z.string(), z.null()]).optional(),
-  end_time: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Start Time
+   */
+  start_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * End Time
+   */
+  end_time: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Roster Hours
+   */
   roster_hours: z.string(),
+  /**
+   * Roster Assignment Id
+   */
   roster_assignment_id: z.uuid(),
+  /**
+   * RosterAvailability
+   */
   availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),
-  holiday_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Holiday Name
+   */
+  holiday_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Holiday Provisional
+   */
   holiday_provisional: z.boolean().optional().default(false),
 });

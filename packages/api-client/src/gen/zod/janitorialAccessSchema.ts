@@ -5,15 +5,33 @@
 
 import * as z from "zod";
 
-export const janitorialAccessSchema = z
-  .object({
-    canView: z.boolean(),
-    canManageCatalogue: z.boolean(),
-    canManageStaff: z.boolean(),
-    canManageShifts: z.boolean(),
-    canManageScope: z.boolean(),
-    buildingIds: z.union([z.array(z.int()), z.null()]),
-  })
-  .describe(
-    "What the signed-in user may do; the API still enforces every rule."
-  );
+/**
+ * JanitorialAccess
+ * What the signed-in user may do; the API still enforces every rule.
+ */
+export const janitorialAccessSchema = z.object({
+  /**
+   * Canview
+   */
+  canView: z.boolean(),
+  /**
+   * Canmanagecatalogue
+   */
+  canManageCatalogue: z.boolean(),
+  /**
+   * Canmanagestaff
+   */
+  canManageStaff: z.boolean(),
+  /**
+   * Canmanageshifts
+   */
+  canManageShifts: z.boolean(),
+  /**
+   * Canmanagescope
+   */
+  canManageScope: z.boolean(),
+  /**
+   * Buildingids
+   */
+  buildingIds: z.union([z.array(z.int()), z.null().nullable()]),
+});

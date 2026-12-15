@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentChecklistItemUpdate
+ */
 export const incidentChecklistItemUpdateSchema = z.object({
-  label: z.union([z.string().min(1).max(200), z.null()]).optional(),
-  required: z.union([z.boolean(), z.null()]).optional(),
-  position: z.union([z.int().min(0).max(1000), z.null()]).optional(),
-  archived: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Label
+   */
+  label: z.union([z.string().min(1).max(200), z.null().nullable()]).optional(),
+  /**
+   * Required
+   */
+  required: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Position
+   */
+  position: z.union([z.int().min(0).max(1000), z.null().nullable()]).optional(),
+  /**
+   * Archived
+   */
+  archived: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

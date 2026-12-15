@@ -4,41 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingListMyOrganiserOrganisationsOptions,
-  TicketingListMyOrganiserOrganisationsResponses,
-} from "../models/TicketingListMyOrganiserOrganisations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingOrganiserOrganisation } from "../models/TicketingOrganiserOrganisation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListMyOrganiserOrganisationsResponses = {
+  "200": TicketingOrganiserOrganisation[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/me/organisations`
  * @description The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold ticketing.events.manage or ticketing.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.
  * @summary List the organisations I can run Printix for
- * {@link /api/v1/ticketing/me/organisations}
  */
 export function ticketingListMyOrganiserOrganisations<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    TicketingListMyOrganiserOrganisationsOptions,
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
     ThrowOnError
   > = {}
 ): Unwrappable<
   RequestResult<TicketingListMyOrganiserOrganisationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingListMyOrganiserOrganisationsResponses, ThrowOnError>
+  >(
+    apiClient<TicketingListMyOrganiserOrganisationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/me/organisations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        TicketingListMyOrganiserOrganisationsResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

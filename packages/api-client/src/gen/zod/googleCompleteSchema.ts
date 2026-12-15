@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * GoogleComplete
+ */
 export const googleCompleteSchema = z.object({
+  /**
+   * Browser Binding
+   */
   browser_binding: z.string().regex(/^[a-f0-9]{64}$/),
+  /**
+   * Code
+   */
   code: z.string().min(1).max(4096),
+  /**
+   * State
+   */
   state: z.string().min(32).max(256),
 });

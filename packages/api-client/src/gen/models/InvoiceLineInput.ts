@@ -7,18 +7,15 @@ export type InvoiceLineInput = {
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   description: string;
   /**
    * @maximum 1000000000
-   * @type number
    */
   quantity: number;
   /**
    * @minimum 0
    * @maximum 1000000000000
-   * @type integer
    */
   unit_price_minor: number;
   /**

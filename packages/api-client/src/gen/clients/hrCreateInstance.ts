@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateInstanceOptions,
-  HrCreateInstanceResponses,
-} from "../models/HrCreateInstance.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowInstanceCreate } from "../models/WorkflowInstanceCreate.js";
+import type { WorkflowInstancePublic } from "../models/WorkflowInstancePublic.js";
+
+type HrCreateInstanceResponses = {
+  "200": unknown;
+  "201": WorkflowInstancePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/workflows/instances`
  * @description Create a new workflow instance from a template. Template must exist.
  * @summary Create workflow instance
- * {@link /api/v1/hr/workflows/instances}
  */
 export function hrCreateInstance<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateInstanceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WorkflowInstanceCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateInstanceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateInstanceResponses, ThrowOnError>>(
+    apiClient<HrCreateInstanceResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/workflows/instances",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateInstanceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

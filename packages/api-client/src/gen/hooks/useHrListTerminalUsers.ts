@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListTerminalUsers } from "../clients/hrListTerminalUsers.js";
-import type {
-  HrListTerminalUsersOptions,
-  HrListTerminalUsersStatus200,
-  HrListTerminalUsersStatus401,
-  HrListTerminalUsersStatus403,
-  HrListTerminalUsersStatus422,
-} from "../models/HrListTerminalUsers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TerminalUsersPublic } from "../models/TerminalUsersPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListTerminalUsersOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    department_id: string;
+  };
+  headers?: never;
+};
 
 export const hrListTerminalUsersQueryKey = ({
   query,
@@ -28,25 +34,24 @@ export const hrListTerminalUsersQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListTerminalUsersQueryKey = ReturnType<
+export type HrListTerminalUsersQueryKey = ReturnType<
   typeof hrListTerminalUsersQueryKey
 >;
 
 export function hrListTerminalUsersQueryOptions(
   { query }: HrListTerminalUsersOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListTerminalUsersQueryKey({ query });
   return queryOptions<
-    HrListTerminalUsersStatus200,
-    ResponseErrorConfig<
-      | HrListTerminalUsersStatus401
-      | HrListTerminalUsersStatus403
-      | HrListTerminalUsersStatus422
-    >,
-    HrListTerminalUsersStatus200,
+    TerminalUsersPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    TerminalUsersPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +67,13 @@ export function hrListTerminalUsersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/attendance/terminal-users`
  * @description Device user IDs mapped to employees in a department. Requires roster.manage in the department scope.
  * @summary List terminal user mappings
- * {@link /api/v1/hr/attendance/terminal-users}
  */
 export function useHrListTerminalUsers<
-  TData = HrListTerminalUsersStatus200,
-  TQueryData = HrListTerminalUsersStatus200,
+  TData = TerminalUsersPublic,
+  TQueryData = TerminalUsersPublic,
   TQueryKey extends QueryKey = HrListTerminalUsersQueryKey,
 >(
   {
@@ -81,19 +86,24 @@ export function useHrListTerminalUsers<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListTerminalUsersStatus200,
-        ResponseErrorConfig<
-          | HrListTerminalUsersStatus401
-          | HrListTerminalUsersStatus403
-          | HrListTerminalUsersStatus422
-        >,
+        TerminalUsersPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +124,8 @@ export function useHrListTerminalUsers<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrListTerminalUsersStatus401
-      | HrListTerminalUsersStatus403
-      | HrListTerminalUsersStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

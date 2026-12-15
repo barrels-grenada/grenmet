@@ -7,32 +7,49 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { cleanerShiftSchema } from "./cleanerShiftSchema.js";
 
+/**
+ * From
+ */
 export const janitorialListMyShiftsQueryFromSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * To
+ */
 export const janitorialListMyShiftsQueryToSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * Response Janitoriallistmyshifts
+ */
 export const janitorialListMyShiftsStatus200Schema =
   z.array(cleanerShiftSchema);
 
-export const janitorialListMyShiftsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListMyShiftsStatus401Schema = apiErrorSchema;
 
-export const janitorialListMyShiftsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListMyShiftsStatus403Schema = apiErrorSchema;
 
-export const janitorialListMyShiftsStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListMyShiftsStatus422Schema = apiErrorSchema;
 
-export const janitorialListMyShiftsStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListMyShiftsStatus503Schema = apiErrorSchema;
 
 export const janitorialListMyShiftsResponseSchema =
   janitorialListMyShiftsStatus200Schema;
@@ -45,6 +62,6 @@ export const janitorialListMyShiftsErrorSchema = z.union([
 ]);
 
 export const janitorialListMyShiftsQuerySchema = z.object({
-  from: z.union([z.iso.date(), z.null()]).optional(),
-  to: z.union([z.iso.date(), z.null()]).optional(),
+  from: janitorialListMyShiftsQueryFromSchema,
+  to: janitorialListMyShiftsQueryToSchema,
 });

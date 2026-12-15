@@ -4,33 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsClearProviderOfferOptions,
-  BookingsClearProviderOfferResponses,
-} from "../models/BookingsClearProviderOffer.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsClearProviderOfferResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/bookings/org/providers/{provider_id}/services/{service_id}/offer`
  * @description The service's own price and length apply to this provider again. A member needs `bookings.provider_offers.clear` (owners and admins hold it).
  * @summary Clear a provider's own price and length for a service
- * {@link /api/v1/bookings/org/providers/:provider_id/services/:service_id/offer}
  */
 export function bookingsClearProviderOffer<ThrowOnError extends boolean = true>(
-  options: Options<BookingsClearProviderOfferOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        provider_id: string;
+        service_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsClearProviderOfferResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsClearProviderOfferResponses, ThrowOnError>
+  >(
+    apiClient<BookingsClearProviderOfferResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/bookings/org/providers/{provider_id}/services/{service_id}/offer",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsClearProviderOfferResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

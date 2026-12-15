@@ -7,7 +7,6 @@ export type GoogleFinish = {
   /**
    * @minLength 32
    * @maxLength 256
-   * @type string
    */
   challenge: string;
   totp_code?: string | null;

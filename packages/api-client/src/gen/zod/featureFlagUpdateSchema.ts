@@ -6,17 +6,42 @@
 import * as z from "zod";
 import { featureFlagAudienceSchema } from "./featureFlagAudienceSchema.js";
 
-export const featureFlagUpdateSchema = z
-  .object({
-    description: z.union([z.string().max(2000), z.null()]).optional(),
-    enabled: z.union([z.boolean(), z.null()]).optional(),
-    exposed: z.union([z.boolean(), z.null()]).optional(),
-    audience: z.union([featureFlagAudienceSchema, z.null()]).optional(),
-    success_metric: z.union([z.string().max(4000), z.null()]).optional(),
-    owner: z.union([z.string().max(255), z.null()]).optional(),
-    expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    review_by: z.union([z.iso.datetime(), z.null()]).optional(),
-  })
-  .describe(
-    "Partial update; send ``null`` to clear a nullable field. The key is immutable."
-  );
+/**
+ * FeatureFlagUpdate
+ * Partial update; send ``null`` to clear a nullable field. The key is immutable.
+ */
+export const featureFlagUpdateSchema = z.object({
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Enabled
+   */
+  enabled: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Exposed
+   */
+  exposed: z.union([z.boolean(), z.null().nullable()]).optional(),
+  audience: z
+    .union([featureFlagAudienceSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Success Metric
+   */
+  success_metric: z
+    .union([z.string().max(4000), z.null().nullable()])
+    .optional(),
+  /**
+   * Owner
+   */
+  owner: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Review By
+   */
+  review_by: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsMyTeamCapabilitiesOptions,
-  OrganisationsMyTeamCapabilitiesResponses,
-} from "../models/OrganisationsMyTeamCapabilities.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TeamCapabilitiesPublic } from "../models/TeamCapabilitiesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsMyTeamCapabilitiesResponses = {
+  "200": TeamCapabilitiesPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/org/team/me`
  * @description The caller's organisation role, the products whose team-manage permission they hold, and whether they are an admin or owner. Any member may read it; plain members get an empty product list.
  * @summary My team capabilities
- * {@link /api/v1/organisations/org/team/me}
  */
 export function organisationsMyTeamCapabilities<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsMyTeamCapabilitiesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<OrganisationsMyTeamCapabilitiesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsMyTeamCapabilitiesResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsMyTeamCapabilitiesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/org/team/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsMyTeamCapabilitiesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

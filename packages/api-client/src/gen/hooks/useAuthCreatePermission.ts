@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authCreatePermission } from "../clients/authCreatePermission.js";
-import type {
-  AuthCreatePermissionOptions,
-  AuthCreatePermissionStatus201,
-  AuthCreatePermissionStatus401,
-  AuthCreatePermissionStatus403,
-  AuthCreatePermissionStatus422,
-} from "../models/AuthCreatePermission.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PermissionCreate } from "../models/PermissionCreate.js";
+import type { PermissionPublic } from "../models/PermissionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreatePermissionOptions = {
+  body: PermissionCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authCreatePermissionMutationKey = () =>
   [{ url: "/api/v1/auth/permissions" }] as const;
 
 export function authCreatePermissionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authCreatePermissionMutationKey();
   return mutationOptions<
-    AuthCreatePermissionStatus201,
-    ResponseErrorConfig<
-      | AuthCreatePermissionStatus401
-      | AuthCreatePermissionStatus403
-      | AuthCreatePermissionStatus422
-    >,
+    PermissionPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthCreatePermissionOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function authCreatePermissionMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Create a permission (superuser only, on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`).
+ * `POST /api/v1/auth/permissions`
+ * @description Create a permission. Needs auth.permissions.create (a superuser holds it) on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`.
  * @summary Create permission
- * {@link /api/v1/auth/permissions}
  */
 export function useAuthCreatePermission<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthCreatePermissionStatus201,
-      ResponseErrorConfig<
-        | AuthCreatePermissionStatus401
-        | AuthCreatePermissionStatus403
-        | AuthCreatePermissionStatus422
-      >,
+      PermissionPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       AuthCreatePermissionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useAuthCreatePermission<TContext>(
   const baseOptions = authCreatePermissionMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthCreatePermissionStatus201,
-    ResponseErrorConfig<
-      | AuthCreatePermissionStatus401
-      | AuthCreatePermissionStatus403
-      | AuthCreatePermissionStatus422
-    >,
+    PermissionPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthCreatePermissionOptions,
     TContext
   >;
 
   return useMutation<
-    AuthCreatePermissionStatus201,
-    ResponseErrorConfig<
-      | AuthCreatePermissionStatus401
-      | AuthCreatePermissionStatus403
-      | AuthCreatePermissionStatus422
-    >,
+    PermissionPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthCreatePermissionOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useAuthCreatePermission<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthCreatePermissionStatus201,
-    ResponseErrorConfig<
-      | AuthCreatePermissionStatus401
-      | AuthCreatePermissionStatus403
-      | AuthCreatePermissionStatus422
-    >,
+    PermissionPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     AuthCreatePermissionOptions,
     TContext
   >;

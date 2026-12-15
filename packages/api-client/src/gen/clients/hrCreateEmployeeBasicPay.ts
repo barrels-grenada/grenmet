@@ -4,32 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateEmployeeBasicPayOptions,
-  HrCreateEmployeeBasicPayResponses,
-} from "../models/HrCreateEmployeeBasicPay.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeBasicPayCreate } from "../models/EmployeeBasicPayCreate.js";
+import type { EmployeeBasicPayPublic } from "../models/EmployeeBasicPayPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateEmployeeBasicPayResponses = {
+  "201": EmployeeBasicPayPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/basic-pay`
  * @description Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. Nobody sets their own. An hourly-paid person on a calendar longer than fortnightly needs an override reason.
  * @summary Record dated basic pay
- * {@link /api/v1/hr/payroll/basic-pay}
  */
 export function hrCreateEmployeeBasicPay<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateEmployeeBasicPayOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmployeeBasicPayCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateEmployeeBasicPayResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrCreateEmployeeBasicPayResponses, ThrowOnError>
+  >(
+    apiClient<HrCreateEmployeeBasicPayResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/basic-pay",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrCreateEmployeeBasicPayResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

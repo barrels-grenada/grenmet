@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRegisterVerifyOptions,
-  AuthRegisterVerifyResponses,
-} from "../models/AuthRegisterVerify.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyRegistered } from "../models/PasskeyRegistered.js";
+import type { PasskeyRegisterVerify } from "../models/PasskeyRegisterVerify.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRegisterVerifyResponses = {
+  "201": PasskeyRegistered;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/register/verify`
  * @description Checks the challenge, origin, relying party, user verification and attestation, then stores the passkey, audits it and emails one notice to the account holder. The first passkey of a privileged account that is not a superuser also returns eight recovery codes, once, and ends the account's other sessions.
  * @summary Finish adding a passkey
- * {@link /api/v1/auth/passkeys/register/verify}
  */
 export function authRegisterVerify<ThrowOnError extends boolean = true>(
-  options: Options<AuthRegisterVerifyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PasskeyRegisterVerify;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthRegisterVerifyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthRegisterVerifyResponses, ThrowOnError>>(
+    apiClient<AuthRegisterVerifyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/register/verify",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthRegisterVerifyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

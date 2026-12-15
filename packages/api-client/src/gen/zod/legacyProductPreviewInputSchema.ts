@@ -6,10 +6,22 @@
 import * as z from "zod";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
+/**
+ * LegacyProductPreviewInput
+ */
 export const legacyProductPreviewInputSchema = z.strictObject({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
+  /**
+   * Values
+   */
   values: z.record(z.string().max(80), z.string().max(12000)),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(0),
+  /**
+   * Changesummary
+   */
   changeSummary: z.string().max(1000),
   kind: z.enum([
     "climate-bulletin",

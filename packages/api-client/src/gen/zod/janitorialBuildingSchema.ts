@@ -8,14 +8,41 @@ import { buildingCreatePropertiesKindEnumSchema } from "./buildingCreateProperti
 import { janitorialAreaSchema } from "./janitorialAreaSchema.js";
 import { janitorialSectionSchema } from "./janitorialSectionSchema.js";
 
+/**
+ * JanitorialBuilding
+ */
 export const janitorialBuildingSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Siteid
+   */
   siteId: z.int(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
   kind: buildingCreatePropertiesKindEnumSchema.default("other"),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Revision
+   */
   revision: z.int(),
+  /**
+   * Sections
+   */
   sections: z.array(janitorialSectionSchema),
+  /**
+   * Areas
+   */
   areas: z.array(janitorialAreaSchema),
 });

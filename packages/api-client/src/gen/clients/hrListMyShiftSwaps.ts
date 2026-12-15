@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListMyShiftSwapsOptions,
-  HrListMyShiftSwapsResponses,
-} from "../models/HrListMyShiftSwaps.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRequestsPublic } from "../models/ShiftSwapRequestsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListMyShiftSwapsResponses = {
+  "200": ShiftSwapRequestsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/shift-swaps/me`
  * @description Return shift swap requests created by the current user, newest first.
  * @summary List my shift swap requests
- * {@link /api/v1/hr/shift-swaps/me}
  */
 export function hrListMyShiftSwaps<ThrowOnError extends boolean = true>(
-  options: Options<HrListMyShiftSwapsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrListMyShiftSwapsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListMyShiftSwapsResponses, ThrowOnError>>(
+    apiClient<HrListMyShiftSwapsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/shift-swaps/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListMyShiftSwapsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

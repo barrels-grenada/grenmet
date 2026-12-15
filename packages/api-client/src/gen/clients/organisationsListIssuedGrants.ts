@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListIssuedGrantsOptions,
-  OrganisationsListIssuedGrantsResponses,
-} from "../models/OrganisationsListIssuedGrants.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MembershipGrantPublic } from "../models/MembershipGrantPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListIssuedGrantsResponses = {
+  "200": MembershipGrantPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/org/members/{membership_id}/issued-grants`
  * @description For reviewing a demoted member's handouts. Direct grants only: grants made by the people they granted to are not followed. Removing a member revokes them automatically; a demotion does not. Admins and owners only.
  * @summary List live grants a member issued
- * {@link /api/v1/organisations/org/members/:membership_id/issued-grants}
  */
 export function organisationsListIssuedGrants<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsListIssuedGrantsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        membership_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsListIssuedGrantsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsListIssuedGrantsResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsListIssuedGrantsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/org/members/{membership_id}/issued-grants",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsListIssuedGrantsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

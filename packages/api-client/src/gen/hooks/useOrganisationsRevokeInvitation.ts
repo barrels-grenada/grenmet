@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsRevokeInvitation } from "../clients/organisationsRevokeInvitation.js";
-import type {
-  OrganisationsRevokeInvitationOptions,
-  OrganisationsRevokeInvitationStatus204,
-  OrganisationsRevokeInvitationStatus400,
-  OrganisationsRevokeInvitationStatus401,
-  OrganisationsRevokeInvitationStatus403,
-  OrganisationsRevokeInvitationStatus404,
-  OrganisationsRevokeInvitationStatus409,
-  OrganisationsRevokeInvitationStatus422,
-} from "../models/OrganisationsRevokeInvitation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsRevokeInvitationOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+    invitation_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsRevokeInvitationMutationKey = () =>
   [
@@ -33,19 +37,22 @@ export function organisationsRevokeInvitationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsRevokeInvitationMutationKey();
   return mutationOptions<
-    OrganisationsRevokeInvitationStatus204,
+    unknown,
     ResponseErrorConfig<
-      | OrganisationsRevokeInvitationStatus400
-      | OrganisationsRevokeInvitationStatus401
-      | OrganisationsRevokeInvitationStatus403
-      | OrganisationsRevokeInvitationStatus404
-      | OrganisationsRevokeInvitationStatus409
-      | OrganisationsRevokeInvitationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRevokeInvitationOptions,
     TContext
@@ -63,27 +70,36 @@ export function organisationsRevokeInvitationMutationOptions<
 }
 
 /**
+ * `DELETE /api/v1/organisations/{organisation_id}/invitations/{invitation_id}`
  * @description The link stops working. 409 when it was already accepted.
  * @summary Revoke an invitation
- * {@link /api/v1/organisations/:organisation_id/invitations/:invitation_id}
  */
 export function useOrganisationsRevokeInvitation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsRevokeInvitationStatus204,
+      unknown,
       ResponseErrorConfig<
-        | OrganisationsRevokeInvitationStatus400
-        | OrganisationsRevokeInvitationStatus401
-        | OrganisationsRevokeInvitationStatus403
-        | OrganisationsRevokeInvitationStatus404
-        | OrganisationsRevokeInvitationStatus409
-        | OrganisationsRevokeInvitationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OrganisationsRevokeInvitationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,28 +111,28 @@ export function useOrganisationsRevokeInvitation<TContext>(
   const baseOptions = organisationsRevokeInvitationMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsRevokeInvitationStatus204,
+    unknown,
     ResponseErrorConfig<
-      | OrganisationsRevokeInvitationStatus400
-      | OrganisationsRevokeInvitationStatus401
-      | OrganisationsRevokeInvitationStatus403
-      | OrganisationsRevokeInvitationStatus404
-      | OrganisationsRevokeInvitationStatus409
-      | OrganisationsRevokeInvitationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRevokeInvitationOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsRevokeInvitationStatus204,
+    unknown,
     ResponseErrorConfig<
-      | OrganisationsRevokeInvitationStatus400
-      | OrganisationsRevokeInvitationStatus401
-      | OrganisationsRevokeInvitationStatus403
-      | OrganisationsRevokeInvitationStatus404
-      | OrganisationsRevokeInvitationStatus409
-      | OrganisationsRevokeInvitationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRevokeInvitationOptions,
     TContext
@@ -128,14 +144,14 @@ export function useOrganisationsRevokeInvitation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsRevokeInvitationStatus204,
+    unknown,
     ResponseErrorConfig<
-      | OrganisationsRevokeInvitationStatus400
-      | OrganisationsRevokeInvitationStatus401
-      | OrganisationsRevokeInvitationStatus403
-      | OrganisationsRevokeInvitationStatus404
-      | OrganisationsRevokeInvitationStatus409
-      | OrganisationsRevokeInvitationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsRevokeInvitationOptions,
     TContext

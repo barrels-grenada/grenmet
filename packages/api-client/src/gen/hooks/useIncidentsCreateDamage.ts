@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateDamage } from "../clients/incidentsCreateDamage.js";
-import type {
-  IncidentsCreateDamageOptions,
-  IncidentsCreateDamageStatus201,
-  IncidentsCreateDamageStatus400,
-  IncidentsCreateDamageStatus401,
-  IncidentsCreateDamageStatus403,
-  IncidentsCreateDamageStatus404,
-  IncidentsCreateDamageStatus409,
-  IncidentsCreateDamageStatus422,
-} from "../models/IncidentsCreateDamage.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentDamageCreate } from "../models/IncidentDamageCreate.js";
+import type { IncidentDamagePublic } from "../models/IncidentDamagePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateDamageOptions = {
+  body: IncidentDamageCreate;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreateDamageMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents/:incident_id/damage" }] as const;
 
 export function incidentsCreateDamageMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreateDamageMutationKey();
   return mutationOptions<
-    IncidentsCreateDamageStatus201,
+    IncidentDamagePublic,
     ResponseErrorConfig<
-      | IncidentsCreateDamageStatus400
-      | IncidentsCreateDamageStatus401
-      | IncidentsCreateDamageStatus403
-      | IncidentsCreateDamageStatus404
-      | IncidentsCreateDamageStatus409
-      | IncidentsCreateDamageStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateDamageOptions,
     TContext
@@ -58,27 +66,36 @@ export function incidentsCreateDamageMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/damage`
  * @description What was damaged and an optional cost estimate in minor units (default currency XCD). Insert only; correct with a note.
  * @summary Record damage
- * {@link /api/v1/incidents/org/incidents/:incident_id/damage}
  */
 export function useIncidentsCreateDamage<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreateDamageStatus201,
+      IncidentDamagePublic,
       ResponseErrorConfig<
-        | IncidentsCreateDamageStatus400
-        | IncidentsCreateDamageStatus401
-        | IncidentsCreateDamageStatus403
-        | IncidentsCreateDamageStatus404
-        | IncidentsCreateDamageStatus409
-        | IncidentsCreateDamageStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreateDamageOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useIncidentsCreateDamage<TContext>(
   const baseOptions = incidentsCreateDamageMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreateDamageStatus201,
+    IncidentDamagePublic,
     ResponseErrorConfig<
-      | IncidentsCreateDamageStatus400
-      | IncidentsCreateDamageStatus401
-      | IncidentsCreateDamageStatus403
-      | IncidentsCreateDamageStatus404
-      | IncidentsCreateDamageStatus409
-      | IncidentsCreateDamageStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateDamageOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreateDamageStatus201,
+    IncidentDamagePublic,
     ResponseErrorConfig<
-      | IncidentsCreateDamageStatus400
-      | IncidentsCreateDamageStatus401
-      | IncidentsCreateDamageStatus403
-      | IncidentsCreateDamageStatus404
-      | IncidentsCreateDamageStatus409
-      | IncidentsCreateDamageStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateDamageOptions,
     TContext
@@ -123,14 +140,14 @@ export function useIncidentsCreateDamage<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreateDamageStatus201,
+    IncidentDamagePublic,
     ResponseErrorConfig<
-      | IncidentsCreateDamageStatus400
-      | IncidentsCreateDamageStatus401
-      | IncidentsCreateDamageStatus403
-      | IncidentsCreateDamageStatus404
-      | IncidentsCreateDamageStatus409
-      | IncidentsCreateDamageStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateDamageOptions,
     TContext

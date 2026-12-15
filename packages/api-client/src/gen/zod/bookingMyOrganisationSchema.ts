@@ -6,17 +6,30 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
-export const bookingMyOrganisationSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    slug: z.string(),
-    role: membershipRoleSchema,
-    paused_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe("Set while the business is paused (ADR-0066)."),
-  })
-  .describe(
-    "An organisation the caller can open in the studio, with their role in it."
-  );
+/**
+ * BookingMyOrganisation
+ * An organisation the caller can open in the studio, with their role in it.
+ */
+export const bookingMyOrganisationSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Slug
+   */
+  slug: z.string(),
+  /**
+   * MembershipRole
+   */
+  role: membershipRoleSchema,
+  /**
+   * Paused At
+   * Set while the business is paused (ADR-0066).
+   */
+  paused_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

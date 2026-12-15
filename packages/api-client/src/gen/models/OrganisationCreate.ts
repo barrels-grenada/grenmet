@@ -7,19 +7,16 @@ export type OrganisationCreate = {
   /**
    * @maxLength 100
    * @pattern ^[a-z][a-z0-9_-]*$
-   * @type string
    */
   id: string;
   /**
    * @maxLength 100
    * @pattern ^[A-Z][A-Z0-9_-]*$
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   name: string;
 };

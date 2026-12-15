@@ -9,32 +9,47 @@ import { deductionTypeCreateSchema } from "./deductionTypeCreateSchema.js";
 import { deductionTypePublicSchema } from "./deductionTypePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * DeductionTypePublic
+ */
 export const hrCreateDeductionTypeStatus201Schema = deductionTypePublicSchema;
 
-export const hrCreateDeductionTypeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateDeductionTypeStatus400Schema = apiErrorSchema;
 
-export const hrCreateDeductionTypeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateDeductionTypeStatus401Schema = apiErrorSchema;
 
-export const hrCreateDeductionTypeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateDeductionTypeStatus403Schema = apiErrorSchema;
 
-export const hrCreateDeductionTypeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateDeductionTypeStatus404Schema = apiErrorSchema;
 
-export const hrCreateDeductionTypeStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateDeductionTypeStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateDeductionTypeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateDeductionTypeResponseSchema =
   hrCreateDeductionTypeStatus201Schema;
@@ -48,4 +63,7 @@ export const hrCreateDeductionTypeErrorSchema = z.union([
   hrCreateDeductionTypeStatus422Schema,
 ]);
 
+/**
+ * DeductionTypeCreate
+ */
 export const hrCreateDeductionTypeBodySchema = deductionTypeCreateSchema;

@@ -5,19 +5,14 @@
 
 /**
  * @description Result of granting or revoking a plain role link.
- * @type object
  */
 export type AdminRoleHolderGrant = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   role_id: string;
   granted: boolean;

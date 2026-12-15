@@ -7,16 +7,12 @@ import type { SalePublic } from "./SalePublic.js";
 
 /**
  * @description One Grenada calendar day of sales: a page of receipts and the day's totals.
- *
  * ``total_minor`` is the net takings of the whole day (voids subtract), not of
  * the page.
- * @type object
  */
 export type SaleDayPublic = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   date: string;
   sale_count: number;

@@ -8,15 +8,11 @@ import type { BookingExceptionKind } from "./BookingExceptionKind.js";
 export type BookingExceptionCreate = {
   kind: BookingExceptionKind;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   reason?: string | null;

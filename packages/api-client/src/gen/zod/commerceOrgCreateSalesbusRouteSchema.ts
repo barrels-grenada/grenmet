@@ -9,42 +9,64 @@ import { salesbusRouteCreateSchema } from "./salesbusRouteCreateSchema.js";
 import { salesbusRoutePublicSchema } from "./salesbusRoutePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgCreateSalesbusRouteHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const commerceOrgCreateSalesbusRouteHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * SalesbusRoutePublic
+ */
 export const commerceOrgCreateSalesbusRouteStatus201Schema =
   salesbusRoutePublicSchema;
 
-export const commerceOrgCreateSalesbusRouteStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSalesbusRouteStatus400Schema = apiErrorSchema;
 
-export const commerceOrgCreateSalesbusRouteStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSalesbusRouteStatus401Schema = apiErrorSchema;
 
-export const commerceOrgCreateSalesbusRouteStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSalesbusRouteStatus403Schema = apiErrorSchema;
 
-export const commerceOrgCreateSalesbusRouteStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSalesbusRouteStatus404Schema = apiErrorSchema;
 
-export const commerceOrgCreateSalesbusRouteStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgCreateSalesbusRouteStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgCreateSalesbusRouteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgCreateSalesbusRouteResponseSchema =
   commerceOrgCreateSalesbusRouteStatus201Schema;
@@ -58,20 +80,14 @@ export const commerceOrgCreateSalesbusRouteErrorSchema = z.union([
   commerceOrgCreateSalesbusRouteStatus422Schema,
 ]);
 
+/**
+ * SalesbusRouteCreate
+ */
 export const commerceOrgCreateSalesbusRouteBodySchema =
   salesbusRouteCreateSchema;
 
 export const commerceOrgCreateSalesbusRouteHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgCreateSalesbusRouteHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": commerceOrgCreateSalesbusRouteHeaderIdempotencyKeySchema,
 });

@@ -5,20 +5,17 @@
 
 /**
  * @description The record a case came from, for example ``incidents.incident``.
- * @type object
  */
 export type CaseRecordRef = {
   /**
    * @minLength 1
    * @maxLength 60
    * @pattern ^[a-z_]+\.[a-z_]+$
-   * @type string
    */
   kind: string;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   id: string;
 };

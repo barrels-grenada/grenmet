@@ -7,7 +7,6 @@ import type { PaymentIntentPublic } from "./PaymentIntentPublic.js";
 
 /**
  * @description A new intent and, for an online rail, where to send the payer.
- * @type object
  */
 export type PaymentCheckoutPublic = {
   intent: PaymentIntentPublic;

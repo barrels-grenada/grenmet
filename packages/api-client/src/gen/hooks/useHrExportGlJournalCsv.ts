@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrExportGlJournalCsv } from "../clients/hrExportGlJournalCsv.js";
-import type {
-  HrExportGlJournalCsvOptions,
-  HrExportGlJournalCsvStatus200,
-  HrExportGlJournalCsvStatus400,
-  HrExportGlJournalCsvStatus401,
-  HrExportGlJournalCsvStatus403,
-  HrExportGlJournalCsvStatus404,
-  HrExportGlJournalCsvStatus409,
-  HrExportGlJournalCsvStatus422,
-} from "../models/HrExportGlJournalCsv.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrExportGlJournalCsvOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrExportGlJournalCsvMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id/gl-journal.csv" }] as const;
 
 export function hrExportGlJournalCsvMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrExportGlJournalCsvMutationKey();
   return mutationOptions<
-    HrExportGlJournalCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportGlJournalCsvStatus400
-      | HrExportGlJournalCsvStatus401
-      | HrExportGlJournalCsvStatus403
-      | HrExportGlJournalCsvStatus404
-      | HrExportGlJournalCsvStatus409
-      | HrExportGlJournalCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportGlJournalCsvOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrExportGlJournalCsvMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/gl-journal.csv`
  * @description A balanced journal per department with the organisation's account codes (UNMAPPED where none is set). Needs organisation-wide hr.payroll.export and two-step verification; audited.
  * @summary Export the GL journal
- * {@link /api/v1/hr/payroll/periods/:period_id/gl-journal.csv}
  */
 export function useHrExportGlJournalCsv<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrExportGlJournalCsvStatus200,
+      string,
       ResponseErrorConfig<
-        | HrExportGlJournalCsvStatus400
-        | HrExportGlJournalCsvStatus401
-        | HrExportGlJournalCsvStatus403
-        | HrExportGlJournalCsvStatus404
-        | HrExportGlJournalCsvStatus409
-        | HrExportGlJournalCsvStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrExportGlJournalCsvOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrExportGlJournalCsv<TContext>(
   const baseOptions = hrExportGlJournalCsvMutationOptions(
     config
   ) as UseMutationOptions<
-    HrExportGlJournalCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportGlJournalCsvStatus400
-      | HrExportGlJournalCsvStatus401
-      | HrExportGlJournalCsvStatus403
-      | HrExportGlJournalCsvStatus404
-      | HrExportGlJournalCsvStatus409
-      | HrExportGlJournalCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportGlJournalCsvOptions,
     TContext
   >;
 
   return useMutation<
-    HrExportGlJournalCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportGlJournalCsvStatus400
-      | HrExportGlJournalCsvStatus401
-      | HrExportGlJournalCsvStatus403
-      | HrExportGlJournalCsvStatus404
-      | HrExportGlJournalCsvStatus409
-      | HrExportGlJournalCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportGlJournalCsvOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrExportGlJournalCsv<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrExportGlJournalCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | HrExportGlJournalCsvStatus400
-      | HrExportGlJournalCsvStatus401
-      | HrExportGlJournalCsvStatus403
-      | HrExportGlJournalCsvStatus404
-      | HrExportGlJournalCsvStatus409
-      | HrExportGlJournalCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrExportGlJournalCsvOptions,
     TContext

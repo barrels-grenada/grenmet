@@ -5,15 +5,35 @@
 
 import * as z from "zod";
 
-export const termsStatusSchema = z
-  .object({
-    terms_version: z.string(),
-    privacy_version: z.string(),
-    accepted_terms_version: z.union([z.string(), z.null()]).optional(),
-    accepted_privacy_version: z.union([z.string(), z.null()]).optional(),
-    accepted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    needs_acceptance: z.boolean(),
-  })
-  .describe(
-    "The current Terms and Privacy Notice versions and the account's agreement."
-  );
+/**
+ * TermsStatus
+ * The current Terms and Privacy Notice versions and the account's agreement.
+ */
+export const termsStatusSchema = z.object({
+  /**
+   * Terms Version
+   */
+  terms_version: z.string(),
+  /**
+   * Privacy Version
+   */
+  privacy_version: z.string(),
+  /**
+   * Accepted Terms Version
+   */
+  accepted_terms_version: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Accepted Privacy Version
+   */
+  accepted_privacy_version: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Accepted At
+   */
+  accepted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Needs Acceptance
+   */
+  needs_acceptance: z.boolean(),
+});

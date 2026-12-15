@@ -4,38 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsLoadAviationHistoryOptions,
-  WxproductsLoadAviationHistoryResponses,
-} from "../models/WxproductsLoadAviationHistory.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { AviationHistory } from "../models/AviationHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadAviationHistoryResponses = {
+  "200": AviationHistory;
+  "401": ApiError;
+  "403": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/aviation/drafts/{draft_id}/history`
  * @description Returns the recorded revisions of an aviation product draft in revision order.
  * @summary List aviation draft history
- * {@link /api/v1/wxproducts/aviation/drafts/:draft_id/history}
  */
 export function wxproductsLoadAviationHistory<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsLoadAviationHistoryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        draft_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsLoadAviationHistoryResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsLoadAviationHistoryResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsLoadAviationHistoryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/aviation/drafts/{draft_id}/history",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsLoadAviationHistoryResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

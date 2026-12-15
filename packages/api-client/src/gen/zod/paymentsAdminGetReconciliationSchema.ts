@@ -8,30 +8,53 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paymentReconciliationPublicSchema } from "./paymentReconciliationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Start Date
+ */
 export const paymentsAdminGetReconciliationQueryStartDateSchema = z.iso.date();
 
+/**
+ * End Date
+ */
 export const paymentsAdminGetReconciliationQueryEndDateSchema = z.iso.date();
 
+/**
+ * Organisation Id
+ */
 export const paymentsAdminGetReconciliationQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * PaymentReconciliationPublic
+ */
 export const paymentsAdminGetReconciliationStatus200Schema =
   paymentReconciliationPublicSchema;
 
-export const paymentsAdminGetReconciliationStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminGetReconciliationStatus400Schema = apiErrorSchema;
 
-export const paymentsAdminGetReconciliationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminGetReconciliationStatus401Schema = apiErrorSchema;
 
-export const paymentsAdminGetReconciliationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsAdminGetReconciliationStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsAdminGetReconciliationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsAdminGetReconciliationResponseSchema =
   paymentsAdminGetReconciliationStatus200Schema;
@@ -44,7 +67,7 @@ export const paymentsAdminGetReconciliationErrorSchema = z.union([
 ]);
 
 export const paymentsAdminGetReconciliationQuerySchema = z.object({
-  start_date: z.iso.date(),
-  end_date: z.iso.date(),
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  start_date: paymentsAdminGetReconciliationQueryStartDateSchema,
+  end_date: paymentsAdminGetReconciliationQueryEndDateSchema,
+  organisation_id: paymentsAdminGetReconciliationQueryOrganisationIdSchema,
 });

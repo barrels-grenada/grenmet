@@ -11,34 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterEditStation } from "../clients/eregisterEditStation.js";
-import type {
-  EregisterEditStationOptions,
-  EregisterEditStationStatus200,
-  EregisterEditStationStatus401,
-  EregisterEditStationStatus403,
-  EregisterEditStationStatus404,
-  EregisterEditStationStatus409,
-  EregisterEditStationStatus422,
-} from "../models/EregisterEditStation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationRecord } from "../models/StationRecord.js";
+import type { StationUpdate } from "../models/StationUpdate.js";
+
+type EregisterEditStationOptions = {
+  body: StationUpdate;
+  path: {
+    station_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterEditStationMutationKey = () =>
   [{ url: "/api/v1/eregister/stations/:station_id" }] as const;
 
 export function eregisterEditStationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterEditStationMutationKey();
   return mutationOptions<
-    EregisterEditStationStatus200,
-    ResponseErrorConfig<
-      | EregisterEditStationStatus401
-      | EregisterEditStationStatus403
-      | EregisterEditStationStatus404
-      | EregisterEditStationStatus409
-      | EregisterEditStationStatus422
-    >,
+    StationRecord,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EregisterEditStationOptions,
     TContext
   >({
@@ -55,26 +55,29 @@ export function eregisterEditStationMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Changes the keys sent (`station_id` is fixed). An explicit null clears `name`. A `wigos_id` can be set once, while empty, and never changed or cleared. Station 78958 can only be renamed (422 otherwise). Switching to `manual` needs explicit hours; `automatic` has none. An inactive station is refused by the WIS2 publish gate. Recorded in the change history (entity `eregister_station`) with the fields before and after. Requires `eregister.qc`.
+ * `PATCH /api/v1/eregister/stations/{station_id}`
+ * @description Changes the keys sent (`station_id` is fixed). An explicit null clears `name`. A `wigos_id` can be set once, while empty, and never changed or cleared. Station 78958 can only be renamed (422 otherwise). Switching to `manual` needs explicit hours; `automatic` has none. An inactive station is refused by the WIS2 publish gate. Recorded in the change history (entity `eregister_station`) with the fields before and after. Requires `eregister.stations.manage`.
  * @summary Edit a station
- * {@link /api/v1/eregister/stations/:station_id}
  */
 export function useEregisterEditStation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterEditStationStatus200,
-      ResponseErrorConfig<
-        | EregisterEditStationStatus401
-        | EregisterEditStationStatus403
-        | EregisterEditStationStatus404
-        | EregisterEditStationStatus409
-        | EregisterEditStationStatus422
-      >,
+      StationRecord,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
       EregisterEditStationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,27 +89,15 @@ export function useEregisterEditStation<TContext>(
   const baseOptions = eregisterEditStationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterEditStationStatus200,
-    ResponseErrorConfig<
-      | EregisterEditStationStatus401
-      | EregisterEditStationStatus403
-      | EregisterEditStationStatus404
-      | EregisterEditStationStatus409
-      | EregisterEditStationStatus422
-    >,
+    StationRecord,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EregisterEditStationOptions,
     TContext
   >;
 
   return useMutation<
-    EregisterEditStationStatus200,
-    ResponseErrorConfig<
-      | EregisterEditStationStatus401
-      | EregisterEditStationStatus403
-      | EregisterEditStationStatus404
-      | EregisterEditStationStatus409
-      | EregisterEditStationStatus422
-    >,
+    StationRecord,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EregisterEditStationOptions,
     TContext
   >(
@@ -117,14 +108,8 @@ export function useEregisterEditStation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterEditStationStatus200,
-    ResponseErrorConfig<
-      | EregisterEditStationStatus401
-      | EregisterEditStationStatus403
-      | EregisterEditStationStatus404
-      | EregisterEditStationStatus409
-      | EregisterEditStationStatus422
-    >,
+    StationRecord,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EregisterEditStationOptions,
     TContext
   >;

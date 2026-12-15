@@ -8,19 +8,14 @@ export type BookingWorkingPeriodIn = {
    * @description Monday = 0
    * @minimum 0
    * @maximum 6
-   * @type integer
    */
   weekday: number;
   /**
-   * @description
    * Format: `time`
-   * @type string
    */
   start_time: string;
   /**
-   * @description
    * Format: `time`
-   * @type string
    */
   end_time: string;
 };

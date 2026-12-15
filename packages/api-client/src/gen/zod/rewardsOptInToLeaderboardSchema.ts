@@ -12,35 +12,53 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const rewardsOptInToLeaderboardPathScopeKindSchema = scopeKindSchema;
 
+/**
+ * Scope Id
+ */
 export const rewardsOptInToLeaderboardPathScopeIdSchema = z.string();
 
+/**
+ * RewardsLeaderboardOptInPublic
+ */
 export const rewardsOptInToLeaderboardStatus200Schema =
   rewardsLeaderboardOptInPublicSchema;
 
-export const rewardsOptInToLeaderboardStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOptInToLeaderboardStatus400Schema = apiErrorSchema;
 
-export const rewardsOptInToLeaderboardStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOptInToLeaderboardStatus401Schema = apiErrorSchema;
 
-export const rewardsOptInToLeaderboardStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOptInToLeaderboardStatus403Schema = apiErrorSchema;
 
-export const rewardsOptInToLeaderboardStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOptInToLeaderboardStatus404Schema = apiErrorSchema;
 
-export const rewardsOptInToLeaderboardStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOptInToLeaderboardStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOptInToLeaderboardStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOptInToLeaderboardResponseSchema =
   rewardsOptInToLeaderboardStatus200Schema;
@@ -54,12 +72,14 @@ export const rewardsOptInToLeaderboardErrorSchema = z.union([
   rewardsOptInToLeaderboardStatus422Schema,
 ]);
 
+/**
+ * RewardsLeaderboardOptInCreate
+ * Consent to appear on one board. Names stay hidden unless ``show_name``.
+ */
 export const rewardsOptInToLeaderboardBodySchema =
-  rewardsLeaderboardOptInCreateSchema.describe(
-    "Consent to appear on one board. Names stay hidden unless ``show_name``."
-  );
+  rewardsLeaderboardOptInCreateSchema;
 
 export const rewardsOptInToLeaderboardPathSchema = z.object({
-  scope_kind: scopeKindSchema,
-  scope_id: z.string(),
+  scope_kind: rewardsOptInToLeaderboardPathScopeKindSchema,
+  scope_id: rewardsOptInToLeaderboardPathScopeIdSchema,
 });

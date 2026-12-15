@@ -4,35 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsListMerchantAccountsOptions,
-  PaymentsListMerchantAccountsResponses,
-} from "../models/PaymentsListMerchantAccounts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MerchantAccountListPublic } from "../models/MerchantAccountListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsListMerchantAccountsResponses = {
+  "200": MerchantAccountListPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/payments/org/merchant-accounts`
  * @description Each online provider the business set up, with its environment and switches. Never returns a credential.
  * @summary List the business's own payment accounts
- * {@link /api/v1/payments/org/merchant-accounts}
  */
 export function paymentsListMerchantAccounts<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<PaymentsListMerchantAccountsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<PaymentsListMerchantAccountsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsListMerchantAccountsResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsListMerchantAccountsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/org/merchant-accounts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsListMerchantAccountsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

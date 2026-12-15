@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  NotificationsGetNotificationsOptions,
-  NotificationsGetNotificationsResponses,
-} from "../models/NotificationsGetNotifications.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseNotificationPublic } from "../models/PaginatedResponseNotificationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsGetNotificationsResponses = {
+  "200": PaginatedResponseNotificationPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/notifications`
  * @description The signed-in person's in-app notifications, newest first.
  * @summary Read my notifications
- * {@link /api/v1/notifications}
  */
 export function notificationsGetNotifications<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<NotificationsGetNotificationsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        unread?: boolean;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<NotificationsGetNotificationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<NotificationsGetNotificationsResponses, ThrowOnError>
+  >(
+    apiClient<NotificationsGetNotificationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/notifications",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<NotificationsGetNotificationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

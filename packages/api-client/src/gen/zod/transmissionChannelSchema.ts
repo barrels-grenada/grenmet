@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TransmissionChannel
+ */
 export const transmissionChannelSchema = z.enum(["ops_feed", "aftn", "email"]);

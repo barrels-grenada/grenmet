@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsCancelRedemptionOptions,
-  RewardsCancelRedemptionResponses,
-} from "../models/RewardsCancelRedemption.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RedemptionPublic } from "../models/RedemptionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsCancelRedemptionResponses = {
+  "200": RedemptionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/me/redemptions/{redemption_id}/cancel`
  * @description Release the stamps held by a redemption that staff have not confirmed.
  * @summary Cancel an open redemption
- * {@link /api/v1/rewards/me/redemptions/:redemption_id/cancel}
  */
 export function rewardsCancelRedemption<ThrowOnError extends boolean = true>(
-  options: Options<RewardsCancelRedemptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        redemption_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsCancelRedemptionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsCancelRedemptionResponses, ThrowOnError>
+  >(
+    apiClient<RewardsCancelRedemptionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/me/redemptions/{redemption_id}/cancel",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsCancelRedemptionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

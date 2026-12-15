@@ -5,28 +5,21 @@
 
 /**
  * @description MBIA month-to-date figures aggregated from the register; no staff fields.
- * @type object
  */
 export type PublicMonthSummary = {
   station_id: string;
   station_name?: string | null;
   month: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   period_start: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   period_end: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   last_observation_at: string;
   observation_count: number;
@@ -45,7 +38,6 @@ export type PublicMonthSummary = {
   heavy_rain_days?: number | null;
   /**
    * @default 10
-   * @type number | undefined
    */
   heavy_rain_threshold_mm?: number;
   /**
@@ -60,7 +52,6 @@ export type PublicMonthSummary = {
   current_dry_spell_days?: number | null;
   /**
    * @default 1
-   * @type number | undefined
    */
   dry_day_threshold_mm?: number;
   /**

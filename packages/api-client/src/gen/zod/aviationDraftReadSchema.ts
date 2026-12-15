@@ -6,19 +6,61 @@
 import * as z from "zod";
 import { aviationDraftReadPropertiesKindEnumSchema } from "./aviationDraftReadPropertiesKindEnumSchema.js";
 
+/**
+ * AviationDraftRead
+ */
 export const aviationDraftReadSchema = z.strictObject({
   kind: aviationDraftReadPropertiesKindEnumSchema,
+  /**
+   * Station
+   */
   station: z.string().regex(/^[A-Z]{4}$/),
+  /**
+   * Message
+   */
   message: z.string().min(1).max(6000),
-  observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_from: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_to: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid From
+   */
+  valid_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid To
+   */
+  valid_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Revision
+   */
   revision: z.int(),
+  /**
+   * Actor Id
+   */
   actor_id: z.string(),
+  /**
+   * Actor Name
+   */
   actor_name: z.string(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
+  /**
+   * State
+   */
   state: z.enum(["draft"]).optional().default("draft"),
+  /**
+   * Time Basis
+   */
   time_basis: z.enum(["staff_supplied"]).optional().default("staff_supplied"),
 });

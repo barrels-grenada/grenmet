@@ -9,43 +9,68 @@ import { orgManualPaymentCreateSchema } from "./orgManualPaymentCreateSchema.js"
 import { orgOrderDetailSchema } from "./orgOrderDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Order Id
+ */
 export const eventsOrgRecordManualPaymentPathOrderIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgRecordManualPaymentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const eventsOrgRecordManualPaymentHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * OrgOrderDetail
+ */
 export const eventsOrgRecordManualPaymentStatus201Schema = orgOrderDetailSchema;
 
-export const eventsOrgRecordManualPaymentStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRecordManualPaymentStatus400Schema = apiErrorSchema;
 
-export const eventsOrgRecordManualPaymentStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRecordManualPaymentStatus401Schema = apiErrorSchema;
 
-export const eventsOrgRecordManualPaymentStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRecordManualPaymentStatus403Schema = apiErrorSchema;
 
-export const eventsOrgRecordManualPaymentStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRecordManualPaymentStatus404Schema = apiErrorSchema;
 
-export const eventsOrgRecordManualPaymentStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRecordManualPaymentStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsOrgRecordManualPaymentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eventsOrgRecordManualPaymentResponseSchema =
   eventsOrgRecordManualPaymentStatus201Schema;
@@ -59,24 +84,18 @@ export const eventsOrgRecordManualPaymentErrorSchema = z.union([
   eventsOrgRecordManualPaymentStatus422Schema,
 ]);
 
+/**
+ * OrgManualPaymentCreate
+ */
 export const eventsOrgRecordManualPaymentBodySchema =
   orgManualPaymentCreateSchema;
 
 export const eventsOrgRecordManualPaymentPathSchema = z.object({
-  order_id: z.uuid(),
+  order_id: eventsOrgRecordManualPaymentPathOrderIdSchema,
 });
 
 export const eventsOrgRecordManualPaymentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    eventsOrgRecordManualPaymentHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": eventsOrgRecordManualPaymentHeaderIdempotencyKeySchema,
 });

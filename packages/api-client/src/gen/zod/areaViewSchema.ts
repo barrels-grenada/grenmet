@@ -7,9 +7,24 @@ import * as z from "zod";
 import { bundleViewSchema } from "./bundleViewSchema.js";
 import { taskViewSchema } from "./taskViewSchema.js";
 
+/**
+ * AreaView
+ */
 export const areaViewSchema = z.object({
+  /**
+   * Bundles
+   */
   bundles: z.array(bundleViewSchema),
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Tasks
+   */
   tasks: z.array(taskViewSchema),
 });

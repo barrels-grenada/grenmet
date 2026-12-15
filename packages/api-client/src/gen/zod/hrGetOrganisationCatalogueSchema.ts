@@ -8,22 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { organisationCatalogueSchema } from "./organisationCatalogueSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * OrganisationCatalogue
+ */
 export const hrGetOrganisationCatalogueStatus200Schema =
   organisationCatalogueSchema;
 
-export const hrGetOrganisationCatalogueStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetOrganisationCatalogueStatus401Schema = apiErrorSchema;
 
-export const hrGetOrganisationCatalogueStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetOrganisationCatalogueStatus403Schema = apiErrorSchema;
 
-export const hrGetOrganisationCatalogueStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetOrganisationCatalogueStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetOrganisationCatalogueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetOrganisationCatalogueResponseSchema =
   hrGetOrganisationCatalogueStatus200Schema;

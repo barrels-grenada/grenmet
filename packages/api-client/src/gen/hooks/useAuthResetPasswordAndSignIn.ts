@@ -11,29 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authResetPasswordAndSignIn } from "../clients/authResetPasswordAndSignIn.js";
-import type {
-  AuthResetPasswordAndSignInOptions,
-  AuthResetPasswordAndSignInStatus200,
-  AuthResetPasswordAndSignInStatus400,
-  AuthResetPasswordAndSignInStatus422,
-  AuthResetPasswordAndSignInStatus429,
-} from "../models/AuthResetPasswordAndSignIn.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasswordResetSignIn } from "../models/PasswordResetSignIn.js";
+import type { PasswordResetSignInResponse } from "../models/PasswordResetSignInResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthResetPasswordAndSignInStatus429 = ApiError | ErrorMessage;
+
+type AuthResetPasswordAndSignInOptions = {
+  body: PasswordResetSignIn;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authResetPasswordAndSignInMutationKey = () =>
   [{ url: "/api/v1/auth/password/reset/sign-in" }] as const;
 
 export function authResetPasswordAndSignInMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authResetPasswordAndSignInMutationKey();
   return mutationOptions<
-    AuthResetPasswordAndSignInStatus200,
+    PasswordResetSignInResponse,
     ResponseErrorConfig<
-      | AuthResetPasswordAndSignInStatus400
-      | AuthResetPasswordAndSignInStatus422
-      | AuthResetPasswordAndSignInStatus429
+      ApiError | ValidationErrorResponse | AuthResetPasswordAndSignInStatus429
     >,
     AuthResetPasswordAndSignInOptions,
     TContext
@@ -50,24 +58,31 @@ export function authResetPasswordAndSignInMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/password/reset/sign-in`
  * @description Same link and password rules as /auth/password/reset, then opens a session so the person is signed in. Every other session ends. An account with two-step verification must send totp_code: without a right one nothing changes and the link stays usable (400, 'Two-factor authentication code required or invalid'). An account still waiting to set a password gets session null.
  * @summary Reset the password and sign in
- * {@link /api/v1/auth/password/reset/sign-in}
  */
 export function useAuthResetPasswordAndSignIn<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthResetPasswordAndSignInStatus200,
+      PasswordResetSignInResponse,
       ResponseErrorConfig<
-        | AuthResetPasswordAndSignInStatus400
-        | AuthResetPasswordAndSignInStatus422
-        | AuthResetPasswordAndSignInStatus429
+        ApiError | ValidationErrorResponse | AuthResetPasswordAndSignInStatus429
       >,
       AuthResetPasswordAndSignInOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,22 +94,18 @@ export function useAuthResetPasswordAndSignIn<TContext>(
   const baseOptions = authResetPasswordAndSignInMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthResetPasswordAndSignInStatus200,
+    PasswordResetSignInResponse,
     ResponseErrorConfig<
-      | AuthResetPasswordAndSignInStatus400
-      | AuthResetPasswordAndSignInStatus422
-      | AuthResetPasswordAndSignInStatus429
+      ApiError | ValidationErrorResponse | AuthResetPasswordAndSignInStatus429
     >,
     AuthResetPasswordAndSignInOptions,
     TContext
   >;
 
   return useMutation<
-    AuthResetPasswordAndSignInStatus200,
+    PasswordResetSignInResponse,
     ResponseErrorConfig<
-      | AuthResetPasswordAndSignInStatus400
-      | AuthResetPasswordAndSignInStatus422
-      | AuthResetPasswordAndSignInStatus429
+      ApiError | ValidationErrorResponse | AuthResetPasswordAndSignInStatus429
     >,
     AuthResetPasswordAndSignInOptions,
     TContext
@@ -106,11 +117,9 @@ export function useAuthResetPasswordAndSignIn<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthResetPasswordAndSignInStatus200,
+    PasswordResetSignInResponse,
     ResponseErrorConfig<
-      | AuthResetPasswordAndSignInStatus400
-      | AuthResetPasswordAndSignInStatus422
-      | AuthResetPasswordAndSignInStatus429
+      ApiError | ValidationErrorResponse | AuthResetPasswordAndSignInStatus429
     >,
     AuthResetPasswordAndSignInOptions,
     TContext

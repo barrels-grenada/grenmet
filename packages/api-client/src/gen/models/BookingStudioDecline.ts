@@ -10,7 +10,6 @@ export type BookingStudioDecline = {
    * @description Why the request is declined. Shown to the customer in the email.
    * @minLength 1
    * @maxLength 300
-   * @type string
    */
   reason: string;
   /**

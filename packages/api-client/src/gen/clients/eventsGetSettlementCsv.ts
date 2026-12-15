@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetSettlementCsvOptions,
-  EventsGetSettlementCsvResponses,
-} from "../models/EventsGetSettlementCsv.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetSettlementCsvResponses = {
+  "200": string;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/settlement.csv`
  * @description The settlement report as a spreadsheet-ready CSV download.
  * @summary Export an event's settlement report as CSV
- * {@link /api/v1/events/manage/:listing_id/settlement.csv}
  */
 export function eventsGetSettlementCsv<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetSettlementCsvOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsGetSettlementCsvResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsGetSettlementCsvResponses, ThrowOnError>
+  >(
+    apiClient<EventsGetSettlementCsvResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/manage/{listing_id}/settlement.csv",
-      security: [{ type: "http", scheme: "bearer" }],
-      responseType: "text",
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsGetSettlementCsvResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

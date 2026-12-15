@@ -7,43 +7,50 @@ import * as z from "zod";
 import { grenadaAddressSchema } from "./grenadaAddressSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
-export const accountProfileUpdateSchema = z
-  .strictObject({
-    first_name: z.union([z.string().max(100), z.null()]).optional(),
-    last_name: z.union([z.string().max(100), z.null()]).optional(),
-    title: z.union([titleSchema, z.null()]).optional(),
-    middle_name: z.union([z.string().max(100), z.null()]).optional(),
-    phone: z
-      .union([z.string().max(40), z.null()])
-      .optional()
-      .describe(
-        "With the country code, e.g. +1 473 440 1234. Stored as E.164."
-      ),
-    date_of_birth: z
-      .union([z.iso.date(), z.null()])
-      .optional()
-      .describe(
-        "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
-      ),
-    address: z
-      .union([grenadaAddressSchema, z.null()])
-      .optional()
-      .describe(
-        "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
-      ),
-    preferred_name: z
-      .union([z.string().max(100), z.null()])
-      .optional()
-      .describe(
-        "Optional: what the account app greets the person by. Blank or null removes it."
-      ),
-    onboarding_skipped: z
-      .union([z.boolean(), z.null()])
-      .optional()
-      .describe(
-        "True records that the person skipped the profile set-up, on every device; false brings it back. Null leaves it unchanged."
-      ),
-  })
-  .describe(
-    "The fields a person fills in after a quick sign-up. A field left out is not\nchanged; a blank or null ``phone`` removes the number. A one-word name is\nallowed: the first name is required, the last name may be blank."
-  );
+/**
+ * AccountProfileUpdate
+ * The fields a person fills in after a quick sign-up. A field left out is not
+ * changed; a blank or null ``phone`` removes the number. A one-word name is
+ * allowed: the first name is required, the last name may be blank.
+ */
+export const accountProfileUpdateSchema = z.strictObject({
+  /**
+   * First Name
+   */
+  first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
+  last_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Phone
+   * With the country code, e.g. +1 473 440 1234. Stored as E.164.
+   */
+  phone: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  /**
+   * Date Of Birth
+   * Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults.
+   */
+  date_of_birth: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said.
+   */
+  address: z.union([grenadaAddressSchema, z.null().nullable()]).optional(),
+  /**
+   * Preferred Name
+   * Optional: what the account app greets the person by. Blank or null removes it.
+   */
+  preferred_name: z
+    .union([z.string().max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Onboarding Skipped
+   * True records that the person skipped the profile set-up, on every device; false brings it back. Null leaves it unchanged.
+   */
+  onboarding_skipped: z.union([z.boolean(), z.null().nullable()]).optional(),
+});

@@ -5,9 +5,7 @@
 
 export type NotificationPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   event_key: string;
@@ -18,19 +16,15 @@ export type NotificationPublic = {
   entity_id: string | null;
   /**
    * @default 1
-   * @type integer | undefined
    */
   repeat_count?: number;
   /**
    * @default false
-   * @type boolean | undefined
    */
   urgent?: boolean;
   read_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsCreateIntentOptions,
-  PaymentsCreateIntentResponses,
-} from "../models/PaymentsCreateIntent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentCheckoutPublic } from "../models/PaymentCheckoutPublic.js";
+import type { PaymentIntentCreate } from "../models/PaymentIntentCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsCreateIntentResponses = {
+  "201": PaymentCheckoutPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "502": unknown;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/payments/org/intents`
  * @description Ask to collect money for something the organisation sells. Idempotent per `idempotency_key`. Online rails return a hosted checkout URL; the manual rail is completed by staff recording the payment. `source_type` values owned by another domain (`bookings.deposit`, `events.order`) are refused with 422.
  * @summary Create a payment
- * {@link /api/v1/payments/org/intents}
  */
 export function paymentsCreateIntent<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsCreateIntentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PaymentIntentCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PaymentsCreateIntentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PaymentsCreateIntentResponses, ThrowOnError>>(
+    apiClient<PaymentsCreateIntentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/org/intents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PaymentsCreateIntentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

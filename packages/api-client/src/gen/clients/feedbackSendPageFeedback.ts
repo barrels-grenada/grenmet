@@ -4,31 +4,45 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  FeedbackSendPageFeedbackOptions,
-  FeedbackSendPageFeedbackResponses,
-} from "../models/FeedbackSendPageFeedback.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PageFeedbackAccepted } from "../models/PageFeedbackAccepted.js";
+import type { PageFeedbackCreate } from "../models/PageFeedbackCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeedbackSendPageFeedbackResponses = {
+  "202": PageFeedbackAccepted;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/feedback`
  * @description Public, anonymous 'Was this page helpful?' answer from a website. Stores the site key, page path, yes/no and an optional short comment.
  * @summary Send page feedback
- * {@link /api/v1/feedback}
  */
 export function feedbackSendPageFeedback<ThrowOnError extends boolean = true>(
-  options: Options<FeedbackSendPageFeedbackOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PageFeedbackCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<FeedbackSendPageFeedbackResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<FeedbackSendPageFeedbackResponses, ThrowOnError>
+  >(
+    apiClient<FeedbackSendPageFeedbackResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/feedback",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<FeedbackSendPageFeedbackResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,22 +5,23 @@
 
 import * as z from "zod";
 
-export const phenomenonSchema = z
-  .enum([
-    "thunderstorm",
-    "hail",
-    "heavy_rain",
-    "tropical_cyclone",
-    "strong_surface_wind",
-    "gusts",
-    "squall",
-    "sandstorm",
-    "duststorm",
-    "freezing_precipitation",
-    "snow",
-    "frost",
-    "wind_shear",
-  ])
-  .describe(
-    "Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the\none a wind-shear warning is about."
-  );
+/**
+ * Phenomenon
+ * Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the
+ * one a wind-shear warning is about.
+ */
+export const phenomenonSchema = z.enum([
+  "thunderstorm",
+  "hail",
+  "heavy_rain",
+  "tropical_cyclone",
+  "strong_surface_wind",
+  "gusts",
+  "squall",
+  "sandstorm",
+  "duststorm",
+  "freezing_precipitation",
+  "snow",
+  "frost",
+  "wind_shear",
+]);

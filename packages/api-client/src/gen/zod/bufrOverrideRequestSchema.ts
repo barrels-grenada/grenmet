@@ -5,11 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * BufrOverrideRequest
+ */
 export const bufrOverrideRequestSchema = z.object({
-  reason: z
-    .string()
-    .max(1000)
-    .describe(
-      "Why a failed or mismatched BUFR check may be sent anyway. Required: 10 to 500 characters after cleaning."
-    ),
+  /**
+   * Reason
+   * Why a failed or mismatched BUFR check may be sent anyway. Required: 10 to 500 characters after cleaning.
+   */
+  reason: z.string().max(1000),
 });

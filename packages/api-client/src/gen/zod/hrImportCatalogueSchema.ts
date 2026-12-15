@@ -9,28 +9,40 @@ import { catalogueApplySchema } from "./catalogueApplySchema.js";
 import { cataloguePreviewSchema } from "./cataloguePreviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CataloguePreview
+ */
 export const hrImportCatalogueStatus200Schema = cataloguePreviewSchema;
 
-export const hrImportCatalogueStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportCatalogueStatus401Schema = apiErrorSchema;
 
-export const hrImportCatalogueStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportCatalogueStatus403Schema = apiErrorSchema;
 
-export const hrImportCatalogueStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportCatalogueStatus404Schema = apiErrorSchema;
 
-export const hrImportCatalogueStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportCatalogueStatus409Schema = apiErrorSchema;
 
-export const hrImportCatalogueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrImportCatalogueStatus422Schema = validationErrorResponseSchema;
 
 export const hrImportCatalogueResponseSchema = hrImportCatalogueStatus200Schema;
 
@@ -42,4 +54,7 @@ export const hrImportCatalogueErrorSchema = z.union([
   hrImportCatalogueStatus422Schema,
 ]);
 
+/**
+ * CatalogueApply
+ */
 export const hrImportCatalogueBodySchema = catalogueApplySchema;

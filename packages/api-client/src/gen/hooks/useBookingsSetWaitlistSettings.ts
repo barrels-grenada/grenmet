@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsSetWaitlistSettings } from "../clients/bookingsSetWaitlistSettings.js";
-import type {
-  BookingsSetWaitlistSettingsOptions,
-  BookingsSetWaitlistSettingsStatus200,
-  BookingsSetWaitlistSettingsStatus400,
-  BookingsSetWaitlistSettingsStatus401,
-  BookingsSetWaitlistSettingsStatus403,
-  BookingsSetWaitlistSettingsStatus404,
-  BookingsSetWaitlistSettingsStatus409,
-  BookingsSetWaitlistSettingsStatus422,
-} from "../models/BookingsSetWaitlistSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistSettings } from "../models/BookingWaitlistSettings.js";
+import type { BookingWaitlistSettingsUpdate } from "../models/BookingWaitlistSettingsUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsSetWaitlistSettingsOptions = {
+  body: BookingWaitlistSettingsUpdate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsSetWaitlistSettingsMutationKey = () =>
   [{ url: "/api/v1/bookings/org/waitlist/settings" }] as const;
 
 export function bookingsSetWaitlistSettingsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsSetWaitlistSettingsMutationKey();
   return mutationOptions<
-    BookingsSetWaitlistSettingsStatus200,
+    BookingWaitlistSettings,
     ResponseErrorConfig<
-      | BookingsSetWaitlistSettingsStatus400
-      | BookingsSetWaitlistSettingsStatus401
-      | BookingsSetWaitlistSettingsStatus403
-      | BookingsSetWaitlistSettingsStatus404
-      | BookingsSetWaitlistSettingsStatus409
-      | BookingsSetWaitlistSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsSetWaitlistSettingsOptions,
     TContext
@@ -57,27 +63,36 @@ export function bookingsSetWaitlistSettingsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/bookings/org/waitlist/settings`
  * @description Off by default. Off stops new joins and new mails; entries held stay and resume if it is switched on again before their date ends.
  * @summary Switch the waitlist on or off
- * {@link /api/v1/bookings/org/waitlist/settings}
  */
 export function useBookingsSetWaitlistSettings<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsSetWaitlistSettingsStatus200,
+      BookingWaitlistSettings,
       ResponseErrorConfig<
-        | BookingsSetWaitlistSettingsStatus400
-        | BookingsSetWaitlistSettingsStatus401
-        | BookingsSetWaitlistSettingsStatus403
-        | BookingsSetWaitlistSettingsStatus404
-        | BookingsSetWaitlistSettingsStatus409
-        | BookingsSetWaitlistSettingsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsSetWaitlistSettingsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useBookingsSetWaitlistSettings<TContext>(
   const baseOptions = bookingsSetWaitlistSettingsMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsSetWaitlistSettingsStatus200,
+    BookingWaitlistSettings,
     ResponseErrorConfig<
-      | BookingsSetWaitlistSettingsStatus400
-      | BookingsSetWaitlistSettingsStatus401
-      | BookingsSetWaitlistSettingsStatus403
-      | BookingsSetWaitlistSettingsStatus404
-      | BookingsSetWaitlistSettingsStatus409
-      | BookingsSetWaitlistSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsSetWaitlistSettingsOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsSetWaitlistSettingsStatus200,
+    BookingWaitlistSettings,
     ResponseErrorConfig<
-      | BookingsSetWaitlistSettingsStatus400
-      | BookingsSetWaitlistSettingsStatus401
-      | BookingsSetWaitlistSettingsStatus403
-      | BookingsSetWaitlistSettingsStatus404
-      | BookingsSetWaitlistSettingsStatus409
-      | BookingsSetWaitlistSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsSetWaitlistSettingsOptions,
     TContext
@@ -122,14 +137,14 @@ export function useBookingsSetWaitlistSettings<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsSetWaitlistSettingsStatus200,
+    BookingWaitlistSettings,
     ResponseErrorConfig<
-      | BookingsSetWaitlistSettingsStatus400
-      | BookingsSetWaitlistSettingsStatus401
-      | BookingsSetWaitlistSettingsStatus403
-      | BookingsSetWaitlistSettingsStatus404
-      | BookingsSetWaitlistSettingsStatus409
-      | BookingsSetWaitlistSettingsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsSetWaitlistSettingsOptions,
     TContext

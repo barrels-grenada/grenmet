@@ -8,26 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const hrApproveStaffRegistrationPathUserIdSchema = z.uuid();
 
+/**
+ * Message
+ */
 export const hrApproveStaffRegistrationStatus200Schema = messageSchema;
 
-export const hrApproveStaffRegistrationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveStaffRegistrationStatus401Schema = apiErrorSchema;
 
-export const hrApproveStaffRegistrationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveStaffRegistrationStatus403Schema = apiErrorSchema;
 
-export const hrApproveStaffRegistrationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveStaffRegistrationStatus404Schema = apiErrorSchema;
 
-export const hrApproveStaffRegistrationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveStaffRegistrationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrApproveStaffRegistrationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrApproveStaffRegistrationResponseSchema =
   hrApproveStaffRegistrationStatus200Schema;
@@ -41,5 +61,5 @@ export const hrApproveStaffRegistrationErrorSchema = z.union([
 ]);
 
 export const hrApproveStaffRegistrationPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrApproveStaffRegistrationPathUserIdSchema,
 });

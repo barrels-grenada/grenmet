@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetMyTimesheetsOptions,
-  HrGetMyTimesheetsResponses,
-} from "../models/HrGetMyTimesheets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimesheetListPublic } from "../models/TimesheetListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMyTimesheetsResponses = {
+  "200": TimesheetListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/timesheets/me`
  * @description Return timesheets for the current user.
  * @summary List my timesheets
- * {@link /api/v1/hr/timesheets/me}
  */
 export function hrGetMyTimesheets<ThrowOnError extends boolean = true>(
-  options: Options<HrGetMyTimesheetsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetMyTimesheetsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetMyTimesheetsResponses, ThrowOnError>>(
+    apiClient<HrGetMyTimesheetsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/timesheets/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetMyTimesheetsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

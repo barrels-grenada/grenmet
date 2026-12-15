@@ -1,9 +1,10 @@
 """Permission management endpoints.
 
-All endpoints require superuser privileges. Creating a permission defines a key that
-roles can carry, so it is a role definition write (ADR-0070 section 3): it also needs
-the admin console's recent step-up (``StepUpAdminUser``). No other client creates
-permissions, so the GMS portal exemption of ``/auth/roles`` does not apply.
+Reads require superuser privileges. Creating a permission defines a key that roles can
+carry, so it is a role definition write (ADR-0070 section 3): it needs the global key
+``auth.permissions.create`` (a superuser holds it) and the admin console's recent
+step-up (#3424 B3). No other client creates permissions, so the GMS portal exemption of
+``/auth/roles`` does not apply.
 """
 
 import uuid
@@ -14,22 +15,25 @@ from fastapi import APIRouter, Depends, status
 from src.auth import admin_service, service
 from src.auth.constants import ERROR_PERMISSION_NOT_FOUND
 from src.auth.dependencies import get_current_active_superuser
+from src.auth.models import User
 from src.auth.schemas import PermissionCreate, PermissionPublic
-from src.dependencies import SessionDep, StepUpAdminUser
+from src.dependencies import SessionDep, require_global_permission_step_up
 from src.exceptions import NotFoundError
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
 from src.pagination import PaginatedResponse, PaginationParams, get_pagination_params
 
-router = APIRouter(
-    prefix="/auth/permissions",
-    tags=["permissions"],
-    dependencies=[Depends(get_current_active_superuser)],
-)
+router = APIRouter(prefix="/auth/permissions", tags=["permissions"])
+
+PermissionCreator = Annotated[
+    User, Depends(require_global_permission_step_up("auth.permissions.create"))
+]
+_SUPERUSER = [Depends(get_current_active_superuser)]
 
 
 @router.get(
     "",
+    dependencies=_SUPERUSER,
     response_model=PaginatedResponse[PermissionPublic],
     summary="List permissions",
     description="Return permissions (superuser only).",
@@ -58,6 +62,7 @@ async def read_permissions(
 
 @router.get(
     "/{permission_id}",
+    dependencies=_SUPERUSER,
     response_model=PermissionPublic,
     summary="Get permission by ID",
     description="Return a permission by ID (superuser only).",
@@ -84,8 +89,9 @@ async def read_permission(session: SessionDep, permission_id: uuid.UUID) -> Any:
     status_code=status.HTTP_201_CREATED,
     summary="Create permission",
     description=(
-        "Create a permission (superuser only, on an admin console session that "
-        "stepped up in the last few minutes; otherwise 403 `step_up_required`)."
+        "Create a permission. Needs auth.permissions.create (a superuser holds it) "
+        "on an admin console session that stepped up in the last few minutes; "
+        "otherwise 403 `step_up_required`."
     ),
     responses={
         **AUTHENTICATED,
@@ -95,7 +101,7 @@ async def read_permission(session: SessionDep, permission_id: uuid.UUID) -> Any:
 async def create_permission(
     *,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: PermissionCreator,
     permission_in: PermissionCreate,
 ) -> Any:
     # The admin service writes the permission_create audit entry in the same

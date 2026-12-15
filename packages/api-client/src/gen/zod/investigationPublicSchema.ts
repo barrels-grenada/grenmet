@@ -8,26 +8,86 @@ import { investigationFactorPublicSchema } from "./investigationFactorPublicSche
 import { investigationStatusSchema } from "./investigationStatusSchema.js";
 import { whyStepSchema } from "./whyStepSchema.js";
 
+/**
+ * InvestigationPublic
+ */
 export const investigationPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Case Id
+   */
   case_id: z.string(),
-  status: investigationStatusSchema.describe(
-    "``not_needed`` is a recorded decision (with a reason) that no investigation\nis required; it lets a case move on to actions like an approved one does."
-  ),
-  what_happened: z.union([z.string(), z.null()]),
-  unsafe_acts: z.union([z.string(), z.null()]),
-  unsafe_conditions: z.union([z.string(), z.null()]),
+  /**
+   * InvestigationStatus
+   * ``not_needed`` is a recorded decision (with a reason) that no investigation
+   * is required; it lets a case move on to actions like an approved one does.
+   */
+  status: investigationStatusSchema,
+  /**
+   * What Happened
+   */
+  what_happened: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Unsafe Acts
+   */
+  unsafe_acts: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Unsafe Conditions
+   */
+  unsafe_conditions: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Why Steps
+   */
   why_steps: z.array(whyStepSchema),
-  root_cause: z.union([z.string(), z.null()]),
+  /**
+   * Root Cause
+   */
+  root_cause: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Contributing Factors
+   */
   contributing_factors: z.array(investigationFactorPublicSchema),
-  no_investigation_reason: z.union([z.string(), z.null()]),
-  return_reason: z.union([z.string(), z.null()]),
-  returned_by: z.union([z.uuid(), z.null()]),
-  returned_at: z.union([z.iso.datetime(), z.null()]),
-  submitted_by: z.union([z.uuid(), z.null()]),
-  submitted_at: z.union([z.iso.datetime(), z.null()]),
-  decided_by: z.union([z.uuid(), z.null()]),
-  decided_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * No Investigation Reason
+   */
+  no_investigation_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Return Reason
+   */
+  return_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Returned By
+   */
+  returned_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Returned At
+   */
+  returned_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Submitted By
+   */
+  submitted_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Decided By
+   */
+  decided_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Decided At
+   */
+  decided_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

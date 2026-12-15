@@ -248,7 +248,7 @@ async def list_authored(
 
 async def actor_names(
     main_session: AsyncSession,
-    rows: list[ProductRevision] | list[AviationDraftRevision],
+    rows: list[ProductRevision] | list[AviationDraftRevision] | list[AviationDraft],
 ) -> dict[str, str]:
     """Names for the actors of history rows, looked up in the main database.
 
@@ -317,6 +317,12 @@ async def product_history_rows(
         )
         for row in rows
     ]
+
+
+async def aviation_draft_names(rows: list[AviationDraft]) -> dict[str, str]:
+    """Names for the actors of aviation drafts, looked up in the main database."""
+    async with async_session_factory() as main_session:
+        return await actor_names(main_session, rows)
 
 
 async def aviation_history_rows(
@@ -557,7 +563,8 @@ async def save_aviation_draft(
             "content": content,
             "revision": body.expected_revision + 1,
             "actor_id": str(actor.id),
-            "actor_name": actor.full_name or actor.email,
+            # Id only (#3423): the name is looked up when the draft is shown.
+            "actor_name": None,
             "updated_at": now,
         }
         if previous is None:

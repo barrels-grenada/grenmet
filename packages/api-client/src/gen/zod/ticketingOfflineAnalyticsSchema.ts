@@ -5,19 +5,23 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingOfflineAnalytics
+ */
 export const ticketingOfflineAnalyticsSchema = z.object({
-  synced_late: z
-    .int()
-    .describe(
-      "Admissions made without a connection and sent to the server later."
-    ),
-  conflicts: z
-    .int()
-    .describe(
-      "Offline scans the server could not record as an admission: the ticket was already in, void, unknown or the event had closed."
-    ),
-  longest_delay_seconds: z
-    .union([z.int(), z.null()])
-    .optional()
-    .describe("The longest wait between an offline admission and its sync."),
+  /**
+   * Synced Late
+   * Admissions made without a connection and sent to the server later.
+   */
+  synced_late: z.int(),
+  /**
+   * Conflicts
+   * Offline scans the server could not record as an admission: the ticket was already in, void, unknown or the event had closed.
+   */
+  conflicts: z.int(),
+  /**
+   * Longest Delay Seconds
+   * The longest wait between an offline admission and its sync.
+   */
+  longest_delay_seconds: z.union([z.int(), z.null().nullable()]).optional(),
 });

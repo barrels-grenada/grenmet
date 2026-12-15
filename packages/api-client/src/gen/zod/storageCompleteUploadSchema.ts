@@ -8,37 +8,59 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { storedFileSchema } from "./storedFileSchema.js";
 
+/**
+ * Upload Id
+ */
 export const storageCompleteUploadPathUploadIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the upload belongs to (active member).
+ */
 export const storageCompleteUploadHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe("Id of the organisation the upload belongs to (active member).");
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * StoredFile
+ */
 export const storageCompleteUploadStatus200Schema = storedFileSchema;
 
-export const storageCompleteUploadStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCompleteUploadStatus400Schema = apiErrorSchema;
 
-export const storageCompleteUploadStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCompleteUploadStatus401Schema = apiErrorSchema;
 
-export const storageCompleteUploadStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCompleteUploadStatus403Schema = apiErrorSchema;
 
-export const storageCompleteUploadStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCompleteUploadStatus404Schema = apiErrorSchema;
 
-export const storageCompleteUploadStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storageCompleteUploadStatus409Schema = apiErrorSchema;
 
 export const storageCompleteUploadStatus422Schema = z.unknown();
 
+/**
+ * Response 429 Storagecompleteupload
+ */
 export const storageCompleteUploadStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -61,12 +83,10 @@ export const storageCompleteUploadErrorSchema = z.union([
 ]);
 
 export const storageCompleteUploadPathSchema = z.object({
-  upload_id: z.uuid(),
+  upload_id: storageCompleteUploadPathUploadIdSchema,
 });
 
 export const storageCompleteUploadHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the upload belongs to (active member)."),
+  "X-Barrels-Organisation":
+    storageCompleteUploadHeaderXBarrelsOrganisationSchema,
 });

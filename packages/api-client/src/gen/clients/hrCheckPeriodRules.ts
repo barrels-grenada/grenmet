@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCheckPeriodRulesOptions,
-  HrCheckPeriodRulesResponses,
-} from "../models/HrCheckPeriodRules.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleCheckPublic } from "../models/RosterRuleCheckPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCheckPeriodRulesResponses = {
+  "200": RosterRuleCheckPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/periods/{period_id}/rule-check`
  * @description Return the roster rule breaches in a roster period (consecutive shifts, days off, daily and weekly hours, weekends, Monday-to-Friday pattern). Neighbouring published periods are included so runs crossing the edge are seen; staff not covered by the union agreement are not checked. Requires roster.view.
  * @summary Check a roster period against department rules
- * {@link /api/v1/hr/rosters/periods/:period_id/rule-check}
  */
 export function hrCheckPeriodRules<ThrowOnError extends boolean = true>(
-  options: Options<HrCheckPeriodRulesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCheckPeriodRulesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCheckPeriodRulesResponses, ThrowOnError>>(
+    apiClient<HrCheckPeriodRulesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/periods/{period_id}/rule-check",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCheckPeriodRulesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

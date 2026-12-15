@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ModelsListOrganisationsOptions,
-  ModelsListOrganisationsResponses,
-} from "../models/ModelsListOrganisations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GuidanceOrganisationPublic } from "../models/GuidanceOrganisationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsListOrganisationsResponses = {
+  "200": GuidanceOrganisationPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/models/organisations`
  * @description Active memberships of the signed-in account (GMS Dashboard or account session) with entitlement and the latest access-request status.
  * @summary The caller's organisations and their GMS Dashboard standing
- * {@link /api/v1/models/organisations}
  */
 export function modelsListOrganisations<ThrowOnError extends boolean = true>(
-  options: Options<ModelsListOrganisationsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<ModelsListOrganisationsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ModelsListOrganisationsResponses, ThrowOnError>
+  >(
+    apiClient<ModelsListOrganisationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/models/organisations",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ModelsListOrganisationsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

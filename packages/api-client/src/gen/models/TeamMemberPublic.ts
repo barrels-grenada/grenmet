@@ -8,7 +8,6 @@ import type { TeamMemberGrantPublic } from "./TeamMemberGrantPublic.js";
 
 /**
  * @description A roster row for team managers. Display name only; never an email.
- * @type object
  */
 export type TeamMemberPublic = {
   membership_id: string;

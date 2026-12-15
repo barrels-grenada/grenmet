@@ -9,24 +9,45 @@ import { qcDecisionBodySchema } from "./qcDecisionBodySchema.js";
 import { registerObservationReadSchema } from "./registerObservationReadSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Observation Id
+ */
 export const eregisterRejectRegisterObservationPathObservationIdSchema =
   z.uuid();
 
+/**
+ * RegisterObservationRead
+ */
 export const eregisterRejectRegisterObservationStatus200Schema =
   registerObservationReadSchema;
 
-export const eregisterRejectRegisterObservationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterRejectRegisterObservationStatus401Schema = apiErrorSchema;
 
-export const eregisterRejectRegisterObservationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterRejectRegisterObservationStatus403Schema = apiErrorSchema;
 
-export const eregisterRejectRegisterObservationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterRejectRegisterObservationStatus404Schema = apiErrorSchema;
 
-export const eregisterRejectRegisterObservationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterRejectRegisterObservationStatus409Schema = apiErrorSchema;
 
+/**
+ * Response 422 Eregisterrejectregisterobservation
+ */
 export const eregisterRejectRegisterObservationStatus422Schema = z.union([
   apiErrorSchema,
   validationErrorResponseSchema,
@@ -43,10 +64,13 @@ export const eregisterRejectRegisterObservationErrorSchema = z.union([
   eregisterRejectRegisterObservationStatus422Schema,
 ]);
 
-export const eregisterRejectRegisterObservationBodySchema = qcDecisionBodySchema
-  .optional()
-  .describe("Optional QC decision. An absent body and null are both accepted.");
+/**
+ * QcDecisionBody
+ * Optional QC decision. An absent body and null are both accepted.
+ */
+export const eregisterRejectRegisterObservationBodySchema =
+  qcDecisionBodySchema.optional();
 
 export const eregisterRejectRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterRejectRegisterObservationPathObservationIdSchema,
 });

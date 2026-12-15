@@ -11,14 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetTrainingEmployees } from "../clients/hrGetTrainingEmployees.js";
-import type {
-  HrGetTrainingEmployeesOptions,
-  HrGetTrainingEmployeesStatus200,
-  HrGetTrainingEmployeesStatus401,
-  HrGetTrainingEmployeesStatus403,
-  HrGetTrainingEmployeesStatus422,
-} from "../models/HrGetTrainingEmployees.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TrainingEmployeeList } from "../models/TrainingEmployeeList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetTrainingEmployeesOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    organisation_id: string;
+    search?: string;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const hrGetTrainingEmployeesQueryKey = ({
   query,
@@ -28,25 +37,24 @@ export const hrGetTrainingEmployeesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrGetTrainingEmployeesQueryKey = ReturnType<
+export type HrGetTrainingEmployeesQueryKey = ReturnType<
   typeof hrGetTrainingEmployeesQueryKey
 >;
 
 export function hrGetTrainingEmployeesQueryOptions(
   { query }: HrGetTrainingEmployeesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetTrainingEmployeesQueryKey({ query });
   return queryOptions<
-    HrGetTrainingEmployeesStatus200,
-    ResponseErrorConfig<
-      | HrGetTrainingEmployeesStatus401
-      | HrGetTrainingEmployeesStatus403
-      | HrGetTrainingEmployeesStatus422
-    >,
-    HrGetTrainingEmployeesStatus200,
+    TrainingEmployeeList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    TrainingEmployeeList,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +70,13 @@ export function hrGetTrainingEmployeesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/training-employees`
  * @description Scoped employee search for training history. Employees can find themselves; managers can find employees within their active grants.
  * @summary Find employees within training access
- * {@link /api/v1/hr/training-employees}
  */
 export function useHrGetTrainingEmployees<
-  TData = HrGetTrainingEmployeesStatus200,
-  TQueryData = HrGetTrainingEmployeesStatus200,
+  TData = TrainingEmployeeList,
+  TQueryData = TrainingEmployeeList,
   TQueryKey extends QueryKey = HrGetTrainingEmployeesQueryKey,
 >(
   {
@@ -81,19 +89,24 @@ export function useHrGetTrainingEmployees<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetTrainingEmployeesStatus200,
-        ResponseErrorConfig<
-          | HrGetTrainingEmployeesStatus401
-          | HrGetTrainingEmployeesStatus403
-          | HrGetTrainingEmployeesStatus422
-        >,
+        TrainingEmployeeList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +127,8 @@ export function useHrGetTrainingEmployees<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetTrainingEmployeesStatus401
-      | HrGetTrainingEmployeesStatus403
-      | HrGetTrainingEmployeesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

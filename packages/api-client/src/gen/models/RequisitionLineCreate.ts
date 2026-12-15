@@ -5,14 +5,11 @@
 
 export type RequisitionLineCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   item_id: string;
   /**
    * @maximum 1000000
-   * @type integer
    */
   quantity: number;
 };

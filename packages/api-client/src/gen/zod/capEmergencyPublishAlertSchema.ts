@@ -9,26 +9,40 @@ import { capEmergencyPublishSchema } from "./capEmergencyPublishSchema.js";
 import { capPublishPublicSchema } from "./capPublishPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Alert Id
+ */
 export const capEmergencyPublishAlertPathAlertIdSchema = z.uuid();
 
+/**
+ * CapPublishPublic
+ */
 export const capEmergencyPublishAlertStatus200Schema = capPublishPublicSchema;
 
-export const capEmergencyPublishAlertStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capEmergencyPublishAlertStatus401Schema = apiErrorSchema;
 
-export const capEmergencyPublishAlertStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capEmergencyPublishAlertStatus403Schema = apiErrorSchema;
 
-export const capEmergencyPublishAlertStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capEmergencyPublishAlertStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capEmergencyPublishAlertStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capEmergencyPublishAlertResponseSchema =
   capEmergencyPublishAlertStatus200Schema;
@@ -40,8 +54,11 @@ export const capEmergencyPublishAlertErrorSchema = z.union([
   capEmergencyPublishAlertStatus422Schema,
 ]);
 
+/**
+ * CapEmergencyPublish
+ */
 export const capEmergencyPublishAlertBodySchema = capEmergencyPublishSchema;
 
 export const capEmergencyPublishAlertPathSchema = z.object({
-  alert_id: z.uuid(),
+  alert_id: capEmergencyPublishAlertPathAlertIdSchema,
 });

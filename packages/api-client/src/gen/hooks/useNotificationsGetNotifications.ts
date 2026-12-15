@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { notificationsGetNotifications } from "../clients/notificationsGetNotifications.js";
-import type {
-  NotificationsGetNotificationsOptions,
-  NotificationsGetNotificationsStatus200,
-  NotificationsGetNotificationsStatus401,
-  NotificationsGetNotificationsStatus403,
-  NotificationsGetNotificationsStatus422,
-} from "../models/NotificationsGetNotifications.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseNotificationPublic } from "../models/PaginatedResponseNotificationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsGetNotificationsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    unread?: boolean;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const notificationsGetNotificationsQueryKey = ({
   query,
 }: Omit<NotificationsGetNotificationsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/notifications" }, ...(query ? [query] : [])] as const;
 
-type NotificationsGetNotificationsQueryKey = ReturnType<
+export type NotificationsGetNotificationsQueryKey = ReturnType<
   typeof notificationsGetNotificationsQueryKey
 >;
 
 export function notificationsGetNotificationsQueryOptions(
   { query }: NotificationsGetNotificationsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = notificationsGetNotificationsQueryKey({ query });
   return queryOptions<
-    NotificationsGetNotificationsStatus200,
-    ResponseErrorConfig<
-      | NotificationsGetNotificationsStatus401
-      | NotificationsGetNotificationsStatus403
-      | NotificationsGetNotificationsStatus422
-    >,
-    NotificationsGetNotificationsStatus200,
+    PaginatedResponseNotificationPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaginatedResponseNotificationPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +66,13 @@ export function notificationsGetNotificationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/notifications`
  * @description The signed-in person's in-app notifications, newest first.
  * @summary Read my notifications
- * {@link /api/v1/notifications}
  */
 export function useNotificationsGetNotifications<
-  TData = NotificationsGetNotificationsStatus200,
-  TQueryData = NotificationsGetNotificationsStatus200,
+  TData = PaginatedResponseNotificationPublic,
+  TQueryData = PaginatedResponseNotificationPublic,
   TQueryKey extends QueryKey = NotificationsGetNotificationsQueryKey,
 >(
   {
@@ -78,19 +85,24 @@ export function useNotificationsGetNotifications<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        NotificationsGetNotificationsStatus200,
-        ResponseErrorConfig<
-          | NotificationsGetNotificationsStatus401
-          | NotificationsGetNotificationsStatus403
-          | NotificationsGetNotificationsStatus422
-        >,
+        PaginatedResponseNotificationPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,14 +124,8 @@ export function useNotificationsGetNotifications<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | NotificationsGetNotificationsStatus401
-      | NotificationsGetNotificationsStatus403
-      | NotificationsGetNotificationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

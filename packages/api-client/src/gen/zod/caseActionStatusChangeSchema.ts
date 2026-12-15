@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { caseActionStatusSchema } from "./caseActionStatusSchema.js";
 
+/**
+ * CaseActionStatusChange
+ */
 export const caseActionStatusChangeSchema = z.object({
+  /**
+   * CaseActionStatus
+   */
   status: caseActionStatusSchema,
 });

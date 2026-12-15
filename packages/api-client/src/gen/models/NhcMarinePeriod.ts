@@ -5,17 +5,14 @@
 
 /**
  * @description One forecast period of an Offshore Waters zone; speeds in knots, seas in feet as NHC states them.
- * @type object
  */
 export type NhcMarinePeriod = {
   /**
    * @maxLength 40
-   * @type string
    */
   label: string;
   /**
    * @maxLength 2000
-   * @type string
    */
   text: string;
   wind_direction_from?: string | null;

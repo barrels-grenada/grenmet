@@ -11,37 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { paymentsSaveMerchantAccount } from "../clients/paymentsSaveMerchantAccount.js";
-import type {
-  PaymentsSaveMerchantAccountOptions,
-  PaymentsSaveMerchantAccountStatus200,
-  PaymentsSaveMerchantAccountStatus400,
-  PaymentsSaveMerchantAccountStatus401,
-  PaymentsSaveMerchantAccountStatus403,
-  PaymentsSaveMerchantAccountStatus404,
-  PaymentsSaveMerchantAccountStatus409,
-  PaymentsSaveMerchantAccountStatus422,
-  PaymentsSaveMerchantAccountStatus503,
-} from "../models/PaymentsSaveMerchantAccount.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MerchantAccountPublic } from "../models/MerchantAccountPublic.js";
+import type { MerchantAccountUpsert } from "../models/MerchantAccountUpsert.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsSaveMerchantAccountOptions = {
+  body: MerchantAccountUpsert;
+  path: {
+    provider: "wipay";
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const paymentsSaveMerchantAccountMutationKey = () =>
   [{ url: "/api/v1/payments/org/merchant-accounts/:provider" }] as const;
 
 export function paymentsSaveMerchantAccountMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = paymentsSaveMerchantAccountMutationKey();
   return mutationOptions<
-    PaymentsSaveMerchantAccountStatus200,
+    MerchantAccountPublic,
     ResponseErrorConfig<
-      | PaymentsSaveMerchantAccountStatus400
-      | PaymentsSaveMerchantAccountStatus401
-      | PaymentsSaveMerchantAccountStatus403
-      | PaymentsSaveMerchantAccountStatus404
-      | PaymentsSaveMerchantAccountStatus409
-      | PaymentsSaveMerchantAccountStatus422
-      | PaymentsSaveMerchantAccountStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     PaymentsSaveMerchantAccountOptions,
     TContext
@@ -60,28 +67,37 @@ export function paymentsSaveMerchantAccountMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts.
+ * `PUT /api/v1/payments/org/merchant-accounts/{provider}`
+ * @description Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts. Needs a fresh "Confirm it's you" on the session (`POST /auth/users/me/confirm`, within AUTH_STEP_UP_MAX_AGE_MINUTES); 403 `recent_sign_in_required` otherwise.
  * @summary Save the business's own WiPay account
- * {@link /api/v1/payments/org/merchant-accounts/:provider}
  */
 export function usePaymentsSaveMerchantAccount<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      PaymentsSaveMerchantAccountStatus200,
+      MerchantAccountPublic,
       ResponseErrorConfig<
-        | PaymentsSaveMerchantAccountStatus400
-        | PaymentsSaveMerchantAccountStatus401
-        | PaymentsSaveMerchantAccountStatus403
-        | PaymentsSaveMerchantAccountStatus404
-        | PaymentsSaveMerchantAccountStatus409
-        | PaymentsSaveMerchantAccountStatus422
-        | PaymentsSaveMerchantAccountStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | unknown
       >,
       PaymentsSaveMerchantAccountOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,30 +109,30 @@ export function usePaymentsSaveMerchantAccount<TContext>(
   const baseOptions = paymentsSaveMerchantAccountMutationOptions(
     config
   ) as UseMutationOptions<
-    PaymentsSaveMerchantAccountStatus200,
+    MerchantAccountPublic,
     ResponseErrorConfig<
-      | PaymentsSaveMerchantAccountStatus400
-      | PaymentsSaveMerchantAccountStatus401
-      | PaymentsSaveMerchantAccountStatus403
-      | PaymentsSaveMerchantAccountStatus404
-      | PaymentsSaveMerchantAccountStatus409
-      | PaymentsSaveMerchantAccountStatus422
-      | PaymentsSaveMerchantAccountStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     PaymentsSaveMerchantAccountOptions,
     TContext
   >;
 
   return useMutation<
-    PaymentsSaveMerchantAccountStatus200,
+    MerchantAccountPublic,
     ResponseErrorConfig<
-      | PaymentsSaveMerchantAccountStatus400
-      | PaymentsSaveMerchantAccountStatus401
-      | PaymentsSaveMerchantAccountStatus403
-      | PaymentsSaveMerchantAccountStatus404
-      | PaymentsSaveMerchantAccountStatus409
-      | PaymentsSaveMerchantAccountStatus422
-      | PaymentsSaveMerchantAccountStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     PaymentsSaveMerchantAccountOptions,
     TContext
@@ -128,15 +144,15 @@ export function usePaymentsSaveMerchantAccount<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    PaymentsSaveMerchantAccountStatus200,
+    MerchantAccountPublic,
     ResponseErrorConfig<
-      | PaymentsSaveMerchantAccountStatus400
-      | PaymentsSaveMerchantAccountStatus401
-      | PaymentsSaveMerchantAccountStatus403
-      | PaymentsSaveMerchantAccountStatus404
-      | PaymentsSaveMerchantAccountStatus409
-      | PaymentsSaveMerchantAccountStatus422
-      | PaymentsSaveMerchantAccountStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     PaymentsSaveMerchantAccountOptions,
     TContext

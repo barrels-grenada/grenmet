@@ -6,7 +6,6 @@
 export type BookingClaimCreate = {
   /**
    * @description Bookings from `GET /bookings/me/claimable`. Claiming a booking links the business's record of the caller to the account, so every booking the business holds under the same address then appears in My bookings.
-   * @type array
    */
   booking_ids: string[];
 };

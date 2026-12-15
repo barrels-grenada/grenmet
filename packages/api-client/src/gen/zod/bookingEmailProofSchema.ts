@@ -5,9 +5,17 @@
 
 import * as z from "zod";
 
+/**
+ * BookingEmailProof
+ */
 export const bookingEmailProofSchema = z.object({
-  proof: z
-    .string()
-    .describe("Send as `email_proof` when creating the booking."),
+  /**
+   * Proof
+   * Send as `email_proof` when creating the booking.
+   */
+  proof: z.string(),
+  /**
+   * Expires In Seconds
+   */
   expires_in_seconds: z.int(),
 });

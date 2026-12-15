@@ -589,16 +589,80 @@ function disarmOpenPromotion() {
   }
 }
 
+export const ARM_ATTEMPTS = 6;
+export const ARM_RETRY_MS = 30_000;
+// GitHub refuses enablePullRequestAutoMerge while the PR's checks are still
+// being created or are pending ("Pull request is in unstable status", #3734).
+// That clears by itself, so it is retried; every other error is final.
+const ARM_RETRYABLE = /unstable status|unknown mergeable/iu;
+// With every required check already green GitHub has nothing to wait for and
+// refuses auto-merge: the PR is mergeable now.
+const ARM_CLEAN = /clean status/iu;
+
+/** "armed", "merged" (gh merged it at once) or "" when neither. */
+const armState = (number) => {
+  const view = JSON.parse(
+    gh(["pr", "view", String(number), "--json", "autoMergeRequest,state"])
+  );
+  if (view.state === "MERGED") {
+    return "merged";
+  }
+  return view.autoMergeRequest ? "armed" : "";
+};
+
+const mergeArgs = (number, sha, auto) => [
+  "pr",
+  "merge",
+  String(number),
+  ...(auto ? ["--auto"] : []),
+  "--merge",
+  "--match-head-commit",
+  sha,
+];
+
+/**
+ * Arms auto-merge and proves it is on. Retries while GitHub reports the PR as
+ * not ready yet; a clean PR is merged directly (staging only, and that is what
+ * auto-merge would do). Throws, loudly, when it cannot be armed.
+ */
 function arm(number, sha) {
-  gh([
-    "pr",
-    "merge",
-    String(number),
-    "--auto",
-    "--merge",
-    "--match-head-commit",
-    sha,
-  ]);
+  let lastError;
+  for (let attempt = 1; attempt <= ARM_ATTEMPTS; attempt += 1) {
+    try {
+      gh(mergeArgs(number, sha, true));
+      const state = armState(number);
+      if (state) {
+        return state;
+      }
+      lastError = new Error("gh reported success but autoMergeRequest is null");
+    } catch (error) {
+      lastError = error;
+      const text = String(error.message);
+      if (ARM_CLEAN.test(text)) {
+        // Irreversible, so re-check dev (still green, same tip) first.
+        const check = plan();
+        if (check.skip || check.missing.length > 0 || check.sha !== sha) {
+          throw new Error(
+            `PR #${number} is clean but dev changed or went red before the direct merge: ${check.skip ?? "head moved or Security review missing"}`
+          );
+        }
+        gh(mergeArgs(number, sha, false));
+        console.log(
+          `Promotion PR #${number} was already clean; merged directly.`
+        );
+        return "merged";
+      }
+      if (!ARM_RETRYABLE.test(text)) {
+        break;
+      }
+    }
+    if (attempt < ARM_ATTEMPTS) {
+      deps.sleep(ARM_RETRY_MS);
+    }
+  }
+  const message = `Could not arm auto-merge on promotion PR #${number}: ${String(lastError.message).split("\n")[0]}`;
+  console.log(`::error::${message}`);
+  throw new Error(message);
 }
 
 function upsertPr(planned) {
@@ -680,21 +744,23 @@ function skipIdleSlot() {
   return false;
 }
 
-function main() {
-  assertStagingOnly();
+// Whether this run should go on: the gate, the token and the idle slot.
+function shouldPromote() {
   const decision = gate(process.env);
   if (!decision.run) {
     summary(`Promotion skipped: ${decision.reason}`);
-    return;
+    return false;
   }
   if (process.env.DRY_RUN !== "true" && !process.env.GH_TOKEN) {
     throw new Error(
       "PROMOTE_STAGING_TOKEN is missing. Add a fine-grained token as that repository secret (see docs/operations/staging-promotion-automation.md)."
     );
   }
-  if (process.env.DRY_RUN !== "true" && skipIdleSlot()) {
-    return;
-  }
+  return !(process.env.DRY_RUN !== "true" && skipIdleSlot());
+}
+
+// The first plan, or null when there is nothing to promote.
+function firstPlan() {
   let first;
   try {
     first = plan({ waitForCi: true });
@@ -707,21 +773,12 @@ function main() {
     if (first.disarm) {
       disarmOpenPromotion();
     }
-    return;
+    return null;
   }
-  if (process.env.DRY_RUN === "true") {
-    summary(`${first.title}\n\n${first.body}`);
-    return;
-  }
-  const number = upsertPr(first);
-  if (first.missing.length > 0) {
-    disableAuto(number);
-    summary(
-      `Promotion PR #${number} updated but auto-merge was NOT armed: risk:high PR(s) ${first.missing.map((n) => `#${n}`).join(", ")} lack a Security review section. The owner decides.`
-    );
-    return;
-  }
-  arm(number, first.sha);
+  return first;
+}
+
+function armWithRecheck(number, first) {
   try {
     // Re-check: dev may have moved or gone red while we were arming.
     let armed = first;
@@ -743,7 +800,12 @@ function main() {
         "--body",
         again.body,
       ]);
-      arm(number, again.sha);
+      if (arm(number, again.sha) === "merged") {
+        summary(
+          `Promotion PR #${number} merged at once (head ${again.sha.slice(0, 9)}).`
+        );
+        return;
+      }
       armed = again;
     }
     gh([
@@ -767,6 +829,35 @@ function main() {
     }
     throw error;
   }
+}
+
+function main() {
+  assertStagingOnly();
+  if (!shouldPromote()) return;
+  const first = firstPlan();
+  if (first === null) return;
+  if (process.env.DRY_RUN === "true") {
+    summary(`${first.title}\n\n${first.body}`);
+    return;
+  }
+  const number = upsertPr(first);
+  if (first.missing.length > 0) {
+    disableAuto(number);
+    console.log(
+      `::warning::Promotion PR #${number} was NOT armed: risk:high PR(s) without a Security review need the owner.`
+    );
+    summary(
+      `Promotion PR #${number} updated but auto-merge was NOT armed: risk:high PR(s) ${first.missing.map((n) => `#${n}`).join(", ")} lack a Security review section. The owner decides.`
+    );
+    return;
+  }
+  if (arm(number, first.sha) === "merged") {
+    summary(
+      `Promotion PR #${number} merged at once (head ${first.sha.slice(0, 9)}).`
+    );
+    return;
+  }
+  armWithRecheck(number, first);
 }
 
 export { main };

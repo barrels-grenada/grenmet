@@ -11,16 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportReplaceTimetableTrip } from "../clients/transportReplaceTimetableTrip.js";
-import type {
-  TransportReplaceTimetableTripOptions,
-  TransportReplaceTimetableTripStatus200,
-  TransportReplaceTimetableTripStatus401,
-  TransportReplaceTimetableTripStatus403,
-  TransportReplaceTimetableTripStatus404,
-  TransportReplaceTimetableTripStatus409,
-  TransportReplaceTimetableTripStatus422,
-  TransportReplaceTimetableTripStatus503,
-} from "../models/TransportReplaceTimetableTrip.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableTripInput } from "../models/TimetableTripInput.js";
+import type { TimetableTripView } from "../models/TimetableTripView.js";
+
+type TransportReplaceTimetableTripOptions = {
+  body: TimetableTripInput;
+  path: {
+    version_id: number;
+    trip_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const transportReplaceTimetableTripMutationKey = () =>
   [
@@ -31,19 +34,17 @@ export function transportReplaceTimetableTripMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportReplaceTimetableTripMutationKey();
   return mutationOptions<
-    TransportReplaceTimetableTripStatus200,
+    TimetableTripView,
     ResponseErrorConfig<
-      | TransportReplaceTimetableTripStatus401
-      | TransportReplaceTimetableTripStatus403
-      | TransportReplaceTimetableTripStatus404
-      | TransportReplaceTimetableTripStatus409
-      | TransportReplaceTimetableTripStatus422
-      | TransportReplaceTimetableTripStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportReplaceTimetableTripOptions,
     TContext
@@ -61,27 +62,31 @@ export function transportReplaceTimetableTripMutationOptions<
 }
 
 /**
+ * `PUT /api/v1/transport/timetable/versions/{version_id}/trips/{trip_id}`
  * @description Replaces the trip's details and its full ordered stop list.
  * @summary Replace a trip in a draft
- * {@link /api/v1/transport/timetable/versions/:version_id/trips/:trip_id}
  */
 export function useTransportReplaceTimetableTrip<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportReplaceTimetableTripStatus200,
+      TimetableTripView,
       ResponseErrorConfig<
-        | TransportReplaceTimetableTripStatus401
-        | TransportReplaceTimetableTripStatus403
-        | TransportReplaceTimetableTripStatus404
-        | TransportReplaceTimetableTripStatus409
-        | TransportReplaceTimetableTripStatus422
-        | TransportReplaceTimetableTripStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       TransportReplaceTimetableTripOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,28 +98,18 @@ export function useTransportReplaceTimetableTrip<TContext>(
   const baseOptions = transportReplaceTimetableTripMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportReplaceTimetableTripStatus200,
+    TimetableTripView,
     ResponseErrorConfig<
-      | TransportReplaceTimetableTripStatus401
-      | TransportReplaceTimetableTripStatus403
-      | TransportReplaceTimetableTripStatus404
-      | TransportReplaceTimetableTripStatus409
-      | TransportReplaceTimetableTripStatus422
-      | TransportReplaceTimetableTripStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportReplaceTimetableTripOptions,
     TContext
   >;
 
   return useMutation<
-    TransportReplaceTimetableTripStatus200,
+    TimetableTripView,
     ResponseErrorConfig<
-      | TransportReplaceTimetableTripStatus401
-      | TransportReplaceTimetableTripStatus403
-      | TransportReplaceTimetableTripStatus404
-      | TransportReplaceTimetableTripStatus409
-      | TransportReplaceTimetableTripStatus422
-      | TransportReplaceTimetableTripStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportReplaceTimetableTripOptions,
     TContext
@@ -126,14 +121,9 @@ export function useTransportReplaceTimetableTrip<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportReplaceTimetableTripStatus200,
+    TimetableTripView,
     ResponseErrorConfig<
-      | TransportReplaceTimetableTripStatus401
-      | TransportReplaceTimetableTripStatus403
-      | TransportReplaceTimetableTripStatus404
-      | TransportReplaceTimetableTripStatus409
-      | TransportReplaceTimetableTripStatus422
-      | TransportReplaceTimetableTripStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     TransportReplaceTimetableTripOptions,
     TContext

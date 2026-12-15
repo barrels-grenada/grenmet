@@ -577,18 +577,19 @@ async def test_superuser_on_other_apps_and_sid_less_tokens_needs_step_up(
 async def test_delegated_manager_is_never_asked_for_step_up(
     async_client, db_async: AsyncSession, kind: str
 ) -> None:
-    # ADR-0070 section 6: delegated user.manage assignment is unchanged.
+    # ADR-0070 section 6: delegated assignment (user.roles.assign, split from
+    # user.manage in #3424) is unchanged.
     admin = await make_admin(
         db_async, app_name=None if kind == "sid-less" else kind, superuser=False
     )
     role = Role(name=f"UM_{uuid.uuid4().hex[:8].upper()}")
     role.permissions.append(
         Permission(
-            key="user.manage",
-            action="manage",
-            entity="user",
+            key="user.roles.assign",
+            action="assign",
+            entity="user.roles",
             access="all",
-            description="Manage user accounts",
+            description="Grant ordinary staff roles",
         )
     )
     await db_async.refresh(admin.user, attribute_names=["roles"])
@@ -637,6 +638,11 @@ def _gate_names(dependant: object) -> set[str]:
     call = getattr(dependant, "call", None)
     if call is not None:
         found.add(getattr(call, "__name__", ""))
+        # ``require_global_permission`` returns a closure named ``dependency``: name it
+        # by its factory so a route that was superuser-only and is now keyed (#3424)
+        # still counts as a superuser route.
+        if "require_global_permission." in getattr(call, "__qualname__", ""):
+            found.add("require_global_permission")
     for sub in getattr(dependant, "dependencies", []):
         found |= _gate_names(sub)
     return found
@@ -1324,6 +1330,11 @@ def _admin_write_routes() -> dict[tuple[str, str], set[str]]:
             or "/admin" in path
             or "/hr/setup" in path
             or "is_superuser" in source
+            # The organisations control plane was superuser-only and is keyed now (#3424).
+            or (
+                module[0] == "organisations"
+                and "require_global_permission" in _gate_names(route.dependant)
+            )
         ):
             continue
         body_field = getattr(route, "body_field", None)

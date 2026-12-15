@@ -6,23 +6,24 @@
 import type { EmploymentStatus } from "./EmploymentStatus.js";
 import type { EmploymentType } from "./EmploymentType.js";
 import type { HrMeLeaveBalancePublic } from "./HrMeLeaveBalancePublic.js";
+import type { LeaveType } from "./LeaveType.js";
 
 /**
  * @description The caller's own live employment in one organisation.
- *
  * Leave balances are held per person, not per organisation. A person has at
  * most one employment record, so the balances are those of this employment.
  * They are returned only while the caller has live employment in the
  * requested organisation.
- * @type object
  */
 export type HrMeEmploymentPublic = {
   organisation_id: string;
   status: EmploymentStatus;
   position?: string | null;
+  department_id?: string | null;
   department_name: string;
   employment_type?: EmploymentType | null;
   start_date?: string | null;
   end_date?: string | null;
   leave_balances: HrMeLeaveBalancePublic[];
+  leave_note_required_types: LeaveType[];
 };

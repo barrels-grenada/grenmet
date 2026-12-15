@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * AgeingBucket
+ */
 export const ageingBucketSchema = z.enum([
   "current",
   "days_1_30",

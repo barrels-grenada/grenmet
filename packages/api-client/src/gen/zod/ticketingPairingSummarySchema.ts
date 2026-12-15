@@ -9,22 +9,34 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { ticketingEventSummarySchema } from "./ticketingEventSummarySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TicketingEventSummary
+ */
 export const ticketingPairingSummaryStatus200Schema =
   ticketingEventSummarySchema;
 
-export const ticketingPairingSummaryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingPairingSummaryStatus401Schema = apiErrorSchema;
 
-export const ticketingPairingSummaryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingPairingSummaryStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingPairingSummaryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Ticketingpairingsummary
+ */
 export const ticketingPairingSummaryStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

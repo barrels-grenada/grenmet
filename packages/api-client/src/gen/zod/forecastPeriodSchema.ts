@@ -7,14 +7,41 @@ import * as z from "zod";
 import { forecastConditionSchema } from "./forecastConditionSchema.js";
 import { forecastSourceSchema } from "./forecastSourceSchema.js";
 
+/**
+ * ForecastPeriod
+ */
 export const forecastPeriodSchema = z.object({
+  /**
+   * Date
+   */
   date: z.string(),
+  /**
+   * Valid From
+   */
   valid_from: z.iso.datetime(),
+  /**
+   * Valid To
+   */
   valid_to: z.iso.datetime(),
-  source: z.union([forecastSourceSchema, z.null()]).optional(),
+  source: z.union([forecastSourceSchema, z.null().nullable()]).optional(),
+  /**
+   * Period Key
+   */
   period_key: z.string().optional().default(""),
-  high: z.union([z.number(), z.null()]).optional(),
-  low: z.union([z.number(), z.null()]).optional(),
+  /**
+   * High
+   */
+  high: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Low
+   */
+  low: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Details
+   */
   details: z.record(z.string(), z.string()).optional(),
+  /**
+   * Conditions
+   */
   conditions: z.array(forecastConditionSchema).optional(),
 });

@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListShiftCatalog } from "../clients/hrListShiftCatalog.js";
-import type {
-  HrListShiftCatalogOptions,
-  HrListShiftCatalogStatus200,
-  HrListShiftCatalogStatus401,
-  HrListShiftCatalogStatus403,
-  HrListShiftCatalogStatus422,
-} from "../models/HrListShiftCatalog.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftCatalogsPublic } from "../models/ShiftCatalogsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListShiftCatalogOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    include_inactive?: boolean;
+  };
+  headers?: never;
+};
 
 export const hrListShiftCatalogQueryKey = ({
   query,
 }: Omit<HrListShiftCatalogOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/rosters/shifts" }, ...(query ? [query] : [])] as const;
 
-type HrListShiftCatalogQueryKey = ReturnType<typeof hrListShiftCatalogQueryKey>;
+export type HrListShiftCatalogQueryKey = ReturnType<
+  typeof hrListShiftCatalogQueryKey
+>;
 
 export function hrListShiftCatalogQueryOptions(
   { query }: HrListShiftCatalogOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListShiftCatalogQueryKey({ query });
   return queryOptions<
-    HrListShiftCatalogStatus200,
-    ResponseErrorConfig<
-      | HrListShiftCatalogStatus401
-      | HrListShiftCatalogStatus403
-      | HrListShiftCatalogStatus422
-    >,
-    HrListShiftCatalogStatus200,
+    ShiftCatalogsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ShiftCatalogsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function hrListShiftCatalogQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/shifts`
  * @description Return the shift catalog for roster assignment. Pass include_inactive=true (requires roster.manage) to include deactivated shift types for management screens.
  * @summary List shift catalog
- * {@link /api/v1/hr/rosters/shifts}
  */
 export function useHrListShiftCatalog<
-  TData = HrListShiftCatalogStatus200,
-  TQueryData = HrListShiftCatalogStatus200,
+  TData = ShiftCatalogsPublic,
+  TQueryData = ShiftCatalogsPublic,
   TQueryKey extends QueryKey = HrListShiftCatalogQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useHrListShiftCatalog<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListShiftCatalogStatus200,
-        ResponseErrorConfig<
-          | HrListShiftCatalogStatus401
-          | HrListShiftCatalogStatus403
-          | HrListShiftCatalogStatus422
-        >,
+        ShiftCatalogsPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +121,8 @@ export function useHrListShiftCatalog<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrListShiftCatalogStatus401
-      | HrListShiftCatalogStatus403
-      | HrListShiftCatalogStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

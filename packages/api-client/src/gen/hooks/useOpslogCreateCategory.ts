@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogCreateCategory } from "../clients/opslogCreateCategory.js";
-import type {
-  OpslogCreateCategoryOptions,
-  OpslogCreateCategoryStatus201,
-  OpslogCreateCategoryStatus400,
-  OpslogCreateCategoryStatus401,
-  OpslogCreateCategoryStatus403,
-  OpslogCreateCategoryStatus404,
-  OpslogCreateCategoryStatus409,
-  OpslogCreateCategoryStatus422,
-} from "../models/OpslogCreateCategory.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCategoryCreate } from "../models/OpsLogCategoryCreate.js";
+import type { OpsLogCategoryPublic } from "../models/OpsLogCategoryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogCreateCategoryOptions = {
+  body: OpsLogCategoryCreate;
+  path: {
+    log_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogCreateCategoryMutationKey = () =>
   [{ url: "/api/v1/opslog/org/logs/:log_id/categories" }] as const;
 
 export function opslogCreateCategoryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = opslogCreateCategoryMutationKey();
   return mutationOptions<
-    OpslogCreateCategoryStatus201,
+    OpsLogCategoryPublic,
     ResponseErrorConfig<
-      | OpslogCreateCategoryStatus400
-      | OpslogCreateCategoryStatus401
-      | OpslogCreateCategoryStatus403
-      | OpslogCreateCategoryStatus404
-      | OpslogCreateCategoryStatus409
-      | OpslogCreateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateCategoryOptions,
     TContext
@@ -58,27 +66,36 @@ export function opslogCreateCategoryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/opslog/org/logs/{log_id}/categories`
  * @description `parent_id` nests it under another category of the same log.
  * @summary Add a category to a log
- * {@link /api/v1/opslog/org/logs/:log_id/categories}
  */
 export function useOpslogCreateCategory<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OpslogCreateCategoryStatus201,
+      OpsLogCategoryPublic,
       ResponseErrorConfig<
-        | OpslogCreateCategoryStatus400
-        | OpslogCreateCategoryStatus401
-        | OpslogCreateCategoryStatus403
-        | OpslogCreateCategoryStatus404
-        | OpslogCreateCategoryStatus409
-        | OpslogCreateCategoryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OpslogCreateCategoryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useOpslogCreateCategory<TContext>(
   const baseOptions = opslogCreateCategoryMutationOptions(
     config
   ) as UseMutationOptions<
-    OpslogCreateCategoryStatus201,
+    OpsLogCategoryPublic,
     ResponseErrorConfig<
-      | OpslogCreateCategoryStatus400
-      | OpslogCreateCategoryStatus401
-      | OpslogCreateCategoryStatus403
-      | OpslogCreateCategoryStatus404
-      | OpslogCreateCategoryStatus409
-      | OpslogCreateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateCategoryOptions,
     TContext
   >;
 
   return useMutation<
-    OpslogCreateCategoryStatus201,
+    OpsLogCategoryPublic,
     ResponseErrorConfig<
-      | OpslogCreateCategoryStatus400
-      | OpslogCreateCategoryStatus401
-      | OpslogCreateCategoryStatus403
-      | OpslogCreateCategoryStatus404
-      | OpslogCreateCategoryStatus409
-      | OpslogCreateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateCategoryOptions,
     TContext
@@ -123,14 +140,14 @@ export function useOpslogCreateCategory<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OpslogCreateCategoryStatus201,
+    OpsLogCategoryPublic,
     ResponseErrorConfig<
-      | OpslogCreateCategoryStatus400
-      | OpslogCreateCategoryStatus401
-      | OpslogCreateCategoryStatus403
-      | OpslogCreateCategoryStatus404
-      | OpslogCreateCategoryStatus409
-      | OpslogCreateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateCategoryOptions,
     TContext

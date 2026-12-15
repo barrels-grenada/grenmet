@@ -9,6 +9,7 @@ the intended red.
 """
 
 import uuid
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -27,10 +28,14 @@ pytestmark = pytest.mark.asyncio
 
 OPENED = "incidents.incident_opened"
 CLOSED = "incidents.incident_closed"
+REOPENED = "incidents.incident_reopened"
 
 
 def _event(
-    name: str, organisation_id: str | None, incident_id: str
+    name: str,
+    organisation_id: str | None,
+    incident_id: str,
+    occurred_at: datetime | None = None,
 ) -> IntegrationEvent:
     return IntegrationEvent(
         id=uuid.uuid4(),
@@ -38,7 +43,7 @@ def _event(
         version=1,
         publisher=PUBLISHER,
         organisation_id=organisation_id,
-        occurred_at=utc_now(),
+        occurred_at=occurred_at or utc_now(),
         data=IncidentEvent(
             incident_id=incident_id, title="Runway lights out", severity="high"
         ),
@@ -52,10 +57,11 @@ async def _incidents(client: httpx.AsyncClient, user, org: str) -> dict:
     return sections["incidents"]
 
 
-def test_the_manifest_consumes_the_two_incident_events() -> None:
+def test_the_manifest_consumes_the_three_incident_events() -> None:
     assert {c.event for c in DOMAIN.consumes if "incident" in c.event} == {
         OPENED,
         CLOSED,
+        REOPENED,
     }
 
 
@@ -81,9 +87,12 @@ async def test_a_close_that_arrives_before_its_open_keeps_the_incident_closed(
     db_async: AsyncSession,
 ) -> None:
     org, *_ = await _org(db_async, "opspicture", "incidents")
-    await handlers.on_incident(db_async, _event(CLOSED, org, "inc-2"))
+    start = utc_now()
+    await handlers.on_incident(
+        db_async, _event(CLOSED, org, "inc-2", start + timedelta(minutes=5))
+    )
     await db_async.commit()
-    await handlers.on_incident(db_async, _event(OPENED, org, "inc-2"))
+    await handlers.on_incident(db_async, _event(OPENED, org, "inc-2", start))
     await db_async.commit()
     rows = [r for r in await _items(db_async, org) if r.source_id == "inc-2"]
     assert [r.active for r in rows] == [False]
@@ -117,3 +126,48 @@ async def test_an_unknown_incident_event_is_ignored(db_async: AsyncSession) -> N
     )
     await db_async.commit()
     assert [r for r in await _items(db_async, org) if r.source_id == "inc-4"] == []
+
+
+async def test_a_reopened_incident_returns_and_a_later_close_ends_it_again(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, _, reader, _ = await _org(db_async, "opspicture", "incidents")
+    t0 = utc_now()
+    steps = [
+        (OPENED, 0, False),
+        (CLOSED, 1, False),
+        (REOPENED, 2, True),
+        (CLOSED, 3, False),
+    ]
+    for name, minutes, _ in steps:
+        await handlers.on_incident(
+            db_async, _event(name, org, "inc-5", t0 + timedelta(minutes=minutes))
+        )
+        await db_async.commit()
+        rows = [r for r in await _items(db_async, org) if r.source_id == "inc-5"]
+        await db_async.refresh(rows[0])
+        assert rows[0].active is (name != CLOSED)
+    assert (await _incidents(async_client, reader, org))["items"] == []
+
+
+async def test_a_reopening_that_arrives_after_a_newer_close_is_ignored(
+    db_async: AsyncSession,
+) -> None:
+    org, *_ = await _org(db_async, "opspicture", "incidents")
+    t0 = utc_now()
+    for name, minutes in ((OPENED, 0), (CLOSED, 3), (REOPENED, 2)):
+        await handlers.on_incident(
+            db_async, _event(name, org, "inc-6", t0 + timedelta(minutes=minutes))
+        )
+        await db_async.commit()
+    [row] = [r for r in await _items(db_async, org) if r.source_id == "inc-6"]
+    await db_async.refresh(row)
+    assert row.active is False
+
+
+async def test_a_reopening_alone_shows_the_incident(db_async: AsyncSession) -> None:
+    org, *_ = await _org(db_async, "opspicture", "incidents")
+    await handlers.on_incident(db_async, _event(REOPENED, org, "inc-7"))
+    await db_async.commit()
+    [row] = [r for r in await _items(db_async, org) if r.source_id == "inc-7"]
+    assert row.active is True

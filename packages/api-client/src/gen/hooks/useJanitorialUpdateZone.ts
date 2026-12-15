@@ -11,35 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialUpdateZone } from "../clients/janitorialUpdateZone.js";
-import type {
-  JanitorialUpdateZoneOptions,
-  JanitorialUpdateZoneStatus200,
-  JanitorialUpdateZoneStatus401,
-  JanitorialUpdateZoneStatus403,
-  JanitorialUpdateZoneStatus404,
-  JanitorialUpdateZoneStatus409,
-  JanitorialUpdateZoneStatus422,
-  JanitorialUpdateZoneStatus503,
-} from "../models/JanitorialUpdateZone.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialZone } from "../models/JanitorialZone.js";
+import type { ZoneUpdate } from "../models/ZoneUpdate.js";
+
+type JanitorialUpdateZoneOptions = {
+  body: ZoneUpdate;
+  path: {
+    zone_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialUpdateZoneMutationKey = () =>
   [{ url: "/api/v1/janitorial/zones/:zone_id" }] as const;
 
 export function janitorialUpdateZoneMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialUpdateZoneMutationKey();
   return mutationOptions<
-    JanitorialUpdateZoneStatus200,
+    JanitorialZone,
     ResponseErrorConfig<
-      | JanitorialUpdateZoneStatus401
-      | JanitorialUpdateZoneStatus403
-      | JanitorialUpdateZoneStatus404
-      | JanitorialUpdateZoneStatus409
-      | JanitorialUpdateZoneStatus422
-      | JanitorialUpdateZoneStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateZoneOptions,
     TContext
@@ -57,27 +57,31 @@ export function janitorialUpdateZoneMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/janitorial/zones/{zone_id}`
  * @description Renames a zone, replaces its areas or (de)activates it. Send the revision you last read.
  * @summary Update a zone
- * {@link /api/v1/janitorial/zones/:zone_id}
  */
 export function useJanitorialUpdateZone<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialUpdateZoneStatus200,
+      JanitorialZone,
       ResponseErrorConfig<
-        | JanitorialUpdateZoneStatus401
-        | JanitorialUpdateZoneStatus403
-        | JanitorialUpdateZoneStatus404
-        | JanitorialUpdateZoneStatus409
-        | JanitorialUpdateZoneStatus422
-        | JanitorialUpdateZoneStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialUpdateZoneOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +93,18 @@ export function useJanitorialUpdateZone<TContext>(
   const baseOptions = janitorialUpdateZoneMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialUpdateZoneStatus200,
+    JanitorialZone,
     ResponseErrorConfig<
-      | JanitorialUpdateZoneStatus401
-      | JanitorialUpdateZoneStatus403
-      | JanitorialUpdateZoneStatus404
-      | JanitorialUpdateZoneStatus409
-      | JanitorialUpdateZoneStatus422
-      | JanitorialUpdateZoneStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateZoneOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialUpdateZoneStatus200,
+    JanitorialZone,
     ResponseErrorConfig<
-      | JanitorialUpdateZoneStatus401
-      | JanitorialUpdateZoneStatus403
-      | JanitorialUpdateZoneStatus404
-      | JanitorialUpdateZoneStatus409
-      | JanitorialUpdateZoneStatus422
-      | JanitorialUpdateZoneStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateZoneOptions,
     TContext
@@ -122,14 +116,9 @@ export function useJanitorialUpdateZone<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialUpdateZoneStatus200,
+    JanitorialZone,
     ResponseErrorConfig<
-      | JanitorialUpdateZoneStatus401
-      | JanitorialUpdateZoneStatus403
-      | JanitorialUpdateZoneStatus404
-      | JanitorialUpdateZoneStatus409
-      | JanitorialUpdateZoneStatus422
-      | JanitorialUpdateZoneStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialUpdateZoneOptions,
     TContext

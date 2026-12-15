@@ -7,7 +7,6 @@ import type { StationCreatePropertiesSourceKindEnum } from "./StationCreatePrope
 
 /**
  * @description Change a station; omitted keys stay as they are. `station_id` is fixed.
- * @type object
  */
 export type StationUpdate = {
   name?: string | null;

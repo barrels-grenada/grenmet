@@ -9,42 +9,61 @@ import { incidentResourceCreateSchema } from "./incidentResourceCreateSchema.js"
 import { incidentResourcePublicSchema } from "./incidentResourcePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Incident Id
+ */
 export const incidentsCreateResourcePathIncidentIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsCreateResourceHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * IncidentResourcePublic
+ */
 export const incidentsCreateResourceStatus201Schema =
   incidentResourcePublicSchema;
 
-export const incidentsCreateResourceStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateResourceStatus400Schema = apiErrorSchema;
 
-export const incidentsCreateResourceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateResourceStatus401Schema = apiErrorSchema;
 
-export const incidentsCreateResourceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateResourceStatus403Schema = apiErrorSchema;
 
-export const incidentsCreateResourceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateResourceStatus404Schema = apiErrorSchema;
 
-export const incidentsCreateResourceStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateResourceStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const incidentsCreateResourceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const incidentsCreateResourceResponseSchema =
   incidentsCreateResourceStatus201Schema;
@@ -58,17 +77,16 @@ export const incidentsCreateResourceErrorSchema = z.union([
   incidentsCreateResourceStatus422Schema,
 ]);
 
+/**
+ * IncidentResourceCreate
+ */
 export const incidentsCreateResourceBodySchema = incidentResourceCreateSchema;
 
 export const incidentsCreateResourcePathSchema = z.object({
-  incident_id: z.string(),
+  incident_id: incidentsCreateResourcePathIncidentIdSchema,
 });
 
 export const incidentsCreateResourceHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsCreateResourceHeaderXBarrelsOrganisationSchema,
 });

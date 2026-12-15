@@ -8,14 +8,12 @@ import type { ShiftPattern } from "./ShiftPattern.js";
 export type RosterPreferencesPublic = {
   /**
    * @default 'ROTATION'
-   * @type string | undefined
    */
   default_shift_pattern?: ShiftPattern;
   preferred_shifts?: string[];
   restricted_shifts?: string[];
   /**
    * @default 6
-   * @type integer | undefined
    */
   max_night_shifts_per_month?: number;
 };

@@ -11,29 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterReviewRegisterDay } from "../clients/eregisterReviewRegisterDay.js";
-import type {
-  EregisterReviewRegisterDayOptions,
-  EregisterReviewRegisterDayStatus200,
-  EregisterReviewRegisterDayStatus401,
-  EregisterReviewRegisterDayStatus403,
-  EregisterReviewRegisterDayStatus422,
-} from "../models/EregisterReviewRegisterDay.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ReviewDayRequest } from "../models/ReviewDayRequest.js";
+import type { ReviewDayResult } from "../models/ReviewDayResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterReviewRegisterDayStatus422 = ApiError | ValidationErrorResponse;
+
+type EregisterReviewRegisterDayOptions = {
+  body: ReviewDayRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterReviewRegisterDayMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/review-day" }] as const;
 
 export function eregisterReviewRegisterDayMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterReviewRegisterDayMutationKey();
   return mutationOptions<
-    EregisterReviewRegisterDayStatus200,
+    ReviewDayResult,
     ResponseErrorConfig<
-      | EregisterReviewRegisterDayStatus401
-      | EregisterReviewRegisterDayStatus403
-      | EregisterReviewRegisterDayStatus422
+      ApiError | ApiError | EregisterReviewRegisterDayStatus422
     >,
     EregisterReviewRegisterDayOptions,
     TContext
@@ -50,24 +57,31 @@ export function eregisterReviewRegisterDayMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.qc`.
+ * `POST /api/v1/eregister/observations/review-day`
+ * @description Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. When `seen` (id and `updated_at` as loaded) is sent, a record saved or added since is skipped and counted as `skipped_changed`, not marked. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record review key does not allow it).
  * @summary Record a review of every reviewable SYNOP of one day
- * {@link /api/v1/eregister/observations/review-day}
  */
 export function useEregisterReviewRegisterDay<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterReviewRegisterDayStatus200,
+      ReviewDayResult,
       ResponseErrorConfig<
-        | EregisterReviewRegisterDayStatus401
-        | EregisterReviewRegisterDayStatus403
-        | EregisterReviewRegisterDayStatus422
+        ApiError | ApiError | EregisterReviewRegisterDayStatus422
       >,
       EregisterReviewRegisterDayOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,22 +93,18 @@ export function useEregisterReviewRegisterDay<TContext>(
   const baseOptions = eregisterReviewRegisterDayMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterReviewRegisterDayStatus200,
+    ReviewDayResult,
     ResponseErrorConfig<
-      | EregisterReviewRegisterDayStatus401
-      | EregisterReviewRegisterDayStatus403
-      | EregisterReviewRegisterDayStatus422
+      ApiError | ApiError | EregisterReviewRegisterDayStatus422
     >,
     EregisterReviewRegisterDayOptions,
     TContext
   >;
 
   return useMutation<
-    EregisterReviewRegisterDayStatus200,
+    ReviewDayResult,
     ResponseErrorConfig<
-      | EregisterReviewRegisterDayStatus401
-      | EregisterReviewRegisterDayStatus403
-      | EregisterReviewRegisterDayStatus422
+      ApiError | ApiError | EregisterReviewRegisterDayStatus422
     >,
     EregisterReviewRegisterDayOptions,
     TContext
@@ -106,11 +116,9 @@ export function useEregisterReviewRegisterDay<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterReviewRegisterDayStatus200,
+    ReviewDayResult,
     ResponseErrorConfig<
-      | EregisterReviewRegisterDayStatus401
-      | EregisterReviewRegisterDayStatus403
-      | EregisterReviewRegisterDayStatus422
+      ApiError | ApiError | EregisterReviewRegisterDayStatus422
     >,
     EregisterReviewRegisterDayOptions,
     TContext

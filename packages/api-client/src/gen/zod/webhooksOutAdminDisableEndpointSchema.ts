@@ -8,25 +8,47 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { webhookAdminDisableSchema } from "./webhookAdminDisableSchema.js";
 import { webhookEndpointPublicSchema } from "./webhookEndpointPublicSchema.js";
 
+/**
+ * Endpoint Id
+ */
 export const webhooksOutAdminDisableEndpointPathEndpointIdSchema = z.string();
 
+/**
+ * WebhookEndpointPublic
+ * Never carries the signing secret.
+ */
 export const webhooksOutAdminDisableEndpointStatus200Schema =
-  webhookEndpointPublicSchema.describe("Never carries the signing secret.");
+  webhookEndpointPublicSchema;
 
-export const webhooksOutAdminDisableEndpointStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminDisableEndpointStatus400Schema = apiErrorSchema;
 
-export const webhooksOutAdminDisableEndpointStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminDisableEndpointStatus401Schema = apiErrorSchema;
 
-export const webhooksOutAdminDisableEndpointStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminDisableEndpointStatus403Schema = apiErrorSchema;
 
-export const webhooksOutAdminDisableEndpointStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminDisableEndpointStatus404Schema = apiErrorSchema;
 
-export const webhooksOutAdminDisableEndpointStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutAdminDisableEndpointStatus409Schema = apiErrorSchema;
 
 export const webhooksOutAdminDisableEndpointStatus422Schema = z.unknown();
 
@@ -42,9 +64,12 @@ export const webhooksOutAdminDisableEndpointErrorSchema = z.union([
   webhooksOutAdminDisableEndpointStatus422Schema,
 ]);
 
+/**
+ * WebhookAdminDisable
+ */
 export const webhooksOutAdminDisableEndpointBodySchema =
   webhookAdminDisableSchema;
 
 export const webhooksOutAdminDisableEndpointPathSchema = z.object({
-  endpoint_id: z.string(),
+  endpoint_id: webhooksOutAdminDisableEndpointPathEndpointIdSchema,
 });

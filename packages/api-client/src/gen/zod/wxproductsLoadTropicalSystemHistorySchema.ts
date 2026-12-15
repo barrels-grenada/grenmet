@@ -8,25 +8,45 @@ import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { tropicalSystemHistorySchema } from "./tropicalSystemHistorySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * System Id
+ */
 export const wxproductsLoadTropicalSystemHistoryPathSystemIdSchema = z.uuid();
 
+/**
+ * TropicalSystemHistory
+ */
 export const wxproductsLoadTropicalSystemHistoryStatus200Schema =
   tropicalSystemHistorySchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadTropicalSystemHistoryStatus401Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadTropicalSystemHistoryStatus403Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadTropicalSystemHistoryStatus404Schema =
   authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsLoadTropicalSystemHistoryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadTropicalSystemHistoryStatus503Schema =
   authoringErrorSchema;
 
@@ -42,5 +62,5 @@ export const wxproductsLoadTropicalSystemHistoryErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadTropicalSystemHistoryPathSchema = z.object({
-  system_id: z.uuid(),
+  system_id: wxproductsLoadTropicalSystemHistoryPathSystemIdSchema,
 });

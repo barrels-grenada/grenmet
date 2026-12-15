@@ -4,18 +4,17 @@
  */
 
 import * as z from "zod";
-import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Token
+ */
 export const subscriptionsUnsubscribeConfirmPageQueryTokenSchema = z.string();
 
 export const subscriptionsUnsubscribeConfirmPageStatus200Schema = z.string();
 
 export const subscriptionsUnsubscribeConfirmPageStatus400Schema = z.string();
 
-export const subscriptionsUnsubscribeConfirmPageStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+export const subscriptionsUnsubscribeConfirmPageStatus422Schema = z.string();
 
 export const subscriptionsUnsubscribeConfirmPageResponseSchema =
   subscriptionsUnsubscribeConfirmPageStatus200Schema;
@@ -26,5 +25,5 @@ export const subscriptionsUnsubscribeConfirmPageErrorSchema = z.union([
 ]);
 
 export const subscriptionsUnsubscribeConfirmPageQuerySchema = z.object({
-  token: z.string(),
+  token: subscriptionsUnsubscribeConfirmPageQueryTokenSchema,
 });

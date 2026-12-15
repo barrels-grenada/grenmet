@@ -1,6 +1,7 @@
 import type { HrMeEmploymentPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
 import { NoAccess } from "@/components/no-access";
 import {
   AllOrganisationsLink,
@@ -85,6 +86,38 @@ export default async function MyRecordPage({ params }: MyRecordProps) {
           {organisation.name}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">My record</h1>
+        <div className="flex flex-wrap gap-x-6">
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/leave` as Route}
+          >
+            View my leave requests
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/timesheets` as Route}
+          >
+            View my timesheets
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/documents` as Route}
+          >
+            View my documents
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/payslips` as Route}
+          >
+            View my payslips
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/deductions` as Route}
+          >
+            View my deductions
+          </Link>
+        </div>
       </header>
       <RecordState load={load} />
     </OrganisationPage>

@@ -9,39 +9,55 @@ import { bookingServiceCreateSchema } from "./bookingServiceCreateSchema.js";
 import { bookingServicePublicSchema } from "./bookingServicePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsCreateServiceHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingServicePublic
+ */
 export const bookingsCreateServiceStatus201Schema = bookingServicePublicSchema;
 
-export const bookingsCreateServiceStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateServiceStatus400Schema = apiErrorSchema;
 
-export const bookingsCreateServiceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateServiceStatus401Schema = apiErrorSchema;
 
-export const bookingsCreateServiceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateServiceStatus403Schema = apiErrorSchema;
 
-export const bookingsCreateServiceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateServiceStatus404Schema = apiErrorSchema;
 
-export const bookingsCreateServiceStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateServiceStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsCreateServiceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsCreateServiceResponseSchema =
   bookingsCreateServiceStatus201Schema;
@@ -55,13 +71,12 @@ export const bookingsCreateServiceErrorSchema = z.union([
   bookingsCreateServiceStatus422Schema,
 ]);
 
+/**
+ * BookingServiceCreate
+ */
 export const bookingsCreateServiceBodySchema = bookingServiceCreateSchema;
 
 export const bookingsCreateServiceHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsCreateServiceHeaderXBarrelsOrganisationSchema,
 });

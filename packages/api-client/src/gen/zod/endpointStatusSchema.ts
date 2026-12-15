@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * EndpointStatus
+ */
 export const endpointStatusSchema = z.enum(["active", "disabled"]);

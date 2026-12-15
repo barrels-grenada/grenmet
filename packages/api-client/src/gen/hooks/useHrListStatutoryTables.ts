@@ -11,17 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListStatutoryTables } from "../clients/hrListStatutoryTables.js";
-import type {
-  HrListStatutoryTablesOptions,
-  HrListStatutoryTablesStatus200,
-  HrListStatutoryTablesStatus400,
-  HrListStatutoryTablesStatus401,
-  HrListStatutoryTablesStatus403,
-  HrListStatutoryTablesStatus404,
-  HrListStatutoryTablesStatus409,
-  HrListStatutoryTablesStatus422,
-} from "../models/HrListStatutoryTables.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatutoryTablesPublic } from "../models/StatutoryTablesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListStatutoryTablesOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    organisation_id: string;
+  };
+  headers?: never;
+};
 
 export const hrListStatutoryTablesQueryKey = ({
   query,
@@ -31,28 +34,31 @@ export const hrListStatutoryTablesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListStatutoryTablesQueryKey = ReturnType<
+export type HrListStatutoryTablesQueryKey = ReturnType<
   typeof hrListStatutoryTablesQueryKey
 >;
 
 export function hrListStatutoryTablesQueryOptions(
   { query }: HrListStatutoryTablesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListStatutoryTablesQueryKey({ query });
   return queryOptions<
-    HrListStatutoryTablesStatus200,
+    StatutoryTablesPublic,
     ResponseErrorConfig<
-      | HrListStatutoryTablesStatus400
-      | HrListStatutoryTablesStatus401
-      | HrListStatutoryTablesStatus403
-      | HrListStatutoryTablesStatus404
-      | HrListStatutoryTablesStatus409
-      | HrListStatutoryTablesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListStatutoryTablesStatus200,
+    StatutoryTablesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +74,13 @@ export function hrListStatutoryTablesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/statutory-tables`
  * @description Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
  * @summary List tax, social insurance and deduction tables
- * {@link /api/v1/hr/payroll/statutory-tables}
  */
 export function useHrListStatutoryTables<
-  TData = HrListStatutoryTablesStatus200,
-  TQueryData = HrListStatutoryTablesStatus200,
+  TData = StatutoryTablesPublic,
+  TQueryData = StatutoryTablesPublic,
   TQueryKey extends QueryKey = HrListStatutoryTablesQueryKey,
 >(
   {
@@ -87,14 +93,14 @@ export function useHrListStatutoryTables<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListStatutoryTablesStatus200,
+        StatutoryTablesPublic,
         ResponseErrorConfig<
-          | HrListStatutoryTablesStatus400
-          | HrListStatutoryTablesStatus401
-          | HrListStatutoryTablesStatus403
-          | HrListStatutoryTablesStatus404
-          | HrListStatutoryTablesStatus409
-          | HrListStatutoryTablesStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -102,7 +108,16 @@ export function useHrListStatutoryTables<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -124,16 +139,14 @@ export function useHrListStatutoryTables<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListStatutoryTablesStatus400
-      | HrListStatutoryTablesStatus401
-      | HrListStatutoryTablesStatus403
-      | HrListStatutoryTablesStatus404
-      | HrListStatutoryTablesStatus409
-      | HrListStatutoryTablesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

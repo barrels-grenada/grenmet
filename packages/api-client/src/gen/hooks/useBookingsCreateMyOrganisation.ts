@@ -11,36 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCreateMyOrganisation } from "../clients/bookingsCreateMyOrganisation.js";
-import type {
-  BookingsCreateMyOrganisationOptions,
-  BookingsCreateMyOrganisationStatus201,
-  BookingsCreateMyOrganisationStatus400,
-  BookingsCreateMyOrganisationStatus401,
-  BookingsCreateMyOrganisationStatus403,
-  BookingsCreateMyOrganisationStatus404,
-  BookingsCreateMyOrganisationStatus409,
-  BookingsCreateMyOrganisationStatus422,
-  BookingsCreateMyOrganisationStatus429,
-} from "../models/BookingsCreateMyOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingSignupCreate } from "../models/BookingSignupCreate.js";
+import type { BookingSignupReceipt } from "../models/BookingSignupReceipt.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateMyOrganisationStatus429 = ApiError | ErrorMessage;
+
+type BookingsCreateMyOrganisationOptions = {
+  body: BookingSignupCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const bookingsCreateMyOrganisationMutationKey = () =>
   [{ url: "/api/v1/bookings/me/organisations" }] as const;
 
 export function bookingsCreateMyOrganisationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCreateMyOrganisationMutationKey();
   return mutationOptions<
-    BookingsCreateMyOrganisationStatus201,
+    BookingSignupReceipt,
     ResponseErrorConfig<
-      | BookingsCreateMyOrganisationStatus400
-      | BookingsCreateMyOrganisationStatus401
-      | BookingsCreateMyOrganisationStatus403
-      | BookingsCreateMyOrganisationStatus404
-      | BookingsCreateMyOrganisationStatus409
-      | BookingsCreateMyOrganisationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsCreateMyOrganisationStatus429
     >,
     BookingsCreateMyOrganisationOptions,
@@ -59,28 +67,37 @@ export function bookingsCreateMyOrganisationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/me/organisations`
  * @description A signed-in account with a verified email creates its own business: closed for online booking and unlisted until it is set up, on a 30-day trial, with the owner, a provider named after the owner with weekday hours and the chosen starter services. One self-created business per account. Requires an `Idempotency-Key` (the same key and body replays the first answer with `Idempotency-Replayed: true`). Turnstile is required outside local development whatever the global switch says. Answers 404 while self sign-up is switched off.
  * @summary Sign a business up to Barrels Bookings
- * {@link /api/v1/bookings/me/organisations}
  */
 export function useBookingsCreateMyOrganisation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCreateMyOrganisationStatus201,
+      BookingSignupReceipt,
       ResponseErrorConfig<
-        | BookingsCreateMyOrganisationStatus400
-        | BookingsCreateMyOrganisationStatus401
-        | BookingsCreateMyOrganisationStatus403
-        | BookingsCreateMyOrganisationStatus404
-        | BookingsCreateMyOrganisationStatus409
-        | BookingsCreateMyOrganisationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | BookingsCreateMyOrganisationStatus429
       >,
       BookingsCreateMyOrganisationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,14 +109,14 @@ export function useBookingsCreateMyOrganisation<TContext>(
   const baseOptions = bookingsCreateMyOrganisationMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCreateMyOrganisationStatus201,
+    BookingSignupReceipt,
     ResponseErrorConfig<
-      | BookingsCreateMyOrganisationStatus400
-      | BookingsCreateMyOrganisationStatus401
-      | BookingsCreateMyOrganisationStatus403
-      | BookingsCreateMyOrganisationStatus404
-      | BookingsCreateMyOrganisationStatus409
-      | BookingsCreateMyOrganisationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsCreateMyOrganisationStatus429
     >,
     BookingsCreateMyOrganisationOptions,
@@ -107,14 +124,14 @@ export function useBookingsCreateMyOrganisation<TContext>(
   >;
 
   return useMutation<
-    BookingsCreateMyOrganisationStatus201,
+    BookingSignupReceipt,
     ResponseErrorConfig<
-      | BookingsCreateMyOrganisationStatus400
-      | BookingsCreateMyOrganisationStatus401
-      | BookingsCreateMyOrganisationStatus403
-      | BookingsCreateMyOrganisationStatus404
-      | BookingsCreateMyOrganisationStatus409
-      | BookingsCreateMyOrganisationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsCreateMyOrganisationStatus429
     >,
     BookingsCreateMyOrganisationOptions,
@@ -127,14 +144,14 @@ export function useBookingsCreateMyOrganisation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCreateMyOrganisationStatus201,
+    BookingSignupReceipt,
     ResponseErrorConfig<
-      | BookingsCreateMyOrganisationStatus400
-      | BookingsCreateMyOrganisationStatus401
-      | BookingsCreateMyOrganisationStatus403
-      | BookingsCreateMyOrganisationStatus404
-      | BookingsCreateMyOrganisationStatus409
-      | BookingsCreateMyOrganisationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsCreateMyOrganisationStatus429
     >,
     BookingsCreateMyOrganisationOptions,

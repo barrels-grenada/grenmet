@@ -9,27 +9,44 @@ import { publicSiteAdminSchema } from "./publicSiteAdminSchema.js";
 import { publicSiteCreateSchema } from "./publicSiteCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PublicSiteAdmin
+ * A public site's settings for organisation admins and the control plane.
+ * The Turnstile secret is write-only: only whether it is set is returned.
+ */
 export const organisationsCreateAdminSiteStatus201Schema =
-  publicSiteAdminSchema.describe(
-    "A public site's settings for organisation admins and the control plane.\n\nThe Turnstile secret is write-only: only whether it is set is returned."
-  );
+  publicSiteAdminSchema;
 
-export const organisationsCreateAdminSiteStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateAdminSiteStatus401Schema = apiErrorSchema;
 
-export const organisationsCreateAdminSiteStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateAdminSiteStatus403Schema = apiErrorSchema;
 
-export const organisationsCreateAdminSiteStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateAdminSiteStatus404Schema = apiErrorSchema;
 
-export const organisationsCreateAdminSiteStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateAdminSiteStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsCreateAdminSiteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsCreateAdminSiteResponseSchema =
   organisationsCreateAdminSiteStatus201Schema;
@@ -42,4 +59,7 @@ export const organisationsCreateAdminSiteErrorSchema = z.union([
   organisationsCreateAdminSiteStatus422Schema,
 ]);
 
+/**
+ * PublicSiteCreate
+ */
 export const organisationsCreateAdminSiteBodySchema = publicSiteCreateSchema;

@@ -8,26 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardsGiftPublicSchema } from "./rewardsGiftPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Rewardslistsentgifts
+ */
 export const rewardsListSentGiftsStatus200Schema = z.array(
   rewardsGiftPublicSchema
 );
 
-export const rewardsListSentGiftsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListSentGiftsStatus401Schema = apiErrorSchema;
 
-export const rewardsListSentGiftsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListSentGiftsStatus403Schema = apiErrorSchema;
 
-export const rewardsListSentGiftsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListSentGiftsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsListSentGiftsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsListSentGiftsResponseSchema =
   rewardsListSentGiftsStatus200Schema;

@@ -16,18 +16,15 @@ export type AirResponse = {
   attribution: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_gms_product?: false;
   /**
    * @default false
-   * @type boolean | undefined
    */
   stale?: boolean;
   latest?: AirRow | null;
   /**
    * @default []
-   * @type array | undefined
    */
   series?: AirRow[];
 };

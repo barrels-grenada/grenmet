@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateStaffBalance } from "../clients/hrUpdateStaffBalance.js";
-import type {
-  HrUpdateStaffBalanceOptions,
-  HrUpdateStaffBalanceStatus200,
-  HrUpdateStaffBalanceStatus401,
-  HrUpdateStaffBalanceStatus403,
-  HrUpdateStaffBalanceStatus404,
-  HrUpdateStaffBalanceStatus409,
-  HrUpdateStaffBalanceStatus422,
-} from "../models/HrUpdateStaffBalance.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BalanceInput } from "../models/BalanceInput.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateStaffBalanceOptions = {
+  body: BalanceInput;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateStaffBalanceMutationKey = () =>
   [{ url: "/api/v1/hr/setup/staff/:user_id/balance" }] as const;
 
 export function hrUpdateStaffBalanceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateStaffBalanceMutationKey();
   return mutationOptions<
-    HrUpdateStaffBalanceStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrUpdateStaffBalanceStatus401
-      | HrUpdateStaffBalanceStatus403
-      | HrUpdateStaffBalanceStatus404
-      | HrUpdateStaffBalanceStatus409
-      | HrUpdateStaffBalanceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateStaffBalanceOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrUpdateStaffBalanceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/setup/staff/{user_id}/balance`
  * @description Record an audited leave balance adjustment. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Record an audited leave balance adjustment
- * {@link /api/v1/hr/setup/staff/:user_id/balance}
  */
 export function useHrUpdateStaffBalance<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateStaffBalanceStatus200,
+      Message,
       ResponseErrorConfig<
-        | HrUpdateStaffBalanceStatus401
-        | HrUpdateStaffBalanceStatus403
-        | HrUpdateStaffBalanceStatus404
-        | HrUpdateStaffBalanceStatus409
-        | HrUpdateStaffBalanceStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateStaffBalanceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrUpdateStaffBalance<TContext>(
   const baseOptions = hrUpdateStaffBalanceMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateStaffBalanceStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrUpdateStaffBalanceStatus401
-      | HrUpdateStaffBalanceStatus403
-      | HrUpdateStaffBalanceStatus404
-      | HrUpdateStaffBalanceStatus409
-      | HrUpdateStaffBalanceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateStaffBalanceOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateStaffBalanceStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrUpdateStaffBalanceStatus401
-      | HrUpdateStaffBalanceStatus403
-      | HrUpdateStaffBalanceStatus404
-      | HrUpdateStaffBalanceStatus409
-      | HrUpdateStaffBalanceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateStaffBalanceOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrUpdateStaffBalance<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateStaffBalanceStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrUpdateStaffBalanceStatus401
-      | HrUpdateStaffBalanceStatus403
-      | HrUpdateStaffBalanceStatus404
-      | HrUpdateStaffBalanceStatus409
-      | HrUpdateStaffBalanceStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateStaffBalanceOptions,
     TContext

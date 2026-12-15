@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetCapSettings } from "../clients/capGetCapSettings.js";
-import type {
-  CapGetCapSettingsStatus200,
-  CapGetCapSettingsStatus401,
-  CapGetCapSettingsStatus403,
-  CapGetCapSettingsStatus422,
-} from "../models/CapGetCapSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapSettingsPublic } from "../models/CapSettingsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const capGetCapSettingsQueryKey = () =>
   [{ url: "/api/v1/cap/settings" }] as const;
 
-type CapGetCapSettingsQueryKey = ReturnType<typeof capGetCapSettingsQueryKey>;
+export type CapGetCapSettingsQueryKey = ReturnType<
+  typeof capGetCapSettingsQueryKey
+>;
 
 export function capGetCapSettingsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetCapSettingsQueryKey();
   return queryOptions<
-    CapGetCapSettingsStatus200,
-    ResponseErrorConfig<
-      | CapGetCapSettingsStatus401
-      | CapGetCapSettingsStatus403
-      | CapGetCapSettingsStatus422
-    >,
-    CapGetCapSettingsStatus200,
+    CapSettingsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    CapSettingsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function capGetCapSettingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/settings`
  * @description Returns CAP publication and workflow settings visible to the current user.
  * @summary Get CAP settings
- * {@link /api/v1/cap/settings}
  */
 export function useCapGetCapSettings<
-  TData = CapGetCapSettingsStatus200,
-  TQueryData = CapGetCapSettingsStatus200,
+  TData = CapSettingsPublic,
+  TQueryData = CapSettingsPublic,
   TQueryKey extends QueryKey = CapGetCapSettingsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetCapSettingsStatus200,
-        ResponseErrorConfig<
-          | CapGetCapSettingsStatus401
-          | CapGetCapSettingsStatus403
-          | CapGetCapSettingsStatus422
-        >,
+        CapSettingsPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useCapGetCapSettings<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetCapSettingsStatus401
-      | CapGetCapSettingsStatus403
-      | CapGetCapSettingsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

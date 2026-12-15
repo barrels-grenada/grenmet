@@ -4,38 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsLoadAviationDraftsOptions,
-  WxproductsLoadAviationDraftsResponses,
-} from "../models/WxproductsLoadAviationDrafts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { AviationDraftList } from "../models/AviationDraftList.js";
+import type { AviationDraftReadPropertiesKindEnum } from "../models/AviationDraftReadPropertiesKindEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadAviationDraftsResponses = {
+  "200": AviationDraftList;
+  "401": ApiError;
+  "403": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/aviation/drafts`
  * @description Returns aviation product drafts for the requested product kind and station. Authoring access is required.
  * @summary List aviation drafts
- * {@link /api/v1/wxproducts/aviation/drafts}
  */
 export function wxproductsLoadAviationDrafts<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsLoadAviationDraftsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        kind: AviationDraftReadPropertiesKindEnum;
+        station: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsLoadAviationDraftsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsLoadAviationDraftsResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsLoadAviationDraftsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/aviation/drafts",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsLoadAviationDraftsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

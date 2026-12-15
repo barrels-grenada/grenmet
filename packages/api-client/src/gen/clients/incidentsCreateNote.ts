@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsCreateNoteOptions,
-  IncidentsCreateNoteResponses,
-} from "../models/IncidentsCreateNote.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentNoteCreate } from "../models/IncidentNoteCreate.js";
+import type { IncidentNotePublic } from "../models/IncidentNotePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateNoteResponses = {
+  "201": IncidentNotePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/notes`
  * @description Detail, correspondence or findings, kept apart from the timeline. A private note needs `incidents.incidents.private`.
  * @summary Add a note to an incident
- * {@link /api/v1/incidents/org/incidents/:incident_id/notes}
  */
 export function incidentsCreateNote<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsCreateNoteOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentNoteCreate;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsCreateNoteResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<IncidentsCreateNoteResponses, ThrowOnError>>(
+    apiClient<IncidentsCreateNoteResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/incidents/{incident_id}/notes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsCreateNoteResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

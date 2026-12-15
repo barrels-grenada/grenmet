@@ -7,21 +7,15 @@ import type { PaymentReconciliationRowPublic } from "./PaymentReconciliationRowP
 
 export type PaymentReconciliationPublic = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   start_date: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   end_date: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   generated_at: string;
   rows: PaymentReconciliationRowPublic[];

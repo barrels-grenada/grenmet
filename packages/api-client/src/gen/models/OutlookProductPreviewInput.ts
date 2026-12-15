@@ -11,12 +11,10 @@ export type OutlookProductPreviewInput = {
   values: OutlookValuesDraft;
   /**
    * @minimum 0
-   * @type integer
    */
   expectedRevision: number;
   /**
    * @maxLength 1000
-   * @type string
    */
   changeSummary: string;
   kind: "outlook";

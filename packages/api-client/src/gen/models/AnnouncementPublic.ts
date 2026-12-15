@@ -7,17 +7,13 @@ import type { PersonChip } from "./PersonChip.js";
 
 export type AnnouncementPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   author: PersonChip | null;
   body: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   posted_at: string;
 };

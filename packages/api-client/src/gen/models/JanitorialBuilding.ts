@@ -14,7 +14,6 @@ export type JanitorialBuilding = {
   name: string;
   /**
    * @default 'other'
-   * @type string
    */
   kind: BuildingCreatePropertiesKindEnum;
   active: boolean;

@@ -8,13 +8,26 @@ import { caseRiskBandSchema } from "./caseRiskBandSchema.js";
 import { caseRiskLikelihoodSchema } from "./caseRiskLikelihoodSchema.js";
 import { caseRiskSeveritySchema } from "./caseRiskSeveritySchema.js";
 
-export const caseRiskGridPublicSchema = z
-  .object({
-    likelihoods: z.array(caseRiskLikelihoodSchema),
-    severities: z.array(caseRiskSeveritySchema),
-    cells: z.record(z.string(), caseRiskBandSchema),
-    custom: z.boolean(),
-  })
-  .describe(
-    "``cells`` maps an index such as ``4B`` to its band. ``custom`` is false\nwhile the organisation uses the ICAO Doc 9859 example grid."
-  );
+/**
+ * CaseRiskGridPublic
+ * ``cells`` maps an index such as ``4B`` to its band. ``custom`` is false
+ * while the organisation uses the ICAO Doc 9859 example grid.
+ */
+export const caseRiskGridPublicSchema = z.object({
+  /**
+   * Likelihoods
+   */
+  likelihoods: z.array(caseRiskLikelihoodSchema),
+  /**
+   * Severities
+   */
+  severities: z.array(caseRiskSeveritySchema),
+  /**
+   * Cells
+   */
+  cells: z.record(z.string(), caseRiskBandSchema),
+  /**
+   * Custom
+   */
+  custom: z.boolean(),
+});

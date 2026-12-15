@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentPartyKind
+ */
 export const incidentPartyKindSchema = z.enum(["involved", "witness"]);

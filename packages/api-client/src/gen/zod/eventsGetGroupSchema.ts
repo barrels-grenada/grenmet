@@ -8,24 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { groupDetailSchema } from "./groupDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const eventsGetGroupPathSlugSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{1,79}$/);
 
+/**
+ * GroupDetail
+ */
 export const eventsGetGroupStatus200Schema = groupDetailSchema;
 
-export const eventsGetGroupStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetGroupStatus401Schema = apiErrorSchema;
 
-export const eventsGetGroupStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetGroupStatus404Schema = apiErrorSchema;
 
-export const eventsGetGroupStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsGetGroupStatus422Schema = validationErrorResponseSchema;
 
 export const eventsGetGroupResponseSchema = eventsGetGroupStatus200Schema;
 
@@ -36,5 +47,5 @@ export const eventsGetGroupErrorSchema = z.union([
 ]);
 
 export const eventsGetGroupPathSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/),
+  slug: eventsGetGroupPathSlugSchema,
 });

@@ -9,35 +9,49 @@ import { apiKeyCreatedSchema } from "./apiKeyCreatedSchema.js";
 import { apiKeyCreateSchema } from "./apiKeyCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsCreateApiKeyHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ApiKeyCreated
+ */
 export const organisationsCreateApiKeyStatus201Schema = apiKeyCreatedSchema;
 
-export const organisationsCreateApiKeyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateApiKeyStatus400Schema = apiErrorSchema;
 
-export const organisationsCreateApiKeyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateApiKeyStatus401Schema = apiErrorSchema;
 
-export const organisationsCreateApiKeyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateApiKeyStatus403Schema = apiErrorSchema;
 
-export const organisationsCreateApiKeyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsCreateApiKeyStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsCreateApiKeyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsCreateApiKeyResponseSchema =
   organisationsCreateApiKeyStatus201Schema;
@@ -50,13 +64,12 @@ export const organisationsCreateApiKeyErrorSchema = z.union([
   organisationsCreateApiKeyStatus422Schema,
 ]);
 
+/**
+ * ApiKeyCreate
+ */
 export const organisationsCreateApiKeyBodySchema = apiKeyCreateSchema;
 
 export const organisationsCreateApiKeyHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsCreateApiKeyHeaderXBarrelsOrganisationSchema,
 });

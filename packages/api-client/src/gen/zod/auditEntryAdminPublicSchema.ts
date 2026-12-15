@@ -6,23 +6,65 @@
 import * as z from "zod";
 import { auditChangePublicSchema } from "./auditChangePublicSchema.js";
 
-export const auditEntryAdminPublicSchema = z
-  .object({
-    id: z.uuid(),
-    record_type: z.string(),
-    record_label: z.string(),
-    record_id: z.string(),
-    action: z.string(),
-    actor_user_id: z.union([z.uuid(), z.null()]),
-    actor_name: z.string(),
-    actor_session: z.union([z.string(), z.null()]).optional(),
-    actor_app: z.union([z.string(), z.null()]).optional(),
-    changes: z.array(auditChangePublicSchema),
-    created_at: z.iso.datetime(),
-    entity_type: z.string(),
-    entity_id: z.string(),
-    organisation_id: z.union([z.string(), z.null()]).optional(),
-  })
-  .describe(
-    "One row of the global admin audit log: the entry plus the subject it groups under."
-  );
+/**
+ * AuditEntryAdminPublic
+ * One row of the global admin audit log: the entry plus the subject it groups under.
+ */
+export const auditEntryAdminPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Record Type
+   */
+  record_type: z.string(),
+  /**
+   * Record Label
+   */
+  record_label: z.string(),
+  /**
+   * Record Id
+   */
+  record_id: z.string(),
+  /**
+   * Action
+   */
+  action: z.string(),
+  /**
+   * Actor User Id
+   */
+  actor_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Actor Name
+   */
+  actor_name: z.string(),
+  /**
+   * Actor Session
+   */
+  actor_session: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Actor App
+   */
+  actor_app: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Changes
+   */
+  changes: z.array(auditChangePublicSchema),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Entity Type
+   */
+  entity_type: z.string(),
+  /**
+   * Entity Id
+   */
+  entity_id: z.string(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+});

@@ -10,38 +10,62 @@ import { refundCreateSchema } from "./refundCreateSchema.js";
 import { refundPublicSchema } from "./refundPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Listing Id
+ */
 export const eventsRefundTicketPathListingIdSchema = z.uuid();
 
+/**
+ * Ticket Id
+ */
 export const eventsRefundTicketPathTicketIdSchema = z.uuid();
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsRefundTicketQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * RefundPublic
+ */
 export const eventsRefundTicketStatus201Schema = refundPublicSchema;
 
-export const eventsRefundTicketStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRefundTicketStatus401Schema = apiErrorSchema;
 
-export const eventsRefundTicketStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRefundTicketStatus403Schema = apiErrorSchema;
 
-export const eventsRefundTicketStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRefundTicketStatus404Schema = apiErrorSchema;
 
-export const eventsRefundTicketStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsRefundTicketStatus409Schema = apiErrorSchema;
 
-export const eventsRefundTicketStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsRefundTicketStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsrefundticket
+ */
 export const eventsRefundTicketStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -59,16 +83,16 @@ export const eventsRefundTicketErrorSchema = z.union([
   eventsRefundTicketStatus429Schema,
 ]);
 
+/**
+ * RefundCreate
+ */
 export const eventsRefundTicketBodySchema = refundCreateSchema;
 
 export const eventsRefundTicketPathSchema = z.object({
-  listing_id: z.uuid(),
-  ticket_id: z.uuid(),
+  listing_id: eventsRefundTicketPathListingIdSchema,
+  ticket_id: eventsRefundTicketPathTicketIdSchema,
 });
 
 export const eventsRefundTicketQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsRefundTicketQueryOrganiserSchema,
 });

@@ -10,7 +10,6 @@ export type RegisterObservationList = {
   /**
    * @description Matching rows before paging.
    * @default 0
-   * @type integer | undefined
    */
   total?: number;
 };

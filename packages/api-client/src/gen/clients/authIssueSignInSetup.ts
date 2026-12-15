@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthIssueSignInSetupOptions,
-  AuthIssueSignInSetupResponses,
-} from "../models/AuthIssueSignInSetup.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ActivationLink } from "../models/ActivationLink.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SignInSetupIssue } from "../models/SignInSetupIssue.js";
+
+type AuthIssueSignInSetupResponses = {
+  "201": ActivationLink;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "429": ApiError;
+};
 
 /**
- * @description Manager with `user.manage` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.
+ * `POST /api/v1/auth/onboarding/{user_id}/sign-in-setup`
+ * @description Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.
  * @summary Issue a one-use sign-in setup link
- * {@link /api/v1/auth/onboarding/:user_id/sign-in-setup}
  */
 export function authIssueSignInSetup<ThrowOnError extends boolean = true>(
-  options: Options<AuthIssueSignInSetupOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SignInSetupIssue;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthIssueSignInSetupResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthIssueSignInSetupResponses, ThrowOnError>>(
+    apiClient<AuthIssueSignInSetupResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/onboarding/{user_id}/sign-in-setup",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthIssueSignInSetupResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

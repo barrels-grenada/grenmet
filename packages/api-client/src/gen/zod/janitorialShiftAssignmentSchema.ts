@@ -6,13 +6,37 @@
 import * as z from "zod";
 import { janitorialShiftAssignmentPropertiesStatusEnumSchema } from "./janitorialShiftAssignmentPropertiesStatusEnumSchema.js";
 
+/**
+ * JanitorialShiftAssignment
+ */
 export const janitorialShiftAssignmentSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Workdate
+   */
   workDate: z.iso.date(),
+  /**
+   * Shiftpatternid
+   */
   shiftPatternId: z.int(),
+  /**
+   * Staffid
+   */
   staffId: z.uuid(),
+  /**
+   * Zoneid
+   */
   zoneId: z.int(),
   status: janitorialShiftAssignmentPropertiesStatusEnumSchema,
-  note: z.union([z.string(), z.null()]),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Revision
+   */
   revision: z.int(),
 });

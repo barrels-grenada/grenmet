@@ -9,32 +9,109 @@ import { payLineKindSchema } from "./payLineKindSchema.js";
 import { payRunKindSchema } from "./payRunKindSchema.js";
 import { ruleStateSchema } from "./ruleStateSchema.js";
 
+/**
+ * PayLineAmountPublic
+ */
 export const payLineAmountPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * PayRunKind
+   */
   run_kind: payRunKindSchema,
+  /**
+   * PayLineKind
+   */
   line_kind: payLineKindSchema,
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
-  employee_number: z.union([z.string(), z.null()]),
-  payroll_reference: z.union([z.string(), z.null()]),
+  /**
+   * Employee Number
+   */
+  employee_number: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Payroll Reference
+   */
+  payroll_reference: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Pay Item Id
+   */
   pay_item_id: z.uuid(),
+  /**
+   * Pay Item Code
+   */
   pay_item_code: z.string(),
+  /**
+   * Pay Item Name
+   */
   pay_item_name: z.string(),
+  /**
+   * PayItemUnit
+   */
   unit: payItemUnitSchema,
-  rule_state: ruleStateSchema.describe(
-    "PROVISIONAL until the organisation confirms the rule in writing."
-  ),
+  /**
+   * RuleState
+   * PROVISIONAL until the organisation confirms the rule in writing.
+   */
+  rule_state: ruleStateSchema,
+  /**
+   * Quantity
+   */
   quantity: z.string(),
-  work_date: z.union([z.iso.date(), z.null()]),
+  /**
+   * Work Date
+   */
+  work_date: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Source Type
+   */
   source_type: z.string(),
-  source_id: z.union([z.uuid(), z.null()]),
-  reason: z.union([z.string(), z.null()]),
-  adjusts_period_id: z.union([z.uuid(), z.null()]),
-  adjusts_line_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Source Id
+   */
+  source_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Adjusts Period Id
+   */
+  adjusts_period_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Adjusts Line Id
+   */
+  adjusts_line_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  amount_minor: z.union([z.int(), z.null()]),
-  hourly_rate: z.union([z.string(), z.null()]),
-  multiplier: z.union([z.string(), z.null()]),
-  fixed_amount_minor: z.union([z.int(), z.null()]),
+  /**
+   * Amount Minor
+   */
+  amount_minor: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Hourly Rate
+   */
+  hourly_rate: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Multiplier
+   */
+  multiplier: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Fixed Amount Minor
+   */
+  fixed_amount_minor: z.union([z.int(), z.null().nullable()]),
 });

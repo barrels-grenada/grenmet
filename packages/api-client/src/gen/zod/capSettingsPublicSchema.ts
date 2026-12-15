@@ -5,16 +5,54 @@
 
 import * as z from "zod";
 
+/**
+ * CapSettingsPublic
+ */
 export const capSettingsPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Sender
+   */
   sender: z.string(),
+  /**
+   * Sender Name
+   */
   sender_name: z.string(),
-  wmo_oid: z.union([z.string(), z.null()]).optional(),
-  web: z.union([z.string(), z.null()]).optional(),
-  contact: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Wmo Oid
+   */
+  wmo_oid: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Web
+   */
+  web: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Contact
+   */
+  contact: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Feed Limit
+   */
   feed_limit: z.int(),
+  /**
+   * Signing Enabled
+   */
   signing_enabled: z.boolean(),
-  signing_certificate_ref: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Signing Certificate Ref
+   */
+  signing_certificate_ref: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * InvitationAccept
+ */
 export const invitationAcceptSchema = z.object({
+  /**
+   * Token
+   */
   token: z.string().min(10).max(200),
 });

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * EmploymentType
+ */
 export const employmentTypeSchema = z.enum([
   "FULL_TIME",
   "PART_TIME",

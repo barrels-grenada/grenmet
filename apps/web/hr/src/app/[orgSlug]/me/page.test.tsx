@@ -44,6 +44,7 @@ const RECORD = {
     { leave_type: "VACATION", balance_days: "12" },
     { leave_type: "PROFESSIONAL_APPOINTMENT", balance_days: "1" },
   ],
+  leave_note_required_types: [] as never[],
 };
 
 const NO_RECORD = /You have no current employment record in this organisation/u;
@@ -107,6 +108,7 @@ describe("my record (/<orgSlug>/me)", () => {
         position: null,
         end_date: "2026-06-30",
         leave_balances: [],
+        leave_note_required_types: [],
       },
     });
     render(await MyRecordPage(params("gaa")));

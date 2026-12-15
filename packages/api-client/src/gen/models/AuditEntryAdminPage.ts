@@ -7,7 +7,6 @@ import type { AuditEntryAdminPublic } from "./AuditEntryAdminPublic.js";
 
 /**
  * @description One keyset page, newest first. ``next_cursor`` is opaque; null on the last page.
- * @type object
  */
 export type AuditEntryAdminPage = {
   data: AuditEntryAdminPublic[];

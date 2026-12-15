@@ -5,12 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * PushKeys
+ */
 export const pushKeysSchema = z.object({
+  /**
+   * P256Dh
+   */
   p256dh: z
     .string()
     .min(8)
     .max(255)
     .regex(/^[A-Za-z0-9_-]+=*$/),
+  /**
+   * Auth
+   */
   auth: z
     .string()
     .min(8)

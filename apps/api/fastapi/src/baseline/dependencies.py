@@ -29,10 +29,11 @@ def _holder_of(key: str) -> Callable[[CurrentUser], User]:
     return dependency
 
 
-# One key per action split out of ``hr.setup.manage`` (#3424). The organisation check
+# One key per action split out of ``hr.setup.manage`` (#3424, #3790). The organisation check
 # in the service uses the same key.
 HrOffboarder = Annotated[User, Depends(_holder_of("hr.staff.offboard"))]
 HrRegistrationApprover = Annotated[
     User, Depends(_holder_of("hr.staff.approve_registration"))
 ]
 HrCatalogueApplier = Annotated[User, Depends(_holder_of("hr.catalogue.apply"))]
+HrStaffReader = Annotated[User, Depends(_holder_of("hr.staff.read"))]

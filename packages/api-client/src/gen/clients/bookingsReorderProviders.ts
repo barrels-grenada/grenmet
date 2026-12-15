@@ -4,32 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsReorderProvidersOptions,
-  BookingsReorderProvidersResponses,
-} from "../models/BookingsReorderProviders.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingOrder } from "../models/BookingOrder.js";
+import type { BookingProviderPublic } from "../models/BookingProviderPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsReorderProvidersResponses = {
+  "200": BookingProviderPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/bookings/org/providers/order`
  * @description Set the provider order: each `sort_order` becomes its position.
  * @summary Reorder providers
- * {@link /api/v1/bookings/org/providers/order}
  */
 export function bookingsReorderProviders<ThrowOnError extends boolean = true>(
-  options: Options<BookingsReorderProvidersOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingOrder;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsReorderProvidersResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsReorderProvidersResponses, ThrowOnError>
+  >(
+    apiClient<BookingsReorderProvidersResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/bookings/org/providers/order",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsReorderProvidersResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

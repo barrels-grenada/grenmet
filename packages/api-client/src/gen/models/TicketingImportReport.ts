@@ -9,40 +9,33 @@ export type TicketingImportReport = {
   dry_run: boolean;
   /**
    * @description True only when every row was written. A file with any error writes nothing.
-   * @type boolean
    */
   applied: boolean;
   /**
    * @description Data rows read from the file, blank lines excluded.
-   * @type integer
    */
   rows: number;
   /**
    * @description Rows that a clean apply would write.
-   * @type integer
    */
   to_add: number;
   errors: TicketingImportIssue[];
   /**
    * @description True when more than 100 problems were found.
-   * @type boolean
    */
   errors_truncated: boolean;
   /**
    * @description Checks that do not block the import but need the operator's attention.
-   * @type array
    */
   warnings: string[];
   /**
    * @description Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode is shorter than 12 characters. Offline scanning stays off for the event while this is above zero.
    * @default 0
-   * @type integer | undefined
    */
   short_barcodes?: number;
   /**
    * @description Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode equals their printed number, including barcodes defaulted from the number. Offline scanning stays off for the event while this is above zero.
    * @default 0
-   * @type integer | undefined
    */
   barcode_equals_number?: number;
 };

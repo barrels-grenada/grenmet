@@ -4,39 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsUpdateTropicalSystemOptions,
-  WxproductsUpdateTropicalSystemResponses,
-} from "../models/WxproductsUpdateTropicalSystem.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemRead } from "../models/TropicalSystemRead.js";
+import type { TropicalSystemUpdate } from "../models/TropicalSystemUpdate.js";
+
+type WxproductsUpdateTropicalSystemResponses = {
+  "200": TropicalSystemRead;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "404": AuthoringError;
+  "409": AuthoringError;
+  "422": AuthoringError;
+  "503": AuthoringError;
+};
 
 /**
+ * `PATCH /api/v1/wxproducts/tropical-systems/{system_id}`
  * @description Rename it, link NHC identifiers, close it (dissipated, merged, out of area or duplicate) or reopen it. A merged system names the system it continues as.
  * @summary Update a tracked tropical system
- * {@link /api/v1/wxproducts/tropical-systems/:system_id}
  */
 export function wxproductsUpdateTropicalSystem<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsUpdateTropicalSystemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TropicalSystemUpdate;
+      path: {
+        system_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsUpdateTropicalSystemResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsUpdateTropicalSystemResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsUpdateTropicalSystemResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/wxproducts/tropical-systems/{system_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsUpdateTropicalSystemResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

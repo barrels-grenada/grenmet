@@ -58,13 +58,13 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | --- | --- | --- | --- |
 | `auth` | 3000 | Shared staff sign-in and account interface | FastAPI identity and browser sessions |
 | `gaa-admin` | 3001 | GAA staff portal, piloted in GMS | Sign-in through the auth.barrels.gd handoff (ADR-0017); FastAPI contracts for operational modules, including Salesbus (the Stores module, `/api/v1/stores/*`) |
-| `docs` | 3002 | Public GMS preparedness and documentation | Local MDX; public pages |
+| `docs` | 3002 | Public Barrels documentation (GMS documents are in `gaa-admin` at `/docs`, behind sign-in) | Local MDX; public pages; `public/_redirects` forwards old GMS paths |
 | `gms` | 3003 | Public GMS weather service | Public FastAPI weather products and CMS content |
 | `signal` | 3004 | Barrels news and entertainment | Local editorial MDX; public reader |
 | `mbia` | 3005 | Public airport information | Local content; public pages |
 | `cms` | 3006 | GMS editorial content management | Payload CMS, dedicated database, shared FastAPI identity |
 | `elections` | 3007 | Barrels election coverage and civic education | Checked source data, derived records, and local editorial content; public pages |
-| `events` | 3009 | Barrels event discovery, community, and organiser console | FastAPI listings/community and app-scoped email-code sign-in; ticketing, door admission, outlet cash, settlement and paid tiers (Stripe test mode) on FastAPI |
+| `events` | 3009 | Barrels event discovery, community, and organiser console | FastAPI listings/community and sign-in through auth.barrels.gd (app-scoped session); ticketing, door admission, outlet cash, settlement and paid tiers (Stripe test mode) on FastAPI |
 | `cap` | 3010 | GMS-branded public CAP alert hub | Public FastAPI CAP feeds and alerts |
 | `admin` | 3012 | Barrels control plane for superusers | FastAPI platform APIs; staff sign-in through the auth.barrels.gd handoff |
 | `gmsdash` | 3013 | GMS Dashboard: raw-model point meteograms for entitled organisations | FastAPI models-guidance API; app-scoped sign-in through the auth.barrels.gd handoff |
@@ -103,7 +103,7 @@ Ticketing, door admission, outlet cash, settlement and paid tiers
 The [FastAPI Events domain](../apps/api/fastapi/src/events/AGENTS.md) already
 contains listings, groups, connections, messaging, and access rules. Its data lives
 in the `events` schema of the main database (ADR-0003), migrated by the main
-Alembic chain. The web UI uses app-scoped email-code sign-in and a host-only
+Alembic chain. The web UI uses auth.barrels.gd sign-in (app-scoped session) and a host-only
 session cookie. This inventory describes
 source implementation, not deployment or operational acceptance.
 

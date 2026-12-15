@@ -8,30 +8,22 @@ import type { WorkflowType } from "./WorkflowType.js";
 
 export type WorkflowInstancePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   workflow_template_id: string;
   department_id: string;
   workflow_type: WorkflowType;
   entity_type: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   entity_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   requested_by_user_id: string;
   status: WorkflowStatus;
@@ -39,15 +31,11 @@ export type WorkflowInstancePublic = {
   submitted_at?: string | null;
   resolved_at?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

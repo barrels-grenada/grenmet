@@ -7,6 +7,9 @@ import * as z from "zod";
 import { sectorOutlookSchema } from "./sectorOutlookSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Days
+ */
 export const wxproductsPublicSectorOutlookQueryDaysSchema = z
   .int()
   .min(1)
@@ -14,12 +17,17 @@ export const wxproductsPublicSectorOutlookQueryDaysSchema = z
   .optional()
   .default(7);
 
+/**
+ * SectorOutlook
+ */
 export const wxproductsPublicSectorOutlookStatus200Schema = sectorOutlookSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsPublicSectorOutlookStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const wxproductsPublicSectorOutlookResponseSchema =
   wxproductsPublicSectorOutlookStatus200Schema;
@@ -28,5 +36,5 @@ export const wxproductsPublicSectorOutlookErrorSchema =
   wxproductsPublicSectorOutlookStatus422Schema;
 
 export const wxproductsPublicSectorOutlookQuerySchema = z.object({
-  days: z.int().min(1).max(14).optional().default(7),
+  days: wxproductsPublicSectorOutlookQueryDaysSchema,
 });

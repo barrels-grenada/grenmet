@@ -2,11 +2,11 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11 (framework v2: Scrumban, two-week sprints from Sprint 3)  
+**Last updated:** 2026-12-14 (framework v2: Scrumban, one-week sprints from Sprint 3)  
 **Started:** Monday 30 November 2026
 
 This page is the one home of how the team plans, builds, reviews and releases.
-We use **Scrumban**: the owner sees a Scrum cadence (two-week sprints, one
+We use **Scrumban**: the owner sees a Scrum cadence (one-week sprints, one
 goal, planning, review, retrospective), and inside the sprint the agents work
 as a Kanban flow (pull the next item when a slot frees, limit work in
 progress, measure flow).
@@ -33,22 +33,35 @@ repository.
 > Bookings and Events earn their first paying customers, and every live
 > product stays safe.
 
+Bookings is paused (backlog review, 13 Dec 2026): it gets safety fixes only
+until the owner restarts it, so Events carries the revenue half of the goal.
+
 Other products get safety and bug fixes only until a pilot pays. When two
 items compete, safety (monitoring, backups, security, a green release
 pipeline) comes first.
 
 ## Sprints
 
-- Sprints are **two weeks**, Monday to Sunday, starting with Sprint 3
-  (Monday 21 December 2026 to Sunday 3 January 2027). Sprint 1 was one week and
-  Sprint 2 ran two weeks as a merged sprint; their records are below.
+- Sprints are **one week**, Monday to Sunday (owner, 14 December 2026). Sprint 2
+  closed early on Monday 14 December. Sprint 3 runs Tuesday 15 to Sunday
+  20 December (planning is a one-off on Tuesday 15 December), then Sprint 4
+  21 to 27 December, Sprint 5 28 December to 3 January and Sprint 6 4 to
+  10 January. Their records are below.
+- **Bookings is paused** (13 December backlog review) except safety fixes.
 - A sprint is never extended. Unfinished work carries over openly: it is named
   at the review and goes back to the backlog in order.
 - The **sprint goal** is one sentence about one product outcome. About 70% of
   capacity serves it; about 30% goes to safety, bugs and factory work.
-- **Capacity cap:** the issues planned are at most last sprint's throughput
-  (issues done) minus 10%. Count issues, not points. Every issue has a size S, M or
-  L, and an L is split before it enters a sprint. Points are dropped.
+- **Capacity cap** (from Sprint 3): capacity counts only sized issues in the
+  sprint milestone. Each issue is weighted by its size: `size:S` = 1,
+  `size:M` = 2, `size:L` = 4. An L is split before it is pulled. Tracking
+  issues and owner jobs are not counted. The cap is last sprint's done weight
+  minus 10%. Counting every closed issue is not used: it mixes one-line chores
+  with epics, so Sprint 2's 212 closures would allow about 190 issues, which
+  means nothing.
+- **Owner work is reported apart.** The sprint is reported as two numbers:
+  agent work done (weight) and owner jobs done (count). Each owner job carries
+  a date, in one of the owner's two daily slots.
 - The goal is protected. A new request goes to the backlog unless production
   is broken, data is at risk, or the owner says so.
 
@@ -56,10 +69,10 @@ pipeline) comes first.
 
 | When | Event | What happens |
 | --- | --- | --- |
-| First Monday, 09:00 | Planning | The owner sets the goal, the ordered milestone and the owner jobs. The Scrum Master brings the capacity number. |
+| Monday, 09:00 | Planning | The owner sets the goal, the ordered milestone and the owner jobs. The Scrum Master brings the capacity number. |
 | Every day | Daily | The Scrum Master updates the Factory Board (done, next, blocked). The owner has slots at 09:30 and 21:00. |
 | Thursday, and every day | Refinement | Thursday: split, size and clarify the next items. Daily intake sweep: every new issue gets a type, one area, a size S, M or L, and a sprint or a horizon within 24 hours. |
-| Last Sunday, 15:00 | Review | Always held. Shows what is done against the goal. The owner accepts or rejects each item. The output is one comment on the sprint tracking issue. If the owner misses it, they reply on the board by Monday 09:00 and the sprint still closes. |
+| Every Sunday, 15:00 | Review | Always held. Shows what is done against the goal. The owner accepts or rejects each item. The output is one comment on the sprint tracking issue. If the owner misses it, they reply on the board by Monday 09:00 and the sprint still closes. |
 | Right after the review | Retrospective | At most 2 changes to how we work, each filed as an issue and done next sprint. |
 
 ## Flow inside the sprint (Kanban)
@@ -89,8 +102,10 @@ anything outside the goal waits for planning.
 - When open agent pull requests exceed 15, builders stop starting new items
   and land or review first: stop starting, start finishing.
 
-**Measures** replace velocity: **throughput** (issues done per sprint) and
-**cycle time** (from ready to merged). Throughput sets the capacity cap.
+**Measures** replace velocity: **done weight** (the size weights of the sized
+issues finished in a sprint, owner jobs excluded) and **cycle time** (from
+ready to merged). Done weight sets the capacity cap. Owner jobs done are
+counted and reported separately.
 
 **Product bets.** Each Bookings or Events bet gets a fixed time budget, called
 its appetite (borrowed from Shape Up), set at planning. If a bet overruns,
@@ -100,8 +115,8 @@ cut scope; do not extend the time.
 
 - Open issues are the Product Backlog. The **Factory Board** is the live view
   of the current sprint.
-- **Milestones are sprints only** (`Sprint 3`, `Sprint 4`, ...), due on the
-  last Sunday. The order of work lives only in the milestone order. The
+- **Milestones are sprints only** (`Sprint 3`, `Sprint 4`, ...), due on
+  the sprint's last Sunday. The order of work lives only in the milestone order. The
   `lane:*` labels and the plan-issue lanes are retired.
 - Work not in a sprint carries a horizon label: `horizon:next` (the next sprint
   or two) or `horizon:later` (not scheduled). A new issue gets a milestone or
@@ -110,8 +125,6 @@ cut scope; do not extend the time.
   issues before anything else (outside it only for an `incident`, or when the
   owner names the issue). `scripts/agents/pick-issue.mjs` orders the queue and
   `scripts/agents/sprint-share.mjs` reports the sprint share for the review.
-  Both may still describe the one-week sprint and point sizes; updating them
-  is an owner follow-up.
 
 | Class | Label | Meaning | Who picks it |
 | --- | --- | --- | --- |
@@ -216,13 +229,12 @@ staging smoke green. The items are in the `Sprint 1` milestone. The owner
 called `v1.15.0` on request; it was published on 30 November and was the first
 production release through the enforced backup gate and the bot check.
 
-## Sprint 2 record (7 to 20 December 2026)
+## Sprint 2 record (7 to 14 December 2026)
 
-Sprint 2 ran for two weeks because Sprint 2 and Sprint 3 were merged on
-11 December 2026; framework v2 starts its own two-week rhythm with Sprint 3 on
-21 December. It covered the safety backlog, the first full refinement of all
+Sprint 2 started on 7 December 2026 and closed early on Monday 14 December;
+framework v2 starts its one-week rhythm with Sprint 3 on 15 December. It covered the safety backlog, the first full refinement of all
 open issues (9 December), the daily release train and the factory flow, where
 agents merge into `dev` and the owner approves production. The final numbers
-(issues finished, carried over) are recorded as a comment on the sprint
-tracking issue at the review on Sunday 20 December, and the capacity cap for
+(done weight, owner jobs done, carried over) are recorded as a comment on the sprint
+tracking issue at its close on 14 December, and the capacity cap for
 Sprint 3 is taken from them.

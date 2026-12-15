@@ -5,8 +5,12 @@
 
 import * as z from "zod";
 
-export const terminalAttentionOutcomeSchema = z
-  .enum(["UNMAPPED", "NO_SHIFT", "REFUSED"])
-  .describe(
-    "Outcomes HR must look at: held or refused, never silently dropped."
-  );
+/**
+ * TerminalAttentionOutcome
+ * Outcomes HR must look at: held or refused, never silently dropped.
+ */
+export const terminalAttentionOutcomeSchema = z.enum([
+  "UNMAPPED",
+  "NO_SHIFT",
+  "REFUSED",
+]);

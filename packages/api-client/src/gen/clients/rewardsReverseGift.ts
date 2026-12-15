@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsReverseGiftOptions,
-  RewardsReverseGiftResponses,
-} from "../models/RewardsReverseGift.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsReverseGiftResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/me/gifts/{gift_id}/reverse`
  * @description Takes the gift back from the recipient. Only the sender, only within 24 hours; 409 afterwards. Answers 404 while its feature flag is off.
  * @summary Reverse a gift I sent
- * {@link /api/v1/rewards/me/gifts/:gift_id/reverse}
  */
 export function rewardsReverseGift<ThrowOnError extends boolean = true>(
-  options: Options<RewardsReverseGiftOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        gift_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsReverseGiftResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<RewardsReverseGiftResponses, ThrowOnError>>(
+    apiClient<RewardsReverseGiftResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/me/gifts/{gift_id}/reverse",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsReverseGiftResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

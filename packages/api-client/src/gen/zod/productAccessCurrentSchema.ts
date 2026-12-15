@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ProductAccessCurrent
+ */
 export const productAccessCurrentSchema = z.object({
+  /**
+   * Allowed Kinds
+   */
   allowed_kinds: z.array(z.string()),
 });

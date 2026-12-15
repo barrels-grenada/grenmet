@@ -10,18 +10,14 @@ import type { VerificationCaseOwner } from "./VerificationCaseOwner.js";
 export type VerificationCaseDetail = {
   organisation_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   organiser_id: string;
   organiser_slug: string;
   name: string;
   verification_status: SuggestionPublicPropertiesStatusEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   requested_at: string;
   decided_at?: string | null;

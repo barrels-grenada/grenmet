@@ -5,14 +5,11 @@
 
 /**
  * @description Subscribe to the list of the public site named in the path.
- * @type object
  */
 export type SiteSubscribeRequest = {
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   email: string;
   turnstile_token?: string | null;

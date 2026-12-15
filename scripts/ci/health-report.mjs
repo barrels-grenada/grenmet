@@ -25,8 +25,7 @@ const percent = (part, whole) =>
 // Matrix jobs share a name pattern; group them by the stable prefix.
 const jobKey = (job) => `${job.workflow_name} / ${job.name.split(" (")[0]}`;
 
-export function summarize(runs, jobs) {
-  const completed = runs.filter((run) => run.status === "completed");
+function summarizeWorkflows(completed) {
   const byWorkflow = new Map();
   for (const run of completed) {
     const entry = byWorkflow.get(run.name) ?? {
@@ -45,10 +44,10 @@ export function summarize(runs, jobs) {
     if (run.run_attempt > 1 && run.conclusion === "success") entry.retried += 1;
     byWorkflow.set(run.name, entry);
   }
+  return byWorkflow;
+}
 
-  const finished = jobs.filter(
-    (job) => job.status === "completed" && job.started_at && job.completed_at
-  );
+function summarizeJobs(finished) {
   const byJob = new Map();
   for (const job of finished) {
     if (job.conclusion === "skipped") continue;
@@ -59,9 +58,12 @@ export function summarize(runs, jobs) {
     if (job.conclusion === "failure") entry.failed += 1;
     byJob.set(key, entry);
   }
+  return byJob;
+}
 
-  // A job that failed in one attempt and passed in a later attempt of the
-  // same run is flaky: nothing changed between the attempts.
+// A job that failed in one attempt and passed in a later attempt of the
+// same run is flaky: nothing changed between the attempts.
+function countFlaky(finished) {
   const attempts = new Map();
   for (const job of finished) {
     const key = `${job.run_id}\0${job.name}`;
@@ -78,12 +80,24 @@ export function summarize(runs, jobs) {
       results.slice(failedFirst + 1).some(([, result]) => result === "success");
     if (passedLater) flaky.set(jobKey(job), (flaky.get(jobKey(job)) ?? 0) + 1);
   }
+  return flaky;
+}
 
+export function summarize(runs, jobs) {
+  const completed = runs.filter((run) => run.status === "completed");
+  const finished = jobs.filter(
+    (job) => job.status === "completed" && job.started_at && job.completed_at
+  );
   const queue = jobs
     .filter((job) => job.started_at && job.created_at)
     .map((job) => Math.max(0, seconds(job.created_at, job.started_at)));
-
-  return { byWorkflow, byJob, flaky, queue, runs: completed.length };
+  return {
+    byWorkflow: summarizeWorkflows(completed),
+    byJob: summarizeJobs(finished),
+    flaky: countFlaky(finished),
+    queue,
+    runs: completed.length,
+  };
 }
 
 export function renderReport(summary, { from, to }) {

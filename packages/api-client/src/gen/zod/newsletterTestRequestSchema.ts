@@ -5,8 +5,13 @@
 
 import * as z from "zod";
 
-export const newsletterTestRequestSchema = z
-  .object({
-    email: z.email().max(254),
-  })
-  .describe("Staff test send: one address that has confirmed the newsletter.");
+/**
+ * NewsletterTestRequest
+ * Staff test send: one address that has confirmed the newsletter.
+ */
+export const newsletterTestRequestSchema = z.object({
+  /**
+   * Email
+   */
+  email: z.email().max(254),
+});

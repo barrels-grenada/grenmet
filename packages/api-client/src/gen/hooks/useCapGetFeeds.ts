@@ -11,30 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetFeeds } from "../clients/capGetFeeds.js";
-import type {
-  CapGetFeedsStatus200,
-  CapGetFeedsStatus401,
-  CapGetFeedsStatus403,
-  CapGetFeedsStatus422,
-} from "../models/CapGetFeeds.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapFeedImportPublic } from "../models/CapFeedImportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetFeedsStatus200 = CapFeedImportPublic[];
 
 export const capGetFeedsQueryKey = () =>
   [{ url: "/api/v1/cap/feeds" }] as const;
 
-type CapGetFeedsQueryKey = ReturnType<typeof capGetFeedsQueryKey>;
+export type CapGetFeedsQueryKey = ReturnType<typeof capGetFeedsQueryKey>;
 
 export function capGetFeedsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetFeedsQueryKey();
   return queryOptions<
     CapGetFeedsStatus200,
-    ResponseErrorConfig<
-      CapGetFeedsStatus401 | CapGetFeedsStatus403 | CapGetFeedsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapGetFeedsStatus200,
     typeof queryKey
   >({
@@ -50,9 +51,9 @@ export function capGetFeedsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/feeds`
  * @description Returns configured external CAP feed sources available to the current user.
  * @summary List CAP feed sources
- * {@link /api/v1/cap/feeds}
  */
 export function useCapGetFeeds<
   TData = CapGetFeedsStatus200,
@@ -63,16 +64,23 @@ export function useCapGetFeeds<
     query?: Partial<
       QueryObserverOptions<
         CapGetFeedsStatus200,
-        ResponseErrorConfig<
-          CapGetFeedsStatus401 | CapGetFeedsStatus403 | CapGetFeedsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,12 +97,8 @@ export function useCapGetFeeds<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      CapGetFeedsStatus401 | CapGetFeedsStatus403 | CapGetFeedsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

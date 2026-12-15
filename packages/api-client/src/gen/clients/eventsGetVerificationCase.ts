@@ -4,33 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetVerificationCaseOptions,
-  EventsGetVerificationCaseResponses,
-} from "../models/EventsGetVerificationCase.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VerificationCaseDetail } from "../models/VerificationCaseDetail.js";
+
+type EventsGetVerificationCaseResponses = {
+  "200": VerificationCaseDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/admin/moderation/organisers/{organisation_id}`
  * @description The organiser, its owners, listing counts and the verification history. Moderators and superusers.
  * @summary View an organiser verification case
- * {@link /api/v1/admin/moderation/organisers/:organisation_id}
  */
 export function eventsGetVerificationCase<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetVerificationCaseOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<EventsGetVerificationCaseResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsGetVerificationCaseResponses, ThrowOnError>
+  >(
+    apiClient<EventsGetVerificationCaseResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/admin/moderation/organisers/{organisation_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsGetVerificationCaseResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

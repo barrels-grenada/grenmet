@@ -11,43 +11,51 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListPayCalendars } from "../clients/hrListPayCalendars.js";
-import type {
-  HrListPayCalendarsOptions,
-  HrListPayCalendarsStatus200,
-  HrListPayCalendarsStatus400,
-  HrListPayCalendarsStatus401,
-  HrListPayCalendarsStatus403,
-  HrListPayCalendarsStatus404,
-  HrListPayCalendarsStatus409,
-  HrListPayCalendarsStatus422,
-} from "../models/HrListPayCalendars.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayCalendarsPublic } from "../models/PayCalendarsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPayCalendarsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrListPayCalendarsQueryKey = ({
   query,
 }: Omit<HrListPayCalendarsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/payroll/calendars" }, ...(query ? [query] : [])] as const;
 
-type HrListPayCalendarsQueryKey = ReturnType<typeof hrListPayCalendarsQueryKey>;
+export type HrListPayCalendarsQueryKey = ReturnType<
+  typeof hrListPayCalendarsQueryKey
+>;
 
 export function hrListPayCalendarsQueryOptions(
   { query }: HrListPayCalendarsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListPayCalendarsQueryKey({ query });
   return queryOptions<
-    HrListPayCalendarsStatus200,
+    PayCalendarsPublic,
     ResponseErrorConfig<
-      | HrListPayCalendarsStatus400
-      | HrListPayCalendarsStatus401
-      | HrListPayCalendarsStatus403
-      | HrListPayCalendarsStatus404
-      | HrListPayCalendarsStatus409
-      | HrListPayCalendarsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListPayCalendarsStatus200,
+    PayCalendarsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +71,13 @@ export function hrListPayCalendarsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/calendars`
  * @description Pay calendars of the organisation; the default one applies to anyone without their own.
  * @summary List pay calendars
- * {@link /api/v1/hr/payroll/calendars}
  */
 export function useHrListPayCalendars<
-  TData = HrListPayCalendarsStatus200,
-  TQueryData = HrListPayCalendarsStatus200,
+  TData = PayCalendarsPublic,
+  TQueryData = PayCalendarsPublic,
   TQueryKey extends QueryKey = HrListPayCalendarsQueryKey,
 >(
   {
@@ -82,14 +90,14 @@ export function useHrListPayCalendars<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListPayCalendarsStatus200,
+        PayCalendarsPublic,
         ResponseErrorConfig<
-          | HrListPayCalendarsStatus400
-          | HrListPayCalendarsStatus401
-          | HrListPayCalendarsStatus403
-          | HrListPayCalendarsStatus404
-          | HrListPayCalendarsStatus409
-          | HrListPayCalendarsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -97,7 +105,16 @@ export function useHrListPayCalendars<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,16 +136,14 @@ export function useHrListPayCalendars<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListPayCalendarsStatus400
-      | HrListPayCalendarsStatus401
-      | HrListPayCalendarsStatus403
-      | HrListPayCalendarsStatus404
-      | HrListPayCalendarsStatus409
-      | HrListPayCalendarsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

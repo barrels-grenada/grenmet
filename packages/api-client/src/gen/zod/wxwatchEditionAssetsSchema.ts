@@ -8,26 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { editionAssetSchema } from "./editionAssetSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Edition Id
+ */
 export const wxwatchEditionAssetsPathEditionIdSchema = z.uuid();
 
+/**
+ * Response Wxwatcheditionassets
+ */
 export const wxwatchEditionAssetsStatus200Schema = z.array(editionAssetSchema);
 
-export const wxwatchEditionAssetsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchEditionAssetsStatus401Schema = apiErrorSchema;
 
-export const wxwatchEditionAssetsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchEditionAssetsStatus403Schema = apiErrorSchema;
 
-export const wxwatchEditionAssetsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchEditionAssetsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxwatchEditionAssetsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const wxwatchEditionAssetsResponseSchema =
   wxwatchEditionAssetsStatus200Schema;
@@ -40,5 +54,5 @@ export const wxwatchEditionAssetsErrorSchema = z.union([
 ]);
 
 export const wxwatchEditionAssetsPathSchema = z.object({
-  edition_id: z.uuid(),
+  edition_id: wxwatchEditionAssetsPathEditionIdSchema,
 });

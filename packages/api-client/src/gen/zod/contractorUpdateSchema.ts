@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * ContractorUpdate
+ */
 export const contractorUpdateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(200),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(1).max(2147483647),
 });

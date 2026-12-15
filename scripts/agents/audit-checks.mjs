@@ -41,6 +41,69 @@ export function observation(
     owner,
   };
 }
+const NO_DEV_RUNS = () => [
+  observation(
+    "dev-checks",
+    "Development automated checks missing",
+    "fail",
+    "gh api actions/runs for pinned development commit",
+    "No push workflow run was found for the current development commit.",
+    "normal"
+  ),
+];
+
+async function failedJobNames(run, gh) {
+  const jobs = await gh([
+    "api",
+    "--paginate",
+    "--slurp",
+    `repos/${REPO}/actions/runs/${run.id}/jobs?per_page=100`,
+  ]);
+  const failures = jobs
+    .flatMap((page) => page.jobs ?? [])
+    .filter((job) => FAILED.has(job.conclusion));
+  // Names and logs stay private; the run URL exposes the exact failing checks safely.
+  return failures.map((job) =>
+    CHECK_NAME.test(job.name) ? job.name : `check ${job.id}`
+  );
+}
+
+async function workflowObservation(run, gh) {
+  const failed = FAILED.has(run.conclusion);
+  const failedNames = failed ? await failedJobNames(run, gh) : [];
+  return observation(
+    `dev-workflow:${run.workflow_id}`,
+    `Development workflow ${run.workflow_id} failed`,
+    failed ? "fail" : successOrUnknown(run.conclusion),
+    `gh api repos/${REPO}/actions/runs/${run.id}/jobs`,
+    failed
+      ? failedNames.length +
+          " failing checks: " +
+          failedNames.join(", ") +
+          ". Evidence: https://github.com/" +
+          REPO +
+          "/actions/runs/" +
+          run.id
+      : "Workflow state: " +
+          (run.conclusion === "success" ? "success" : "not completed"),
+    "high"
+  );
+}
+
+async function devCheckObservations(pages, gh) {
+  const runs = pages.flatMap((p) => p.workflow_runs ?? []);
+  if (!runs.length) return NO_DEV_RUNS();
+  const newest = new Map();
+  for (const run of runs)
+    if (!newest.has(run.workflow_id)) newest.set(run.workflow_id, run);
+  const result = [];
+  for (const run of newest.values()) {
+    if (Number.isSafeInteger(run.workflow_id) && Number.isSafeInteger(run.id))
+      result.push(await workflowObservation(run, gh));
+  }
+  return result;
+}
+
 export async function hourly({
   gh,
   commit,
@@ -90,72 +153,7 @@ export async function hourly({
         commit +
         "&per_page=100",
     ],
-    async (pages) => {
-      const runs = pages.flatMap((p) => p.workflow_runs ?? []);
-      if (!runs.length)
-        return [
-          observation(
-            "dev-checks",
-            "Development automated checks missing",
-            "fail",
-            "gh api actions/runs for pinned development commit",
-            "No push workflow run was found for the current development commit.",
-            "normal"
-          ),
-        ];
-      const newest = new Map();
-      for (const run of runs)
-        if (!newest.has(run.workflow_id)) newest.set(run.workflow_id, run);
-      const result = [];
-      for (const run of newest.values()) {
-        if (
-          !(
-            Number.isSafeInteger(run.workflow_id) &&
-            Number.isSafeInteger(run.id)
-          )
-        )
-          continue;
-        const failed = FAILED.has(run.conclusion);
-        let failedCount = 0;
-        let failedNames = [];
-        if (failed) {
-          const jobs = await gh([
-            "api",
-            "--paginate",
-            "--slurp",
-            `repos/${REPO}/actions/runs/${run.id}/jobs?per_page=100`,
-          ]);
-          const failures = jobs
-            .flatMap((page) => page.jobs ?? [])
-            .filter((job) => FAILED.has(job.conclusion));
-          failedCount = failures.length;
-          failedNames = failures.map((job) =>
-            CHECK_NAME.test(job.name) ? job.name : `check ${job.id}`
-          );
-          // Names and logs stay private; the run URL exposes the exact failing checks safely.
-        }
-        result.push(
-          observation(
-            `dev-workflow:${run.workflow_id}`,
-            `Development workflow ${run.workflow_id} failed`,
-            failed ? "fail" : successOrUnknown(run.conclusion),
-            `gh api repos/${REPO}/actions/runs/${run.id}/jobs`,
-            failed
-              ? failedCount +
-                  " failing checks: " +
-                  failedNames.join(", ") +
-                  ". Evidence: https://github.com/" +
-                  REPO +
-                  "/actions/runs/" +
-                  run.id
-              : "Workflow state: " +
-                  (run.conclusion === "success" ? "success" : "not completed"),
-            "high"
-          )
-        );
-      }
-      return result;
-    }
+    (pages) => devCheckObservations(pages, gh)
   );
   await collect(
     "pull-requests",

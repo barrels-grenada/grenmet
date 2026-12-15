@@ -38,6 +38,10 @@ DOMAIN = Domain(
             "src.events.jobs:backfill_event_buyer_contacts",
             cron={"minute": set(range(0, 60, 10))},
         ),
+        # Used and expired Scan grant links deleted daily at 03:40 UTC (#4002).
+        WorkerJob(
+            "src.events.jobs:purge_scan_grants", cron={"hour": {3}, "minute": {40}}
+        ),
     ),
     # Columns holding a storage upload id; the upload sweep keeps what they name.
     upload_references=(

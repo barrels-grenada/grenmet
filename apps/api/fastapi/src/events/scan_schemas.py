@@ -24,6 +24,12 @@ class ScanJobCreated(BaseModel):
     expires_at: UtcDateTime
 
 
+class ScanJobEnded(BaseModel):
+    job_id: uuid.UUID
+    listing_id: uuid.UUID
+    state: ScanJobState
+
+
 class ScanGrantRedeem(BaseModel):
     token: str = Field(min_length=20, max_length=200)
 

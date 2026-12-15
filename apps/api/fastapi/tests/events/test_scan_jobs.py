@@ -15,8 +15,14 @@ from src.auth.config import auth_settings
 from src.events import scan_keys
 from src.events.config import events_settings
 from src.events.models import ScanGrant, ScanJob
+from src.events.service import scan_jobs
 from src.main import app
-from src.organisations.models import MembershipRole
+from src.organisations import service as organisations
+from src.organisations.models import (
+    MembershipRole,
+    OrganisationStatus,
+    PlatformOrganisation,
+)
 from src.utils import signed_token
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory, activity_rows
@@ -265,3 +271,138 @@ async def test_an_unknown_token_is_gone(
     assert response.status_code == 410
     short = await _redeem(headers_for(shop.owner), "short")
     assert short.status_code == 422
+
+
+# --- redeem checks the organisation like create does (#4002 follow-up) ---------------
+
+
+@pytest.mark.asyncio
+async def test_redeem_is_refused_for_a_suspended_organisation_and_keeps_the_link(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    organisation = await db_async.get(PlatformOrganisation, shop.organisation_id)
+    assert organisation is not None
+    organisation.status = OrganisationStatus.SUSPENDED.value
+    await db_async.commit()
+    refused = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert refused.status_code == 403
+    organisation.status = OrganisationStatus.ACTIVE.value
+    await db_async.commit()
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_redeem_is_refused_when_the_events_app_is_switched_off(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    await organisations.set_app_enabled(
+        db_async, organisation_id=shop.organisation_id, app_key="events", enabled=False
+    )
+    await db_async.commit()
+    refused = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert refused.status_code == 403
+    await organisations.set_app_enabled(
+        db_async, organisation_id=shop.organisation_id, app_key="events", enabled=True
+    )
+    await db_async.commit()
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 200
+
+
+# --- ending a job ---------------------------------------------------------------------
+
+
+async def _end(
+    shop: Shop, job_id: str, *, headers: dict[str, str] | None = None
+) -> httpx.Response:
+    async with _client() as client:
+        return await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs/{job_id}/end",
+            headers=headers or headers_for(shop.owner, shop.organisation_id),
+        )
+
+
+@pytest.mark.asyncio
+async def test_ending_a_job_blocks_new_redeems_and_is_audited_once(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    ended = await _end(shop, created["job_id"])
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["state"] == "ended"
+    assert ended.json()["job_id"] == created["job_id"]
+    async with events_db() as events:
+        job = await events.scalar(select(ScanJob))
+        assert job is not None
+        assert job.state == "ended"
+    # The unredeemed link no longer opens the job.
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 410
+    # Ending again is a no-op: one audit row.
+    assert (await _end(shop, created["job_id"])).status_code == 200
+    rows = await activity_rows(events_db, action="scan_job.ended")
+    assert [r.actor_id for r in rows] == [shop.owner.id]
+
+
+@pytest.mark.asyncio
+async def test_ending_needs_the_door_key_and_the_right_organisation(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    async with _client() as client:
+        anonymous = await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs/{created['job_id']}/end"
+        )
+    assert anonymous.status_code == 401
+    other = await _shop(db_async, events_db)
+    foreign = await _end(
+        shop,
+        created["job_id"],
+        headers=headers_for(other.owner, other.organisation_id),
+    )
+    assert foreign.status_code == 404
+    unknown = await _end(shop, str(uuid.uuid4()))
+    assert unknown.status_code == 404
+    async with events_db() as events:
+        job = await events.scalar(select(ScanJob))
+        assert job is not None
+        assert job.state == "open"
+
+
+# --- housekeeping ---------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_purge_deletes_expired_and_used_grants_and_keeps_live_ones(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    used = (await _create(shop)).json()
+    expired = (await _create(shop)).json()
+    live = (await _create(shop)).json()
+    assert (
+        await _redeem(headers_for(shop.owner), used["grant_token"])
+    ).status_code == 200
+    async with events_db() as events:
+        grant = await events.scalar(
+            select(ScanGrant).where(ScanGrant.job_id == uuid.UUID(expired["job_id"]))
+        )
+        assert grant is not None
+        grant.expires_at = utc_now() - timedelta(hours=2)
+        await events.commit()
+    assert await scan_jobs.purge_grants(db_async) == 2
+    async with events_db() as events:
+        left = (await events.scalars(select(ScanGrant.job_id))).all()
+        assert left == [uuid.UUID(live["job_id"])]
+        # Jobs stay: the device key derives from the job id and the ledger refers to it.
+        assert len((await events.scalars(select(ScanJob.id))).all()) == 3

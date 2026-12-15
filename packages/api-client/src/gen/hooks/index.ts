@@ -2394,6 +2394,11 @@ export {
   eventsOrgCreateScanJobMutationOptions,
   useEventsOrgCreateScanJob,
 } from "./useEventsOrgCreateScanJob.js";
+export {
+  eventsOrgEndScanJobMutationKey,
+  eventsOrgEndScanJobMutationOptions,
+  useEventsOrgEndScanJob,
+} from "./useEventsOrgEndScanJob.js";
 export type { EventsOrgGetOrderQueryKey } from "./useEventsOrgGetOrder.js";
 export {
   eventsOrgGetOrderQueryKey,

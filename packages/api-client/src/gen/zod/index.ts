@@ -5969,6 +5969,22 @@ export {
   eventsOrgCreateScanJobStatus503Schema,
 } from "./eventsOrgCreateScanJobSchema.js";
 export {
+  eventsOrgEndScanJobErrorSchema,
+  eventsOrgEndScanJobHeadersSchema,
+  eventsOrgEndScanJobHeaderXBarrelsOrganisationSchema,
+  eventsOrgEndScanJobPathJobIdSchema,
+  eventsOrgEndScanJobPathListingIdSchema,
+  eventsOrgEndScanJobPathSchema,
+  eventsOrgEndScanJobResponseSchema,
+  eventsOrgEndScanJobStatus200Schema,
+  eventsOrgEndScanJobStatus400Schema,
+  eventsOrgEndScanJobStatus401Schema,
+  eventsOrgEndScanJobStatus403Schema,
+  eventsOrgEndScanJobStatus404Schema,
+  eventsOrgEndScanJobStatus409Schema,
+  eventsOrgEndScanJobStatus422Schema,
+} from "./eventsOrgEndScanJobSchema.js";
+export {
   eventsOrgGetOrderErrorSchema,
   eventsOrgGetOrderHeadersSchema,
   eventsOrgGetOrderHeaderXBarrelsOrganisationSchema,
@@ -12462,6 +12478,7 @@ export { saleVoidCreateSchema } from "./saleVoidCreateSchema.js";
 export { scanGrantRedeemSchema } from "./scanGrantRedeemSchema.js";
 export { scanJobCreatedPropertiesStateEnumSchema } from "./scanJobCreatedPropertiesStateEnumSchema.js";
 export { scanJobCreatedSchema } from "./scanJobCreatedSchema.js";
+export { scanJobEndedSchema } from "./scanJobEndedSchema.js";
 export { scanJobOpenedSchema } from "./scanJobOpenedSchema.js";
 export { scanTokenFormatSchema } from "./scanTokenFormatSchema.js";
 export { scopeKindSchema } from "./scopeKindSchema.js";

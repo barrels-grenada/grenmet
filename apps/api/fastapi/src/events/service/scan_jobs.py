@@ -150,7 +150,7 @@ async def redeem_grant(
     grant, job, listing = row
     if grant.redeemed_at is not None or grant.expires_at <= now or job.state != "open":
         raise EventsGrantGone()
-    if not await _may_open(db, user_id, job.organisation_id):
+    if not await may_open(db, user_id, job.organisation_id):
         raise EventsForbidden("Your account can't open this Scan job")
     consumed = await _consume(db, grant.id, user_id, now)
     if not consumed:
@@ -184,13 +184,16 @@ async def redeem_grant(
 async def _consume(
     db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
 ) -> bool:
-    """One conditional UPDATE: only one caller can win a link."""
+    """One conditional UPDATE: only one caller can win a link, and only while the
+    job is open (the end-vs-redeem race, #4036 review)."""
     won = await db.scalar(
         update(ScanGrant)
         .where(
             ScanGrant.id == grant_id,
             ScanGrant.redeemed_at.is_(None),
             ScanGrant.expires_at > now,
+            # An end that commits between the read and this UPDATE still wins.
+            ScanGrant.job_id.in_(select(ScanJob.id).where(ScanJob.state == "open")),
         )
         .values(redeemed_at=now, redeemed_by=user_id)
         .returning(ScanGrant.id)
@@ -198,7 +201,7 @@ async def _consume(
     return won is not None
 
 
-async def _may_open(db: AsyncSession, user_id: uuid.UUID, organisation_id: str) -> bool:
+async def may_open(db: AsyncSession, user_id: uuid.UUID, organisation_id: str) -> bool:
     """Same gate as create: active organisation, Events switched on, door key."""
     found = await organisations.find_membership(
         db, user_id=user_id, organisation_id=organisation_id

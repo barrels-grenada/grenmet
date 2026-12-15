@@ -6303,6 +6303,29 @@ export {
   eventsSaveListingStatus429Schema,
 } from "./eventsSaveListingSchema.js";
 export {
+  eventsScanSyncBodySchema,
+  eventsScanSyncErrorSchema,
+  eventsScanSyncPathJobIdSchema,
+  eventsScanSyncPathSchema,
+  eventsScanSyncResponseSchema,
+  eventsScanSyncStatus200Schema,
+  eventsScanSyncStatus401Schema,
+  eventsScanSyncStatus403Schema,
+  eventsScanSyncStatus410Schema,
+  eventsScanSyncStatus422Schema,
+} from "./eventsScanSyncSchema.js";
+export {
+  eventsScanTicketListErrorSchema,
+  eventsScanTicketListPathJobIdSchema,
+  eventsScanTicketListPathSchema,
+  eventsScanTicketListResponseSchema,
+  eventsScanTicketListStatus200Schema,
+  eventsScanTicketListStatus401Schema,
+  eventsScanTicketListStatus403Schema,
+  eventsScanTicketListStatus410Schema,
+  eventsScanTicketListStatus422Schema,
+} from "./eventsScanTicketListSchema.js";
+export {
   eventsSellOutletTicketsBodySchema,
   eventsSellOutletTicketsErrorSchema,
   eventsSellOutletTicketsPathListingIdSchema,
@@ -12574,6 +12597,14 @@ export { scanJobCreatedPropertiesStateEnumSchema } from "./scanJobCreatedPropert
 export { scanJobCreatedSchema } from "./scanJobCreatedSchema.js";
 export { scanJobEndedSchema } from "./scanJobEndedSchema.js";
 export { scanJobOpenedSchema } from "./scanJobOpenedSchema.js";
+export { scanListTicketSchema } from "./scanListTicketSchema.js";
+export { scanResultPropertiesOutcomeEnumSchema } from "./scanResultPropertiesOutcomeEnumSchema.js";
+export { scanResultPropertiesReasonAnyOfEnumSchema } from "./scanResultPropertiesReasonAnyOfEnumSchema.js";
+export { scanResultSchema } from "./scanResultSchema.js";
+export { scanSubmissionSchema } from "./scanSubmissionSchema.js";
+export { scanSyncRequestSchema } from "./scanSyncRequestSchema.js";
+export { scanSyncResultSchema } from "./scanSyncResultSchema.js";
+export { scanTicketListSchema } from "./scanTicketListSchema.js";
 export { scanTokenFormatSchema } from "./scanTokenFormatSchema.js";
 export { scopeKindSchema } from "./scopeKindSchema.js";
 export { secondStepRecoverySchema } from "./secondStepRecoverySchema.js";

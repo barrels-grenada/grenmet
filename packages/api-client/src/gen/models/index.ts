@@ -1461,6 +1461,16 @@ export type { ScanJobCreatedPropertiesStateEnum } from "./ScanJobCreatedProperti
 export { scanJobCreatedPropertiesStateEnum } from "./ScanJobCreatedPropertiesStateEnum.js";
 export type { ScanJobEnded } from "./ScanJobEnded.js";
 export type { ScanJobOpened } from "./ScanJobOpened.js";
+export type { ScanListTicket } from "./ScanListTicket.js";
+export type { ScanResult } from "./ScanResult.js";
+export type { ScanResultPropertiesOutcomeEnum } from "./ScanResultPropertiesOutcomeEnum.js";
+export { scanResultPropertiesOutcomeEnum } from "./ScanResultPropertiesOutcomeEnum.js";
+export type { ScanResultPropertiesReasonAnyOfEnum } from "./ScanResultPropertiesReasonAnyOfEnum.js";
+export { scanResultPropertiesReasonAnyOfEnum } from "./ScanResultPropertiesReasonAnyOfEnum.js";
+export type { ScanSubmission } from "./ScanSubmission.js";
+export type { ScanSyncRequest } from "./ScanSyncRequest.js";
+export type { ScanSyncResult } from "./ScanSyncResult.js";
+export type { ScanTicketList } from "./ScanTicketList.js";
 export type { ScanTokenFormat } from "./ScanTokenFormat.js";
 export type { ScopeKind } from "./ScopeKind.js";
 export { scopeKind } from "./ScopeKind.js";

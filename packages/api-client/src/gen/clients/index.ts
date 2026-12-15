@@ -465,6 +465,8 @@ export { eventsResubmitOrganiser } from "./eventsResubmitOrganiser.js";
 export { eventsReviewOrganiser } from "./eventsReviewOrganiser.js";
 export { eventsRsvpListing } from "./eventsRsvpListing.js";
 export { eventsSaveListing } from "./eventsSaveListing.js";
+export { eventsScanSync } from "./eventsScanSync.js";
+export { eventsScanTicketList } from "./eventsScanTicketList.js";
 export { eventsSellOutletTickets } from "./eventsSellOutletTickets.js";
 export { eventsSendMessage } from "./eventsSendMessage.js";
 export { eventsSetOrganiserLogo } from "./eventsSetOrganiserLogo.js";

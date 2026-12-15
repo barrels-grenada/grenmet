@@ -81,3 +81,52 @@ describe("scan queue", () => {
     ).toBeNull();
   });
 });
+
+describe("scan queue clear and tabs", () => {
+  it("clear empties memory and storage, so a reload sees nothing", () => {
+    const storage = memoryStorage();
+    const queue = createScanQueue({ jobId: "job-1", storage });
+    queue.add({ code: "ABCDEFGHJK", scannedAt: "2026-12-15T10:00:00Z" });
+    queue.clear();
+    expect(queue.list()).toEqual([]);
+    expect(storage.getItem("pwa-kit.scans.job-1")).toBeNull();
+    expect(createScanQueue({ jobId: "job-1", storage }).list()).toEqual([]);
+  });
+
+  it("two tabs on one storage keep each other's scans", () => {
+    const storage = memoryStorage();
+    const tabA = createScanQueue({ jobId: "job-1", storage });
+    const tabB = createScanQueue({ jobId: "job-1", storage });
+    tabA.add({ code: "ABCDEFGHJK", scannedAt: "2026-12-15T10:00:00Z" });
+    tabB.add({ code: "BCDEFGHJKM", scannedAt: "2026-12-15T10:01:00Z" });
+    tabA.add({ code: "CDEFGHJKMN", scannedAt: "2026-12-15T10:02:00Z" });
+    const codes = ["ABCDEFGHJK", "BCDEFGHJKM", "CDEFGHJKMN"];
+    expect(tabA.list().map((s) => s.code)).toEqual(codes);
+    expect(tabB.list().map((s) => s.code)).toEqual(codes);
+    expect(tabB.has("ABCDEFGHJK")).toBe(true);
+  });
+
+  it("a tab that removes sent scans does not drop another tab's scans", () => {
+    const storage = memoryStorage();
+    const tabA = createScanQueue({ jobId: "job-1", storage });
+    const tabB = createScanQueue({ jobId: "job-1", storage });
+    const sent = tabA.add({ code: "ABCDEFGHJK", scannedAt: "t1" });
+    tabB.add({ code: "BCDEFGHJKM", scannedAt: "t2" });
+    tabA.remove([sent?.ref ?? ""]);
+    expect(tabB.list().map((s) => s.code)).toEqual(["BCDEFGHJKM"]);
+  });
+
+  it("keeps working in memory when storage cannot be used", () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    const queue = createScanQueue({
+      jobId: "job-1",
+      storage: { getItem: blocked, setItem: blocked, removeItem: blocked },
+    });
+    queue.add({ code: "ABCDEFGHJK", scannedAt: "t1" });
+    expect(queue.list()).toHaveLength(1);
+    queue.clear();
+    expect(queue.list()).toEqual([]);
+  });
+});

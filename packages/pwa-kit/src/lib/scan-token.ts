@@ -18,6 +18,22 @@ export type TokenCheck =
   | { readonly ok: true; readonly code: string }
   | { readonly ok: false; readonly reason: "not-a-token" | "bad-tag" };
 
+/** Matches `signed_token.MIN_TAG_BYTES` and the digest size in the API. */
+export const MIN_TAG_BYTES = 8;
+export const MAX_TAG_BYTES = 32;
+
+function assertFormat(format: ScanTokenFormat): void {
+  if (
+    !Number.isInteger(format.tagBytes) ||
+    format.tagBytes < MIN_TAG_BYTES ||
+    format.tagBytes > MAX_TAG_BYTES
+  ) {
+    throw new RangeError(
+      `tagBytes must be a whole number from ${MIN_TAG_BYTES} to ${MAX_TAG_BYTES}`
+    );
+  }
+}
+
 const encoder = new TextEncoder();
 const TOKEN_PARTS = 3;
 const PLUS = /\+/gu;
@@ -79,6 +95,7 @@ export function createTokenVerifier(
   key: Uint8Array,
   subtle: SubtleCrypto = globalThis.crypto.subtle
 ): (value: string) => Promise<TokenCheck> {
+  assertFormat(format);
   const imported = importKey(key, subtle);
   return async (value) => {
     const parts = value.trim().split(".");
@@ -104,6 +121,7 @@ export async function signScanToken(
   code: string,
   subtle: SubtleCrypto = globalThis.crypto.subtle
 ): Promise<string> {
+  assertFormat(format);
   const tag = await tagFor(format, await importKey(key, subtle), code, subtle);
   return `${format.prefix}.${code}.${tag}`;
 }

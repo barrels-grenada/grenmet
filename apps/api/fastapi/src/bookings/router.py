@@ -67,6 +67,7 @@ from . import (
     listing_review,
     offers,
     public,
+    retention_state,
     service,
     signup,
     studio,
@@ -123,6 +124,7 @@ from .schemas import (
     BookingPublicDetail,
     BookingPublicReceipt,
     BookingPublicReschedule,
+    BookingRetentionSummary,
     BookingServiceCreate,
     BookingServicePublic,
     BookingServiceUpdate,
@@ -1524,6 +1526,31 @@ async def list_customers(
     return await customers.list_customers(
         session, org.organisation_id, q=q, limit=limit, offset=offset
     )
+
+
+@router.get(
+    "/org/customers/retention",
+    response_model=BookingRetentionSummary,
+    summary="How many customers are new, current, at risk, dormant or resurrected",
+    description=(
+        "The headline Bookings metric (ADR-0075): counts of the business's "
+        "customers per retention state, from kept past bookings (confirmed or "
+        "completed). Counts only, no customer is named. For a signed-in member "
+        "of the organisation only: an API key is refused. At most 30 requests "
+        "a minute."
+    ),
+    operation_id="bookingsCustomerRetention",
+    responses={
+        **READ_ERRORS,
+        429: {"model": RateLimitedBody, "description": "Too many requests"},
+    },
+)
+@limiter.limit("30/minute")
+async def customer_retention(
+    *, request: Request, session: SessionDep, org: BookingsOrgMember
+) -> Any:
+    _ = request  # the rate limiter reads it
+    return await retention_state.get_summary(session, org.organisation_id)
 
 
 CustomerId = Annotated[uuid.UUID, Path(description="The customer's id.")]

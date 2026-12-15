@@ -61,6 +61,7 @@ export type { BillingGetReceivablesQueryKey } from "./hooks/useBillingGetReceiva
 export type { BillingListAppSubscriptionsQueryKey } from "./hooks/useBillingListAppSubscriptions.js";
 export type { BillingListCustomersQueryKey } from "./hooks/useBillingListCustomers.js";
 export type { BillingListInvoicesQueryKey } from "./hooks/useBillingListInvoices.js";
+export type { BookingsCustomerRetentionQueryKey } from "./hooks/useBookingsCustomerRetention.js";
 export type { BookingsGetAgendaQueryKey } from "./hooks/useBookingsGetAgenda.js";
 export type { BookingsGetAvailabilityQueryKey } from "./hooks/useBookingsGetAvailability.js";
 export type { BookingsGetBusinessSignupStatusQueryKey } from "./hooks/useBookingsGetBusinessSignupStatus.js";
@@ -683,6 +684,8 @@ export type { BookingPublicProvider } from "./models/BookingPublicProvider.js";
 export type { BookingPublicReceipt } from "./models/BookingPublicReceipt.js";
 export type { BookingPublicReschedule } from "./models/BookingPublicReschedule.js";
 export type { BookingPublicService } from "./models/BookingPublicService.js";
+export type { BookingRetentionCounts } from "./models/BookingRetentionCounts.js";
+export type { BookingRetentionSummary } from "./models/BookingRetentionSummary.js";
 export type { BookingServiceCreate } from "./models/BookingServiceCreate.js";
 export type { BookingServicePublic } from "./models/BookingServicePublic.js";
 export type { BookingServiceUpdate } from "./models/BookingServiceUpdate.js";
@@ -2260,6 +2263,7 @@ export { bookingsCreateProvider } from "./clients/bookingsCreateProvider.js";
 export { bookingsCreatePublicBooking } from "./clients/bookingsCreatePublicBooking.js";
 export { bookingsCreateService } from "./clients/bookingsCreateService.js";
 export { bookingsCreateStudioBooking } from "./clients/bookingsCreateStudioBooking.js";
+export { bookingsCustomerRetention } from "./clients/bookingsCustomerRetention.js";
 export { bookingsDeclineStudioBooking } from "./clients/bookingsDeclineStudioBooking.js";
 export { bookingsDeleteClosure } from "./clients/bookingsDeleteClosure.js";
 export { bookingsDeleteException } from "./clients/bookingsDeleteException.js";
@@ -4075,6 +4079,11 @@ export {
   bookingsCreateStudioBookingMutationOptions,
   useBookingsCreateStudioBooking,
 } from "./hooks/useBookingsCreateStudioBooking.js";
+export {
+  bookingsCustomerRetentionQueryKey,
+  bookingsCustomerRetentionQueryOptions,
+  useBookingsCustomerRetention,
+} from "./hooks/useBookingsCustomerRetention.js";
 export {
   bookingsDeclineStudioBookingMutationKey,
   bookingsDeclineStudioBookingMutationOptions,
@@ -10825,6 +10834,8 @@ export { bookingPublicProviderSchema } from "./zod/bookingPublicProviderSchema.j
 export { bookingPublicReceiptSchema } from "./zod/bookingPublicReceiptSchema.js";
 export { bookingPublicRescheduleSchema } from "./zod/bookingPublicRescheduleSchema.js";
 export { bookingPublicServiceSchema } from "./zod/bookingPublicServiceSchema.js";
+export { bookingRetentionCountsSchema } from "./zod/bookingRetentionCountsSchema.js";
+export { bookingRetentionSummarySchema } from "./zod/bookingRetentionSummarySchema.js";
 export { bookingServiceCreateSchema } from "./zod/bookingServiceCreateSchema.js";
 export { bookingServicePublicSchema } from "./zod/bookingServicePublicSchema.js";
 export { bookingServiceUpdateSchema } from "./zod/bookingServiceUpdateSchema.js";
@@ -11131,6 +11142,19 @@ export {
   bookingsCreateStudioBookingStatus409Schema,
   bookingsCreateStudioBookingStatus422Schema,
 } from "./zod/bookingsCreateStudioBookingSchema.js";
+export {
+  bookingsCustomerRetentionErrorSchema,
+  bookingsCustomerRetentionHeaderXBarrelsOrganisationSchema,
+  bookingsCustomerRetentionHeadersSchema,
+  bookingsCustomerRetentionResponseSchema,
+  bookingsCustomerRetentionStatus200Schema,
+  bookingsCustomerRetentionStatus400Schema,
+  bookingsCustomerRetentionStatus401Schema,
+  bookingsCustomerRetentionStatus403Schema,
+  bookingsCustomerRetentionStatus404Schema,
+  bookingsCustomerRetentionStatus422Schema,
+  bookingsCustomerRetentionStatus429Schema,
+} from "./zod/bookingsCustomerRetentionSchema.js";
 export {
   bookingsDeclineStudioBookingBodySchema,
   bookingsDeclineStudioBookingErrorSchema,

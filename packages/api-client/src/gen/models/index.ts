@@ -265,6 +265,8 @@ export type { BookingPublicProvider } from "./BookingPublicProvider.js";
 export type { BookingPublicReceipt } from "./BookingPublicReceipt.js";
 export type { BookingPublicReschedule } from "./BookingPublicReschedule.js";
 export type { BookingPublicService } from "./BookingPublicService.js";
+export type { BookingRetentionCounts } from "./BookingRetentionCounts.js";
+export type { BookingRetentionSummary } from "./BookingRetentionSummary.js";
 export type { BookingServiceCreate } from "./BookingServiceCreate.js";
 export type { BookingServicePublic } from "./BookingServicePublic.js";
 export type { BookingServiceUpdate } from "./BookingServiceUpdate.js";

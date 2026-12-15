@@ -19132,6 +19132,121 @@
         }
       }
     },
+    "/api/v1/bookings/org/customers/retention": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "How many customers are new, current, at risk, dormant or resurrected",
+        "description": "The headline Bookings metric (ADR-0075): counts of the business's customers per retention state, from kept past bookings (confirmed or completed). Counts only, no customer is named. For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.",
+        "operationId": "bookingsCustomerRetention",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Bookingscustomerretention"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/org/customers/{customer_id}/notes": {
       "get": {
         "tags": [
@@ -112248,6 +112363,58 @@
           "deposit_minor"
         ],
         "title": "BookingPublicService"
+      },
+      "BookingRetentionCounts": {
+        "properties": {
+          "new": {
+            "type": "integer",
+            "title": "New"
+          },
+          "current": {
+            "type": "integer",
+            "title": "Current"
+          },
+          "at_risk": {
+            "type": "integer",
+            "title": "At Risk"
+          },
+          "dormant": {
+            "type": "integer",
+            "title": "Dormant"
+          },
+          "resurrected": {
+            "type": "integer",
+            "title": "Resurrected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new",
+          "current",
+          "at_risk",
+          "dormant",
+          "resurrected"
+        ],
+        "title": "BookingRetentionCounts",
+        "description": "Customers per retention state (counts only, never a customer)."
+      },
+      "BookingRetentionSummary": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BookingRetentionCounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "counts"
+        ],
+        "title": "BookingRetentionSummary",
+        "description": "The headline Bookings metric (ADR-0075 decision 7): how many customers\nare in each retention state. `total` is the sum of the counts."
       },
       "BookingServiceCreate": {
         "properties": {

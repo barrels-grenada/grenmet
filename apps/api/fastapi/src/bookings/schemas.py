@@ -1291,6 +1291,24 @@ class BookingCustomerList(BaseModel):
     customers: list[BookingCustomerListItem]
 
 
+class BookingRetentionCounts(BaseModel):
+    """Customers per retention state (counts only, never a customer)."""
+
+    new: int
+    current: int
+    at_risk: int
+    dormant: int
+    resurrected: int
+
+
+class BookingRetentionSummary(BaseModel):
+    """The headline Bookings metric (ADR-0075 decision 7): how many customers
+    are in each retention state. `total` is the sum of the counts."""
+
+    total: int
+    counts: BookingRetentionCounts
+
+
 #: Longest private customer note, after line endings are normalised.
 STAFF_NOTES_MAX = 2000
 

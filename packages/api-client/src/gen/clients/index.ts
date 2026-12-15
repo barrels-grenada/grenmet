@@ -381,6 +381,7 @@ export { eregisterEmailRegisterObservation } from "./eregisterEmailRegisterObser
 export { eregisterExportRegisterObservations } from "./eregisterExportRegisterObservations.js";
 export { eregisterGetRegistryStation } from "./eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./eregisterGetStationSettings.js";
+export { eregisterGetWmoDeliveries } from "./eregisterGetWmoDeliveries.js";
 export { eregisterListAwcCrosscheck } from "./eregisterListAwcCrosscheck.js";
 export { eregisterListObservationSends } from "./eregisterListObservationSends.js";
 export { eregisterListRegisterObservations } from "./eregisterListRegisterObservations.js";

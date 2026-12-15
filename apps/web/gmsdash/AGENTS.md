@@ -9,7 +9,7 @@ Port **3013** (`docs/ports.md`), host `gmsdash.${BASE_DOMAIN}` on the DigitalOce
 - Every page carries "raw model guidance, not an official GMS forecast". Never imply an official forecast or warning. ECMWF attribution (CC-BY-4.0) comes from the API and is shown under each meteogram.
 - Server Components only. Charts are server-rendered SVG (`src/components/meteogram-chart.tsx`, geometry in `src/lib/chart.ts`); no chart library and no client JS beyond Next itself. Selectors are a plain GET form.
 - Backend logic stays in FastAPI. This app validates, proxies and renders. `src/lib/api.ts` calls `/models/*` itself (not `authApiFetch`) because those routes need the `X-Barrels-Organisation` header; responses are parsed with Zod schemas from `@barrelsgd/api-client`.
-- Pages: `/` (public: what it is, how access works, your organisations), `/meteogram?org=&point=&model=`, `/access?org=` (entitlement status, request form for organisation owners/admins). `/signin`, `/auth/*`, `/runtime-env.js` (public settings read per request, so one image serves every environment) and `/api/health` are plumbing.
+- Pages: `/` (public: what it is, how access works, your organisations), `/meteogram?org=&point=&model=`, `/access?org=` (entitlement status, request form for organisation owners/admins). `/deliveries` (staff with eRegister access: daily SYNOP delivery figures for 78958 from `/eregister/wmo-deliveries`, #1311; others see a notice), `/signin`, `/auth/*`, `/runtime-env.js` (public settings read per request, so one image serves every environment) and `/api/health` are plumbing.
 
 ## Auth (ADR-0016/0017)
 

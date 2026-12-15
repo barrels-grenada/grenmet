@@ -6,6 +6,7 @@ import {
   guidanceCatalogueSchema,
   guidanceOrganisationPublicSchema,
   meteogramPublicSchema,
+  wmoDeliveriesSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { getAuthConfig } from "@/lib/auth-config";
@@ -127,5 +128,23 @@ export function requestAccess(
     body: note ? { note } : {},
     method: "POST",
     organisationId,
+  });
+}
+
+/**
+ * Daily WMO delivery figures for a station from the eRegister send log. The
+ * route is for GMS staff with register access, so no organisation header.
+ */
+export function getWmoDeliveries(
+  accessToken: string,
+  stationId = "78958",
+  days = 30
+) {
+  const query = new URLSearchParams({
+    days: String(days),
+    station_id: stationId,
+  });
+  return call(`/eregister/wmo-deliveries?${query}`, wmoDeliveriesSchema, {
+    accessToken,
   });
 }

@@ -1904,6 +1904,8 @@ export type { WebhookEventTypePublic } from "./WebhookEventTypePublic.js";
 export type { WebhookTestResult } from "./WebhookTestResult.js";
 export type { WhyStep } from "./WhyStep.js";
 export type { WiPayRefundRecord } from "./WiPayRefundRecord.js";
+export type { WmoDeliveries } from "./WmoDeliveries.js";
+export type { WmoDeliveryDay } from "./WmoDeliveryDay.js";
 export type { WorkerType } from "./WorkerType.js";
 export { workerType } from "./WorkerType.js";
 export type { WorkflowAction } from "./WorkflowAction.js";

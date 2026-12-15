@@ -2055,6 +2055,12 @@ export {
   eregisterGetStationSettingsQueryOptions,
   useEregisterGetStationSettings,
 } from "./useEregisterGetStationSettings.js";
+export type { EregisterGetWmoDeliveriesQueryKey } from "./useEregisterGetWmoDeliveries.js";
+export {
+  eregisterGetWmoDeliveriesQueryKey,
+  eregisterGetWmoDeliveriesQueryOptions,
+  useEregisterGetWmoDeliveries,
+} from "./useEregisterGetWmoDeliveries.js";
 export type { EregisterListAwcCrosscheckQueryKey } from "./useEregisterListAwcCrosscheck.js";
 export {
   eregisterListAwcCrosscheckQueryKey,

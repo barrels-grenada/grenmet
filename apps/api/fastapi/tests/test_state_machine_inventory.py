@@ -276,6 +276,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
     "src/events/service/moderation.py": "report and suggestion labels (SWITCH)",
+    "src/events/service/scan_jobs.py": "scan job open to ended, one way, never reopened (#4002)",
     "src/baseline/employment_status.py": "changes employment status and ends roles (SWITCH)",
     "src/hr/leave/service.py": (
         "legacy leave decision for requests that have no workflow instance; "

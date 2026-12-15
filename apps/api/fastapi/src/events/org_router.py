@@ -101,6 +101,7 @@ ROUTE_KEYS: dict[str, tuple[str, str]] = {
     "eventsOrgCreateScanJob": ("events.door.scan", "events.ops.door"),
     "eventsOrgCreateScanVolunteerInvite": ("events.door.scan", "events.ops.door"),
     "eventsOrgRevokeScanVolunteerInvite": ("events.door.scan", "events.ops.door"),
+    "eventsOrgEndScanJob": ("events.door.scan", "events.ops.door"),
 }
 
 
@@ -142,6 +143,9 @@ OrgCanSeeAttendees = Annotated[
     EventsActor, _key("events.door.scan", staff_limit=STAFF_READ_LIMIT)
 ]
 OrgCanCreateScanJob = Annotated[
+    EventsActor, _key("events.door.scan", staff_limit=STAFF_WRITE_LIMIT_TILL)
+]
+OrgCanEndScanJob = Annotated[
     EventsActor, _key("events.door.scan", staff_limit=STAFF_WRITE_LIMIT_TILL)
 ]
 OrgCanTakePayment = Annotated[
@@ -535,5 +539,32 @@ async def revoke_scan_volunteer_invite(
         organisation_id=org.organisation_id,
         listing_id=listing_id,
         invite_id=invite_id,
+        actor_id=org.user.id,
+    )
+
+
+@router.post(
+    "/events/{listing_id}/scan-jobs/{job_id}/end",
+    response_model=scan_schemas.ScanJobEnded,
+    summary="End a Scan job",
+    description=(
+        "Ends the job: its grant link and device key can no longer be used to open "
+        "it again. Ending an ended job changes nothing."
+    ),
+    operation_id="eventsOrgEndScanJob",
+    responses=WRITE_ERRORS,
+)
+async def end_scan_job(
+    *,
+    session: SessionDep,
+    org: OrgCanEndScanJob,
+    listing_id: uuid.UUID,
+    job_id: uuid.UUID,
+) -> Any:
+    return await scan_jobs.end_job(
+        session,
+        organisation_id=org.organisation_id,
+        listing_id=listing_id,
+        job_id=job_id,
         actor_id=org.user.id,
     )

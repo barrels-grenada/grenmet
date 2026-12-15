@@ -74,6 +74,54 @@ export {
   almanacGetTidesStatus200Schema,
   almanacGetTidesStatus422Schema,
 } from "./almanacGetTidesSchema.js";
+export { analyticsDashboardSchema } from "./analyticsDashboardSchema.js";
+export { analyticsDashboardSwitchPublicSchema } from "./analyticsDashboardSwitchPublicSchema.js";
+export { analyticsDashboardSwitchSchema } from "./analyticsDashboardSwitchSchema.js";
+export { analyticsDayCountSchema } from "./analyticsDayCountSchema.js";
+export { analyticsEventTotalSchema } from "./analyticsEventTotalSchema.js";
+export {
+  analyticsOrgDashboardErrorSchema,
+  analyticsOrgDashboardHeadersSchema,
+  analyticsOrgDashboardHeaderXBarrelsOrganisationSchema,
+  analyticsOrgDashboardQueryEndSchema,
+  analyticsOrgDashboardQuerySchema,
+  analyticsOrgDashboardQueryStartSchema,
+  analyticsOrgDashboardResponseSchema,
+  analyticsOrgDashboardStatus200Schema,
+  analyticsOrgDashboardStatus400Schema,
+  analyticsOrgDashboardStatus401Schema,
+  analyticsOrgDashboardStatus403Schema,
+  analyticsOrgDashboardStatus404Schema,
+  analyticsOrgDashboardStatus422Schema,
+} from "./analyticsOrgDashboardSchema.js";
+export {
+  analyticsOrgExportErrorSchema,
+  analyticsOrgExportHeadersSchema,
+  analyticsOrgExportHeaderXBarrelsOrganisationSchema,
+  analyticsOrgExportQueryEndSchema,
+  analyticsOrgExportQuerySchema,
+  analyticsOrgExportQueryStartSchema,
+  analyticsOrgExportResponseSchema,
+  analyticsOrgExportStatus200Schema,
+  analyticsOrgExportStatus400Schema,
+  analyticsOrgExportStatus401Schema,
+  analyticsOrgExportStatus403Schema,
+  analyticsOrgExportStatus404Schema,
+  analyticsOrgExportStatus422Schema,
+} from "./analyticsOrgExportSchema.js";
+export {
+  analyticsOrgSetDashboardSwitchBodySchema,
+  analyticsOrgSetDashboardSwitchErrorSchema,
+  analyticsOrgSetDashboardSwitchHeadersSchema,
+  analyticsOrgSetDashboardSwitchHeaderXBarrelsOrganisationSchema,
+  analyticsOrgSetDashboardSwitchResponseSchema,
+  analyticsOrgSetDashboardSwitchStatus200Schema,
+  analyticsOrgSetDashboardSwitchStatus400Schema,
+  analyticsOrgSetDashboardSwitchStatus401Schema,
+  analyticsOrgSetDashboardSwitchStatus403Schema,
+  analyticsOrgSetDashboardSwitchStatus404Schema,
+  analyticsOrgSetDashboardSwitchStatus422Schema,
+} from "./analyticsOrgSetDashboardSwitchSchema.js";
 export { announcementPublicSchema } from "./announcementPublicSchema.js";
 export { apiErrorSchema } from "./apiErrorSchema.js";
 export { apiKeyCreatedSchema } from "./apiKeyCreatedSchema.js";
@@ -5998,6 +6046,22 @@ export {
   eventsOrgCreateScanVolunteerInviteStatus422Schema,
   eventsOrgCreateScanVolunteerInviteStatus503Schema,
 } from "./eventsOrgCreateScanVolunteerInviteSchema.js";
+export {
+  eventsOrgEndScanJobErrorSchema,
+  eventsOrgEndScanJobHeadersSchema,
+  eventsOrgEndScanJobHeaderXBarrelsOrganisationSchema,
+  eventsOrgEndScanJobPathJobIdSchema,
+  eventsOrgEndScanJobPathListingIdSchema,
+  eventsOrgEndScanJobPathSchema,
+  eventsOrgEndScanJobResponseSchema,
+  eventsOrgEndScanJobStatus200Schema,
+  eventsOrgEndScanJobStatus400Schema,
+  eventsOrgEndScanJobStatus401Schema,
+  eventsOrgEndScanJobStatus403Schema,
+  eventsOrgEndScanJobStatus404Schema,
+  eventsOrgEndScanJobStatus409Schema,
+  eventsOrgEndScanJobStatus422Schema,
+} from "./eventsOrgEndScanJobSchema.js";
 export {
   eventsOrgGetOrderErrorSchema,
   eventsOrgGetOrderHeadersSchema,
@@ -12508,6 +12572,7 @@ export { saleVoidCreateSchema } from "./saleVoidCreateSchema.js";
 export { scanGrantRedeemSchema } from "./scanGrantRedeemSchema.js";
 export { scanJobCreatedPropertiesStateEnumSchema } from "./scanJobCreatedPropertiesStateEnumSchema.js";
 export { scanJobCreatedSchema } from "./scanJobCreatedSchema.js";
+export { scanJobEndedSchema } from "./scanJobEndedSchema.js";
 export { scanJobOpenedSchema } from "./scanJobOpenedSchema.js";
 export { scanTokenFormatSchema } from "./scanTokenFormatSchema.js";
 export { scopeKindSchema } from "./scopeKindSchema.js";

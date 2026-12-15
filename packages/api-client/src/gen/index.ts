@@ -13,6 +13,8 @@ export * from "./.kubb/standardSchema.js";
 export * from "./.kubb/withQueryKey.js";
 export type { AlmanacGetAstronomyQueryKey } from "./hooks/useAlmanacGetAstronomy.js";
 export type { AlmanacGetTidesQueryKey } from "./hooks/useAlmanacGetTides.js";
+export type { AnalyticsOrgDashboardQueryKey } from "./hooks/useAnalyticsOrgDashboard.js";
+export type { AnalyticsOrgExportQueryKey } from "./hooks/useAnalyticsOrgExport.js";
 export type { AuditGetHistoryQueryKey } from "./hooks/useAuditGetHistory.js";
 export type { AuditListAdminAuditEntriesQueryKey } from "./hooks/useAuditListAdminAuditEntries.js";
 export type { AuthAdminListOrganisationsQueryKey } from "./hooks/useAuthAdminListOrganisations.js";
@@ -509,6 +511,11 @@ export type { AgeingBucketPublic } from "./models/AgeingBucketPublic.js";
 export type { AirResponse } from "./models/AirResponse.js";
 export type { AirRow } from "./models/AirRow.js";
 export type { AlmanacGetAstronomyParametersSchemaEnum } from "./models/AlmanacGetAstronomyParametersSchemaEnum.js";
+export type { AnalyticsDashboard } from "./models/AnalyticsDashboard.js";
+export type { AnalyticsDashboardSwitch } from "./models/AnalyticsDashboardSwitch.js";
+export type { AnalyticsDashboardSwitchPublic } from "./models/AnalyticsDashboardSwitchPublic.js";
+export type { AnalyticsDayCount } from "./models/AnalyticsDayCount.js";
+export type { AnalyticsEventTotal } from "./models/AnalyticsEventTotal.js";
 export type { AnnouncementPublic } from "./models/AnnouncementPublic.js";
 export type { ApiError } from "./models/ApiError.js";
 export type { ApiKeyCreate } from "./models/ApiKeyCreate.js";
@@ -1685,6 +1692,7 @@ export type { SalesbusVisitPublic } from "./models/SalesbusVisitPublic.js";
 export type { ScanGrantRedeem } from "./models/ScanGrantRedeem.js";
 export type { ScanJobCreated } from "./models/ScanJobCreated.js";
 export type { ScanJobCreatedPropertiesStateEnum } from "./models/ScanJobCreatedPropertiesStateEnum.js";
+export type { ScanJobEnded } from "./models/ScanJobEnded.js";
 export type { ScanJobOpened } from "./models/ScanJobOpened.js";
 export type { ScanTokenFormat } from "./models/ScanTokenFormat.js";
 export type { ScopeKind } from "./models/ScopeKind.js";
@@ -2082,6 +2090,9 @@ export type { ZoneCreate } from "./models/ZoneCreate.js";
 export type { ZoneUpdate } from "./models/ZoneUpdate.js";
 export { almanacGetAstronomy } from "./clients/almanacGetAstronomy.js";
 export { almanacGetTides } from "./clients/almanacGetTides.js";
+export { analyticsOrgDashboard } from "./clients/analyticsOrgDashboard.js";
+export { analyticsOrgExport } from "./clients/analyticsOrgExport.js";
+export { analyticsOrgSetDashboardSwitch } from "./clients/analyticsOrgSetDashboardSwitch.js";
 export { auditGetHistory } from "./clients/auditGetHistory.js";
 export { auditListAdminAuditEntries } from "./clients/auditListAdminAuditEntries.js";
 export { authAcceptMyTerms } from "./clients/authAcceptMyTerms.js";
@@ -2526,6 +2537,7 @@ export { eventsOrgCancelEvent } from "./clients/eventsOrgCancelEvent.js";
 export { eventsOrgCancelOrder } from "./clients/eventsOrgCancelOrder.js";
 export { eventsOrgCreateScanJob } from "./clients/eventsOrgCreateScanJob.js";
 export { eventsOrgCreateScanVolunteerInvite } from "./clients/eventsOrgCreateScanVolunteerInvite.js";
+export { eventsOrgEndScanJob } from "./clients/eventsOrgEndScanJob.js";
 export { eventsOrgGetOrder } from "./clients/eventsOrgGetOrder.js";
 export { eventsOrgListAttendees } from "./clients/eventsOrgListAttendees.js";
 export { eventsOrgListOrders } from "./clients/eventsOrgListOrders.js";
@@ -3150,6 +3162,21 @@ export {
   almanacGetTidesQueryOptions,
   useAlmanacGetTides,
 } from "./hooks/useAlmanacGetTides.js";
+export {
+  analyticsOrgDashboardQueryKey,
+  analyticsOrgDashboardQueryOptions,
+  useAnalyticsOrgDashboard,
+} from "./hooks/useAnalyticsOrgDashboard.js";
+export {
+  analyticsOrgExportQueryKey,
+  analyticsOrgExportQueryOptions,
+  useAnalyticsOrgExport,
+} from "./hooks/useAnalyticsOrgExport.js";
+export {
+  analyticsOrgSetDashboardSwitchMutationKey,
+  analyticsOrgSetDashboardSwitchMutationOptions,
+  useAnalyticsOrgSetDashboardSwitch,
+} from "./hooks/useAnalyticsOrgSetDashboardSwitch.js";
 export {
   auditGetHistoryQueryKey,
   auditGetHistoryQueryOptions,
@@ -5370,6 +5397,11 @@ export {
   eventsOrgCreateScanVolunteerInviteMutationOptions,
   useEventsOrgCreateScanVolunteerInvite,
 } from "./hooks/useEventsOrgCreateScanVolunteerInvite.js";
+export {
+  eventsOrgEndScanJobMutationKey,
+  eventsOrgEndScanJobMutationOptions,
+  useEventsOrgEndScanJob,
+} from "./hooks/useEventsOrgEndScanJob.js";
 export {
   eventsOrgGetOrderQueryKey,
   eventsOrgGetOrderQueryOptions,
@@ -8807,6 +8839,54 @@ export {
   almanacGetTidesStatus200Schema,
   almanacGetTidesStatus422Schema,
 } from "./zod/almanacGetTidesSchema.js";
+export { analyticsDashboardSchema } from "./zod/analyticsDashboardSchema.js";
+export { analyticsDashboardSwitchPublicSchema } from "./zod/analyticsDashboardSwitchPublicSchema.js";
+export { analyticsDashboardSwitchSchema } from "./zod/analyticsDashboardSwitchSchema.js";
+export { analyticsDayCountSchema } from "./zod/analyticsDayCountSchema.js";
+export { analyticsEventTotalSchema } from "./zod/analyticsEventTotalSchema.js";
+export {
+  analyticsOrgDashboardErrorSchema,
+  analyticsOrgDashboardHeaderXBarrelsOrganisationSchema,
+  analyticsOrgDashboardHeadersSchema,
+  analyticsOrgDashboardQueryEndSchema,
+  analyticsOrgDashboardQuerySchema,
+  analyticsOrgDashboardQueryStartSchema,
+  analyticsOrgDashboardResponseSchema,
+  analyticsOrgDashboardStatus200Schema,
+  analyticsOrgDashboardStatus400Schema,
+  analyticsOrgDashboardStatus401Schema,
+  analyticsOrgDashboardStatus403Schema,
+  analyticsOrgDashboardStatus404Schema,
+  analyticsOrgDashboardStatus422Schema,
+} from "./zod/analyticsOrgDashboardSchema.js";
+export {
+  analyticsOrgExportErrorSchema,
+  analyticsOrgExportHeaderXBarrelsOrganisationSchema,
+  analyticsOrgExportHeadersSchema,
+  analyticsOrgExportQueryEndSchema,
+  analyticsOrgExportQuerySchema,
+  analyticsOrgExportQueryStartSchema,
+  analyticsOrgExportResponseSchema,
+  analyticsOrgExportStatus200Schema,
+  analyticsOrgExportStatus400Schema,
+  analyticsOrgExportStatus401Schema,
+  analyticsOrgExportStatus403Schema,
+  analyticsOrgExportStatus404Schema,
+  analyticsOrgExportStatus422Schema,
+} from "./zod/analyticsOrgExportSchema.js";
+export {
+  analyticsOrgSetDashboardSwitchBodySchema,
+  analyticsOrgSetDashboardSwitchErrorSchema,
+  analyticsOrgSetDashboardSwitchHeaderXBarrelsOrganisationSchema,
+  analyticsOrgSetDashboardSwitchHeadersSchema,
+  analyticsOrgSetDashboardSwitchResponseSchema,
+  analyticsOrgSetDashboardSwitchStatus200Schema,
+  analyticsOrgSetDashboardSwitchStatus400Schema,
+  analyticsOrgSetDashboardSwitchStatus401Schema,
+  analyticsOrgSetDashboardSwitchStatus403Schema,
+  analyticsOrgSetDashboardSwitchStatus404Schema,
+  analyticsOrgSetDashboardSwitchStatus422Schema,
+} from "./zod/analyticsOrgSetDashboardSwitchSchema.js";
 export { announcementPublicSchema } from "./zod/announcementPublicSchema.js";
 export { apiErrorSchema } from "./zod/apiErrorSchema.js";
 export { apiKeyCreateSchema } from "./zod/apiKeyCreateSchema.js";
@@ -14731,6 +14811,22 @@ export {
   eventsOrgCreateScanVolunteerInviteStatus422Schema,
   eventsOrgCreateScanVolunteerInviteStatus503Schema,
 } from "./zod/eventsOrgCreateScanVolunteerInviteSchema.js";
+export {
+  eventsOrgEndScanJobErrorSchema,
+  eventsOrgEndScanJobHeaderXBarrelsOrganisationSchema,
+  eventsOrgEndScanJobHeadersSchema,
+  eventsOrgEndScanJobPathJobIdSchema,
+  eventsOrgEndScanJobPathListingIdSchema,
+  eventsOrgEndScanJobPathSchema,
+  eventsOrgEndScanJobResponseSchema,
+  eventsOrgEndScanJobStatus200Schema,
+  eventsOrgEndScanJobStatus400Schema,
+  eventsOrgEndScanJobStatus401Schema,
+  eventsOrgEndScanJobStatus403Schema,
+  eventsOrgEndScanJobStatus404Schema,
+  eventsOrgEndScanJobStatus409Schema,
+  eventsOrgEndScanJobStatus422Schema,
+} from "./zod/eventsOrgEndScanJobSchema.js";
 export {
   eventsOrgGetOrderErrorSchema,
   eventsOrgGetOrderHeaderXBarrelsOrganisationSchema,
@@ -21241,6 +21337,7 @@ export { salesbusVisitPublicSchema } from "./zod/salesbusVisitPublicSchema.js";
 export { scanGrantRedeemSchema } from "./zod/scanGrantRedeemSchema.js";
 export { scanJobCreatedPropertiesStateEnumSchema } from "./zod/scanJobCreatedPropertiesStateEnumSchema.js";
 export { scanJobCreatedSchema } from "./zod/scanJobCreatedSchema.js";
+export { scanJobEndedSchema } from "./zod/scanJobEndedSchema.js";
 export { scanJobOpenedSchema } from "./zod/scanJobOpenedSchema.js";
 export { scanTokenFormatSchema } from "./zod/scanTokenFormatSchema.js";
 export { scopeKindSchema } from "./zod/scopeKindSchema.js";

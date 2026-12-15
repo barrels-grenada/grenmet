@@ -1,5 +1,8 @@
 export { almanacGetAstronomy } from "./almanacGetAstronomy.js";
 export { almanacGetTides } from "./almanacGetTides.js";
+export { analyticsOrgDashboard } from "./analyticsOrgDashboard.js";
+export { analyticsOrgExport } from "./analyticsOrgExport.js";
+export { analyticsOrgSetDashboardSwitch } from "./analyticsOrgSetDashboardSwitch.js";
 export { auditGetHistory } from "./auditGetHistory.js";
 export { auditListAdminAuditEntries } from "./auditListAdminAuditEntries.js";
 export { authAcceptMyTerms } from "./authAcceptMyTerms.js";
@@ -444,6 +447,7 @@ export { eventsOrgCancelEvent } from "./eventsOrgCancelEvent.js";
 export { eventsOrgCancelOrder } from "./eventsOrgCancelOrder.js";
 export { eventsOrgCreateScanJob } from "./eventsOrgCreateScanJob.js";
 export { eventsOrgCreateScanVolunteerInvite } from "./eventsOrgCreateScanVolunteerInvite.js";
+export { eventsOrgEndScanJob } from "./eventsOrgEndScanJob.js";
 export { eventsOrgGetOrder } from "./eventsOrgGetOrder.js";
 export { eventsOrgListAttendees } from "./eventsOrgListAttendees.js";
 export { eventsOrgListOrders } from "./eventsOrgListOrders.js";

@@ -4,7 +4,7 @@ Additive: one new table in the ``events`` schema, no backfill. It keeps only has
 of the link token and of the device id.
 
 Revision ID: eventsscanvolunteer20261222
-Revises: eventsscanjobs20261221
+Revises: analyticsdailycount20261222
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "eventsscanvolunteer20261222"
-down_revision = "eventsscanjobs20261221"
+down_revision = "analyticsdailycount20261222"
 branch_labels = None
 depends_on = None
 

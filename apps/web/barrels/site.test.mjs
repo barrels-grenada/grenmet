@@ -1944,6 +1944,22 @@ test("the CSP lets the site load its own favicon and images", () => {
   );
 });
 
+test("the CSP lets GA4 load its pixel images from Google Tag Manager (#3020)", () => {
+  const config = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
+  );
+  const csp = config.headers[0].headers.find(
+    (header) => header.key === "Content-Security-Policy"
+  ).value;
+  const img = directiveSources(csp, "img-src");
+  for (const origin of [
+    "https://www.googletagmanager.com",
+    "https://www.google-analytics.com",
+  ]) {
+    assert.ok(img.includes(origin), `img-src allows ${origin}`);
+  }
+});
+
 test("every page links the favicon, and the built site ships it as an ICO", () => {
   for (const page of PAGES) {
     assert.ok(

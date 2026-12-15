@@ -296,6 +296,8 @@ services:
       # variable EVENTS_TURNSTILE_ENABLED is true (render-env.py); it uses
       # TURNSTILE_SECRET_KEY and needs web-events' NEXT_PUBLIC_TURNSTILE_SITE_KEY.
       EVENTS_TURNSTILE_ENABLED: ${EVENTS_TURNSTILE_ENABLED:-false}
+      # Phone apps' own email-code sign-in routes (ADR-0086 step 5); false answers 410.
+      PUBLIC_CLIENT_EMAIL_CODE_ENABLED: ${PUBLIC_CLIENT_EMAIL_CODE_ENABLED:-true}
       # Hosts a claim token may be solved on; empty keeps the API default
       # (events.barrels.gd and events.staging.barrels.gd).
       EVENTS_TURNSTILE_HOSTNAMES: ${EVENTS_TURNSTILE_HOSTNAMES:-}
@@ -335,6 +337,7 @@ services:
       SOCIAL_IMAGE_HOSTS: ${SOCIAL_IMAGE_HOSTS:-}
       CMS_DISTRIBUTION_SECRET: ${CMS_DISTRIBUTION_SECRET:-}
       PAYSLIP_HMAC_KEYS: ${PAYSLIP_HMAC_KEYS:-}
+      EVENTS_SCAN_SIGNING_KEY: ${EVENTS_SCAN_SIGNING_KEY:-}
       SUBSCRIPTIONS_SITE_URLS: ${SUBSCRIPTIONS_SITE_URLS:-}
       # Posts ticked "Include in newsletter" (CMS public feed, internal network);
       # unreachable means the digest carries no posts.

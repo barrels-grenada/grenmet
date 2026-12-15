@@ -3,12 +3,12 @@
 import base64
 import hashlib
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
@@ -213,6 +213,7 @@ async def test_redeem_gives_the_job_key_once_and_never_the_application_secret(
     # Reuse fails, whoever tries.
     second = await _redeem(owner_headers, created["grant_token"])
     assert second.status_code == 410
+    assert second.json()["code"] == "SCAN_GRANT_USED"
     assert (await _redeem(headers_for(door), created["grant_token"])).status_code == 410
     opened = await activity_rows(events_db, action="scan_job.opened")
     assert [r.actor_id for r in opened] == [shop.owner.id]
@@ -227,10 +228,11 @@ async def test_redeem_by_an_account_outside_the_organisation_is_refused_and_keep
     other = await _shop(db_async, events_db)
     refused = await _redeem(headers_for(other.owner), created["grant_token"])
     assert refused.status_code == 403
+    assert refused.json()["code"] == "SCAN_WRONG_ORGANISATION"
     stranger = await make_user(db_async)
-    assert (
-        await _redeem(headers_for(stranger), created["grant_token"])
-    ).status_code == 403
+    outsider = await _redeem(headers_for(stranger), created["grant_token"])
+    assert outsider.status_code == 403
+    assert outsider.json()["code"] == "SCAN_WRONG_ORGANISATION"
     # The rightful member can still open it: a refusal did not burn the link.
     ok = await _redeem(headers_for(shop.owner), created["grant_token"])
     assert ok.status_code == 200
@@ -259,7 +261,95 @@ async def test_an_expired_link_is_gone(
         await events.commit()
     response = await _redeem(headers_for(shop.owner), created["grant_token"])
     assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_GRANT_GONE"
     assert created["grant_token"] not in response.text
+
+
+@pytest.mark.asyncio
+async def test_a_lost_race_is_gone_when_the_link_expired_and_used_when_taken(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    real_consume = scan_jobs._consume
+
+    async def expire_then_lose(
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    ) -> bool:
+        del db, grant_id, user_id, now
+        async with events_db() as events:
+            grant = await events.scalar(select(ScanGrant))
+            assert grant is not None
+            grant.expires_at = utc_now() - timedelta(seconds=1)
+            await events.commit()
+        return False
+
+    monkeypatch.setattr(scan_jobs, "_consume", expire_then_lose)
+    expired = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert expired.status_code == 410
+    assert expired.json()["code"] == "SCAN_GRANT_GONE"
+
+    # A genuine double redeem still says used.
+    monkeypatch.setattr(scan_jobs, "_consume", real_consume)
+    second = (await _create(shop)).json()
+    assert (
+        await _redeem(headers_for(shop.owner), second["grant_token"])
+    ).status_code == 200
+    again = await _redeem(headers_for(shop.owner), second["grant_token"])
+    assert again.json()["code"] == "SCAN_GRANT_USED"
+
+
+@pytest.mark.asyncio
+async def test_a_lost_race_is_used_when_another_device_took_the_link(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+
+    async def other_device_wins(
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    ) -> bool:
+        del db, grant_id
+        async with events_db() as events:
+            grant = await events.scalar(select(ScanGrant))
+            assert grant is not None
+            grant.redeemed_at = now
+            grant.redeemed_by = user_id
+            await events.commit()
+        return False
+
+    monkeypatch.setattr(scan_jobs, "_consume", other_device_wins)
+    response = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_GRANT_USED"
+
+
+@pytest.mark.asyncio
+async def test_a_lost_race_is_gone_when_the_purge_deleted_the_grant(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+
+    async def purged_then_lose(
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    ) -> bool:
+        del db, user_id, now
+        async with events_db() as events:
+            await events.execute(delete(ScanGrant).where(ScanGrant.id == grant_id))
+            await events.commit()
+        return False
+
+    monkeypatch.setattr(scan_jobs, "_consume", purged_then_lose)
+    response = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_GRANT_GONE"
 
 
 @pytest.mark.asyncio
@@ -269,6 +359,8 @@ async def test_an_unknown_token_is_gone(
     shop = await _shop(db_async, events_db)
     response = await _redeem(headers_for(shop.owner), "x" * 43)
     assert response.status_code == 410
+    # Unknown answers exactly like expired: a guessed token learns nothing.
+    assert response.json()["code"] == "SCAN_GRANT_GONE"
     short = await _redeem(headers_for(shop.owner), "short")
     assert short.status_code == 422
 
@@ -288,6 +380,7 @@ async def test_redeem_is_refused_for_a_suspended_organisation_and_keeps_the_link
     await db_async.commit()
     refused = await _redeem(headers_for(shop.owner), created["grant_token"])
     assert refused.status_code == 403
+    assert refused.json()["code"] == "SCAN_ORGANISATION_UNAVAILABLE"
     organisation.status = OrganisationStatus.ACTIVE.value
     await db_async.commit()
     assert (
@@ -311,6 +404,28 @@ async def test_redeem_is_refused_when_the_events_app_is_switched_off(
         db_async, organisation_id=shop.organisation_id, app_key="events", enabled=True
     )
     await db_async.commit()
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_redeem_by_a_member_without_the_door_role_says_so(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    plain = await make_user(db_async)
+    await organisations.add_member(
+        db_async,
+        organisation_id=shop.organisation_id,
+        user_id=plain.id,
+        role=MembershipRole.MEMBER,
+    )
+    await db_async.commit()
+    refused = await _redeem(headers_for(plain), created["grant_token"])
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "SCAN_NO_DOOR_ROLE"
     assert (
         await _redeem(headers_for(shop.owner), created["grant_token"])
     ).status_code == 200

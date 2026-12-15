@@ -2,8 +2,10 @@
 
 A grant token is ``secrets.token_urlsafe(32)``; only its SHA-256 is stored. Redeeming
 is one conditional UPDATE (``redeemed_at IS NULL AND expires_at > now``), so two
-devices racing for one link cannot both win. An unknown, expired or used token all
-answer the same 410, so a link cannot be probed. The caller must hold the door key
+devices racing for one link cannot both win. An unknown, expired or ended-job token
+answers one 410 (``SCAN_GRANT_GONE``) and a used one another (``SCAN_GRANT_USED``);
+only the holder of a 256-bit token can reach either, so a guess learns nothing and
+unknown stays merged with expired. The caller must hold the door key
 in the job's organisation; a refused caller does not burn the link."""
 
 import hashlib
@@ -25,11 +27,18 @@ from ..exceptions import (
     EventsConflict,
     EventsForbidden,
     EventsGrantGone,
+    EventsGrantUsed,
     EventsNotFound,
 )
 from ..models import Listing, Organiser, ScanGrant, ScanJob
 
 DOOR_KEY = "events.door.scan"
+
+# Refusal codes of a redeem (403). The caller is signed in and holds the link, so
+# naming the reason reveals nothing they could not already see.
+WRONG_ORGANISATION = "SCAN_WRONG_ORGANISATION"
+ORGANISATION_UNAVAILABLE = "SCAN_ORGANISATION_UNAVAILABLE"
+NO_DOOR_ROLE = "SCAN_NO_DOOR_ROLE"
 
 
 def hash_token(token: str) -> str:
@@ -164,12 +173,39 @@ async def redeem_grant(
     if row is None:
         raise EventsGrantGone()
     grant, job, listing = row
-    if grant.redeemed_at is not None or grant.expires_at <= now or job.state != "open":
+    if grant.redeemed_at is not None:
+        raise EventsGrantUsed()
+    if grant.expires_at <= now or job.state != "open":
         raise EventsGrantGone()
-    if not await may_open(db, user_id, job.organisation_id):
-        raise EventsForbidden("Your account can't open this Scan job")
+    refusal = await open_refusal(db, user_id, job.organisation_id)
+    if refusal == WRONG_ORGANISATION:
+        raise EventsForbidden(
+            "Your account is not a member of this organisation",
+            code=WRONG_ORGANISATION,
+        )
+    if refusal == ORGANISATION_UNAVAILABLE:
+        raise EventsForbidden(
+            "Scan is not available for this organisation right now",
+            code=ORGANISATION_UNAVAILABLE,
+        )
+    if refusal == NO_DOOR_ROLE:
+        raise EventsForbidden(
+            "Your account has no door-scanning role in this organisation",
+            code=NO_DOOR_ROLE,
+        )
     consumed = await _consume(db, grant.id, user_id, now)
     if not consumed:
+        # Lost the race: decide from the row now whether another device took it
+        # (used) or it expired or the job ended meanwhile (gone).
+        # A column read, not a refresh: the purge job may have deleted the row
+        # inside the window, which must answer gone, not 500.
+        taken = await db.scalar(
+            select(ScanGrant.redeemed_at)
+            .where(ScanGrant.id == grant.id)
+            .execution_options(populate_existing=True)
+        )
+        if taken is not None:
+            raise EventsGrantUsed()
         raise EventsGrantGone()
     await activity.record(
         db,
@@ -217,20 +253,31 @@ async def _consume(
     return won is not None
 
 
-async def may_open(db: AsyncSession, user_id: uuid.UUID, organisation_id: str) -> bool:
-    """Same gate as create: active organisation, Events switched on, door key."""
+async def open_refusal(
+    db: AsyncSession, user_id: uuid.UUID, organisation_id: str
+) -> str | None:
+    """Why this account may not open a job of the organisation, or None when it may.
+    Same gate as create: active organisation, Events switched on, door key."""
     found = await organisations.find_membership(
         db, user_id=user_id, organisation_id=organisation_id
     )
-    if found is None or found.organisation.status != OrganisationStatus.ACTIVE.value:
-        return False
+    if found is None:
+        return WRONG_ORGANISATION
+    if found.organisation.status != OrganisationStatus.ACTIVE.value:
+        return ORGANISATION_UNAVAILABLE
     if not await organisations.is_app_enabled(
         db, organisation_id=organisation_id, app_key="events"
     ):
-        return False
-    return await grants.has_org_permission(
+        return ORGANISATION_UNAVAILABLE
+    if not await grants.has_org_permission(
         db, membership=found.membership, permission_key=DOOR_KEY
-    )
+    ):
+        return NO_DOOR_ROLE
+    return None
+
+
+async def may_open(db: AsyncSession, user_id: uuid.UUID, organisation_id: str) -> bool:
+    return await open_refusal(db, user_id, organisation_id) is None
 
 
 async def purge_grants(db: AsyncSession, *, now: datetime | None = None) -> int:

@@ -105,7 +105,7 @@ class AuthConfig(BaseSettings):
     TICKETING_APP_URL: str = ""
     PRINTIX_APP_URL: str = ""
     # Shop Keeper till app (ADR-0063): browser-only, no client secret, email-code
-    # sign-in, 24-hour session cap, 4 hours idle. Its own pages, never single sign-on.
+    # sign-in, the everyday session rule (ADR-0086). Its own pages, never single sign-on.
     SHOPKEEPER_APP_URL: str = "https://shopkeeper.barrels.gd"
     # Salesbus van-sales app (ADR-0063, #2670): the same kind of app as Shop Keeper.
     SALESBUS_APP_URL: str = "https://salesbus.barrels.gd"

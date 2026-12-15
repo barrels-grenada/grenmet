@@ -746,11 +746,12 @@ and every bearer verifier refuses another type. Tokens minted before v1.16.0 (no
 `typ`, no `sid`) keep working until they expire, at most 60 minutes, while
 `ACCEPT_UNTYPED_ACCESS_TOKENS` is on (switch-off: #2189).
 Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
-permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
+permission, staff-scope apps, CMS) last 12 hours from sign-in
 with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
-shorten the absolute limit (Shop Keeper and Janitor: 24 hours, and `max_idle_minutes` ends them after 4 hours unused; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
-30 days for every app. Refresh never extends the
+shorten the absolute limit, but no registered app sets one (#3757, ADR-0086): every app gets the
+everyday rule (30 days, 14 idle) unless the person is privileged, so clients must not assume
+30 days for every person. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
 `session_idle`, and the session is revoked. The code is on the first refusal only: a repeat

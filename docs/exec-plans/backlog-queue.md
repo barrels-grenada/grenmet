@@ -1,13 +1,13 @@
-# Backlog queue: every open issue and pull request, in build order
+# Backlog queue: open issues and pull requests, in build order
 
-**Status:** Active plan; owner instruction of 2026-11-29 (implement and close every open issue and pull request)  
+**Status:** Reference order only; sprint capacity in [docs/scrum.md](../scrum.md) decides what is built (operating model v3, 14 Dec 2026)  
 **Owner:** Barrels Grenada  
 **Last updated:** 2026-12-11 (issues closed by 11 Dec ticked with their closing date and reason; earlier: 2026-12-02, #619 ticked, items closed or merged by 1 Dec ticked with their PRs, 29 Nov owner decisions recorded, #1643 replaced by #2159)
 
-Owner instruction, 29 Nov 2026: every open issue and pull request is to be implemented, then closed. This file is the single order that agents (Claude Code and Codex) follow. Weekly sprints and the daily release train (since 2 Dec 2026) are in [docs/scrum.md](../scrum.md).
+Owner instruction, 29 Nov 2026, was to implement and close every open issue and pull request. Since 14 Dec 2026 that goal works through sprint capacity: agents build only what is in the current sprint milestone (70% sprint goal, 20% factory track, 10% reserve), and this file is a reference order for refinement, not a queue to work through outside the sprint. Weekly sprints and the daily release train (since 2 Dec 2026) are in [docs/scrum.md](../scrum.md).
 
 **How to use it**
-- Take the first unchecked item whose dependencies are met and that needs nothing from the owner.
+- Take work from the current sprint milestone first; use this order only when refinement picks the next stories.
 - Claim the issue before building (`docs/agents/workflow.md`).
 - Land it through a PR into `dev`, then tick it here in the same PR (or the next one).
 - When an issue is fully done, close it with a note naming the PR.

@@ -17,6 +17,13 @@ owner makes the go or no-go call from 21:00 every night (owner, 1 and 2 Dec
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
 
+Before anyone asks the owner for a release, run the readiness check
+(`node scripts/ops/release-readiness.mjs --version vX.Y.Z`, #3971). It confirms
+staging has something new, the blog post and release notes are there, CI and the
+`Staging Smoke` run (smoke and journeys) are green on that exact commit and no
+incident is open. The request quotes its report and the run link; a failing
+check means no request.
+
 Branch flow: `task → (PR) → dev → (PR) → staging → (PR) → main → (release vX.Y.Z) → prod`.
 Integrate current `origin/dev` into the task branch and validate before opening
 the PR; if `dev` advances, integrate and revalidate. Never force-push or bypass
@@ -362,8 +369,9 @@ deploy before any migration, the same as a stale one, unless
 are set in the `production` deploy environment as well as `production-backup`.
 
 **Stale dumps (issue 2443).** `backup-database.yml` runs at 02:00 and 14:00 UTC.
-`backup-stale-alert.yml` runs the same gate at 12:30 UTC with a 20 hour limit; if a
-dump is older it dispatches Database Backup and opens (or comments on) an issue. It
+`backup-stale-alert.yml` runs the same gate every 6 hours (from 00:30 UTC) with a 20 hour limit; if a
+dump is older it dispatches Database Backup, opens (or comments on) an issue and comments on
+the `factory-landed` issue (the owner's phone alert). A fresh result closes the stale issue (#3926). It
 needs `DO_SPACES_READ_ACCESS_KEY_ID`, `DO_SPACES_READ_SECRET_ACCESS_KEY`,
 `DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT` and `DO_SPACES_REGION` in the
 `production-backup` environment; without them it warns that it could not verify.

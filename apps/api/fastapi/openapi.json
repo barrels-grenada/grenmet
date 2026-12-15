@@ -47534,7 +47534,7 @@
           "feature-flags"
         ],
         "summary": "List feature flags",
-        "description": "Every flag with its audience and staleness. Superuser only.",
+        "description": "Every flag with its audience and staleness. Superuser holding feature_flags.flags.read.",
         "operationId": "featureListFlags",
         "security": [
           {
@@ -47619,7 +47619,7 @@
           "feature-flags"
         ],
         "summary": "Create a feature flag",
-        "description": "Creates a flag, off by default. Enabling outside the local environment needs a success metric. Superuser only.",
+        "description": "Creates a flag, off by default. Enabling outside the local environment needs a success metric. Superuser holding feature_flags.flags.write.",
         "operationId": "featureCreateFlag",
         "security": [
           {
@@ -47696,7 +47696,7 @@
           "feature-flags"
         ],
         "summary": "List stale feature flags",
-        "description": "Flags past their expires_at or review_by date: the cleanup list. Superuser only.",
+        "description": "Flags past their expires_at or review_by date: the cleanup list. Superuser holding feature_flags.flags.read.",
         "operationId": "featureListStaleFlags",
         "responses": {
           "200": {
@@ -47753,7 +47753,7 @@
           "feature-flags"
         ],
         "summary": "Get a feature flag",
-        "description": "One flag by id. Superuser only.",
+        "description": "One flag by id. Superuser holding feature_flags.flags.read.",
         "operationId": "featureGetFlag",
         "security": [
           {
@@ -47831,7 +47831,7 @@
           "feature-flags"
         ],
         "summary": "Update a feature flag",
-        "description": "Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser only.",
+        "description": "Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser holding feature_flags.flags.write.",
         "operationId": "featureUpdateFlag",
         "security": [
           {
@@ -47919,7 +47919,7 @@
           "feature-flags"
         ],
         "summary": "Delete a feature flag",
-        "description": "Removes a flag once the code it guarded is gone. Superuser only.",
+        "description": "Removes a flag once the code it guarded is gone. Superuser holding feature_flags.flags.delete.",
         "operationId": "featureDeleteFlag",
         "security": [
           {

@@ -6,11 +6,17 @@ job. The account must hold the door key in the job's organisation."""
 import uuid
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
-from src.dependencies import OwnAccountAnyUser, SessionDep
+from src.dependencies import OwnAccountAnyUser, RateLimitedOwnAccountAnyUser, SessionDep
 from src.models import ApiError
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, ResponseMap
+from src.openapi_responses import (
+    AUTHENTICATED,
+    BAD_REQUEST,
+    RateLimitedBody,
+    ResponseMap,
+)
+from src.rate_limit import account_address, limiter
 
 from . import scan_schemas
 from .service import scan_jobs, scan_sync
@@ -22,6 +28,13 @@ GONE: ResponseMap = {
         "model": ApiError,
         "description": "The link is unknown or expired (code SCAN_GRANT_GONE), or was already used (code SCAN_GRANT_USED)",
     }
+}
+
+TICKET_LIST_LIMIT = "20/minute"
+SYNC_LIMIT = "60/minute"
+
+TOO_MANY: ResponseMap = {
+    429: {"model": RateLimitedBody, "description": "Too many requests for this account"}
 }
 
 ENDED: ResponseMap = {
@@ -68,11 +81,17 @@ async def redeem_scan_grant(
         "POST so the list is never cached by a proxy."
     ),
     operation_id="eventsScanTicketList",
-    responses={**AUTHENTICATED, **ENDED},
+    responses={**AUTHENTICATED, **ENDED, **TOO_MANY},
 )
+@limiter.limit(TICKET_LIST_LIMIT, key_func=account_address, scope="events-scan-list")
 async def scan_ticket_list(
-    *, session: SessionDep, current_user: OwnAccountAnyUser, job_id: uuid.UUID
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedOwnAccountAnyUser,
+    job_id: uuid.UUID,
 ) -> Any:
+    _ = request
     return await scan_sync.ticket_list(session, job_id=job_id, user_id=current_user.id)
 
 
@@ -83,18 +102,22 @@ async def scan_ticket_list(
     description=(
         "Each scan is checked again on the server. The first to reach the ledger "
         "is admitted; another scan of the same ticket answers duplicate with the "
-        "first admission time. Up to 500 scans per call; an ended job answers 410."
+        "first admission time. Up to 500 scans per call. After the job ends only scans "
+        "the device stamped before the end are taken; the rest come back refused."
     ),
     operation_id="eventsScanSync",
-    responses={**AUTHENTICATED, **ENDED},
+    responses={**AUTHENTICATED, **TOO_MANY},
 )
+@limiter.limit(SYNC_LIMIT, key_func=account_address, scope="events-scan-sync")
 async def sync_scans(
     *,
+    request: Request,
     session: SessionDep,
-    current_user: OwnAccountAnyUser,
+    current_user: RateLimitedOwnAccountAnyUser,
     job_id: uuid.UUID,
     body: scan_schemas.ScanSyncRequest,
 ) -> Any:
+    _ = request
     return await scan_sync.sync_scans(
         session, job_id=job_id, user_id=current_user.id, body=body
     )

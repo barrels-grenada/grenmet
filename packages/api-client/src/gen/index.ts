@@ -192,6 +192,7 @@ export type { EventsListVerificationCasesQueryKey } from "./hooks/useEventsListV
 export type { EventsOrgGetOrderQueryKey } from "./hooks/useEventsOrgGetOrder.js";
 export type { EventsOrgListAttendeesQueryKey } from "./hooks/useEventsOrgListAttendees.js";
 export type { EventsOrgListOrdersQueryKey } from "./hooks/useEventsOrgListOrders.js";
+export type { EventsOrgScanLogQueryKey } from "./hooks/useEventsOrgScanLog.js";
 export type { FeatureEvaluateForMeQueryKey } from "./hooks/useFeatureEvaluateForMe.js";
 export type { FeatureEvaluateForOrganisationQueryKey } from "./hooks/useFeatureEvaluateForOrganisation.js";
 export type { FeatureEvaluatePublicQueryKey } from "./hooks/useFeatureEvaluatePublic.js";
@@ -1370,6 +1371,7 @@ export type { PaginatedResponseProductUnitPublic } from "./models/PaginatedRespo
 export type { PaginatedResponseRolePublic } from "./models/PaginatedResponseRolePublic.js";
 export type { PaginatedResponseSalesbusRoutePublic } from "./models/PaginatedResponseSalesbusRoutePublic.js";
 export type { PaginatedResponseSalesbusRunPublic } from "./models/PaginatedResponseSalesbusRunPublic.js";
+export type { PaginatedResponseScanLogEntry } from "./models/PaginatedResponseScanLogEntry.js";
 export type { PaginatedResponseStaffEventRow } from "./models/PaginatedResponseStaffEventRow.js";
 export type { PaginatedResponseStaffOrganiserRow } from "./models/PaginatedResponseStaffOrganiserRow.js";
 export type { PaginatedResponseUserPublic } from "./models/PaginatedResponseUserPublic.js";
@@ -1695,6 +1697,7 @@ export type { ScanJobCreatedPropertiesStateEnum } from "./models/ScanJobCreatedP
 export type { ScanJobEnded } from "./models/ScanJobEnded.js";
 export type { ScanJobOpened } from "./models/ScanJobOpened.js";
 export type { ScanListTicket } from "./models/ScanListTicket.js";
+export type { ScanLogEntry } from "./models/ScanLogEntry.js";
 export type { ScanResult } from "./models/ScanResult.js";
 export type { ScanResultPropertiesOutcomeEnum } from "./models/ScanResultPropertiesOutcomeEnum.js";
 export type { ScanResultPropertiesReasonAnyOfEnum } from "./models/ScanResultPropertiesReasonAnyOfEnum.js";
@@ -2552,6 +2555,7 @@ export { eventsOrgListOrders } from "./clients/eventsOrgListOrders.js";
 export { eventsOrgRecordManualPayment } from "./clients/eventsOrgRecordManualPayment.js";
 export { eventsOrgRefundOrder } from "./clients/eventsOrgRefundOrder.js";
 export { eventsOrgRevokeScanVolunteerInvite } from "./clients/eventsOrgRevokeScanVolunteerInvite.js";
+export { eventsOrgScanLog } from "./clients/eventsOrgScanLog.js";
 export { eventsPostponeEvent } from "./clients/eventsPostponeEvent.js";
 export { eventsRedeemScanGrant } from "./clients/eventsRedeemScanGrant.js";
 export { eventsRefundTicket } from "./clients/eventsRefundTicket.js";
@@ -5442,6 +5446,11 @@ export {
   eventsOrgRevokeScanVolunteerInviteMutationOptions,
   useEventsOrgRevokeScanVolunteerInvite,
 } from "./hooks/useEventsOrgRevokeScanVolunteerInvite.js";
+export {
+  eventsOrgScanLogQueryKey,
+  eventsOrgScanLogQueryOptions,
+  useEventsOrgScanLog,
+} from "./hooks/useEventsOrgScanLog.js";
 export {
   eventsPostponeEventMutationKey,
   eventsPostponeEventMutationOptions,
@@ -14951,6 +14960,23 @@ export {
   eventsOrgRevokeScanVolunteerInviteStatus422Schema,
 } from "./zod/eventsOrgRevokeScanVolunteerInviteSchema.js";
 export {
+  eventsOrgScanLogErrorSchema,
+  eventsOrgScanLogHeaderXBarrelsOrganisationSchema,
+  eventsOrgScanLogHeadersSchema,
+  eventsOrgScanLogPathListingIdSchema,
+  eventsOrgScanLogPathSchema,
+  eventsOrgScanLogQueryPageSchema,
+  eventsOrgScanLogQuerySchema,
+  eventsOrgScanLogQuerySizeSchema,
+  eventsOrgScanLogResponseSchema,
+  eventsOrgScanLogStatus200Schema,
+  eventsOrgScanLogStatus400Schema,
+  eventsOrgScanLogStatus401Schema,
+  eventsOrgScanLogStatus403Schema,
+  eventsOrgScanLogStatus404Schema,
+  eventsOrgScanLogStatus422Schema,
+} from "./zod/eventsOrgScanLogSchema.js";
+export {
   eventsPostponeEventBodySchema,
   eventsPostponeEventErrorSchema,
   eventsPostponeEventPathListingIdSchema,
@@ -15098,8 +15124,8 @@ export {
   eventsScanSyncStatus200Schema,
   eventsScanSyncStatus401Schema,
   eventsScanSyncStatus403Schema,
-  eventsScanSyncStatus410Schema,
   eventsScanSyncStatus422Schema,
+  eventsScanSyncStatus429Schema,
 } from "./zod/eventsScanSyncSchema.js";
 export {
   eventsScanTicketListErrorSchema,
@@ -15111,6 +15137,7 @@ export {
   eventsScanTicketListStatus403Schema,
   eventsScanTicketListStatus410Schema,
   eventsScanTicketListStatus422Schema,
+  eventsScanTicketListStatus429Schema,
 } from "./zod/eventsScanTicketListSchema.js";
 export {
   eventsSellOutletTicketsBodySchema,
@@ -20102,6 +20129,7 @@ export { paginatedResponseProductUnitPublicSchema } from "./zod/paginatedRespons
 export { paginatedResponseRolePublicSchema } from "./zod/paginatedResponseRolePublicSchema.js";
 export { paginatedResponseSalesbusRoutePublicSchema } from "./zod/paginatedResponseSalesbusRoutePublicSchema.js";
 export { paginatedResponseSalesbusRunPublicSchema } from "./zod/paginatedResponseSalesbusRunPublicSchema.js";
+export { paginatedResponseScanLogEntrySchema } from "./zod/paginatedResponseScanLogEntrySchema.js";
 export { paginatedResponseStaffEventRowSchema } from "./zod/paginatedResponseStaffEventRowSchema.js";
 export { paginatedResponseStaffOrganiserRowSchema } from "./zod/paginatedResponseStaffOrganiserRowSchema.js";
 export { paginatedResponseUserPublicSchema } from "./zod/paginatedResponseUserPublicSchema.js";
@@ -21385,6 +21413,7 @@ export { scanJobCreatedSchema } from "./zod/scanJobCreatedSchema.js";
 export { scanJobEndedSchema } from "./zod/scanJobEndedSchema.js";
 export { scanJobOpenedSchema } from "./zod/scanJobOpenedSchema.js";
 export { scanListTicketSchema } from "./zod/scanListTicketSchema.js";
+export { scanLogEntrySchema } from "./zod/scanLogEntrySchema.js";
 export { scanResultPropertiesOutcomeEnumSchema } from "./zod/scanResultPropertiesOutcomeEnumSchema.js";
 export { scanResultPropertiesReasonAnyOfEnumSchema } from "./zod/scanResultPropertiesReasonAnyOfEnumSchema.js";
 export { scanResultSchema } from "./zod/scanResultSchema.js";

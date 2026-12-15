@@ -1092,6 +1092,7 @@ export type { PaginatedResponseProductUnitPublic } from "./PaginatedResponseProd
 export type { PaginatedResponseRolePublic } from "./PaginatedResponseRolePublic.js";
 export type { PaginatedResponseSalesbusRoutePublic } from "./PaginatedResponseSalesbusRoutePublic.js";
 export type { PaginatedResponseSalesbusRunPublic } from "./PaginatedResponseSalesbusRunPublic.js";
+export type { PaginatedResponseScanLogEntry } from "./PaginatedResponseScanLogEntry.js";
 export type { PaginatedResponseStaffEventRow } from "./PaginatedResponseStaffEventRow.js";
 export type { PaginatedResponseStaffOrganiserRow } from "./PaginatedResponseStaffOrganiserRow.js";
 export type { PaginatedResponseUserPublic } from "./PaginatedResponseUserPublic.js";
@@ -1462,6 +1463,7 @@ export { scanJobCreatedPropertiesStateEnum } from "./ScanJobCreatedPropertiesSta
 export type { ScanJobEnded } from "./ScanJobEnded.js";
 export type { ScanJobOpened } from "./ScanJobOpened.js";
 export type { ScanListTicket } from "./ScanListTicket.js";
+export type { ScanLogEntry } from "./ScanLogEntry.js";
 export type { ScanResult } from "./ScanResult.js";
 export type { ScanResultPropertiesOutcomeEnum } from "./ScanResultPropertiesOutcomeEnum.js";
 export { scanResultPropertiesOutcomeEnum } from "./ScanResultPropertiesOutcomeEnum.js";

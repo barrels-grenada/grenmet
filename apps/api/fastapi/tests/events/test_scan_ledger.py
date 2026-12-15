@@ -2,12 +2,13 @@
 
 import asyncio
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.events import scan_keys, tickets
@@ -16,6 +17,7 @@ from src.events.models import Admission, Order, ScanGrant, ScanJob, Ticket
 from src.events.service import scan_jobs
 from src.main import app
 from src.organisations.models import MembershipRole
+from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory, activity_rows
 from tests.events.test_paid_orders import Shop, _shop, make_user
@@ -316,8 +318,9 @@ async def test_sync_for_an_ended_job_refuses_every_token(
     token = _token(job, code)
     await _end(shop, job)
     response = await _sync(shop, job, [_scan("a", token)])
-    assert response.status_code == 410
-    assert response.json()["code"] == "SCAN_JOB_ENDED"
+    assert response.status_code == 200
+    row = response.json()["results"][0]
+    assert (row["outcome"], row["reason"]) == ("refused", "job_ended")
     assert await _admissions(events_db) == 0
 
 
@@ -370,3 +373,260 @@ async def test_a_grant_cannot_be_consumed_after_its_job_ends(
         assert stored is not None
         assert stored.redeemed_at is None
         assert (await events.get(ScanJob, uuid.UUID(job))) is not None
+
+
+# --- late sync of offline scans (#4004 follow-up) -------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_late_sync_takes_scans_made_before_the_end_and_refuses_later_ones(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    early = await _ticket(events_db, shop)
+    late = await _ticket(events_db, shop)
+    unstamped = await _ticket(events_db, shop)
+    before = utc_now() - timedelta(minutes=5)
+    await _end(shop, job)
+    after = utc_now() + timedelta(minutes=5)
+    results = (
+        await _sync(
+            shop,
+            job,
+            [
+                {**_scan("a", _token(job, early)), "scanned_at": before.isoformat()},
+                {**_scan("b", _token(job, late)), "scanned_at": after.isoformat()},
+                _scan("c", _token(job, unstamped)),
+            ],
+        )
+    ).json()["results"]
+    assert [(r["outcome"], r["reason"]) for r in results] == [
+        ("admitted", None),
+        ("refused", "scanned_after_end"),
+        ("refused", "job_ended"),
+    ]
+    assert await _admissions(events_db) == 1
+    async with events_db() as events:
+        stored = await events.scalar(select(Admission))
+        assert stored is not None
+        assert stored.scan_job_id == uuid.UUID(job)
+        assert stored.scanned_at is not None
+
+
+@pytest.mark.asyncio
+async def test_a_job_ended_before_the_end_time_existed_takes_no_late_scan(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    await _end(shop, job)
+    async with events_db() as events:
+        await events.execute(
+            text("UPDATE events.scan_jobs SET ended_at = NULL WHERE id = :id"),
+            {"id": uuid.UUID(job)},
+        )
+        await events.commit()
+    stamped = {
+        **_scan("a", _token(job, code)),
+        "scanned_at": (utc_now() - timedelta(hours=1)).isoformat(),
+    }
+    row = (await _sync(shop, job, [stamped])).json()["results"][0]
+    assert (row["outcome"], row["reason"]) == ("refused", "job_ended")
+
+
+# --- lock order (#4040 review) --------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_scan_waits_on_the_listing_before_it_locks_the_ticket(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """An event cancel holds the listing and then wants the tickets; a scan that
+    took the ticket first and then needed the listing would deadlock with it."""
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    async with events_db() as canceller, events_db() as probe:
+        await canceller.execute(
+            text("SELECT id FROM events.listings WHERE id = :id FOR UPDATE"),
+            {"id": shop.listing_id},
+        )
+        task = asyncio.create_task(_sync(shop, job, [_scan("a", _token(job, code))]))
+        await asyncio.sleep(1.0)
+        assert not task.done()  # waiting on the listing
+        free = await probe.scalar(
+            text("SELECT id FROM events.tickets WHERE code = :code FOR UPDATE NOWAIT"),
+            {"code": code},
+        )
+        assert free is not None  # the scan holds no ticket lock while it waits
+        await probe.rollback()
+        await canceller.commit()
+        response = await asyncio.wait_for(task, timeout=10)
+    assert response.json()["results"][0]["outcome"] == "admitted"
+
+
+# --- rate limits ----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_list_and_sync_are_limited_per_account(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    try:
+        await _hit_limits(shop, job)
+    finally:
+        limiter.reset()
+
+
+async def _hit_limits(shop: Shop, job: str) -> None:
+    listed = [(await _list(shop, job)).status_code for _ in range(21)]
+    assert listed[:20] == [200] * 20
+    assert listed[20] == 429
+    synced = [(await _sync(shop, job, [])).status_code for _ in range(61)]
+    assert synced[:60] == [200] * 60
+    assert synced[60] == 429
+
+
+# --- scan log (audit download) --------------------------------------------------------
+
+
+async def _log(
+    shop: Shop, *, headers: dict[str, str] | None = None, listing: str | None = None
+) -> httpx.Response:
+    async with _client() as client:
+        return await client.get(
+            f"{ORG}/events/{listing or shop.listing_id}/scan-log",
+            headers=headers or headers_for(shop.owner, shop.organisation_id),
+        )
+
+
+@pytest.mark.asyncio
+async def test_scan_log_lists_admissions_of_this_event_only(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    other = await _shop(db_async, events_db)
+    other_job = await _job(other)
+    other_code = await _ticket(events_db, other)
+    await _sync(shop, job, [_scan("a", _token(job, code))])
+    await _sync(other, other_job, [_scan("b", _token(other_job, other_code))])
+    response = await _log(shop)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["count"] == 1
+    entry = body["data"][0]
+    assert entry["ticket_code"] == code
+    assert entry["scan_job_id"] == job
+    assert entry["admitted_by"] == str(shop.owner.id)
+    assert set(entry) == {
+        "admission_id",
+        "ticket_code",
+        "admitted_at",
+        "scanned_at",
+        "method",
+        "admitted_by",
+        "scan_job_id",
+    }
+    # Another organisation's event is not visible.
+    assert (
+        await _log(
+            other,
+            headers=headers_for(shop.owner, shop.organisation_id),
+            listing=str(other.listing_id),
+        )
+    ).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_scan_log_needs_its_own_key(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    member = await make_user(db_async)
+    await make_org(
+        db_async,
+        "Door Only Crew",
+        members=((member, MembershipRole.MEMBER),),
+        apps=("events",),
+    )
+    async with _client() as client:
+        assert (
+            await client.get(f"{ORG}/events/{shop.listing_id}/scan-log")
+        ).status_code == 401
+    refused = await _log(shop, headers=headers_for(member, shop.organisation_id))
+    assert refused.status_code in {403, 404}
+
+
+@pytest.mark.asyncio
+async def test_retry_of_an_admitted_scan_after_the_end_replays_its_answer(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    scan = _scan("phone-a-1", _token(job, code))
+    first = (await _sync(shop, job, [scan])).json()["results"][0]
+    assert first["outcome"] == "admitted"
+    await _end(shop, job)
+    again = (await _sync(shop, job, [scan])).json()["results"][0]
+    assert (again["outcome"], again["repeat"]) == ("admitted", True)
+    assert again["admitted_at"] == first["admitted_at"]
+    assert await _admissions(events_db) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_scan_time_in_the_future_is_clamped_to_now(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    future = utc_now() + timedelta(days=1)
+    row = (
+        await _sync(
+            shop,
+            job,
+            [{**_scan("a", _token(job, code)), "scanned_at": future.isoformat()}],
+        )
+    ).json()["results"][0]
+    assert row["outcome"] == "admitted"
+    async with events_db() as events:
+        stored = await events.scalar(select(Admission))
+        assert stored is not None
+        assert stored.scanned_at is not None
+        assert stored.scanned_at <= utc_now() + timedelta(seconds=5)
+
+
+@pytest.mark.asyncio
+async def test_a_future_stamp_cannot_sneak_in_after_the_end(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    await _end(shop, job)
+    stamp = (utc_now() + timedelta(seconds=30)).isoformat()
+    # Stamped within the skew but after the end: refused. A far-future stamp is
+    # clamped to now, which is also after the end.
+    far = (utc_now() + timedelta(days=1)).isoformat()
+    results = (
+        await _sync(
+            shop,
+            job,
+            [
+                {**_scan("a", _token(job, code)), "scanned_at": stamp},
+                {**_scan("b", _token(job, code)), "scanned_at": far},
+            ],
+        )
+    ).json()["results"]
+    assert [r["reason"] for r in results] == ["scanned_after_end"] * 2

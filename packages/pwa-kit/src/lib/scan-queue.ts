@@ -23,6 +23,11 @@ export interface ScanStorage {
 
 export interface ScanQueue {
   add: (scan: { code: string; scannedAt: string }) => QueuedScan | null;
+  /**
+   * Forgets every queued scan, in memory and in storage. Call it on sign-out
+   * so the next person on a shared phone cannot see or send the last one's scans.
+   */
+  clear: () => void;
   has: (code: string) => boolean;
   isFull: () => boolean;
   list: () => readonly QueuedScan[];
@@ -41,7 +46,8 @@ function isQueuedScan(value: unknown): value is QueuedScan {
   );
 }
 
-function load(storage: ScanStorage, key: string): QueuedScan[] {
+/** Storage is the truth shared by every tab; null when it cannot be read. */
+function load(storage: ScanStorage, key: string): QueuedScan[] | null {
   try {
     const raw = storage.getItem(key);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
@@ -49,7 +55,7 @@ function load(storage: ScanStorage, key: string): QueuedScan[] {
       ? parsed.filter(isQueuedScan).slice(0, MAX_QUEUED_SCANS)
       : [];
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -60,18 +66,40 @@ export function createScanQueue(options: {
 }): ScanQueue {
   const key = `${KEY_PREFIX}${options.jobId}`;
   const newRef = options.newRef ?? (() => globalThis.crypto.randomUUID());
-  let scans = load(options.storage, key);
+  let scans = load(options.storage, key) ?? [];
+  let unsaved = false;
+
+  /**
+   * Another tab may have added or removed scans since this one last looked, so
+   * every read and write starts from storage. Unreadable storage keeps memory.
+   */
+  function refresh(): void {
+    const stored = load(options.storage, key);
+    if (stored === null) {
+      return;
+    }
+    if (!unsaved) {
+      scans = stored;
+      return;
+    }
+    // A write failed earlier: scans only held in memory must not be lost.
+    const known = new Set(stored.map((scan) => scan.ref));
+    scans = [...stored, ...scans.filter((scan) => !known.has(scan.ref))];
+  }
 
   function persist(): void {
     try {
       options.storage.setItem(key, JSON.stringify(scans));
+      unsaved = false;
     } catch {
+      unsaved = true;
       // Memory still holds the scans for this page.
     }
   }
 
   return {
     add(scan) {
+      refresh();
       if (scans.length >= MAX_QUEUED_SCANS) {
         return null;
       }
@@ -80,10 +108,29 @@ export function createScanQueue(options: {
       persist();
       return entry;
     },
-    has: (code) => scans.some((scan) => scan.code === code),
-    isFull: () => scans.length >= MAX_QUEUED_SCANS,
-    list: () => scans,
+    has(code) {
+      refresh();
+      return scans.some((scan) => scan.code === code);
+    },
+    isFull() {
+      refresh();
+      return scans.length >= MAX_QUEUED_SCANS;
+    },
+    list() {
+      refresh();
+      return scans;
+    },
+    clear() {
+      scans = [];
+      unsaved = false;
+      try {
+        options.storage.removeItem(key);
+      } catch {
+        // Memory is already empty.
+      }
+    },
     remove(refs) {
+      refresh();
       const gone = new Set(refs);
       scans = scans.filter((scan) => !gone.has(scan.ref));
       persist();

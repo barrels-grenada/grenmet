@@ -186,9 +186,14 @@ async def redeem_grant(
     if not consumed:
         # Lost the race: decide from the row now whether another device took it
         # (used) or it expired or the job ended meanwhile (gone).
-        await db.refresh(grant)
-        await db.refresh(job)
-        if grant.redeemed_at is not None:
+        # A column read, not a refresh: the purge job may have deleted the row
+        # inside the window, which must answer gone, not 500.
+        taken = await db.scalar(
+            select(ScanGrant.redeemed_at)
+            .where(ScanGrant.id == grant.id)
+            .execution_options(populate_existing=True)
+        )
+        if taken is not None:
             raise EventsGrantUsed()
         raise EventsGrantGone()
     await activity.record(

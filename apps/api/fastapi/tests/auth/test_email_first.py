@@ -47,8 +47,8 @@ async def _on(monkeypatch, db_async):
 ACCOUNT_SECRET = "account-test-secret-0001-padding"
 
 
-async def _account_home(async_client, monkeypatch, login: dict) -> dict[str, str]:
-    """The headers of the account app's own session: how the Account home calls."""
+async def _account_session(async_client, monkeypatch, login: dict) -> dict:
+    """The account app's own session, as the Account home signs in."""
     monkeypatch.setattr(
         auth_settings, "ACCOUNT_SSO_CLIENT_SECRET", SecretStr(ACCOUNT_SECRET)
     )
@@ -66,7 +66,12 @@ async def _account_home(async_client, monkeypatch, login: dict) -> dict[str, str
         },
     )
     assert redeemed.status_code == 200, redeemed.text
-    return _bearer(redeemed.json())
+    return redeemed.json()
+
+
+async def _account_home(async_client, monkeypatch, login: dict) -> dict[str, str]:
+    """The headers of the account app's own session: how the Account home calls."""
+    return _bearer(await _account_session(async_client, monkeypatch, login))
 
 
 def _bearer(login: dict) -> dict[str, str]:
@@ -500,3 +505,21 @@ def test_no_route_lets_a_caller_switch_the_limit_off():
         for parameter in operation.get("parameters", [])
     }
     assert "limited_ok" not in names
+
+
+async def test_the_account_app_can_exchange_its_session_while_limited(
+    async_client, monkeypatch
+):
+    """The Account home reads on the server with a token from this exchange."""
+    login = await _signed_in(async_client)
+    app_session = await _account_session(async_client, monkeypatch, login)
+    exchanged = await async_client.post(
+        f"{BASE}/sessions/access-token",
+        json={"session_token": app_session["session_token"]},
+    )
+    assert exchanged.status_code == 200, exchanged.text
+    me = await async_client.get(
+        f"{BASE}/users/me",
+        headers={"Authorization": f"Bearer {exchanged.json()['access_token']}"},
+    )
+    assert me.json()["email_limited"] is True

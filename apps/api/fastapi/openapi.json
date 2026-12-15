@@ -79349,6 +79349,436 @@
         }
       }
     },
+    "/api/v1/auth/email-code/link": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Sign in with the Continue link of a code email",
+        "description": "Finish the sign-in the code email started, with its one-use Continue link (10 minutes, the same challenge as the code: using either spends both). A sign-in started in a browser is finished only by that browser (`browser_nonce`); another device gets 403 `other_device` and nothing is spent.",
+        "operationId": "authAccountEmailCodeLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountEmailCodeLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionLoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Another device (`other_device`), or registration closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authaccountemailcodelink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/newsletter/subscribe": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Subscribe to the Barrels newsletter from a website box",
+        "description": "Takes an email. The reply is the same for every address and says to check the email: the mail is a newsletter confirmation (it says so), and its link only confirms the `barrels` subscription: it never signs in, makes an account or records Terms. Turnstile is required on every call while AUTH_TURNSTILE_SECRET_KEY is set; the code limits apply (one mail per mailbox per minute, five per hour, twenty per client per hour).",
+        "operationId": "authNewsletterSubscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterSubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Turnstile failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authnewslettersubscribe"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/newsletter/confirm/preview": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Which address a newsletter confirmation link is for",
+        "description": "Read-only: returns the address so the page can show it before the person presses Confirm. Subscribes nobody and spends nothing, so a mail scanner that opens the link changes nothing.",
+        "operationId": "authNewsletterPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterConfirmed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authnewsletterpreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/newsletter/confirm": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Confirm the newsletter from its confirmation email",
+        "description": "Subscribes the address in the confirmation email to the `barrels` newsletter. One use, 24 hours. It opens no session and makes no account.",
+        "operationId": "authNewsletterConfirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterConfirmed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authnewsletterconfirm"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/users/me/newsletter": {
+      "get": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Get my newsletter choice",
+        "description": "Where the account's own address stands on the Barrels newsletter. Accepts an account token or the account app's session.",
+        "operationId": "authGetNewsletter",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Switch the newsletter on or off",
+        "description": "For an account with a verified email: `opt_in: true` confirms the Barrels newsletter at once (the mailbox is already proven); `false` stops a confirmed subscription and never touches a pending one. 403 `email_verification_required` for an unverified email.",
+        "operationId": "authSwitchNewsletter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authswitchnewsletter"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/email-code/verify": {
       "post": {
         "tags": [
@@ -102117,6 +102547,47 @@
         ],
         "title": "AccountAppPublic"
       },
+      "AccountEmailCodeLink": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 32,
+            "title": "Token"
+          },
+          "browser_nonce": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser Nonce"
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "AccountEmailCodeLink",
+        "description": "The Continue link of a code email (``/code/link?token=``)."
+      },
       "AccountEmailCodeStart": {
         "properties": {
           "email": {
@@ -102183,6 +102654,24 @@
               }
             ],
             "title": "Turnstile Token"
+          },
+          "browser_nonce": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser Nonce"
+          },
+          "newsletter_opt_in": {
+            "type": "boolean",
+            "title": "Newsletter Opt In",
+            "default": false
           }
         },
         "type": "object",
@@ -135414,6 +135903,99 @@
           "new_password"
         ],
         "title": "NewPassword"
+      },
+      "NewsletterChoice": {
+        "properties": {
+          "opt_in": {
+            "type": "boolean",
+            "title": "Opt In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opt_in"
+        ],
+        "title": "NewsletterChoice"
+      },
+      "NewsletterConfirm": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 32,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "NewsletterConfirm",
+        "description": "The token of the newsletter confirmation email."
+      },
+      "NewsletterConfirmed": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "NewsletterConfirmed",
+        "description": "The address that is now subscribed (it opens the front door pre-filled)."
+      },
+      "NewsletterStatus": {
+        "properties": {
+          "list_key": {
+            "type": "string",
+            "title": "List Key"
+          },
+          "list_name": {
+            "type": "string",
+            "title": "List Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NewsletterStatusPropertiesStatusEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "list_key",
+          "list_name",
+          "status"
+        ],
+        "title": "NewsletterStatus"
+      },
+      "NewsletterSubscribe": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "NewsletterSubscribe",
+        "description": "The public website newsletter box."
       },
       "NewsletterTestAccepted": {
         "properties": {
@@ -173008,6 +173590,14 @@
         "enum": [
           "public",
           "connections"
+        ]
+      },
+      "NewsletterStatusPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "none",
+          "pending",
+          "confirmed"
         ]
       },
       "NhcEditionPropertiesFamilyEnum": {

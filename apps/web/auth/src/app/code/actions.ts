@@ -8,6 +8,7 @@ import { authApiFetch } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
 import type { EmailCodeState } from "@/app/actions-types";
 import { getAuthConfig } from "@/lib/auth-config";
+import { clearCodeBrowser, startCodeBrowser } from "@/lib/code-link-cookies";
 import { EMAIL_CODE_RESEND_SECONDS } from "@/lib/email-code";
 import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
@@ -28,10 +29,17 @@ function read(formData: FormData, key: string): string {
 async function sendCode(
   email: string,
   turnstileToken: string,
-  previous: EmailCodeState
+  previous: EmailCodeState,
+  options: { newsletter: boolean; returnTo: string | null }
 ): Promise<EmailCodeState> {
   try {
     const versions = await currentTermsVersions();
+    // The Continue link in the email signs in this browser only (#3976).
+    const browserNonce = await startCodeBrowser(options.returnTo);
+    const extra = {
+      browser_nonce: browserNonce,
+      ...(options.newsletter ? { newsletter_opt_in: true } : {}),
+    };
     await authApiFetch(
       getAuthConfig(),
       "/auth/email-code/start",
@@ -40,8 +48,8 @@ async function sendCode(
         // Continuing is the agreement: the versions the agreement line names are
         // recorded when the code creates a new account (#3419, #3444).
         body: turnstileToken
-          ? { email, turnstile_token: turnstileToken, ...versions }
-          : { email, ...versions },
+          ? { email, turnstile_token: turnstileToken, ...versions, ...extra }
+          : { email, ...versions, ...extra },
         method: "POST",
       }
     );
@@ -56,6 +64,7 @@ async function sendCode(
           ? "We couldn't confirm this request came from a person. Try again."
           : null,
         needsCheck: true,
+        ...(options.newsletter ? { newsletter: true } : {}),
         step: previous.step,
       };
     }
@@ -70,6 +79,7 @@ async function sendCode(
     email,
     error: null,
     ...(previous.needsCheck ? { needsCheck: true } : {}),
+    ...(options.newsletter ? { newsletter: true } : {}),
     resendAfterSeconds: EMAIL_CODE_RESEND_SECONDS,
     step: "code",
   };
@@ -89,7 +99,10 @@ export async function emailCodeAction(
   }
 
   if (!code) {
-    return await sendCode(email, read(formData, "turnstile_token"), previous);
+    return await sendCode(email, read(formData, "turnstile_token"), previous, {
+      newsletter: read(formData, "newsletter") === "on",
+      returnTo,
+    });
   }
 
   let accessToken: string | null = null;
@@ -104,6 +117,7 @@ export async function emailCodeAction(
       }
     );
     await writeSessionCookie(session.session_token, session.session_expires_at);
+    await clearCodeBrowser();
     accessToken = session.access_token;
   } catch (error) {
     if (isAuthApiError(error) && error.detail === MFA_REQUIRED) {

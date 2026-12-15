@@ -51,6 +51,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const API = "http://localhost:8000/api/v1";
+const NO_QUERY = { searchParams: Promise.resolve({}) };
 const DONE_COUNT = /of 4 done/u;
 const PROFILE = {
   email: "kezia@example.com",
@@ -86,9 +87,18 @@ function serve(
   server.use(
     http.get(`${API}/auth/users/me/profile`, () => profile),
     http.get(`${API}/auth/users/me/username`, () => username),
-    http.get(`${API}/profile-images/me`, () => photo)
+    http.get(`${API}/profile-images/me`, () => photo),
+    http.get(`${API}/auth/users/me/newsletter`, () => NEWSLETTER_NONE())
   );
 }
+
+const NEWSLETTER_NONE = () =>
+  HttpResponse.json({
+    list_key: "barrels",
+    list_name: "Barrels Grenada",
+    status: "none",
+  });
+const SAVE_FAILED = /couldn't save that/u;
 
 const NO_PHOTO = () => HttpResponse.json({ detail: "none" }, { status: 404 });
 
@@ -124,16 +134,20 @@ const PERSONAL_INFO_ROW = /^Personal info/u;
 const APPEARANCE_ROW = /^Appearance/u;
 
 function headings(): (string | null)[] {
-  return screen
-    .getAllByRole("heading", { level: 2 })
-    .map((heading) => heading.textContent);
+  return (
+    screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent)
+      // The newsletter switch is checked by its own tests.
+      .filter((text) => text !== "Barrels newsletter")
+  );
 }
 
 describe("AccountHomePage", () => {
   it("shows the remaining steps above the cards while the profile is incomplete", async () => {
     serve(HttpResponse.json(PROFILE), NO_PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     // The sign-up's stand-in name is not shown as the person's name.
     expect(
@@ -159,7 +173,9 @@ describe("AccountHomePage", () => {
     serve(HttpResponse.json(PROFILE), NO_PHOTO());
     dismissed.value = false;
     try {
-      await expect(AccountHomePage()).rejects.toThrow("REDIRECT /welcome");
+      await expect(AccountHomePage(NO_QUERY)).rejects.toThrow(
+        "REDIRECT /welcome"
+      );
     } finally {
       dismissed.value = true;
     }
@@ -172,7 +188,7 @@ describe("AccountHomePage", () => {
     );
     dismissed.value = false;
     try {
-      render(await AccountHomePage());
+      render(await AccountHomePage(NO_QUERY));
       expect(redirect).not.toHaveBeenCalled();
     } finally {
       dismissed.value = true;
@@ -182,7 +198,7 @@ describe("AccountHomePage", () => {
   it("greets the person by their preferred name", async () => {
     serve(HttpResponse.json({ ...COMPLETE, preferred_name: "Zoë" }), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Zoë" })
@@ -193,7 +209,7 @@ describe("AccountHomePage", () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
     dismissed.value = false;
     try {
-      render(await AccountHomePage());
+      render(await AccountHomePage(NO_QUERY));
       expect(redirect).not.toHaveBeenCalled();
     } finally {
       dismissed.value = true;
@@ -203,7 +219,7 @@ describe("AccountHomePage", () => {
   it("shows the percent complete and a way into the steps", async () => {
     serve(HttpResponse.json(PROFILE), NO_PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
     expect(
@@ -214,7 +230,7 @@ describe("AccountHomePage", () => {
   it("shows no checklist once the profile is complete", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Kezia Mitchell" })
@@ -228,7 +244,7 @@ describe("AccountHomePage", () => {
   it("keeps the hero, search, shortcuts and cards, and nothing to fill in", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     // The edit-photo badge and the Personal info row open the new page.
     expect(screen.getByRole("link", { name: "Edit photo" })).toHaveAttribute(
@@ -275,7 +291,7 @@ describe("AccountHomePage", () => {
   it("marks Home in the navigation and lists Personal info beside it", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     const nav = within(screen.getByRole("navigation", { name: "Account" }));
     expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute(
@@ -293,7 +309,7 @@ describe("AccountHomePage", () => {
   it("no longer shows a saved line: that belongs to Personal info", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(screen.queryByText("Name saved.")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
@@ -305,7 +321,7 @@ describe("AccountHomePage", () => {
       HttpResponse.json({ detail: "boom" }, { status: 500 })
     );
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(screen.getByText("5 of 6 done")).toBeInTheDocument();
     expect(
@@ -320,7 +336,7 @@ describe("AccountHomePage", () => {
   it("reports a profile that cannot be read and still shows the cards", async () => {
     serve(HttpResponse.json({ detail: "boom" }, { status: 500 }), NO_PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     // Whether anything is left to do is unknown, so no checklist is shown.
     expect(headings()).toEqual(CARD_GROUPS);
@@ -344,11 +360,61 @@ describe("AccountHomePage", () => {
       })
     );
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(headings()).toEqual(["Finish your profile", ...CARD_GROUPS]);
     expect(
       screen.getByRole("link", { name: "Choose your username" })
     ).toHaveAttribute("href", "/profile/username");
+  });
+
+  it("offers the newsletter switch, unticked, to a verified account", async () => {
+    serve(HttpResponse.json(PROFILE), NO_PHOTO());
+    render(await AccountHomePage(NO_QUERY));
+
+    const box = screen.getByRole("checkbox", {
+      name: "Send me the Barrels newsletter",
+    });
+    expect((box as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("shows the switch ticked when the newsletter is confirmed, with the saved message", async () => {
+    serve(HttpResponse.json(PROFILE), NO_PHOTO());
+    server.use(
+      http.get(`${API}/auth/users/me/newsletter`, () =>
+        HttpResponse.json({
+          list_key: "barrels",
+          list_name: "Barrels Grenada",
+          status: "confirmed",
+        })
+      )
+    );
+    render(
+      await AccountHomePage({
+        searchParams: Promise.resolve({ newsletter: "failed" }),
+      })
+    );
+
+    const box = screen.getByRole("checkbox", {
+      name: "Send me the Barrels newsletter",
+    });
+    expect((box as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(SAVE_FAILED)).toBeTruthy();
+  });
+
+  it("hides the switch, and says nothing, when the choice cannot be read", async () => {
+    serve(HttpResponse.json(PROFILE), NO_PHOTO());
+    server.use(
+      http.get(`${API}/auth/users/me/newsletter`, () =>
+        HttpResponse.json({ detail: "down" }, { status: 500 })
+      )
+    );
+    render(await AccountHomePage(NO_QUERY));
+
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      "account-newsletter-read"
+    );
   });
 });

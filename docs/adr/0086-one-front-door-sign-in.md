@@ -232,6 +232,13 @@ Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
    decision 10) and is switched on by the owner after phone checks. Recovery codes
    and the emailed code stay (#3756).
 
+## Amendment, 15 Dec 2026 (#3976: Continue link and newsletter)
+
+The front door stays email, 6-digit code, account made at verify, and nothing on the form depends on whether the address has an account. Two additions:
+
+1. **The code email also carries a one-tap Continue link**, the same challenge as the code: one use, 10 minutes, and using either spends both. It signs in only the browser that asked for the code (a host cookie whose digest the API holds); on another device it is refused with nothing spent and the page says to go back to the first device. Opening the link only shows a button, so mail scanners spend nothing.
+2. **Newsletter.** An unticked "Send me the Barrels newsletter" box on the sign-in form: a successful code or link confirms the `barrels` list, because the verified mailbox is the double opt-in proof. A public subscribe endpoint serves website boxes by sending a newsletter confirmation email whose link only confirms the subscription: it never signs in, makes an account or records Terms, because a link no browser is bound to must not open a session for whoever presses it. Opening its link changes nothing (the page shows the address and a Confirm button, so mail scanners subscribe nobody); after the button, the page offers "Create your Barrels account", which opens this front door with the address filled in. Verified accounts get an on/off switch on the Account home.
+
 ## Consequences
 
 - One sign-in look, method order and second step for every app; a passkey added

@@ -167,7 +167,7 @@ catalog:
   ultracite: "8.2.1"
   husky: "^9.1.7"
   knip: "^6.55.0"
-  lint-staged: 17.6.2
+  lint-staged: 17.7.0
 
   # MDX — content-collections stack (docs, signal)
   "@content-collections/core": "^0.15.5"
@@ -191,7 +191,7 @@ catalog:
   # 9 Dec 2026. Exact versions, each at least two weeks old when added, except
   # 1.20.20 and its @opennextjs/aws 4.2.2 (both 4 Dec 2026): the owner approved it on 10 Dec 2026 as an exception
   # to the age rule because it fixes #3415 (Next 16.5 500s on 1.20.18).
-  "@opennextjs/cloudflare": "1.20.20"
+  "@opennextjs/cloudflare": "1.21.0"
   wrangler: "4.173.1"
 
   # Passkeys (ADR-0082): browser side of WebAuthn
@@ -212,7 +212,7 @@ catalog:
   "@testing-library/user-event": "^14.6.15"
   "@testing-library/jest-dom": "^8.0.0"
   "@testing-library/dom": ^10.4.2
-  jsdom: ^31.0.1
+  jsdom: ^31.2.0
   "@playwright/test": "^1.66.0"
   # Accessibility checks in the staging journeys (owner approved, 11 Nov 2026).
   "@axe-core/playwright": "^4.14.1"

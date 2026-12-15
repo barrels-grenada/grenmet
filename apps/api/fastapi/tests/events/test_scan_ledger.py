@@ -11,6 +11,8 @@ from pydantic import SecretStr
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.config import auth_settings
+from src.auth.models import User
 from src.events import scan_keys, tickets
 from src.events.config import events_settings
 from src.events.models import Admission, Listing, Order, ScanGrant, ScanJob, Ticket
@@ -21,7 +23,12 @@ from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory, activity_rows
 from tests.events.test_paid_orders import Shop, _shop, make_user
-from tests.events.test_scan_jobs import _close_window, _create, _redeem
+from tests.events.test_scan_jobs import (
+    _app_headers,
+    _close_window,
+    _create,
+    _redeem,
+)
 from tests.organisations.support import headers_for, make_org
 
 ORG = "/api/v1/events/org"
@@ -667,3 +674,75 @@ async def test_a_future_stamp_cannot_sneak_in_after_the_end(
         )
     ).json()["results"]
     assert [r["reason"] for r in results] == ["scanned_after_end"] * 2
+
+
+# --- the Scan app's own (ticketing) sessions ---------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_ticketing_session_may_list_and_sync(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "disabled")
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    headers = await _app_headers(
+        db_async, shop.owner, "ticketing", role_key="app.ticketing.access"
+    )
+    listed = await _list(shop, job, headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert [row["code"] for row in listed.json()["tickets"]] == [code]
+    synced = await _sync(shop, job, [_scan("c1", _token(job, code))], headers=headers)
+    assert synced.status_code == 200, synced.text
+    assert synced.json()["results"][0]["outcome"] == "admitted"
+
+
+@pytest.mark.asyncio
+async def test_a_ticketing_token_without_the_app_access_is_401(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "disabled")
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    headers = await _app_headers(db_async, shop.owner, "ticketing", role_key=None)
+    assert (await _list(shop, job, headers=headers)).status_code == 401
+    assert (await _sync(shop, job, [], headers=headers)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_a_privileged_ticketing_session_without_the_authenticator_is_refused(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same per-request check as the ticketing organiser routes: a privileged
+    person (here a superuser) whose session did not pass the authenticator."""
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    row = await db_async.get(User, shop.owner.id)
+    assert row is not None
+    row.is_superuser = True
+    await db_async.commit()
+    headers = await _app_headers(db_async, shop.owner, "ticketing", role_key=None)
+    refused = await _list(shop, job, headers=headers)
+    assert refused.status_code in (401, 403), refused.text
+
+
+@pytest.mark.asyncio
+async def test_an_account_session_is_not_asked_for_the_authenticator(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only the privileged ticketing app is gated: account sessions work as before."""
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    listed = await _list(shop, job)
+    assert listed.status_code == 200, listed.text

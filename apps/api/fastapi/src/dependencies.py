@@ -49,6 +49,7 @@ from src.auth.constants import (
 )
 from src.auth.models import Role, User
 from src.auth.models import Session as LoginSession
+from src.auth.privileged_mfa import require_privileged_mfa
 from src.auth.utils import decode_access_token
 from src.config import Settings, get_settings
 from src.database import async_session_factory
@@ -348,7 +349,13 @@ SCAN_APPS = ("account", "ticketing")
 
 async def get_scan_user(session: SessionDep, token: TokenDep) -> User:
     """``get_own_account_any_user`` for the Scan routes: also accepts ``ticketing``."""
-    return await _own_account_any_user(session, token, SCAN_APPS)
+    user = await _own_account_any_user(session, token, SCAN_APPS)
+    app = _token_app_claim(token)
+    if app == "ticketing":
+        # As the ticketing organiser routes do (``get_own_account_user``): the app is
+        # privileged, so every request needs a session that passed the authenticator.
+        await require_privileged_mfa(session, user, token=token, app_key=app)
+    return user
 
 
 def token_app_claim(token: str) -> str | None:

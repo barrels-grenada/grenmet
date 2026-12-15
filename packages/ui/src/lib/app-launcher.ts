@@ -59,8 +59,10 @@ export const LAUNCHER_APPS = {
   printix: {
     colour: "bg-success text-success-foreground",
     icon: ScanLine,
-    label: "Printix",
-    staff: false,
+    // Scan is a companion tool, never advertised: only people who joined it
+    // see a tile (ADR-0076 amendment, 15 Dec 2026).
+    label: "Scan",
+    staff: true,
   },
   weather: {
     colour: "bg-info-soft text-info-soft-foreground",

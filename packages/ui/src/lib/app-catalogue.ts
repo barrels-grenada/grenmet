@@ -54,6 +54,13 @@ interface AppDetails {
   /** Non-empty, no repeats. Never an empty list (ADR-0072 decision 3). */
   readonly audiences: readonly [AppAudience, ...AppAudience[]];
   readonly category: AppCategoryId;
+  /**
+   * A companion tool that host apps open for a job (Scan, ADR-0076 amendment,
+   * 15 Dec 2026). It keeps its record here but is never advertised: it is
+   * left out of every listing (`publicApps`, `liveApps`, `appsInCategory`,
+   * the store and the launcher grid) and found only by `appById`.
+   */
+  readonly companion?: true;
   /** How the app is installed. Must match `kind` where `kind` is set. */
   readonly install: AppInstall;
   /** Set only where the repository knows how the app is delivered. */
@@ -100,9 +107,10 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     publisher: "barrels",
     category: "events",
     kind: "pwa",
-    name: "Events Scanner",
+    name: "Printix Scanner",
     summary: "Scans tickets at the gate",
     url: "https://scan.barrels.gd",
+    companion: true,
   },
   bookings: {
     audiences: ["personal", "business"],
@@ -402,10 +410,9 @@ function isPublicAppId(id: AppId): id is PublicAppId {
   return APP_STATUS[id] !== "hidden";
 }
 
-// In the order of `APP_STATUS`.
-const PUBLIC_APPS: readonly CatalogueApp[] = (
-  Object.keys(APP_STATUS) as AppId[]
-)
+// In the order of `APP_STATUS`. Companion tools are in this list so `appById`
+// finds them, and are filtered out of every listing below.
+const ALL_APPS: readonly CatalogueApp[] = (Object.keys(APP_STATUS) as AppId[])
   .filter(isPublicAppId)
   .map((id) => {
     const authKey = authKeyOf(id);
@@ -417,7 +424,11 @@ const PUBLIC_APPS: readonly CatalogueApp[] = (
     };
   });
 
-/** Live and coming-soon apps, in catalogue order. */
+const PUBLIC_APPS: readonly CatalogueApp[] = ALL_APPS.filter(
+  (app) => app.companion !== true
+);
+
+/** Live and coming-soon apps, in catalogue order. Never a companion tool. */
 export function publicApps(): readonly CatalogueApp[] {
   return PUBLIC_APPS;
 }
@@ -439,7 +450,7 @@ export function appsInCategory(
   return PUBLIC_APPS.filter((app) => app.category === category);
 }
 
-/** One live or coming-soon app. A hidden or unknown id gives `undefined`. */
+/** One live or coming-soon app, companion tools included. A hidden or unknown id gives `undefined`. */
 export function appById(id: string): CatalogueApp | undefined {
-  return PUBLIC_APPS.find((app) => app.id === id);
+  return ALL_APPS.find((app) => app.id === id);
 }

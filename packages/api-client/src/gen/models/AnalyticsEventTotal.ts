@@ -15,5 +15,4 @@ export type AnalyticsEventTotal = {
   dimension_value: string;
   total: number;
   days: AnalyticsDayCount[];
-  other: number | null;
 };

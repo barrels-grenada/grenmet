@@ -18,8 +18,7 @@ from .models import CountSourceKind, DailyCount
 
 logger = logging.getLogger(__name__)
 
-#: A count below this is merged into "other" for every view but Barrels' owner
-#: (ADR-0075 decision 3); a merged total under it is withheld too.
+#: A day's count below this is withheld in every client view (ADR-0075 decision 3).
 SMALL_COUNT = 5
 #: The longest range one read may ask for.
 MAX_RANGE_DAYS = 366
@@ -96,22 +95,24 @@ class EventTotals:
     event: str
     dimension_name: str
     dimension_value: str
-    days: list[tuple[date, int]] = field(default_factory=list)
-    other: int | None = None
+    #: ``None`` for a day whose count is under ``SMALL_COUNT``: withheld.
+    days: list[tuple[date, int | None]] = field(default_factory=list)
 
     @property
     def total(self) -> int:
-        return sum(count for _, count in self.days) + (self.other or 0)
+        """Sum of the days shown; withheld days add nothing."""
+        return sum(count for _, count in self.days if count is not None)
 
 
 async def dashboard(
     session: AsyncSession, *, organisation_id: str, start: date, end: date
 ) -> list[EventTotals]:
-    """One organisation's counts between two days, small counts merged.
+    """One organisation's counts between two days.
 
-    Days under ``SMALL_COUNT`` are folded into ``other``; ``other`` is shown only
-    when the merged total reaches ``SMALL_COUNT`` so it never exposes one small
-    count. Sources are summed per day. Totals only, never a visitor's trail.
+    A day (per event and dimension value, sources summed) under ``SMALL_COUNT`` is
+    withheld, never merged into another figure: a merged figure could be
+    subtracted between overlapping ranges to recover a small count. Totals only,
+    never a visitor's trail.
     """
     rows = (
         await session.execute(
@@ -136,15 +137,8 @@ async def dashboard(
         key = (app, event, dim_name, dim_value, day)
         cells[key] = cells.get(key, 0) + count
     grouped: dict[tuple[str, str, str, str], EventTotals] = {}
-    merged: dict[tuple[str, str, str, str], int] = {}
     for (app, event, dim_name, dim_value, day), count in sorted(cells.items()):
         group = (app, event, dim_name, dim_value)
         totals = grouped.setdefault(group, EventTotals(*group))
-        if count >= SMALL_COUNT:
-            totals.days.append((day, count))
-        else:
-            merged[group] = merged.get(group, 0) + count
-    for group, small in merged.items():
-        if small >= SMALL_COUNT:
-            grouped[group].other = small
-    return [totals for totals in grouped.values() if totals.days or totals.other]
+        totals.days.append((day, count if count >= SMALL_COUNT else None))
+    return list(grouped.values())

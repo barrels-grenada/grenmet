@@ -176,6 +176,7 @@ jobs:
           # Shared by the API and the CMS (X-CMS-Secret). Empty keeps social posts off.
           CMS_DISTRIBUTION_SECRET: ${{ secrets.CMS_DISTRIBUTION_SECRET }}
           PAYSLIP_HMAC_KEYS: ${{ secrets.PAYSLIP_HMAC_KEYS }}
+          EVENTS_SCAN_SIGNING_KEY: ${{ secrets.EVENTS_SCAN_SIGNING_KEY }}
           WEATHER_SSO_CLIENT_SECRET: ${{ secrets.WEATHER_SSO_CLIENT_SECRET }}
           MBIA_SSO_CLIENT_SECRET: ${{ secrets.MBIA_SSO_CLIENT_SECRET }}
           SIGNAL_SSO_CLIENT_SECRET: ${{ secrets.SIGNAL_SSO_CLIENT_SECRET }}

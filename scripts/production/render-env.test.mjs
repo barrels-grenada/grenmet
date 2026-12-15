@@ -1305,6 +1305,10 @@ test("independent secrets must not share a value, and the error never echoes it"
       { PAYSLIP_HMAC_KEYS: `k1:${shared}`, SECRET_KEY: shared },
       "PAYSLIP_HMAC_KEYS",
     ],
+    [
+      { EVENTS_SCAN_SIGNING_KEY: shared, SECRET_KEY: shared },
+      "EVENTS_SCAN_SIGNING_KEY",
+    ],
   ]) {
     const { result } = renderWith(change);
     assert.notEqual(result.status, 0);
@@ -2076,6 +2080,50 @@ test("PAYSLIP_HMAC_KEYS renders empty by default, validates keyid:secret pairs w
   const lines = compose.split("\n").filter((entry) => entry.includes(line));
   assert.equal(lines.length, 1);
   // Inside the api service only: after "  api:" and before "  redis:".
+  const api = compose.slice(
+    compose.indexOf("\n  api:\n"),
+    compose.indexOf("\n  redis:\n")
+  );
+  assert.ok(api.includes(line));
+});
+
+test("EVENTS_SCAN_SIGNING_KEY renders empty by default, needs 32 characters without echoing, comes from a secret and reaches only the API", () => {
+  const unset = render();
+  assert.equal(unset.result.status, 0, unset.result.stderr);
+  assert.equal(
+    GENERATED_LINE(unset.output, "EVENTS_SCAN_SIGNING_KEY"),
+    'EVENTS_SCAN_SIGNING_KEY=""'
+  );
+
+  const value = `scan-fixture-${"x".repeat(32)}`;
+  const set = render({ EVENTS_SCAN_SIGNING_KEY: value });
+  assert.equal(set.result.status, 0, set.result.stderr);
+  assert.equal(
+    GENERATED_LINE(set.output, "EVENTS_SCAN_SIGNING_KEY"),
+    `EVENTS_SCAN_SIGNING_KEY="${value}"`
+  );
+
+  const short = render({ EVENTS_SCAN_SIGNING_KEY: "short-DO-NOT-ECHO" });
+  assert.notEqual(short.result.status, 0);
+  assert.ok(short.result.stderr.includes("EVENTS_SCAN_SIGNING_KEY"));
+  assert.ok(short.result.stderr.includes("at least 32 characters"));
+  assert.equal(short.result.stderr.includes("DO-NOT-ECHO"), false);
+
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  const compose = readFileSync(
+    "infra/docker/docker-compose.deploy.yml",
+    "utf8"
+  );
+  const DOLLAR = "$";
+  assert.ok(
+    workflow.includes(
+      `EVENTS_SCAN_SIGNING_KEY: ${DOLLAR}{{ secrets.EVENTS_SCAN_SIGNING_KEY }}`
+    )
+  );
+  assert.equal(workflow.includes("vars.EVENTS_SCAN_SIGNING_KEY"), false);
+  const line = `EVENTS_SCAN_SIGNING_KEY: ${DOLLAR}{EVENTS_SCAN_SIGNING_KEY:-}`;
+  const lines = compose.split("\n").filter((entry) => entry.includes(line));
+  assert.equal(lines.length, 1);
   const api = compose.slice(
     compose.indexOf("\n  api:\n"),
     compose.indexOf("\n  redis:\n")

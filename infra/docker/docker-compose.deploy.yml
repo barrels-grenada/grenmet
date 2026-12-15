@@ -335,6 +335,7 @@ services:
       SOCIAL_IMAGE_HOSTS: ${SOCIAL_IMAGE_HOSTS:-}
       CMS_DISTRIBUTION_SECRET: ${CMS_DISTRIBUTION_SECRET:-}
       PAYSLIP_HMAC_KEYS: ${PAYSLIP_HMAC_KEYS:-}
+      EVENTS_SCAN_SIGNING_KEY: ${EVENTS_SCAN_SIGNING_KEY:-}
       SUBSCRIPTIONS_SITE_URLS: ${SUBSCRIPTIONS_SITE_URLS:-}
       # Posts ticked "Include in newsletter" (CMS public feed, internal network);
       # unreachable means the digest carries no posts.

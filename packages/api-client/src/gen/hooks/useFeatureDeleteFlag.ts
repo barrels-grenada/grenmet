@@ -56,7 +56,7 @@ export function featureDeleteFlagMutationOptions<TContext = unknown>(
 
 /**
  * `DELETE /api/v1/feature-flags/admin/{flag_id}`
- * @description Removes a flag once the code it guarded is gone. Superuser only.
+ * @description Removes a flag once the code it guarded is gone. Superuser holding feature_flags.delete.
  * @summary Delete a feature flag
  */
 export function useFeatureDeleteFlag<TContext>(

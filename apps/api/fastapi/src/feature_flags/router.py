@@ -103,7 +103,7 @@ async def evaluate_for_me(*, session: SessionDep, user: AccountUser) -> Any:
     "/admin",
     response_model=FeatureFlagAdminList,
     summary="List feature flags",
-    description="Every flag with its audience and staleness. Superuser only.",
+    description="Every flag with its audience and staleness. Superuser holding feature_flags.read.",
     responses={**AUTHENTICATED},
 )
 async def list_flags(
@@ -122,7 +122,7 @@ async def list_flags(
     summary="List stale feature flags",
     description=(
         "Flags past their expires_at or review_by date: the cleanup list. "
-        "Superuser only."
+        "Superuser holding feature_flags.read."
     ),
     responses={**AUTHENTICATED},
 )
@@ -141,7 +141,7 @@ async def list_stale_flags(*, session: SessionDep, admin: AdminUser) -> Any:
     summary="Create a feature flag",
     description=(
         "Creates a flag, off by default. Enabling outside the local environment "
-        "needs a success metric. Superuser only."
+        "needs a success metric. Superuser holding feature_flags.write."
     ),
     responses={**AUTHENTICATED, **CONFLICT},
 )
@@ -159,7 +159,7 @@ async def create_flag(
     "/admin/{flag_id}",
     response_model=FeatureFlagAdmin,
     summary="Get a feature flag",
-    description="One flag by id. Superuser only.",
+    description="One flag by id. Superuser holding feature_flags.read.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def get_flag(
@@ -175,7 +175,7 @@ async def get_flag(
     summary="Update a feature flag",
     description=(
         "Partial update; the key is immutable. Send null to clear success_metric, "
-        "owner, expires_at or review_by. Superuser only."
+        "owner, expires_at or review_by. Superuser holding feature_flags.write."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
@@ -197,7 +197,7 @@ async def update_flag(
     "/admin/{flag_id}",
     status_code=http_status.HTTP_204_NO_CONTENT,
     summary="Delete a feature flag",
-    description="Removes a flag once the code it guarded is gone. Superuser only.",
+    description="Removes a flag once the code it guarded is gone. Superuser holding feature_flags.delete.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def delete_flag(

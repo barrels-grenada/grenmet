@@ -24,7 +24,7 @@ type FeatureGetFlagResponses = {
 
 /**
  * `GET /api/v1/feature-flags/admin/{flag_id}`
- * @description One flag by id. Superuser only.
+ * @description One flag by id. Superuser holding feature_flags.read.
  * @summary Get a feature flag
  */
 export function featureGetFlag<ThrowOnError extends boolean = true>(

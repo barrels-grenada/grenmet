@@ -56,7 +56,7 @@ export function featureCreateFlagMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/feature-flags/admin`
- * @description Creates a flag, off by default. Enabling outside the local environment needs a success metric. Superuser only.
+ * @description Creates a flag, off by default. Enabling outside the local environment needs a success metric. Superuser holding feature_flags.write.
  * @summary Create a feature flag
  */
 export function useFeatureCreateFlag<TContext>(

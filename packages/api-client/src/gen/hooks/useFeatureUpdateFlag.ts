@@ -59,7 +59,7 @@ export function featureUpdateFlagMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/feature-flags/admin/{flag_id}`
- * @description Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser only.
+ * @description Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser holding feature_flags.write.
  * @summary Update a feature flag
  */
 export function useFeatureUpdateFlag<TContext>(

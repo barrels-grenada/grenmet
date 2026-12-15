@@ -172241,6 +172241,11 @@
             "title": "Open Job Id",
             "description": "The event's current open Scan job, if any: new links go on it."
           },
+          "can_invite": {
+            "type": "boolean",
+            "title": "Can Invite",
+            "description": "False once the event is over (its end plus the grace): no new link or job can be made."
+          },
           "invites": {
             "items": {
               "$ref": "#/components/schemas/VolunteerInviteSummary"
@@ -172252,6 +172257,7 @@
         "type": "object",
         "required": [
           "open_job_id",
+          "can_invite",
           "invites"
         ],
         "title": "VolunteerInviteList"

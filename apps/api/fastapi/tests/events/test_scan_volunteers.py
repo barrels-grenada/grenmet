@@ -303,10 +303,15 @@ async def test_list_shows_state_and_never_the_secret(
 ) -> None:
     shop, job_id, created = await _ready(db_async, events_db)
     empty = await _list(await _shop(db_async, events_db))
-    assert empty.json() == {"open_job_id": None, "invites": []}
+    assert empty.json() == {
+        "open_job_id": None,
+        "can_invite": True,
+        "invites": [],
+    }
 
     first = (await _list(shop)).json()
     assert first["open_job_id"] == job_id
+    assert first["can_invite"] is True
     (row,) = first["invites"]
     assert row["invite_id"] == created["invite_id"]
     assert row["bound"] is False
@@ -381,4 +386,12 @@ async def test_list_offers_no_job_once_the_event_is_over(
         await events.commit()
     body = (await _list(shop)).json()
     assert body["open_job_id"] is None
+    assert body["can_invite"] is False
+    async with _client() as client:
+        refused = await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs",
+            headers=headers_for(shop.owner, shop.organisation_id),
+        )
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "SCAN_JOB_ENDED"
     assert len(body["invites"]) == 1

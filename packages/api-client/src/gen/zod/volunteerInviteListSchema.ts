@@ -16,6 +16,11 @@ export const volunteerInviteListSchema = z.object({
    */
   open_job_id: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Can Invite
+   * False once the event is over (its end plus the grace): no new link or job can be made.
+   */
+  can_invite: z.boolean(),
+  /**
    * Invites
    */
   invites: z.array(volunteerInviteSummarySchema),

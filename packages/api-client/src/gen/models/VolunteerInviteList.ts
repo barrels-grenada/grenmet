@@ -10,5 +10,9 @@ export type VolunteerInviteList = {
    * @description The event's current open Scan job, if any: new links go on it.
    */
   open_job_id: string | null;
+  /**
+   * @description False once the event is over (its end plus the grace): no new link or job can be made.
+   */
+  can_invite: boolean;
   invites: VolunteerInviteSummary[];
 };

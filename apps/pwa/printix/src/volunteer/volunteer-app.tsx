@@ -108,7 +108,7 @@ export function VolunteerApp({ apiOrigin }: VolunteerAppProps) {
     <main className={PAGE}>
       <Heading />
       <Body onRetry={open} phase={phase} />
-      {phase.kind === "no-link" ? null : (
+      {phase.kind === "no-link" || phase.kind === "opening" ? null : (
         <button className={BUTTON_SECONDARY} onClick={forget} type="button">
           Forget this link
         </button>

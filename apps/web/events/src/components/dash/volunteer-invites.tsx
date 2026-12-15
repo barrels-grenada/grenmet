@@ -41,12 +41,14 @@ export function VolunteerInvites({
   const [fresh, setFresh] = useState<CreatedInvite | null>(null);
   const [copied, setCopied] = useState(false);
   const [rows, setRows] = useState<readonly InviteRow[]>([]);
+  const [canInvite, setCanInvite] = useState(true);
   const [revoking, setRevoking] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const result = await listVolunteerInvites(listingId);
     if (result.ok) {
       setRows(result.invites);
+      setCanInvite(result.canInvite);
       return;
     }
     if (result.error === SIGN_IN_REQUIRED) {
@@ -153,10 +155,16 @@ export function VolunteerInvites({
           privately: anyone who opens it first gets that phone's access.
         </p>
       </div>
-      <Button disabled={pending} onClick={create} type="button">
-        <UserPlus aria-hidden className="size-4" />
-        {pending ? "Making link…" : "Make a volunteer link"}
-      </Button>
+      {canInvite ? (
+        <Button disabled={pending} onClick={create} type="button">
+          <UserPlus aria-hidden className="size-4" />
+          {pending ? "Making link…" : "Make a volunteer link"}
+        </Button>
+      ) : (
+        <p className="text-caption text-muted-foreground">
+          This event has ended, so no new volunteer links can be made.
+        </p>
+      )}
       {error ? (
         <p className="text-caption text-destructive" role="alert">
           {error}

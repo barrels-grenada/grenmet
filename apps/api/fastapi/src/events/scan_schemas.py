@@ -144,6 +144,10 @@ class VolunteerInviteList(BaseModel):
     open_job_id: uuid.UUID | None = Field(
         description="The event's current open Scan job, if any: new links go on it."
     )
+    can_invite: bool = Field(
+        description="False once the event is over (its end plus the grace): no new "
+        "link or job can be made."
+    )
     invites: list[VolunteerInviteSummary]
 
 

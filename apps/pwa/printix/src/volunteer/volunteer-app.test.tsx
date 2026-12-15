@@ -129,6 +129,15 @@ describe("VolunteerApp", () => {
     ).toBeNull();
   });
 
+  it("offers no Forget button while the link is opening", async () => {
+    routeFetch({ [OPEN]: () => new Promise<Response>(() => undefined) });
+    render(<VolunteerApp apiOrigin={ORIGIN} />);
+    await screen.findByText("Opening your link…");
+    expect(
+      screen.queryByRole("button", { name: "Forget this link" })
+    ).toBeNull();
+  });
+
   it("says so when the build is not connected", () => {
     render(<VolunteerApp apiOrigin="" />);
     expect(screen.getByRole("alert")).toHaveTextContent(NOT_CONNECTED);

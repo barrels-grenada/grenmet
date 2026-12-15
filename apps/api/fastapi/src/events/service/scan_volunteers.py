@@ -30,11 +30,10 @@ from ..exceptions import (
     EventsNotFound,
 )
 from ..models import Listing, Organiser, ScanJob, ScanVolunteerInvite
+from .scan_jobs import access_ends_at
 
 #: A link must be opened within this long of being made (or the event's end).
 INVITE_OPEN_HOURS = 24
-#: The bound device keeps working this long after the event ends.
-ACCESS_GRACE_MINUTES = 120
 
 
 def hash_secret(value: str) -> str:
@@ -70,7 +69,7 @@ async def create_invite(
         raise EventsNotFound("Scan job not found")
     job, listing = row
     now = utc_now()
-    access_until = listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES)
+    access_until = access_ends_at(listing)
     if job.state != "open" or access_until <= now:
         raise EventsConflict("This event has ended", code="SCAN_JOB_ENDED")
     open_by = min(now + timedelta(hours=INVITE_OPEN_HOURS), access_until)
@@ -115,7 +114,7 @@ async def list_invites(
         raise EventsNotFound("Event not found")
     # Only a job a new invite can still go on: create_invite refuses once the
     # event's end plus the grace has passed, so a stale job is not offered.
-    usable = listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES) > utc_now()
+    usable = access_ends_at(listing) > utc_now()
     open_job = (
         None
         if not usable
@@ -144,6 +143,7 @@ async def list_invites(
     ).all()
     return scan_schemas.VolunteerInviteList(
         open_job_id=open_job,
+        can_invite=usable,
         invites=[
             scan_schemas.VolunteerInviteSummary(
                 invite_id=row.id,

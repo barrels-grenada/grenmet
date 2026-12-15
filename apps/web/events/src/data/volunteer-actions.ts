@@ -53,7 +53,12 @@ export interface InviteRow {
 }
 
 export type InviteListResult =
-  | { readonly invites: readonly InviteRow[]; readonly ok: true }
+  | {
+      /** False once the event is over: no new link can be made. */
+      readonly canInvite: boolean;
+      readonly invites: readonly InviteRow[];
+      readonly ok: true;
+    }
   | {
       readonly error: string;
       readonly ok: false;
@@ -71,6 +76,8 @@ export type RevokeResult =
 const NO_ORGANISATION =
   "This organiser isn't linked to an organisation yet, so volunteer links can't be made.";
 const NOT_CONFIGURED = "Scan isn't set up on this server yet. Try again later.";
+const EVENT_OVER =
+  "This event has ended, so no new volunteer links can be made.";
 const COULDNT_LIST = "Couldn't load the volunteer links. Try again.";
 const COULDNT_CREATE = "Couldn't make the volunteer link. Try again.";
 const COULDNT_REVOKE = "Couldn't take the link back. Try again.";
@@ -148,6 +155,9 @@ export async function createVolunteerInvite(
       ...options,
       path: { listing_id: parsed.data },
     }).unwrap();
+    if (!existing.can_invite) {
+      return { ok: false, error: EVENT_OVER };
+    }
     const jobId =
       existing.open_job_id ??
       (
@@ -210,6 +220,7 @@ export async function listVolunteerInvites(
     }).unwrap();
     return {
       ok: true,
+      canInvite: list.can_invite,
       invites: list.invites.map((invite) => ({
         inviteId: invite.invite_id,
         createdAt: invite.created_at,

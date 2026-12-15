@@ -56,7 +56,7 @@ beforeEach(() => {
     organisationId: ORG,
   });
   answers(createJob, { job_id: JOB });
-  answers(listInvites, { open_job_id: null, invites: [] });
+  answers(listInvites, { open_job_id: null, can_invite: true, invites: [] });
 });
 
 describe("createVolunteerInvite", () => {
@@ -87,7 +87,7 @@ describe("createVolunteerInvite", () => {
   });
 
   it("reuses the event's open job and makes none", async () => {
-    answers(listInvites, { open_job_id: JOB, invites: [] });
+    answers(listInvites, { open_job_id: JOB, can_invite: true, invites: [] });
     answers(createInvite, {
       invite_id: INVITE,
       invite_link: LINK,
@@ -100,6 +100,14 @@ describe("createVolunteerInvite", () => {
     expect(createInvite).toHaveBeenCalledWith(
       expect.objectContaining({ path: { listing_id: LISTING, job_id: JOB } })
     );
+  });
+
+  it("makes no job and no invite once the event is over", async () => {
+    answers(listInvites, { open_job_id: null, can_invite: false, invites: [] });
+    const result = await createVolunteerInvite(LISTING);
+    expect(result.ok).toBe(false);
+    expect(createJob).not.toHaveBeenCalled();
+    expect(createInvite).not.toHaveBeenCalled();
   });
 
   it("refuses a link that is not https", async () => {
@@ -180,6 +188,7 @@ describe("listVolunteerInvites", () => {
   it("maps rows and carries no secret field", async () => {
     answers(listInvites, {
       open_job_id: JOB,
+      can_invite: true,
       invites: [
         {
           invite_id: INVITE,
@@ -194,6 +203,7 @@ describe("listVolunteerInvites", () => {
     });
     expect(await listVolunteerInvites(LISTING)).toEqual({
       ok: true,
+      canInvite: true,
       invites: [
         {
           inviteId: INVITE,

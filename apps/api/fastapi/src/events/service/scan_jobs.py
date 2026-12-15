@@ -21,7 +21,12 @@ from src.utils.datetime import utc_now
 
 from .. import activity, scan_keys, scan_schemas
 from ..config import events_settings
-from ..exceptions import EventsForbidden, EventsGrantGone, EventsNotFound
+from ..exceptions import (
+    EventsConflict,
+    EventsForbidden,
+    EventsGrantGone,
+    EventsNotFound,
+)
 from ..models import Listing, Organiser, ScanGrant, ScanJob
 
 DOOR_KEY = "events.door.scan"
@@ -34,6 +39,14 @@ def hash_token(token: str) -> str:
 def grant_link(token: str) -> str:
     base = events_settings.SCAN_APP_URL.rstrip("/")
     return f"{base}/open#grant={token}"
+
+
+#: Scan access (a job or a volunteer's phone) ends this long after the event does.
+ACCESS_GRACE_MINUTES = 120
+
+
+def access_ends_at(listing: Listing) -> datetime:
+    return listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES)
 
 
 async def create_job(
@@ -52,6 +65,8 @@ async def create_job(
     if listing is None:
         raise EventsNotFound("Event not found")
     now = utc_now()
+    if access_ends_at(listing) <= now:
+        raise EventsConflict("This event has ended", code="SCAN_JOB_ENDED")
     job = ScanJob(
         listing_id=listing.id,
         organisation_id=organisation_id,

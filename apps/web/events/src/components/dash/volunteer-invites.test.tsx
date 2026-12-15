@@ -24,6 +24,7 @@ const LINK =
   "https://scan.example.test/volunteer#invite=invite-secret-tests-01";
 const TAKE_BACK = /take the link back/u;
 const COULDNT_MAKE = /Couldn't make/u;
+const EVENT_ENDED = /event has ended/u;
 const OPEN_PHONE = /Open on a phone/u;
 const NOT_OPENED = /Not opened yet/u;
 const REVOKE = { name: /^Revoke link made/u };
@@ -55,7 +56,11 @@ function made(id: string) {
 }
 
 function lists(...rows: unknown[]) {
-  listVolunteerInvites.mockResolvedValue({ ok: true, invites: rows });
+  listVolunteerInvites.mockResolvedValue({
+    ok: true,
+    canInvite: true,
+    invites: rows,
+  });
 }
 
 function show() {
@@ -68,6 +73,18 @@ beforeEach(() => {
 });
 
 describe("VolunteerInvites", () => {
+  it("hides the make button once the event is over but still lists links", async () => {
+    listVolunteerInvites.mockResolvedValue({
+      ok: true,
+      canInvite: false,
+      invites: [row("a1")],
+    });
+    show();
+    expect(await screen.findAllByRole("button", REVOKE)).toHaveLength(1);
+    expect(screen.queryByRole("button", MAKE)).toBeNull();
+    expect(screen.getByText(EVENT_ENDED)).toBeInTheDocument();
+  });
+
   it("lists links from the API on load, hiding revoked and ended ones", async () => {
     lists(
       row("a1"),

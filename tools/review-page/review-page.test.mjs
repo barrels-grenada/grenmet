@@ -11,9 +11,11 @@ import {
   pickHighlights,
 } from "./comment.mjs";
 import {
+  collectTraces,
   escapeHtml,
   renderFilmstrip,
   summariseRun,
+  traceViewerUrl,
   writeFilmstrip,
 } from "./filmstrip.mjs";
 import { parseFlowFile, stepLabel } from "./flows.mjs";
@@ -223,4 +225,44 @@ test("isStagingHost only accepts staging hosts", () => {
   assert.equal(isStagingHost("auth.staging.barrels.gd"), true);
   assert.equal(isStagingHost("evil.example"), false);
   assert.equal(isStagingHost("staging.barrels.gd.evil.example"), false);
+});
+
+test("traceViewerUrl encodes the zip url for trace.playwright.dev", () => {
+  assert.equal(
+    traceViewerUrl("http://h/review/pr-1/abc/bookings/a b-trace.zip"),
+    "https://trace.playwright.dev/?trace=http%3A%2F%2Fh%2Freview%2Fpr-1%2Fabc%2Fbookings%2Fa%20b-trace.zip"
+  );
+});
+
+test("collectTraces lists one entry per run that kept a trace", () => {
+  const traces = collectTraces(manifest());
+  assert.equal(traces.length, 1);
+  assert.equal(traces[0].trace, "bookings/s-phone-trace.zip");
+  assert.equal(traces[0].viewport, "phone");
+});
+
+test("buildComment links each trace and how to open it", () => {
+  const body = buildComment({
+    manifest: manifest(),
+    sha: "abcdef0123456789",
+    url: "http://h/review/pr-1/abc/",
+  });
+  assert.ok(
+    body.includes("http://h/review/pr-1/abc/bookings/s-phone-trace.zip")
+  );
+  assert.ok(body.includes("https://trace.playwright.dev/?trace="));
+  assert.ok(body.includes("npx playwright show-trace"));
+});
+
+test("buildComment says traces are off when no run kept one", () => {
+  const m = manifest();
+  for (const flow of m.flows)
+    for (const run of flow.runs) run.trace = undefined;
+  const body = buildComment({
+    manifest: m,
+    sha: "abcdef0123456789",
+    url: "http://h/r/",
+  });
+  assert.ok(body.includes("Traces are off"));
+  assert.ok(!body.includes("trace.playwright.dev"));
 });

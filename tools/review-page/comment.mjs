@@ -1,6 +1,6 @@
 // The one sticky PR comment: link plus a few screens described in text.
 import { spawnSync } from "node:child_process";
-import { summariseRun } from "./filmstrip.mjs";
+import { collectTraces, summariseRun, traceViewerUrl } from "./filmstrip.mjs";
 
 export const MARKER = "<!-- review-page -->";
 const MAX_SHOTS = 6;
@@ -60,6 +60,24 @@ function describe({ flow, run, step, index }) {
   return `- ${flow.app} / ${flow.name}, ${run.viewport.name} step ${index + 1} "${step.label}": ${seconds(step.durationMs ?? 0)}, ${hops} hop${hops === 1 ? "" : "s"}${final ? `, ends at ${final}` : ""}${problems ? `, ${problems} problem${problems === 1 ? "" : "s"}` : ""}`;
 }
 
+/** Trace links, or the reason there are none (staging runs trace nothing). */
+export function traceLines(manifest, url) {
+  const traces = collectTraces(manifest);
+  if (traces.length === 0)
+    return [
+      "Traces are off for this run (staging sits behind basic auth, and a trace would keep the credentials).",
+    ];
+  const base = url.endsWith("/") ? url : `${url}/`;
+  const encode = (path) => encodeURI(path).replace(/#/gu, "%23");
+  return [
+    "Playwright traces (open in the viewer, or download the zip and run `npx playwright show-trace <zip>`):",
+    ...traces.map((t) => {
+      const zip = `${base}${encode(t.trace)}`;
+      return `- ${t.app} / ${t.flow}, ${t.viewport}: [viewer](${traceViewerUrl(zip)}) · [zip](${zip})`;
+    }),
+  ];
+}
+
 export function buildComment({ manifest, url, sha }) {
   const rows = manifest.flows.map((flow) => {
     const totals = flow.runs.map(summariseRun);
@@ -84,6 +102,8 @@ export function buildComment({ manifest, url, sha }) {
     "",
     "Screens to look at first:",
     ...shots,
+    "",
+    ...traceLines(manifest, url),
     "",
   ].join("\n");
 }

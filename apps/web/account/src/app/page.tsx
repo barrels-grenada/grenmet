@@ -149,7 +149,6 @@ export default async function AccountHomePage({
         <LimitedAccountHome
           email={session.email}
           newsletter={newsletter}
-          newsletterMessage={single(query.newsletter)}
           verifyMessage={single(query.verify)}
         />
       </AccountShell>

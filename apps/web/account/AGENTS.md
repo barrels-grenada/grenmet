@@ -24,7 +24,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 - `src/proxy.ts` is closed by default: only `/signin`, `/auth/*` and `/api/*`
   pass without a cookie. Every page needs a session.
 
-- **Limited account home (#3976):** `page.tsx` shows `LimitedAccountHome` (verify-your-email code entry and the unticked newsletter choice; plain forms, server actions in `src/app/verify-email/actions.ts`, API reads in `src/lib/limited-account-api.ts`) when `GET /auth/users/me` says `email_limited`; the API refuses everything else for that account. A failed read shows the usual home. Sign-in wiring in `apps/web/auth` waits on the owner's enumeration decision.
+- **Limited account home (#3976):** `page.tsx` shows `LimitedAccountHome` (verify-your-email code entry and a newsletter note (the choice waits for the verified email); plain forms, server actions in `src/app/verify-email/actions.ts`, API reads in `src/lib/limited-account-api.ts`) when `GET /auth/users/me` says `email_limited`; the API refuses everything else for that account. A failed read shows the usual home. Sign-in wiring in `apps/web/auth` waits on the owner's enumeration decision.
 
 ## Browser-to-API calls
 

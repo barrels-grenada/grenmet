@@ -549,7 +549,9 @@ async def _deliver_code_email(
         )
 
 
-async def _retire_unverified_password(session: AsyncSession, user: User) -> None:
+async def _retire_unverified_password(
+    session: AsyncSession, user: User, *, keep_session_id: uuid.UUID | None = None
+) -> None:
     """Undo whatever an unproven mailbox was given before the owner proved it.
 
     The old public sign-up let anyone register someone else's address with their
@@ -561,20 +563,39 @@ async def _retire_unverified_password(session: AsyncSession, user: User) -> None
     administrator-created accounts (create_user, seeds, staff onboarding) keep
     their passwords, and admin-activated accounts are exempt.
     """
-    if user.email_verified_at is not None or not user.registration_pending:
+    if user.email_verified_at is not None:
         return
-    if await is_admin_activated(session, user):
+    # An email-first account (#3976) never proved its mailbox, so whatever it holds
+    # was made by whoever typed the address, even once staff approval cleared
+    # ``registration_pending``: it is retired like any squatted account.
+    email_first = user.email_first_at is not None
+    if not (user.registration_pending or email_first):
         return
+    if not email_first and await is_admin_activated(session, user):
+        return
+    if email_first:
+        user.staff_access_requested_at = None
+        await session.execute(
+            update(AppConnection)
+            .where(
+                AppConnection.user_id == user.id,
+                AppConnection.app_key != ACCOUNT_APP_KEY,
+                AppConnection.removed_at.is_(None),
+            )
+            .values(removed_at=utc_now())
+        )
     user.hashed_password = await get_password_hash_async(secrets.token_urlsafe(32))
     user.password_setup_pending = True
     user.totp_enabled = False
     user.totp_secret = None
     user.mfa_recovery_hashes = []
-    await revoke_access_material(session, user)
+    await revoke_access_material(session, user, keep_session_id=keep_session_id)
     await record_security(session, user, "pw_retired")
 
 
-async def revoke_access_material(session: AsyncSession, user: User) -> None:
+async def revoke_access_material(
+    session: AsyncSession, user: User, *, keep_session_id: uuid.UUID | None = None
+) -> None:
     """Revoke what an account can sign in with besides its password and authenticator.
 
     Clears remembered devices, deletes every session and Google (external) identity,
@@ -589,7 +610,10 @@ async def revoke_access_material(session: AsyncSession, user: User) -> None:
     """
     await session.execute(select(User.id).where(User.id == user.id).with_for_update())
     user.known_device_keys = []
-    await session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+    sessions_gone = delete(LoginSession).where(LoginSession.user_id == user.id)
+    if keep_session_id is not None:
+        sessions_gone = sessions_gone.where(LoginSession.id != keep_session_id)
+    await session.execute(sessions_gone)
     await session.execute(
         delete(ExternalIdentity).where(ExternalIdentity.user_id == user.id)
     )
@@ -1056,7 +1080,11 @@ ACCOUNT_APP_KEY = "account"
 
 
 async def _account_session_user(
-    session: AsyncSession, session_token: str, *, allow_account_app: bool = False
+    session: AsyncSession,
+    session_token: str,
+    *,
+    allow_account_app: bool = False,
+    limited_ok: bool = False,
 ) -> tuple[LoginSession, User]:
     """The live session and its user, for the account page's own calls.
 
@@ -1078,6 +1106,10 @@ async def _account_session_user(
     user = await service.get_user_by_id(session=session, user_id=account.user_id)
     if user is None or not user.is_active:
         raise AppException("Sign in again", 401)
+    # A limited (email-first, unverified) account may not list, join or leave apps;
+    # a handoff to the account app is the one thing it may do (#3976).
+    if user.email_limited and not limited_ok:
+        raise EmailNotVerifiedError("use apps")
     return account, user
 
 
@@ -1144,7 +1176,9 @@ async def handoff_start(
     pkce: dict[str, str] = {}
     if app.public_client:
         pkce = _public_client_binding(app, body)
-    account, user = await _account_session_user(session, body.session_token)
+    account, user = await _account_session_user(
+        session, body.session_token, limited_ok=True
+    )
     _require_verified_for_app(app, user)
     _require_fresh_login(app, account)
     join_on_redeem = False

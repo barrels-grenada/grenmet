@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import {
   confirmVerificationCode,
   sendVerificationCode,
-  setNewsletter,
 } from "@/lib/limited-account-api";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
@@ -48,20 +47,4 @@ export async function confirmVerificationAction(
     redirect("/?verify=failed");
   }
   redirect("/?verify=done");
-}
-
-/**
- * The newsletter choice. The box starts unticked and nothing is sent until the
- * address confirms from its own mailbox (double opt-in).
- */
-export async function newsletterAction(formData: FormData): Promise<never> {
-  const session = await requireSession("/");
-  const optIn = formData.get("newsletter") === "on";
-  try {
-    await setNewsletter(session.accessToken, optIn);
-  } catch (error) {
-    reportError(error, "account-newsletter");
-    redirect("/?newsletter=failed");
-  }
-  redirect(optIn ? "/?newsletter=pending" : "/?newsletter=off");
 }

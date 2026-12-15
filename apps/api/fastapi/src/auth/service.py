@@ -986,7 +986,7 @@ async def delete_user(
     actor: User | None = None,
     erase_business_contacts: bool = False,
     expired_unverified: bool = False,
-) -> None:
+) -> bool:
     """Anonymise an account instead of deleting its row (ADR-0058 section 7, #1375).
 
     The row stays under the same id because other tables reference it: the rewards
@@ -1005,7 +1005,8 @@ async def delete_user(
 
     ``expired_unverified`` is the email-first expiry (#3976): the address was never proven,
     so no "account deleted" notice is sent to it, and a mailing-list row the mailbox owner
-    confirmed is kept.
+    confirmed is kept. It is re-checked under the account lock: an account verified
+    meanwhile is left alone. Returns whether the account was anonymised by this call.
     """
     from src.audit import service as audit
     from src.auth.app_service import revoke_access_material
@@ -1026,7 +1027,12 @@ async def delete_user(
     if is_anonymised(user):
         # Already done: no second pass and no second audit row.
         logger.info("User already anonymised", extra={"user_id": str(user.id)})
-        return
+        return False
+    if expired_unverified and (
+        user.email_verified_at is not None or user.email_first_at is None
+    ):
+        # The mailbox owner verified after the expiry job read the row (#3976).
+        return False
     # Roster locks of every affected organisation come first, in id order (#1501,
     # #1564): the documented order is roster, then the rows. Account deletion changes
     # the person's role links and sessions, which an administrator's access change
@@ -1192,6 +1198,7 @@ async def delete_user(
     if photo_prefix:
         await profile_images.delete_stored_files(photo_prefix)
     logger.info("User anonymised", extra={"user_id": str(user_id)})
+    return True
 
 
 async def authenticate(

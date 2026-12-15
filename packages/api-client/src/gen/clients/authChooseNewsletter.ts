@@ -26,7 +26,7 @@ type AuthChooseNewsletterResponses = {
 
 /**
  * `PUT /api/v1/auth/users/me/newsletter`
- * @description `opt_in: true` sends a confirmation mail to the account's own address; the newsletter goes only once it is confirmed (double opt-in). `false` stops it. Open to a limited account.
+ * @description `opt_in: true` sends a confirmation mail to the account's own address; the newsletter goes only once it is confirmed (double opt-in). `false` stops a confirmed subscription and never resets the resend guard. Choosing `true` is refused (403 `email_verification_required`) until the email is verified.
  * @summary Choose the newsletter
  */
 export function authChooseNewsletter<ThrowOnError extends boolean = true>(

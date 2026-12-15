@@ -47,7 +47,6 @@ vi.mock("@/lib/limited-account-api", () => ({
 }));
 vi.mock("@/app/verify-email/actions", () => ({
   confirmVerificationAction: vi.fn(),
-  newsletterAction: vi.fn(),
   sendVerificationCodeAction: vi.fn(),
 }));
 vi.mock("@/lib/session", () => ({
@@ -369,7 +368,7 @@ describe("AccountHomePage", () => {
     ).toHaveAttribute("href", "/profile/username");
   });
 
-  it("shows only the verify prompt and the newsletter choice to a limited account", async () => {
+  it("shows only the verify prompt to a limited account", async () => {
     isLimitedAccount.mockResolvedValueOnce(true);
     getNewsletter.mockResolvedValueOnce({
       list_key: "barrels",
@@ -386,12 +385,10 @@ describe("AccountHomePage", () => {
       screen.getByRole("heading", { name: "Verify your email" })
     ).toBeTruthy();
     expect(screen.getByText(WRONG_CODE)).toBeTruthy();
-    const box = screen.getByRole("checkbox");
-    expect((box as HTMLInputElement).checked).toBe(false);
+    // The newsletter choice waits for the verified email: no box here.
+    expect(screen.queryByRole("checkbox")).toBeNull();
     // None of the account cards, checklist or shortcuts are offered.
-    for (const group of CARD_GROUPS) {
-      expect(headings()).not.toContain(group);
-    }
+    expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
   });
 
   it("falls back to the usual home when the limited check cannot be read", async () => {

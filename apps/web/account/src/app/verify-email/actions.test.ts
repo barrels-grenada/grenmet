@@ -1,20 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-  confirmVerificationCode,
-  redirect,
-  reportError,
-  sendVerificationCode,
-  setNewsletter,
-} = vi.hoisted(() => ({
-  confirmVerificationCode: vi.fn(),
-  redirect: vi.fn((url: string) => {
-    throw new Error(`REDIRECT ${url}`);
-  }),
-  reportError: vi.fn(),
-  sendVerificationCode: vi.fn(),
-  setNewsletter: vi.fn(),
-}));
+const { confirmVerificationCode, redirect, reportError, sendVerificationCode } =
+  vi.hoisted(() => ({
+    confirmVerificationCode: vi.fn(),
+    redirect: vi.fn((url: string) => {
+      throw new Error(`REDIRECT ${url}`);
+    }),
+    reportError: vi.fn(),
+    sendVerificationCode: vi.fn(),
+  }));
 
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/report-error", () => ({ reportError }));
@@ -24,12 +18,10 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/limited-account-api", () => ({
   confirmVerificationCode,
   sendVerificationCode,
-  setNewsletter,
 }));
 
 import {
   confirmVerificationAction,
-  newsletterAction,
   sendVerificationCodeAction,
 } from "./actions";
 
@@ -45,7 +37,6 @@ beforeEach(() => {
     redirect,
     reportError,
     sendVerificationCode,
-    setNewsletter,
   ]) {
     mock.mockClear();
   }
@@ -99,23 +90,5 @@ describe("sendVerificationCodeAction", () => {
       "REDIRECT /?verify=send-failed"
     );
     expect(reportError).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("newsletterAction", () => {
-  it("opts in only when the box is ticked, and says to confirm by email", async () => {
-    setNewsletter.mockResolvedValue({});
-    await expect(newsletterAction(form({ newsletter: "on" }))).rejects.toThrow(
-      "REDIRECT /?newsletter=pending"
-    );
-    expect(setNewsletter).toHaveBeenCalledWith("tok-1", true);
-  });
-
-  it("treats an unticked box as no newsletter", async () => {
-    setNewsletter.mockResolvedValue({});
-    await expect(newsletterAction(form({}))).rejects.toThrow(
-      "REDIRECT /?newsletter=off"
-    );
-    expect(setNewsletter).toHaveBeenCalledWith("tok-1", false);
   });
 });

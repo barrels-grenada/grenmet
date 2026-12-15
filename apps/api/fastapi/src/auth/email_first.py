@@ -16,10 +16,11 @@ outcome costs the same rate-limit tokens and the route is off until switched on.
 """
 
 import logging
+import uuid
 from datetime import timedelta
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
@@ -40,6 +41,7 @@ from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPub
 from src.email_config import email_settings
 from src.exceptions import AppException
 from src.models import Message
+from src.organisations import grants as organisation_grants
 from src.rate_limit import request_ip
 from src.utils.datetime import utc_now
 
@@ -50,7 +52,6 @@ NEWSLETTER_LIST_KEY = "barrels"
 VERIFY_PURPOSE = "verify-email"
 SIGN_UP_ACTION = "email_first_signup"  # audit action, 20 characters at most
 VERIFIED_ACTION = "email_verified"
-EXPIRED_ACTION = "email_first_expired"
 GENERIC_REPLY = "If that address can sign in here, we've sent a 6-digit code."
 LIMITED_ACTION_TEXT = "use this part of Barrels"
 
@@ -88,7 +89,9 @@ async def start(
         client_ip, normalised_address(email)
     ):
         return sent
-    existing = await service.get_user_by_email(session=session, email=email)
+    existing = await session.scalar(
+        select(User).where(func.lower(User.email) == email).limit(1)
+    )
     if existing is not None:
         await _send_sign_in_code(session, existing, email, agreement)
         return sent
@@ -230,12 +233,29 @@ async def request_verification_code(
     return reply
 
 
-async def confirm_verification(session: AsyncSession, user: User, code: str) -> User:
+async def confirm_verification(
+    session: AsyncSession,
+    user: User,
+    code: str,
+    *,
+    keep_session_id: uuid.UUID | None = None,
+) -> User:
     """Check the emailed code and verify the account's address; lifts the limit."""
     if user.email_verified_at is not None:
         return user
     await app_service._verify_code(
         session, purpose=VERIFY_PURPOSE, target=user.email, code=code
+    )
+    # Serialised with the expiry job, which takes the same lock: an account that is
+    # verified here is never anonymised after, and one anonymised first is refused.
+    user = await organisation_grants.lock_user(session, user.id)
+    if user.email_verified_at is not None:
+        return user
+    # The mailbox is proven only now: whatever the account held before (sessions,
+    # a password or authenticator, passkeys, app connections, a staff request) was
+    # made by whoever typed the address, so it goes. This session is kept.
+    await app_service._retire_unverified_password(
+        session, user, keep_session_id=keep_session_id
     )
     user.email_verified_at = utc_now()
     user.email_verification_required = False
@@ -275,6 +295,9 @@ async def set_newsletter(
     from src.subscriptions import service as subscriptions
 
     if opt_in:
+        # A mail to an address nobody has proven is the one thing that could be
+        # aimed at a stranger, so the choice waits for the verified email.
+        require_not_limited(user, "join the newsletter")
         await subscriptions.subscribe(
             session=session, list_key=NEWSLETTER_LIST_KEY, email=user.email
         )
@@ -311,8 +334,9 @@ async def expire_unverified(session: AsyncSession, *, batch: int = 200) -> int:
     expired = 0
     for user in users:
         user_id = user.id
-        await record_security(session, user, EXPIRED_ACTION)
-        await service.delete_user(session=session, user=user, expired_unverified=True)
-        expired += 1
+        if await service.delete_user(
+            session=session, user=user, expired_unverified=True
+        ):
+            expired += 1
         logger.info("Email-first account expired", extra={"user_id": str(user_id)})
     return expired

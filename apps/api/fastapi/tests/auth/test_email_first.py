@@ -394,17 +394,27 @@ async def test_opting_in_at_sign_up_is_pending_until_the_mailbox_confirms(
     assert status.json()["status"] == "confirmed"
 
 
-async def test_choosing_and_unchoosing_from_the_account_home(async_client, db_async):
+async def test_choosing_and_unchoosing_once_verified(async_client, db_async):
     headers = _bearer(await _signed_in(async_client))
+    await async_client.post(
+        f"{BASE}/users/me/email-verification/confirm",
+        headers=headers,
+        json={"code": CODE},
+    )
     on = await async_client.put(
         f"{BASE}/users/me/newsletter", headers=headers, json={"opt_in": True}
     )
     assert on.json()["status"] == "pending"
+    row = await _row(db_async)
+    assert row is not None
+    token = subscriptions._make_token(
+        subscription_id=row.id, purpose=CONFIRM_PURPOSE, ttl=timedelta(days=1)
+    )
+    await subscriptions.confirm(session=db_async, token=token)
     off = await async_client.put(
         f"{BASE}/users/me/newsletter", headers=headers, json={"opt_in": False}
     )
     assert off.json()["status"] == "none"
-    assert await _row(db_async) is None
 
 
 async def test_entering_someone_elses_email_does_not_subscribe_them(
@@ -523,3 +533,145 @@ async def test_the_account_app_can_exchange_its_session_while_limited(
         headers={"Authorization": f"Bearer {exchanged.json()['access_token']}"},
     )
     assert me.json()["email_limited"] is True
+
+
+# --- Security review fixes -------------------------------------------------------
+
+
+async def test_staff_approval_while_limited_does_not_survive_the_owners_first_code(
+    async_client, db_async
+):
+    squatter = _bearer(await _signed_in(async_client))
+    user = await _user(db_async)
+    assert user is not None
+    # An administrator approves the registration (baseline) while it is limited.
+    user.registration_pending = False
+    user.staff_access_requested_at = utc_now()
+    db_async.add(user)
+    await db_async.commit()
+    assert (
+        await async_client.get(f"{BASE}/users/me", headers=squatter)
+    ).status_code == 200
+
+    await _start(async_client)
+    owner = await async_client.post(
+        f"{BASE}/email-code/verify", json={"email": EMAIL, "code": CODE}
+    )
+    assert owner.status_code == 200
+    assert (
+        await async_client.get(f"{BASE}/users/me", headers=squatter)
+    ).status_code == 401
+    user = await _user(db_async)
+    assert user is not None
+    assert user.staff_access_requested_at is None
+
+
+async def test_verifying_in_the_session_ends_every_other_session(
+    async_client, db_async
+):
+    from src.auth import service
+
+    mine_login = await _signed_in(async_client)
+    mine = _bearer(mine_login)
+    user = await _user(db_async)
+    assert user is not None
+    # A second session on the same limited account (the squatter's).
+    _, other_secret = await service.create_session(
+        session=db_async, user=user, enforce_approval=False, app_name="auth"
+    )
+    other_token = (
+        await async_client.post(
+            f"{BASE}/sessions/access-token", json={"session_token": other_secret}
+        )
+    ).json()["access_token"]
+    other = {"Authorization": f"Bearer {other_token}"}
+    assert (
+        await async_client.get(f"{BASE}/users/me", headers=other)
+    ).status_code == 200
+
+    confirmed = await async_client.post(
+        f"{BASE}/users/me/email-verification/confirm",
+        headers=mine,
+        json={"code": CODE},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert (
+        await async_client.get(f"{BASE}/users/me", headers=other)
+    ).status_code == 401
+    assert (await async_client.get(f"{BASE}/users/me", headers=mine)).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/auth/account/apps",
+        "/auth/account/apps/events/join",
+        "/auth/account/apps/events/leave",
+    ],
+)
+async def test_a_limited_account_cannot_list_join_or_leave_apps(
+    async_client, monkeypatch, path
+):
+    login = await _signed_in(async_client)
+    app_session = await _account_session(async_client, monkeypatch, login)
+    for token in (login["session_token"], app_session["session_token"]):
+        response = await async_client.post(
+            f"/api/v1{path}", json={"session_token": token}
+        )
+        assert response.status_code == 403, (path, response.text)
+        assert response.json()["detail"].startswith("email_verification_required")
+
+
+async def test_a_limited_account_cannot_start_the_newsletter(async_client, db_async):
+    headers = _bearer(await _signed_in(async_client))
+    response = await async_client.put(
+        f"{BASE}/users/me/newsletter", headers=headers, json={"opt_in": True}
+    )
+    assert response.status_code == 403
+    assert await _row(db_async) is None
+
+
+async def test_opting_out_never_resets_the_resend_guard(async_client, db_async):
+    login = (await _start(async_client, newsletter_opt_in=True)).json()["login"]
+    headers = _bearer(login)
+    before = await _row(db_async)
+    assert before is not None
+    sent_at = before.last_confirmation_sent_at
+    assert sent_at is not None
+    for _ in range(3):
+        await async_client.put(
+            f"{BASE}/users/me/newsletter", headers=headers, json={"opt_in": False}
+        )
+    after = await _row(db_async)
+    assert after is not None
+    assert after.last_confirmation_sent_at == sent_at
+
+
+async def test_an_account_verified_while_expiring_is_left_alone(async_client, db_async):
+    from src.auth import service
+
+    await _start(async_client)
+    await _age(db_async, EMAIL, 40)
+    user = await _user(db_async)
+    assert user is not None
+    # The mailbox owner verified after the expiry job read the row.
+    user.email_verified_at = utc_now()
+    db_async.add(user)
+    await db_async.commit()
+    done = await service.delete_user(
+        session=db_async, user=user, expired_unverified=True
+    )
+    assert done is False
+    kept = await _user(db_async)
+    assert kept is not None
+    assert kept.is_active
+
+
+async def test_the_address_is_matched_whatever_its_letter_case(async_client, db_async):
+    await _signed_in(async_client)
+    again = await _start(async_client, EMAIL.upper())
+    assert again.json()["status"] == "code_sent"
+    count = await db_async.scalar(
+        select(func.count(User.id)).where(func.lower(User.email) == EMAIL)
+    )
+    assert count == 1

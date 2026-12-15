@@ -16,10 +16,12 @@ from src.auth.email_first_schemas import (
     NewsletterChoice,
     NewsletterStatus,
 )
+from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import UserPublic
 from src.dependencies import (
     RateLimitedOwnAccountLimitedOkUser,
     SessionDep,
+    TokenDep,
 )
 from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
@@ -114,9 +116,12 @@ async def confirm_email_verification(
     session: SessionDep,
     body: EmailVerificationConfirm,
     current_user: RateLimitedOwnAccountLimitedOkUser,
+    token: TokenDep,
 ) -> UserPublic:
     _ = request  # the rate limiter reads it
-    user = await email_first.confirm_verification(session, current_user, body.code)
+    user = await email_first.confirm_verification(
+        session, current_user, body.code, keep_session_id=session_id_from_token(token)
+    )
     return UserPublic.model_validate(user, from_attributes=True)
 
 
@@ -138,8 +143,9 @@ async def read_newsletter(
     summary="Choose the newsletter",
     description=(
         "`opt_in: true` sends a confirmation mail to the account's own address; the "
-        "newsletter goes only once it is confirmed (double opt-in). `false` stops it. "
-        "Open to a limited account."
+        "newsletter goes only once it is confirmed (double opt-in). `false` stops a "
+        "confirmed subscription and never resets the resend guard. Choosing `true` is "
+        "refused (403 `email_verification_required`) until the email is verified."
     ),
     responses={429: {"model": RateLimitedBody, "description": "Rate limit exceeded"}},
 )

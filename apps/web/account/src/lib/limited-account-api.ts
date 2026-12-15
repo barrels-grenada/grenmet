@@ -35,18 +35,6 @@ export function getNewsletter(accessToken: string): Promise<NewsletterStatus> {
   );
 }
 
-export function setNewsletter(
-  accessToken: string,
-  optIn: boolean
-): Promise<NewsletterStatus> {
-  return authApiFetch(
-    getAuthConfig(),
-    `${ME_PATH}/newsletter`,
-    { parse: (payload: unknown) => newsletterStatusSchema.parse(payload) },
-    { accessToken, body: { opt_in: optIn }, method: "PUT" }
-  );
-}
-
 export async function sendVerificationCode(accessToken: string): Promise<void> {
   await authApiFetch(
     getAuthConfig(),

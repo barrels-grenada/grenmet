@@ -569,8 +569,8 @@ async def address_status(
 
 
 async def opt_out(session: AsyncSession, *, list_key: str, email: str) -> None:
-    """Stop one list for the signed-in person's own address: a pending row is deleted
-    (never consented), a confirmed one is unsubscribed. Commits."""
+    """Stop one list for the signed-in person's own address: a confirmed row is
+    unsubscribed; a pending one is left alone (see below). Commits."""
     clean = notification_service.normalise_email(email)
     row = await session.scalar(
         select(ListSubscription)
@@ -583,10 +583,10 @@ async def opt_out(session: AsyncSession, *, list_key: str, email: str) -> None:
         )
         .with_for_update()
     )
-    if row is None or row.status == SubscriptionStatus.UNSUBSCRIBED.value:
+    if row is None or row.status != SubscriptionStatus.CONFIRMED.value:
+        # A pending row never consented and is mailed nothing; it is left as it is
+        # (and purged on expiry), so opting out and in again cannot reset the resend
+        # guard and send the confirmation mail again.
         return
-    if row.status == SubscriptionStatus.PENDING.value:
-        await session.delete(row)
-    else:
-        await _mark_unsubscribed(session, row, utc_now())
+    await _mark_unsubscribed(session, row, utc_now())
     await session.commit()

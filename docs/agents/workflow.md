@@ -208,16 +208,17 @@ one home for that schedule. Scheduled workflows run from the default branch,
 
 | Copy | Schedule (Grenada, UTC-4) | Runs today? |
 | --- | --- | --- |
-| `main` | 09:17 cut, 09:47 and 10:17 backups, 17:17 cut; every day | Yes |
-| `dev` | Hourly at :17, 08:17 to 17:17, Monday to Friday | From the next production release |
+| `main` | Hourly at :17, 08:17 to 17:17, Monday to Friday (owner, 15 Dec 2026) | Yes |
+| `dev` | Same | Same |
 
 Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
 auto-merge; only when the owner has turned it off or held it and asks for a
 manual promotion does the `release` skill (section 2) apply.
-Production ships nightly with the owner's approval; `staging → main`, releases
-and deploys need separate explicit authorization (`docs/scrum.md`).
+Production ships on the owner's one approval a day (a release candidate summary
+at about 07:30 Grenada, answered yes or no; `docs/scrum.md` → Release);
+`staging → main`, releases and deploys need separate explicit authorization (`docs/scrum.md`).
 
 ### File groups
 

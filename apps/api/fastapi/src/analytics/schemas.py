@@ -9,7 +9,8 @@ from src.models import BaseModel
 
 class AnalyticsDayCount(BaseModel):
     day: date
-    count: int
+    #: ``null`` when the count is under 5: withheld, never rounded or merged.
+    count: int | None
 
 
 class AnalyticsEventTotal(BaseModel):
@@ -19,10 +20,9 @@ class AnalyticsEventTotal(BaseModel):
     event: str
     dimension_name: str
     dimension_value: str
+    #: Sum of the days shown; withheld days add nothing.
     total: int
     days: list[AnalyticsDayCount]
-    #: Days with a count under 5 merged; ``null`` when that merge is under 5 too.
-    other: int | None
 
 
 class AnalyticsDashboard(BaseModel):

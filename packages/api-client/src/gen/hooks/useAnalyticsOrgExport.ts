@@ -73,7 +73,7 @@ export function analyticsOrgExportQueryOptions(
 
 /**
  * `GET /api/v1/analytics/org/export`
- * @description The same counts as the dashboard, one row per day, app, event and dimension, with the same small-count rule (counts under 5 appear only in the merged `other` row, and only when that is 5 or more).
+ * @description The same counts as the dashboard, one row per day, app, event and dimension; a count under 5 is written as `fewer than 5`.
  * @summary Export my organisation's daily totals as CSV
  */
 export function useAnalyticsOrgExport<

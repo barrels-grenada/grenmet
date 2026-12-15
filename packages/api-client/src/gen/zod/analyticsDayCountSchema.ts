@@ -16,5 +16,5 @@ export const analyticsDayCountSchema = z.object({
   /**
    * Count
    */
-  count: z.int(),
+  count: z.union([z.int(), z.null().nullable()]),
 });

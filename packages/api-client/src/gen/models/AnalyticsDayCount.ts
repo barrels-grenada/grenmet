@@ -8,5 +8,5 @@ export type AnalyticsDayCount = {
    * Format: `date`
    */
   day: string;
-  count: number;
+  count: number | null;
 };

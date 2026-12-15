@@ -19,6 +19,7 @@ from src.exceptions import AppException
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 from src.organisations import service as organisation_service
 from src.organisations.dependencies import OrgContext, OrgOwner, require_org_permission
+from src.utils.csv_cells import safe_cell
 
 from . import service
 from .schemas import (
@@ -31,6 +32,7 @@ from .schemas import (
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
+SMALL_COUNT_TEXT = "fewer than 5"
 APP_KEY = "analytics"
 VIEW_KEY = "analytics.dashboard.view"
 Viewer = Annotated[OrgContext, Depends(require_org_permission(VIEW_KEY))]
@@ -53,8 +55,8 @@ def _check_range(start: date, end: date) -> None:
     summary="My organisation's daily totals",
     description=(
         "Counts for the organisation in the header between two days (inclusive, "
-        "at most 366 days). Counts under 5 are merged into `other`, and `other` is "
-        "withheld when it is under 5 too. Totals only: never one visitor's trail."
+        "at most 366 days). A day with a count under 5 is withheld (`count` is null), "
+        "never merged, and adds nothing to the total. Totals only: never one visitor's trail."
     ),
     operation_id="analyticsOrgDashboard",
     responses=READ_ERRORS,
@@ -82,7 +84,6 @@ async def org_dashboard(
                 dimension_value=item.dimension_value,
                 total=item.total,
                 days=[AnalyticsDayCount(day=d, count=c) for d, c in item.days],
-                other=item.other,
             )
             for item in totals
         ],
@@ -95,8 +96,7 @@ async def org_dashboard(
     summary="Export my organisation's daily totals as CSV",
     description=(
         "The same counts as the dashboard, one row per day, app, event and "
-        "dimension, with the same small-count rule (counts under 5 appear only in "
-        "the merged `other` row, and only when that is 5 or more)."
+        "dimension; a count under 5 is written as `fewer than 5`."
     ),
     operation_id="analyticsOrgExport",
     responses={
@@ -116,29 +116,18 @@ async def export_analytics_csv(
         session, organisation_id=org.organisation_id, start=start, end=end
     )
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
+    writer = csv.writer(buffer, lineterminator="\r\n")
     writer.writerow(["day", "app", "event", "dimension", "value", "count"])
     for item in totals:
         for day, count in item.days:
             writer.writerow(
                 [
                     day.isoformat(),
-                    item.app,
-                    item.event,
-                    item.dimension_name,
-                    item.dimension_value,
-                    count,
-                ]
-            )
-        if item.other is not None:
-            writer.writerow(
-                [
-                    "other",
-                    item.app,
-                    item.event,
-                    item.dimension_name,
-                    item.dimension_value,
-                    item.other,
+                    safe_cell(item.app),
+                    safe_cell(item.event),
+                    safe_cell(item.dimension_name),
+                    safe_cell(item.dimension_value),
+                    SMALL_COUNT_TEXT if count is None else count,
                 ]
             )
     return Response(

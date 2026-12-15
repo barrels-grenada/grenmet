@@ -35,8 +35,4 @@ export const analyticsEventTotalSchema = z.object({
    * Days
    */
   days: z.array(analyticsDayCountSchema),
-  /**
-   * Other
-   */
-  other: z.union([z.int(), z.null().nullable()]),
 });

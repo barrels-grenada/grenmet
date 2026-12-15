@@ -10,8 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.analytics import service, sources
 from src.analytics.models import DailyCount
+from src.audit.models import AuditEntry
 from src.bookings.analytics_source import events_per_organisation
-from src.bookings.models import BookingEvent
+from src.bookings.models import Booking, BookingEvent
 from src.organisations.models import MembershipRole
 from tests.bookings.email_code_helpers import book_known
 from tests.bookings.test_public_bookings import _slots, _studio
@@ -93,7 +94,7 @@ async def test_bookings_source_counts_history_rows_per_organisation(
     assert await events_per_organisation(db_async, DAY + timedelta(days=1)) == []
 
 
-async def test_dashboard_merges_small_counts_and_withholds_a_small_other(
+async def test_small_days_are_withheld_never_merged(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     org, owner, *_ = await _org(db_async)
@@ -101,27 +102,28 @@ async def test_dashboard_merges_small_counts_and_withholds_a_small_other(
         await service.upsert_counts(
             db_async, day=DAY + timedelta(days=offset), rows=_rows(org.id, count)
         )
-    # A second event whose only day is small: nothing about it may be shown.
-    await service.upsert_counts(
-        db_async, day=DAY, rows=_rows(org.id, 4, event="booking_cancelled")
-    )
     await db_async.commit()
-    response = await async_client.get(
-        f"{API}/dashboard",
-        params={"start": "2026-12-10", "end": "2026-12-20"},
-        headers=headers_for(owner, org.id),
-    )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert [e["event"] for e in body["events"]] == ["booking_confirmed"]
-    event = body["events"][0]
-    assert [d["count"] for d in event["days"]] == [12, 8]
-    assert event["other"] is None  # 3 + 1 is under 5, so withheld
+
+    async def ask(start: str, end: str) -> dict:
+        response = await async_client.get(
+            f"{API}/dashboard",
+            params={"start": start, "end": end},
+            headers=headers_for(owner, org.id),
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["events"][0]
+
+    event = await ask("2026-12-10", "2026-12-20")
+    assert [d["count"] for d in event["days"]] == [12, None, None, 8]
     assert event["total"] == 20
-    assert body["small_count_threshold"] == 5
+    assert "other" not in event
+    # Overlapping ranges must not let a small day be recovered by subtraction.
+    shorter = await ask("2026-12-10", "2026-12-11")
+    assert shorter["total"] == 12
+    assert shorter["total"] == event["total"] - 8
 
 
-async def test_small_counts_that_add_up_to_five_show_as_other(
+async def test_an_event_with_only_small_days_shows_no_number(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     org, owner, *_ = await _org(db_async)
@@ -136,8 +138,8 @@ async def test_small_counts_that_add_up_to_five_show_as_other(
         headers=headers_for(owner, org.id),
     )
     event = response.json()["events"][0]
-    assert event["days"] == []
-    assert event["other"] == 7
+    assert [d["count"] for d in event["days"]] == [None, None]
+    assert event["total"] == 0
 
 
 async def test_dashboard_is_scoped_to_the_organisation(
@@ -209,7 +211,37 @@ async def test_export_is_csv_with_the_same_rule(
     assert response.headers["content-type"].startswith("text/csv")
     lines = response.text.strip().splitlines()
     assert lines[0] == "day,app,event,dimension,value,count"
-    assert lines[1:] == ["2026-12-10,bookings,booking_confirmed,,,12"]
+    assert lines[1:] == [
+        "2026-12-10,bookings,booking_confirmed,,,12",
+        "2026-12-11,bookings,booking_confirmed,,,fewer than 5",
+    ]
+
+
+async def test_export_neutralises_formula_text(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    org, owner, *_ = await _org(db_async)
+    await service.upsert_counts(
+        db_async,
+        day=DAY,
+        rows=[
+            sources.CountRow(
+                organisation_id=org.id,
+                app="bookings",
+                event="booking_created",
+                count=9,
+                dimension_name="x",
+                dimension_value="=1+1",
+            )
+        ],
+    )
+    await db_async.commit()
+    response = await async_client.get(
+        f"{API}/export",
+        params={"start": "2026-12-10", "end": "2026-12-10"},
+        headers=headers_for(owner, org.id),
+    )
+    assert "'=1+1" in response.text
 
 
 async def test_only_an_owner_switches_the_dashboard(
@@ -230,6 +262,16 @@ async def test_only_an_owner_switches_the_dashboard(
     )
     assert on.status_code == 200
     assert on.json() == {"enabled": True}
+    audited = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.record_type == "organisation_app",
+                AuditEntry.organisation_id == org.id,
+            )
+        )
+    ).all()
+    assert audited, "switching the dashboard on must leave an audit entry"
+    assert all(entry.actor_user_id == owner.id for entry in audited)
     read = await async_client.get(
         f"{API}/dashboard", params=params, headers=headers_for(admin, org.id)
     )
@@ -264,3 +306,54 @@ async def test_rollup_runs_every_registered_source(db_async: AsyncSession) -> No
         )
     )
     assert stored == 6
+
+
+async def test_a_reschedule_does_not_change_status_counts(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    starts_at = (await _slots(async_client, studio))[0]
+    response = await book_known(
+        db_async,
+        async_client,
+        studio,
+        starts_at,
+        customer_name="Test Person",
+        customer_email="r@example.com",
+        customer_phone="+1 473 555 0100",
+    )
+    assert response.status_code == 201, response.text
+    booking_id = uuid.UUID(response.json()["booking"]["id"])
+    status = (await db_async.get(Booking, booking_id)).status
+    noon = datetime.combine(DAY, time(12, 0))
+    for note in ("Rescheduled from 2026-12-09T10:00Z by customer", "Paid by hand"):
+        db_async.add(
+            BookingEvent(
+                booking_id=booking_id,
+                organisation_id=studio.org_id,
+                from_status=status,
+                to_status=status,
+                note=note,
+                created_at=noon,
+            )
+        )
+    await db_async.execute(
+        update(BookingEvent)
+        .where(BookingEvent.from_status.is_(None))
+        .values(created_at=noon)
+    )
+    await db_async.commit()
+    counts = {
+        r.event: r.count
+        for r in await events_per_organisation(db_async, DAY)
+        if r.organisation_id == studio.org_id
+    }
+    assert counts["booking_rescheduled"] == 1
+    assert counts["booking_created"] == 1
+    # The two same-status rows added nothing to any status count.
+    assert set(counts) <= {
+        "booking_created",
+        "booking_confirmed",
+        "booking_rescheduled",
+    }
+    assert counts.get("booking_confirmed", 0) <= 1

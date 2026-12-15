@@ -77,7 +77,7 @@ export function analyticsOrgDashboardQueryOptions(
 
 /**
  * `GET /api/v1/analytics/org/dashboard`
- * @description Counts for the organisation in the header between two days (inclusive, at most 366 days). Counts under 5 are merged into `other`, and `other` is withheld when it is under 5 too. Totals only: never one visitor's trail.
+ * @description Counts for the organisation in the header between two days (inclusive, at most 366 days). A day with a count under 5 is withheld (`count` is null), never merged, and adds nothing to the total. Totals only: never one visitor's trail.
  * @summary My organisation's daily totals
  */
 export function useAnalyticsOrgDashboard<

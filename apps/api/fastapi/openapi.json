@@ -92104,7 +92104,7 @@
           "analytics"
         ],
         "summary": "My organisation's daily totals",
-        "description": "Counts for the organisation in the header between two days (inclusive, at most 366 days). Counts under 5 are merged into `other`, and `other` is withheld when it is under 5 too. Totals only: never one visitor's trail.",
+        "description": "Counts for the organisation in the header between two days (inclusive, at most 366 days). A day with a count under 5 is withheld (`count` is null), never merged, and adds nothing to the total. Totals only: never one visitor's trail.",
         "operationId": "analyticsOrgDashboard",
         "security": [
           {
@@ -92225,7 +92225,7 @@
           "analytics"
         ],
         "summary": "Export my organisation's daily totals as CSV",
-        "description": "The same counts as the dashboard, one row per day, app, event and dimension, with the same small-count rule (counts under 5 appear only in the merged `other` row, and only when that is 5 or more).",
+        "description": "The same counts as the dashboard, one row per day, app, event and dimension; a count under 5 is written as `fewer than 5`.",
         "operationId": "analyticsOrgExport",
         "security": [
           {
@@ -104894,7 +104894,14 @@
             "title": "Day"
           },
           "count": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Count"
           }
         },
@@ -104933,17 +104940,6 @@
             },
             "type": "array",
             "title": "Days"
-          },
-          "other": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Other"
           }
         },
         "type": "object",
@@ -104953,8 +104949,7 @@
           "dimension_name",
           "dimension_value",
           "total",
-          "days",
-          "other"
+          "days"
         ],
         "title": "AnalyticsEventTotal",
         "description": "One event (and dimension value) over the range. Counts only."

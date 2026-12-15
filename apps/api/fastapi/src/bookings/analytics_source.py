@@ -19,18 +19,26 @@ from .events import event_for_status, events_for_creation
 from .models import BookingEvent, BookingStatus
 
 APP = "bookings"
+RESCHEDULED = "booking_rescheduled"
+#: Start of the history note both reschedule paths write (public and studio).
+RESCHEDULE_NOTE = "Rescheduled from "
 
 
 async def events_per_organisation(
     session: AsyncSession, day: date
 ) -> list[sources.CountRow]:
     start = datetime.combine(day, time.min)
+    creation = BookingEvent.from_status.is_(None)
+    same_status = BookingEvent.from_status == BookingEvent.to_status
+    rescheduled = BookingEvent.note.startswith(RESCHEDULE_NOTE)
     rows = (
         await session.execute(
             select(
                 BookingEvent.organisation_id,
                 BookingEvent.to_status,
-                BookingEvent.from_status.is_(None),
+                creation,
+                same_status,
+                rescheduled,
                 func.count(),
             )
             .where(
@@ -41,16 +49,23 @@ async def events_per_organisation(
             .group_by(
                 BookingEvent.organisation_id,
                 BookingEvent.to_status,
-                BookingEvent.from_status.is_(None),
+                creation,
+                same_status,
+                rescheduled,
             )
         )
     ).all()
     counts: Counter[tuple[str, str]] = Counter()
-    for organisation_id, to_status, is_creation, count in rows:
+    for organisation_id, to_status, is_creation, is_same, is_moved, count in rows:
         status = BookingStatus(to_status)
-        names = (
-            events_for_creation(status) if is_creation else (event_for_status(status),)
-        )
+        if is_creation:
+            names: tuple[str, ...] = events_for_creation(status)
+        elif is_same:
+            # Not a status change (a move, a manual payment, a note): only a
+            # reschedule counts, so status counts never move for these rows.
+            names = (RESCHEDULED,) if is_moved else ()
+        else:
+            names = (event_for_status(status),)
         for name in names:
             counts[(organisation_id, name)] += count
     return [

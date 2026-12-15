@@ -8,6 +8,8 @@ outside the code under test (``openssl dgst -sha256 -hmac``), so a change to eit
 signer or to the request shape fails here.
 """
 
+import uuid
+
 import httpx
 import pytest
 from cryptography.fernet import Fernet
@@ -17,6 +19,7 @@ from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
 from src.cap.publish import publishers
 from src.organisations.config import organisations_settings
 from src.utils import secret_box
+from src.utils.signing import sign_timestamped
 from src.webhooks_out import ssrf
 
 KEY = "fake-golden-cap-key"  # test-only, not a credential
@@ -32,6 +35,9 @@ HEADER_NAMES = {
     "host",
     "content-type",
     "x-cap-signature",
+    "x-cap-signature-v2",
+    "x-cap-event-id",
+    "x-cap-timestamp",
     "content-length",
     "accept",
     "accept-encoding",
@@ -41,9 +47,14 @@ HEADER_NAMES = {
 
 
 async def _send(
-    db: AsyncSession, monkeypatch: pytest.MonkeyPatch, *, secret: str | None
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    secret: str | None,
+    job: CapJobEvent | None = None,
+    seen: list[httpx.Request] | None = None,
 ) -> httpx.Request:
-    seen: list[httpx.Request] = []
+    seen = [] if seen is None else seen
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
@@ -70,7 +81,7 @@ async def _send(
         )
     )
     await db.commit()
-    job = CapJobEvent(kind="publish.webhooks", payload=PAYLOAD)
+    job = job or CapJobEvent(id=uuid.uuid4(), kind="publish.webhooks", payload=PAYLOAD)
     await publishers.publish_webhooks(session=db, job=job, http_client=factory())
     assert len(seen) == 1
     return seen[0]
@@ -116,5 +127,40 @@ async def test_unsigned_hook_sends_no_signature(
     assert request.headers["Content-Type"] == "application/json"
     assert "X-Cap-Signature" not in request.headers
     assert {name.lower() for name in request.headers} == HEADER_NAMES - {
-        "x-cap-signature"
+        "x-cap-signature",
+        "x-cap-signature-v2",
     }
+
+
+async def test_new_headers_are_additive_and_v2_signs_the_timestamp(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    request = await _send(db_async, monkeypatch, secret=KEY)
+    timestamp = request.headers["X-Cap-Timestamp"]
+    assert timestamp.isdigit()
+    assert uuid.UUID(request.headers["X-Cap-Event-Id"])
+    assert request.headers["X-Cap-Signature-V2"] == sign_timestamped(
+        KEY, BODY, int(timestamp)
+    )
+    assert request.headers["X-Cap-Signature"] == SIGNATURE
+
+
+async def test_event_id_is_stable_per_delivery_and_unique_between_deliveries(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = CapJobEvent(id=uuid.uuid4(), kind="publish.webhooks", payload=PAYLOAD)
+    seen: list[httpx.Request] = []
+    first = await _send(db_async, monkeypatch, secret=KEY, job=job, seen=seen)
+    # A retry of the same job to the same hook (progress cleared): same event id.
+    job.result = None
+    await publishers.publish_webhooks(
+        session=db_async, job=job, http_client=httpx.AsyncClient()
+    )
+    assert len(seen) == 2
+    assert seen[1].headers["X-Cap-Event-Id"] == first.headers["X-Cap-Event-Id"]
+    # A different job (a different delivery) gets a different id.
+    other = CapJobEvent(id=uuid.uuid4(), kind="publish.webhooks", payload=PAYLOAD)
+    await publishers.publish_webhooks(
+        session=db_async, job=other, http_client=httpx.AsyncClient()
+    )
+    assert seen[2].headers["X-Cap-Event-Id"] != first.headers["X-Cap-Event-Id"]

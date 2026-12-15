@@ -55,6 +55,7 @@ from src.database import async_session_factory
 from src.events import dependencies as events_deps
 from src.events.config import events_settings
 from src.events.models import ScanJob
+from src.events.service import scan_jobs, scan_volunteers
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.hr.models import Organisation
@@ -459,6 +460,31 @@ async def events_listing(w: World) -> Params:
     shop = await _shop(w.db, w.events, apps=APPS)
     _use_tenant_org(w, shop)
     return {"listing_id": str(shop.listing_id)}
+
+
+async def events_scan_invite(w: World) -> Params:
+    shop = await _shop(w.db, w.events, apps=APPS)
+    _use_tenant_org(w, shop)
+    async with w.events() as events:
+        job = await scan_jobs.create_job(
+            events,
+            organisation_id=shop.organisation_id,
+            listing_id=shop.listing_id,
+            actor_id=shop.owner.id,
+        )
+    async with w.events() as events:
+        invite = await scan_volunteers.create_invite(
+            events,
+            organisation_id=shop.organisation_id,
+            listing_id=shop.listing_id,
+            job_id=job.job_id,
+            actor_id=shop.owner.id,
+        )
+    return {
+        "listing_id": str(shop.listing_id),
+        "job_id": str(job.job_id),
+        "invite_id": str(invite.invite_id),
+    }
 
 
 async def events_scan_job(w: World) -> Params:
@@ -1388,6 +1414,16 @@ CASES: list[Case] = [
         {"confirm": True},
     ),
     Case("POST", f"{EO}/events/{{listing_id}}/scan-jobs", events_listing),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/volunteer-invites",
+        events_scan_invite,
+    ),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-volunteer-invites/{{invite_id}}/revoke",
+        events_scan_invite,
+    ),
     Case(
         "POST",
         f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/end",

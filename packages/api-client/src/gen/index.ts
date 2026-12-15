@@ -2045,6 +2045,9 @@ export type { VerificationResend } from "./models/VerificationResend.js";
 export type { VerificationStatus } from "./models/VerificationStatus.js";
 export type { VisitOutcome } from "./models/VisitOutcome.js";
 export type { VisitStart } from "./models/VisitStart.js";
+export type { VolunteerInviteCreated } from "./models/VolunteerInviteCreated.js";
+export type { VolunteerInviteRevoked } from "./models/VolunteerInviteRevoked.js";
+export type { VolunteerSession } from "./models/VolunteerSession.js";
 export type { WarningCancel } from "./models/WarningCancel.js";
 export type { WarningCheck } from "./models/WarningCheck.js";
 export type { WarningCreate } from "./models/WarningCreate.js";
@@ -2535,17 +2538,20 @@ export { eventsListReports } from "./clients/eventsListReports.js";
 export { eventsListSuggestions } from "./clients/eventsListSuggestions.js";
 export { eventsListThreads } from "./clients/eventsListThreads.js";
 export { eventsListVerificationCases } from "./clients/eventsListVerificationCases.js";
+export { eventsOpenScanVolunteer } from "./clients/eventsOpenScanVolunteer.js";
 export { eventsOpenThread } from "./clients/eventsOpenThread.js";
 export { eventsOpenTill } from "./clients/eventsOpenTill.js";
 export { eventsOrgCancelEvent } from "./clients/eventsOrgCancelEvent.js";
 export { eventsOrgCancelOrder } from "./clients/eventsOrgCancelOrder.js";
 export { eventsOrgCreateScanJob } from "./clients/eventsOrgCreateScanJob.js";
+export { eventsOrgCreateScanVolunteerInvite } from "./clients/eventsOrgCreateScanVolunteerInvite.js";
 export { eventsOrgEndScanJob } from "./clients/eventsOrgEndScanJob.js";
 export { eventsOrgGetOrder } from "./clients/eventsOrgGetOrder.js";
 export { eventsOrgListAttendees } from "./clients/eventsOrgListAttendees.js";
 export { eventsOrgListOrders } from "./clients/eventsOrgListOrders.js";
 export { eventsOrgRecordManualPayment } from "./clients/eventsOrgRecordManualPayment.js";
 export { eventsOrgRefundOrder } from "./clients/eventsOrgRefundOrder.js";
+export { eventsOrgRevokeScanVolunteerInvite } from "./clients/eventsOrgRevokeScanVolunteerInvite.js";
 export { eventsPostponeEvent } from "./clients/eventsPostponeEvent.js";
 export { eventsRedeemScanGrant } from "./clients/eventsRedeemScanGrant.js";
 export { eventsRefundTicket } from "./clients/eventsRefundTicket.js";
@@ -5367,6 +5373,11 @@ export {
   useEventsListVerificationCases,
 } from "./hooks/useEventsListVerificationCases.js";
 export {
+  eventsOpenScanVolunteerMutationKey,
+  eventsOpenScanVolunteerMutationOptions,
+  useEventsOpenScanVolunteer,
+} from "./hooks/useEventsOpenScanVolunteer.js";
+export {
   eventsOpenThreadMutationKey,
   eventsOpenThreadMutationOptions,
   useEventsOpenThread,
@@ -5391,6 +5402,11 @@ export {
   eventsOrgCreateScanJobMutationOptions,
   useEventsOrgCreateScanJob,
 } from "./hooks/useEventsOrgCreateScanJob.js";
+export {
+  eventsOrgCreateScanVolunteerInviteMutationKey,
+  eventsOrgCreateScanVolunteerInviteMutationOptions,
+  useEventsOrgCreateScanVolunteerInvite,
+} from "./hooks/useEventsOrgCreateScanVolunteerInvite.js";
 export {
   eventsOrgEndScanJobMutationKey,
   eventsOrgEndScanJobMutationOptions,
@@ -5421,6 +5437,11 @@ export {
   eventsOrgRefundOrderMutationOptions,
   useEventsOrgRefundOrder,
 } from "./hooks/useEventsOrgRefundOrder.js";
+export {
+  eventsOrgRevokeScanVolunteerInviteMutationKey,
+  eventsOrgRevokeScanVolunteerInviteMutationOptions,
+  useEventsOrgRevokeScanVolunteerInvite,
+} from "./hooks/useEventsOrgRevokeScanVolunteerInvite.js";
 export {
   eventsPostponeEventMutationKey,
   eventsPostponeEventMutationOptions,
@@ -14708,6 +14729,19 @@ export {
   eventsListVerificationCasesStatus422Schema,
 } from "./zod/eventsListVerificationCasesSchema.js";
 export {
+  eventsOpenScanVolunteerErrorSchema,
+  eventsOpenScanVolunteerHeaderXScanDeviceSchema,
+  eventsOpenScanVolunteerHeaderXScanInviteSchema,
+  eventsOpenScanVolunteerHeadersSchema,
+  eventsOpenScanVolunteerResponseSchema,
+  eventsOpenScanVolunteerStatus200Schema,
+  eventsOpenScanVolunteerStatus401Schema,
+  eventsOpenScanVolunteerStatus403Schema,
+  eventsOpenScanVolunteerStatus410Schema,
+  eventsOpenScanVolunteerStatus422Schema,
+  eventsOpenScanVolunteerStatus429Schema,
+} from "./zod/eventsOpenScanVolunteerSchema.js";
+export {
   eventsOpenThreadBodySchema,
   eventsOpenThreadErrorSchema,
   eventsOpenThreadResponseSchema,
@@ -14782,6 +14816,23 @@ export {
   eventsOrgCreateScanJobStatus422Schema,
   eventsOrgCreateScanJobStatus503Schema,
 } from "./zod/eventsOrgCreateScanJobSchema.js";
+export {
+  eventsOrgCreateScanVolunteerInviteErrorSchema,
+  eventsOrgCreateScanVolunteerInviteHeaderXBarrelsOrganisationSchema,
+  eventsOrgCreateScanVolunteerInviteHeadersSchema,
+  eventsOrgCreateScanVolunteerInvitePathJobIdSchema,
+  eventsOrgCreateScanVolunteerInvitePathListingIdSchema,
+  eventsOrgCreateScanVolunteerInvitePathSchema,
+  eventsOrgCreateScanVolunteerInviteResponseSchema,
+  eventsOrgCreateScanVolunteerInviteStatus201Schema,
+  eventsOrgCreateScanVolunteerInviteStatus400Schema,
+  eventsOrgCreateScanVolunteerInviteStatus401Schema,
+  eventsOrgCreateScanVolunteerInviteStatus403Schema,
+  eventsOrgCreateScanVolunteerInviteStatus404Schema,
+  eventsOrgCreateScanVolunteerInviteStatus409Schema,
+  eventsOrgCreateScanVolunteerInviteStatus422Schema,
+  eventsOrgCreateScanVolunteerInviteStatus503Schema,
+} from "./zod/eventsOrgCreateScanVolunteerInviteSchema.js";
 export {
   eventsOrgEndScanJobErrorSchema,
   eventsOrgEndScanJobHeaderXBarrelsOrganisationSchema,
@@ -14883,6 +14934,22 @@ export {
   eventsOrgRefundOrderStatus409Schema,
   eventsOrgRefundOrderStatus422Schema,
 } from "./zod/eventsOrgRefundOrderSchema.js";
+export {
+  eventsOrgRevokeScanVolunteerInviteErrorSchema,
+  eventsOrgRevokeScanVolunteerInviteHeaderXBarrelsOrganisationSchema,
+  eventsOrgRevokeScanVolunteerInviteHeadersSchema,
+  eventsOrgRevokeScanVolunteerInvitePathInviteIdSchema,
+  eventsOrgRevokeScanVolunteerInvitePathListingIdSchema,
+  eventsOrgRevokeScanVolunteerInvitePathSchema,
+  eventsOrgRevokeScanVolunteerInviteResponseSchema,
+  eventsOrgRevokeScanVolunteerInviteStatus200Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus400Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus401Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus403Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus404Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus409Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus422Schema,
+} from "./zod/eventsOrgRevokeScanVolunteerInviteSchema.js";
 export {
   eventsPostponeEventBodySchema,
   eventsPostponeEventErrorSchema,
@@ -22806,6 +22873,9 @@ export { verificationResendSchema } from "./zod/verificationResendSchema.js";
 export { verificationStatusSchema } from "./zod/verificationStatusSchema.js";
 export { visitOutcomeSchema } from "./zod/visitOutcomeSchema.js";
 export { visitStartSchema } from "./zod/visitStartSchema.js";
+export { volunteerInviteCreatedSchema } from "./zod/volunteerInviteCreatedSchema.js";
+export { volunteerInviteRevokedSchema } from "./zod/volunteerInviteRevokedSchema.js";
+export { volunteerSessionSchema } from "./zod/volunteerSessionSchema.js";
 export { warningCancelSchema } from "./zod/warningCancelSchema.js";
 export { warningCheckSchema } from "./zod/warningCheckSchema.js";
 export { warningCreateSchema } from "./zod/warningCreateSchema.js";

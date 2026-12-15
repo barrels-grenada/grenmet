@@ -552,3 +552,29 @@ class ScanGrant(EventsModel):
     redeemed_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
     redeemed_by: Mapped[uuid.UUID | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class ScanVolunteerInvite(EventsModel):
+    """A volunteer's link for one Scan job, bound to one device on first use
+    (ADR-0076 amendment 2, access tier 2, #4003).
+
+    Only ``sha256(token)`` and ``sha256(device id)`` are kept; no name, email or phone.
+    The link must be opened within ``invite_expires_at``; the bound device keeps
+    access until ``access_expires_at`` (the event's end plus a grace) or until the
+    organiser revokes it, which the device sees on its next call."""
+
+    __tablename__ = "scan_volunteer_invites"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("events.scan_jobs.id"), index=True
+    )
+    organisation_id: Mapped[str] = mapped_column(Text, index=True)
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    invite_expires_at: Mapped[datetime] = mapped_column(DateTime)
+    access_expires_at: Mapped[datetime] = mapped_column(DateTime)
+    device_hash: Mapped[str | None] = mapped_column(Text, default=None)
+    bound_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    revoked_by: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    created_by: Mapped[uuid.UUID] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)

@@ -1,6 +1,7 @@
 import "./globals.css";
 import { ConsentPrompt } from "@barrelsgd/ui/components/consent-prompt";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
+import { defaultConsentForCountry } from "@barrelsgd/ui/lib/consent";
 
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
@@ -41,7 +42,10 @@ export default async function RootLayout({
   // at deploy time has no nonce, and its scripts would be blocked under the
   // policy. Next puts the nonce on its own scripts by itself; this read only
   // makes the pages dynamic (the studio's boot script takes the nonce itself).
-  await headers();
+  const requestHeaders = await headers();
+  const regionDefault = defaultConsentForCountry(
+    requestHeaders.get("cf-ipcountry")
+  );
   // suppressHydrationWarning: the studio's boot script (`@barrelsgd/theme`)
   // sets display attributes on <html> before hydration.
   return (
@@ -51,7 +55,10 @@ export default async function RootLayout({
         <RootSkipLink />
         {children}
         {/* Legal pages live on the Barrels site, not on this app. */}
-        <ConsentPrompt privacyHref="https://barrels.gd/privacy" />
+        <ConsentPrompt
+          privacyHref="https://barrels.gd/privacy"
+          regionDefault={regionDefault}
+        />
       </body>
     </html>
   );

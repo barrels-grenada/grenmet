@@ -10,6 +10,7 @@ import {
   readConsent,
   readSavedConsent,
   saveConsent,
+  setRegionDefault,
 } from "../lib/consent-store";
 import { Button } from "./ui/button";
 
@@ -76,7 +77,14 @@ function status(choice: ConsentChoice | null, optedOut: boolean): string {
 export function ConsentPrompt({
   localOnly = false,
   privacyHref,
+  regionDefault = null,
 }: {
+  /**
+   * What applies before the person chooses: "accepted" outside the EU and UK,
+   * "declined" inside (`defaultConsentForCountry` of the `CF-IPCountry`
+   * header, read on the server). The popup still asks everyone.
+   */
+  regionDefault?: ConsentChoice | null;
   /**
    * True on a site that must set no cookie of its own: the choice is written
    * to this site's local key only. A choice made on another Barrels site is
@@ -91,6 +99,31 @@ export function ConsentPrompt({
   const region = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
   const cancelAsk = useRef<() => void>(null);
+
+  useEffect(() => {
+    setRegionDefault(regionDefault);
+  }, [regionDefault]);
+
+  // While it is open the page keeps room beneath its content, so it never
+  // hides a form button on a phone (the sign-in audit, #3995).
+  useEffect(() => {
+    const node = region.current;
+    if (view === "closed" || !node) return;
+    const previous = document.body.style.paddingBottom;
+    const reserve = () => {
+      document.body.style.paddingBottom = `${node.offsetHeight}px`;
+    };
+    reserve();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(reserve);
+    observer?.observe(node);
+    return () => {
+      observer?.disconnect();
+      document.body.style.paddingBottom = previous;
+    };
+  }, [view]);
 
   // Ask once, after the first interaction or a few seconds. A saved choice or
   // a browser signal (which counts as Decline) means there is nothing to ask.

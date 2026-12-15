@@ -8,9 +8,11 @@ import {
   CONSENT_LOCAL_KEY,
   CONSENT_MAX_AGE_MS,
   type ConsentChoice,
+  type ConsentPurpose,
   type ConsentRecord,
   consentCookie,
   effectiveConsent,
+  purposeAllowed,
   resolveConsent,
   serializeLocalConsent,
   signalsDecline,
@@ -82,9 +84,36 @@ export function readSavedConsent(now = Date.now()): ConsentChoice | null {
   return stored?.choice ?? null;
 }
 
-/** What collection must obey: a browser signal always reads as Decline. */
+/**
+ * What applies before anyone chooses, from the visitor's country (set by
+ * `ConsentPrompt`). Never stored: it is not a choice, only a starting point.
+ */
+let regionDefault: ConsentChoice | null = null;
+
+/** Sets the starting point and tells listeners, so collection can start. */
+export function setRegionDefault(choice: ConsentChoice | null): void {
+  if (regionDefault === choice) return;
+  regionDefault = choice;
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
+}
+
+/** What collection must obey: the saved choice, else the region default; a browser signal always reads as Decline. */
 export function readConsent(now = Date.now()): ConsentChoice | null {
-  return effectiveConsent(readSavedConsent(now), browserOptOut());
+  return effectiveConsent(
+    readSavedConsent(now) ?? regionDefault,
+    browserOptOut()
+  );
+}
+
+/** True when GA4 cookies and identified linking may run. The one function every app reads. */
+export function analyticsAllowed(): boolean {
+  return purposeAllowed("analytics", readConsent());
+}
+
+/** True when marketing or personalisation may run. */
+export function consentAllows(purpose: ConsentPurpose): boolean {
+  return purposeAllowed(purpose, readConsent());
 }
 
 export interface SaveConsentOptions {

@@ -30,6 +30,8 @@ import Page from "./page";
 
 const BOOKINGS_CONFIRMED = /Bookings confirmed/u;
 const ASK_AN_OWNER = /An owner of this organisation switches/u;
+const ONE_HIDDEN_DAY = /1 day with fewer than 5/u;
+const OTHER_ROW = /other/iu;
 const NO_COUNTS = /No counts for these days yet/u;
 
 function membership(role: string) {
@@ -85,7 +87,6 @@ const DASHBOARD = {
       dimension_name: "",
       dimension_value: "",
       event: "booking_confirmed",
-      other: null,
       total: 20,
     },
   ],
@@ -140,6 +141,26 @@ describe("organisation analytics page", () => {
     await show();
     expect(getDashboard).not.toHaveBeenCalled();
     expect(screen.getByText("Owners and admins only")).toBeTruthy();
+  });
+
+  it("leaves a withheld day out and says so", async () => {
+    listMyOrganisations.mockResolvedValue([membership("owner")]);
+    getDashboard.mockResolvedValue({
+      ...DASHBOARD,
+      events: [
+        {
+          ...DASHBOARD.events[0],
+          days: [
+            { count: 12, day: "2026-12-10" },
+            { count: null, day: "2026-12-11" },
+          ],
+          total: 12,
+        },
+      ],
+    });
+    await show();
+    expect(screen.getByText(ONE_HIDDEN_DAY)).toBeTruthy();
+    expect(screen.queryByText(OTHER_ROW)).toBeNull();
   });
 
   it("explains an empty range and an outage without throwing", async () => {

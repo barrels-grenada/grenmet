@@ -107,7 +107,12 @@ function Totals({ dashboard }: { readonly dashboard: AnalyticsDashboard }) {
         </thead>
         <tbody>
           {dashboard.events.map((item) => {
-            const busiest = [...item.days].sort((a, b) => b.count - a.count)[0];
+            const shown = item.days.filter(
+              (entry): entry is { count: number; day: string } =>
+                entry.count !== null
+            );
+            const busiest = [...shown].sort((x, y) => y.count - x.count)[0];
+            const hidden = item.days.length - shown.length;
             const label = item.dimension_value
               ? `${eventLabel(item.event)} (${item.dimension_value})`
               : eventLabel(item.event);
@@ -125,7 +130,10 @@ function Totals({ dashboard }: { readonly dashboard: AnalyticsDashboard }) {
                 <td className="text-muted-foreground py-2">
                   {busiest
                     ? `${busiest.day}: ${busiest.count}`
-                    : "Under 5 a day"}
+                    : "Fewer than 5 a day"}
+                  {hidden > 0 && busiest
+                    ? ` (${hidden} ${hidden === 1 ? "day" : "days"} with fewer than 5)`
+                    : null}
                 </td>
               </tr>
             );

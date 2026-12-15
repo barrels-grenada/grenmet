@@ -44,6 +44,24 @@ export function summariseRun(run) {
   return { errors, hops, slowest, steps: steps.length, totalMs };
 }
 
+/** Hosted Playwright trace viewer for a trace zip at a reachable URL. */
+export const traceViewerUrl = (traceUrl) =>
+  `https://trace.playwright.dev/?trace=${encodeURIComponent(traceUrl)}`;
+
+/** Every run that kept a trace: { app, flow, viewport, trace }. */
+export function collectTraces(manifest) {
+  return manifest.flows.flatMap((flow) =>
+    flow.runs
+      .filter((run) => run.trace)
+      .map((run) => ({
+        app: flow.app,
+        flow: flow.name,
+        trace: run.trace,
+        viewport: run.viewport.name,
+      }))
+  );
+}
+
 function renderStep(step, index) {
   const hops = step.hops ?? [];
   const problems = [

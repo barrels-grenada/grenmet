@@ -33,3 +33,14 @@ _EVENT_FOR_STATUS: dict[BookingStatus, str] = {
 def event_for_status(status: BookingStatus) -> str:
     """The business event a booking reaching ``status`` counts as."""
     return _EVENT_FOR_STATUS[status]
+
+
+def events_for_creation(status: BookingStatus) -> tuple[str, ...]:
+    """The business events a booking created straight into ``status`` counts as.
+
+    A booking made already confirmed (no approval, no deposit) was both created
+    and confirmed, so ``booking_created`` is never missed for it.
+    """
+    if status is BookingStatus.CONFIRMED:
+        return ("booking_created", "booking_confirmed")
+    return (event_for_status(status),)

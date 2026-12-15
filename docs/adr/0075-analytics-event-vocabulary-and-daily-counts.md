@@ -226,6 +226,12 @@ are trusted.
 10. **Transparency.** Barrels publishes a statement that it never sells
     personal data, and the subprocessor list (issue #3998).
 11. **Sentry stays free of personal data.** ADR-0037 is unchanged.
+12. **Consent region default** (as built in #4014). Analytics are accepted
+    by default outside the EU and UK. The server decides from the
+    `cf-ipcountry` header; a missing, `XX` or `T1` value counts as declined.
+    Global Privacy Control, Do Not Track and a saved decline always win. The
+    default is never stored as a choice. Apps that collect (events, signal)
+    must pass `regionDefault` deliberately.
 
 Still for the owner, not assumed here: the two permission keys, the public
 ingest endpoint and the no-sharing default. Owner tasks: a PostHog personal

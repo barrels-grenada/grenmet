@@ -42,6 +42,9 @@ _ONE = text(
     " WHERE station_id = :station"
 )
 _WIGOS_INDEX = "stations_wigos_id_key"
+_PRIMARY_KEY = "stations_pkey"
+_AERODROME_CHECK = "stations_aerodrome_icao_format"
+AERODROME_FORMAT_MESSAGE = "aerodrome_icao must be four capital letters"
 PROTECTED_STATION = "78958"
 PROTECTED_MESSAGE = (
     "Station 78958 is the manual observer station for all 24 hours: only its name "
@@ -134,12 +137,17 @@ async def _unique_wigos(
         )
 
 
-def _conflict_after(error: IntegrityError, station_id: str) -> StationConflictError:
-    # A concurrent writer won the race the pre-checks cannot close.
+def _conflict_after(error: IntegrityError, station_id: str) -> AppException:
+    # A concurrent writer won the race the pre-checks cannot close; a CHECK
+    # violation is a bad value, not a conflict.
     message = str(error.orig)
+    if _AERODROME_CHECK in message:
+        return StationRuleError(AERODROME_FORMAT_MESSAGE)
     if _WIGOS_INDEX in message:
         return StationConflictError("That WIGOS identifier is already registered")
-    return StationConflictError(f"Station {station_id} already exists")
+    if _PRIMARY_KEY in message:
+        return StationConflictError(f"Station {station_id} already exists")
+    return StationRuleError(f"Station {station_id} could not be saved")
 
 
 async def create(register: AsyncSession, data: StationCreate) -> StationRecord:
@@ -188,6 +196,8 @@ def _check_allowed(before: StationRecord, data: StationUpdate) -> None:
         raise StationRuleError(WIGOS_FIXED_MESSAGE)
     if before.station_id != PROTECTED_STATION:
         return
+    if "aerodrome_icao" in sent and data.aerodrome_icao != before.aerodrome_icao:
+        raise StationRuleError(PROTECTED_MESSAGE)
     # Owner decision 2026-10-23: 78958 is observed by hand, all 24 hours, always on.
     hours_changed = "manual_hours_utc" in sent and (
         data.manual_hours_utc is None

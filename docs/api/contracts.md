@@ -2906,7 +2906,7 @@ Structured forecast parameters (flat string values, no contract change): `windDi
 ### eRegister structured SYNOP workbook
 
 `POST /api/v1/eregister/observations/validate-synop` accepts the structured
-FM-12 workbook model used by GAA Admin. Observers key coded groups as on the
+FM-12 workbook model used by GAA Admin. It needs `eregister.observe`, `eregister.qc` or `eregister.send` (403 otherwise: it reads the station's settings and earlier observations). Observers key coded groups as on the
 paper register (dd=07, TTT=254, PPPP=0149, VV=65, ww=05). The endpoint checks
 each entry against the FM-12 code tables and the WMO-No. 306 Vol. I.2 B/C1
 regulations and returns `valid`, field-level `issues`, the normalized workbook

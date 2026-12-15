@@ -134,8 +134,10 @@ def stored_values(payload: ProductWrite, actor: User, number: int = 1) -> dict:
     """What a first-saved alert stores: its normalized values, the signed-in
     forecaster and the yearly archive reference (#1197)."""
     year = payload.values["issuedAt"][:4]
-    return validation.normalize(payload.kind, dict(payload.values)) | {
-        "forecaster": actor.full_name,
+    normalized = validation.normalize(payload.kind, dict(payload.values))
+    normalized.pop("forecaster", None)
+    return normalized | {
+        "forecasterId": str(actor.id),
         "reference": f"GMS-{payload.kind.upper()}-{year}-{number:03d}",
     }
 

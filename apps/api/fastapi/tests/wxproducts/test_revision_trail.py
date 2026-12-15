@@ -1,9 +1,11 @@
 """Every wxproducts write route stamps the signed-in user on the history (#2906).
 
-The revision trails and aviation drafts store the user id only, never a name or an
-email; the history routes look the name up when it is shown. (Product revision
-content still carries the forecaster byline the sheet prints: #3423.)
+The revision trails, aviation drafts and the product content store the user id only,
+never a name or an email (the byline is ``forecasterId``); the routes look the name up
+when it is shown (#3423).
 """
+
+from uuid import uuid4
 
 import httpx
 from sqlalchemy import text
@@ -101,3 +103,61 @@ async def test_write_routes_stamp_the_actor_and_refuse_a_forged_one(
     )
     assert history.status_code == 200, history.text
     assert history.json()["history"][0]["actorName"] == me.json()["full_name"]
+
+
+async def test_product_content_stores_the_forecaster_id_and_reads_resolve_the_name(
+    async_client: httpx.AsyncClient,
+    weather_sessions,
+    superuser_token_headers_async: dict[str, str],
+):
+    headers = superuser_token_headers_async
+    me = (await async_client.get("/api/v1/auth/users/me", headers=headers)).json()
+    product = current_input(action="publish")
+    product.values["forecaster"] = "Typed Name"
+    body = product.model_dump(mode="json")
+    saved = await async_client.post(BASE + "/products", headers=headers, json=body)
+    assert saved.status_code == 200, saved.text
+
+    async with weather_sessions() as session:
+        rows = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT content -> 'values' FROM authored_product_revisions "
+                        "UNION ALL SELECT draft -> 'values' FROM authored_products "
+                        "UNION ALL SELECT published -> 'values' FROM authored_products"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert len(rows) == 3
+    for values in rows:
+        assert values["forecasterId"] == me["id"]
+        assert "forecaster" not in values
+    assert me["full_name"] not in str(rows)
+
+    name = me["full_name"] or me["email"]
+    assert saved.json()["values"]["forecaster"] == name
+    assert "forecasterId" not in saved.json()["values"]
+    listed = await async_client.get(BASE + "/products", headers=headers)
+    assert listed.json()["products"][0]["values"]["forecaster"] == name
+    public = await async_client.get(f"{BASE}/public/products/{product.id}")
+    assert public.status_code == 200, public.text
+    assert public.json()["values"]["forecaster"] == name
+    assert "forecasterId" not in public.text
+
+
+async def test_unknown_or_anonymised_forecaster_reads_as_former_staff():
+    from src.wxproducts import service
+
+    gone = {"values": {"forecasterId": str(uuid4()), "area": "x"}}
+    legacy = {"values": {"forecaster": "Old Name"}}
+    named = await service.name_forecasters([gone, legacy])
+    assert named[0]["values"] == {"forecaster": "Former staff member", "area": "x"}
+    assert named[1] == legacy
+    assert "forecasterId" in gone["values"]  # the input is not changed
+
+    anonymised = User(id=uuid4(), email="deleted-abc@example.com")
+    assert service.display_name(anonymised) == "Former staff member"

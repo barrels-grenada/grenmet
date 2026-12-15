@@ -2,10 +2,9 @@
 """Owner-separated aggregate reports. Missing/stale samples are unknown, never zero."""
 
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
-
 from probe import CATALOGUE
 
 METRICS = {
@@ -129,7 +128,7 @@ def main():
             samples.extend(record.get("results", []))
             monthly.extend(record.get("monthly", []))
     reports = build_reports(
-        json.loads(CATALOGUE.read_text()), samples, datetime.now(UTC), monthly
+        json.loads(CATALOGUE.read_text()), samples, datetime.now(timezone.utc), monthly
     )
     args.output.mkdir(parents=True, exist_ok=True)
     for owner, report in reports.items():

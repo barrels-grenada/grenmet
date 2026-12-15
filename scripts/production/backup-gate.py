@@ -17,9 +17,9 @@ import importlib.util
 import json
 import math
 import os
+from pathlib import Path
 import subprocess
 import sys
-from pathlib import Path
 
 FRESH, STALE, UNVERIFIED = 0, 10, 11
 HERE = Path(__file__).resolve().parent

@@ -2,10 +2,10 @@
 """Read-only CLI evidence; output counts/timestamps, never issue text or identities."""
 
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
-import subprocess
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
+import subprocess
 
 
 def run_json(command):
@@ -45,7 +45,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
     rows = run_json(
         [
             "gh",

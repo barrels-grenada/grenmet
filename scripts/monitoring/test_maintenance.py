@@ -1,11 +1,11 @@
+from datetime import datetime, timezone
 import importlib.util
 import json
+from pathlib import Path
 import subprocess
+from types import SimpleNamespace
 import tempfile
 import unittest
-from datetime import UTC, datetime
-from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import betterstack
@@ -22,7 +22,7 @@ class MaintenanceTests(unittest.TestCase):
     def manifest(self):
         return {
             "environment": "staging",
-            "completed_at": datetime.now(UTC).isoformat(),
+            "completed_at": datetime.now(timezone.utc).isoformat(),
             "absent_before_provisioning": [],
             "databases": [
                 {
@@ -39,7 +39,7 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(
             len(
                 maintenance.validate_manifest(
-                    manifest, "staging", datetime.now(UTC)
+                    manifest, "staging", datetime.now(timezone.utc)
                 )
             ),
             7,
@@ -73,12 +73,12 @@ class MaintenanceTests(unittest.TestCase):
                 maintenance.validate_manifest(
                     dict(manifest, **{field: value}),
                     "staging",
-                    datetime.now(UTC),
+                    datetime.now(timezone.utc),
                 )
         manifest["databases"][0]["key"] = "production/core/secret.dump"
         with self.assertRaises(ValueError):
             maintenance.validate_manifest(
-                manifest, "staging", datetime.now(UTC)
+                manifest, "staging", datetime.now(timezone.utc)
             )
 
     def test_restore_is_isolated_and_cleans_up_on_failure(self):
@@ -478,7 +478,7 @@ class FailureCategoryTests(unittest.TestCase):
     def validate(self, manifest):
         with self.assertRaises(maintenance.MaintenanceFailure) as caught:
             maintenance.validate_manifest(
-                manifest, "staging", datetime.now(UTC)
+                manifest, "staging", datetime.now(timezone.utc)
             )
         return caught.exception.category
 
@@ -516,7 +516,7 @@ class FailureCategoryTests(unittest.TestCase):
         self.assertEqual(
             len(
                 maintenance.validate_manifest(
-                    encrypted, "staging", datetime.now(UTC)
+                    encrypted, "staging", datetime.now(timezone.utc)
                 )
             ),
             7,

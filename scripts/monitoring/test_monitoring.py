@@ -1,17 +1,16 @@
-import io
+from datetime import datetime, timezone, timedelta
 import json
 import os
 import unittest
-import urllib.error
-from datetime import UTC, datetime, timedelta
-from unittest.mock import MagicMock, Mock, patch
-
-import betterstack
-from alert_test import exercise
-from incidents import reconcile
-from journal import compact
 from probe import CATALOGUE, check, check_scan_api, request_headers, transition
 from report import build_reports
+from journal import compact
+from incidents import reconcile
+from alert_test import exercise
+import betterstack
+import io
+import urllib.error
+from unittest.mock import MagicMock, Mock, patch
 
 
 class MonitoringTests(unittest.TestCase):
@@ -307,7 +306,7 @@ class MonitoringTests(unittest.TestCase):
             api.assert_not_called()
 
     def test_monthly_compaction_is_idempotent_and_expires(self):
-        now = datetime.now(UTC)
+        now = datetime.now(timezone.utc)
         sample = {
             "app": "api",
             "owner": "gaa",
@@ -341,7 +340,7 @@ class MonitoringTests(unittest.TestCase):
 
     def test_owner_separation_missing_stale_and_real_zero(self):
         catalogue = json.loads(CATALOGUE.read_text())
-        now = datetime.now(UTC)
+        now = datetime.now(timezone.utc)
         samples = [
             {
                 "app": "elections",

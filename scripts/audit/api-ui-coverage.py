@@ -9,7 +9,7 @@ import argparse
 import json
 import re
 import subprocess
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
@@ -74,7 +74,7 @@ def audit(root):
     revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root,
                               check=True, capture_output=True, text=True).stdout.strip()
     return {
-        "generated_at": datetime.now(UTC).isoformat(),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
         "revision": revision,
         "limitations": [
             "Static references are candidates, not executed calls or workflow verification.",

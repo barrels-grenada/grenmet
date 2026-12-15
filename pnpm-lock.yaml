@@ -340,8 +340,8 @@ catalogs:
       specifier: 5.41.5
       version: 5.41.5
     lint-staged:
-      specifier: 17.7.0
-      version: 17.7.0
+      specifier: 17.6.2
+      version: 17.6.2
     lucide-react:
       specifier: ^1.89.0
       version: 1.90.0
@@ -499,7 +499,7 @@ importers:
         version: 6.55.0(@clack/prompts@1.8.1)
       lint-staged:
         specifier: 'catalog:'
-        version: 17.7.0
+        version: 17.6.2
       supports-color:
         specifier: 8.1.1
         version: 8.1.1
@@ -10019,8 +10019,8 @@ packages:
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
 
-  lint-staged@17.7.0:
-    resolution: {integrity: sha512-Sd6NxkMgy7tSRicpCTSUWxnE6gIdAdaZvHGqo/AVlhkosx5YbN+TGAY5Vz8qMn/4KKTceXRQidrkYd6paMybRw==}
+  lint-staged@17.6.2:
+    resolution: {integrity: sha512-c/JaXaXmleubmKUwwp4OAcq55RV9Z3HTUNdqdqPh2srtmP9Of3bcR6o00GoWDUye+9JhMuoYkhYqAVPIOZKcsw==}
     engines: {node: '>=22.22.1'}
     hasBin: true
 
@@ -20860,7 +20860,7 @@ snapshots:
 
   lines-and-columns@1.2.4: {}
 
-  lint-staged@17.7.0:
+  lint-staged@17.6.2:
     dependencies:
       picomatch: 4.0.7
       string-argv: 0.4.0

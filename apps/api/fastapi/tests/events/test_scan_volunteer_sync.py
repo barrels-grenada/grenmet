@@ -19,6 +19,8 @@ from src.events.models import (
     Ticket,
 )
 from src.events.service import scan_sync
+from src.organisations import service as organisations
+from src.organisations.models import OrganisationStatus, PlatformOrganisation
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory, activity_rows
 from tests.events.test_paid_orders import Shop, make_user
@@ -267,3 +269,36 @@ async def test_volunteer_headers_open_no_other_route(
                 url,
                 response.text,
             )
+
+
+@pytest.mark.asyncio
+async def test_suspended_or_events_off_organisation_is_refused_on_every_route(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop, _, invite = await _bound(db_async, events_db)
+    token = invite["invite_token"]
+    calls: list[tuple[str, dict[str, Any] | None]] = [
+        ("ticket-list", None),
+        ("scans", {"scans": []}),
+        ("guest-search", {"query": "ann"}),
+    ]
+    organisation = await db_async.get(PlatformOrganisation, shop.organisation_id)
+    assert organisation is not None
+    organisation.status = OrganisationStatus.SUSPENDED.value
+    await db_async.commit()
+    assert (await _open(token)).status_code == 410
+    for path, body in calls:
+        assert (await _post(path, token, json=body)).status_code == 410, path
+    organisation.status = OrganisationStatus.ACTIVE.value
+    await db_async.commit()
+    await organisations.set_app_enabled(
+        db_async, organisation_id=shop.organisation_id, app_key="events", enabled=False
+    )
+    await db_async.commit()
+    for path, body in calls:
+        assert (await _post(path, token, json=body)).status_code == 410, path
+    await organisations.set_app_enabled(
+        db_async, organisation_id=shop.organisation_id, app_key="events", enabled=True
+    )
+    await db_async.commit()
+    assert (await _post("ticket-list", token)).status_code == 200

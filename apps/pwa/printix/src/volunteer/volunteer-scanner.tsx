@@ -21,10 +21,10 @@ import {
   NOTE,
 } from "@/organiser/styles";
 import {
-  clearList,
   loadList,
   type SavedList,
   saveList,
+  wipeVolunteerData,
 } from "@/volunteer/list-store";
 import {
   type Credential,
@@ -137,7 +137,7 @@ export function VolunteerScanner({
     (problem: SyncProblem) => {
       if (problem === "gone") {
         queue.clear();
-        clearList(storage);
+        wipeVolunteerData(storage);
         list.current = { jobId: session.job_id, entries: {} };
         setWaiting(0);
         onStopped("gone");
@@ -162,8 +162,10 @@ export function VolunteerScanner({
     }
     syncing.current = true;
     try {
-      const batch = queue.list().slice(0, SYNC_BATCH);
-      if (batch.length > 0) {
+      // Send every queued scan, batch by batch, before the list call: a 410 on the
+      // list (job ended) must not clear scans that were never uploaded.
+      let batch = queue.list().slice(0, SYNC_BATCH);
+      while (batch.length > 0) {
         const sent = await sendScans(
           credential,
           batch.map((scan) => ({
@@ -176,7 +178,12 @@ export function VolunteerScanner({
           stop(sent.problem);
           return;
         }
+        const before = queue.list().length;
         applyResults(batch, sent.data);
+        if (queue.list().length >= before) {
+          break;
+        }
+        batch = queue.list().slice(0, SYNC_BATCH);
       }
       const fresh = await fetchTicketList(credential);
       if (!fresh.ok) {

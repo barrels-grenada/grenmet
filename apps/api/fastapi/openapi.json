@@ -157220,7 +157220,7 @@
           "admitted"
         ],
         "title": "ScanListTicket",
-        "description": "One ticket on a job's list: its code and signed token, nothing about the\nholder. Guest search by name is a later slice and needs its own decision."
+        "description": "One ticket on a job's list: its code and signed token, nothing about the\nholder. A volunteer finds a guest by name through ``GuestSearchResult``."
       },
       "ScanLogEntry": {
         "properties": {

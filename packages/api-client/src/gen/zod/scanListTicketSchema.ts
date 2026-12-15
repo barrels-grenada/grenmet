@@ -8,7 +8,7 @@ import * as z from "zod";
 /**
  * ScanListTicket
  * One ticket on a job's list: its code and signed token, nothing about the
- * holder. Guest search by name is a later slice and needs its own decision.
+ * holder. A volunteer finds a guest by name through ``GuestSearchResult``.
  */
 export const scanListTicketSchema = z.object({
   /**

@@ -19,8 +19,8 @@ from . import admission, scan_sync, scan_volunteers
 MIN_QUERY = 3
 MAX_RESULTS = 10
 MIN_NAME_PARTS = 2
-#: Tickets read for one search; an event bigger than this is refused rather than
-#: searched in part (the volunteer scans instead).
+#: Tickets read for one search; an event bigger than this is searched in part and the
+#: answer says ``truncated`` so the volunteer types more of the name or scans.
 MAX_SEARCHED = 5000
 
 

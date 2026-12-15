@@ -221,4 +221,79 @@ describe("VolunteerScanner", () => {
     expect(await screen.findByText(AT_LEAST_THREE)).toBeInTheDocument();
     expect(countCalls(spy, SEARCH)).toBe(0);
   });
+
+  it("wipes link, list and queue when /open answers 410", async () => {
+    window.localStorage.setItem(
+      LIST_KEY,
+      JSON.stringify({ jobId: JOB, entries: {} })
+    );
+    window.localStorage.setItem(`pwa-kit.scans.${JOB}`, "[]");
+    routeFetch({ [OPEN]: () => json(410, { detail: "gone" }) });
+    render(<VolunteerApp apiOrigin={ORIGIN} />);
+    await screen.findByText("This link has ended");
+    expect(window.localStorage.getItem(LIST_KEY)).toBeNull();
+    expect(window.localStorage.getItem(`pwa-kit.scans.${JOB}`)).toBeNull();
+    expect(window.localStorage.getItem(INVITE_KEY)).toBeNull();
+  });
+
+  it("wipes link, list and queue on Forget this link", async () => {
+    routeFetch({
+      [OPEN]: () => json(200, SESSION),
+      [LIST]: async () => json(200, await listWith("ABCD2345")),
+    });
+    render(<VolunteerApp apiOrigin={ORIGIN} />);
+    await screen.findByText("Harbour Night Market");
+    await waitFor(() =>
+      expect(window.localStorage.getItem(LIST_KEY)).toContain("ABCD2345")
+    );
+    window.localStorage.setItem(`pwa-kit.scans.${JOB}`, "[]");
+    fireEvent.click(screen.getByRole("button", { name: "Forget this link" }));
+    expect(window.localStorage.getItem(LIST_KEY)).toBeNull();
+    expect(window.localStorage.getItem(`pwa-kit.scans.${JOB}`)).toBeNull();
+    expect(window.localStorage.getItem(INVITE_KEY)).toBeNull();
+  });
+
+  it("uploads every batch of queued scans before a 410 on the list clears the phone", async () => {
+    const total = 501;
+    const token = await signScanToken(FORMAT, KEY, "ABCD2345");
+    window.localStorage.setItem(
+      LIST_KEY,
+      JSON.stringify({
+        jobId: JOB,
+        entries: { ABCD2345: { admitted: false, token } },
+      })
+    );
+    window.localStorage.setItem(
+      `pwa-kit.scans.${JOB}`,
+      JSON.stringify(
+        Array.from({ length: total }, (_, n) => ({
+          code: "ABCD2345",
+          ref: `ref-${n}`,
+          scannedAt: "2026-12-15T12:00:00.000Z",
+        }))
+      )
+    );
+    let uploaded = 0;
+    routeFetch({
+      [OPEN]: () => json(200, SESSION),
+      [SCANS]: async (request) => {
+        const body = (await request.json()) as {
+          scans: { client_id: string }[];
+        };
+        uploaded += body.scans.length;
+        return json(200, {
+          job_id: JOB,
+          results: body.scans.map((scan) => ({
+            client_id: scan.client_id,
+            outcome: "duplicate",
+          })),
+        });
+      },
+      [LIST]: () => json(410, { detail: "ended" }),
+    });
+    render(<VolunteerApp apiOrigin={ORIGIN} />);
+    await screen.findByText("This link has ended");
+    expect(uploaded).toBe(total);
+    expect(window.localStorage.getItem(`pwa-kit.scans.${JOB}`)).toBeNull();
+  });
 });

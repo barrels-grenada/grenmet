@@ -19,6 +19,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.organisations import service as organisations
+from src.organisations.models import OrganisationStatus, PlatformOrganisation
 from src.utils.datetime import utc_now
 
 from .. import activity, scan_keys, scan_schemas
@@ -207,6 +209,17 @@ async def _live_row(
         raise EventsGrantGone()
     invite, job, listing = row
     if invite.revoked_at is not None or invite.access_expires_at <= utc_now():
+        raise EventsGrantGone()
+    # As staff (`scan_jobs.may_open`): the organisation must still be active with
+    # Events switched on, else the same 410 and the phone clears.
+    organisation = await db.get(PlatformOrganisation, invite.organisation_id)
+    if (
+        organisation is None
+        or organisation.status != OrganisationStatus.ACTIVE.value
+        or not await organisations.is_app_enabled(
+            db, organisation_id=invite.organisation_id, app_key="events"
+        )
+    ):
         raise EventsGrantGone()
     return invite, job, listing
 

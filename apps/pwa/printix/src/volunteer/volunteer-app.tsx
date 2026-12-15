@@ -2,7 +2,8 @@ import type { VolunteerSession } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browserLocalStorage } from "@/organiser/session";
 import { ALERT, BUTTON_SECONDARY, NOTE, PAGE } from "@/organiser/styles";
-import { deviceId, forgetInvite, takeInvite } from "@/volunteer/invite";
+import { deviceId, takeInvite } from "@/volunteer/invite";
+import { wipeVolunteerData } from "@/volunteer/list-store";
 import { openVolunteer, type VolunteerProblem } from "@/volunteer/open-api";
 import type { Credential } from "@/volunteer/sync-api";
 import { VolunteerScanner } from "@/volunteer/volunteer-scanner";
@@ -80,7 +81,7 @@ export function VolunteerApp({ apiOrigin }: VolunteerAppProps) {
     // A link that is spent or useless is forgotten. Another phone's link, no
     // signal and busy servers keep it so a retry can work.
     if (outcome.problem === "gone" || outcome.problem === "bad-link") {
-      forgetInvite(storage);
+      wipeVolunteerData(storage);
       secret.current = null;
     }
     setPhase({ kind: "refused", problem: outcome.problem });
@@ -111,14 +112,14 @@ export function VolunteerApp({ apiOrigin }: VolunteerAppProps) {
 
   function stopped(problem: "gone" | "other-device") {
     if (problem === "gone") {
-      forgetInvite(browserLocalStorage());
+      wipeVolunteerData(browserLocalStorage());
       secret.current = null;
     }
     setPhase({ kind: "refused", problem });
   }
 
   function forget() {
-    forgetInvite(browserLocalStorage());
+    wipeVolunteerData(browserLocalStorage());
     secret.current = null;
     setPhase({ kind: "no-link" });
   }

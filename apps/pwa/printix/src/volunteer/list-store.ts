@@ -5,6 +5,9 @@
 // cleared when the link ends.
 
 import type { SessionStorageLike } from "@/organiser/session";
+import { forgetInvite } from "@/volunteer/invite";
+
+const QUEUE_KEY_PREFIX = "pwa-kit.scans.";
 
 export const LIST_KEY = "printix-volunteer.list";
 
@@ -71,4 +74,28 @@ export function clearList(storage: SessionStorageLike | null): void {
   } catch {
     // Nothing more to do.
   }
+}
+
+/**
+ * Everything a volunteer phone holds for a link that has ended: the link itself, the
+ * saved list and the job's scan queue (the job is named by the saved list). Every 410
+ * path and "Forget this link" use this. The device id stays: it is not a secret and a
+ * new link on this phone must bind to the same one.
+ */
+export function wipeVolunteerData(storage: SessionStorageLike | null): void {
+  try {
+    const raw = storage?.getItem(LIST_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    const jobId =
+      typeof parsed === "object" && parsed !== null
+        ? (parsed as Record<string, unknown>).jobId
+        : null;
+    if (typeof jobId === "string") {
+      storage?.removeItem(`${QUEUE_KEY_PREFIX}${jobId}`);
+    }
+  } catch {
+    // An unreadable list names no queue; the list and link are still removed below.
+  }
+  clearList(storage);
+  forgetInvite(storage);
 }

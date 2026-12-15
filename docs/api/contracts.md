@@ -348,8 +348,8 @@ the invite's own key and an admitted flag; 60 a minute), `POST /events/scan-volu
 (the door ledger, same outcomes as staff sync, up to 500 scans; 120 a minute) and
 `POST /events/scan-volunteer/guest-search` (body `{query}`, 3 or more characters; up to
 10 results of a short name such as "Ann B.", code, token and admitted flag, no contact
-details; 60 a minute). The device must already be bound (otherwise 403); a revoked or
-expired link is 410 on the next call. Every other route refuses the headers.
+details; 30 a minute). The device must already be bound (otherwise 403); a revoked or
+expired link, or an organisation that is suspended or has Events off, is 410 on the next call. Every other route refuses the headers.
 
 ## Public flight board
 

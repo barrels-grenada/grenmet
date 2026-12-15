@@ -25,25 +25,25 @@ Barrels is a data and AI company. Two things stand in the way.
   cannot see its own numbers, Barrels cannot see totals across products, and
   every figure depends on a vendor's retention.
 
-Constraints already decided: GAA and GMS analytics stay separate from Barrels'
-own (Operating Plan, 4 December 2026, #2672); staging never collects; one
-account per person, clients separate by default, and Barrels sees anonymous
-totals unless a client opts in (owner, 5 December 2026, #2732, as in
-ADR-0074).
+Constraints already decided: staging never collects; one account per person,
+clients separate by default, and Barrels sees anonymous totals unless a client
+opts in (owner, 5 December 2026, #2732, as in ADR-0074). GAA and GMS
+separation is technical only (a separate PostHog project, Operating Plan,
+4 December 2026, #2672); their rows count in Barrels' totals (decision 2).
 
 ## Evidence
 
-- **Facts (high):** PostHog starts after Accept only on Events and Signal, with
+- **Facts (high, before this decision):** PostHog starts after Accept only on Events and Signal, with
   no autocapture, no session replay and no person profiles
   (`docs/operations/analytics-monitoring.md`). Google Analytics 4 (GA4) runs
   behind consent on seven production sites. The weather site and the site of
   Maurice Bishop International Airport (MBIA), GAA's and GMS's sites, get no
   PostHog key. Consent lasts 183 days, and Global Privacy Control (GPC) or Do
   Not Track (DNT) count as Decline.
-- **Facts (high):** the PostHog project discards client IP (internet protocol)
+- **Facts (high, before this decision):** the PostHog project discards client IP (internet protocol)
   addresses since 5 December 2026 (owner setting). PostHog still sees the
   address on the connection; it does not store it.
-- **Facts (high):** the API has audit and state-change tables (for example
+- **Facts (high, before this decision):** the API has audit and state-change tables (for example
   `BookingEvent`) but no page-view, funnel or event table. `ContactConsent`
   (`src/contacts/models.py`) is an append-only record of consent changes.
 - **Interpretation (best practice):** counts per day answer most business
@@ -59,7 +59,7 @@ ADR-0074).
 | A. Keep ADR-0045: external tools only | Nothing to build | No server truth, no per-business numbers, vendor holds everything | No |
 | B. The deferred design: raw events, visitor hashes, 25-month rollups | Full detail in-house | Public ingest and hashing first; the riskiest parts before any value | No |
 | C. Self-hosted Umami or Plausible | Data in-house | A new service to run; still blind to bookings and orders | No |
-| D. One vocabulary, PostHog for consented individual events, a daily-count store (this record) | Server truth, client separation, per-business dashboards, a stable feed for Bishop (ADR-0074), no IPs stored | Small new schema and two permission keys | Yes |
+| D. One vocabulary, PostHog for cookieless counts and identified events, a daily-count store (this record) | Server truth, client separation, per-business dashboards, a stable feed for Bishop (ADR-0074), no IPs stored | Small new schema and two permission keys | Yes |
 
 ## Decision
 
@@ -102,7 +102,7 @@ Anonymous events carry no identifier and are not personal.
 **No events at all:** HR, payroll, health, eRegister and the CAP desk, and
 behavioural events on anything aimed at children under 13.
 
-### 2. PostHog: individual consented events
+### 2. PostHog: cookieless counts and identified events
 
 PostHog is the tool for individual events. It may receive exactly: the event
 name, the wrapper fields, that event's allowed properties and, after sign-in
@@ -129,8 +129,8 @@ Rows are upserted on that key, so a rerun is safe.
 - **No personal data:** no device id, user reference, account id, IP or
   visitor hash. Dimension values come from the reviewed property list.
 - **Retention:** kept indefinitely (decision 3).
-- **Small counts:** inside the owning organisation counts are exact; in every
-  other view a count under 5 is merged into "other".
+- **Small counts:** Barrels' owner sees exact small counts; every other view
+  merges a count under 5 into "other".
 - **PostHog attribution (slice 3):** today `order_completed` carries neither an
   organisation nor a listing, so a PostHog total cannot be assigned to an
   organiser. Before slice 3 pulls anything, the vocabulary gains an opaque

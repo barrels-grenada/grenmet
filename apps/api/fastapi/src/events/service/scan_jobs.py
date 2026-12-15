@@ -183,8 +183,13 @@ async def redeem_grant(
         )
     consumed = await _consume(db, grant.id, user_id, now)
     if not consumed:
-        # Lost the race: another device took it, or it expired or ended meanwhile.
-        raise EventsGrantUsed()
+        # Lost the race: decide from the row now whether another device took it
+        # (used) or it expired or the job ended meanwhile (gone).
+        await db.refresh(grant)
+        await db.refresh(job)
+        if grant.redeemed_at is not None:
+            raise EventsGrantUsed()
+        raise EventsGrantGone()
     await activity.record(
         db,
         actor_id=user_id,

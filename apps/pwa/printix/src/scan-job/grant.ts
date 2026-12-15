@@ -3,7 +3,7 @@
 // removed from the address bar, and kept only in this tab's sessionStorage while
 // the person signs in (the sign-in comes back to /organiser, which the registry
 // lists exactly). It is held with the time it was stored and forgotten after
-// HELD_GRANT_MINUTES (a link only lives a few minutes anyway), and /organiser
+// HELD_GRANT_MINUTES (the link itself lives as long), and /organiser
 // drops it on sign-out. Never in localStorage, a log, an error report or analytics.
 
 import type { SessionStorageLike } from "@/organiser/session";
@@ -13,7 +13,7 @@ export const PENDING_GRANT_KEY = "printix-scan.pending-grant";
 
 const FRAGMENT_NAME = "grant";
 
-/** How long a held token is kept; the API's own link lifetime is shorter. */
+/** How long a held token is kept; the same as the API's link lifetime (EVENTS_SCAN_GRANT_MINUTES, 15). */
 export const HELD_GRANT_MINUTES = 15;
 const HELD_GRANT_MS = HELD_GRANT_MINUTES * 60_000;
 

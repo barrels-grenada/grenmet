@@ -3,7 +3,7 @@
 import base64
 import hashlib
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -263,6 +263,42 @@ async def test_an_expired_link_is_gone(
     assert response.status_code == 410
     assert response.json()["code"] == "SCAN_GRANT_GONE"
     assert created["grant_token"] not in response.text
+
+
+@pytest.mark.asyncio
+async def test_a_lost_race_is_gone_when_the_link_expired_and_used_when_taken(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    real_consume = scan_jobs._consume
+
+    async def expire_then_lose(
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    ) -> bool:
+        del db, grant_id, user_id, now
+        async with events_db() as events:
+            grant = await events.scalar(select(ScanGrant))
+            assert grant is not None
+            grant.expires_at = utc_now() - timedelta(seconds=1)
+            await events.commit()
+        return False
+
+    monkeypatch.setattr(scan_jobs, "_consume", expire_then_lose)
+    expired = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert expired.status_code == 410
+    assert expired.json()["code"] == "SCAN_GRANT_GONE"
+
+    # A genuine double redeem still says used.
+    monkeypatch.setattr(scan_jobs, "_consume", real_consume)
+    second = (await _create(shop)).json()
+    assert (
+        await _redeem(headers_for(shop.owner), second["grant_token"])
+    ).status_code == 200
+    again = await _redeem(headers_for(shop.owner), second["grant_token"])
+    assert again.json()["code"] == "SCAN_GRANT_USED"
 
 
 @pytest.mark.asyncio

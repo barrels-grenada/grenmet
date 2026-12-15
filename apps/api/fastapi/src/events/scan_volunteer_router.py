@@ -6,7 +6,7 @@ re-reads the invite, so a revoke shows on the device's next call."""
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Depends, Header, Request
 
 from src.dependencies import SessionDep
 from src.exceptions import AppException
@@ -35,6 +35,20 @@ class MissingVolunteerCredential(AppException):
         super().__init__("Open the invite link on this device.", 401)
 
 
+def _credential(
+    invite: Annotated[str | None, Header(alias="X-Scan-Invite")] = None,
+    device: Annotated[str | None, Header(alias="X-Scan-Device")] = None,
+) -> tuple[str, str]:
+    """Resolved as a dependency, so a missing credential answers 401 before the
+    request body is validated (a logged-out request never learns the body shape)."""
+    if not invite or not device or not 16 <= len(device) <= 128:
+        raise MissingVolunteerCredential()
+    return invite, device
+
+
+CredentialDep = Annotated[tuple[str, str], Depends(_credential)]
+
+
 @router.post(
     "/open",
     response_model=scan_schemas.VolunteerSession,
@@ -53,18 +67,11 @@ async def open_volunteer_session(
     *,
     request: Request,
     session: SessionDep,
-    invite: Annotated[str | None, Header(alias="X-Scan-Invite")] = None,
-    device: Annotated[str | None, Header(alias="X-Scan-Device")] = None,
+    credential: CredentialDep,
 ) -> Any:
     _ = request
-    invite, device = _credential(invite, device)
+    invite, device = credential
     return await scan_volunteers.open_session(session, token=invite, device_id=device)
-
-
-def _credential(invite: str | None, device: str | None) -> tuple[str, str]:
-    if not invite or not device or not 16 <= len(device) <= 128:
-        raise MissingVolunteerCredential()
-    return invite, device
 
 
 @router.post(
@@ -84,11 +91,10 @@ async def volunteer_ticket_list(
     *,
     request: Request,
     session: SessionDep,
-    invite: Annotated[str | None, Header(alias="X-Scan-Invite")] = None,
-    device: Annotated[str | None, Header(alias="X-Scan-Device")] = None,
+    credential: CredentialDep,
 ) -> Any:
     _ = request
-    invite, device = _credential(invite, device)
+    invite, device = credential
     return await scan_volunteer_sync.ticket_list(
         session, token=invite, device_id=device
     )
@@ -112,11 +118,10 @@ async def volunteer_sync_scans(
     request: Request,
     session: SessionDep,
     body: scan_schemas.ScanSyncRequest,
-    invite: Annotated[str | None, Header(alias="X-Scan-Invite")] = None,
-    device: Annotated[str | None, Header(alias="X-Scan-Device")] = None,
+    credential: CredentialDep,
 ) -> Any:
     _ = request
-    invite, device = _credential(invite, device)
+    invite, device = credential
     return await scan_volunteer_sync.sync_scans(
         session, token=invite, device_id=device, body=body
     )
@@ -141,11 +146,10 @@ async def volunteer_guest_search(
     request: Request,
     session: SessionDep,
     body: scan_schemas.GuestSearchRequest,
-    invite: Annotated[str | None, Header(alias="X-Scan-Invite")] = None,
-    device: Annotated[str | None, Header(alias="X-Scan-Device")] = None,
+    credential: CredentialDep,
 ) -> Any:
     _ = request
-    invite, device = _credential(invite, device)
+    invite, device = credential
     return await scan_volunteer_sync.search_guests(
         session, token=invite, device_id=device, query=body.query
     )

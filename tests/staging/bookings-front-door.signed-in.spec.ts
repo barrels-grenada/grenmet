@@ -7,7 +7,7 @@ import { expect, host, signInWithPassword, test } from "./staging";
  */
 
 const AUTH_HOST = /^https:\/\/auth\./u;
-const BOOKINGS_HOST = /^https:\/\/bookings\./u;
+const BOOKINGS_STUDIO = /^https:\/\/bookings\.[^/]+\/studio(?:[/?#]|$)/u;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
 test.describe("Bookings, signed in through the front door", {
@@ -34,10 +34,12 @@ test.describe("Bookings, signed in through the front door", {
     await page.goto(host(stagingDomain, "bookings", "/studio"));
     await expect(page).toHaveURL(AUTH_HOST);
     await signInWithPassword(page, account);
-    await expect(page).toHaveURL(BOOKINGS_HOST, { timeout: 30_000 });
+    await expect(page).toHaveURL(BOOKINGS_STUDIO, { timeout: 30_000 });
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
-    const cookies = await page.context().cookies();
+    const cookies = await page
+      .context()
+      .cookies(host(stagingDomain, "bookings", "/"));
     expect(cookies.some((cookie) => cookie.name === "bookings_session")).toBe(
       true
     );

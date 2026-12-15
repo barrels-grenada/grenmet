@@ -60,6 +60,7 @@ beforeEach(() => {
   exchangeSessionForAccessToken.mockResolvedValue({});
 });
 
+const NOTHING_SIGNED_IN = /Nothing on this device/u;
 const ALL_APPS = /all apps/u;
 const SIGNED_OUT_OF = /^You signed out of /u;
 
@@ -103,6 +104,18 @@ describe("/signed-out", () => {
       screen.getByRole("heading", { name: "You're signed out of all apps" })
     ).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("does not say everything is signed out when all=1 but the account session is live", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    await show({ all: "1", app: "account" });
+    expect(
+      screen.queryByRole("heading", { name: "You're signed out of all apps" })
+    ).toBeNull();
+    expect(screen.queryByText(NOTHING_SIGNED_IN)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Sign out of all apps" })
+    ).toBeTruthy();
   });
 
   it("does not say all apps when one app was left and the account session is gone", async () => {

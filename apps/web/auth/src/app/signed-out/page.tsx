@@ -95,7 +95,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   // "All apps" is said only when that is true: a sign-out of everything
   // (`all=1`). An app's own sign-out also lands here once the account session is
   // gone, and then only that app (and this browser's account) was ended.
-  if (everywhere) {
+  if (everywhere && !accountSignedIn) {
     return (
       <AuthShell>
         <AuthHeading title="You're signed out of all apps">

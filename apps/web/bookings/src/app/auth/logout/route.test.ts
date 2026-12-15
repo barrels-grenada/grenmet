@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const logoutSession = vi.hoisted(() => vi.fn());
+const clearSessionCookieOnResponse = vi.hoisted(() => vi.fn());
 vi.mock("@barrelsgd/auth/server", () => ({
   readSessionCookie,
   logoutSession,
-  clearSessionCookieOnResponse: vi.fn(),
+  clearSessionCookieOnResponse,
   getRequestOrigin: (headers: Headers) =>
     `https://${headers.get("host") ?? "localhost"}`,
 }));
@@ -31,6 +32,7 @@ describe("bookings logout", () => {
     expect(response.headers.get("location")).toBe(
       "https://bookings.example.test/"
     );
+    expect(clearSessionCookieOnResponse).toHaveBeenCalledTimes(1);
   });
 
   it("still lands on the home when the upstream call fails", async () => {
@@ -40,5 +42,6 @@ describe("bookings logout", () => {
     expect(response.headers.get("location")).toBe(
       "https://bookings.example.test/"
     );
+    expect(clearSessionCookieOnResponse).toHaveBeenCalled();
   });
 });

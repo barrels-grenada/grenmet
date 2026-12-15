@@ -41,7 +41,7 @@ from src.organisations.models import MembershipRole
 from src.pagination import PaginatedResponse, PaginationDep
 
 from . import scan_schemas, schemas, service
-from .service import org_orders, scan_jobs
+from .service import org_orders, scan_jobs, scan_sync
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +100,7 @@ ROUTE_KEYS: dict[str, tuple[str, str]] = {
     "eventsOrgCancelEvent": ("events.listings.cancel", "events.ops.listings"),
     "eventsOrgCreateScanJob": ("events.door.scan", "events.ops.door"),
     "eventsOrgEndScanJob": ("events.door.scan", "events.ops.door"),
+    "eventsOrgScanLog": ("events.scans.audit", "events.ops.door"),
 }
 
 
@@ -145,6 +146,9 @@ OrgCanCreateScanJob = Annotated[
 ]
 OrgCanEndScanJob = Annotated[
     EventsActor, _key("events.door.scan", staff_limit=STAFF_WRITE_LIMIT_TILL)
+]
+OrgCanAuditScans = Annotated[
+    EventsActor, _key("events.scans.audit", staff_limit=STAFF_READ_LIMIT)
 ]
 OrgCanTakePayment = Annotated[
     EventsActor, _key("events.tickets.sell", staff_limit=STAFF_WRITE_LIMIT_TILL)
@@ -506,4 +510,33 @@ async def end_scan_job(
         listing_id=listing_id,
         job_id=job_id,
         actor_id=org.user.id,
+    )
+
+
+@router.get(
+    "/events/{listing_id}/scan-log",
+    response_model=PaginatedResponse[scan_schemas.ScanLogEntry],
+    summary="Download an event's scan log",
+    description=(
+        "Every door admission of one of the organisation's events, oldest first: "
+        "ticket code, server and device scan times, method, admitting account and "
+        "Scan job. No names or contact details."
+    ),
+    operation_id="eventsOrgScanLog",
+    responses=READ_ERRORS,
+)
+async def scan_log(
+    *,
+    session: SessionDep,
+    org: OrgCanAuditScans,
+    pagination: PaginationDep,
+    listing_id: uuid.UUID,
+) -> Any:
+    _log_staff_read(org, "scan_log.list", listing_id)
+    return await scan_sync.scan_log(
+        session,
+        organisation_id=org.organisation_id,
+        listing_id=listing_id,
+        page=pagination.page,
+        size=pagination.size,
     )

@@ -15,4 +15,8 @@ export type ScanSubmission = {
    * @maxLength 200
    */
   value: string;
+  /**
+   * @description When the device scanned it. After the job ends only scans stamped before the end are accepted; one without a time is refused.
+   */
+  scanned_at?: string | null;
 };

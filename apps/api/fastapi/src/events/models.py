@@ -450,6 +450,10 @@ class Admission(EventsModel):
     #: "qr" for a scanned token, "code" for a typed or keyboard-wedge code.
     method: Mapped[str] = mapped_column(Text, default="qr")
     idempotency_key: Mapped[str | None] = mapped_column(Text)
+    #: Scan sync (#4004): the Scan job that admitted it and the device's own scan
+    #: time (offline scans), both empty for admissions made another way.
+    scan_job_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    scanned_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
 
 
 class Refund(EventsModel):
@@ -537,6 +541,9 @@ class ScanJob(EventsModel):
     created_by: Mapped[uuid.UUID] = mapped_column()
     state: Mapped[str] = mapped_column(Text, default="open", server_default="open")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    #: Set when the job ends (#4004). Offline scans stamped before it still count.
+    #: Empty for a job that ended before this column existed: no late scan counts.
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
 
 
 class ScanGrant(EventsModel):

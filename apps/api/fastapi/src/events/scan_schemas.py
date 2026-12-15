@@ -81,6 +81,11 @@ class ScanSubmission(BaseModel):
         description="Chosen by the device, one per scan; a retry reuses it.",
     )
     value: str = Field(min_length=1, max_length=200)
+    scanned_at: UtcDateTime | None = Field(
+        default=None,
+        description="When the device scanned it. After the job ends only scans "
+        "stamped before the end are accepted; one without a time is refused.",
+    )
 
 
 class ScanSyncRequest(BaseModel):
@@ -89,7 +94,12 @@ class ScanSyncRequest(BaseModel):
 
 ScanOutcome = Literal["admitted", "duplicate", "refused"]
 ScanRefusal = Literal[
-    "invalid_token", "unknown_ticket", "wrong_event", "ticket_cancelled", "job_ended"
+    "invalid_token",
+    "unknown_ticket",
+    "wrong_event",
+    "ticket_cancelled",
+    "job_ended",
+    "scanned_after_end",
 ]
 
 
@@ -106,3 +116,15 @@ class ScanResult(BaseModel):
 class ScanSyncResult(BaseModel):
     job_id: uuid.UUID
     results: list[ScanResult]
+
+
+class ScanLogEntry(BaseModel):
+    """One admission in an event's scan log: ids, codes and times, no personal data."""
+
+    admission_id: uuid.UUID
+    ticket_code: str
+    admitted_at: UtcDateTime
+    scanned_at: UtcDateTime | None = None
+    method: str
+    admitted_by: uuid.UUID
+    scan_job_id: uuid.UUID | None = None

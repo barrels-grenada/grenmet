@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { scanSyncRequestSchema } from "./scanSyncRequestSchema.js";
 import { scanSyncResultSchema } from "./scanSyncResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -32,24 +33,26 @@ export const eventsScanSyncStatus401Schema = apiErrorSchema;
 export const eventsScanSyncStatus403Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
- */
-export const eventsScanSyncStatus410Schema = apiErrorSchema;
-
-/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
 export const eventsScanSyncStatus422Schema = validationErrorResponseSchema;
+
+/**
+ * Response 429 Eventsscansync
+ */
+export const eventsScanSyncStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
 
 export const eventsScanSyncResponseSchema = eventsScanSyncStatus200Schema;
 
 export const eventsScanSyncErrorSchema = z.union([
   eventsScanSyncStatus401Schema,
   eventsScanSyncStatus403Schema,
-  eventsScanSyncStatus410Schema,
   eventsScanSyncStatus422Schema,
+  eventsScanSyncStatus429Schema,
 ]);
 
 /**

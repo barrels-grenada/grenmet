@@ -11,4 +11,5 @@ export const scanResultPropertiesReasonAnyOfEnumSchema = z.enum([
   "wrong_event",
   "ticket_cancelled",
   "job_ended",
+  "scanned_after_end",
 ]);

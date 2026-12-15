@@ -2,8 +2,10 @@
 
 The device keeps a list of ``BS1`` tokens (codes and tags, no personal data) and
 checks scans offline. Its answer is provisional: on sync every scan goes through the
-ledger below, which refuses an ended job outright, verifies the token again, locks
-the ticket row and inserts into ``admissions`` (unique per ticket). The first scan
+ledger below, which verifies the token again, locks the listing (shared) and then
+the ticket row, and inserts into ``admissions`` (unique per ticket). Once the job
+has ended, a scan the device stamped before ``ended_at`` is still taken; later or
+unstamped scans are refused and the list is gone (410). The first scan
 to reach the ledger wins; any other scan of the same ticket comes back
 ``duplicate`` with the first admission time, never dropped and never admitted twice.
 A device retrying its own upload (same ``client_id``) gets its first answer again.
@@ -12,11 +14,13 @@ row is read ``FOR SHARE`` so an end (``FOR UPDATE``) and a scan cannot interleav
 """
 
 import uuid
+from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.pagination import PaginatedResponse
 from src.utils.datetime import utc_now
 
 from .. import activity, rewards_hook, scan_keys, scan_schemas, tickets
@@ -26,23 +30,24 @@ from ..exceptions import (
     EventsNotFound,
     EventsScanJobEnded,
 )
-from ..models import Admission, Listing, ScanJob, Ticket
+from ..models import Admission, Listing, Organiser, ScanJob, Ticket
 from ..transitions import TicketStatus
 from . import scan_jobs
 
 
-async def _open_job(
-    db: AsyncSession, job_id: uuid.UUID, user_id: uuid.UUID, *, lock: bool
-) -> ScanJob:
-    """The job for a caller who still holds the door key; 410 once it has ended."""
-    stmt = select(ScanJob).where(ScanJob.id == job_id)
-    if lock:
-        stmt = stmt.with_for_update(read=True, of=ScanJob)
-    job = await db.scalar(stmt)
+async def _job_for(db: AsyncSession, job_id: uuid.UUID, user_id: uuid.UUID) -> ScanJob:
+    """The job for a caller who still holds the door key, ended or not."""
+    job = await db.scalar(select(ScanJob).where(ScanJob.id == job_id))
     if job is None:
         raise EventsNotFound("Scan job not found")
     if not await scan_jobs.may_open(db, user_id, job.organisation_id):
         raise EventsForbidden("Your account can't use this Scan job")
+    return job
+
+
+async def _open_job(db: AsyncSession, job_id: uuid.UUID, user_id: uuid.UUID) -> ScanJob:
+    """As ``_job_for``, but 410 once it has ended (the list is never served late)."""
+    job = await _job_for(db, job_id, user_id)
     if job.state != "open":
         raise EventsScanJobEnded()
     return job
@@ -52,7 +57,7 @@ async def ticket_list(
     db: AsyncSession, *, job_id: uuid.UUID, user_id: uuid.UUID
 ) -> scan_schemas.ScanTicketList:
     """Valid tickets of the job's event only, as code, token and admitted flag."""
-    job = await _open_job(db, job_id, user_id, lock=False)
+    job = await _open_job(db, job_id, user_id)
     key = scan_keys.derive_job_key(job.id)
     rows = (
         await db.execute(
@@ -98,6 +103,15 @@ def _code(key: bytes, value: str) -> tuple[str, str] | None:
         return None
 
 
+def _naive_utc(value: datetime | None) -> datetime | None:
+    """A device time as naive UTC, the way the database stores times."""
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    return value
+
+
 def _refused(
     client_id: str, reason: scan_schemas.ScanRefusal
 ) -> scan_schemas.ScanResult:
@@ -119,14 +133,32 @@ async def _admit_one(
         .where(ScanJob.id == job_id)
         .with_for_update(read=True, of=ScanJob)
     )
-    if job is None or job.state != "open":
+    if job is None:
         await db.rollback()
         return _refused(scan.client_id, "job_ended")
+    scanned_at = _naive_utc(scan.scanned_at)
+    if job.state != "open":
+        # An offline scan made before the end still counts when it syncs late;
+        # one stamped after the end, or with no time at all, does not (#4004).
+        if scanned_at is None or job.ended_at is None:
+            await db.rollback()
+            return _refused(scan.client_id, "job_ended")
+        if scanned_at > job.ended_at:
+            await db.rollback()
+            return _refused(scan.client_id, "scanned_after_end")
     parsed = _code(key, scan.value)
     if parsed is None:
         await db.rollback()
         return _refused(scan.client_id, "invalid_token")
     code, method = parsed
+    # Lock order: listing, then ticket (src/events/AGENTS.md). Shared, so scans of
+    # one event run side by side while an event cancel (FOR UPDATE) waits for them
+    # and no scan holds a ticket while waiting on the listing (#4040 review).
+    await db.scalar(
+        select(Listing.id)
+        .where(Listing.id == job.listing_id)
+        .with_for_update(read=True, of=Listing)
+    )
     ticket = await db.scalar(
         select(Ticket).where(Ticket.code == code).with_for_update()
     )
@@ -163,6 +195,8 @@ async def _admit_one(
         admitted_by=user_id,
         method=method,
         idempotency_key=scan.client_id,
+        scan_job_id=job.id,
+        scanned_at=scanned_at,
     )
     db.add(admission)
     try:
@@ -203,7 +237,7 @@ async def sync_scans(
     user_id: uuid.UUID,
     body: scan_schemas.ScanSyncRequest,
 ) -> scan_schemas.ScanSyncResult:
-    job = await _open_job(db, job_id, user_id, lock=False)
+    job = await _job_for(db, job_id, user_id)
     key = scan_keys.derive_job_key(job.id)
     await db.rollback()  # release the read; each scan is its own transaction
     results = [
@@ -211,3 +245,58 @@ async def sync_scans(
         for scan in body.scans
     ]
     return scan_schemas.ScanSyncResult(job_id=job_id, results=results)
+
+
+async def scan_log(
+    db: AsyncSession,
+    *,
+    organisation_id: str,
+    listing_id: uuid.UUID,
+    page: int,
+    size: int,
+) -> PaginatedResponse[scan_schemas.ScanLogEntry]:
+    """Every admission of one event, oldest first, for an organiser's audit (#4004).
+    Another organisation's event is 404."""
+    listing = await db.scalar(
+        select(Listing)
+        .join(Organiser, Organiser.id == Listing.organiser_id)
+        .where(Listing.id == listing_id, Organiser.organisation_id == organisation_id)
+    )
+    if listing is None:
+        raise EventsNotFound("Event not found")
+    total = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(Admission)
+            .where(Admission.listing_id == listing.id)
+        )
+        or 0
+    )
+    rows = (
+        await db.execute(
+            select(Admission, Ticket.code)
+            .join(Ticket, Ticket.id == Admission.ticket_id)
+            .where(Admission.listing_id == listing.id)
+            .order_by(Admission.admitted_at, Admission.id)
+            .limit(size)
+            .offset((page - 1) * size)
+        )
+    ).all()
+    return PaginatedResponse(
+        data=[
+            scan_schemas.ScanLogEntry(
+                admission_id=admission.id,
+                ticket_code=code,
+                admitted_at=admission.admitted_at,
+                scanned_at=admission.scanned_at,
+                method=admission.method,
+                admitted_by=admission.admitted_by,
+                scan_job_id=admission.scan_job_id,
+            )
+            for admission, code in rows
+        ],
+        count=total,
+        page=page,
+        size=size,
+        total_pages=max(1, -(-total // size)),
+    )

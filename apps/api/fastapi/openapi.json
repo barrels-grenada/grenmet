@@ -77921,6 +77921,141 @@
         }
       }
     },
+    "/api/v1/events/org/events/{listing_id}/scan-log": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Download an event's scan log",
+        "description": "Every door admission of one of the organisation's events, oldest first: ticket code, server and device scan times, method, admitting account and Scan job. No names or contact details.",
+        "operationId": "eventsOrgScanLog",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_ScanLogEntry_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/admin/events": {
       "get": {
         "tags": [
@@ -78342,6 +78477,24 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsscanticketlist"
+                }
+              }
+            }
           }
         }
       }
@@ -78352,7 +78505,7 @@
           "events"
         ],
         "summary": "Sync queued scans to the door ledger",
-        "description": "Each scan is checked again on the server. The first to reach the ledger is admitted; another scan of the same ticket answers duplicate with the first admission time. Up to 500 scans per call; an ended job answers 410.",
+        "description": "Each scan is checked again on the server. The first to reach the ledger is admitted; another scan of the same ticket answers duplicate with the first admission time. Up to 500 scans per call. After the job ends only scans the device stamped before the end are taken; the rest come back refused.",
         "operationId": "eventsScanSync",
         "security": [
           {
@@ -78422,12 +78575,20 @@
               }
             }
           },
-          "410": {
-            "description": "The Scan job has ended; clear the list from the device",
+          "429": {
+            "description": "Too many requests for this account",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsscansync"
                 }
               }
             }
@@ -142458,6 +142619,42 @@
         ],
         "title": "PaginatedResponse[SalesbusRunPublic]"
       },
+      "PaginatedResponse_ScanLogEntry_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ScanLogEntry"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[ScanLogEntry]"
+      },
       "PaginatedResponse_StaffEventRow_": {
         "properties": {
           "data": {
@@ -156101,6 +156298,67 @@
         "title": "ScanListTicket",
         "description": "One ticket on a job's list: its code and signed token, nothing about the\nholder. Guest search by name is a later slice and needs its own decision."
       },
+      "ScanLogEntry": {
+        "properties": {
+          "admission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Admission Id"
+          },
+          "ticket_code": {
+            "type": "string",
+            "title": "Ticket Code"
+          },
+          "admitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Admitted At"
+          },
+          "scanned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned At"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "admitted_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Admitted By"
+          },
+          "scan_job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "admission_id",
+          "ticket_code",
+          "admitted_at",
+          "method",
+          "admitted_by"
+        ],
+        "title": "ScanLogEntry",
+        "description": "One admission in an event's scan log: ids, codes and times, no personal data."
+      },
       "ScanResult": {
         "properties": {
           "client_id": {
@@ -156161,6 +156419,19 @@
             "maxLength": 200,
             "minLength": 1,
             "title": "Value"
+          },
+          "scanned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned At",
+            "description": "When the device scanned it. After the job ends only scans stamped before the end are accepted; one without a time is refused."
           }
         },
         "type": "object",
@@ -175277,7 +175548,8 @@
           "unknown_ticket",
           "wrong_event",
           "ticket_cancelled",
-          "job_ended"
+          "job_ended",
+          "scanned_after_end"
         ]
       },
       "SectorOutlookItemPropertiesSourceEnum": {

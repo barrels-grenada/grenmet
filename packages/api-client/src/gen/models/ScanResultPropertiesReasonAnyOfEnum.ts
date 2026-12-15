@@ -9,6 +9,7 @@ export const scanResultPropertiesReasonAnyOfEnum = {
   wrong_event: "wrong_event",
   ticket_cancelled: "ticket_cancelled",
   job_ended: "job_ended",
+  scanned_after_end: "scanned_after_end",
 } as const;
 
 export type ScanResultPropertiesReasonAnyOfEnum =

@@ -26,7 +26,7 @@ router = APIRouter(prefix="/events/me", tags=["events"])
 GONE: ResponseMap = {
     410: {
         "model": ApiError,
-        "description": "The link is unknown, expired or already used",
+        "description": "The link is unknown or expired (code SCAN_GRANT_GONE), or was already used (code SCAN_GRANT_USED)",
     }
 }
 
@@ -51,7 +51,10 @@ ENDED: ResponseMap = {
     summary="Open a Scan job with a grant link",
     description=(
         "Redeems a single-use grant link and returns the job with its own "
-        "verification key. A second redeem of the same link answers 410."
+        "verification key. A second redeem of the same link answers 410 with code "
+        "SCAN_GRANT_USED; an unknown or expired link answers 410 with code "
+        "SCAN_GRANT_GONE. A refusal of the account answers 403 with code "
+        "SCAN_WRONG_ORGANISATION, SCAN_NO_DOOR_ROLE or SCAN_ORGANISATION_UNAVAILABLE."
     ),
     operation_id="eventsRedeemScanGrant",
     responses={**AUTHENTICATED, **BAD_REQUEST, **GONE},

@@ -306,3 +306,15 @@ async def test_gms_token_refused_on_revoke(
         f"{API}/org/grants/grant_x/revoke", headers=_app_headers(owner, org.id, "gms")
     )
     assert response.status_code == 401
+
+
+async def test_team_me_reports_whether_the_caller_holds_the_door_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    owner, member, _, org, _ = await _world(db_async)
+    for user, expected in ((owner, True), (member, False)):
+        response = await async_client.get(
+            f"{API}/org/team/me", headers=_app_headers(user, org.id, "events")
+        )
+        assert response.status_code == 200
+        assert response.json()["can_scan_doors"] is expected

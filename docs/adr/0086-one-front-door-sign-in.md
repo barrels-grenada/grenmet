@@ -6,7 +6,7 @@ Accepted 11 Dec 2026 (owner decision, #3611). Step 1 built: public clients and
 PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. Step 2
 built for Salesbus (#3611): it is the first public client and keeps everyday
 session lengths. Shop Keeper has switched too (#3750): same PKCE handoff, scrubbed return address,
-`localStorage` session and `prompt=login` after sign-out; its API cap is now 24 hours with a 4-hour idle timeout (owner decision, #3630). Janitor has switched too (#3751), the same way, with the same 24-hour cap and 4-hour idle timeout (#3630). The Events Scanner organiser has switched too (#3753): public client `ticketing`, return address `/organiser`, authenticator still required, 12 hours and `sessionStorage` kept. Step 5 tidy-up (#3757) built in part: Events web has no sign-in form or email-code route of its own (the handoff only), and the "add an authenticator" sentence points to `account.barrels.gd/security`. The phone apps' own `/auth/apps/{app}/email-code/*` routes are removed behind a setting (#3777, next PR) that stays off until no installed copy calls them. Bookings (a web app with a server and a client secret, ADR-0017) already signed in only
+`localStorage` session and `prompt=login` after sign-out; it follows the everyday session rule (the 24-hour cap of #3630 was lifted on 15 Dec 2026, #3757). Janitor has switched too (#3751), the same way, with no cap of its own. The Events Scanner organiser has switched too (#3753): public client `ticketing`, return address `/organiser`, authenticator still required, everyday session rule and `sessionStorage` kept. Step 5 tidy-up (#3757) built in part: Events web has no sign-in form or email-code route of its own (the handoff only), and the "add an authenticator" sentence points to `account.barrels.gd/security`. The phone apps' own `/auth/apps/{app}/email-code/*` routes are removed behind a setting (#3777, next PR) that stays off until no installed copy calls them. Bookings (a web app with a server and a client secret, ADR-0017) already signed in only
 at the front door; a staging journey now proves it (`tests/staging/bookings-front-door*.spec.ts`, #3611). The remaining steps
 are tracked as #3749-#3757 under #3611. Amends
 [ADR-0016](0016-app-scoped-accounts-and-sessions.md) (an app can be a public
@@ -43,11 +43,10 @@ decided that one front door is worth it.
    `code_verifier` and the same `redirect_uri`, with no `client_secret`.
    Confidential clients (web apps with a server) are unchanged.
 3. **Session length and "Continue as"** (built in later steps, not here): phone
-   apps keep people signed in instead of ending with the tab: Salesbus like everyday
-   apps (30 days absolute, 14 days idle), Janitor and Shop Keeper for at most 24 hours
-   from sign-in and 4 hours unused (a product limit, not an AAL2 claim; owner decision on
-   #3630, 14 Dec 2026); the Events Scanner stays at 12 hours
-   (privileged); registered tills keep device sign-in (ADR-0063);
+   apps keep people signed in instead of ending with the tab: Salesbus, Janitor and
+   Shop Keeper follow the everyday rule (30 days absolute, 14 days idle; the 24-hour
+   caps of #3630 were lifted by the owner on 15 Dec 2026, #3757); the Events Scanner
+   follows the everyday rule too (a privileged person keeps 12 hours, 30 minutes idle); registered tills keep device sign-in (ADR-0063);
    `auth.barrels.gd` offers "Continue as <name>" for everyday apps, while staff
    tools still ask for a fresh code.
 
@@ -122,7 +121,7 @@ IndexedDB or a cache. The reasoning:
 The sign-in attempt (verifier, state) stays in `sessionStorage` for the round
 trip and is removed on the first read of any return. Shop Keeper, Janitor and
 the Events Scanner follow the same rule when they switch, except the Events
-Scanner, which stays at 12 hours (privileged) and keeps `sessionStorage`.
+Scanner, which follows the everyday rule (a privileged person: 12 hours) and keeps `sessionStorage`.
 
 Shop Keeper's possibly-recorded sale (request body, basket, cash typed; no token, no customer
 details) is also in `localStorage`, under `shopkeeper.sale.<user>.<business>` (owner decision,
@@ -180,10 +179,14 @@ ignored: the session stays and the address is cleaned.
 Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
 `max_age`, `prompt=login`) and Google's passkey guidance.
 
-1. **Session lengths are set per app.** Janitor and Shop Keeper: at most 24 hours
-   from sign-in (the owner's ceiling) and 4 hours unused (`max_session_hours`,
-   `max_idle_minutes`). The Events Scanner stays at 12 hours and the privileged
-   30-minute idle timeout. Salesbus keeps the everyday lengths. Built in #3832.
+1. **Two session rules only (owner decision, 15 Dec 2026, #3757).** Every app uses
+   the everyday rule (30 days, 14 days idle), the Events Scanner included. A person
+   who holds privileged access, and staff-scope and CMS apps, get the privileged rule
+   (12 hours, 30 minutes idle). The per-app caps (Shop Keeper and Janitor 24 hours and
+   4 idle, Scanner 12 hours) are removed, and `privileged_members` no longer changes
+   lifetimes (it still drives authenticator enrolment). `max_session_hours` and
+   `max_idle_minutes` stay on `AppDefinition` as an unused way to shorten a session,
+   because the generic cap mechanism and its tests read them. Supersedes #3630/#3832.
 2. **Step-up is checked by the privileged tool itself.** A staff tool or the Events
    Scanner never opens on a long-lived account session just because one exists.
    The account session's `auth_time` is when its credential was presented
@@ -251,11 +254,9 @@ The front door stays email, 6-digit code, account made at verify, and nothing on
   list includes them.
 - Own-pages sign-in routes (`/auth/apps/{app}/email-code/*`) stay until each app
   has switched and are then removed (step 5).
-- Step 5 status (15 Dec 2026, #3757): done for Events web and the stale
-  `auth.barrels.gd/security` texts. Still open: removing the phone apps' own
-  email-code routes (#3777; the switch stays off until no installed copy calls
-  them) and "two session rules only", which needs the owner to lift the 12-hour
-  Events Scanner cap and the 24-hour Shop Keeper and Janitor caps. Until then
-  the caps in `src/auth/apps.py` stand.
+- Step 5 status (15 Dec 2026, #3757): done for Events web, the stale
+  `auth.barrels.gd/security` texts and "two session rules only" (the per-app caps
+  are lifted). Still open: removing the phone apps' own email-code routes (#3777;
+  the switch stays off until no installed copy calls them).
 - Later steps: switch Salesbus, then Shop Keeper, Janitor and the Events Scanner;
   app name and icon on the sign-in page; session lifetimes; "Continue as".

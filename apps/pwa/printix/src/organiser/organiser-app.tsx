@@ -31,7 +31,7 @@ import {
 } from "@/organiser/sign-in";
 import { SignInScreen } from "@/organiser/sign-in-screen";
 import { ALERT, PAGE } from "@/organiser/styles";
-import { heldGrant } from "@/scan-job/grant";
+import { dropGrant, heldGrant } from "@/scan-job/grant";
 import { OPEN_PATH } from "@/scan-job/routing";
 
 type View =
@@ -268,6 +268,8 @@ function ConnectedOrganiser({
 
   const signOut = useCallback(async () => {
     await session.signOut();
+    // A Scan link waiting for this person's sign-in must not outlive their sign-out.
+    dropGrant(browserSessionStorage());
     // The screen leaves the signed-in view first, so Back from the next page
     // cannot show the last organiser's events.
     setPhase({ kind: "signed-out", notice: null });

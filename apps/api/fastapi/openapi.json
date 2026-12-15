@@ -78702,7 +78702,7 @@
           "events"
         ],
         "summary": "Open a Scan job with a grant link",
-        "description": "Redeems a single-use grant link and returns the job with its own verification key. A second redeem of the same link answers 410.",
+        "description": "Redeems a single-use grant link and returns the job with its own verification key. A second redeem of the same link answers 410 with code SCAN_GRANT_USED; an unknown or expired link answers 410 with code SCAN_GRANT_GONE. A refusal of the account answers 403 with code SCAN_WRONG_ORGANISATION, SCAN_NO_DOOR_ROLE or SCAN_ORGANISATION_UNAVAILABLE.",
         "operationId": "eventsRedeemScanGrant",
         "requestBody": {
           "content": {
@@ -78766,7 +78766,7 @@
             }
           },
           "410": {
-            "description": "The link is unknown, expired or already used",
+            "description": "The link is unknown or expired (code SCAN_GRANT_GONE), or was already used (code SCAN_GRANT_USED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -165065,13 +165065,18 @@
           "is_admin_or_owner": {
             "type": "boolean",
             "title": "Is Admin Or Owner"
+          },
+          "can_scan_doors": {
+            "type": "boolean",
+            "title": "Can Scan Doors"
           }
         },
         "type": "object",
         "required": [
           "role",
           "managed_products",
-          "is_admin_or_owner"
+          "is_admin_or_owner",
+          "can_scan_doors"
         ],
         "title": "TeamCapabilitiesPublic",
         "description": "What the caller may do on the Team screen."

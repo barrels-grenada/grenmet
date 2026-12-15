@@ -30,6 +30,24 @@ interpreting older assumptions about the corporate homepage and shared accounts.
 [ADR-0080](../adr/0080-barrels-access-model.md) (7 Dec 2026) records the
 architecture for organisation-owned work accounts.
 
+## Current focus (owner decision, 14 December 2026)
+
+- **Shared platform first.** Release 1 ("Shared platform", Sprints 3-6) ends on
+  Sunday 10 January 2027; the date is fixed and the scope flexes. Monitoring
+  and the Stripe adapter slip to Release 2 first.
+- **Proving app: Bookings, with Babydoll Beauty Bar.** Each sprint's shared work
+  goes live where Bookings uses it.
+- **Babydoll relaunches on Barrels Bookings in Sprint 7 (11–17 January 2027) or
+  later**, and Bookings opens to businesses with her relaunch (moved from
+  20 December 2026).
+- Janitor contractor onboarding is in Sprint 4; the bus contractor follows in
+  Release 2; Shop Keeper and Salesbus (live clients) come right after the
+  sprint goal.
+- This replaces the earlier focus decisions of 24 November ("Bookings leads"),
+  10 December ("Bookings first until 20 December"), 12 December ("harness
+  only") and the earlier 14 December choice of HR as the proving app. The
+  operating rules are in [../scrum.md](../scrum.md).
+
 ## AI workflow evidence
 
 The [Barrels AI workflow register](../operations/barrels-ai-workflows.md)

@@ -298,13 +298,12 @@ describe("proxy content security policy (nonce, #2348)", () => {
     );
   }
 
-  it("is Report-Only, not enforced, until the report window is clean", async () => {
-    expect(ENFORCED_APPS.has("bookings")).toBe(false);
+  it("enforces the nonce policy (the report copy needs a Sentry DSN)", async () => {
+    expect(ENFORCED_APPS.has("bookings")).toBe(true);
     const response = await production("/sea-salt");
-    expect(response.headers.get("content-security-policy")).toBeNull();
-    expect(
-      response.headers.get("content-security-policy-report-only")
-    ).toContain("script-src");
+    const enforcing = response.headers.get("content-security-policy");
+    expect(enforcing).toContain("script-src");
+    expect(enforcing).not.toContain("report-uri");
   });
 
   it("sets a fresh nonce per request and no unsafe-inline in script-src", async () => {
@@ -312,7 +311,7 @@ describe("proxy content security policy (nonce, #2348)", () => {
       await production("/sea-salt"),
       await production("/sea-salt"),
     ].map((response) =>
-      scriptSrc(response.headers.get("content-security-policy-report-only"))
+      scriptSrc(response.headers.get("content-security-policy"))
     );
     const nonceA = SCRIPT_NONCE.exec(a ?? "")?.[1];
     const nonceB = SCRIPT_NONCE.exec(b ?? "")?.[1];
@@ -328,20 +327,16 @@ describe("proxy content security policy (nonce, #2348)", () => {
     for (const path of ["/", "/sea-salt", "/studio"]) {
       const response = await production(path, "bookings_session=abc");
       expect(
-        response.headers.get(
-          "x-middleware-request-content-security-policy-report-only"
-        ),
+        response.headers.get("x-middleware-request-content-security-policy"),
         path
-      ).toBe(response.headers.get("content-security-policy-report-only"));
+      ).toBe(response.headers.get("content-security-policy"));
     }
     // A rewrite to the not-found page (status 404) is rendered by Next too.
     exists.mockResolvedValue(false);
     const missing = await production("/gone");
     expect(missing.status).toBe(404);
     expect(
-      missing.headers.get(
-        "x-middleware-request-content-security-policy-report-only"
-      )
+      missing.headers.get("x-middleware-request-content-security-policy")
     ).toContain("'nonce-");
     // The dead manage link is a rewrite to itself.
     exists.mockResolvedValue(true);
@@ -349,9 +344,7 @@ describe("proxy content security policy (nonce, #2348)", () => {
     const dead = await production("/sea-salt/booking/tok");
     expect(dead.status).toBe(404);
     expect(
-      dead.headers.get(
-        "x-middleware-request-content-security-policy-report-only"
-      )
+      dead.headers.get("x-middleware-request-content-security-policy")
     ).toContain("'nonce-");
   });
 
@@ -372,7 +365,10 @@ describe("proxy content security policy (nonce, #2348)", () => {
         response.headers.get(`x-middleware-request-${name}`) ?? ""
       );
     }
-    expect(forwarded.get("content-security-policy")).toBeNull();
+    expect(forwarded.get("content-security-policy")).not.toContain(
+      "c3Bvb2ZlZA=="
+    );
+    expect(forwarded.get("content-security-policy-report-only")).toBeNull();
     const nonce = scriptNonceFromHeaders(forwarded);
     expect(nonce).toBeTruthy();
     expect(nonce).not.toBe("c3Bvb2ZlZA==");
@@ -407,7 +403,7 @@ describe("proxy content security policy (nonce, #2348)", () => {
         const response = await production(path, cookie);
         expect(response.headers.get("cache-control"), path).toBeNull();
         expect(
-          response.headers.get("content-security-policy-report-only"),
+          response.headers.get("content-security-policy"),
           path
         ).toBeTruthy();
       }
@@ -450,20 +446,16 @@ describe("proxy content security policy (nonce, #2348)", () => {
   it("keeps a client fetch of sign-in a plain page, with the policy", async () => {
     const response = await production("/signin", undefined, { rsc: "1" });
     expect(response.headers.get("content-type")).toContain("text/plain");
-    expect(
-      response.headers.get("content-security-policy-report-only")
-    ).toContain("'nonce-");
+    expect(response.headers.get("content-security-policy")).toContain(
+      "'nonce-"
+    );
   });
 
   it("sends no policy outside production (Next dev needs eval)", async () => {
     const response = await proxy(request("/sea-salt"));
+    expect(response.headers.get("content-security-policy")).toBeNull();
     expect(
-      response.headers.get("content-security-policy-report-only")
-    ).toBeNull();
-    expect(
-      response.headers.get(
-        "x-middleware-request-content-security-policy-report-only"
-      )
+      response.headers.get("x-middleware-request-content-security-policy")
     ).toBeNull();
   });
 });

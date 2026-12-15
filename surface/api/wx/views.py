@@ -65,7 +65,7 @@ from slugify import slugify
 from celery.result import AsyncResult
 
 from tempestas_api import settings
-from wx import serializers, tasks
+from wx import export_files, serializers, tasks
 from wx.decoders.hobo import read_file as read_file_hobo
 from wx.decoders.toa5 import read_file as read_file_toa5
 from wx.decoders.weatherlink_json import read_file as read_file_weatherlink_json
@@ -183,11 +183,7 @@ def ScheduleDataExport(request):
 
     data_source_description = data_source_dict[data_source]
 
-    prepared_by = None
-    if request.user.first_name and request.user.last_name:
-        prepared_by = f'{request.user.first_name} {request.user.last_name}'
-    else:
-        prepared_by = request.user.username
+    prepared_by = export_files.prepared_by_label(request.user)
 
     for station_id in station_ids:
         if aggregation:
@@ -293,41 +289,39 @@ def DataExportFiles(request):
 
 @wx_mapped_permission_required
 def DownloadDataFile(request):
-    file_id = request.GET.get('id', None)
-    # for combine xlsx downloads
-    if 'combine' in str(file_id):
-        file_path = os.path.join('/data', 'exported_data', str(file_id) + '.xlsx')
-    else:
-        file_path = os.path.join('/data', 'exported_data', str(file_id) + '.csv')
-    if os.path.exists(file_path):
-        # with open(file_path, 'rb') as fh:
-        #     response = HttpResponse(fh.read(), content_type="text/csv")
-        #     response['Content-Disposition'] = 'inline; filename=' + os.path.basename(file_path)
-        #     return response
-        return FileResponse(open(file_path, 'rb'), as_attachment=True, filename=os.path.basename(file_path))
+    # the id picks a record the user owns; the path comes from the record (#4087)
+    resolved = export_files.resolve_export(request.GET.get('id'), request.user)
+    if resolved is None:
+        return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
+    record, is_combined = resolved
+    name = export_files.xlsx_name(record, True) if is_combined else export_files.csv_name(record)
+    file_path = export_files.export_path(name)
+    if os.path.isfile(file_path):
+        return FileResponse(open(file_path, 'rb'), as_attachment=True, filename=name)
     return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
 
 
 # download .xlsx version of the data file
 @wx_mapped_permission_required
 def DownloadDataFileXLSX(request):
-    # file id of the csv to be converted to .xlsx
-    file_id = request.GET.get('id', None)
-    # path to the xlsx file
-    xlsx_file_path = os.path.join('/data', 'exported_data', str(file_id) + '.xlsx')
-    # path to the csv file
-    file_path = os.path.join('/data', 'exported_data', str(file_id) + '.csv')
+    resolved = export_files.resolve_export(request.GET.get('id'), request.user)
+    if resolved is None or resolved[1]:
+        return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
+    record = resolved[0]
+    xlsx_name = export_files.xlsx_name(record, False)
+    xlsx_file_path = export_files.export_path(xlsx_name)
+    file_path = export_files.export_path(export_files.csv_name(record))
 
     try:
         if not os.path.exists(xlsx_file_path):
             # if the .xlsx file does not exist then create it
-            tasks.convert_csv_xlsx(file_path, file_id, file_id)
+            tasks.convert_csv_xlsx(file_path, str(record.pk), str(record.pk))
 
-        return FileResponse(open(xlsx_file_path, 'rb'), as_attachment=True, filename=os.path.basename(xlsx_file_path))
-    
+        return FileResponse(open(xlsx_file_path, 'rb'), as_attachment=True, filename=xlsx_name)
+
     except Exception as e:
-        logger.error(f"An error occured while trying to download {file_id}.xlsx. Error code: {e}")
-    
+        logger.error(f"An error occured while trying to download {record.pk}.xlsx. Error code: {e}")
+
     # return 404 on error
     return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
 
@@ -381,11 +375,7 @@ def CombineFilesXLSX(request):
         elif data_source == 'raw_data':
             data_interval_seconds = 300
 
-        prepared_by = None
-        if request.user.first_name and request.user.last_name:
-            prepared_by = f'{request.user.first_name} {request.user.last_name}'
-        else:
-            prepared_by = request.user.username
+        prepared_by = export_files.prepared_by_label(request.user)
 
         data_source_dict = {
             "raw_data": "Raw Data",
@@ -499,25 +489,21 @@ def combineDataExportFiles(request):
 # to delete data file
 @wx_mapped_permission_required
 def DeleteDataFile(request):
-    file_id = request.GET.get('id', None)
+    resolved = export_files.resolve_export(request.GET.get('id'), request.user)
+    if resolved is None:
+        return JsonResponse({}, status=status.HTTP_404_NOT_FOUND)
+    record, is_combined = resolved
 
-    if 'combine' in str(file_id):
-        entry_id = int(str(file_id).split('-')[-1])
+    if is_combined:
+        file_path = export_files.export_path(export_files.xlsx_name(record, True))
+        record.delete()
+    else:
+        DataFileStation.objects.filter(datafile=record).delete()
+        DataFileVariable.objects.filter(datafile=record).delete()
+        file_path = export_files.export_path(export_files.csv_name(record))
+        record.delete()
 
-        CombineDataFile.objects.get(pk=entry_id).delete()
-
-        file_path = os.path.join('/data', 'exported_data', str(file_id) + '.xlsx')
-
-        if os.path.exists(file_path):
-            os.remove(file_path)
-        return JsonResponse({}, status=status.HTTP_200_OK)
-
-    df = DataFile.objects.get(pk=file_id)
-    DataFileStation.objects.filter(datafile=df).delete()
-    DataFileVariable.objects.filter(datafile=df).delete()
-    df.delete()
-    file_path = os.path.join('/data', 'exported_data', str(file_id) + '.csv')
-    if os.path.exists(file_path):
+    if os.path.isfile(file_path):
         os.remove(file_path)
     return JsonResponse({}, status=status.HTTP_200_OK)
 
@@ -917,9 +903,14 @@ def RemoveManualDataFile(request):
             if not file_name:  # Check if file_name was provided
                 return JsonResponse({'error': 'A file name is required'}, status=400)
 
+            # a bare file name only: no directories, no `..`, no absolute paths (#4087)
+            if (not isinstance(file_name, str) or file_name != os.path.basename(file_name)
+                    or file_name in ('.', '..') or '\x00' in file_name):
+                return JsonResponse({'error': f'File "{file_name}" not found'}, status=404)
+
             file_path = os.path.join(UPLOAD_DIR, file_name)
 
-            if os.path.exists(file_path):
+            if os.path.isfile(file_path):
                 try:
                     os.remove(file_path)
                     logger.info(f"File removed: {file_path}")

@@ -12,6 +12,7 @@ import { AccountCards } from "@/components/account-home-cards";
 import { AccountSearch } from "@/components/account-search";
 import { AccountShell } from "@/components/account-shell";
 import { LegacyHomeAnchor } from "@/components/legacy-home-anchor";
+import { LimitedAccountHome } from "@/components/limited-account-home";
 import { PhoneSearch } from "@/components/phone-search";
 import { ProfileChecklist } from "@/components/profile-checklist/profile-checklist";
 import { getMyProfile } from "@/lib/account-profile-api";
@@ -22,6 +23,7 @@ import {
 } from "@/lib/account-sections";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import { authPageUrl } from "@/lib/auth-links";
+import { getNewsletter, isLimitedAccount } from "@/lib/limited-account-api";
 import {
   ONBOARDING_COOKIE,
   ONBOARDING_PATH,
@@ -100,6 +102,19 @@ async function readHome(accessToken: string): Promise<HomeReads> {
   };
 }
 
+function single(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+async function limitedOrFalse(accessToken: string): Promise<boolean> {
+  try {
+    return await isLimitedAccount(accessToken);
+  } catch (error) {
+    reportError(error, "account-limited-read");
+    return false;
+  }
+}
+
 /**
  * The signed-in person's account home (ADR-0057): who they are, the search,
  * the shortcuts and a card per section. Nothing is filled in here: the photo,
@@ -107,8 +122,39 @@ async function readHome(accessToken: string): Promise<HomeReads> {
  * theme is on "Appearance" (#2476). The "Finish your profile" checklist shows
  * only while a step is left; a profile that cannot be read shows none.
  */
-export default async function AccountHomePage() {
+export default async function AccountHomePage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await requireSession("/");
+  // A limited account (entered only an email, not yet verified, #3976) sees the
+  // verify prompt and the newsletter choice only; the API refuses the rest. A
+  // read that fails shows the usual home, which the API still guards.
+  if (await limitedOrFalse(session.accessToken)) {
+    const query = await searchParams;
+    const newsletter = await getNewsletter(session.accessToken).catch(
+      (error: unknown) => {
+        reportError(error, "account-newsletter-read");
+        return null;
+      }
+    );
+    return (
+      <AccountShell
+        current="home"
+        email={session.email}
+        name={null}
+        photoSrc={null}
+      >
+        <LimitedAccountHome
+          email={session.email}
+          newsletter={newsletter}
+          newsletterMessage={single(query.newsletter)}
+          verifyMessage={single(query.verify)}
+        />
+      </AccountShell>
+    );
+  }
   const reads = await readHome(session.accessToken);
   const { profile, photo, photoUnavailable } = reads;
 

@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-339 variables.
+341 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -132,6 +132,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `DOCS_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `EMAILS_FROM_EMAIL` | api: email_config; web: cms | no | no | unset |
 | `EMAILS_FROM_NAME` | api: email_config; web: cms | no | no | api email_config: unset; web cms: `"GMS Content"` |
+| `EMAIL_FIRST_EXPIRY_DAYS` | api: auth | no | no | `30` |
+| `EMAIL_FIRST_SIGNUP_ENABLED` | api: auth | no | no | `false` |
 | `EMAIL_HASH_PEPPER` | api: settings | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `EMAIL_RENDER_SECRET` | api: email_config; web: auth | yes | no | hidden (secret) |
 | `EMAIL_RENDER_URL` | api: email_config | no | no | unset |

@@ -37,6 +37,19 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+const { getNewsletter, isLimitedAccount } = vi.hoisted(() => ({
+  getNewsletter: vi.fn(),
+  isLimitedAccount: vi.fn(async () => false),
+}));
+vi.mock("@/lib/limited-account-api", () => ({
+  getNewsletter,
+  isLimitedAccount,
+}));
+vi.mock("@/app/verify-email/actions", () => ({
+  confirmVerificationAction: vi.fn(),
+  newsletterAction: vi.fn(),
+  sendVerificationCodeAction: vi.fn(),
+}));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
     accessToken: "tok-1",
@@ -51,7 +64,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 const API = "http://localhost:8000/api/v1";
+const NO_QUERY = { searchParams: Promise.resolve({}) };
 const DONE_COUNT = /of 4 done/u;
+const WRONG_CODE = /code is wrong or has expired/u;
 const PROFILE = {
   email: "kezia@example.com",
   first_name: "kezia",
@@ -133,7 +148,7 @@ describe("AccountHomePage", () => {
   it("shows the remaining steps above the cards while the profile is incomplete", async () => {
     serve(HttpResponse.json(PROFILE), NO_PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     // The sign-up's stand-in name is not shown as the person's name.
     expect(
@@ -159,7 +174,9 @@ describe("AccountHomePage", () => {
     serve(HttpResponse.json(PROFILE), NO_PHOTO());
     dismissed.value = false;
     try {
-      await expect(AccountHomePage()).rejects.toThrow("REDIRECT /welcome");
+      await expect(AccountHomePage(NO_QUERY)).rejects.toThrow(
+        "REDIRECT /welcome"
+      );
     } finally {
       dismissed.value = true;
     }
@@ -172,7 +189,7 @@ describe("AccountHomePage", () => {
     );
     dismissed.value = false;
     try {
-      render(await AccountHomePage());
+      render(await AccountHomePage(NO_QUERY));
       expect(redirect).not.toHaveBeenCalled();
     } finally {
       dismissed.value = true;
@@ -182,7 +199,7 @@ describe("AccountHomePage", () => {
   it("greets the person by their preferred name", async () => {
     serve(HttpResponse.json({ ...COMPLETE, preferred_name: "Zoë" }), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Zoë" })
@@ -193,7 +210,7 @@ describe("AccountHomePage", () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
     dismissed.value = false;
     try {
-      render(await AccountHomePage());
+      render(await AccountHomePage(NO_QUERY));
       expect(redirect).not.toHaveBeenCalled();
     } finally {
       dismissed.value = true;
@@ -203,7 +220,7 @@ describe("AccountHomePage", () => {
   it("shows the percent complete and a way into the steps", async () => {
     serve(HttpResponse.json(PROFILE), NO_PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
     expect(
@@ -214,7 +231,7 @@ describe("AccountHomePage", () => {
   it("shows no checklist once the profile is complete", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Kezia Mitchell" })
@@ -228,7 +245,7 @@ describe("AccountHomePage", () => {
   it("keeps the hero, search, shortcuts and cards, and nothing to fill in", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     // The edit-photo badge and the Personal info row open the new page.
     expect(screen.getByRole("link", { name: "Edit photo" })).toHaveAttribute(
@@ -275,7 +292,7 @@ describe("AccountHomePage", () => {
   it("marks Home in the navigation and lists Personal info beside it", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     const nav = within(screen.getByRole("navigation", { name: "Account" }));
     expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute(
@@ -293,7 +310,7 @@ describe("AccountHomePage", () => {
   it("no longer shows a saved line: that belongs to Personal info", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(screen.queryByText("Name saved.")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
@@ -305,7 +322,7 @@ describe("AccountHomePage", () => {
       HttpResponse.json({ detail: "boom" }, { status: 500 })
     );
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(screen.getByText("5 of 6 done")).toBeInTheDocument();
     expect(
@@ -320,7 +337,7 @@ describe("AccountHomePage", () => {
   it("reports a profile that cannot be read and still shows the cards", async () => {
     serve(HttpResponse.json({ detail: "boom" }, { status: 500 }), NO_PHOTO());
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     // Whether anything is left to do is unknown, so no checklist is shown.
     expect(headings()).toEqual(CARD_GROUPS);
@@ -344,11 +361,48 @@ describe("AccountHomePage", () => {
       })
     );
 
-    render(await AccountHomePage());
+    render(await AccountHomePage(NO_QUERY));
 
     expect(headings()).toEqual(["Finish your profile", ...CARD_GROUPS]);
     expect(
       screen.getByRole("link", { name: "Choose your username" })
     ).toHaveAttribute("href", "/profile/username");
+  });
+
+  it("shows only the verify prompt and the newsletter choice to a limited account", async () => {
+    isLimitedAccount.mockResolvedValueOnce(true);
+    getNewsletter.mockResolvedValueOnce({
+      list_key: "barrels",
+      list_name: "Barrels Grenada",
+      status: "none",
+    });
+    render(
+      await AccountHomePage({
+        searchParams: Promise.resolve({ verify: "wrong" }),
+      })
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Verify your email" })
+    ).toBeTruthy();
+    expect(screen.getByText(WRONG_CODE)).toBeTruthy();
+    const box = screen.getByRole("checkbox");
+    expect((box as HTMLInputElement).checked).toBe(false);
+    // None of the account cards, checklist or shortcuts are offered.
+    for (const group of CARD_GROUPS) {
+      expect(headings()).not.toContain(group);
+    }
+  });
+
+  it("falls back to the usual home when the limited check cannot be read", async () => {
+    isLimitedAccount.mockRejectedValueOnce(new Error("down"));
+    serve(HttpResponse.json(PROFILE), NO_PHOTO());
+    render(await AccountHomePage(NO_QUERY));
+
+    expect(screen.queryByText("Verify your email")).toBeNull();
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      "account-limited-read"
+    );
   });
 });

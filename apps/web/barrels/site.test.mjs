@@ -2224,6 +2224,16 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
   assert.match(css, WORDMARK_RULE);
 });
 
+test("the search field uses the brand tokens and drops native search styling", () => {
+  const css = read("style.css");
+  const field = declarationsFor(css, ".store-search input");
+  const value = (prop) => field.find((d) => d.prop === prop)?.value;
+  assert.equal(value("appearance"), "none");
+  assert.equal(value("color-scheme"), "light dark");
+  assert.equal(value("background-color"), "var(--barrels-ground)");
+  assert.equal(value("color"), "var(--barrels-ink)");
+});
+
 test("keyboard focus stays visible on links, buttons and fields", () => {
   const css = read("style.css");
   const focusRules = [
@@ -2717,9 +2727,12 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
     "2.75rem",
     "the home link is a 44px target"
   );
-  assert.equal(
-    declarations(header, ".site-header .nav-list a")["min-height"] !== "",
-    true
+  assert.ok(
+    pixels(
+      declarations(header, ".site-header .nav-list a")["min-height"],
+      tokens
+    ) >= TOUCH_TARGET_PX,
+    "header links are 44px targets"
   );
   assert.ok(
     declarations(header, ".site-header a:focus-visible")["outline-offset"],

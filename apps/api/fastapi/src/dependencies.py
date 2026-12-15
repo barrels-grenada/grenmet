@@ -340,6 +340,17 @@ async def get_confirm_identity_user(session: SessionDep, token: TokenDep) -> Use
     return await _own_account_any_user(session, token, CONFIRM_IDENTITY_APPS)
 
 
+#: Apps whose own sessions may open and sync a Scan job (ADR-0076 amendment 2,
+#: access tier 1): the Scan PWA signs in as ``ticketing``. Used by the Scan routes
+#: only; never widen ``OWN_ACCOUNT_APPS`` for this.
+SCAN_APPS = ("account", "ticketing")
+
+
+async def get_scan_user(session: SessionDep, token: TokenDep) -> User:
+    """``get_own_account_any_user`` for the Scan routes: also accepts ``ticketing``."""
+    return await _own_account_any_user(session, token, SCAN_APPS)
+
+
 def token_app_claim(token: str) -> str | None:
     """The token's ``app`` claim, or None for a full account token."""
     return _token_app_claim(token)
@@ -420,6 +431,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 AccountUser = Annotated[User, Depends(get_account_user)]
 OwnAccountUser = Annotated[User, Depends(get_own_account_user)]
 OwnAccountAnyUser = Annotated[User, Depends(get_own_account_any_user)]
+ScanUser = Annotated[User, Depends(get_scan_user)]
 ConfirmIdentityUser = Annotated[User, Depends(get_confirm_identity_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -454,6 +466,15 @@ async def remember_own_account_any_limit(
 
 
 RateLimitedOwnAccountAnyUser = Annotated[User, Depends(remember_own_account_any_limit)]
+
+
+async def remember_scan_limit(request: Request, current_user: ScanUser) -> User:
+    """``ScanUser`` that also keys the route's rate limit on the account."""
+    remember_account(request, current_user.id)
+    return current_user
+
+
+RateLimitedScanUser = Annotated[User, Depends(remember_scan_limit)]
 
 
 async def remember_confirm_identity_limit(

@@ -56,7 +56,7 @@ export function eventsRedeemScanGrantMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/events/me/scan-grants/redeem`
- * @description Redeems a single-use grant link and returns the job with its own verification key. A second redeem of the same link answers 410 with code SCAN_GRANT_USED; an unknown or expired link answers 410 with code SCAN_GRANT_GONE. A refusal of the account answers 403 with code SCAN_WRONG_ORGANISATION, SCAN_NO_DOOR_ROLE, SCAN_ORGANISATION_UNAVAILABLE or SCAN_ACCOUNT_NOT_ELIGIBLE (an app-scoped sign-in or an account awaiting approval).
+ * @description Redeems a single-use grant link and returns the job with its own verification key. A second redeem of the same link answers 410 with code SCAN_GRANT_USED; an unknown or expired link answers 410 with code SCAN_GRANT_GONE. A refusal of the account answers 403 with code SCAN_WRONG_ORGANISATION, SCAN_NO_DOOR_ROLE or SCAN_ORGANISATION_UNAVAILABLE.
  * @summary Open a Scan job with a grant link
  */
 export function useEventsRedeemScanGrant<TContext>(

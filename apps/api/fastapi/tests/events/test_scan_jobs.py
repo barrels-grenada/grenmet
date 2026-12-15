@@ -11,10 +11,12 @@ from pydantic import SecretStr
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import service as auth_service
 from src.auth.config import auth_settings
+from src.auth.models import User
+from src.auth.utils import create_access_token
 from src.events import scan_keys
 from src.events.config import events_settings
-from src.events.exceptions import EventsForbidden
 from src.events.models import Listing, ScanGrant, ScanJob
 from src.events.service import scan_jobs
 from src.main import app
@@ -28,6 +30,7 @@ from src.utils import signed_token
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory, activity_rows
 from tests.events.test_paid_orders import Shop, _shop, make_user
+from tests.factories import assign_role, make_role_with_permission
 from tests.organisations.support import headers_for, make_org
 
 ORG = "/api/v1/events/org"
@@ -439,26 +442,90 @@ def _close_window(listing: Listing) -> None:
     listing.ends_at = ended
 
 
+async def _app_headers(
+    db: AsyncSession, user: User, app: str, *, role_key: str | None
+) -> dict[str, str]:
+    """A live app session as the app's own sign-in creates it."""
+    row = await db.get(User, user.id)
+    assert row is not None
+    if role_key is not None:
+        role, _ = await make_role_with_permission(db, role_key)
+        await assign_role(db, user=row, role=role)
+    session_row, _ = await auth_service.create_session(
+        session=db, user=row, app_name=app, enforce_approval=False
+    )
+    await db.commit()
+    token = create_access_token(
+        user.id,
+        timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        app=app,
+        session_id=str(session_row.id),
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest.mark.asyncio
-async def test_redeem_refuses_pending_and_app_scoped_accounts_and_keeps_the_link(
+async def test_redeem_accepts_a_ticketing_session_and_a_pending_registration(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
-    """Lead decision (#4002): only an active, approved, ordinary sign-in opens a job."""
+    """The Scan PWA signs in as ``ticketing`` (ADR-0076 amendment 2); a registration
+    awaiting staff approval does not block, as on the org routes."""
     shop = await _shop(db_async, events_db)
     created = (await _create(shop)).json()
-    for flags in ({"registration_pending": True}, {"app_scoped": True}):
-        async with events_db() as events:
-            with pytest.raises(EventsForbidden) as refused:
-                await scan_jobs.redeem_grant(
-                    events,
-                    token=created["grant_token"],
-                    user_id=shop.owner.id,
-                    **flags,
-                )
-        assert refused.value.extra["code"] == "SCAN_ACCOUNT_NOT_ELIGIBLE"
+    door = await make_user(db_async)
+    await organisations.add_member(
+        db_async,
+        organisation_id=shop.organisation_id,
+        user_id=door.id,
+        role=MembershipRole.OWNER,
+    )
+    row = await db_async.get(User, door.id)
+    assert row is not None
+    row.registration_pending = True
+    await db_async.commit()
+    headers = await _app_headers(
+        db_async, door, "ticketing", role_key="app.ticketing.access"
+    )
+    opened = await _redeem(headers, created["grant_token"])
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["job_id"] == created["job_id"]
+
+
+@pytest.mark.asyncio
+async def test_redeem_refuses_another_apps_session_and_keeps_the_link(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    headers = await _app_headers(
+        db_async, shop.owner, "bookings", role_key="app.bookings.access"
+    )
+    refused = await _redeem(headers, created["grant_token"])
+    assert refused.status_code == 401
     assert (
         await _redeem(headers_for(shop.owner), created["grant_token"])
     ).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_ticketing_session_of_another_organisations_member_is_refused(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    outsider = await make_user(db_async)
+    await make_org(
+        db_async,
+        "Other Door Crew",
+        members=((outsider, MembershipRole.OWNER),),
+        apps=("events",),
+    )
+    headers = await _app_headers(
+        db_async, outsider, "ticketing", role_key="app.ticketing.access"
+    )
+    refused = await _redeem(headers, created["grant_token"])
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "SCAN_WRONG_ORGANISATION"
 
 
 @pytest.mark.asyncio

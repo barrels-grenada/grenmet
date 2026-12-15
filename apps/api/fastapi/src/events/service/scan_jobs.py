@@ -39,7 +39,6 @@ DOOR_KEY = "events.door.scan"
 WRONG_ORGANISATION = "SCAN_WRONG_ORGANISATION"
 ORGANISATION_UNAVAILABLE = "SCAN_ORGANISATION_UNAVAILABLE"
 NO_DOOR_ROLE = "SCAN_NO_DOOR_ROLE"
-ACCOUNT_NOT_ELIGIBLE = "SCAN_ACCOUNT_NOT_ELIGIBLE"
 
 
 def hash_token(token: str) -> str:
@@ -164,16 +163,11 @@ async def end_job(
 
 
 async def redeem_grant(
-    db: AsyncSession,
-    *,
-    token: str,
-    user_id: uuid.UUID,
-    registration_pending: bool = False,
-    app_scoped: bool = False,
+    db: AsyncSession, *, token: str, user_id: uuid.UUID
 ) -> scan_schemas.ScanJobOpened:
-    """Lead decision (#4002): only an active, approved account signed in with an
-    ordinary account token (not an app-scoped session) and holding the door role may
-    open a job."""
+    """Active accounts may redeem, as the org routes allow (a registration awaiting
+    staff approval does not matter); the door role in the job's organisation is the
+    gate. The route accepts ``account`` and ``ticketing`` sessions only."""
     row = (
         await db.execute(
             select(ScanGrant, ScanJob, Listing)
@@ -190,11 +184,6 @@ async def redeem_grant(
         raise EventsGrantUsed()
     if grant.expires_at <= now or job.state != "open" or _access_over(listing, now):
         raise EventsGrantGone()
-    if registration_pending or app_scoped:
-        raise EventsForbidden(
-            "This account cannot open a Scan job",
-            code=ACCOUNT_NOT_ELIGIBLE,
-        )
     refusal = await open_refusal(db, user_id, job.organisation_id)
     if refusal == WRONG_ORGANISATION:
         raise EventsForbidden(

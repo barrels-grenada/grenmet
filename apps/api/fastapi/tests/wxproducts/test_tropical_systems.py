@@ -22,7 +22,11 @@ from src.nhc.schemas import (
 from src.wxproducts import service, tropical_systems, validation
 from src.wxproducts.exceptions import ProductValidationError
 from src.wxproducts.models import TropicalSystemChange, TropicalSystemEntry
-from src.wxproducts.schemas import TropicalSystemCreate, TropicalSystemUpdate
+from src.wxproducts.schemas import (
+    TropicalSystemCreate,
+    TropicalSystemUpdate,
+    values_as_dict,
+)
 from tests.factories import make_role_with_permission, make_user
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_authoring import weather_sessions as weather_sessions
@@ -993,3 +997,21 @@ async def test_a_legacy_nhc_id_stored_in_capitals_can_be_echoed_back(
             actor,
         )
     assert updated.name == "Renamed"
+
+
+async def test_latest_outlook_byline_resolves_the_stored_id(weather_sessions, actor):
+    tracked = await track(weather_sessions, actor)
+    await publish(weather_sessions, actor, system(tracked), ago=1)
+    async with weather_sessions() as session:
+        raw = (
+            await session.execute(
+                text("SELECT published -> 'values' FROM authored_products")
+            )
+        ).scalar_one()
+        assert raw["forecasterId"] == str(actor.id)
+        assert "forecaster" not in raw
+        current = await service.latest_current_outlook(session)
+    assert current is not None
+    # The actor has no account in the main database, so the byline is former staff.
+    assert values_as_dict(current.values)["forecaster"] == "Former staff member"
+    assert "forecasterId" not in values_as_dict(current.values)

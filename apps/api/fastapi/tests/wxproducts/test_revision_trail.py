@@ -9,9 +9,12 @@ from uuid import uuid4
 
 import httpx
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
+from src.auth import placeholders
 from src.auth.models import User
 from src.main import app
+from src.wxproducts import service
 from src.wxproducts.dependencies import ProductAuthor, get_author
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_authoring import current_input
@@ -109,6 +112,7 @@ async def test_product_content_stores_the_forecaster_id_and_reads_resolve_the_na
     async_client: httpx.AsyncClient,
     weather_sessions,
     superuser_token_headers_async: dict[str, str],
+    monkeypatch,
 ):
     headers = superuser_token_headers_async
     me = (await async_client.get("/api/v1/auth/users/me", headers=headers)).json()
@@ -136,9 +140,11 @@ async def test_product_content_stores_the_forecaster_id_and_reads_resolve_the_na
     for values in rows:
         assert values["forecasterId"] == me["id"]
         assert "forecaster" not in values
-    assert me["full_name"] not in str(rows)
+    if me["full_name"]:
+        assert me["full_name"] not in str(rows)
+    assert me["email"] not in str(rows)
 
-    name = me["full_name"] or me["email"]
+    name = me["full_name"] or service.NEUTRAL_BYLINE
     assert saved.json()["values"]["forecaster"] == name
     assert "forecasterId" not in saved.json()["values"]
     listed = await async_client.get(BASE + "/products", headers=headers)
@@ -147,11 +153,25 @@ async def test_product_content_stores_the_forecaster_id_and_reads_resolve_the_na
     assert public.status_code == 200, public.text
     assert public.json()["values"]["forecaster"] == name
     assert "forecasterId" not in public.text
+    for path in ("/public/products", "/public/issued-products"):
+        feed = await async_client.get(BASE + path)
+        assert feed.status_code == 200, feed.text
+        [item] = feed.json()["products"]
+        assert item["values"]["forecaster"] == name, path
+        assert "forecasterId" not in feed.text
+        assert me["email"] not in feed.text
+
+    # A failed name lookup gives a neutral byline, not a failed weather read.
+    def broken():
+        raise OperationalError("select", {}, Exception("main database down"))
+
+    monkeypatch.setattr(service, "async_session_factory", broken)
+    feed = await async_client.get(BASE + "/public/products")
+    assert feed.status_code == 200, feed.text
+    assert feed.json()["products"][0]["values"]["forecaster"] == service.NEUTRAL_BYLINE
 
 
 async def test_unknown_or_anonymised_forecaster_reads_as_former_staff():
-    from src.wxproducts import service
-
     gone = {"values": {"forecasterId": str(uuid4()), "area": "x"}}
     legacy = {"values": {"forecaster": "Old Name"}}
     named = await service.name_forecasters([gone, legacy])
@@ -159,5 +179,9 @@ async def test_unknown_or_anonymised_forecaster_reads_as_former_staff():
     assert named[1] == legacy
     assert "forecasterId" in gone["values"]  # the input is not changed
 
-    anonymised = User(id=uuid4(), email="deleted-abc@example.com")
+    # The exact fields the auth anonymiser leaves: a name and a placeholder email.
+    anonymised = User(id=uuid4(), first_name="Deleted", last_name="user")
+    anonymised.email = placeholders.placeholder_email("abc")
     assert service.display_name(anonymised) == "Former staff member"
+    unnamed = User(id=uuid4(), email="someone@example.test")
+    assert service.display_name(unnamed) == "GMS forecaster"

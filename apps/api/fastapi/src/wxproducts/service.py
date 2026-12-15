@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -7,7 +8,7 @@ from uuid import UUID
 from pydantic import ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import placeholders
@@ -75,13 +76,33 @@ FORECASTER_ID = "forecasterId"
 FORMER_STAFF = "Former staff member"
 
 
-def display_name(user: User) -> str:
-    """The name shown for a user; an anonymised account shows as former staff."""
-    if user.full_name:
-        return user.full_name
-    if placeholders.is_placeholder_email(user.email):
+NEUTRAL_BYLINE = "GMS forecaster"
+
+
+def _shown_name(first: str | None, last: str | None, email: str) -> str:
+    """The name shown for an account. An anonymised account (placeholder email) is
+    former staff; an account with no name is neutral. An email is never shown."""
+    if placeholders.is_placeholder_email(email):
         return FORMER_STAFF
-    return user.email
+    return " ".join(part for part in (first, last) if part) or NEUTRAL_BYLINE
+
+
+def display_name(user: User) -> str:
+    return _shown_name(user.first_name, user.last_name, user.email)
+
+
+async def _shown_names(
+    main_session: AsyncSession, ids: Collection[UUID]
+) -> dict[str, str]:
+    """Names for user ids, reading only the columns the name needs."""
+    if not ids:
+        return {}
+    rows = await main_session.execute(
+        select(User.id, User.first_name, User.last_name, User.email).where(
+            User.id.in_(ids)
+        )
+    )
+    return {str(r.id): _shown_name(r.first_name, r.last_name, r.email) for r in rows}
 
 
 async def name_forecasters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -102,17 +123,13 @@ async def name_forecasters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 continue
     found: dict[str, str] = {}
     if ids:
-        async with async_session_factory() as main_session:
-            users = (
-                (
-                    await main_session.execute(
-                        select(User).where(User.id.in_(ids.values()))
-                    )
-                )
-                .scalars()
-                .all()
-            )
-        found = {str(user.id): display_name(user) for user in users}
+        try:
+            async with async_session_factory() as main_session:
+                found = await _shown_names(main_session, ids.values())
+        except SQLAlchemyError, OSError, TimeoutError:
+            # A name lookup must not take the weather read down; no personal data.
+            logger.warning("Forecaster names unavailable; showing a neutral byline")
+            found = dict.fromkeys(ids, NEUTRAL_BYLINE)
     named: list[dict[str, Any]] = []
     for row in rows:
         values = row.get("values")
@@ -326,14 +343,7 @@ async def actor_names(
             ids[row.actor_id] = UUID(row.actor_id)
         except ValueError:
             continue
-    users = (
-        (await main_session.execute(select(User).where(User.id.in_(ids.values()))))
-        .scalars()
-        .all()
-        if ids
-        else []
-    )
-    found = {str(user.id): display_name(user) for user in users}
+    found = await _shown_names(main_session, ids.values())
     return {
         row.actor_id: found.get(row.actor_id) or row.actor_name or FORMER_STAFF
         for row in rows

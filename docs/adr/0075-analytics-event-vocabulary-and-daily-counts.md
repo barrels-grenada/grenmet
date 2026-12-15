@@ -106,12 +106,12 @@ behavioural events on anything aimed at children under 13.
 PostHog is the tool for individual events. It may receive exactly: the event
 name, the wrapper fields, that event's allowed properties, and, only after
 Accept, `device_id` (later `user_ref`). The existing cookie-free funnels keep
-sending vocabulary events, replaced by cookieless counting (decision 1)
-counting without consent. After Decline they still send a random
-`distinct_id` that lives in memory for one page load and is reused for that
-page load's events (`packages/ui/src/lib/funnel-analytics.ts`). It is stored
-nowhere, is not linked across page loads or to an account, and is not a
-`device_id`, but PostHog does receive it. Visitors with Global Privacy Control
+sending vocabulary events, now as cookieless counting without consent
+(decision 1). After Decline they still send a random `distinct_id` that
+lives in memory for one page load and is reused for that page load's events
+(`packages/ui/src/lib/funnel-analytics.ts`). It is stored nowhere, is not
+linked across page loads or to an account, and is not a `device_id`, but
+PostHog does receive it. Visitors with Global Privacy Control
 or Do Not Track send nothing. Autocapture, session replay
 and person profiles stay off; replay is a separate later decision.
 

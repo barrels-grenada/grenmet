@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-339 variables.
+342 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -149,6 +149,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EVENTS_GOOGLE_REDIRECT_URI` | api: auth | no | no | `""` |
 | `EVENTS_ORDER_HOLD_MINUTES` | api: events | no | no | `30` |
 | `EVENTS_REFUND_CUTOFF_HOURS` | api: events | no | no | `48` |
+| `EVENTS_SCAN_APP_URL` | api: events | no | no | `"https://scan.barrels.gd"` |
+| `EVENTS_SCAN_GRANT_MINUTES` | api: events | no | no | `15` |
+| `EVENTS_SCAN_SIGNING_KEY` | api: events | yes | no | hidden (secret) |
 | `EVENTS_SESSION_COOKIE_NAME` | web: events | no | no | `"events_session"` |
 | `EVENTS_SSO_CLIENT_SECRET` | api: auth; web: events | yes | no | hidden (secret) |
 | `EVENTS_TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |

@@ -1,0 +1,50 @@
+"""Per-job verification keys for Scan (ADR-0076 amendment 2, #4002).
+
+Issued tickets are signed with the application ``SECRET_KEY`` (``tickets.py``), which
+must never reach a device. A Scan job instead gets its own key, derived with HKDF
+from the dedicated ``EVENTS_SCAN_SIGNING_KEY`` and the job id. The device checks
+``BS1.<code>.<tag>`` tokens with that key (``pwa-kit`` ``createTokenVerifier``); the
+server mints those job tokens when it prepares the job's ticket list (#4004). A key
+leaked from one phone verifies only that job's tokens and cannot mint a token for any
+other job, the ticket QR codes, or anything signed with ``SECRET_KEY``.
+"""
+
+import base64
+import uuid
+
+from src.utils import signed_token
+
+from .config import events_settings
+from .exceptions import EventsScanUnavailable
+
+JOB_TOKEN_PREFIX = "BS1"
+#: Signed into every tag, so a job tag never verifies for another purpose.
+JOB_TOKEN_PURPOSE = "events-scan-ticket"
+JOB_TAG_BYTES = 12
+_KEY_INFO = b"barrels-events-scan-job-v1"
+KEY_BYTES = 32
+
+
+def derive_job_key(job_id: uuid.UUID, *, signing_key: str | None = None) -> bytes:
+    """The job's device key: HKDF-SHA256 of the scan signing key, salted by the job id."""
+    if signing_key is None:
+        configured = events_settings.SCAN_SIGNING_KEY
+        if configured is None:
+            raise EventsScanUnavailable()
+        signing_key = configured.get_secret_value()
+    return signed_token.hkdf_sha256(
+        signing_key.encode(), salt=job_id.bytes, info=_KEY_INFO, length=KEY_BYTES
+    )
+
+
+def encode_key(key: bytes) -> str:
+    """Unpadded URL-safe base64, the form the device decodes."""
+    return base64.urlsafe_b64encode(key).rstrip(b"=").decode()
+
+
+def job_token(key: bytes, code: str) -> str:
+    """``BS1.<code>.<tag>`` for a ticket code under one job's key."""
+    tag = signed_token.tag(
+        key, f"{JOB_TOKEN_PURPOSE}:{code}".encode(), length=JOB_TAG_BYTES
+    )
+    return f"{JOB_TOKEN_PREFIX}.{code}.{tag}"

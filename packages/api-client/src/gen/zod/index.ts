@@ -6179,6 +6179,23 @@ export {
   eventsOrgRevokeScanVolunteerInviteStatus422Schema,
 } from "./eventsOrgRevokeScanVolunteerInviteSchema.js";
 export {
+  eventsOrgScanLogErrorSchema,
+  eventsOrgScanLogHeadersSchema,
+  eventsOrgScanLogHeaderXBarrelsOrganisationSchema,
+  eventsOrgScanLogPathListingIdSchema,
+  eventsOrgScanLogPathSchema,
+  eventsOrgScanLogQueryPageSchema,
+  eventsOrgScanLogQuerySchema,
+  eventsOrgScanLogQuerySizeSchema,
+  eventsOrgScanLogResponseSchema,
+  eventsOrgScanLogStatus200Schema,
+  eventsOrgScanLogStatus400Schema,
+  eventsOrgScanLogStatus401Schema,
+  eventsOrgScanLogStatus403Schema,
+  eventsOrgScanLogStatus404Schema,
+  eventsOrgScanLogStatus422Schema,
+} from "./eventsOrgScanLogSchema.js";
+export {
   eventsPostponeEventBodySchema,
   eventsPostponeEventErrorSchema,
   eventsPostponeEventPathListingIdSchema,
@@ -6326,8 +6343,8 @@ export {
   eventsScanSyncStatus200Schema,
   eventsScanSyncStatus401Schema,
   eventsScanSyncStatus403Schema,
-  eventsScanSyncStatus410Schema,
   eventsScanSyncStatus422Schema,
+  eventsScanSyncStatus429Schema,
 } from "./eventsScanSyncSchema.js";
 export {
   eventsScanTicketListErrorSchema,
@@ -6339,6 +6356,7 @@ export {
   eventsScanTicketListStatus403Schema,
   eventsScanTicketListStatus410Schema,
   eventsScanTicketListStatus422Schema,
+  eventsScanTicketListStatus429Schema,
 } from "./eventsScanTicketListSchema.js";
 export {
   eventsSellOutletTicketsBodySchema,
@@ -11330,6 +11348,7 @@ export { paginatedResponseProductUnitPublicSchema } from "./paginatedResponsePro
 export { paginatedResponseRolePublicSchema } from "./paginatedResponseRolePublicSchema.js";
 export { paginatedResponseSalesbusRoutePublicSchema } from "./paginatedResponseSalesbusRoutePublicSchema.js";
 export { paginatedResponseSalesbusRunPublicSchema } from "./paginatedResponseSalesbusRunPublicSchema.js";
+export { paginatedResponseScanLogEntrySchema } from "./paginatedResponseScanLogEntrySchema.js";
 export { paginatedResponseStaffEventRowSchema } from "./paginatedResponseStaffEventRowSchema.js";
 export { paginatedResponseStaffOrganiserRowSchema } from "./paginatedResponseStaffOrganiserRowSchema.js";
 export { paginatedResponseUserPublicSchema } from "./paginatedResponseUserPublicSchema.js";
@@ -12613,6 +12632,7 @@ export { scanJobCreatedSchema } from "./scanJobCreatedSchema.js";
 export { scanJobEndedSchema } from "./scanJobEndedSchema.js";
 export { scanJobOpenedSchema } from "./scanJobOpenedSchema.js";
 export { scanListTicketSchema } from "./scanListTicketSchema.js";
+export { scanLogEntrySchema } from "./scanLogEntrySchema.js";
 export { scanResultPropertiesOutcomeEnumSchema } from "./scanResultPropertiesOutcomeEnumSchema.js";
 export { scanResultPropertiesReasonAnyOfEnumSchema } from "./scanResultPropertiesReasonAnyOfEnumSchema.js";
 export { scanResultSchema } from "./scanResultSchema.js";

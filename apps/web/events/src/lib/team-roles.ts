@@ -41,6 +41,7 @@ const PERMISSION_COPY: Readonly<Record<string, string>> = {
   "events.listings.cancel_refund":
     "Cancel events that have paid sales (refunds buyers)",
   "events.door.scan": "Scan and admit tickets at the door",
+  "events.scans.audit": "Download the scan log of an event",
   "events.tickets.sell": "Sell tickets at the outlet till",
   "events.settlement.view": "See settlement and sales reports",
   "events.refunds.issue": "Issue refunds",

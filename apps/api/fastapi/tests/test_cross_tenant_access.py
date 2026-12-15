@@ -1407,6 +1407,7 @@ CASES: list[Case] = [
         control_ok=False,
     ),
     Case("GET", f"{EO}/events/{{listing_id}}/attendees", events_listing),
+    Case("GET", f"{EO}/events/{{listing_id}}/scan-log", events_listing),
     Case(
         "POST",
         f"{EO}/events/{{listing_id}}/cancel",

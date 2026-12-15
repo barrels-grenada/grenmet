@@ -2465,6 +2465,12 @@ export {
   eventsOrgRevokeScanVolunteerInviteMutationOptions,
   useEventsOrgRevokeScanVolunteerInvite,
 } from "./useEventsOrgRevokeScanVolunteerInvite.js";
+export type { EventsOrgScanLogQueryKey } from "./useEventsOrgScanLog.js";
+export {
+  eventsOrgScanLogQueryKey,
+  eventsOrgScanLogQueryOptions,
+  useEventsOrgScanLog,
+} from "./useEventsOrgScanLog.js";
 export {
   eventsPostponeEventMutationKey,
   eventsPostponeEventMutationOptions,

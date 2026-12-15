@@ -75,6 +75,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "events.door.scan",
                 "events.tickets.sell",
                 "events.settlement.view",
+                "events.scans.audit",
             }
         ),
         "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),

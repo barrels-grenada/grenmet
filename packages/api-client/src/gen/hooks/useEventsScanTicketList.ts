@@ -12,8 +12,11 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsScanTicketList } from "../clients/eventsScanTicketList.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { ScanTicketList } from "../models/ScanTicketList.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsScanTicketListStatus429 = ApiError | ErrorMessage;
 
 type EventsScanTicketListOptions = {
   body?: never;
@@ -39,7 +42,11 @@ export function eventsScanTicketListMutationOptions<TContext = unknown>(
   return mutationOptions<
     ScanTicketList,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | EventsScanTicketListStatus429
     >,
     EventsScanTicketListOptions,
     TContext
@@ -65,7 +72,11 @@ export function useEventsScanTicketList<TContext>(
     mutation?: UseMutationOptions<
       ScanTicketList,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | EventsScanTicketListStatus429
       >,
       EventsScanTicketListOptions,
       TContext
@@ -94,7 +105,11 @@ export function useEventsScanTicketList<TContext>(
   ) as UseMutationOptions<
     ScanTicketList,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | EventsScanTicketListStatus429
     >,
     EventsScanTicketListOptions,
     TContext
@@ -103,7 +118,11 @@ export function useEventsScanTicketList<TContext>(
   return useMutation<
     ScanTicketList,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | EventsScanTicketListStatus429
     >,
     EventsScanTicketListOptions,
     TContext
@@ -117,7 +136,11 @@ export function useEventsScanTicketList<TContext>(
   ) as UseMutationResult<
     ScanTicketList,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | EventsScanTicketListStatus429
     >,
     EventsScanTicketListOptions,
     TContext

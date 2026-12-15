@@ -1,12 +1,45 @@
-# Review routing for security-sensitive paths. GitHub requests the owner's
-# review on matching pull requests; it blocks merging only when a branch ruleset
-# requires code owner review (an owner setting). Last matching pattern wins.
+# Review routing and, once the owner applies the `dev` ruleset
+# (infra/github/rulesets.json: require_code_owner_review), a merge block. Every
+# path the hook treats as owner-merge (OWNER_ONLY_PATHS in
+# .claude/hooks/block-dangerous-git.mjs) is listed here, so GitHub itself
+# stops an agent (the App `barrels-factory`) merging it: ADR-0084.
+# scripts/agents/codeowners-cover.test.mjs fails when the two lists differ.
+# Last matching pattern wins; a pattern with no owner clears ownership.
+
+# Agent and editor settings, hooks, Codex rules, MCP, dev environment.
+/.claude/hooks/                  @Marcus100
+/.claude/settings.json           @Marcus100
+/.claude/settings.local.json     @Marcus100
+/.codex/                         @Marcus100
+/.agents/**/*settings*           @Marcus100
+/.devcontainer/                  @Marcus100
+/.vscode/                        @Marcus100
+/.zed/                           @Marcus100
+/.mcp.json                       @Marcus100
+
+# CI, repository rules, git hooks, secret scanning.
 /.github/                        @Marcus100
-/.github/workflows/              @Marcus100
-/scripts/guardrails/             @Marcus100
-/infra/                          @Marcus100
+/.husky/                         @Marcus100
+/.gitleaks.toml                  @Marcus100
+CODEOWNERS                       @Marcus100
+
+# Factory, delivery, production and operations scripts.
+/scripts/agents/                 @Marcus100
+/scripts/ci/                     @Marcus100
 /scripts/production/             @Marcus100
-/apps/api/fastapi/src/auth/      @Marcus100
-/apps/api/fastapi/src/payments/  @Marcus100
-/apps/api/fastapi/alembic/       @Marcus100
-/packages/auth/                  @Marcus100
+/scripts/ops/                    @Marcus100
+/scripts/monitoring/             @Marcus100
+/scripts/verification/           @Marcus100
+/scripts/verification/e2e-api.sh
+/infra/                          @Marcus100
+
+# Guardrail scripts (their tests are in the review lane, so not owned).
+/scripts/guardrails/             @Marcus100
+/scripts/guardrails/**/*.test.mjs
+
+# Workspace, dependency and lock files.
+/package.json                    @Marcus100
+/pnpm-lock.yaml                  @Marcus100
+/pnpm-workspace.yaml             @Marcus100
+/.npmrc                          @Marcus100
+/skills-lock.json                @Marcus100

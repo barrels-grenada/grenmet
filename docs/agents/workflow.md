@@ -195,6 +195,32 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
 - Owner-merge PRs: `land.mjs` prints `OWNER-MERGE` and refuses. Give the owner
   `gh pr merge <n> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>`.
 
+**Agents act on GitHub as the App `barrels-factory`, not as the owner
+(ADR-0084, #3985).** On a machine that has the App key, run every PR, comment,
+issue and merge into `dev` through `scripts/agents/gh-as-app` instead of bare
+`gh`: `scripts/agents/gh-as-app pr create ...`,
+`scripts/agents/gh-as-app pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`.
+It mints a one-hour installation token (`scripts/agents/app-token.mjs`), caches
+it at `~/.cache/grenmet-factory/` (mode 0600, reused until 5 minutes before
+expiry) and runs `gh` with it. With no key it warns on stderr and runs plain
+`gh` with the owner's login. Inline `GH_TOKEN=$(node scripts/agents/app-token.mjs) gh ...`
+also works, but the hook refuses a `GH_TOKEN=` prefix on some shapes, so prefer
+the wrapper. Once the owner applies the `dev` ruleset, GitHub requires the
+owner's review for every owner-merge path (`.github/CODEOWNERS` lists them), so
+an App-authored PR that touches one cannot merge until the owner does.
+- **Rollback:** `export GRENMET_FACTORY_APP=off` (the wrapper then uses plain
+  `gh`), or delete the cache (`rm -r ~/.cache/grenmet-factory`) to force a fresh
+  token, or move the key away (`~/.config/grenmet-factory/barrels-factory.pem`)
+  and every caller falls back to the owner's `gh` login. If the App is
+  suspended, agents fall back the same way with a warning.
+- **Key rotation:** in the App settings (organisation, Developer settings) the
+  owner generates a new private key, writes it to
+  `~/.config/grenmet-factory/barrels-factory.pem` (mode 0600, outside every repo,
+  never printed or committed), deletes the old key in the App settings, then
+  runs `rm -r ~/.cache/grenmet-factory`. Do this at once if a key or token
+  leaks; a leaked token also dies within the hour. The same file pair is copied
+  to the Marcus200 account by the owner.
+
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 

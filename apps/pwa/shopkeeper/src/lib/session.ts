@@ -5,8 +5,8 @@
 // - The session token lives in localStorage under one key (ADR-0086, owner
 //   decision 11 Dec 2026: not tab-close), so a reload or a restart of the
 //   home-screen app keeps the person signed in. The server ends it at its
-//   limits (Shop Keeper: 24 hours at most, 4 idle, #3630), and every
-//   refresh replaces it.
+//   limits (the everyday rule, or the privileged rule for a privileged
+//   person; no cap of its own, #3757), and every refresh replaces it.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
 // - Nothing else goes in localStorage, and nothing in IndexedDB, a cache or a URL.

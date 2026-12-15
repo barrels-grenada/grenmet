@@ -7,7 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { json, ORIGIN, routeFetch } from "@/test/organiser-fetch";
+import { countCalls, json, ORIGIN, routeFetch } from "@/test/organiser-fetch";
 import { DEVICE_KEY, INVITE_KEY, inviteFromFragment } from "@/volunteer/invite";
 import { VolunteerApp } from "@/volunteer/volunteer-app";
 
@@ -65,9 +65,12 @@ describe("VolunteerApp", () => {
     unmount();
     visit("");
     render(<VolunteerApp apiOrigin={ORIGIN} />);
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
-    const first = spy.mock.calls.at(0)?.at(0) as Request;
-    const second = spy.mock.calls.at(1)?.at(0) as Request;
+    await waitFor(() => expect(countCalls(spy, OPEN)).toBe(2));
+    const opens = spy.mock.calls
+      .map(([call]) => call as Request)
+      .filter((call) => new URL(call.url).pathname.endsWith("/open"));
+    const first = opens.at(0) as Request;
+    const second = opens.at(1) as Request;
     expect(second.headers.get("X-Scan-Device")).toBe(
       first.headers.get("X-Scan-Device")
     );
@@ -104,7 +107,7 @@ describe("VolunteerApp", () => {
     expect(window.localStorage.getItem(INVITE_KEY)).toBe(SECRET);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Harbour Night Market")).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(countCalls(spy, OPEN)).toBe(2);
   });
 
   it("asks for a link when there is none", async () => {

@@ -191,10 +191,10 @@ async def revoke_invite(
     return scan_schemas.VolunteerInviteRevoked(invite_id=invite.id, revoked=True)
 
 
-async def open_session(
-    db: AsyncSession, *, token: str, device_id: str
-) -> scan_schemas.VolunteerSession:
-    """Open or re-open the volunteer's job. The first device binds; others are refused."""
+async def _live_row(
+    db: AsyncSession, token: str
+) -> tuple[ScanVolunteerInvite, ScanJob, Listing]:
+    """The invite behind a secret, 410 when unknown, revoked or past its access time."""
     row = (
         await db.execute(
             select(ScanVolunteerInvite, ScanJob, Listing)
@@ -206,12 +206,33 @@ async def open_session(
     if row is None:
         raise EventsGrantGone()
     invite, job, listing = row
+    if invite.revoked_at is not None or invite.access_expires_at <= utc_now():
+        raise EventsGrantGone()
+    return invite, job, listing
+
+
+async def authenticate(
+    db: AsyncSession, *, token: str, device_id: str
+) -> tuple[ScanVolunteerInvite, ScanJob, Listing]:
+    """The volunteer on a call after the link was opened: live invite and the device
+    that bound it. Revoked, expired and unknown answer 410; an unbound link or another
+    device answers 403. The job may have ended (late sync of earlier scans is judged
+    by the ledger)."""
+    invite, job, listing = await _live_row(db, token)
+    if invite.device_hash is None or invite.device_hash != hash_secret(device_id):
+        raise EventsForbidden(
+            "This link is not open on this device", code="SCAN_DEVICE_MISMATCH"
+        )
+    return invite, job, listing
+
+
+async def open_session(
+    db: AsyncSession, *, token: str, device_id: str
+) -> scan_schemas.VolunteerSession:
+    """Open or re-open the volunteer's job. The first device binds; others are refused."""
+    invite, job, listing = await _live_row(db, token)
     now = utc_now()
-    if (
-        invite.revoked_at is not None
-        or invite.access_expires_at <= now
-        or job.state != "open"
-    ):
+    if job.state != "open":
         raise EventsGrantGone()
     device_hash = hash_secret(device_id)
     if invite.device_hash is None:

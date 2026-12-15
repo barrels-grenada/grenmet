@@ -4,11 +4,17 @@ import { browserLocalStorage } from "@/organiser/session";
 import { ALERT, BUTTON_SECONDARY, NOTE, PAGE } from "@/organiser/styles";
 import { deviceId, forgetInvite, takeInvite } from "@/volunteer/invite";
 import { openVolunteer, type VolunteerProblem } from "@/volunteer/open-api";
+import type { Credential } from "@/volunteer/sync-api";
+import { VolunteerScanner } from "@/volunteer/volunteer-scanner";
 
 type Phase =
   | { readonly kind: "no-link" }
   | { readonly kind: "opening" }
-  | { readonly kind: "opened"; readonly session: VolunteerSession }
+  | {
+      readonly kind: "opened";
+      readonly credential: Credential;
+      readonly session: VolunteerSession;
+    }
   | { readonly kind: "refused"; readonly problem: VolunteerProblem };
 
 const WORDS: Record<VolunteerProblem, { body: string; title: string }> = {
@@ -61,9 +67,14 @@ export function VolunteerApp({ apiOrigin }: VolunteerAppProps) {
     }
     setPhase({ kind: "opening" });
     const storage = browserLocalStorage();
-    const outcome = await openVolunteer(apiOrigin, held, deviceId(storage));
+    const device = deviceId(storage);
+    const outcome = await openVolunteer(apiOrigin, held, device);
     if (outcome.ok) {
-      setPhase({ kind: "opened", session: outcome.session });
+      setPhase({
+        kind: "opened",
+        session: outcome.session,
+        credential: { apiOrigin, device, secret: held },
+      });
       return;
     }
     // A link that is spent or useless is forgotten. Another phone's link, no
@@ -98,6 +109,14 @@ export function VolunteerApp({ apiOrigin }: VolunteerAppProps) {
     );
   }
 
+  function stopped(problem: "gone" | "other-device") {
+    if (problem === "gone") {
+      forgetInvite(browserLocalStorage());
+      secret.current = null;
+    }
+    setPhase({ kind: "refused", problem });
+  }
+
   function forget() {
     forgetInvite(browserLocalStorage());
     secret.current = null;
@@ -107,7 +126,7 @@ export function VolunteerApp({ apiOrigin }: VolunteerAppProps) {
   return (
     <main className={PAGE}>
       <Heading />
-      <Body onRetry={open} phase={phase} />
+      <Body onRetry={open} onStopped={stopped} phase={phase} />
       {phase.kind === "no-link" || phase.kind === "opening" ? null : (
         <button className={BUTTON_SECONDARY} onClick={forget} type="button">
           Forget this link
@@ -126,9 +145,11 @@ function Heading() {
 function Body({
   phase,
   onRetry,
+  onStopped,
 }: {
   readonly phase: Phase;
   readonly onRetry: () => void;
+  readonly onStopped: (problem: "gone" | "other-device") => void;
 }) {
   switch (phase.kind) {
     case "no-link":
@@ -146,14 +167,11 @@ function Body({
       );
     case "opened":
       return (
-        <section className="flex flex-col gap-2" role="status">
-          <p className="text-lg font-semibold break-words">
-            {phase.session.event_title}
-          </p>
-          <p className={NOTE}>
-            Link open. This phone is now set up to help at this event.
-          </p>
-        </section>
+        <VolunteerScanner
+          credential={phase.credential}
+          onStopped={onStopped}
+          session={phase.session}
+        />
       );
     case "refused": {
       const words = WORDS[phase.problem];

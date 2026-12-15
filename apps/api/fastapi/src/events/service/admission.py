@@ -41,7 +41,7 @@ async def _door_listing(
     return listing
 
 
-async def _names(
+async def profile_names(
     db: AsyncSession, user_ids: set[uuid.UUID | None]
 ) -> dict[uuid.UUID, str]:
     user_ids = {value for value in user_ids if value is not None}
@@ -59,7 +59,7 @@ def _grenada_clock(moment: datetime) -> str:
     return moment.replace(tzinfo=UTC).astimezone(GRENADA).strftime("%H:%M")
 
 
-def _holder_name(
+def holder_name(
     ticket: Ticket,
     view: buyer_contacts.BuyerView,
     names: dict[uuid.UUID, str],
@@ -138,7 +138,7 @@ async def admit_ticket(
         select(Admission).where(Admission.ticket_id == ticket.id)
     )
     if existing is not None:
-        names = await _names(db, {ticket.user_id, existing.admitted_by})
+        names = await profile_names(db, {ticket.user_id, existing.admitted_by})
         erased = await buyer_contacts.erased_accounts(
             db, organisation_id, [ticket.user_id]
         )
@@ -151,7 +151,7 @@ async def admit_ticket(
                 tier.name,
                 existing,
                 names,
-                holder=_holder_name(ticket, view, names, erased),
+                holder=holder_name(ticket, view, names, erased),
                 repeat=True,
             )
         who = names.get(existing.admitted_by, "door staff")
@@ -191,14 +191,14 @@ async def admit_ticket(
         },
     )
     await db.commit()
-    names = await _names(db, {ticket.user_id, user.id})
+    names = await profile_names(db, {ticket.user_id, user.id})
     erased = await buyer_contacts.erased_accounts(db, organisation_id, [ticket.user_id])
     return _result(
         ticket,
         tier.name,
         admission,
         names,
-        holder=_holder_name(ticket, view, names, erased),
+        holder=holder_name(ticket, view, names, erased),
         repeat=False,
     )
 
@@ -242,7 +242,7 @@ async def manifest(
         )
         or 0
     )
-    names = await _names(db, {row[0].user_id for row in rows})
+    names = await profile_names(db, {row[0].user_id for row in rows})
     organisation_id = await buyer_contacts.organisation_for_listing(db, listing.id)
     contacts = await buyer_contacts.load_buyer_contacts(
         db, organisation_id, [row[3] for row in rows]
@@ -257,7 +257,7 @@ async def manifest(
             schemas.ManifestRow(
                 ticket_id=row[0].id,
                 code=tickets.display_code(row[0].code),
-                holder_name=_holder_name(
+                holder_name=holder_name(
                     row[0],
                     buyer_contacts.buyer_view(row[3], contacts, erased),
                     names,

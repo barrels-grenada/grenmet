@@ -100,6 +100,7 @@ ScanRefusal = Literal[
     "ticket_cancelled",
     "job_ended",
     "scanned_after_end",
+    "access_ended",
 ]
 
 
@@ -189,3 +190,25 @@ class VolunteerSession(BaseModel):
         description="This job's own HMAC key, unpadded URL-safe base64."
     )
     token_format: ScanTokenFormat
+
+
+class GuestSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=80)
+
+
+class GuestSearchResult(BaseModel):
+    """One guest a volunteer found by name: a short name, the ticket code and its
+    signed token (under the volunteer's own key), and whether it is admitted. No
+    phone, email, tier or order."""
+
+    name: str = Field(description="First name and last initial, e.g. 'Ann B.'")
+    code: str
+    token: str
+    admitted: bool
+
+
+class GuestSearchResponse(BaseModel):
+    results: list[GuestSearchResult]
+    truncated: bool = Field(
+        description="More guests matched than are shown; type more of the name."
+    )

@@ -342,6 +342,15 @@ the secret is shown once) and
 `POST /events/org/events/{listing_id}/scan-volunteer-invites/{invite_id}/revoke`,
 both under the door key. All three are new, so nothing breaks.
 
+The same credential (headers, no account) also works on three more routes (added
+15 Dec 2026, #4003): `POST /events/scan-volunteer/ticket-list` (codes, tokens under
+the invite's own key and an admitted flag; 60 a minute), `POST /events/scan-volunteer/scans`
+(the door ledger, same outcomes as staff sync, up to 500 scans; 120 a minute) and
+`POST /events/scan-volunteer/guest-search` (body `{query}`, 3 or more characters; up to
+10 results of a short name such as "Ann B.", code, token and admitted flag, no contact
+details; 60 a minute). The device must already be bound (otherwise 403); a revoked or
+expired link is 410 on the next call. Every other route refuses the headers.
+
 ## Public flight board
 
 `GET /api/v1/flights/board?airport=TGPY&board=arrivals|departures`

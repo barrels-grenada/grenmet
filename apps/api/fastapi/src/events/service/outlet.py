@@ -41,7 +41,7 @@ from ..models import (
 )
 from ..transitions import ListingStatus, TicketStatus
 from . import holds
-from .admission import _door_listing, _names
+from .admission import _door_listing, profile_names
 from .common import GRENADA, _naive_utc, _pairs
 
 OUTLET_RECENT_SALES = 100
@@ -132,7 +132,7 @@ async def till_views(
     db: AsyncSession, tills: list[TillSession]
 ) -> list[schemas.TillPublic]:
     stats = await _till_stats(db, [till.id for till in tills])
-    names = await _names(db, {till.staff_id for till in tills})
+    names = await profile_names(db, {till.staff_id for till in tills})
     views: list[schemas.TillPublic] = []
     for till in tills:
         sales, sold, collected, refunded = stats.get(till.id, (0, 0, 0, 0))
@@ -287,7 +287,7 @@ async def refund_views(
         )
     ).all()
     detail = {row[0]: (row[1], row[2]) for row in rows}
-    names = await _names(db, {refund.refunded_by for refund in refunds})
+    names = await profile_names(db, {refund.refunded_by for refund in refunds})
     return [
         schemas.RefundPublic(
             id=refund.id,
@@ -365,7 +365,7 @@ async def sale_views(
                 ),
             )
         )
-    names = await _names(db, {order.sold_by for order in orders})
+    names = await profile_names(db, {order.sold_by for order in orders})
     return [
         schemas.OutletSale(
             order_id=order.id,

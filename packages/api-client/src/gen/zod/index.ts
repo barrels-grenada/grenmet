@@ -6501,6 +6501,47 @@ export {
   eventsUpdateSuggestionStatus422Schema,
   eventsUpdateSuggestionStatus429Schema,
 } from "./eventsUpdateSuggestionSchema.js";
+export {
+  eventsVolunteerGuestSearchBodySchema,
+  eventsVolunteerGuestSearchErrorSchema,
+  eventsVolunteerGuestSearchHeadersSchema,
+  eventsVolunteerGuestSearchHeaderXScanDeviceSchema,
+  eventsVolunteerGuestSearchHeaderXScanInviteSchema,
+  eventsVolunteerGuestSearchResponseSchema,
+  eventsVolunteerGuestSearchStatus200Schema,
+  eventsVolunteerGuestSearchStatus401Schema,
+  eventsVolunteerGuestSearchStatus403Schema,
+  eventsVolunteerGuestSearchStatus410Schema,
+  eventsVolunteerGuestSearchStatus422Schema,
+  eventsVolunteerGuestSearchStatus429Schema,
+} from "./eventsVolunteerGuestSearchSchema.js";
+export {
+  eventsVolunteerScanSyncBodySchema,
+  eventsVolunteerScanSyncErrorSchema,
+  eventsVolunteerScanSyncHeadersSchema,
+  eventsVolunteerScanSyncHeaderXScanDeviceSchema,
+  eventsVolunteerScanSyncHeaderXScanInviteSchema,
+  eventsVolunteerScanSyncResponseSchema,
+  eventsVolunteerScanSyncStatus200Schema,
+  eventsVolunteerScanSyncStatus401Schema,
+  eventsVolunteerScanSyncStatus403Schema,
+  eventsVolunteerScanSyncStatus410Schema,
+  eventsVolunteerScanSyncStatus422Schema,
+  eventsVolunteerScanSyncStatus429Schema,
+} from "./eventsVolunteerScanSyncSchema.js";
+export {
+  eventsVolunteerTicketListErrorSchema,
+  eventsVolunteerTicketListHeadersSchema,
+  eventsVolunteerTicketListHeaderXScanDeviceSchema,
+  eventsVolunteerTicketListHeaderXScanInviteSchema,
+  eventsVolunteerTicketListResponseSchema,
+  eventsVolunteerTicketListStatus200Schema,
+  eventsVolunteerTicketListStatus401Schema,
+  eventsVolunteerTicketListStatus403Schema,
+  eventsVolunteerTicketListStatus410Schema,
+  eventsVolunteerTicketListStatus422Schema,
+  eventsVolunteerTicketListStatus429Schema,
+} from "./eventsVolunteerTicketListSchema.js";
 export { exportFormatSchema } from "./exportFormatSchema.js";
 export { externalCalendarFeedCreateSchema } from "./externalCalendarFeedCreateSchema.js";
 export { externalCalendarFeedPublicSchema } from "./externalCalendarFeedPublicSchema.js";
@@ -6662,6 +6703,9 @@ export { groupDetailSchema } from "./groupDetailSchema.js";
 export { groupMemberPublicPropertiesRoleEnumSchema } from "./groupMemberPublicPropertiesRoleEnumSchema.js";
 export { groupMemberPublicSchema } from "./groupMemberPublicSchema.js";
 export { groupSummarySchema } from "./groupSummarySchema.js";
+export { guestSearchRequestSchema } from "./guestSearchRequestSchema.js";
+export { guestSearchResponseSchema } from "./guestSearchResponseSchema.js";
+export { guestSearchResultSchema } from "./guestSearchResultSchema.js";
 export { guidanceCatalogueSchema } from "./guidanceCatalogueSchema.js";
 export { guidanceDecisionSchema } from "./guidanceDecisionSchema.js";
 export { guidanceFactPropertiesKeyEnumSchema } from "./guidanceFactPropertiesKeyEnumSchema.js";

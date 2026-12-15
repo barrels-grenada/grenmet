@@ -10,6 +10,7 @@ export const scanResultPropertiesReasonAnyOfEnum = {
   ticket_cancelled: "ticket_cancelled",
   job_ended: "job_ended",
   scanned_after_end: "scanned_after_end",
+  access_ended: "access_ended",
 } as const;
 
 export type ScanResultPropertiesReasonAnyOfEnum =

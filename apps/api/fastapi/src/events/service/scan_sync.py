@@ -30,7 +30,14 @@ from ..exceptions import (
     EventsNotFound,
     EventsScanJobEnded,
 )
-from ..models import Admission, Listing, Organiser, ScanJob, Ticket
+from ..models import (
+    Admission,
+    Listing,
+    Organiser,
+    ScanJob,
+    ScanVolunteerInvite,
+    Ticket,
+)
 from ..transitions import TicketStatus
 from . import scan_jobs
 
@@ -58,7 +65,14 @@ async def ticket_list(
 ) -> scan_schemas.ScanTicketList:
     """Valid tickets of the job's event only, as code, token and admitted flag."""
     job = await _open_job(db, job_id, user_id)
-    key = scan_keys.derive_job_key(job.id)
+    return await ticket_list_for(db, job, scan_keys.derive_job_key(job.id))
+
+
+async def ticket_list_for(
+    db: AsyncSession, job: ScanJob, key: bytes
+) -> scan_schemas.ScanTicketList:
+    """The job's list with every token signed under ``key`` (the job key, or a
+    volunteer invite's own key)."""
     rows = (
         await db.execute(
             select(Ticket.code, Admission.id)
@@ -132,14 +146,31 @@ def _refused(
     )
 
 
-async def _admit_one(
+async def admit_one(
     db: AsyncSession,
     *,
     job_id: uuid.UUID,
     user_id: uuid.UUID,
     key: bytes,
     scan: scan_schemas.ScanSubmission,
+    invite_id: uuid.UUID | None = None,
 ) -> scan_schemas.ScanResult:
+    """``user_id`` is the admitting actor: the account, or for a volunteer the invite
+    id (no account). A volunteer scan also needs its invite live, read under a share
+    lock (revoke takes it ``FOR UPDATE``), so a revoke cannot interleave."""
+    if invite_id is not None:
+        invite = await db.scalar(
+            select(ScanVolunteerInvite)
+            .where(ScanVolunteerInvite.id == invite_id)
+            .with_for_update(read=True, of=ScanVolunteerInvite)
+        )
+        if (
+            invite is None
+            or invite.revoked_at is not None
+            or invite.access_expires_at <= utc_now()
+        ):
+            await db.rollback()
+            return _refused(scan.client_id, "access_ended")
     job = await db.scalar(
         select(ScanJob)
         .where(ScanJob.id == job_id)
@@ -241,7 +272,7 @@ async def _admit_one(
     )
     await activity.record(
         db,
-        actor_id=user_id,
+        actor_id=None if invite_id is not None else user_id,
         action="ticket.admitted",
         entity_type="listing",
         entity_id=str(listing.id),
@@ -250,6 +281,7 @@ async def _admit_one(
             "ticket_id": str(ticket.id),
             "method": method,
             "scan_job_id": str(job.id),
+            **({"invite_id": str(invite_id)} if invite_id is not None else {}),
         },
     )
     at = admission.admitted_at
@@ -270,7 +302,7 @@ async def sync_scans(
     key = scan_keys.derive_job_key(job.id)
     await db.rollback()  # release the read; each scan is its own transaction
     results = [
-        await _admit_one(db, job_id=job_id, user_id=user_id, key=key, scan=scan)
+        await admit_one(db, job_id=job_id, user_id=user_id, key=key, scan=scan)
         for scan in body.scans
     ]
     return scan_schemas.ScanSyncResult(job_id=job_id, results=results)

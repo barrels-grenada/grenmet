@@ -12,4 +12,5 @@ export const scanResultPropertiesReasonAnyOfEnumSchema = z.enum([
   "ticket_cancelled",
   "job_ended",
   "scanned_after_end",
+  "access_ended",
 ]);

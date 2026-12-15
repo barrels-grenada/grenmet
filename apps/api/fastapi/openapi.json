@@ -79091,6 +79091,368 @@
         }
       }
     },
+    "/api/v1/events/scan-volunteer/ticket-list": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Download a volunteer's signed ticket list",
+        "description": "Codes and tokens signed under the volunteer's own key, with whether each is admitted. No names. Needs the headers of /open and the device that opened the link; revoked or expired answers 410, another device 403.",
+        "operationId": "eventsVolunteerTicketList",
+        "parameters": [
+          {
+            "name": "X-Scan-Invite",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Invite"
+            }
+          },
+          {
+            "name": "X-Scan-Device",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Device"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanTicketList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link is open on another device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is unknown, expired, revoked or its event ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsvolunteerticketlist"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/scan-volunteer/scans": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Sync a volunteer's queued scans to the door ledger",
+        "description": "As the staff sync (same ledger and outcomes), authenticated by the invite headers. A revoked or expired link answers 410 and the device clears its list; a scan that meets a revoke mid-call is refused access_ended.",
+        "operationId": "eventsVolunteerScanSync",
+        "parameters": [
+          {
+            "name": "X-Scan-Invite",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Invite"
+            }
+          },
+          {
+            "name": "X-Scan-Device",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Device"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanSyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanSyncResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link is open on another device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is unknown, expired, revoked or its event ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsvolunteerscansync"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/scan-volunteer/guest-search": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Find a guest by name for a volunteer",
+        "description": "Up to 10 valid tickets of the volunteer's event whose holder name contains the query (at least 3 characters). Each result is a short name, the code, a token and the admitted flag: no phone, email, tier or order. POST so the name is never in a URL or log.",
+        "operationId": "eventsVolunteerGuestSearch",
+        "parameters": [
+          {
+            "name": "X-Scan-Invite",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Invite"
+            }
+          },
+          {
+            "name": "X-Scan-Device",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Device"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link is open on another device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is unknown, expired, revoked or its event ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsvolunteerguestsearch"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/onboarding/accounts": {
       "post": {
         "tags": [
@@ -129140,6 +129502,73 @@
         ],
         "title": "GroupSummary"
       },
+      "GuestSearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Query"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "GuestSearchRequest"
+      },
+      "GuestSearchResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/GuestSearchResult"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "description": "More guests matched than are shown; type more of the name."
+          }
+        },
+        "type": "object",
+        "required": [
+          "results",
+          "truncated"
+        ],
+        "title": "GuestSearchResponse"
+      },
+      "GuestSearchResult": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "First name and last initial, e.g. 'Ann B.'"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "admitted": {
+            "type": "boolean",
+            "title": "Admitted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "code",
+          "token",
+          "admitted"
+        ],
+        "title": "GuestSearchResult",
+        "description": "One guest a volunteer found by name: a short name, the ticket code and its\nsigned token (under the volunteer's own key), and whether it is admitted. No\nphone, email, tier or order."
+      },
       "GuidanceCatalogue": {
         "properties": {
           "enabled": {
@@ -176245,7 +176674,8 @@
           "wrong_event",
           "ticket_cancelled",
           "job_ended",
-          "scanned_after_end"
+          "scanned_after_end",
+          "access_ended"
         ]
       },
       "SectorOutlookItemPropertiesSourceEnum": {

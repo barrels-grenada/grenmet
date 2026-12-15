@@ -1,7 +1,7 @@
 name: Backup Stale Alert
 
 # Daytime check (issue 2443): the nightly Database Backup can be dropped by GitHub
-# scheduling, and the deploy gate then blocks the 21:00 release. This runs
+# scheduling, and the deploy gate then blocks the next release. This runs
 # scripts/production/backup-gate.py with a 20 hour limit; when any production
 # database is older it dispatches Database Backup, opens (or comments on) an issue and
 # comments on the factory-landed issue so the owner's phone is alerted (issue 3926).

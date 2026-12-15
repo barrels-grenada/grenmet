@@ -57,54 +57,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 United Nations Office for the Coordination of Humanitarian Affairs (OCHA)
 (https://www.unocha.org)
 --------------------------------------------------------------------------------
-# OCHA Humanitarian Icons
-Icon library: https://brand.unocha.org/d/xEPytAUjC3sH/icons
+(Upstream also carries OCHA and Font Awesome icon licences. No icon is copied here,
+so those sections are left out; see the upstream LICENSE if icons are added later.)
 
-The OCHA Humanitarian Icons are published by OCHA and made freely available for
-humanitarian use. Icons listed in mapping.py::OCHA_SOURCED are derived from this set,
-modified only by recolouring to fill="currentColor".
-
-Attribution is requested. Where possible, credit as:
-
-    Source: OCHA
-
-Questions and additional formats: ochavisual@un.org
-
---------------------------------------------------------------------------------
-Fonticons, Inc. (https://fontawesome.com)
---------------------------------------------------------------------------------
-# Font Awesome Free License
-Font Awesome Free is free, open source, and GPL friendly. You can use it for
-commercial projects, open source projects, or really almost whatever you want.
-Full Font Awesome Free license: https://fontawesome.com/license/free.
-
-cap-oet distributes Font Awesome icons as SVG only. It does not ship Font Awesome
-web/desktop font files, JavaScript, or CSS. Accordingly the CC BY 4.0 icon license
-below is the one that applies to this distribution; the SIL OFL font license does not,
-as no fonts are included.
-
---------------------------------------------------------------------------------
-# Icons: CC BY 4.0 License (https://creativecommons.org/licenses/by/4.0/)
-The Font Awesome Free download is licensed under a Creative Commons
-Attribution 4.0 International License and applies to all icons packaged
-as SVG and JS file types.
-
-Copyright (c) 2025 Fonticons, Inc. (https://fontawesome.com)
-
-Icons listed in mapping.py::FA_SOURCED are derived from Font Awesome Free (solid),
-modified by recolouring to fill="currentColor" and normalising into a 48x48 viewBox.
-
---------------------------------------------------------------------------------
-# Attribution
-Attribution is required by the CC BY license. Font Awesome asks that attribution
-comments embedded in their files not be actively removed. cap-oet normalises the icon
-markup for use in an SVG sprite, so attribution is instead recorded here, in NOTICE,
-and per-icon in mapping.py::FA_SOURCED, which names the exact Font Awesome icon each
-OET code is derived from.
-
---------------------------------------------------------------------------------
-OASIS Open (https://www.oasis-open.org)
---------------------------------------------------------------------------------
 # OASIS Event Terms List (OET v1.2)
 The event codes, terms, groupings and CAP categories in
 src/cap_oet/data/oet_v1_2.py are adapted from the OASIS Common Alerting Protocol

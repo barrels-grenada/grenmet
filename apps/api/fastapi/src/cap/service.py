@@ -967,9 +967,17 @@ async def _with_flagged_event_terms(
     session: AsyncSession, public: CapAlertPublic
 ) -> CapAlertPublic:
     """Add the OASIS event terms when ``cap-oasis-event-terms`` is on; else unchanged."""
-    if not await is_flag_enabled(session, CAP_OASIS_EVENT_TERMS):
+    # Never let a flag or mapping problem block a cancel or an emergency publish: a
+    # false warning must stay cancellable. The lookup runs in a savepoint so a database
+    # error cannot abort the publish transaction. The log holds no alert content.
+    try:
+        async with session.begin_nested():
+            if not await is_flag_enabled(session, CAP_OASIS_EVENT_TERMS):
+                return public
+        return with_event_terms(public)
+    except Exception:
+        logger.exception("cap event terms skipped: flag or mapping failed")
         return public
-    return with_event_terms(public)
 
 
 async def _publish(

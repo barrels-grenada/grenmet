@@ -3,6 +3,7 @@
 import re
 from typing import Any, cast
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import service as cap_service
@@ -19,8 +20,8 @@ from src.cap.event_terms import (
     OET_TERM_BY_CODE,
     OET_VALUE_NAME,
 )
-from src.cap.models import CapSnapshot
-from src.cap.schemas import CapAlertCreate, CapPublishAction
+from src.cap.models import CapLifecycleState, CapSnapshot
+from src.cap.schemas import CapAlertAction, CapAlertCreate, CapPublishAction
 from src.cap.xsd import cap_schema_errors
 from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
@@ -144,3 +145,34 @@ async def test_flag_on_keeps_a_code_the_forecaster_already_set(
 async def test_a_disabled_flag_row_is_off(db_async: AsyncSession) -> None:
     await set_flag(db_async, CAP_OASIS_EVENT_TERMS, enabled=False)
     assert "eventCode" not in await _publish_xml(db_async, "Hail")
+
+
+async def test_a_failing_flag_lookup_never_blocks_a_cancel(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _policy(db_async)
+    admin = await make_user(db_async, superuser=True)
+    alert = await cap_service.create_alert(
+        session=db_async,
+        current_user=admin,
+        payload=CapAlertCreate.model_validate(_VALID_PAYLOAD_DICT),
+    )
+    await _approve(db_async, admin, alert.id)
+    await cap_service.publish_alert(
+        session=db_async,
+        current_user=admin,
+        alert_id=alert.id,
+        payload=CapPublishAction(),
+    )
+
+    async def broken(*_args: object, **_kwargs: object) -> bool:
+        raise RuntimeError("flag store unavailable")
+
+    monkeypatch.setattr(cap_service, "is_flag_enabled", broken)
+    cancelled = await cap_service.cancel_alert(
+        session=db_async,
+        current_user=admin,
+        alert_id=alert.id,
+        payload=CapAlertAction(note="false alarm"),
+    )
+    assert cancelled.lifecycle_state == CapLifecycleState.CANCELLED

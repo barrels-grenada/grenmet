@@ -417,6 +417,7 @@ StationSchedule = Literal["automatic", "manual", "hybrid"]
 STATION_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 # WMO-No. 1192 WIGOS identifier: 0-<issuer>-<issue number>-<local identifier>.
 WIGOS_ID_PATTERN = r"^0-\d{1,5}-\d{1,5}-[A-Za-z0-9]{1,16}$"
+AERODROME_ICAO_PATTERN = r"^[A-Z]{4}$"
 ALL_HOURS = list(range(24))
 UtcHour = Annotated[int, Field(ge=0, le=23)]
 
@@ -428,6 +429,11 @@ class StationRecord(BaseModel):
     name: str | None = None
     wigos_id: str | None = Field(
         default=None, description="WIGOS identifier, for example 0-20000-0-78958."
+    )
+    aerodrome_icao: str | None = Field(
+        default=None,
+        description="ICAO location indicator of the station's aerodrome, used in the "
+        "METAR the register builds; null uses the default TGPY.",
     )
     source_kind: StationSourceKind = Field(
         description="`manual` observer station or `automatic` weather station."
@@ -454,6 +460,7 @@ class StationCreate(BaseModel):
     station_id: str = Field(pattern=STATION_ID_PATTERN)
     name: str | None = Field(default=None, min_length=1, max_length=200)
     wigos_id: str | None = Field(default=None, pattern=WIGOS_ID_PATTERN)
+    aerodrome_icao: str | None = Field(default=None, pattern=AERODROME_ICAO_PATTERN)
     source_kind: StationSourceKind
     manual_hours_utc: list[UtcHour] | None = Field(
         default=None,
@@ -468,6 +475,7 @@ class StationUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     wigos_id: str | None = Field(default=None, pattern=WIGOS_ID_PATTERN)
+    aerodrome_icao: str | None = Field(default=None, pattern=AERODROME_ICAO_PATTERN)
     source_kind: StationSourceKind | None = None
     manual_hours_utc: list[UtcHour] | None = Field(default=None, max_length=24)
     active: bool | None = None

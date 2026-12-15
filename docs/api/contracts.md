@@ -3038,7 +3038,9 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   and after). The WIS2 publish gate refuses an inactive station. 78958 stays the
   manual station; the automatic station is added here once GMS confirms its WIGOS
   identifier (migration `eregister_0007`, additive). A `wigos_id` is set once and never
-  changed; 78958 can only be renamed.
+  changed; 78958 can only be renamed. An optional `aerodrome_icao` (four capital letters,
+  null allowed; migration `eregister_0010`, 78958 seeded `TGPY`) is the aerodrome in the
+  METAR `validate-synop` returns as `expected_metar`; unset uses `TGPY`.
 - *Special groups and listings.* Typed `s3_special_phenomena` groups are sent in the
   order keyed, after the gust and `s3_group_909` built from their own fields; a typed
   group with the same 9SpSp prefix as one of those is dropped and warns

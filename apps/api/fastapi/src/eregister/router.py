@@ -245,7 +245,7 @@ async def validate_synop_observation(
             register, body.workbook.station_id, body.observed_at
         )
     )
-    issues, decoded = rules.validate_synop(workbook, station, history)
+    issues, decoded, want = rules.validate_synop_expected(workbook, station, history)
     if body.observed_at is not None:
         issues = [*issues, *rules.check_observation_time(workbook, body.observed_at)]
     valid = all(issue.severity != "error" for issue in issues)
@@ -254,7 +254,18 @@ async def validate_synop_observation(
         issues=issues,
         normalized=workbook,
         decoded=decoded,
-        expected_metar=None if decoded.is_nil_report else metar.text(workbook, decoded),
+        expected_metar=(
+            None
+            if want is None
+            else metar.text(
+                workbook,
+                decoded,
+                aerodrome=await registry.aerodrome_for(
+                    register, body.workbook.station_id
+                ),
+                want=want,
+            )
+        ),
     )
 
 

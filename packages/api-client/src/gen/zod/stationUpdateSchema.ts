@@ -25,6 +25,12 @@ export const stationUpdateSchema = z.object({
     ])
     .optional(),
   /**
+   * Aerodrome Icao
+   */
+  aerodrome_icao: z
+    .union([z.string().regex(/^[A-Z]{4}$/), z.null().nullable()])
+    .optional(),
+  /**
    * Source Kind
    */
   source_kind: z

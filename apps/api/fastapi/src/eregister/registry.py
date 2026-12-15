@@ -12,7 +12,7 @@ second commit (as for the pressure amounts in ``stations.py``).
 from typing import Any
 
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -23,14 +23,21 @@ from .gate import SOURCE_AUTOMATIC, SOURCE_MANUAL
 from .schemas import ALL_HOURS, StationCreate, StationRecord, StationUpdate
 
 AUDIT_ENTITY = "eregister_station"
-FIELDS = ("name", "wigos_id", "source_kind", "manual_hours_utc", "active")
+FIELDS = (
+    "name",
+    "wigos_id",
+    "aerodrome_icao",
+    "source_kind",
+    "manual_hours_utc",
+    "active",
+)
 _LIST = text(
-    "SELECT station_id, name, wigos_id, source_kind, schedule, manual_hours_utc,"
+    "SELECT station_id, name, wigos_id, aerodrome_icao, source_kind, schedule, manual_hours_utc,"
     " active, created_at, updated_at FROM observations.stations"
     " WHERE active OR CAST(:inactive AS boolean) ORDER BY station_id"
 )
 _ONE = text(
-    "SELECT station_id, name, wigos_id, source_kind, schedule, manual_hours_utc,"
+    "SELECT station_id, name, wigos_id, aerodrome_icao, source_kind, schedule, manual_hours_utc,"
     " active, created_at, updated_at FROM observations.stations"
     " WHERE station_id = :station"
 )
@@ -146,14 +153,15 @@ async def create(register: AsyncSession, data: StationCreate) -> StationRecord:
         await register.execute(
             text(
                 "INSERT INTO observations.stations (station_id, name, wigos_id,"
-                " source_kind, schedule, manual_hours_utc, active) VALUES"
-                " (:station, :name, :wigos, :kind, :schedule,"
+                " aerodrome_icao, source_kind, schedule, manual_hours_utc, active) VALUES"
+                " (:station, :name, :wigos, :aerodrome, :kind, :schedule,"
                 " CAST(:hours AS smallint[]), :active)"
             ),
             {
                 "station": data.station_id,
                 "name": data.name,
                 "wigos": data.wigos_id,
+                "aerodrome": data.aerodrome_icao,
                 "kind": data.source_kind,
                 "schedule": schedule_for(data.source_kind, hours),
                 "hours": hours,
@@ -218,6 +226,9 @@ async def update(
         raise
     name = data.name if "name" in sent else before.name
     wigos_id = data.wigos_id if "wigos_id" in sent else before.wigos_id
+    aerodrome = (
+        data.aerodrome_icao if "aerodrome_icao" in sent else before.aerodrome_icao
+    )
     source_kind = data.source_kind or before.source_kind
     active = before.active if data.active is None else data.active
     try:
@@ -238,7 +249,7 @@ async def update(
         await register.execute(
             text(
                 "UPDATE observations.stations SET name = :name, wigos_id = :wigos,"
-                " source_kind = :kind, schedule = :schedule,"
+                " aerodrome_icao = :aerodrome, source_kind = :kind, schedule = :schedule,"
                 " manual_hours_utc = CAST(:hours AS smallint[]), active = :active,"
                 " updated_at = now() WHERE station_id = :station"
             ),
@@ -246,6 +257,7 @@ async def update(
                 "station": station_id,
                 "name": name,
                 "wigos": wigos_id,
+                "aerodrome": aerodrome,
                 "kind": source_kind,
                 "schedule": schedule_for(source_kind, hours),
                 "hours": hours,
@@ -289,3 +301,17 @@ async def record_change(
         changes=changes,
     )
     await app_session.commit()
+
+
+async def aerodrome_for(
+    register: AsyncSession | None, station_id: str | None
+) -> str | None:
+    """The station's aerodrome identifier, or None (unset, unknown or register down)."""
+    if register is None or not (station_id or "").strip():
+        return None
+    try:
+        record = await get(register, (station_id or "").strip())
+    except SQLAlchemyError, OSError:
+        await register.rollback()
+        return None
+    return None if record is None else record.aerodrome_icao

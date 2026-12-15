@@ -667,27 +667,21 @@ order below.
 
 ## Live zone against the repository: state and owner re-run (#2941)
 
-What is managed by a script and what is still a dashboard setting, as of 15 Dec 2026
-(from the 7 Dec review; nothing was read from the live zone for this record):
+State as of 15 Dec 2026. The owner read the live Cache Rules on 15 Dec 2026: 10 active, equal
+to the scripts. Order 1 to 10: staging default-no-cache, static-assets, `/sw.js`
+(phone-app hosts, including janitor and scan), never-cache-private, storm-feeds; then the same
+five for production. `account.staging.barrels.gd` is in rules 1 and 4. The old dashboard Cache
+Rule 8 is gone. No cache re-run is needed.
 
 | Live item | Managed by | State |
 | --- | --- | --- |
-| Cache rules `grenmet-<env>-*` (default no-cache, static assets, `/sw.js`, never-cache-private, storm feeds) | `cloudflare-cache-rules.py` | In the repo, including `account` (a test pins it) and `/sw.js`. Live staging still lacks `account.staging`; the owner re-runs it. |
-| Cache Rule 8, `/sw.js` on the phone-app hosts (#2939) | `cloudflare-cache-rules.py` (`-service-worker`) | In the repo. The dashboard copy must be deleted first: both environments use all 10 free-plan cache rules. |
-| Redirect Rules: babydoll, www to the apex, unbuilt and unknown hosts (order in "Dashboard-only rules") | `cloudflare-redirect-rules.py` | In the repo; adopts the dashboard rules in place. Allowlist hosts live in `cloudflare-hosts.json` (janitor production: #3301). |
-| Pages build watch paths (`barrels`, `elections`, `babydoll`, `commit`) | Nothing: Pages project settings | Dashboard only. Each project's include path is its own app folder plus `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` (the shape in [deployment.md](../deployment.md) for `docs` and `signal`); live value was `*` on 7 Dec. |
-| Pages preview links (`*.pages.dev`) | Nothing: Pages project settings | Open decision: restrict with Cloudflare Access, or set the preview branches to None. Production unaffected. |
+| Cache rules `grenmet-<env>-*` | `cloudflare-cache-rules.py` | Match the scripts (15 Dec 2026), `account` pinned by a test. |
+| Redirect Rules: babydoll, www to the apex, unbuilt and unknown hosts (order in "Dashboard-only rules") | `cloudflare-redirect-rules.py` | In the repo, not yet applied. Allowlist hosts live in `cloudflare-hosts.json` (janitor production: #3301). |
+| Pages build watch paths (`barrels`, `elections`, `babydoll`, `commit`) | Nothing: Pages project settings | Dashboard only. Include path per project: its own app folder plus `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` (the shape in [deployment.md](../deployment.md) for `docs` and `signal`); live value was `*` on 7 Dec. |
+| Pages preview links (`*.pages.dev`) | Nothing: Pages project settings | Open decision: restrict with Cloudflare Access, or set preview branches to None. Production unaffected. |
 
-Owner run, per environment (token: Cache Rules edit and Transform/Redirect Rules edit on
-`barrels.gd`, deleted after use; the plan is read-only):
+Owner run (token: Redirect Rules edit on `barrels.gd`, deleted after use), after #4056 is on dev:
 
-1. In the dashboard, delete Cache Rule 8 (`/sw.js`). `/sw.js` stays uncached meanwhile:
-   the phone-app hosts are not public hosts, so the default no-cache rule covers them.
-2. `python3 scripts/production/cloudflare-cache-rules.py --environment staging`, read the
-   plan, then add `--apply`. Staging rules 1 and 3 now list `account.staging.barrels.gd`.
-3. Same with `--environment production`.
-4. `python3 scripts/production/cloudflare-redirect-rules.py` (zone-wide, no environment flag):
-   read the plan, then `--apply`. It covers both environments' hosts.
-5. Verify the dashboard order afterwards: redirects babydoll, www, unknown hosts; cache
-   rules default, static assets, `/sw.js`, never-cache-private, storm feeds.
-6. Pages settings above: set by hand in each project.
+1. `python3 scripts/production/cloudflare-redirect-rules.py` (zone-wide, no environment flag): read the plan, then `--apply`.
+2. Check the redirect order: babydoll, www, unknown hosts.
+3. Pages settings above are set by hand in each project.

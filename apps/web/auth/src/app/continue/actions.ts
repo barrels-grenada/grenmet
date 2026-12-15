@@ -33,6 +33,7 @@ export async function joinApp(formData: FormData): Promise<void> {
     );
   }
   const result = await startHandoff(request, sessionToken, true);
+  // Not agreed to the current Terms (#3661): /continue shows the Agree screen first.
   redirect(result.kind === "redirect" ? result.url : continuePath(request));
 }
 

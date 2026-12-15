@@ -60,7 +60,12 @@ beforeEach(() => {
     ])
   );
   capabilitiesCall.mockReturnValue(
-    ok({ role: "admin", managed_products: ["events"], is_admin_or_owner: true })
+    ok({
+      role: "admin",
+      managed_products: ["events"],
+      is_admin_or_owner: true,
+      can_scan_doors: true,
+    })
   );
 });
 
@@ -127,7 +132,12 @@ describe("getTeam", () => {
       viewer: { canRemove: true, isOwner: false },
     });
     capabilitiesCall.mockReturnValue(
-      ok({ role: "owner", managed_products: [], is_admin_or_owner: true })
+      ok({
+        role: "owner",
+        managed_products: [],
+        is_admin_or_owner: true,
+        can_scan_doors: true,
+      })
     );
     team = await getTeam(context, viewer);
     expect(team).toMatchObject({ viewer: { canRemove: true, isOwner: true } });
@@ -136,6 +146,7 @@ describe("getTeam", () => {
         role: "member",
         managed_products: ["events"],
         is_admin_or_owner: false,
+        can_scan_doors: false,
       })
     );
     team = await getTeam(context, viewer);

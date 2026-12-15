@@ -178,6 +178,9 @@ async def my_capabilities(
         role=role,
         managed_products=sorted(await managed_products(session, context)),
         is_admin_or_owner=role in (MembershipRole.OWNER, MembershipRole.ADMIN),
+        can_scan_doors=await grants.has_org_permission(
+            session, membership=context.membership, permission_key="events.door.scan"
+        ),
     )
 
 

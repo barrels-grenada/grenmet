@@ -25,10 +25,33 @@ type Phase =
   | { readonly kind: "opened"; readonly job: ScanJobOpened }
   | { readonly kind: "refused"; readonly problem: RedeemProblem };
 
+const NEW_LINK =
+  "A Scan link works once and only for a few minutes. Ask the organiser to open Scan again from their event and send you the new link.";
+
 const WORDS = {
   gone: {
-    title: "This link has expired or was already used",
-    body: "A Scan link works once and only for a few minutes. Ask the organiser to open Scan again from their event and send you the new link.",
+    title: "This link has expired",
+    body: NEW_LINK,
+  },
+  used: {
+    title: "This link was already used",
+    body: NEW_LINK,
+  },
+  "maybe-used": {
+    title: "This link may already have been used",
+    body: `Your first attempt may have reached the server before the connection dropped. If this phone did not open the job, ask the organiser for a new link. ${NEW_LINK}`,
+  },
+  "wrong-organisation": {
+    title: "This account is not in the organisation that owns this job",
+    body: "Sign out and sign in with the account the organiser added to their organisation.",
+  },
+  "no-role": {
+    title: "This account has no door-scanning role",
+    body: "You belong to the organisation, but not as a door scanner. Ask the organiser to give you the door-scanning role, then use a new link.",
+  },
+  unavailable: {
+    title: "Scan is not available for this organisation right now",
+    body: "The organisation is paused or has Events switched off. Ask the organiser.",
   },
   "not-allowed": {
     title: "This account cannot open this job",
@@ -39,6 +62,13 @@ const WORDS = {
     body: "Open the link exactly as the organiser sent it. If it keeps failing, ask them for a new one.",
   },
 } as const;
+
+/** Refusals about the account, where signing in as someone else may help. */
+const SIGN_OUT_KINDS: ReadonlySet<RedeemProblem["kind"]> = new Set([
+  "wrong-organisation",
+  "no-role",
+  "not-allowed",
+]);
 
 interface OpenAppProps {
   /** The API origin (VITE_API_URL). Empty means the build is not connected. */
@@ -104,6 +134,8 @@ function ConnectedOpen({
   );
   const token = useRef<string | null>(null);
   const started = useRef(false);
+  // A failed attempt (timeout, no signal) may have reached the server and used the link.
+  const failedBefore = useRef(false);
   const [phase, setPhase] = useState<Phase>({ kind: "opening" });
 
   const open = useCallback(async () => {
@@ -120,10 +152,22 @@ function ConnectedOpen({
       setPhase({ kind: "opened", job: outcome.job });
       return;
     }
-    const { problem } = outcome;
+    let { problem } = outcome;
+    if (
+      failedBefore.current &&
+      (problem.kind === "gone" || problem.kind === "used")
+    ) {
+      problem = { kind: "maybe-used" };
+    }
+    failedBefore.current = problem.kind === "other";
     // The link is spent or useless on a refusal about the link itself. A refusal
     // about the account keeps it, so another account may still open it.
-    if (problem.kind === "gone" || problem.kind === "bad-link") {
+    if (
+      problem.kind === "gone" ||
+      problem.kind === "used" ||
+      problem.kind === "maybe-used" ||
+      problem.kind === "bad-link"
+    ) {
       dropGrant(browserSessionStorage());
       token.current = null;
     }
@@ -336,7 +380,7 @@ function Refusal({
         <p className={ALERT}>{words.title}</p>
         <p className="text-base">{words.body}</p>
       </section>
-      {problem.kind === "not-allowed" ? (
+      {SIGN_OUT_KINDS.has(problem.kind) ? (
         <button className={BUTTON_SECONDARY} onClick={onSignOut} type="button">
           Sign out
         </button>

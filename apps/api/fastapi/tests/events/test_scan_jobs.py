@@ -213,6 +213,7 @@ async def test_redeem_gives_the_job_key_once_and_never_the_application_secret(
     # Reuse fails, whoever tries.
     second = await _redeem(owner_headers, created["grant_token"])
     assert second.status_code == 410
+    assert second.json()["code"] == "SCAN_GRANT_USED"
     assert (await _redeem(headers_for(door), created["grant_token"])).status_code == 410
     opened = await activity_rows(events_db, action="scan_job.opened")
     assert [r.actor_id for r in opened] == [shop.owner.id]
@@ -227,10 +228,11 @@ async def test_redeem_by_an_account_outside_the_organisation_is_refused_and_keep
     other = await _shop(db_async, events_db)
     refused = await _redeem(headers_for(other.owner), created["grant_token"])
     assert refused.status_code == 403
+    assert refused.json()["code"] == "SCAN_WRONG_ORGANISATION"
     stranger = await make_user(db_async)
-    assert (
-        await _redeem(headers_for(stranger), created["grant_token"])
-    ).status_code == 403
+    outsider = await _redeem(headers_for(stranger), created["grant_token"])
+    assert outsider.status_code == 403
+    assert outsider.json()["code"] == "SCAN_WRONG_ORGANISATION"
     # The rightful member can still open it: a refusal did not burn the link.
     ok = await _redeem(headers_for(shop.owner), created["grant_token"])
     assert ok.status_code == 200
@@ -259,6 +261,7 @@ async def test_an_expired_link_is_gone(
         await events.commit()
     response = await _redeem(headers_for(shop.owner), created["grant_token"])
     assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_GRANT_GONE"
     assert created["grant_token"] not in response.text
 
 
@@ -269,6 +272,8 @@ async def test_an_unknown_token_is_gone(
     shop = await _shop(db_async, events_db)
     response = await _redeem(headers_for(shop.owner), "x" * 43)
     assert response.status_code == 410
+    # Unknown answers exactly like expired: a guessed token learns nothing.
+    assert response.json()["code"] == "SCAN_GRANT_GONE"
     short = await _redeem(headers_for(shop.owner), "short")
     assert short.status_code == 422
 
@@ -288,6 +293,7 @@ async def test_redeem_is_refused_for_a_suspended_organisation_and_keeps_the_link
     await db_async.commit()
     refused = await _redeem(headers_for(shop.owner), created["grant_token"])
     assert refused.status_code == 403
+    assert refused.json()["code"] == "SCAN_ORGANISATION_UNAVAILABLE"
     organisation.status = OrganisationStatus.ACTIVE.value
     await db_async.commit()
     assert (
@@ -311,6 +317,28 @@ async def test_redeem_is_refused_when_the_events_app_is_switched_off(
         db_async, organisation_id=shop.organisation_id, app_key="events", enabled=True
     )
     await db_async.commit()
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_redeem_by_a_member_without_the_door_role_says_so(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    plain = await make_user(db_async)
+    await organisations.add_member(
+        db_async,
+        organisation_id=shop.organisation_id,
+        user_id=plain.id,
+        role=MembershipRole.MEMBER,
+    )
+    await db_async.commit()
+    refused = await _redeem(headers_for(plain), created["grant_token"])
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "SCAN_NO_DOOR_ROLE"
     assert (
         await _redeem(headers_for(shop.owner), created["grant_token"])
     ).status_code == 200

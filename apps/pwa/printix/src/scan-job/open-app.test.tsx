@@ -9,7 +9,12 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrganiserApp } from "@/organiser/organiser-app";
 import { SESSION_STORAGE_KEY } from "@/organiser/session";
-import { PENDING_GRANT_KEY } from "@/scan-job/grant";
+import {
+  HELD_GRANT_MINUTES,
+  heldGrant,
+  holdGrant,
+  PENDING_GRANT_KEY,
+} from "@/scan-job/grant";
 import { OpenApp } from "@/scan-job/open-app";
 import {
   countCalls,
@@ -40,7 +45,12 @@ const JOB = {
   token_format: { prefix: "bj1", purpose: "job", tag_bytes: 16 },
 };
 
-const GONE_TITLE = /expired or was already used/u;
+const GONE_TITLE = /This link has expired/u;
+const USED_TITLE = /This link was already used/u;
+const MAYBE_USED_TITLE = /may already have been used/u;
+const WRONG_ORG_TITLE = /not in the organisation/u;
+const NO_ROLE_TITLE = /no door-scanning role/u;
+const UNAVAILABLE_TITLE = /not available for this organisation/u;
 const NOT_ALLOWED_TITLE = /cannot open this job/u;
 const BAD_LINK_TITLE = /not a Scan link/u;
 const NO_LINK = /needs a Scan link/u;
@@ -128,7 +138,56 @@ describe("a Scan grant link, signed in", () => {
     expect(window.sessionStorage.getItem(PENDING_GRANT_KEY)).toBeNull();
   });
 
-  it("says the account cannot open the job on 403 (other organisation or no role), and offers sign out", async () => {
+  it("says a used link was already used (SCAN_GRANT_USED)", async () => {
+    routeFetch(
+      signedInRoutes({
+        [REDEEM_GRANT]: () =>
+          json(410, { detail: "used", code: "SCAN_GRANT_USED" }),
+      })
+    );
+    signIn();
+    renderOpen();
+    expect(await screen.findByText(USED_TITLE)).toBeInTheDocument();
+    expect(window.sessionStorage.getItem(PENDING_GRANT_KEY)).toBeNull();
+  });
+
+  it.each([
+    ["SCAN_WRONG_ORGANISATION", WRONG_ORG_TITLE],
+    ["SCAN_NO_DOOR_ROLE", NO_ROLE_TITLE],
+    ["SCAN_ORGANISATION_UNAVAILABLE", UNAVAILABLE_TITLE],
+  ])("says the specific reason for a 403 coded %s", async (code, title) => {
+    routeFetch(
+      signedInRoutes({
+        [REDEEM_GRANT]: () => json(403, { detail: "no", code }),
+      })
+    );
+    signIn();
+    renderOpen();
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    // A refusal about the account keeps the link for another account.
+    expect(heldGrant(window.sessionStorage)).toBe(GRANT_TOKEN);
+  });
+
+  it("says the link may already be used when Try again after a failure answers 410", async () => {
+    let calls = 0;
+    routeFetch(
+      signedInRoutes({
+        [REDEEM_GRANT]: () => {
+          calls += 1;
+          return calls === 1
+            ? json(503, { detail: "down" })
+            : json(410, { detail: "used", code: "SCAN_GRANT_USED" });
+        },
+      })
+    );
+    signIn();
+    renderOpen();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(MAYBE_USED_TITLE)).toBeInTheDocument();
+    expect(screen.queryByText(USED_TITLE)).toBeNull();
+  });
+
+  it("says the account cannot open the job on a 403 with no known code, and offers sign out", async () => {
     routeFetch(
       signedInRoutes({
         [REDEEM_GRANT]: () =>
@@ -183,6 +242,45 @@ describe("a Scan grant link, signed in", () => {
   });
 });
 
+describe("a held Scan link", () => {
+  it("is forgotten after the expiry and kept before it", () => {
+    const start = 1_000_000;
+    holdGrant(window.sessionStorage, GRANT_TOKEN, start);
+    const before = start + (HELD_GRANT_MINUTES * 60_000 - 1);
+    expect(heldGrant(window.sessionStorage, before)).toBe(GRANT_TOKEN);
+    expect(
+      heldGrant(window.sessionStorage, start + HELD_GRANT_MINUTES * 60_000)
+    ).toBeNull();
+    // Expired means dropped, not just ignored.
+    expect(window.sessionStorage.getItem(PENDING_GRANT_KEY)).toBeNull();
+  });
+
+  it("treats a value this code did not write as nothing held", () => {
+    window.sessionStorage.setItem(PENDING_GRANT_KEY, GRANT_TOKEN);
+    expect(heldGrant(window.sessionStorage)).toBeNull();
+    expect(window.sessionStorage.getItem(PENDING_GRANT_KEY)).toBeNull();
+  });
+
+  it("is dropped when the person signs out in /organiser", async () => {
+    window.history.replaceState(null, "", "/organiser");
+    routeFetch(
+      signedInRoutes({
+        [ORGS]: () =>
+          json(200, [{ id: "org-harbour-01", name: "Harbour", role: "owner" }]),
+        "POST /api/v1/auth/sessions/logout": () => json(200, { message: "ok" }),
+      })
+    );
+    signIn();
+    holdGrant(window.sessionStorage, GRANT_TOKEN);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await screen.findByRole("button", { name: SIGN_IN });
+    expect(window.sessionStorage.getItem(PENDING_GRANT_KEY)).toBeNull();
+  });
+});
+
 describe("a Scan grant link, signed out", () => {
   it("asks to sign in, calls nothing, and holds the token only for this tab", () => {
     const spy = routeFetch(signedInRoutes());
@@ -191,7 +289,7 @@ describe("a Scan grant link, signed out", () => {
     expect(screen.getByRole("button", { name: SIGN_IN })).toBeInTheDocument();
     expect(spy).not.toHaveBeenCalled();
     expect(window.location.hash).toBe("");
-    expect(window.sessionStorage.getItem(PENDING_GRANT_KEY)).toBe(GRANT_TOKEN);
+    expect(heldGrant(window.sessionStorage)).toBe(GRANT_TOKEN);
     expect(window.localStorage.length).toBe(0);
   });
 
@@ -219,7 +317,7 @@ describe("a Scan grant link, signed out", () => {
         [ORGS]: () => json(200, []),
       })
     );
-    window.sessionStorage.setItem(PENDING_GRANT_KEY, GRANT_TOKEN);
+    holdGrant(window.sessionStorage, GRANT_TOKEN);
     window.sessionStorage.setItem(
       PENDING_KEY,
       JSON.stringify({

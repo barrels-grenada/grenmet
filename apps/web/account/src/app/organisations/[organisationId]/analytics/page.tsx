@@ -283,9 +283,8 @@ export default async function OrganisationAnalyticsPage({
           </nav>
           <Totals dashboard={dashboard} />
           <p className="text-muted-foreground py-2 text-xs">
-            Days with fewer than {dashboard.small_count_threshold} are not shown
-            one by one, to keep small numbers private. They are added up in the
-            total when they reach {dashboard.small_count_threshold} together.
+            Days with fewer than {dashboard.small_count_threshold} are withheld
+            and left out of the total, to keep small numbers private.
           </p>
           {isOwner ? (
             <SwitchForm enabled organisationId={organisationId} />

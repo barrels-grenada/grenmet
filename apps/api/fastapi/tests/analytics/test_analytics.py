@@ -14,13 +14,17 @@ from src.audit.models import AuditEntry
 from src.bookings.analytics_source import events_per_organisation
 from src.bookings.models import Booking, BookingEvent
 from src.organisations.models import MembershipRole
+from src.utils.datetime import utc_now
 from tests.bookings.email_code_helpers import book_known
-from tests.bookings.test_public_bookings import _slots, _studio
+from tests.bookings.test_public_bookings import _book, _slots, _studio
+from tests.bookings.test_staff_reschedule import _move
+from tests.bookings.test_studio import _booked
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/analytics/org"
 DAY = date(2026, 12, 10)
+PUBLIC = "/api/v1/bookings/public/bookings"
 
 pytestmark = pytest.mark.asyncio
 
@@ -357,3 +361,38 @@ async def test_a_reschedule_does_not_change_status_counts(
         "booking_rescheduled",
     }
     assert counts.get("booking_confirmed", 0) <= 1
+
+
+async def test_real_reschedules_count_as_rescheduled_not_as_status_changes(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """Both reschedule routes (business and customer) are counted through the
+    shared note prefix, and neither moves a status count."""
+    studio, booking_id = await _booked(db_async, async_client)
+    slots = await _slots(async_client, studio)
+    staff = await _move(async_client, studio, booking_id, slots[-1])
+    assert staff.status_code == 200, staff.text
+
+    free = await _slots(async_client, studio)
+    created = await _book(async_client, studio, free[0])
+    assert created.status_code == 201, created.text
+    token = created.json()["manage_token"]
+    customer = await async_client.post(
+        f"{PUBLIC}/{token}/reschedule", json={"starts_at": free[-1]}
+    )
+    assert customer.status_code == 200, customer.text
+
+    today = utc_now().date()
+    counts = {
+        r.event: r.count
+        for r in await events_per_organisation(db_async, today)
+        if r.organisation_id == studio.org_id
+    }
+    assert counts["booking_rescheduled"] == 2
+    # Two bookings were made; the moves added nothing else.
+    assert counts["booking_created"] == 2
+    assert set(counts) <= {
+        "booking_created",
+        "booking_confirmed",
+        "booking_rescheduled",
+    }

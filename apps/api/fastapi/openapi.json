@@ -77794,6 +77794,270 @@
         }
       }
     },
+    "/api/v1/events/org/events/{listing_id}/scan-jobs/{job_id}/volunteer-invites": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Invite a volunteer to scan one event on one device",
+        "description": "Returns a single-use link for a person without a Barrels account. It opens on the first device only, expires after the event ends and can be revoked. The secret is shown once and kept only as a hash.",
+        "operationId": "eventsOrgCreateScanVolunteerInvite",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolunteerInviteCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scan jobs are not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/org/events/{listing_id}/scan-volunteer-invites/{invite_id}/revoke": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Revoke a volunteer's Scan link",
+        "description": "Cuts the volunteer off. It takes effect on the device's next call; revoking twice is harmless.",
+        "operationId": "eventsOrgRevokeScanVolunteerInvite",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "invite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invite Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolunteerInviteRevoked"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/admin/events": {
       "get": {
         "tags": [
@@ -78138,6 +78402,120 @@
             "OAuth2PasswordBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/events/scan-volunteer/open": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Open or re-open a volunteer's Scan job",
+        "description": "Header X-Scan-Invite carries the link secret and X-Scan-Device a random id the phone made. The first device binds the link; another device is refused with 403. Call again to sync: a revoked or ended link answers 410.",
+        "operationId": "eventsOpenScanVolunteer",
+        "parameters": [
+          {
+            "name": "X-Scan-Invite",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Invite"
+            }
+          },
+          {
+            "name": "X-Scan-Device",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Device"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolunteerSession"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link is open on another device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is unknown, expired, revoked or its event ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsopenscanvolunteer"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/auth/onboarding/accounts": {
@@ -170715,6 +171093,120 @@
           "qrToken"
         ],
         "title": "VisitStart"
+      },
+      "VolunteerInviteCreated": {
+        "properties": {
+          "invite_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invite Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "invite_link": {
+            "type": "string",
+            "title": "Invite Link",
+            "description": "Opens Scan on the volunteer's phone; the secret is in the fragment, so it never reaches a server log. Shown once."
+          },
+          "invite_token": {
+            "type": "string",
+            "title": "Invite Token",
+            "description": "The link secret, shown once and kept only as a hash."
+          },
+          "open_by": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Open By",
+            "description": "The link must be opened by this time."
+          },
+          "access_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Access Until",
+            "description": "The bound device stops working at this time (event end plus a short grace), or sooner if the link is revoked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite_id",
+          "job_id",
+          "listing_id",
+          "invite_link",
+          "invite_token",
+          "open_by",
+          "access_until"
+        ],
+        "title": "VolunteerInviteCreated",
+        "description": "A volunteer link for one job. Ids, times and the link only; no volunteer data."
+      },
+      "VolunteerInviteRevoked": {
+        "properties": {
+          "invite_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invite Id"
+          },
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite_id",
+          "revoked"
+        ],
+        "title": "VolunteerInviteRevoked"
+      },
+      "VolunteerSession": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "event_title": {
+            "type": "string",
+            "title": "Event Title"
+          },
+          "access_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Access Until"
+          },
+          "verification_key": {
+            "type": "string",
+            "title": "Verification Key",
+            "description": "This job's own HMAC key, unpadded URL-safe base64."
+          },
+          "token_format": {
+            "$ref": "#/components/schemas/ScanTokenFormat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "event_title",
+          "access_until",
+          "verification_key",
+          "token_format"
+        ],
+        "title": "VolunteerSession",
+        "description": "What a volunteer's phone needs to scan: the job, its key and the end time."
       },
       "WarningCancel": {
         "properties": {

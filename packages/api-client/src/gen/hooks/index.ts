@@ -2370,6 +2370,11 @@ export {
   useEventsListVerificationCases,
 } from "./useEventsListVerificationCases.js";
 export {
+  eventsOpenScanVolunteerMutationKey,
+  eventsOpenScanVolunteerMutationOptions,
+  useEventsOpenScanVolunteer,
+} from "./useEventsOpenScanVolunteer.js";
+export {
   eventsOpenThreadMutationKey,
   eventsOpenThreadMutationOptions,
   useEventsOpenThread,
@@ -2394,6 +2399,11 @@ export {
   eventsOrgCreateScanJobMutationOptions,
   useEventsOrgCreateScanJob,
 } from "./useEventsOrgCreateScanJob.js";
+export {
+  eventsOrgCreateScanVolunteerInviteMutationKey,
+  eventsOrgCreateScanVolunteerInviteMutationOptions,
+  useEventsOrgCreateScanVolunteerInvite,
+} from "./useEventsOrgCreateScanVolunteerInvite.js";
 export type { EventsOrgGetOrderQueryKey } from "./useEventsOrgGetOrder.js";
 export {
   eventsOrgGetOrderQueryKey,
@@ -2422,6 +2432,11 @@ export {
   eventsOrgRefundOrderMutationOptions,
   useEventsOrgRefundOrder,
 } from "./useEventsOrgRefundOrder.js";
+export {
+  eventsOrgRevokeScanVolunteerInviteMutationKey,
+  eventsOrgRevokeScanVolunteerInviteMutationOptions,
+  useEventsOrgRevokeScanVolunteerInvite,
+} from "./useEventsOrgRevokeScanVolunteerInvite.js";
 export {
   eventsPostponeEventMutationKey,
   eventsPostponeEventMutationOptions,

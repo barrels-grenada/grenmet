@@ -5894,6 +5894,19 @@ export {
   eventsListVerificationCasesStatus422Schema,
 } from "./eventsListVerificationCasesSchema.js";
 export {
+  eventsOpenScanVolunteerErrorSchema,
+  eventsOpenScanVolunteerHeadersSchema,
+  eventsOpenScanVolunteerHeaderXScanDeviceSchema,
+  eventsOpenScanVolunteerHeaderXScanInviteSchema,
+  eventsOpenScanVolunteerResponseSchema,
+  eventsOpenScanVolunteerStatus200Schema,
+  eventsOpenScanVolunteerStatus401Schema,
+  eventsOpenScanVolunteerStatus403Schema,
+  eventsOpenScanVolunteerStatus410Schema,
+  eventsOpenScanVolunteerStatus422Schema,
+  eventsOpenScanVolunteerStatus429Schema,
+} from "./eventsOpenScanVolunteerSchema.js";
+export {
   eventsOpenThreadBodySchema,
   eventsOpenThreadErrorSchema,
   eventsOpenThreadResponseSchema,
@@ -5968,6 +5981,23 @@ export {
   eventsOrgCreateScanJobStatus422Schema,
   eventsOrgCreateScanJobStatus503Schema,
 } from "./eventsOrgCreateScanJobSchema.js";
+export {
+  eventsOrgCreateScanVolunteerInviteErrorSchema,
+  eventsOrgCreateScanVolunteerInviteHeadersSchema,
+  eventsOrgCreateScanVolunteerInviteHeaderXBarrelsOrganisationSchema,
+  eventsOrgCreateScanVolunteerInvitePathJobIdSchema,
+  eventsOrgCreateScanVolunteerInvitePathListingIdSchema,
+  eventsOrgCreateScanVolunteerInvitePathSchema,
+  eventsOrgCreateScanVolunteerInviteResponseSchema,
+  eventsOrgCreateScanVolunteerInviteStatus201Schema,
+  eventsOrgCreateScanVolunteerInviteStatus400Schema,
+  eventsOrgCreateScanVolunteerInviteStatus401Schema,
+  eventsOrgCreateScanVolunteerInviteStatus403Schema,
+  eventsOrgCreateScanVolunteerInviteStatus404Schema,
+  eventsOrgCreateScanVolunteerInviteStatus409Schema,
+  eventsOrgCreateScanVolunteerInviteStatus422Schema,
+  eventsOrgCreateScanVolunteerInviteStatus503Schema,
+} from "./eventsOrgCreateScanVolunteerInviteSchema.js";
 export {
   eventsOrgGetOrderErrorSchema,
   eventsOrgGetOrderHeadersSchema,
@@ -6053,6 +6083,22 @@ export {
   eventsOrgRefundOrderStatus409Schema,
   eventsOrgRefundOrderStatus422Schema,
 } from "./eventsOrgRefundOrderSchema.js";
+export {
+  eventsOrgRevokeScanVolunteerInviteErrorSchema,
+  eventsOrgRevokeScanVolunteerInviteHeadersSchema,
+  eventsOrgRevokeScanVolunteerInviteHeaderXBarrelsOrganisationSchema,
+  eventsOrgRevokeScanVolunteerInvitePathInviteIdSchema,
+  eventsOrgRevokeScanVolunteerInvitePathListingIdSchema,
+  eventsOrgRevokeScanVolunteerInvitePathSchema,
+  eventsOrgRevokeScanVolunteerInviteResponseSchema,
+  eventsOrgRevokeScanVolunteerInviteStatus200Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus400Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus401Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus403Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus404Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus409Schema,
+  eventsOrgRevokeScanVolunteerInviteStatus422Schema,
+} from "./eventsOrgRevokeScanVolunteerInviteSchema.js";
 export {
   eventsPostponeEventBodySchema,
   eventsPostponeEventErrorSchema,
@@ -13944,6 +13990,9 @@ export { verificationResendSchema } from "./verificationResendSchema.js";
 export { verificationStatusSchema } from "./verificationStatusSchema.js";
 export { visitOutcomeSchema } from "./visitOutcomeSchema.js";
 export { visitStartSchema } from "./visitStartSchema.js";
+export { volunteerInviteCreatedSchema } from "./volunteerInviteCreatedSchema.js";
+export { volunteerInviteRevokedSchema } from "./volunteerInviteRevokedSchema.js";
+export { volunteerSessionSchema } from "./volunteerSessionSchema.js";
 export { warningCancelSchema } from "./warningCancelSchema.js";
 export { warningCheckSchema } from "./warningCheckSchema.js";
 export { warningCreateSchema } from "./warningCreateSchema.js";

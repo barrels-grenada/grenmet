@@ -16,6 +16,14 @@
       "audit_reads": false,
       "description": "Read absentee reports across a department"
     },
+    "analytics.dashboard.view": {
+      "binding": "organisation",
+      "entitlement": "analytics",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Analytics: see the organisation's own daily totals and export them"
+    },
     "app.account.access": {
       "binding": "global",
       "entitlement": "app",

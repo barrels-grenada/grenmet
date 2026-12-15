@@ -57,7 +57,7 @@ export const tropicalSystemUpdateSchema = z.strictObject({
   continued_as_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   /**
    * Reason
-   * Why the change was made (audit trail).
+   * Why the change was made (audit trail). Required when closing or merging a system.
    */
   reason: z.union([z.string().min(1).max(500), z.null().nullable()]).optional(),
 });

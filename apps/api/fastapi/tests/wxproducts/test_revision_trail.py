@@ -87,7 +87,7 @@ async def test_write_routes_stamp_the_actor_and_refuse_a_forged_one(
         ).all()
     assert [tuple(row) for row in product_rows] == [(me_id, None)]
     assert [tuple(row) for row in aviation_rows] == [(str(actor.id), None)]
-    assert [tuple(row) for row in change_rows] == [(me_id, None)]
+    assert [tuple(row) for row in change_rows] == [(me_id, None)] * 2
     async with weather_sessions() as session:
         drafts = (
             await session.execute(

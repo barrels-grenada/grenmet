@@ -25,7 +25,7 @@ export type TropicalSystemUpdate = {
   closed_reason?: TropicalSystemReadPropertiesClosedReasonAnyOfEnum | null;
   continued_as_id?: string | null;
   /**
-   * @description Why the change was made (audit trail).
+   * @description Why the change was made (audit trail). Required when closing or merging a system.
    */
   reason?: string | null;
 };

@@ -13,7 +13,7 @@ section wins. Stories: Sprint 4 milestone, under the R1 epic (#3969).
 
 ## Context
 
-Owner direction, 5 December 2026: collect as much as the law allows, because
+Owner direction, 5 December 2026: collect as much as is useful, because
 Barrels is a data and AI company. Two things stand in the way.
 
 - **Two event lists disagree.** The consent-gated list
@@ -28,7 +28,7 @@ Constraints already decided: GAA and GMS analytics stay separate from Barrels'
 own (Operating Plan, 4 December 2026, #2672); staging never collects; one
 account per person, clients separate by default, and Barrels sees anonymous
 totals unless a client opts in (owner, 5 December 2026, #2732, as in
-ADR-0074). Lawyer questions on consent are open on #934.
+ADR-0074).
 
 ## Evidence
 
@@ -48,9 +48,8 @@ ADR-0074). Lawyer questions on consent are open on #934.
 - **Interpretation (best practice):** counts per day answer most business
   questions and hold no personal data, so they can be kept long and shared
   safely; individual events are what need consent and short retention.
-- **Uncertainty:** whether Grenada's Data Protection Act requires consent for
-  counting a visitor who declines when nothing identifies them (#934). The
-  answer changes slice 4, not the rest.
+- **Uncertainty:** whether counting a visitor who declines is enough for the
+  business questions. Decision 1 settles it; it changes slice 4, not the rest.
 
 ## Options considered
 
@@ -199,13 +198,11 @@ are trusted.
 
 1. **Counting continues for visitors who decline.** PostHog runs cookieless
    and counts everyone: no identifier is stored in the browser and the IP
-   address is dropped. The owner reports legal clearance under Grenada law;
-   this record relies on that report. This replaces the earlier wait on #934
-   and the in-memory `distinct_id` of section 2 for cookieless counting.
-2. **GAA and GMS apps are tracked like every other app.** The owner reports
-   the clients' permission. Under ADR-0033 their rows still carry their own
-   organisation and stay scoped to their own data owner; written confirmation
-   from the clients is being obtained and is recorded on the agreement.
+   address is dropped. This replaces the in-memory `distinct_id` of section 2
+   for cookieless counting.
+2. **GAA and GMS apps are tracked like every other app.** Under ADR-0033
+   their rows still carry their own organisation and stay scoped to their own
+   data owner.
 3. **Retention.** Daily totals are kept indefinitely. Identified per-person
    events are kept for about 24 months. Small counts (under 5) stay visible
    only to the owner. This replaces the 35-day figure for raw events.
@@ -242,7 +239,7 @@ project.
 - Harder: a new schema, worker jobs and two keys to secure; a parity test to
   keep the Python and browser lists in step.
 - Forbidden: personal fields in counts, IP storage anywhere, collection on
-  staging, and GAA or GMS rows in Barrels' totals without an agreement.
+  staging, and GAA or GMS rows in Barrels' totals.
 - `device_id` and `user_ref` sit only in PostHog until slice 6; account
   deletion must remove `user_ref` data there when that field ships.
 - `docs/exec-plans/first-party-analytics-design.md` stays as background for

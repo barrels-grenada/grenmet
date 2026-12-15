@@ -515,3 +515,40 @@ contact_references.register_copy_check(
         count=_count_walk_in_copies,
     )
 )
+
+
+class ScanJob(EventsModel):
+    """One door-check job for an event (ADR-0076 amendment 2, #4002).
+
+    The host app (Events) creates it; Scan opens it with a single-use grant. Holds
+    ids only, no personal data. ``organisation_id`` is copied from the event's
+    organiser so a redeem checks the caller against it without a join."""
+
+    __tablename__ = "scan_jobs"
+    __table_args__: Any = (
+        CheckConstraint("state IN ('open', 'ended')", name="state"),
+        {"schema": "events"},
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("events.listings.id"), index=True
+    )
+    organisation_id: Mapped[str] = mapped_column(Text, index=True)
+    created_by: Mapped[uuid.UUID] = mapped_column()
+    state: Mapped[str] = mapped_column(Text, default="open", server_default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class ScanGrant(EventsModel):
+    """A single-use link that opens a Scan job. Only ``sha256(token)`` is kept."""
+
+    __tablename__ = "scan_grants"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("events.scan_jobs.id"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    redeemed_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    redeemed_by: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)

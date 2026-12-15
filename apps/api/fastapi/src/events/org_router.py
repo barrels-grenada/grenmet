@@ -28,6 +28,7 @@ from pydantic import BaseModel as PydanticModel
 
 from src import idempotency
 from src.dependencies import SessionDep
+from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants
 from src.organisations.dependencies import (
@@ -39,8 +40,8 @@ from src.organisations.exceptions import OrganisationPermissionError
 from src.organisations.models import MembershipRole
 from src.pagination import PaginatedResponse, PaginationDep
 
-from . import schemas, service
-from .service import org_orders
+from . import scan_schemas, schemas, service
+from .service import org_orders, scan_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +98,7 @@ ROUTE_KEYS: dict[str, tuple[str, str]] = {
     "eventsOrgRefundOrder": ("events.refunds.issue", "events.ops.refunds"),
     "eventsOrgCancelOrder": ("events.orders.cancel", "events.ops.cancel"),
     "eventsOrgCancelEvent": ("events.listings.cancel", "events.ops.listings"),
+    "eventsOrgCreateScanJob": ("events.door.scan", "events.ops.door"),
 }
 
 
@@ -136,6 +138,9 @@ OrgCanSeeOrders = Annotated[
 ]
 OrgCanSeeAttendees = Annotated[
     EventsActor, _key("events.door.scan", staff_limit=STAFF_READ_LIMIT)
+]
+OrgCanCreateScanJob = Annotated[
+    EventsActor, _key("events.door.scan", staff_limit=STAFF_WRITE_LIMIT_TILL)
 ]
 OrgCanTakePayment = Annotated[
     EventsActor, _key("events.tickets.sell", staff_limit=STAFF_WRITE_LIMIT_TILL)
@@ -445,3 +450,29 @@ async def _with_current_buyer(
         order = {**body["order"], **{key: current[key] for key in _BUYER_FIELDS}}
         return {**body, "order": order}
     return {**body, **{key: current[key] for key in _BUYER_FIELDS if key in body}}
+
+
+@router.post(
+    "/events/{listing_id}/scan-jobs",
+    response_model=scan_schemas.ScanJobCreated,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a Scan job and its single-use grant link",
+    description=(
+        "Opens a door-check job for one of the organisation's events and returns "
+        "a single-use grant link that expires in minutes. The token is shown once."
+    ),
+    operation_id="eventsOrgCreateScanJob",
+    responses={
+        **WRITE_ERRORS,
+        503: {"model": ApiError, "description": "Scan jobs are not configured"},
+    },
+)
+async def create_scan_job(
+    *, session: SessionDep, org: OrgCanCreateScanJob, listing_id: uuid.UUID
+) -> Any:
+    return await scan_jobs.create_job(
+        session,
+        organisation_id=org.organisation_id,
+        listing_id=listing_id,
+        actor_id=org.user.id,
+    )

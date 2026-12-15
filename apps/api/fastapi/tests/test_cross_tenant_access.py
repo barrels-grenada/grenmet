@@ -30,6 +30,7 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.routing import APIRoute, iter_route_contexts
+from pydantic import SecretStr
 from sqlalchemy import Table, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,6 +53,7 @@ from src.config import settings
 from src.contacts import service as contacts_service
 from src.database import async_session_factory
 from src.events import dependencies as events_deps
+from src.events.config import events_settings
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.hr.models import Organisation
@@ -1369,6 +1371,7 @@ CASES: list[Case] = [
         events_listing,
         {"confirm": True},
     ),
+    Case("POST", f"{EO}/events/{{listing_id}}/scan-jobs", events_listing),
     Case("GET", f"{EO}/events/{{listing_id}}/orders", events_listing),
     Case("GET", f"{EO}/orders/{{order_id}}", events_order),
     Case("POST", f"{EO}/orders/{{order_id}}/cancel", events_order, {}),
@@ -1785,6 +1788,9 @@ def test_no_domain_is_exempt() -> None:
 @pytest.fixture
 def world_setup(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(limiter, "enabled", False)
+    monkeypatch.setattr(
+        events_settings, "SCAN_SIGNING_KEY", SecretStr("matrix-scan-signing-key-01")
+    )
     flags.clear_cache()
     yield monkeypatch
     flags.clear_cache()

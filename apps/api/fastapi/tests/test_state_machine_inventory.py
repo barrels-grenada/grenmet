@@ -128,6 +128,10 @@ INVENTORY: dict[str, Decision] = {
     "src/events/models.py:GroupMember.status": _EVENTS,
     "src/events/models.py:Listing.status": _EVENTS,
     "src/events/models.py:Connection.status": _EVENTS,
+    "src/events/models.py:ScanJob.state": _in_place(
+        "open to ended; no route ends a job yet (#4002 follow-up), the check "
+        "constraint holds the two values"
+    ),
     "src/events/models.py:Report.status": _switch(
         "a moderation label; staff may set any value (enum in events/transitions.py)"
     ),

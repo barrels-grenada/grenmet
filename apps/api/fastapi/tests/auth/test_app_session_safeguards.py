@@ -970,4 +970,4 @@ async def test_scanner_handoff_needs_pkce_and_an_authenticator_checked_at_sign_i
     assert ok.status_code == 200, ok.text
     row = await stored(db_async, ok.json()["session_token"])
     assert row.app_name == "ticketing"
-    assert row.expires_at - row.created_at <= timedelta(days=30, minutes=1)
+    assert row.expires_at == row.signed_in_at + timedelta(days=30)

@@ -3,7 +3,8 @@
 Every session has an absolute lifetime, counted from the original sign-in, and an
 idle timeout, counted from its last activity:
 
-- **Privileged** sessions (staff-scope apps, privileged people on any app, and CMS): ``SESSION_PRIVILEGED_ABSOLUTE_HOURS`` (12) and
+- **Privileged** sessions (staff-scope apps, privileged people on any app, and
+  CMS): ``SESSION_PRIVILEGED_ABSOLUTE_HOURS`` (12) and
   ``SESSION_PRIVILEGED_IDLE_MINUTES`` (30).
 - **Ordinary** sessions (account, self-service apps): ``SESSION_EXPIRE_DAYS`` (30)
   and ``SESSION_IDLE_DAYS`` (14).

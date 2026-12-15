@@ -218,3 +218,52 @@ every call; hook outputs carry no personal data; approvals are listed for slices
 and 6. Kept from the design on purpose: ticket ids are preserved (so `scan_log`
 references and audit history stay valid), imported voids use a `void` status, and
 Scanner-only doors get an unlisted listing.
+
+## Amendment 2 (15 Dec 2026, owner decision): Scan is a companion tool, not an advertised app
+
+Scan (`scan.barrels.gd`, the former Printix and Events Scanner) is not a catalogue app.
+It is a companion tool that host apps open for a job: Events door check-in now, Shop
+Keeper and Salesbus point of sale later, invoice and receipt capture last. It keeps its
+catalogue record (so the install guardrails and the phone app keep working) but is never
+listed in the launcher grid, the barrels.gd store or any category. A person finds it
+because a host app opened it. This amends nothing in the model, boundary or migration
+slices above.
+
+Stories: #4001 (shared scan engine), #4002 (scan job and grant link), #4003 (volunteer
+invite link), #4004 (offline ticket list and sync).
+
+### Shape
+
+- One separate Scan PWA, plus a shared scanning engine in `packages/pwa-kit`. Host apps
+  do not embed a scanner of their own.
+- A **Scan job** is the unit of work. The host app creates the job (an Events door, a
+  till session, later a capture batch) and opens Scan with a **single-use grant link**.
+  The grant carries no personal data and expires quickly.
+- **Offline first.** The device downloads a signed ticket list for the job, queues scans
+  and syncs later. A ticket scanned on two devices while offline is flagged openly as a
+  possible duplicate, never hidden and never silently admitted twice.
+- **Signed QR tokens** let a ticket be checked on the device with no network (the
+  `BT1.<code>.<hmac>` token stays). Rotating codes come later as a "protected event"
+  option, not in this slice.
+
+### Access tiers
+
+1. **A Barrels account with a role (the default).** Signing in is through the one front
+   door of ADR-0086; the grant link only selects the job.
+2. **A volunteer invite link**, bound to one event and one device. It expires after the
+   event and the organiser can revoke it in one tap. It can only scan and search guests.
+   It can never export the list, message guests or edit the event; the API refuses each
+   of these for a volunteer grant, not just the screens.
+3. **Later: device pairing plus a staff PIN** for shop tills. Out of scope here; the
+   pairing-code model of ADR-0060 is the starting point.
+
+### Consequences
+
+- The app catalogue gains a `companion` flag; companion records are left out of every
+  listing and found only by id. The launcher shows a Scan tile only to people who joined
+  it, never as an advertised app.
+- User-facing copy must not present Scan as a standalone Barrels product ("Download Barrels
+  Scan"); it says what the tool does for the host app ("Open Scan to check guests in").
+  The rename in #3946 follows this rule.
+- The Printix catalogue id and the `ticketing` registry key are unchanged (ADR-0072
+  decision 4).

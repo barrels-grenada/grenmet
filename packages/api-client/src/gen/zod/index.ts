@@ -11,6 +11,7 @@ export { accessReviewDataSchema } from "./accessReviewDataSchema.js";
 export { accessStatusPublicSchema } from "./accessStatusPublicSchema.js";
 export { accountAppPublicPropertiesSourceAnyOfEnumSchema } from "./accountAppPublicPropertiesSourceAnyOfEnumSchema.js";
 export { accountAppPublicSchema } from "./accountAppPublicSchema.js";
+export { accountEmailCodeLinkSchema } from "./accountEmailCodeLinkSchema.js";
 export { accountEmailCodeStartSchema } from "./accountEmailCodeStartSchema.js";
 export { accountGoogleStartSchema } from "./accountGoogleStartSchema.js";
 export { accountProfilePublicSchema } from "./accountProfilePublicSchema.js";
@@ -185,6 +186,16 @@ export {
   authAcceptSuperuserInvitationStatus422Schema,
   authAcceptSuperuserInvitationStatus429Schema,
 } from "./authAcceptSuperuserInvitationSchema.js";
+export {
+  authAccountEmailCodeLinkBodySchema,
+  authAccountEmailCodeLinkErrorSchema,
+  authAccountEmailCodeLinkResponseSchema,
+  authAccountEmailCodeLinkStatus200Schema,
+  authAccountEmailCodeLinkStatus400Schema,
+  authAccountEmailCodeLinkStatus403Schema,
+  authAccountEmailCodeLinkStatus422Schema,
+  authAccountEmailCodeLinkStatus429Schema,
+} from "./authAccountEmailCodeLinkSchema.js";
 export {
   authAccountEmailCodeStartBodySchema,
   authAccountEmailCodeStartErrorSchema,
@@ -877,6 +888,14 @@ export {
   authGetMyUsernameStatus422Schema,
 } from "./authGetMyUsernameSchema.js";
 export {
+  authGetNewsletterErrorSchema,
+  authGetNewsletterResponseSchema,
+  authGetNewsletterStatus200Schema,
+  authGetNewsletterStatus401Schema,
+  authGetNewsletterStatus403Schema,
+  authGetNewsletterStatus422Schema,
+} from "./authGetNewsletterSchema.js";
+export {
   authGetOnboardingStatusErrorSchema,
   authGetOnboardingStatusPathSchema,
   authGetOnboardingStatusPathUserIdSchema,
@@ -1136,6 +1155,33 @@ export {
   authLogoutSessionStatus200Schema,
   authLogoutSessionStatus422Schema,
 } from "./authLogoutSessionSchema.js";
+export {
+  authNewsletterConfirmBodySchema,
+  authNewsletterConfirmErrorSchema,
+  authNewsletterConfirmResponseSchema,
+  authNewsletterConfirmStatus200Schema,
+  authNewsletterConfirmStatus400Schema,
+  authNewsletterConfirmStatus422Schema,
+  authNewsletterConfirmStatus429Schema,
+} from "./authNewsletterConfirmSchema.js";
+export {
+  authNewsletterPreviewBodySchema,
+  authNewsletterPreviewErrorSchema,
+  authNewsletterPreviewResponseSchema,
+  authNewsletterPreviewStatus200Schema,
+  authNewsletterPreviewStatus400Schema,
+  authNewsletterPreviewStatus422Schema,
+  authNewsletterPreviewStatus429Schema,
+} from "./authNewsletterPreviewSchema.js";
+export {
+  authNewsletterSubscribeBodySchema,
+  authNewsletterSubscribeErrorSchema,
+  authNewsletterSubscribeResponseSchema,
+  authNewsletterSubscribeStatus200Schema,
+  authNewsletterSubscribeStatus400Schema,
+  authNewsletterSubscribeStatus422Schema,
+  authNewsletterSubscribeStatus429Schema,
+} from "./authNewsletterSubscribeSchema.js";
 export { authoredProductsSchema } from "./authoredProductsSchema.js";
 export { authoringErrorSchema } from "./authoringErrorSchema.js";
 export {
@@ -1461,6 +1507,16 @@ export {
   authSuperuserInvitationCodeStatus422Schema,
   authSuperuserInvitationCodeStatus429Schema,
 } from "./authSuperuserInvitationCodeSchema.js";
+export {
+  authSwitchNewsletterBodySchema,
+  authSwitchNewsletterErrorSchema,
+  authSwitchNewsletterResponseSchema,
+  authSwitchNewsletterStatus200Schema,
+  authSwitchNewsletterStatus401Schema,
+  authSwitchNewsletterStatus403Schema,
+  authSwitchNewsletterStatus422Schema,
+  authSwitchNewsletterStatus429Schema,
+} from "./authSwitchNewsletterSchema.js";
 export {
   authTwofaActivateBodySchema,
   authTwofaActivateErrorSchema,
@@ -10082,6 +10138,12 @@ export { myProfilePropertiesVisibilityEnumSchema } from "./myProfilePropertiesVi
 export { myProfileSchema } from "./myProfileSchema.js";
 export { networkPublicSchema } from "./networkPublicSchema.js";
 export { newPasswordSchema } from "./newPasswordSchema.js";
+export { newsletterChoiceSchema } from "./newsletterChoiceSchema.js";
+export { newsletterConfirmedSchema } from "./newsletterConfirmedSchema.js";
+export { newsletterConfirmSchema } from "./newsletterConfirmSchema.js";
+export { newsletterStatusPropertiesStatusEnumSchema } from "./newsletterStatusPropertiesStatusEnumSchema.js";
+export { newsletterStatusSchema } from "./newsletterStatusSchema.js";
+export { newsletterSubscribeSchema } from "./newsletterSubscribeSchema.js";
 export { newsletterTestAcceptedSchema } from "./newsletterTestAcceptedSchema.js";
 export { newsletterTestRequestSchema } from "./newsletterTestRequestSchema.js";
 export { nhcAssetSchema } from "./nhcAssetSchema.js";

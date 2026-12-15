@@ -33,6 +33,7 @@ export type { AuthGetEffectiveAccessQueryKey } from "./hooks/useAuthGetEffective
 export type { AuthGetMyProfileQueryKey } from "./hooks/useAuthGetMyProfile.js";
 export type { AuthGetMyTermsQueryKey } from "./hooks/useAuthGetMyTerms.js";
 export type { AuthGetMyUsernameQueryKey } from "./hooks/useAuthGetMyUsername.js";
+export type { AuthGetNewsletterQueryKey } from "./hooks/useAuthGetNewsletter.js";
 export type { AuthGetOnboardingStatusQueryKey } from "./hooks/useAuthGetOnboardingStatus.js";
 export type { AuthGetPermissionQueryKey } from "./hooks/useAuthGetPermission.js";
 export type { AuthGetPermissionsQueryKey } from "./hooks/useAuthGetPermissions.js";
@@ -465,6 +466,7 @@ export type { AccessReviewData } from "./models/AccessReviewData.js";
 export type { AccessStatusPublic } from "./models/AccessStatusPublic.js";
 export type { AccountAppPublic } from "./models/AccountAppPublic.js";
 export type { AccountAppPublicPropertiesSourceAnyOfEnum } from "./models/AccountAppPublicPropertiesSourceAnyOfEnum.js";
+export type { AccountEmailCodeLink } from "./models/AccountEmailCodeLink.js";
 export type { AccountEmailCodeStart } from "./models/AccountEmailCodeStart.js";
 export type { AccountGoogleStart } from "./models/AccountGoogleStart.js";
 export type { AccountProfilePublic } from "./models/AccountProfilePublic.js";
@@ -1221,6 +1223,12 @@ export type { MyProfilePropertiesIntentsItemsEnum } from "./models/MyProfileProp
 export type { MyProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
 export type { NetworkPublic } from "./models/NetworkPublic.js";
 export type { NewPassword } from "./models/NewPassword.js";
+export type { NewsletterChoice } from "./models/NewsletterChoice.js";
+export type { NewsletterConfirm } from "./models/NewsletterConfirm.js";
+export type { NewsletterConfirmed } from "./models/NewsletterConfirmed.js";
+export type { NewsletterStatus } from "./models/NewsletterStatus.js";
+export type { NewsletterStatusPropertiesStatusEnum } from "./models/NewsletterStatusPropertiesStatusEnum.js";
+export type { NewsletterSubscribe } from "./models/NewsletterSubscribe.js";
 export type { NewsletterTestAccepted } from "./models/NewsletterTestAccepted.js";
 export type { NewsletterTestRequest } from "./models/NewsletterTestRequest.js";
 export type { NhcAsset } from "./models/NhcAsset.js";
@@ -2068,6 +2076,7 @@ export { auditGetHistory } from "./clients/auditGetHistory.js";
 export { auditListAdminAuditEntries } from "./clients/auditListAdminAuditEntries.js";
 export { authAcceptMyTerms } from "./clients/authAcceptMyTerms.js";
 export { authAcceptSuperuserInvitation } from "./clients/authAcceptSuperuserInvitation.js";
+export { authAccountEmailCodeLink } from "./clients/authAccountEmailCodeLink.js";
 export { authAccountEmailCodeStart } from "./clients/authAccountEmailCodeStart.js";
 export { authAccountEmailCodeVerify } from "./clients/authAccountEmailCodeVerify.js";
 export { authAddPasswordMe } from "./clients/authAddPasswordMe.js";
@@ -2130,6 +2139,7 @@ export { authGetEffectiveAccess } from "./clients/authGetEffectiveAccess.js";
 export { authGetMyProfile } from "./clients/authGetMyProfile.js";
 export { authGetMyTerms } from "./clients/authGetMyTerms.js";
 export { authGetMyUsername } from "./clients/authGetMyUsername.js";
+export { authGetNewsletter } from "./clients/authGetNewsletter.js";
 export { authGetOnboardingStatus } from "./clients/authGetOnboardingStatus.js";
 export { authGetPermission } from "./clients/authGetPermission.js";
 export { authGetPermissions } from "./clients/authGetPermissions.js";
@@ -2156,6 +2166,9 @@ export { authLoginAccessToken } from "./clients/authLoginAccessToken.js";
 export { authLoginSession } from "./clients/authLoginSession.js";
 export { authLogoutAllSessions } from "./clients/authLogoutAllSessions.js";
 export { authLogoutSession } from "./clients/authLogoutSession.js";
+export { authNewsletterConfirm } from "./clients/authNewsletterConfirm.js";
+export { authNewsletterPreview } from "./clients/authNewsletterPreview.js";
+export { authNewsletterSubscribe } from "./clients/authNewsletterSubscribe.js";
 export { authPasskeyEligibility } from "./clients/authPasskeyEligibility.js";
 export { authRecordAccessReview } from "./clients/authRecordAccessReview.js";
 export { authRecoverPassword } from "./clients/authRecoverPassword.js";
@@ -2187,6 +2200,7 @@ export { authStepUpOptions } from "./clients/authStepUpOptions.js";
 export { authStepUpSession } from "./clients/authStepUpSession.js";
 export { authStepUpVerify } from "./clients/authStepUpVerify.js";
 export { authSuperuserInvitationCode } from "./clients/authSuperuserInvitationCode.js";
+export { authSwitchNewsletter } from "./clients/authSwitchNewsletter.js";
 export { authTwofaActivate } from "./clients/authTwofaActivate.js";
 export { authTwofaDisable } from "./clients/authTwofaDisable.js";
 export { authTwofaSendCode } from "./clients/authTwofaSendCode.js";
@@ -3142,6 +3156,11 @@ export {
   useAuthAcceptSuperuserInvitation,
 } from "./hooks/useAuthAcceptSuperuserInvitation.js";
 export {
+  authAccountEmailCodeLinkMutationKey,
+  authAccountEmailCodeLinkMutationOptions,
+  useAuthAccountEmailCodeLink,
+} from "./hooks/useAuthAccountEmailCodeLink.js";
+export {
   authAccountEmailCodeStartMutationKey,
   authAccountEmailCodeStartMutationOptions,
   useAuthAccountEmailCodeStart,
@@ -3452,6 +3471,11 @@ export {
   useAuthGetMyUsername,
 } from "./hooks/useAuthGetMyUsername.js";
 export {
+  authGetNewsletterQueryKey,
+  authGetNewsletterQueryOptions,
+  useAuthGetNewsletter,
+} from "./hooks/useAuthGetNewsletter.js";
+export {
   authGetOnboardingStatusQueryKey,
   authGetOnboardingStatusQueryOptions,
   useAuthGetOnboardingStatus,
@@ -3581,6 +3605,21 @@ export {
   authLogoutSessionMutationOptions,
   useAuthLogoutSession,
 } from "./hooks/useAuthLogoutSession.js";
+export {
+  authNewsletterConfirmMutationKey,
+  authNewsletterConfirmMutationOptions,
+  useAuthNewsletterConfirm,
+} from "./hooks/useAuthNewsletterConfirm.js";
+export {
+  authNewsletterPreviewMutationKey,
+  authNewsletterPreviewMutationOptions,
+  useAuthNewsletterPreview,
+} from "./hooks/useAuthNewsletterPreview.js";
+export {
+  authNewsletterSubscribeMutationKey,
+  authNewsletterSubscribeMutationOptions,
+  useAuthNewsletterSubscribe,
+} from "./hooks/useAuthNewsletterSubscribe.js";
 export {
   authPasskeyEligibilityQueryKey,
   authPasskeyEligibilityQueryOptions,
@@ -3736,6 +3775,11 @@ export {
   authSuperuserInvitationCodeMutationOptions,
   useAuthSuperuserInvitationCode,
 } from "./hooks/useAuthSuperuserInvitationCode.js";
+export {
+  authSwitchNewsletterMutationKey,
+  authSwitchNewsletterMutationOptions,
+  useAuthSwitchNewsletter,
+} from "./hooks/useAuthSwitchNewsletter.js";
 export {
   authTwofaActivateMutationKey,
   authTwofaActivateMutationOptions,
@@ -8512,6 +8556,7 @@ export { merchantEnvironment } from "./models/MerchantEnvironment.js";
 export { movementKind } from "./models/MovementKind.js";
 export { myProfilePropertiesIntentsItemsEnum } from "./models/MyProfilePropertiesIntentsItemsEnum.js";
 export { myProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
+export { newsletterStatusPropertiesStatusEnum } from "./models/NewsletterStatusPropertiesStatusEnum.js";
 export { nhcEditionPropertiesFamilyEnum } from "./models/NhcEditionPropertiesFamilyEnum.js";
 export { nhcEditionPropertiesKindEnum } from "./models/NhcEditionPropertiesKindEnum.js";
 export { nhcJobPropertiesKindEnum } from "./models/NhcJobPropertiesKindEnum.js";
@@ -8658,6 +8703,7 @@ export { accessReviewDataSchema } from "./zod/accessReviewDataSchema.js";
 export { accessStatusPublicSchema } from "./zod/accessStatusPublicSchema.js";
 export { accountAppPublicPropertiesSourceAnyOfEnumSchema } from "./zod/accountAppPublicPropertiesSourceAnyOfEnumSchema.js";
 export { accountAppPublicSchema } from "./zod/accountAppPublicSchema.js";
+export { accountEmailCodeLinkSchema } from "./zod/accountEmailCodeLinkSchema.js";
 export { accountEmailCodeStartSchema } from "./zod/accountEmailCodeStartSchema.js";
 export { accountGoogleStartSchema } from "./zod/accountGoogleStartSchema.js";
 export { accountProfilePublicSchema } from "./zod/accountProfilePublicSchema.js";
@@ -8832,6 +8878,16 @@ export {
   authAcceptSuperuserInvitationStatus422Schema,
   authAcceptSuperuserInvitationStatus429Schema,
 } from "./zod/authAcceptSuperuserInvitationSchema.js";
+export {
+  authAccountEmailCodeLinkBodySchema,
+  authAccountEmailCodeLinkErrorSchema,
+  authAccountEmailCodeLinkResponseSchema,
+  authAccountEmailCodeLinkStatus200Schema,
+  authAccountEmailCodeLinkStatus400Schema,
+  authAccountEmailCodeLinkStatus403Schema,
+  authAccountEmailCodeLinkStatus422Schema,
+  authAccountEmailCodeLinkStatus429Schema,
+} from "./zod/authAccountEmailCodeLinkSchema.js";
 export {
   authAccountEmailCodeStartBodySchema,
   authAccountEmailCodeStartErrorSchema,
@@ -9524,6 +9580,14 @@ export {
   authGetMyUsernameStatus422Schema,
 } from "./zod/authGetMyUsernameSchema.js";
 export {
+  authGetNewsletterErrorSchema,
+  authGetNewsletterResponseSchema,
+  authGetNewsletterStatus200Schema,
+  authGetNewsletterStatus401Schema,
+  authGetNewsletterStatus403Schema,
+  authGetNewsletterStatus422Schema,
+} from "./zod/authGetNewsletterSchema.js";
+export {
   authGetOnboardingStatusErrorSchema,
   authGetOnboardingStatusPathSchema,
   authGetOnboardingStatusPathUserIdSchema,
@@ -9783,6 +9847,33 @@ export {
   authLogoutSessionStatus200Schema,
   authLogoutSessionStatus422Schema,
 } from "./zod/authLogoutSessionSchema.js";
+export {
+  authNewsletterConfirmBodySchema,
+  authNewsletterConfirmErrorSchema,
+  authNewsletterConfirmResponseSchema,
+  authNewsletterConfirmStatus200Schema,
+  authNewsletterConfirmStatus400Schema,
+  authNewsletterConfirmStatus422Schema,
+  authNewsletterConfirmStatus429Schema,
+} from "./zod/authNewsletterConfirmSchema.js";
+export {
+  authNewsletterPreviewBodySchema,
+  authNewsletterPreviewErrorSchema,
+  authNewsletterPreviewResponseSchema,
+  authNewsletterPreviewStatus200Schema,
+  authNewsletterPreviewStatus400Schema,
+  authNewsletterPreviewStatus422Schema,
+  authNewsletterPreviewStatus429Schema,
+} from "./zod/authNewsletterPreviewSchema.js";
+export {
+  authNewsletterSubscribeBodySchema,
+  authNewsletterSubscribeErrorSchema,
+  authNewsletterSubscribeResponseSchema,
+  authNewsletterSubscribeStatus200Schema,
+  authNewsletterSubscribeStatus400Schema,
+  authNewsletterSubscribeStatus422Schema,
+  authNewsletterSubscribeStatus429Schema,
+} from "./zod/authNewsletterSubscribeSchema.js";
 export {
   authPasskeyEligibilityErrorSchema,
   authPasskeyEligibilityResponseSchema,
@@ -10106,6 +10197,16 @@ export {
   authSuperuserInvitationCodeStatus422Schema,
   authSuperuserInvitationCodeStatus429Schema,
 } from "./zod/authSuperuserInvitationCodeSchema.js";
+export {
+  authSwitchNewsletterBodySchema,
+  authSwitchNewsletterErrorSchema,
+  authSwitchNewsletterResponseSchema,
+  authSwitchNewsletterStatus200Schema,
+  authSwitchNewsletterStatus401Schema,
+  authSwitchNewsletterStatus403Schema,
+  authSwitchNewsletterStatus422Schema,
+  authSwitchNewsletterStatus429Schema,
+} from "./zod/authSwitchNewsletterSchema.js";
 export {
   authTwofaActivateBodySchema,
   authTwofaActivateErrorSchema,
@@ -18729,6 +18830,12 @@ export { myProfilePropertiesVisibilityEnumSchema } from "./zod/myProfileProperti
 export { myProfileSchema } from "./zod/myProfileSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
 export { newPasswordSchema } from "./zod/newPasswordSchema.js";
+export { newsletterChoiceSchema } from "./zod/newsletterChoiceSchema.js";
+export { newsletterConfirmSchema } from "./zod/newsletterConfirmSchema.js";
+export { newsletterConfirmedSchema } from "./zod/newsletterConfirmedSchema.js";
+export { newsletterStatusPropertiesStatusEnumSchema } from "./zod/newsletterStatusPropertiesStatusEnumSchema.js";
+export { newsletterStatusSchema } from "./zod/newsletterStatusSchema.js";
+export { newsletterSubscribeSchema } from "./zod/newsletterSubscribeSchema.js";
 export { newsletterTestAcceptedSchema } from "./zod/newsletterTestAcceptedSchema.js";
 export { newsletterTestRequestSchema } from "./zod/newsletterTestRequestSchema.js";
 export { nhcAssetSchema } from "./zod/nhcAssetSchema.js";

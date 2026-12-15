@@ -78267,6 +78267,174 @@
         ]
       }
     },
+    "/api/v1/events/me/scan-jobs/{job_id}/ticket-list": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Download the signed ticket list for a Scan job",
+        "description": "Codes and signed tokens of the event's valid tickets, with whether each is already admitted. No names or contact details. The caller must still hold the door key; an ended job answers 410 and the device clears its list. POST so the list is never cached by a proxy.",
+        "operationId": "eventsScanTicketList",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanTicketList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Scan job has ended; clear the list from the device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/me/scan-jobs/{job_id}/scans": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Sync queued scans to the door ledger",
+        "description": "Each scan is checked again on the server. The first to reach the ledger is admitted; another scan of the same ticket answers duplicate with the first admission time. Up to 500 scans per call; an ended job answers 410.",
+        "operationId": "eventsScanSync",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanSyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanSyncResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Scan job has ended; clear the list from the device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/onboarding/accounts": {
       "post": {
         "tags": [
@@ -155432,6 +155600,172 @@
         ],
         "title": "ScanJobOpened"
       },
+      "ScanListTicket": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "admitted": {
+            "type": "boolean",
+            "title": "Admitted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "token",
+          "admitted"
+        ],
+        "title": "ScanListTicket",
+        "description": "One ticket on a job's list: its code and signed token, nothing about the\nholder. Guest search by name is a later slice and needs its own decision."
+      },
+      "ScanResult": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "title": "Client Id"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ScanResultPropertiesOutcomeEnum"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanResultPropertiesReasonAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "repeat": {
+            "type": "boolean",
+            "title": "Repeat",
+            "default": false
+          },
+          "admitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted At",
+            "description": "When the ledger first admitted the ticket."
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "outcome"
+        ],
+        "title": "ScanResult"
+      },
+      "ScanSubmission": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Id",
+            "description": "Chosen by the device, one per scan; a retry reuses it."
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "value"
+        ],
+        "title": "ScanSubmission"
+      },
+      "ScanSyncRequest": {
+        "properties": {
+          "scans": {
+            "items": {
+              "$ref": "#/components/schemas/ScanSubmission"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Scans"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scans"
+        ],
+        "title": "ScanSyncRequest"
+      },
+      "ScanSyncResult": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ScanResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "results"
+        ],
+        "title": "ScanSyncResult"
+      },
+      "ScanTicketList": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/ScanListTicket"
+            },
+            "type": "array",
+            "title": "Tickets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "generated_at",
+          "tickets"
+        ],
+        "title": "ScanTicketList"
+      },
       "ScanTokenFormat": {
         "properties": {
           "prefix": {
@@ -174449,6 +174783,24 @@
         "enum": [
           "open",
           "ended"
+        ]
+      },
+      "ScanResultPropertiesOutcomeEnum": {
+        "type": "string",
+        "enum": [
+          "admitted",
+          "duplicate",
+          "refused"
+        ]
+      },
+      "ScanResultPropertiesReasonAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "invalid_token",
+          "unknown_ticket",
+          "wrong_event",
+          "ticket_cancelled",
+          "job_ended"
         ]
       },
       "SectorOutlookItemPropertiesSourceEnum": {

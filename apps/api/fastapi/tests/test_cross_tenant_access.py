@@ -1393,6 +1393,13 @@ CASES: list[Case] = [
         f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/end",
         events_scan_job,
     ),
+    Case("POST", "/events/me/scan-jobs/{job_id}/ticket-list", events_scan_job),
+    Case(
+        "POST",
+        "/events/me/scan-jobs/{job_id}/scans",
+        events_scan_job,
+        {"scans": []},
+    ),
     Case("GET", f"{EO}/events/{{listing_id}}/orders", events_listing),
     Case("GET", f"{EO}/orders/{{order_id}}", events_order),
     Case("POST", f"{EO}/orders/{{order_id}}/cancel", events_order, {}),

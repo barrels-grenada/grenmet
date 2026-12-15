@@ -87,6 +87,33 @@ def test_hour_24_is_the_end_of_the_day() -> None:
             "followed by YYG1G1/YYG2G2",
         ),
         ("TAF TGPY 150500Z 1506/1612 CNL 9999", "CNL ends the message"),
+        ("TAF TGPY 150500Z 1530/1612 09010KT", "not a valid time"),
+        ("TAF TGPY 150500Z 1506/1625 09010KT", "not a valid time"),
+        (
+            "TAF TGPY 150500Z 1506/1612 09010KT 9999 FM140000 09010KT",
+            "outside the validity",
+        ),
+        (
+            "TAF TGPY 150500Z 1506/1612 09010KT 9999 TEMPO 1504/1508 RA",
+            "outside the validity",
+        ),
+        (
+            "TAF TGPY 150500Z 1506/1612 09010KT 9999 FM151000 09010KT FM151000 09010KT",
+            "not after",
+        ),
+        ("TAF TGPY 150500Z 1506/1612 09010KT 10010KT", "wind appears twice"),
+        ("TAF TGPY 150500Z 1506/1612 09010KT 9999 8000", "visibility appears twice"),
+        ("TAF TGPY 150500Z 1506/1612 09010KT NSC FEW020", "NSC cannot be combined"),
+        (
+            "TAF TGPY 150500Z 1506/1612 09010KT 9999 NSC TEMPO 1510/1512 NSW RA",
+            "NSW cannot be combined",
+        ),
+        ("TAF TGPY 150500Z 1506/1612 09010KT CAVOK RA", "CAVOK cannot be combined"),
+        (
+            "TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 TX31/1518Z TX32/1519Z",
+            "TX appears twice",
+        ),
+        ("TAF TGPY 150500Z 1506/1612 09010KT " + "A" * 5000, "longer than"),
     ],
 )
 def test_unreadable_text_is_refused_with_the_reason(text: str, reason: str) -> None:
@@ -240,3 +267,51 @@ def test_record_without_schemas_is_kept_with_a_note(
     assert record["valid"] is None
     assert record["note"] == iwxxm.SCHEMAS_MISSING_NOTE
     assert record["xml"] is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "status"),
+    [
+        ("TAF COR TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "CORRECTION"),
+        ("TAF CCA TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "CORRECTION"),
+        ("TAF AMD TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "AMENDMENT"),
+    ],
+)
+def test_report_status(text: str, status: str) -> None:
+    assert iwxxm_taf.parse(text, ISSUED).status == status
+    assert encoded(text).get("reportStatus") == status
+
+
+def test_february_and_leap_day_rollover() -> None:
+    leap = iwxxm_taf.parse(
+        "TAF TGPY 282300Z 2900/0106 09010KT 9999 FEW020",
+        datetime(2028, 2, 28, 23, 0, tzinfo=UTC),
+    )
+    assert leap.valid_from == datetime(2028, 2, 29, 0, tzinfo=UTC)
+    assert leap.valid_to == datetime(2028, 3, 1, 6, tzinfo=UTC)
+    plain = iwxxm_taf.parse(
+        "TAF TGPY 282300Z 0100/0206 09010KT 9999 FEW020",
+        datetime(2027, 2, 28, 23, 0, tzinfo=UTC),
+    )
+    assert plain.valid_from == datetime(2027, 3, 1, 0, tzinfo=UTC)
+    with pytest.raises(iwxxm_taf.TafParseError):
+        iwxxm_taf.parse(
+            "TAF TGPY 282300Z 3006/3012 09010KT", datetime(2027, 2, 28, 23, tzinfo=UTC)
+        )
+
+
+def test_extra_weather_token_is_encoded() -> None:
+    root = encoded("TAF TGPY 150500Z 1506/1612 09010KT 9999 BCFG FEW020")
+    weather = root.find(
+        "i:baseForecast/i:MeteorologicalAerodromeForecast/i:weather", NS
+    )
+    assert weather is not None
+    href = weather.get("{http://www.w3.org/1999/xlink}href", "")
+    assert href.endswith("/BCFG")
+
+
+def test_long_token_is_truncated_in_the_reason() -> None:
+    record = iwxxm_taf.record_for_taf(
+        text="TAF TGPY 150500Z 1506/1612 09010KT " + "Z" * 200, issued_at=ISSUED
+    )
+    assert len(record["errors"][0]) < 120

@@ -40,10 +40,6 @@ from .iwxxm import (
 )
 
 TafStatus = Literal["NORMAL", "AMENDMENT", "CORRECTION"]
-ChangeKind = Literal[
-    "BECMG", "TEMPO", "FM", "PROB30", "PROB40", "PROB30 TEMPO", "PROB40 TEMPO"
-]
-
 CHANGE_INDICATOR: dict[str, str] = {
     "BECMG": "BECOMING",
     "TEMPO": "TEMPORARY_FLUCTUATIONS",
@@ -58,7 +54,8 @@ MAX_CLOUD_LAYERS = 4  # IWXXM AerodromeCloudForecast allows four layers
 MAX_WEATHER_GROUPS = 3
 CAVOK_VISIBILITY_M = 10_000
 
-_HEADER = re.compile(r"^TAF$")
+MAX_TEXT_CHARS = 4096
+MAX_SHOWN_CHARS = 24
 _TIME_Z = re.compile(r"^(\d{2})(\d{2})(\d{2})Z$")
 _PERIOD = re.compile(r"^(\d{2})(\d{2})/(\d{2})(\d{2})$")
 _FM = re.compile(r"^FM(\d{2})(\d{2})(\d{2})$")
@@ -109,6 +106,18 @@ class Taf:
     minimum: tuple[int, datetime] | None = None
 
 
+class TafParseError(ValueError):
+    """The text is not a TAF this encoder can read; the message says where."""
+
+
+def _show(token: str) -> str:
+    return token if len(token) <= MAX_SHOWN_CHARS else token[:MAX_SHOWN_CHARS] + "..."
+
+
+MAX_DAY = 31
+MAX_HOUR = 24
+
+
 class _Resolver:
     """Turns day and hour into a UTC moment in the month nearest the issue time."""
 
@@ -116,6 +125,10 @@ class _Resolver:
         self.issued_at = issued_at
 
     def at(self, day: int, hour: int, minute: int = 0) -> datetime:
+        if not (1 <= day <= MAX_DAY and 0 <= hour <= MAX_HOUR and 0 <= minute <= 59):
+            raise TafParseError(
+                f"day {day}, hour {hour}, minute {minute} is not a valid time"
+            )
         extra_day = 0
         if hour == 24:
             hour, extra_day = 0, 1
@@ -132,12 +145,8 @@ class _Resolver:
             ):
                 best = candidate
         if best is None:
-            raise ValueError(f"day {day} does not exist near the issue time")
+            raise TafParseError(f"day {day} does not exist near the issue time")
         return best + timedelta(days=extra_day)
-
-
-class TafParseError(ValueError):
-    """The text is not a TAF this encoder can read; the message says where."""
 
 
 def _signed(value: str) -> int:
@@ -178,7 +187,7 @@ def _period(token: str, resolver: _Resolver) -> tuple[datetime, datetime] | None
     d1, h1, d2, h2 = (int(v) for v in match.groups())
     start, end = resolver.at(d1, h1), resolver.at(d2, h2)
     if end <= start:
-        raise TafParseError(f"{token}: the period must end after it starts")
+        raise TafParseError(f"{_show(token)}: the period must end after it starts")
     return start, end
 
 
@@ -195,31 +204,64 @@ def _scan_conditions(tokens: list[str], i: int, forecast: Forecast) -> int:
             break
         i += 1
         if token == "CAVOK":
+            _once(forecast.cavok, token)
             forecast.cavok = True
         elif token == "NSW":
+            _once(forecast.no_significant_weather, token)
             forecast.no_significant_weather = True
         elif token in _CLEAR:
-            forecast.no_significant_cloud = True
             if token == "SKC":
                 raise TafParseError("SKC is not used in a TAF; use NSC")
+            _once(forecast.no_significant_cloud, token)
+            forecast.no_significant_cloud = True
         elif wind := _WIND.match(token):
+            _once(forecast.wind_knots is not None, "wind")
             direction, speed, gust = wind.groups()
             forecast.wind_variable = direction == "VRB"
             forecast.wind_direction = None if forecast.wind_variable else int(direction)
             forecast.wind_knots = int(speed)
             forecast.gust_knots = int(gust) if gust else None
         elif _VISIBILITY.match(token):
+            _once(forecast.visibility_m is not None, "visibility")
             forecast.visibility_m = int(token)
         elif cloud := _CLOUD.match(token):
             amount, hundreds, kind = cloud.groups()
             forecast.layers.append((amount, int(hundreds) * 100, kind))
         elif vertical := _VERTICAL.match(token):
+            _once(forecast.vertical_visibility_ft is not None, "vertical visibility")
             forecast.vertical_visibility_ft = int(vertical.group(1)) * 100
         elif _is_weather(token):
             forecast.weather.append(token)
         else:
-            raise TafParseError(f"{token} is not a group this encoder can read")
+            raise TafParseError(f"{_show(token)} is not a group this encoder can read")
+    _consistent(forecast)
     return i
+
+
+def _once(already: bool, name: str) -> None:
+    if already:
+        raise TafParseError(f"{name} appears twice in one forecast")
+
+
+def _consistent(forecast: Forecast) -> None:
+    """Groups that contradict each other are refused, never dropped."""
+    if forecast.cavok and (
+        forecast.visibility_m is not None
+        or forecast.layers
+        or forecast.vertical_visibility_ft is not None
+        or forecast.weather
+        or forecast.no_significant_weather
+        or forecast.no_significant_cloud
+    ):
+        raise TafParseError(
+            "CAVOK cannot be combined with visibility, weather or cloud"
+        )
+    if forecast.no_significant_weather and forecast.weather:
+        raise TafParseError("NSW cannot be combined with weather groups")
+    if forecast.no_significant_cloud and (
+        forecast.layers or forecast.vertical_visibility_ft is not None
+    ):
+        raise TafParseError("NSC cannot be combined with cloud layers or VV")
 
 
 def _is_weather(token: str) -> bool:
@@ -248,6 +290,8 @@ _EXTRA_WEATHER = frozenset(
 
 def parse(text: str, issued_at: datetime) -> Taf:
     """Parse TAF text. Raises ``TafParseError`` for anything it cannot read exactly."""
+    if len(text) > MAX_TEXT_CHARS:
+        raise TafParseError(f"the text is longer than {MAX_TEXT_CHARS} characters")
     cleaned = text.strip().upper().rstrip("=")
     tokens = cleaned.split()
     taf, i, resolver = _header(tokens, issued_at.astimezone(UTC))
@@ -273,6 +317,8 @@ def parse(text: str, issued_at: datetime) -> Taf:
     while i < len(tokens) and (temp := _TEMP.match(tokens[i])):
         kind, value, day, hour = temp.groups()
         moment = (_signed(value), resolver.at(int(day), int(hour)))
+        if (taf.maximum if kind == "TX" else taf.minimum) is not None:
+            raise TafParseError(f"{kind} appears twice")
         if kind == "TX":
             taf.maximum = moment
         else:
@@ -284,12 +330,18 @@ def parse(text: str, issued_at: datetime) -> Taf:
 
 
 def _change_group(tokens: list[str], i: int, taf: Taf, resolver: _Resolver) -> int:
-    assert taf.valid_to is not None
+    if taf.valid_from is None or taf.valid_to is None:
+        raise TafParseError("a change group needs a validity period")
     token = tokens[i]
     i += 1
     if fm := _FM.match(token):
         day, hour, minute = (int(v) for v in fm.groups())
         start = resolver.at(day, hour, minute)
+        if not taf.valid_from <= start < taf.valid_to:
+            raise TafParseError(f"{_show(token)} lies outside the validity period")
+        earlier = [c.start for c in taf.changes if c.indicator == "FROM"]
+        if earlier and start <= max(earlier):
+            raise TafParseError(f"{_show(token)} is not after the previous FM group")
         change = Forecast(
             start=start, end=taf.valid_to, indicator=CHANGE_INDICATOR["FM"]
         )
@@ -300,11 +352,15 @@ def _change_group(tokens: list[str], i: int, taf: Taf, resolver: _Resolver) -> i
                 name = f"{token} TEMPO"
                 i += 1
         elif token not in _CHANGE_STARTS:
-            raise TafParseError(f"{token} is not a group this encoder can read")
+            raise TafParseError(f"{_show(token)} is not a group this encoder can read")
         window = _period(tokens[i], resolver) if i < len(tokens) else None
         if window is None:
-            raise TafParseError(f"{name} is followed by YYG1G1/YYG2G2")
+            raise TafParseError(f"{_show(name)} is followed by YYG1G1/YYG2G2")
         i += 1
+        if window[0] < taf.valid_from or window[1] > taf.valid_to:
+            raise TafParseError(
+                f"{_show(name)} period lies outside the validity period"
+            )
         change = Forecast(
             start=window[0], end=window[1], indicator=CHANGE_INDICATOR[name]
         )

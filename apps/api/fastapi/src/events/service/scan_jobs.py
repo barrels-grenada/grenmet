@@ -39,6 +39,7 @@ DOOR_KEY = "events.door.scan"
 WRONG_ORGANISATION = "SCAN_WRONG_ORGANISATION"
 ORGANISATION_UNAVAILABLE = "SCAN_ORGANISATION_UNAVAILABLE"
 NO_DOOR_ROLE = "SCAN_NO_DOOR_ROLE"
+ACCOUNT_NOT_ELIGIBLE = "SCAN_ACCOUNT_NOT_ELIGIBLE"
 
 
 def hash_token(token: str) -> str:
@@ -56,6 +57,10 @@ ACCESS_GRACE_MINUTES = 120
 
 def access_ends_at(listing: Listing) -> datetime:
     return listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES)
+
+
+def _access_over(listing: Listing, now: datetime) -> bool:
+    return access_ends_at(listing) <= now
 
 
 async def create_job(
@@ -159,8 +164,16 @@ async def end_job(
 
 
 async def redeem_grant(
-    db: AsyncSession, *, token: str, user_id: uuid.UUID
+    db: AsyncSession,
+    *,
+    token: str,
+    user_id: uuid.UUID,
+    registration_pending: bool = False,
+    app_scoped: bool = False,
 ) -> scan_schemas.ScanJobOpened:
+    """Lead decision (#4002): only an active, approved account signed in with an
+    ordinary account token (not an app-scoped session) and holding the door role may
+    open a job."""
     row = (
         await db.execute(
             select(ScanGrant, ScanJob, Listing)
@@ -175,8 +188,13 @@ async def redeem_grant(
     grant, job, listing = row
     if grant.redeemed_at is not None:
         raise EventsGrantUsed()
-    if grant.expires_at <= now or job.state != "open":
+    if grant.expires_at <= now or job.state != "open" or _access_over(listing, now):
         raise EventsGrantGone()
+    if registration_pending or app_scoped:
+        raise EventsForbidden(
+            "This account cannot open a Scan job",
+            code=ACCOUNT_NOT_ELIGIBLE,
+        )
     refusal = await open_refusal(db, user_id, job.organisation_id)
     if refusal == WRONG_ORGANISATION:
         raise EventsForbidden(
@@ -234,10 +252,23 @@ async def redeem_grant(
 
 
 async def _consume(
-    db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    db: AsyncSession,
+    grant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    now: datetime,
 ) -> bool:
     """One conditional UPDATE: only one caller can win a link, and only while the
-    job is open (the end-vs-redeem race, #4036 review)."""
+    job is open and the event's access window (``access_ends_at``) has not closed
+    (the end-vs-redeem race, #4036 review)."""
+    window_start = now - timedelta(minutes=ACCESS_GRACE_MINUTES)
+    still_open = (
+        select(ScanJob.id)
+        .join(Listing, Listing.id == ScanJob.listing_id)
+        .where(
+            ScanJob.state == "open",
+            Listing.ends_at > window_start,
+        )
+    )
     won = await db.scalar(
         update(ScanGrant)
         .where(
@@ -245,7 +276,7 @@ async def _consume(
             ScanGrant.redeemed_at.is_(None),
             ScanGrant.expires_at > now,
             # An end that commits between the read and this UPDATE still wins.
-            ScanGrant.job_id.in_(select(ScanJob.id).where(ScanJob.state == "open")),
+            ScanGrant.job_id.in_(still_open),
         )
         .values(redeemed_at=now, redeemed_by=user_id)
         .returning(ScanGrant.id)

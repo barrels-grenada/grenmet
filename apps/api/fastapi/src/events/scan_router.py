@@ -8,7 +8,13 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
-from src.dependencies import OwnAccountAnyUser, RateLimitedOwnAccountAnyUser, SessionDep
+from src.dependencies import (
+    OwnAccountAnyUser,
+    RateLimitedOwnAccountAnyUser,
+    SessionDep,
+    TokenDep,
+    token_app_claim,
+)
 from src.models import ApiError
 from src.openapi_responses import (
     AUTHENTICATED,
@@ -54,7 +60,7 @@ ENDED: ResponseMap = {
         "verification key. A second redeem of the same link answers 410 with code "
         "SCAN_GRANT_USED; an unknown or expired link answers 410 with code "
         "SCAN_GRANT_GONE. A refusal of the account answers 403 with code "
-        "SCAN_WRONG_ORGANISATION, SCAN_NO_DOOR_ROLE or SCAN_ORGANISATION_UNAVAILABLE."
+        "SCAN_WRONG_ORGANISATION, SCAN_NO_DOOR_ROLE, SCAN_ORGANISATION_UNAVAILABLE or SCAN_ACCOUNT_NOT_ELIGIBLE (an app-scoped sign-in or an account awaiting approval)."
     ),
     operation_id="eventsRedeemScanGrant",
     responses={**AUTHENTICATED, **BAD_REQUEST, **GONE},
@@ -63,10 +69,15 @@ async def redeem_scan_grant(
     *,
     session: SessionDep,
     current_user: OwnAccountAnyUser,
+    access_token: TokenDep,
     body: scan_schemas.ScanGrantRedeem,
 ) -> Any:
     return await scan_jobs.redeem_grant(
-        session, token=body.token, user_id=current_user.id
+        session,
+        token=body.token,
+        user_id=current_user.id,
+        registration_pending=current_user.registration_pending,
+        app_scoped=token_app_claim(access_token) is not None,
     )
 
 

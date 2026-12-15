@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.config import auth_settings
 from src.events import scan_keys
 from src.events.config import events_settings
-from src.events.models import ScanGrant, ScanJob
+from src.events.exceptions import EventsForbidden
+from src.events.models import Listing, ScanGrant, ScanJob
 from src.events.service import scan_jobs
 from src.main import app
 from src.organisations import service as organisations
@@ -429,6 +430,88 @@ async def test_redeem_by_a_member_without_the_door_role_says_so(
     assert (
         await _redeem(headers_for(shop.owner), created["grant_token"])
     ).status_code == 200
+
+
+def _close_window(listing: Listing) -> None:
+    """Move the event so far into the past that its Scan access window is over."""
+    ended = utc_now() - timedelta(minutes=scan_jobs.ACCESS_GRACE_MINUTES + 1)
+    listing.starts_at = ended - timedelta(hours=2)
+    listing.ends_at = ended
+
+
+@pytest.mark.asyncio
+async def test_redeem_refuses_pending_and_app_scoped_accounts_and_keeps_the_link(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    """Lead decision (#4002): only an active, approved, ordinary sign-in opens a job."""
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    for flags in ({"registration_pending": True}, {"app_scoped": True}):
+        async with events_db() as events:
+            with pytest.raises(EventsForbidden) as refused:
+                await scan_jobs.redeem_grant(
+                    events,
+                    token=created["grant_token"],
+                    user_id=shop.owner.id,
+                    **flags,
+                )
+        assert refused.value.extra["code"] == "SCAN_ACCOUNT_NOT_ELIGIBLE"
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_redeem_is_gone_once_the_events_access_window_has_closed(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    async with events_db() as events:
+        listing = await events.get(Listing, shop.listing_id)
+        assert listing is not None
+        _close_window(listing)
+        await events.commit()
+    gone = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert gone.status_code == 410
+    assert gone.json()["code"] == "SCAN_GRANT_GONE"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("how", ["job_ended", "window_closed"])
+async def test_a_job_ended_between_the_read_and_the_consume_loses_the_race(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    how: str,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    real_consume = scan_jobs._consume
+
+    async def end_then_consume(
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    ) -> bool:
+        async with events_db() as events:
+            if how == "job_ended":
+                job = await events.scalar(select(ScanJob))
+                assert job is not None
+                job.state = "ended"
+            else:
+                listing = await events.get(Listing, shop.listing_id)
+                assert listing is not None
+                _close_window(listing)
+            await events.commit()
+        return await real_consume(db, grant_id, user_id, now)
+
+    monkeypatch.setattr(scan_jobs, "_consume", end_then_consume)
+    response = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_GRANT_GONE"
+    async with events_db() as events:
+        grant = await events.scalar(select(ScanGrant))
+        assert grant is not None
+        assert grant.redeemed_at is None
 
 
 # --- ending a job ---------------------------------------------------------------------

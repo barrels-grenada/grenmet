@@ -56,3 +56,11 @@ class EventsGrantGone(AppException):
     def __init__(self) -> None:
         super().__init__("This link has expired or was already used.", 410)
         self.extra["code"] = "SCAN_GRANT_GONE"
+
+
+class EventsScanJobEnded(AppException):
+    """The Scan job has ended: its list and scans are refused and the device clears."""
+
+    def __init__(self) -> None:
+        super().__init__("This Scan job has ended.", 410)
+        self.extra["code"] = "SCAN_JOB_ENDED"

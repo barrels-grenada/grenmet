@@ -1694,6 +1694,14 @@ export type { ScanJobCreated } from "./models/ScanJobCreated.js";
 export type { ScanJobCreatedPropertiesStateEnum } from "./models/ScanJobCreatedPropertiesStateEnum.js";
 export type { ScanJobEnded } from "./models/ScanJobEnded.js";
 export type { ScanJobOpened } from "./models/ScanJobOpened.js";
+export type { ScanListTicket } from "./models/ScanListTicket.js";
+export type { ScanResult } from "./models/ScanResult.js";
+export type { ScanResultPropertiesOutcomeEnum } from "./models/ScanResultPropertiesOutcomeEnum.js";
+export type { ScanResultPropertiesReasonAnyOfEnum } from "./models/ScanResultPropertiesReasonAnyOfEnum.js";
+export type { ScanSubmission } from "./models/ScanSubmission.js";
+export type { ScanSyncRequest } from "./models/ScanSyncRequest.js";
+export type { ScanSyncResult } from "./models/ScanSyncResult.js";
+export type { ScanTicketList } from "./models/ScanTicketList.js";
 export type { ScanTokenFormat } from "./models/ScanTokenFormat.js";
 export type { ScopeKind } from "./models/ScopeKind.js";
 export type { SecondStepRecovery } from "./models/SecondStepRecovery.js";
@@ -2549,6 +2557,8 @@ export { eventsResubmitOrganiser } from "./clients/eventsResubmitOrganiser.js";
 export { eventsReviewOrganiser } from "./clients/eventsReviewOrganiser.js";
 export { eventsRsvpListing } from "./clients/eventsRsvpListing.js";
 export { eventsSaveListing } from "./clients/eventsSaveListing.js";
+export { eventsScanSync } from "./clients/eventsScanSync.js";
+export { eventsScanTicketList } from "./clients/eventsScanTicketList.js";
 export { eventsSellOutletTickets } from "./clients/eventsSellOutletTickets.js";
 export { eventsSendMessage } from "./clients/eventsSendMessage.js";
 export { eventsSetOrganiserLogo } from "./clients/eventsSetOrganiserLogo.js";
@@ -5466,6 +5476,16 @@ export {
   eventsSaveListingMutationOptions,
   useEventsSaveListing,
 } from "./hooks/useEventsSaveListing.js";
+export {
+  eventsScanSyncMutationKey,
+  eventsScanSyncMutationOptions,
+  useEventsScanSync,
+} from "./hooks/useEventsScanSync.js";
+export {
+  eventsScanTicketListMutationKey,
+  eventsScanTicketListMutationOptions,
+  useEventsScanTicketList,
+} from "./hooks/useEventsScanTicketList.js";
 export {
   eventsSellOutletTicketsMutationKey,
   eventsSellOutletTicketsMutationOptions,
@@ -8675,6 +8695,8 @@ export { runFinishPropertiesStatusEnum } from "./models/RunFinishPropertiesStatu
 export { runInputPropertiesSourceEnum } from "./models/RunInputPropertiesSourceEnum.js";
 export { saleKind } from "./models/SaleKind.js";
 export { scanJobCreatedPropertiesStateEnum } from "./models/ScanJobCreatedPropertiesStateEnum.js";
+export { scanResultPropertiesOutcomeEnum } from "./models/ScanResultPropertiesOutcomeEnum.js";
+export { scanResultPropertiesReasonAnyOfEnum } from "./models/ScanResultPropertiesReasonAnyOfEnum.js";
 export { scopeKind } from "./models/ScopeKind.js";
 export { sectorOutlookItemPropertiesNoticeTypeAnyOfEnum } from "./models/SectorOutlookItemPropertiesNoticeTypeAnyOfEnum.js";
 export { sectorOutlookItemPropertiesSourceEnum } from "./models/SectorOutlookItemPropertiesSourceEnum.js";
@@ -15001,6 +15023,29 @@ export {
   eventsSaveListingStatus429Schema,
 } from "./zod/eventsSaveListingSchema.js";
 export {
+  eventsScanSyncBodySchema,
+  eventsScanSyncErrorSchema,
+  eventsScanSyncPathJobIdSchema,
+  eventsScanSyncPathSchema,
+  eventsScanSyncResponseSchema,
+  eventsScanSyncStatus200Schema,
+  eventsScanSyncStatus401Schema,
+  eventsScanSyncStatus403Schema,
+  eventsScanSyncStatus410Schema,
+  eventsScanSyncStatus422Schema,
+} from "./zod/eventsScanSyncSchema.js";
+export {
+  eventsScanTicketListErrorSchema,
+  eventsScanTicketListPathJobIdSchema,
+  eventsScanTicketListPathSchema,
+  eventsScanTicketListResponseSchema,
+  eventsScanTicketListStatus200Schema,
+  eventsScanTicketListStatus401Schema,
+  eventsScanTicketListStatus403Schema,
+  eventsScanTicketListStatus410Schema,
+  eventsScanTicketListStatus422Schema,
+} from "./zod/eventsScanTicketListSchema.js";
+export {
   eventsSellOutletTicketsBodySchema,
   eventsSellOutletTicketsErrorSchema,
   eventsSellOutletTicketsPathListingIdSchema,
@@ -21272,6 +21317,14 @@ export { scanJobCreatedPropertiesStateEnumSchema } from "./zod/scanJobCreatedPro
 export { scanJobCreatedSchema } from "./zod/scanJobCreatedSchema.js";
 export { scanJobEndedSchema } from "./zod/scanJobEndedSchema.js";
 export { scanJobOpenedSchema } from "./zod/scanJobOpenedSchema.js";
+export { scanListTicketSchema } from "./zod/scanListTicketSchema.js";
+export { scanResultPropertiesOutcomeEnumSchema } from "./zod/scanResultPropertiesOutcomeEnumSchema.js";
+export { scanResultPropertiesReasonAnyOfEnumSchema } from "./zod/scanResultPropertiesReasonAnyOfEnumSchema.js";
+export { scanResultSchema } from "./zod/scanResultSchema.js";
+export { scanSubmissionSchema } from "./zod/scanSubmissionSchema.js";
+export { scanSyncRequestSchema } from "./zod/scanSyncRequestSchema.js";
+export { scanSyncResultSchema } from "./zod/scanSyncResultSchema.js";
+export { scanTicketListSchema } from "./zod/scanTicketListSchema.js";
 export { scanTokenFormatSchema } from "./zod/scanTokenFormatSchema.js";
 export { scopeKindSchema } from "./zod/scopeKindSchema.js";
 export { secondStepRecoverySchema } from "./zod/secondStepRecoverySchema.js";

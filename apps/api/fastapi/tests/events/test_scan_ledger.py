@@ -1,0 +1,372 @@
+"""Scan ticket list and sync: the server door ledger decides (#4004)."""
+
+import asyncio
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.events import scan_keys, tickets
+from src.events.config import events_settings
+from src.events.models import Admission, Order, ScanGrant, ScanJob, Ticket
+from src.events.service import scan_jobs
+from src.main import app
+from src.organisations.models import MembershipRole
+from src.utils.datetime import utc_now
+from tests.events.support import SessionFactory, activity_rows
+from tests.events.test_paid_orders import Shop, _shop, make_user
+from tests.organisations.support import headers_for, make_org
+
+ORG = "/api/v1/events/org"
+ME = "/api/v1/events/me"
+SIGNING_KEY = "scan-signing-test-key-0123456789abcdef"
+
+
+@pytest.fixture(autouse=True)
+def _signing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(events_settings, "SCAN_SIGNING_KEY", SecretStr(SIGNING_KEY))
+
+
+def _client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    )
+
+
+async def _job(shop: Shop) -> str:
+    async with _client() as client:
+        response = await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs",
+            headers=headers_for(shop.owner, shop.organisation_id),
+        )
+    assert response.status_code == 201, response.text
+    return response.json()["job_id"]
+
+
+async def _end(shop: Shop, job_id: str) -> None:
+    async with _client() as client:
+        response = await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs/{job_id}/end",
+            headers=headers_for(shop.owner, shop.organisation_id),
+        )
+    assert response.status_code == 200, response.text
+
+
+async def _ticket(
+    events_db: SessionFactory, shop: Shop, *, status: str = "valid"
+) -> str:
+    async with events_db() as events:
+        order = Order(
+            listing_id=shop.listing_id,
+            user_id=None,
+            channel="outlet",
+            payment_method="cash_outlet",
+            status="confirmed",
+            total_minor=0,
+            collected_minor=0,
+            buyer_name="Walk-in",
+        )
+        events.add(order)
+        await events.flush()
+        code = tickets.new_code()
+        events.add(
+            Ticket(
+                order_id=order.id,
+                listing_id=shop.listing_id,
+                tier_id=shop.tier_id,
+                code=code,
+                status=status,
+            )
+        )
+        await events.commit()
+        return code
+
+
+async def _list(
+    shop: Shop, job_id: str, *, headers: dict[str, str] | None = None
+) -> httpx.Response:
+    async with _client() as client:
+        return await client.post(
+            f"{ME}/scan-jobs/{job_id}/ticket-list",
+            headers=headers or headers_for(shop.owner),
+        )
+
+
+async def _sync(
+    shop: Shop,
+    job_id: str,
+    scans: list[dict[str, Any]],
+    *,
+    headers: dict[str, str] | None = None,
+) -> httpx.Response:
+    async with _client() as client:
+        return await client.post(
+            f"{ME}/scan-jobs/{job_id}/scans",
+            headers=headers or headers_for(shop.owner),
+            json={"scans": scans},
+        )
+
+
+def _token(job_id: str, code: str) -> str:
+    key = scan_keys.derive_job_key(uuid.UUID(job_id), signing_key=SIGNING_KEY)
+    return scan_keys.job_token(key, code)
+
+
+def _scan(client_id: str, value: str) -> dict[str, Any]:
+    return {"client_id": client_id, "value": value}
+
+
+async def _admissions(events_db: SessionFactory) -> int:
+    async with events_db() as events:
+        return int(
+            await events.scalar(select(func.count()).select_from(Admission)) or 0
+        )
+
+
+# --- ticket list ----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_list_holds_codes_and_tokens_only_for_valid_tickets(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    good = await _ticket(events_db, shop)
+    await _ticket(events_db, shop, status="cancelled")
+    other = await _shop(db_async, events_db)
+    await _ticket(events_db, other)
+    response = await _list(shop, job)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [row["code"] for row in body["tickets"]] == [good]
+    assert body["tickets"][0]["token"] == _token(job, good)
+    assert body["tickets"][0]["admitted"] is False
+    # Nothing but the code, the token and the admitted flag: no personal data.
+    assert set(body["tickets"][0]) == {"code", "token", "admitted"}
+    assert body["job_id"] == job
+
+
+@pytest.mark.asyncio
+async def test_list_marks_tickets_already_admitted(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    sync = await _sync(shop, job, [_scan("c1", _token(job, code))])
+    assert sync.json()["results"][0]["outcome"] == "admitted"
+    listed = (await _list(shop, job)).json()["tickets"]
+    assert listed[0]["admitted"] is True
+
+
+@pytest.mark.asyncio
+async def test_list_for_an_ended_job_is_gone(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    await _ticket(events_db, shop)
+    await _end(shop, job)
+    response = await _list(shop, job)
+    assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_JOB_ENDED"
+
+
+@pytest.mark.asyncio
+async def test_list_needs_sign_in_the_door_key_and_the_right_organisation(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    async with _client() as client:
+        assert (
+            await client.post(f"{ME}/scan-jobs/{job}/ticket-list")
+        ).status_code == 401
+    other = await _shop(db_async, events_db)
+    assert (await _list(shop, job, headers=headers_for(other.owner))).status_code == 403
+    member = await make_user(db_async)
+    await make_org(
+        db_async,
+        "Plain Crew",
+        members=((member, MembershipRole.MEMBER),),
+        apps=("events",),
+    )
+    assert (await _list(shop, job, headers=headers_for(member))).status_code == 403
+    assert (await _list(shop, str(uuid.uuid4()))).status_code == 404
+
+
+# --- sync: the ledger decides ---------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_sync_admits_once_and_a_second_device_is_flagged_not_dropped(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    token = _token(job, code)
+    first = await _sync(shop, job, [_scan("phone-a-1", token)])
+    assert first.status_code == 200, first.text
+    row = first.json()["results"][0]
+    assert (row["client_id"], row["outcome"]) == ("phone-a-1", "admitted")
+    second = await _sync(shop, job, [_scan("phone-b-1", token)])
+    flagged = second.json()["results"][0]
+    assert flagged["outcome"] == "duplicate"
+    assert flagged["admitted_at"] is not None
+    assert await _admissions(events_db) == 1
+    # A device that retries its own upload gets its first answer again.
+    replay = (await _sync(shop, job, [_scan("phone-a-1", token)])).json()["results"][0]
+    assert (replay["outcome"], replay["repeat"]) == ("admitted", True)
+    assert await _admissions(events_db) == 1
+    rows = await activity_rows(events_db, action="ticket.admitted")
+    assert len(rows) == 1
+
+
+@pytest.mark.asyncio
+async def test_sync_in_one_batch_flags_the_second_scan_of_a_ticket(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    token = _token(job, code)
+    results = (await _sync(shop, job, [_scan("a", token), _scan("b", token)])).json()[
+        "results"
+    ]
+    assert [r["outcome"] for r in results] == ["admitted", "duplicate"]
+
+
+@pytest.mark.asyncio
+async def test_concurrent_syncs_admit_a_ticket_exactly_once(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    token = _token(job, code)
+    responses = await asyncio.gather(
+        *(_sync(shop, job, [_scan(f"dev-{n}", token)]) for n in range(4))
+    )
+    outcomes = sorted(r.json()["results"][0]["outcome"] for r in responses)
+    assert outcomes == ["admitted", "duplicate", "duplicate", "duplicate"]
+    assert await _admissions(events_db) == 1
+
+
+@pytest.mark.asyncio
+async def test_sync_verifies_tokens_server_side(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    forged = _token(job, code)[:-3] + "AAA"
+    another_job = _token(str(uuid.uuid4()), code)
+    results = (
+        await _sync(
+            shop,
+            job,
+            [_scan("a", forged), _scan("b", another_job), _scan("c", "BS1.junk")],
+        )
+    ).json()["results"]
+    assert [r["outcome"] for r in results] == ["refused"] * 3
+    assert await _admissions(events_db) == 0
+    # The printed ticket QR (signed with the application key) is also accepted.
+    qr = tickets.qr_token(code)
+    ok = (await _sync(shop, job, [_scan("d", qr)])).json()["results"][0]
+    assert ok["outcome"] == "admitted"
+
+
+@pytest.mark.asyncio
+async def test_sync_refuses_other_events_and_dead_tickets(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    elsewhere = await _shop(db_async, events_db)
+    foreign = await _ticket(events_db, elsewhere)
+    dead = await _ticket(events_db, shop, status="cancelled")
+    results = (
+        await _sync(
+            shop,
+            job,
+            [
+                _scan("a", _token(job, foreign)),
+                _scan("b", _token(job, dead)),
+                _scan("c", _token(job, tickets.new_code())),
+            ],
+        )
+    ).json()["results"]
+    assert [r["outcome"] for r in results] == ["refused"] * 3
+    assert await _admissions(events_db) == 0
+
+
+@pytest.mark.asyncio
+async def test_sync_for_an_ended_job_refuses_every_token(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    token = _token(job, code)
+    await _end(shop, job)
+    response = await _sync(shop, job, [_scan("a", token)])
+    assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_JOB_ENDED"
+    assert await _admissions(events_db) == 0
+
+
+@pytest.mark.asyncio
+async def test_sync_is_refused_once_the_caller_loses_the_door_key(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    code = await _ticket(events_db, shop)
+    stranger = await make_user(db_async)
+    refused = await _sync(
+        shop, job, [_scan("a", _token(job, code))], headers=headers_for(stranger)
+    )
+    assert refused.status_code == 403
+    assert await _admissions(events_db) == 0
+
+
+@pytest.mark.asyncio
+async def test_sync_batch_is_bounded(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    too_many = [_scan(f"c{n}", "x") for n in range(501)]
+    assert (await _sync(shop, job, too_many)).status_code == 422
+    assert (await _sync(shop, job, [])).status_code == 200
+
+
+# --- end-vs-redeem race (#4002 follow-up) ---------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_grant_cannot_be_consumed_after_its_job_ends(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    job = await _job(shop)
+    async with events_db() as events:
+        grant = await events.scalar(
+            select(ScanGrant).where(ScanGrant.job_id == uuid.UUID(job))
+        )
+        assert grant is not None
+        grant_id = grant.id
+    await _end(shop, job)
+    async with events_db() as events:
+        won = await scan_jobs._consume(events, grant_id, shop.owner.id, utc_now())
+        assert won is False
+        stored = await events.get(ScanGrant, grant_id)
+        assert stored is not None
+        assert stored.redeemed_at is None
+        assert (await events.get(ScanJob, uuid.UUID(job))) is not None

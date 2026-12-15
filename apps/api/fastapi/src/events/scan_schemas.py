@@ -53,3 +53,56 @@ class ScanJobOpened(BaseModel):
         "per job; never the application secret."
     )
     token_format: ScanTokenFormat
+
+
+class ScanListTicket(BaseModel):
+    """One ticket on a job's list: its code and signed token, nothing about the
+    holder. Guest search by name is a later slice and needs its own decision."""
+
+    code: str
+    token: str
+    admitted: bool
+
+
+class ScanTicketList(BaseModel):
+    job_id: uuid.UUID
+    listing_id: uuid.UUID
+    generated_at: UtcDateTime
+    tickets: list[ScanListTicket]
+
+
+MAX_SYNC_SCANS = 500
+
+
+class ScanSubmission(BaseModel):
+    client_id: str = Field(
+        min_length=1,
+        max_length=64,
+        description="Chosen by the device, one per scan; a retry reuses it.",
+    )
+    value: str = Field(min_length=1, max_length=200)
+
+
+class ScanSyncRequest(BaseModel):
+    scans: list[ScanSubmission] = Field(max_length=MAX_SYNC_SCANS)
+
+
+ScanOutcome = Literal["admitted", "duplicate", "refused"]
+ScanRefusal = Literal[
+    "invalid_token", "unknown_ticket", "wrong_event", "ticket_cancelled", "job_ended"
+]
+
+
+class ScanResult(BaseModel):
+    client_id: str
+    outcome: ScanOutcome
+    reason: ScanRefusal | None = None
+    repeat: bool = False
+    admitted_at: UtcDateTime | None = Field(
+        default=None, description="When the ledger first admitted the ticket."
+    )
+
+
+class ScanSyncResult(BaseModel):
+    job_id: uuid.UUID
+    results: list[ScanResult]

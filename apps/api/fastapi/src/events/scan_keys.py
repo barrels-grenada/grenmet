@@ -23,6 +23,7 @@ JOB_TOKEN_PURPOSE = "events-scan-ticket"
 JOB_TAG_BYTES = 12
 _JOB_LABEL = b"barrels-events-scan-job-v1"
 KEY_BYTES = 32
+_TOKEN_PARTS = 3  # prefix, code, tag
 
 
 def derive_job_key(job_id: uuid.UUID, *, signing_key: str | None = None) -> bytes:
@@ -48,3 +49,16 @@ def job_token(key: bytes, code: str) -> str:
         key, f"{JOB_TOKEN_PURPOSE}:{code}".encode(), length=JOB_TAG_BYTES
     )
     return f"{JOB_TOKEN_PREFIX}.{code}.{tag}"
+
+
+def code_from_job_token(key: bytes, value: str) -> str | None:
+    """The ticket code of a ``BS1`` token under this job's key, else ``None``.
+
+    The server runs the same check the device does, so a token forged or lifted
+    from another job never reaches the ledger."""
+    parts = value.strip().split(".")
+    if len(parts) != _TOKEN_PARTS or parts[0] != JOB_TOKEN_PREFIX:
+        return None
+    if not signed_token.matches(job_token(key, parts[1]), value.strip()):
+        return None
+    return parts[1]

@@ -566,7 +566,7 @@ Initial production records are:
 - `weather.barrels.gd`
 - `docs.weather.barrels.gd` for published SOPs and documentation
 - `events.barrels.gd`
-- `hurricane.barrels.gd` as a redirect-only hostname after the docs rename
+- `hurricane.barrels.gd` as a redirect-only hostname after the docs rename (retired 2026-12-15: compose service removed; the edge answers with a redirect)
 - `signal.barrels.gd`
 - `mbia.barrels.gd`
 - `gaa.barrels.gd`
@@ -672,6 +672,9 @@ boundaries that an authorized human may commit separately:
    `@barrelsgd/web-gms`, port 3003 retained. Public site only. Its current 25
    files are a foundation to build on, not a sketch to replace, so this was a
    rename rather than a rewrite.
+
+   (Retired 2026-12-15: the `web-spicewx` and `web-hurricaneplan` compose
+   services were removed; the notes below are history.)
 
    Deploy identities were deliberately left alone — the `web-spicewx` compose
    service, the `grenmet-web-spicewx` image, the `spice.barrels.gd` router, and
@@ -837,6 +840,9 @@ boundaries that an authorized human may commit separately:
 
     Service renames themselves are safe: deploys use `up -d --remove-orphans`, so
     the superseded container is removed and the renamed one starts cleanly.
+
+    (Retired 2026-12-15: `web-hurricaneplan` and `web-spicewx` were removed from
+    compose instead of renamed; the line below is history.)
 
     Accumulated into this boundary: `web-spicewx` → `web-gms` (boundary 6);
     `web-admin` → `web-gaa-admin` and port 3001 → 3011 (boundary 7);

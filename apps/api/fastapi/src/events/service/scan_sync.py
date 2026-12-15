@@ -14,7 +14,7 @@ row is read ``FOR SHARE`` so an end (``FOR UPDATE``) and a scan cannot interleav
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -112,6 +112,18 @@ def _naive_utc(value: datetime | None) -> datetime | None:
     return value
 
 
+CLOCK_SKEW = timedelta(minutes=2)
+
+
+def _clamp_to_now(value: datetime | None) -> datetime | None:
+    """A device time later than the server clock plus a small skew is taken as now,
+    so a fast or forged device clock cannot claim a time after the job ended."""
+    if value is None:
+        return None
+    now = utc_now()
+    return now if value > now + CLOCK_SKEW else value
+
+
 def _refused(
     client_id: str, reason: scan_schemas.ScanRefusal
 ) -> scan_schemas.ScanResult:
@@ -136,8 +148,25 @@ async def _admit_one(
     if job is None:
         await db.rollback()
         return _refused(scan.client_id, "job_ended")
-    scanned_at = _naive_utc(scan.scanned_at)
+    scanned_at = _clamp_to_now(_naive_utc(scan.scanned_at))
     if job.state != "open":
+        prior = await db.scalar(
+            select(Admission).where(
+                Admission.listing_id == job.listing_id,
+                Admission.idempotency_key == scan.client_id,
+                Admission.admitted_by == user_id,
+            )
+        )
+        if prior is not None:
+            # A retry of a scan already admitted gets its first answer, not a refusal.
+            at = prior.admitted_at
+            await db.rollback()
+            return scan_schemas.ScanResult(
+                client_id=scan.client_id,
+                outcome="admitted",
+                repeat=True,
+                admitted_at=at,
+            )
         # An offline scan made before the end still counts when it syncs late;
         # one stamped after the end, or with no time at all, does not (#4004).
         if scanned_at is None or job.ended_at is None:

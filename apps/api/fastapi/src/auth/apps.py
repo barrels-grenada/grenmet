@@ -348,7 +348,7 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        # No per-app cap (#3757): privileged_members puts it on the privileged rule.
+        # No per-app cap (#3757): members get the everyday rule unless privileged.
         fresh_login_max_age_seconds=FRESH_LOGIN_SECONDS,
         require_authenticator=True,
         privileged_members=True,

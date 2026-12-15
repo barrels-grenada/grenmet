@@ -47,7 +47,7 @@ that screen.
   kit's tests too.
 - **Organiser** (`/organiser`, `src/organiser/`): signs in at `auth.barrels.gd`
   with PKCE (ADR-0086, #3753; public client `ticketing`, exact return address
-  `<origin>/organiser`, authenticator checked there, privileged rule: 12 hours, no cap of its own (#3757), scope `app`).
+  `<origin>/organiser`, authenticator checked there, everyday session rule, no cap of its own (#3757), scope `app`).
   The return address is scrubbed before any request and only this tab's own attempt
   is redeemed. The access token is in memory
   only, the session token in `sessionStorage` (`printix-organiser.session`), nothing

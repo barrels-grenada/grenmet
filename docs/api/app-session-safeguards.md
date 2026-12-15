@@ -112,7 +112,7 @@ staff app also admit holders of one permission key while a feature flag is on. O
 
 Tests: `tests/auth/test_console_admission.py`.
 
-Printix is switched on in `src/auth/apps.py` with `require_authenticator=True, privileged_members=True` (tests:
+Printix is switched on in `src/auth/apps.py` with `require_authenticator=True, privileged_members=True` (enrolment rules only; its sessions use the everyday lifetime, #3757) (tests:
 `test_printix_*` in `tests/auth/test_app_session_safeguards.py`). Every other app keeps the
 defaults.
 
@@ -173,7 +173,7 @@ shortens the absolute lifetime.
 
 - Privileged: the person (`privileged_mfa.is_privileged`: a superuser or a holder of a
   privileged permission) in any app, the auth.barrels.gd account session included, and
-  staff-scope apps, apps with `privileged_members` and CMS for everyone. Stamped on
+  staff-scope apps and CMS for everyone. Stamped on
   `session.privileged` at creation and raised by `sessions.sync_privilege` at the next
   exchange, refresh, cookie request or handoff after a role is gained. A refresh or
   handoff keeps the stamp of the session it replaces, so losing a role never lengthens it. An idle-expired

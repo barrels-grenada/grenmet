@@ -36,6 +36,28 @@ def clock(monkeypatch):
     return now
 
 
+@pytest.fixture
+def events_cap(monkeypatch):
+    """Give the events app a session cap for one test, through a test-only copy."""
+    import dataclasses
+
+    from src.auth import apps
+
+    original = apps._apps
+
+    def set_cap(hours: int) -> None:
+        def patched():
+            registry = original()
+            registry["events"] = dataclasses.replace(
+                registry["events"], max_session_hours=hours
+            )
+            return registry
+
+        monkeypatch.setattr(apps, "_apps", patched)
+
+    return set_cap
+
+
 def advance(clock, **delta) -> None:
     clock["at"] = clock["at"] + timedelta(**delta)
 
@@ -58,16 +80,16 @@ async def stored(db, secret: str) -> LoginSession:
 # --- Policy ---------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "app_name", ["gaa-admin", "barrels-admin", "cap", "hr", "cms", "ticketing"]
-)
+@pytest.mark.parametrize("app_name", ["gaa-admin", "barrels-admin", "cap", "hr", "cms"])
 def test_privileged_apps_get_twelve_hours_and_thirty_minutes_idle(app_name):
     policy = session_policy.session_policy(app_name)
     assert policy.absolute == timedelta(hours=12)
     assert policy.idle == timedelta(minutes=30)
 
 
-@pytest.mark.parametrize("app_name", [None, "account", "events", "bookings", "made-up"])
+@pytest.mark.parametrize(
+    "app_name", [None, "account", "events", "bookings", "ticketing", "made-up"]
+)
 def test_ordinary_sessions_get_thirty_days_and_fourteen_days_idle(app_name):
     policy = session_policy.session_policy(app_name)
     assert policy.absolute == timedelta(days=30)
@@ -90,8 +112,13 @@ def test_no_registered_app_has_its_own_session_cap():
         assert app.max_idle_minutes is None, app.key
 
 
-def test_the_scanner_is_privileged_without_a_cap_of_its_own():
+def test_the_scanner_gets_the_everyday_rule_for_an_ordinary_person():
     policy = session_policy.session_policy("ticketing")
+    assert (policy.absolute, policy.idle) == (timedelta(days=30), timedelta(days=14))
+
+
+def test_a_privileged_person_gets_the_privileged_rule_on_the_scanner():
+    policy = session_policy.session_policy("ticketing", privileged=True)
     assert (policy.absolute, policy.idle) == (
         timedelta(hours=12),
         timedelta(minutes=30),
@@ -521,11 +548,12 @@ async def test_a_fresh_sign_in_after_the_role_is_removed_is_ordinary(db_async):
 
 
 async def test_a_session_past_its_lifetime_and_cap_answers_with_the_expiry_code(
-    async_client, db_async, clock
+    async_client, db_async, clock, events_cap
 ):
     """Only the refresh route is exercised here: it checks the lifetime first itself,
     so the order inside ``rotate_session`` is pinned by the direct test below."""
-    _, _, secret = await open_session(db_async, app_name="ticketing")
+    events_cap(12)
+    _, _, secret = await open_session(db_async, app_name="events")
     advance(clock, hours=13)
 
     refused = await async_client.post(REFRESH, json={"session_token": secret})
@@ -534,11 +562,14 @@ async def test_a_session_past_its_lifetime_and_cap_answers_with_the_expiry_code(
     assert refused.json()["code"] == "session_expired"
 
 
-async def test_rotate_session_checks_the_lifetime_before_the_app_cap(db_async, clock):
+async def test_rotate_session_checks_the_lifetime_before_the_app_cap(
+    db_async, clock, events_cap
+):
     """The refresh route checks the lifetime first, so only a direct call reaches the
     order inside ``rotate_session``: a session past both must say ``session_expired``,
     not the cap's bare 'Sign in again'."""
-    user, row, _ = await open_session(db_async, app_name="ticketing")
+    events_cap(12)
+    user, row, _ = await open_session(db_async, app_name="events")
     advance(clock, hours=13)
     row.last_used_at = clock["at"]  # busy, so the end is the lifetime and not idleness
     await db_async.commit()

@@ -3,7 +3,7 @@
 // - The access token lives in memory only and is renewed before it ends.
 // - The session token lives in this tab's sessionStorage under one key, so a
 //   reload keeps the person signed in and closing the tab ends it. The scanner
-//   stays privileged (ADR-0086): it keeps sessionStorage and the 12-hour cap.
+//   stays privileged (ADR-0086): it keeps sessionStorage; no session cap of its own (#3757).
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
 // - Nothing goes in localStorage, IndexedDB, a cache or a URL.

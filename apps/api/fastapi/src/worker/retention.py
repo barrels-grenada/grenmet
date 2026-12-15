@@ -25,6 +25,9 @@ Periods (docs/security.md, Data retention):
   blocking the name at ``held_until``; this only removes the leftover row.
 * ``username_rename`` rows of anonymised accounts (#2693): deleted. Account deletion
   removes the row; this catches one a deletion left behind.
+* ``events.scan_grants`` rows that are redeemed or past ``expires_at`` (#4002): deleted.
+  They only carry a hash and ids; an unknown link answers the same 410 as a used or
+  expired one. The ``scan_jobs`` rows stay (the device key derives from the job id).
 
 Booking manage links are cleared by Bookings itself (``src/bookings/retention.py``).
 
@@ -54,6 +57,7 @@ from src.auth import placeholders
 from src.auth.models import DeletedUsernameHold, HeldUsername, User, UsernameRename
 from src.auth.utils import ANONYMISED_PASSWORD_MARKER
 from src.contact_forms.models import ContactDataRequest, ContactMessage
+from src.events.models import ScanGrant
 from src.feedback.models import PageFeedback
 from src.idempotency import IdempotencyKey
 from src.notifications.models import (
@@ -89,6 +93,7 @@ class PurgeResult:
     outbound_emails: int = 0
     username_holds: int = 0
     username_renames: int = 0
+    scan_grants: int = 0
 
     @property
     def total(self) -> int:
@@ -103,6 +108,7 @@ class PurgeResult:
             + self.outbound_emails
             + self.username_holds
             + self.username_renames
+            + self.scan_grants
         )
 
 
@@ -242,6 +248,11 @@ async def purge_expired(
         username_renames=await _delete_batched(
             session, UsernameRename, UsernameRename.user_id.in_(_anonymised_ids())
         ),
+        scan_grants=await _delete_batched(
+            session,
+            ScanGrant,
+            or_(ScanGrant.redeemed_at.is_not(None), ScanGrant.expires_at < now),
+        ),
     )
     logger.info(
         "Retention purge finished",
@@ -256,6 +267,7 @@ async def purge_expired(
             "outbound_emails": result.outbound_emails,
             "username_holds": result.username_holds,
             "username_renames": result.username_renames,
+            "scan_grants": result.scan_grants,
         },
     )
     return result

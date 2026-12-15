@@ -442,6 +442,7 @@ export { eventsOpenTill } from "./eventsOpenTill.js";
 export { eventsOrgCancelEvent } from "./eventsOrgCancelEvent.js";
 export { eventsOrgCancelOrder } from "./eventsOrgCancelOrder.js";
 export { eventsOrgCreateScanJob } from "./eventsOrgCreateScanJob.js";
+export { eventsOrgEndScanJob } from "./eventsOrgEndScanJob.js";
 export { eventsOrgGetOrder } from "./eventsOrgGetOrder.js";
 export { eventsOrgListAttendees } from "./eventsOrgListAttendees.js";
 export { eventsOrgListOrders } from "./eventsOrgListOrders.js";

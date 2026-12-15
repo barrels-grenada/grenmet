@@ -1454,6 +1454,7 @@ export type { ScanGrantRedeem } from "./ScanGrantRedeem.js";
 export type { ScanJobCreated } from "./ScanJobCreated.js";
 export type { ScanJobCreatedPropertiesStateEnum } from "./ScanJobCreatedPropertiesStateEnum.js";
 export { scanJobCreatedPropertiesStateEnum } from "./ScanJobCreatedPropertiesStateEnum.js";
+export type { ScanJobEnded } from "./ScanJobEnded.js";
 export type { ScanJobOpened } from "./ScanJobOpened.js";
 export type { ScanTokenFormat } from "./ScanTokenFormat.js";
 export type { ScopeKind } from "./ScopeKind.js";

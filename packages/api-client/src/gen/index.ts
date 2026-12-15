@@ -1685,6 +1685,7 @@ export type { SalesbusVisitPublic } from "./models/SalesbusVisitPublic.js";
 export type { ScanGrantRedeem } from "./models/ScanGrantRedeem.js";
 export type { ScanJobCreated } from "./models/ScanJobCreated.js";
 export type { ScanJobCreatedPropertiesStateEnum } from "./models/ScanJobCreatedPropertiesStateEnum.js";
+export type { ScanJobEnded } from "./models/ScanJobEnded.js";
 export type { ScanJobOpened } from "./models/ScanJobOpened.js";
 export type { ScanTokenFormat } from "./models/ScanTokenFormat.js";
 export type { ScopeKind } from "./models/ScopeKind.js";
@@ -2521,6 +2522,7 @@ export { eventsOpenTill } from "./clients/eventsOpenTill.js";
 export { eventsOrgCancelEvent } from "./clients/eventsOrgCancelEvent.js";
 export { eventsOrgCancelOrder } from "./clients/eventsOrgCancelOrder.js";
 export { eventsOrgCreateScanJob } from "./clients/eventsOrgCreateScanJob.js";
+export { eventsOrgEndScanJob } from "./clients/eventsOrgEndScanJob.js";
 export { eventsOrgGetOrder } from "./clients/eventsOrgGetOrder.js";
 export { eventsOrgListAttendees } from "./clients/eventsOrgListAttendees.js";
 export { eventsOrgListOrders } from "./clients/eventsOrgListOrders.js";
@@ -5354,6 +5356,11 @@ export {
   eventsOrgCreateScanJobMutationOptions,
   useEventsOrgCreateScanJob,
 } from "./hooks/useEventsOrgCreateScanJob.js";
+export {
+  eventsOrgEndScanJobMutationKey,
+  eventsOrgEndScanJobMutationOptions,
+  useEventsOrgEndScanJob,
+} from "./hooks/useEventsOrgEndScanJob.js";
 export {
   eventsOrgGetOrderQueryKey,
   eventsOrgGetOrderQueryOptions,
@@ -14681,6 +14688,22 @@ export {
   eventsOrgCreateScanJobStatus503Schema,
 } from "./zod/eventsOrgCreateScanJobSchema.js";
 export {
+  eventsOrgEndScanJobErrorSchema,
+  eventsOrgEndScanJobHeaderXBarrelsOrganisationSchema,
+  eventsOrgEndScanJobHeadersSchema,
+  eventsOrgEndScanJobPathJobIdSchema,
+  eventsOrgEndScanJobPathListingIdSchema,
+  eventsOrgEndScanJobPathSchema,
+  eventsOrgEndScanJobResponseSchema,
+  eventsOrgEndScanJobStatus200Schema,
+  eventsOrgEndScanJobStatus400Schema,
+  eventsOrgEndScanJobStatus401Schema,
+  eventsOrgEndScanJobStatus403Schema,
+  eventsOrgEndScanJobStatus404Schema,
+  eventsOrgEndScanJobStatus409Schema,
+  eventsOrgEndScanJobStatus422Schema,
+} from "./zod/eventsOrgEndScanJobSchema.js";
+export {
   eventsOrgGetOrderErrorSchema,
   eventsOrgGetOrderHeaderXBarrelsOrganisationSchema,
   eventsOrgGetOrderHeadersSchema,
@@ -21174,6 +21197,7 @@ export { salesbusVisitPublicSchema } from "./zod/salesbusVisitPublicSchema.js";
 export { scanGrantRedeemSchema } from "./zod/scanGrantRedeemSchema.js";
 export { scanJobCreatedPropertiesStateEnumSchema } from "./zod/scanJobCreatedPropertiesStateEnumSchema.js";
 export { scanJobCreatedSchema } from "./zod/scanJobCreatedSchema.js";
+export { scanJobEndedSchema } from "./zod/scanJobEndedSchema.js";
 export { scanJobOpenedSchema } from "./zod/scanJobOpenedSchema.js";
 export { scanTokenFormatSchema } from "./zod/scanTokenFormatSchema.js";
 export { scopeKindSchema } from "./zod/scopeKindSchema.js";

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import grants
 from src.organisations import service as organisations
+from src.organisations.models import OrganisationStatus
 from src.utils.datetime import utc_now
 
 from .. import activity, scan_keys, scan_schemas
@@ -90,6 +91,48 @@ async def create_job(
     )
 
 
+async def end_job(
+    db: AsyncSession,
+    *,
+    organisation_id: str,
+    listing_id: uuid.UUID,
+    job_id: uuid.UUID,
+    actor_id: uuid.UUID,
+) -> scan_schemas.ScanJobEnded:
+    """End a job: its link and key stop working for new redeems. Idempotent; only
+    the first call writes the audit row. Tickets already checked stay checked."""
+    row = (
+        await db.execute(
+            select(ScanJob, Listing)
+            .join(Listing, Listing.id == ScanJob.listing_id)
+            .where(
+                ScanJob.id == job_id,
+                ScanJob.listing_id == listing_id,
+                ScanJob.organisation_id == organisation_id,
+            )
+            .with_for_update(of=ScanJob)
+        )
+    ).first()
+    if row is None:
+        raise EventsNotFound("Scan job not found")
+    job, listing = row
+    if job.state != "ended":
+        job.state = "ended"
+        await activity.record(
+            db,
+            actor_id=actor_id,
+            action="scan_job.ended",
+            entity_type="scan_job",
+            entity_id=str(job.id),
+            organiser_id=listing.organiser_id,
+            summary={"scan_job_id": str(job.id), "listing_id": str(listing.id)},
+        )
+        await db.commit()
+    return scan_schemas.ScanJobEnded(
+        job_id=job.id, listing_id=listing.id, state="ended"
+    )
+
+
 async def redeem_grant(
     db: AsyncSession, *, token: str, user_id: uuid.UUID
 ) -> scan_schemas.ScanJobOpened:
@@ -107,7 +150,7 @@ async def redeem_grant(
     grant, job, listing = row
     if grant.redeemed_at is not None or grant.expires_at <= now or job.state != "open":
         raise EventsGrantGone()
-    if not await _holds_door_key(db, user_id, job.organisation_id):
+    if not await _may_open(db, user_id, job.organisation_id):
         raise EventsForbidden("Your account can't open this Scan job")
     consumed = await _consume(db, grant.id, user_id, now)
     if not consumed:
@@ -155,13 +198,16 @@ async def _consume(
     return won is not None
 
 
-async def _holds_door_key(
-    db: AsyncSession, user_id: uuid.UUID, organisation_id: str
-) -> bool:
+async def _may_open(db: AsyncSession, user_id: uuid.UUID, organisation_id: str) -> bool:
+    """Same gate as create: active organisation, Events switched on, door key."""
     found = await organisations.find_membership(
         db, user_id=user_id, organisation_id=organisation_id
     )
-    if found is None:
+    if found is None or found.organisation.status != OrganisationStatus.ACTIVE.value:
+        return False
+    if not await organisations.is_app_enabled(
+        db, organisation_id=organisation_id, app_key="events"
+    ):
         return False
     return await grants.has_org_permission(
         db, membership=found.membership, permission_key=DOOR_KEY

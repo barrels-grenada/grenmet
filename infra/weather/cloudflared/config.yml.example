@@ -24,6 +24,11 @@ ingress:
     path: ^/(wis2box-incoming|wis2box-webapp|mqtt|sns)(/|$)
     service: http_status:404
   # --- routes ---
+  # eRegister (on the production droplet) writes BUFR input to the wis2box-incoming
+  # bucket here: MinIO's S3 API, behind a Cloudflare Access service-token policy on
+  # this hostname (owner step). Only a write-only MinIO user may exist for it.
+  - hostname: wis2box-incoming.barrels.gd
+    service: http://127.0.0.1:9000
   # STAGING NAMES: delete these two entries (and their DNS routes) after promotion.
   - hostname: surface.staging.barrels.gd
     service: http://127.0.0.1:8081

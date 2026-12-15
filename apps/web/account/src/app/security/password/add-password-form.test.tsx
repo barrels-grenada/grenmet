@@ -14,15 +14,6 @@ vi.mock("../actions", () => ({
   sendAddPasswordCodeAction: vi.fn(),
 }));
 
-// jsdom has no layout: the one-time-code input calls elementFromPoint when it is
-// focused (autoFocus), so give it a stub. Not an app behaviour.
-if (!("elementFromPoint" in document)) {
-  Object.defineProperty(document, "elementFromPoint", {
-    configurable: true,
-    value: () => null,
-  });
-}
-
 function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }

@@ -164,3 +164,9 @@ async def test_event_id_is_stable_per_delivery_and_unique_between_deliveries(
         session=db_async, job=other, http_client=httpx.AsyncClient()
     )
     assert seen[2].headers["X-Cap-Event-Id"] != first.headers["X-Cap-Event-Id"]
+
+
+def test_v2_signer_rejects_an_event_id_that_is_not_a_canonical_uuid() -> None:
+    for bad in ("not-a-uuid", str(uuid.uuid4()).upper()):
+        with pytest.raises(ValueError, match="UUID"):
+            sign_timestamped_event(KEY, BODY, 1, bad)

@@ -9,6 +9,7 @@ and used by the tests).
 import hashlib
 import hmac
 import time
+import uuid
 
 #: Default replay window a receiver should accept.
 DEFAULT_TOLERANCE_SECONDS = 300
@@ -35,6 +36,8 @@ def sign_timestamped_event(
 ) -> str:
     """``t=<unix>,v1=<hex>`` where the hex is the HMAC of ``<t>.<event_id>.<body>``
     (CAP's ``X-Cap-Signature-V2``, #3396)."""
+    if str(uuid.UUID(event_id)) != event_id:
+        raise ValueError("event_id must be a canonical UUID")
     signed = f"{timestamp}.{event_id}.".encode() + body
     return f"t={timestamp},v1={hmac_sha256_hex(secret, signed)}"
 

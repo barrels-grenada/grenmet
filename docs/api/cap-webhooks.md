@@ -1,6 +1,10 @@
 # CAP webhook deliveries: guide for receivers
 
-Owner: Barrels Grenada platform. Audience: partners that receive CAP alert webhooks (#3396, #3245).
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-15
+
+Audience: partners that receive CAP alert webhooks (#3396, #3245).
 
 Each delivery is a `POST` with a JSON body, a 10 second timeout, and no redirects followed.
 
@@ -20,7 +24,7 @@ The new headers are additive. You do not need to change anything today.
 
 After the CAP desk cutover (#918) and at least 30 days of notice from Barrels, V1 (`X-Cap-Signature`) will be removed on a set date, and we expect receivers to verify `X-Cap-Signature-V2`, reject timestamps more than 5 minutes old and ignore repeated event ids. Secret rotation with two overlapping secrets will arrive in the same change. None of this is enforced yet: the date will be announced to partners.
 
-Until strict replay rejection ships after the CAP desk cutover, a captured request can be replayed within the window, and nothing on our side stops it. V1 has no timestamp binding at all.
+Until strict replay rejection ships after the CAP desk cutover, a captured request can be replayed indefinitely unless the receiver checks `t` and the event id, and nothing on our side stops it. V1 has no timestamp binding at all.
 
 ## Verifying V2
 

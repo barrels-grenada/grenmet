@@ -6,6 +6,7 @@ import { apiOptions } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { SIGN_IN_REQUIRED } from "./action-result";
 import { resolveOrgContext } from "./org-context";
+import { SCAN_FORBIDDEN } from "./scan-messages";
 import { detailOfData } from "./validation-detail";
 
 /**
@@ -25,8 +26,6 @@ export type OpenScanResult =
       readonly forbidden?: true;
     };
 
-export const SCAN_FORBIDDEN =
-  "Your role here can't open Scan. Ask an organisation admin to give you the door-scanning role.";
 const NO_ORGANISATION =
   "This organiser isn't linked to an organisation yet, so Scan can't be opened.";
 const NOT_CONFIGURED = "Scan isn't set up on this server yet. Try again later.";

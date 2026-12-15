@@ -18,7 +18,8 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   eventsOrgCreateScanJob: (...a: unknown[]) => createScanJob(...a),
 }));
 
-const { openScan, SCAN_FORBIDDEN } = await import("./scan-actions");
+const { openScan } = await import("./scan-actions");
+const { SCAN_FORBIDDEN } = await import("./scan-messages");
 
 const LISTING = "22222222-2222-4222-8222-222222222222";
 const ORG = "org-harbour-01";

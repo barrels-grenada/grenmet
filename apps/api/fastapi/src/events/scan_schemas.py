@@ -128,6 +128,25 @@ class VolunteerInviteCreated(BaseModel):
     )
 
 
+class VolunteerInviteSummary(BaseModel):
+    """One volunteer link, as the organiser lists it. Never the secret or its hash."""
+
+    invite_id: uuid.UUID
+    job_id: uuid.UUID
+    created_at: UtcDateTime
+    bound: bool = Field(description="True once a phone has opened the link.")
+    open_by: UtcDateTime = Field(description="An unopened link ends at this time.")
+    access_until: UtcDateTime
+    revoked: bool
+
+
+class VolunteerInviteList(BaseModel):
+    open_job_id: uuid.UUID | None = Field(
+        description="The event's current open Scan job, if any: new links go on it."
+    )
+    invites: list[VolunteerInviteSummary]
+
+
 class VolunteerInviteRevoked(BaseModel):
     invite_id: uuid.UUID
     revoked: bool

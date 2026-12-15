@@ -3,6 +3,7 @@
 import {
   eventsOrgCreateScanJob,
   eventsOrgCreateScanVolunteerInvite,
+  eventsOrgListScanVolunteerInvites,
   eventsOrgRevokeScanVolunteerInvite,
   ResponseError,
 } from "@barrelsgd/api-client";
@@ -40,6 +41,25 @@ export type InviteResult =
       readonly forbidden?: true;
     };
 
+/** One link in the list: ids, times and state only, never the secret. */
+export interface InviteRow {
+  readonly accessUntil: string;
+  /** A phone has opened it. */
+  readonly bound: boolean;
+  readonly createdAt: string;
+  readonly inviteId: string;
+  readonly openBy: string;
+  readonly revoked: boolean;
+}
+
+export type InviteListResult =
+  | { readonly invites: readonly InviteRow[]; readonly ok: true }
+  | {
+      readonly error: string;
+      readonly ok: false;
+      readonly forbidden?: true;
+    };
+
 export type RevokeResult =
   | { readonly ok: true }
   | {
@@ -51,6 +71,7 @@ export type RevokeResult =
 const NO_ORGANISATION =
   "This organiser isn't linked to an organisation yet, so volunteer links can't be made.";
 const NOT_CONFIGURED = "Scan isn't set up on this server yet. Try again later.";
+const COULDNT_LIST = "Couldn't load the volunteer links. Try again.";
 const COULDNT_CREATE = "Couldn't make the volunteer link. Try again.";
 const COULDNT_REVOKE = "Couldn't take the link back. Try again.";
 const NOT_FOUND = "That event isn't in your organisation.";
@@ -96,9 +117,9 @@ function refusal(
 }
 
 /**
- * Makes one volunteer link for an event. The API ties a link to a Scan job, and
- * the list of jobs is not exposed, so each link gets its own fresh job (the job's
- * own single-use grant is never shown and lapses unused).
+ * Makes one volunteer link for an event. A link belongs to a Scan job: the
+ * event's open job is reused, and a job (whose own single-use grant is never
+ * shown and lapses unused) is made only when none is open.
  */
 export async function createVolunteerInvite(
   listingId: z.input<typeof uuid>
@@ -120,13 +141,21 @@ export async function createVolunteerInvite(
       ...(await apiOptions(context.accessToken)),
       headers: { "X-Barrels-Organisation": context.organisationId },
     };
-    const job = await eventsOrgCreateScanJob({
+    const existing = await eventsOrgListScanVolunteerInvites({
       ...options,
       path: { listing_id: parsed.data },
     }).unwrap();
+    const jobId =
+      existing.open_job_id ??
+      (
+        await eventsOrgCreateScanJob({
+          ...options,
+          path: { listing_id: parsed.data },
+        }).unwrap()
+      ).job_id;
     const created = await eventsOrgCreateScanVolunteerInvite({
       ...options,
-      path: { listing_id: parsed.data, job_id: job.job_id },
+      path: { listing_id: parsed.data, job_id: jobId },
     }).unwrap();
     const link = safeLink(created.invite_link);
     if (link === null) {
@@ -151,6 +180,48 @@ export async function createVolunteerInvite(
     }
     reportError(error, "events-volunteer-invite");
     return { ok: false, error: COULDNT_CREATE };
+  }
+}
+
+/** Every volunteer link of an event, newest first (revoked ones included). */
+export async function listVolunteerInvites(
+  listingId: z.input<typeof uuid>
+): Promise<InviteListResult> {
+  const parsed = uuid.safeParse(listingId);
+  if (!parsed.success) {
+    return { ok: false, error: COULDNT_LIST };
+  }
+  const context = await resolveOrgContext();
+  if (!context.ok) {
+    return {
+      ok: false,
+      error:
+        context.reason === "signed-out" ? SIGN_IN_REQUIRED : NO_ORGANISATION,
+    };
+  }
+  try {
+    const list = await eventsOrgListScanVolunteerInvites({
+      ...(await apiOptions(context.accessToken)),
+      headers: { "X-Barrels-Organisation": context.organisationId },
+      path: { listing_id: parsed.data },
+    }).unwrap();
+    return {
+      ok: true,
+      invites: list.invites.map((invite) => ({
+        inviteId: invite.invite_id,
+        createdAt: invite.created_at,
+        bound: invite.bound,
+        openBy: invite.open_by,
+        accessUntil: invite.access_until,
+        revoked: invite.revoked,
+      })),
+    };
+  } catch (error) {
+    if (error instanceof ResponseError) {
+      return refusal(error, COULDNT_LIST);
+    }
+    reportError(error, "events-volunteer-invite");
+    return { ok: false, error: COULDNT_LIST };
   }
 }
 

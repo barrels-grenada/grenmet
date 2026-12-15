@@ -2,28 +2,30 @@
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Link2, Share2, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SIGN_IN_REQUIRED } from "@/data/action-result";
 import {
   type CreatedInvite,
   createVolunteerInvite,
+  type InviteRow,
+  listVolunteerInvites,
   revokeVolunteerInvite,
 } from "@/data/volunteer-actions";
 import { formatEventDate } from "@/lib/datetime";
 import { goToSignIn } from "@/lib/navigation";
 
-interface Row {
-  readonly accessUntil: string;
-  readonly inviteId: string;
-  readonly label: string;
-  readonly revoked: boolean;
+/** A link still worth showing: not revoked, not past its end, not an unopened one past its open-by time. */
+function isActive(row: InviteRow, now: number): boolean {
+  if (row.revoked || Date.parse(row.accessUntil) <= now) {
+    return false;
+  }
+  return row.bound || Date.parse(row.openBy) > now;
 }
 
 /**
  * Volunteer links on an event's door page (#4003): make a link for one
- * volunteer's one phone, share it, take it back in one tap. The API has no
- * "list invites" route, so the list is the links made on this page since it
- * opened; the link itself is shown once, right after it is made, and is dropped
+ * volunteer's one phone, share it, take it back in one tap. The list comes
+ * from the API, so it survives a reload; the link itself is shown once, right after it is made, and is dropped
  * from memory when the next one is made or the person dismisses it.
  */
 export function VolunteerInvites({
@@ -38,8 +40,26 @@ export function VolunteerInvites({
   const [forbidden, setForbidden] = useState(false);
   const [fresh, setFresh] = useState<CreatedInvite | null>(null);
   const [copied, setCopied] = useState(false);
-  const [rows, setRows] = useState<readonly Row[]>([]);
+  const [rows, setRows] = useState<readonly InviteRow[]>([]);
   const [revoking, setRevoking] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const result = await listVolunteerInvites(listingId);
+    if (result.ok) {
+      setRows(result.invites);
+      return;
+    }
+    if (result.error === SIGN_IN_REQUIRED) {
+      goToSignIn(returnTo);
+      return;
+    }
+    setError(result.error);
+    setForbidden(result.forbidden === true);
+  }, [listingId, returnTo]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (forbidden) {
     return null;
@@ -70,16 +90,8 @@ export function VolunteerInvites({
     const { invite } = result;
     setFresh(invite);
     setCopied(false);
-    setRows((current) => [
-      {
-        inviteId: invite.inviteId,
-        accessUntil: invite.accessUntil,
-        label: `Link ${current.length + 1}`,
-        revoked: false,
-      },
-      ...current,
-    ]);
     setPending(false);
+    await load();
   }
 
   async function revoke(inviteId: string) {
@@ -121,7 +133,8 @@ export function VolunteerInvites({
     }
   }
 
-  const active = rows.filter((row) => !row.revoked);
+  const now = Date.now();
+  const active = rows.filter((row) => isActive(row, now));
 
   return (
     <section
@@ -192,14 +205,14 @@ export function VolunteerInvites({
               key={row.inviteId}
             >
               <span className="text-caption">
-                {row.label}
+                {row.bound ? "Open on a phone" : "Not opened yet"}
                 <span className="text-muted-foreground">
                   {" "}
-                  · ends {formatEventDate(row.accessUntil)}
+                  · made {formatEventDate(row.createdAt)}
                 </span>
               </span>
               <Button
-                aria-label={`Revoke ${row.label}`}
+                aria-label={`Revoke link made ${formatEventDate(row.createdAt)}`}
                 disabled={revoking !== null}
                 onClick={() => revoke(row.inviteId)}
                 type="button"

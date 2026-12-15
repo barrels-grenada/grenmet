@@ -4,11 +4,13 @@ import { SIGN_IN_REQUIRED } from "@/data/action-result";
 
 const createVolunteerInvite = vi.fn();
 const revokeVolunteerInvite = vi.fn();
+const listVolunteerInvites = vi.fn();
 const goToSignIn = vi.fn();
 
 vi.mock("@/data/volunteer-actions", () => ({
   createVolunteerInvite: (...a: unknown[]) => createVolunteerInvite(...a),
   revokeVolunteerInvite: (...a: unknown[]) => revokeVolunteerInvite(...a),
+  listVolunteerInvites: (...a: unknown[]) => listVolunteerInvites(...a),
 }));
 vi.mock("@/lib/navigation", () => ({
   goToSignIn: (...a: unknown[]) => goToSignIn(...a),
@@ -22,18 +24,38 @@ const LINK =
   "https://scan.example.test/volunteer#invite=invite-secret-tests-01";
 const TAKE_BACK = /take the link back/u;
 const COULDNT_MAKE = /Couldn't make/u;
+const OPEN_PHONE = /Open on a phone/u;
+const NOT_OPENED = /Not opened yet/u;
+const REVOKE = { name: /^Revoke link made/u };
 const MAKE = { name: "Make a volunteer link" };
+const FAR_FUTURE = "2999-01-01T00:00:00Z";
 
-function invite(id: string) {
+function row(id: string, over: Record<string, unknown> = {}) {
+  return {
+    inviteId: id,
+    createdAt: "2026-12-20T00:00:00Z",
+    bound: false,
+    openBy: FAR_FUTURE,
+    accessUntil: FAR_FUTURE,
+    revoked: false,
+    ...over,
+  };
+}
+
+function made(id: string) {
   return {
     ok: true,
     invite: {
       inviteId: id,
       inviteLink: LINK.concat(id),
-      openBy: "2026-12-20T00:00:00Z",
-      accessUntil: "2026-12-21T05:00:00Z",
+      openBy: FAR_FUTURE,
+      accessUntil: FAR_FUTURE,
     },
   };
+}
+
+function lists(...rows: unknown[]) {
+  listVolunteerInvites.mockResolvedValue({ ok: true, invites: rows });
 }
 
 function show() {
@@ -42,14 +64,30 @@ function show() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  lists();
 });
 
 describe("VolunteerInvites", () => {
-  it("shows the link once with copy, and lists the invite", async () => {
+  it("lists links from the API on load, hiding revoked and ended ones", async () => {
+    lists(
+      row("a1"),
+      row("a2", { bound: true }),
+      row("a3", { revoked: true }),
+      row("a4", { accessUntil: "2020-01-01T00:00:00Z" }),
+      row("a5", { openBy: "2020-01-01T00:00:00Z" })
+    );
+    show();
+    expect(await screen.findAllByRole("button", REVOKE)).toHaveLength(2);
+    expect(screen.getByText(OPEN_PHONE)).toBeInTheDocument();
+    expect(screen.getByText(NOT_OPENED)).toBeInTheDocument();
+  });
+
+  it("shows the new link once with copy, then lists it from the API", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
-    createVolunteerInvite.mockResolvedValue(invite("a1"));
+    createVolunteerInvite.mockResolvedValue(made("a1"));
     show();
+    lists(row("a1"));
     fireEvent.click(screen.getByRole("button", MAKE));
 
     expect(await screen.findByText(LINK.concat("a1"))).toBeInTheDocument();
@@ -58,46 +96,49 @@ describe("VolunteerInvites", () => {
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(LINK.concat("a1"))
     );
-    expect(screen.getByRole("button", { name: "Revoke Link 1" })).toBeTruthy();
+    expect(await screen.findAllByRole("button", REVOKE)).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByText(LINK.concat("a1"))).toBeNull();
-    expect(screen.getByRole("button", { name: "Revoke Link 1" })).toBeTruthy();
+    expect(screen.getAllByRole("button", REVOKE)).toHaveLength(1);
   });
 
   it("revokes in one tap and removes the row", async () => {
-    createVolunteerInvite.mockResolvedValue(invite("a1"));
+    lists(row("a1"));
     revokeVolunteerInvite.mockResolvedValue({ ok: true });
     show();
-    fireEvent.click(screen.getByRole("button", MAKE));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Revoke Link 1" })
-    );
+    fireEvent.click(await screen.findByRole("button", REVOKE));
 
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Revoke Link 1" })).toBeNull()
+      expect(screen.queryByRole("button", REVOKE)).toBeNull()
     );
     expect(revokeVolunteerInvite).toHaveBeenCalledWith(LISTING, "a1");
-    expect(screen.queryByText(LINK.concat("a1"))).toBeNull();
   });
 
   it("keeps the row and says why when a revoke fails", async () => {
-    createVolunteerInvite.mockResolvedValue(invite("a1"));
+    lists(row("a1"));
     revokeVolunteerInvite.mockResolvedValue({
       ok: false,
       error: "Couldn't take the link back. Try again.",
     });
     show();
-    fireEvent.click(screen.getByRole("button", MAKE));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Revoke Link 1" })
-    );
+    fireEvent.click(await screen.findByRole("button", REVOKE));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(TAKE_BACK);
-    expect(screen.getByRole("button", { name: "Revoke Link 1" })).toBeTruthy();
+    expect(screen.getByRole("button", REVOKE)).toBeTruthy();
   });
 
-  it("removes the controls and says why on a 403", async () => {
+  it("removes the controls on a 403 from the list", async () => {
+    listVolunteerInvites.mockResolvedValue({
+      ok: false,
+      error: "Your role here can't open Scan.",
+      forbidden: true,
+    });
+    show();
+    await waitFor(() => expect(screen.queryByRole("button", MAKE)).toBeNull());
+  });
+
+  it("removes the controls on a 403 from make", async () => {
     createVolunteerInvite.mockResolvedValue({
       ok: false,
       error: "Your role here can't open Scan.",

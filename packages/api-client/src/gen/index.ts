@@ -192,6 +192,7 @@ export type { EventsListVerificationCasesQueryKey } from "./hooks/useEventsListV
 export type { EventsOrgGetOrderQueryKey } from "./hooks/useEventsOrgGetOrder.js";
 export type { EventsOrgListAttendeesQueryKey } from "./hooks/useEventsOrgListAttendees.js";
 export type { EventsOrgListOrdersQueryKey } from "./hooks/useEventsOrgListOrders.js";
+export type { EventsOrgListScanVolunteerInvitesQueryKey } from "./hooks/useEventsOrgListScanVolunteerInvites.js";
 export type { FeatureEvaluateForMeQueryKey } from "./hooks/useFeatureEvaluateForMe.js";
 export type { FeatureEvaluateForOrganisationQueryKey } from "./hooks/useFeatureEvaluateForOrganisation.js";
 export type { FeatureEvaluatePublicQueryKey } from "./hooks/useFeatureEvaluatePublic.js";
@@ -2046,7 +2047,9 @@ export type { VerificationStatus } from "./models/VerificationStatus.js";
 export type { VisitOutcome } from "./models/VisitOutcome.js";
 export type { VisitStart } from "./models/VisitStart.js";
 export type { VolunteerInviteCreated } from "./models/VolunteerInviteCreated.js";
+export type { VolunteerInviteList } from "./models/VolunteerInviteList.js";
 export type { VolunteerInviteRevoked } from "./models/VolunteerInviteRevoked.js";
+export type { VolunteerInviteSummary } from "./models/VolunteerInviteSummary.js";
 export type { VolunteerSession } from "./models/VolunteerSession.js";
 export type { WarningCancel } from "./models/WarningCancel.js";
 export type { WarningCheck } from "./models/WarningCheck.js";
@@ -2549,6 +2552,7 @@ export { eventsOrgEndScanJob } from "./clients/eventsOrgEndScanJob.js";
 export { eventsOrgGetOrder } from "./clients/eventsOrgGetOrder.js";
 export { eventsOrgListAttendees } from "./clients/eventsOrgListAttendees.js";
 export { eventsOrgListOrders } from "./clients/eventsOrgListOrders.js";
+export { eventsOrgListScanVolunteerInvites } from "./clients/eventsOrgListScanVolunteerInvites.js";
 export { eventsOrgRecordManualPayment } from "./clients/eventsOrgRecordManualPayment.js";
 export { eventsOrgRefundOrder } from "./clients/eventsOrgRefundOrder.js";
 export { eventsOrgRevokeScanVolunteerInvite } from "./clients/eventsOrgRevokeScanVolunteerInvite.js";
@@ -5427,6 +5431,11 @@ export {
   eventsOrgListOrdersQueryOptions,
   useEventsOrgListOrders,
 } from "./hooks/useEventsOrgListOrders.js";
+export {
+  eventsOrgListScanVolunteerInvitesQueryKey,
+  eventsOrgListScanVolunteerInvitesQueryOptions,
+  useEventsOrgListScanVolunteerInvites,
+} from "./hooks/useEventsOrgListScanVolunteerInvites.js";
 export {
   eventsOrgRecordManualPaymentMutationKey,
   eventsOrgRecordManualPaymentMutationOptions,
@@ -14901,6 +14910,21 @@ export {
   eventsOrgListOrdersStatus422Schema,
 } from "./zod/eventsOrgListOrdersSchema.js";
 export {
+  eventsOrgListScanVolunteerInvitesErrorSchema,
+  eventsOrgListScanVolunteerInvitesHeaderXBarrelsOrganisationSchema,
+  eventsOrgListScanVolunteerInvitesHeadersSchema,
+  eventsOrgListScanVolunteerInvitesPathListingIdSchema,
+  eventsOrgListScanVolunteerInvitesPathSchema,
+  eventsOrgListScanVolunteerInvitesResponseSchema,
+  eventsOrgListScanVolunteerInvitesStatus200Schema,
+  eventsOrgListScanVolunteerInvitesStatus400Schema,
+  eventsOrgListScanVolunteerInvitesStatus401Schema,
+  eventsOrgListScanVolunteerInvitesStatus403Schema,
+  eventsOrgListScanVolunteerInvitesStatus404Schema,
+  eventsOrgListScanVolunteerInvitesStatus409Schema,
+  eventsOrgListScanVolunteerInvitesStatus422Schema,
+} from "./zod/eventsOrgListScanVolunteerInvitesSchema.js";
+export {
   eventsOrgRecordManualPaymentBodySchema,
   eventsOrgRecordManualPaymentErrorSchema,
   eventsOrgRecordManualPaymentHeaderIdempotencyKeySchema,
@@ -22874,7 +22898,9 @@ export { verificationStatusSchema } from "./zod/verificationStatusSchema.js";
 export { visitOutcomeSchema } from "./zod/visitOutcomeSchema.js";
 export { visitStartSchema } from "./zod/visitStartSchema.js";
 export { volunteerInviteCreatedSchema } from "./zod/volunteerInviteCreatedSchema.js";
+export { volunteerInviteListSchema } from "./zod/volunteerInviteListSchema.js";
 export { volunteerInviteRevokedSchema } from "./zod/volunteerInviteRevokedSchema.js";
+export { volunteerInviteSummarySchema } from "./zod/volunteerInviteSummarySchema.js";
 export { volunteerSessionSchema } from "./zod/volunteerSessionSchema.js";
 export { warningCancelSchema } from "./zod/warningCancelSchema.js";
 export { warningCheckSchema } from "./zod/warningCheckSchema.js";

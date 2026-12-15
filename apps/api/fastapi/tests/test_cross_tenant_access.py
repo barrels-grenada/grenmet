@@ -1414,6 +1414,7 @@ CASES: list[Case] = [
         {"confirm": True},
     ),
     Case("POST", f"{EO}/events/{{listing_id}}/scan-jobs", events_listing),
+    Case("GET", f"{EO}/events/{{listing_id}}/scan-volunteer-invites", events_listing),
     Case(
         "POST",
         f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/volunteer-invites",

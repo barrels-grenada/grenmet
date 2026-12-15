@@ -99,6 +99,59 @@ async def create_invite(
     )
 
 
+LIST_LIMIT = 100
+
+
+async def list_invites(
+    db: AsyncSession, *, organisation_id: str, listing_id: uuid.UUID
+) -> scan_schemas.VolunteerInviteList:
+    """Every volunteer link of one event (newest first) and its open job, if any."""
+    listing = await db.scalar(
+        select(Listing.id)
+        .join(Organiser, Organiser.id == Listing.organiser_id)
+        .where(Listing.id == listing_id, Organiser.organisation_id == organisation_id)
+    )
+    if listing is None:
+        raise EventsNotFound("Event not found")
+    open_job = await db.scalar(
+        select(ScanJob.id)
+        .where(
+            ScanJob.listing_id == listing_id,
+            ScanJob.organisation_id == organisation_id,
+            ScanJob.state == "open",
+        )
+        .order_by(ScanJob.created_at.desc())
+        .limit(1)
+    )
+    rows = (
+        await db.scalars(
+            select(ScanVolunteerInvite)
+            .join(ScanJob, ScanJob.id == ScanVolunteerInvite.job_id)
+            .where(
+                ScanJob.listing_id == listing_id,
+                ScanVolunteerInvite.organisation_id == organisation_id,
+            )
+            .order_by(ScanVolunteerInvite.created_at.desc())
+            .limit(LIST_LIMIT)
+        )
+    ).all()
+    return scan_schemas.VolunteerInviteList(
+        open_job_id=open_job,
+        invites=[
+            scan_schemas.VolunteerInviteSummary(
+                invite_id=row.id,
+                job_id=row.job_id,
+                created_at=row.created_at,
+                bound=row.device_hash is not None,
+                open_by=row.invite_expires_at,
+                access_until=row.access_expires_at,
+                revoked=row.revoked_at is not None,
+            )
+            for row in rows
+        ],
+    )
+
+
 async def revoke_invite(
     db: AsyncSession,
     *,

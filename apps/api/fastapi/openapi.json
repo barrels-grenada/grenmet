@@ -77931,6 +77931,123 @@
         }
       }
     },
+    "/api/v1/events/org/events/{listing_id}/scan-volunteer-invites": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List an event's volunteer Scan links",
+        "description": "Newest first, up to 100: id, job, created, bound yes or no, end times and revoked. Never the secret or its hash. Also names the event's open Scan job, so a new link reuses it instead of opening another.",
+        "operationId": "eventsOrgListScanVolunteerInvites",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolunteerInviteList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/org/events/{listing_id}/scan-volunteer-invites/{invite_id}/revoke": {
       "post": {
         "tags": [
@@ -172109,6 +172226,36 @@
         "title": "VolunteerInviteCreated",
         "description": "A volunteer link for one job. Ids, times and the link only; no volunteer data."
       },
+      "VolunteerInviteList": {
+        "properties": {
+          "open_job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Job Id",
+            "description": "The event's current open Scan job, if any: new links go on it."
+          },
+          "invites": {
+            "items": {
+              "$ref": "#/components/schemas/VolunteerInviteSummary"
+            },
+            "type": "array",
+            "title": "Invites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open_job_id",
+          "invites"
+        ],
+        "title": "VolunteerInviteList"
+      },
       "VolunteerInviteRevoked": {
         "properties": {
           "invite_id": {
@@ -172127,6 +172274,57 @@
           "revoked"
         ],
         "title": "VolunteerInviteRevoked"
+      },
+      "VolunteerInviteSummary": {
+        "properties": {
+          "invite_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invite Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "bound": {
+            "type": "boolean",
+            "title": "Bound",
+            "description": "True once a phone has opened the link."
+          },
+          "open_by": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Open By",
+            "description": "An unopened link ends at this time."
+          },
+          "access_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Access Until"
+          },
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite_id",
+          "job_id",
+          "created_at",
+          "bound",
+          "open_by",
+          "access_until",
+          "revoked"
+        ],
+        "title": "VolunteerInviteSummary",
+        "description": "One volunteer link, as the organiser lists it. Never the secret or its hash."
       },
       "VolunteerSession": {
         "properties": {

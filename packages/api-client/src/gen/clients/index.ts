@@ -451,6 +451,7 @@ export { eventsOrgEndScanJob } from "./eventsOrgEndScanJob.js";
 export { eventsOrgGetOrder } from "./eventsOrgGetOrder.js";
 export { eventsOrgListAttendees } from "./eventsOrgListAttendees.js";
 export { eventsOrgListOrders } from "./eventsOrgListOrders.js";
+export { eventsOrgListScanVolunteerInvites } from "./eventsOrgListScanVolunteerInvites.js";
 export { eventsOrgRecordManualPayment } from "./eventsOrgRecordManualPayment.js";
 export { eventsOrgRefundOrder } from "./eventsOrgRefundOrder.js";
 export { eventsOrgRevokeScanVolunteerInvite } from "./eventsOrgRevokeScanVolunteerInvite.js";

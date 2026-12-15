@@ -7,6 +7,7 @@ const reportError = vi.fn();
 const createJob = vi.fn();
 const createInvite = vi.fn();
 const revokeInvite = vi.fn();
+const listInvites = vi.fn();
 
 vi.mock("./org-context", () => ({
   resolveOrgContext: () => resolveOrgContext(),
@@ -20,11 +21,11 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   eventsOrgCreateScanJob: (...a: unknown[]) => createJob(...a),
   eventsOrgCreateScanVolunteerInvite: (...a: unknown[]) => createInvite(...a),
   eventsOrgRevokeScanVolunteerInvite: (...a: unknown[]) => revokeInvite(...a),
+  eventsOrgListScanVolunteerInvites: (...a: unknown[]) => listInvites(...a),
 }));
 
-const { createVolunteerInvite, revokeVolunteerInvite } = await import(
-  "./volunteer-actions"
-);
+const { createVolunteerInvite, listVolunteerInvites, revokeVolunteerInvite } =
+  await import("./volunteer-actions");
 const { SCAN_FORBIDDEN } = await import("./scan-messages");
 
 const LISTING = "22222222-2222-4222-8222-222222222222";
@@ -55,6 +56,7 @@ beforeEach(() => {
     organisationId: ORG,
   });
   answers(createJob, { job_id: JOB });
+  answers(listInvites, { open_job_id: null, invites: [] });
 });
 
 describe("createVolunteerInvite", () => {
@@ -81,6 +83,22 @@ describe("createVolunteerInvite", () => {
         headers: { "X-Barrels-Organisation": ORG },
         path: { listing_id: LISTING, job_id: JOB },
       })
+    );
+  });
+
+  it("reuses the event's open job and makes none", async () => {
+    answers(listInvites, { open_job_id: JOB, invites: [] });
+    answers(createInvite, {
+      invite_id: INVITE,
+      invite_link: LINK,
+      open_by: "x",
+      access_until: "y",
+    });
+    const result = await createVolunteerInvite(LISTING);
+    expect(result.ok).toBe(true);
+    expect(createJob).not.toHaveBeenCalled();
+    expect(createInvite).toHaveBeenCalledWith(
+      expect.objectContaining({ path: { listing_id: LISTING, job_id: JOB } })
     );
   });
 
@@ -155,5 +173,46 @@ describe("revokeVolunteerInvite", () => {
     fails(revokeInvite, refused(404));
     const result = await revokeVolunteerInvite(LISTING, INVITE);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("listVolunteerInvites", () => {
+  it("maps rows and carries no secret field", async () => {
+    answers(listInvites, {
+      open_job_id: JOB,
+      invites: [
+        {
+          invite_id: INVITE,
+          job_id: JOB,
+          created_at: "c",
+          bound: true,
+          open_by: "o",
+          access_until: "a",
+          revoked: false,
+        },
+      ],
+    });
+    expect(await listVolunteerInvites(LISTING)).toEqual({
+      ok: true,
+      invites: [
+        {
+          inviteId: INVITE,
+          createdAt: "c",
+          bound: true,
+          openBy: "o",
+          accessUntil: "a",
+          revoked: false,
+        },
+      ],
+    });
+  });
+
+  it("marks a 403 as forbidden", async () => {
+    fails(listInvites, refused(403));
+    expect(await listVolunteerInvites(LISTING)).toEqual({
+      ok: false,
+      error: SCAN_FORBIDDEN,
+      forbidden: true,
+    });
   });
 });

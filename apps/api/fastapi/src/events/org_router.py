@@ -101,6 +101,7 @@ ROUTE_KEYS: dict[str, tuple[str, str]] = {
     "eventsOrgCreateScanJob": ("events.door.scan", "events.ops.door"),
     "eventsOrgCreateScanVolunteerInvite": ("events.door.scan", "events.ops.door"),
     "eventsOrgRevokeScanVolunteerInvite": ("events.door.scan", "events.ops.door"),
+    "eventsOrgListScanVolunteerInvites": ("events.door.scan", "events.ops.door"),
     "eventsOrgEndScanJob": ("events.door.scan", "events.ops.door"),
 }
 
@@ -513,6 +514,26 @@ async def create_scan_volunteer_invite(
         listing_id=listing_id,
         job_id=job_id,
         actor_id=org.user.id,
+    )
+
+
+@router.get(
+    "/events/{listing_id}/scan-volunteer-invites",
+    response_model=scan_schemas.VolunteerInviteList,
+    summary="List an event's volunteer Scan links",
+    description=(
+        "Newest first, up to 100: id, job, created, bound yes or no, end times and "
+        "revoked. Never the secret or its hash. Also names the event's open Scan "
+        "job, so a new link reuses it instead of opening another."
+    ),
+    operation_id="eventsOrgListScanVolunteerInvites",
+    responses=WRITE_ERRORS,
+)
+async def list_scan_volunteer_invites(
+    *, session: SessionDep, org: OrgCanCreateScanJob, listing_id: uuid.UUID
+) -> Any:
+    return await scan_volunteers.list_invites(
+        session, organisation_id=org.organisation_id, listing_id=listing_id
     )
 
 

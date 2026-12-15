@@ -3,6 +3,7 @@
 // anywhere (the Marcus100 file server, a phone, a downloaded folder).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { diffText } from "./baseline.mjs";
 
 const AMP = /&/gu;
 const LT = /</gu;
@@ -54,7 +55,11 @@ function renderStep(step, index) {
     .map((hop) => `${escapeHtml(hop.status)} ${escapeHtml(hop.url)}`)
     .join("<br>");
   const problemLines = problems.map((text) => escapeHtml(text)).join("<br>");
-  return `<div class="f${problems.length > 0 ? " bad" : ""}"><a href='${escapeHtml(href(step.screenshot))}'><img src='${escapeHtml(href(step.screenshot))}' loading=lazy alt='${escapeHtml(step.label)}'></a><p><b>${index + 1}. ${escapeHtml(step.label)}</b> · ${seconds(step.durationMs ?? 0)}</p><p class=m>${hopLines}</p>${problemLines ? `<p class=err>${problemLines}</p>` : ""}</div>`;
+  const diff = diffText(step.diff);
+  const diffLine = diff
+    ? `<p class="${step.diff.status === "changed" ? "chg" : "m"}">${escapeHtml(diff)}</p>`
+    : "";
+  return `<div class="f${problems.length > 0 ? " bad" : ""}${step.diff?.status === "changed" ? " changed" : ""}"><a href='${escapeHtml(href(step.screenshot))}'><img src='${escapeHtml(href(step.screenshot))}' loading=lazy alt='${escapeHtml(step.label)}'></a><p><b>${index + 1}. ${escapeHtml(step.label)}</b> · ${seconds(step.durationMs ?? 0)}</p>${diffLine}<p class=m>${hopLines}</p>${problemLines ? `<p class=err>${problemLines}</p>` : ""}</div>`;
 }
 
 function renderRun(run) {
@@ -66,7 +71,7 @@ function renderRun(run) {
 }
 
 const STYLE =
-  "body{font:14px system-ui;margin:24px;background:#f6f6f8}h2{margin-top:32px}.strip{display:flex;gap:12px;overflow-x:auto;padding:8px 0}.f{flex:0 0 220px;background:#fff;border:1px solid #ddd;border-radius:8px;padding:6px}.f.bad{border-color:#c0392b}.f img{width:100%;border:1px solid #eee}.f p{margin:4px 0;font-size:12px;word-break:break-all}.m{color:#555}.err{color:#c0392b}";
+  "body{font:14px system-ui;margin:24px;background:#f6f6f8}h2{margin-top:32px}.strip{display:flex;gap:12px;overflow-x:auto;padding:8px 0}.f{flex:0 0 220px;background:#fff;border:1px solid #ddd;border-radius:8px;padding:6px}.f.bad{border-color:#c0392b}.f.changed{border-color:#d68910;border-width:2px}.chg{color:#b9770e;font-weight:600}.f img{width:100%;border:1px solid #eee}.f p{margin:4px 0;font-size:12px;word-break:break-all}.m{color:#555}.err{color:#c0392b}";
 
 /**
  * manifest: { title, pr?, sha?, baseUrls, generatedAt, flows: [{ app, id,

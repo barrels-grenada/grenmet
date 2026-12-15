@@ -7,6 +7,8 @@
 //   options: --app <name> (repeatable; default bookings)
 //            --base-url <url> (one app) | --staging (use stagingOrigin)
 //            --root <dir> --serve-url <url> (publish dir and its public URL)
+//            --update-baseline (store this run as the baseline; run it on dev)
+//            --baseline-dir <dir> (default <root>/baseline)  --no-baseline
 //            --sha <sha> (default: the PR head)  --no-comment  --repo owner/name
 //
 // Staging basic auth is read from ~/.config/grenmet-factory/staging-basic-auth
@@ -17,6 +19,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { captureApp } from "./capture.mjs";
+import { applyBaselines, promoteBaselines } from "./baseline.mjs";
 import { buildComment, upsertComment } from "./comment.mjs";
 import { writeFilmstrip } from "./filmstrip.mjs";
 import { parseFlowFile } from "./flows.mjs";
@@ -34,6 +37,9 @@ const SHA_RE = /^[0-9a-f]{7,40}$/u;
 
 const VALUE_FLAGS = {
   "--app": (options, value) => options.apps.push(value),
+  "--baseline-dir": (options, value) => {
+    options.baselineDir = value;
+  },
   "--base-url": (options, value) => {
     options.baseUrl = value;
   },
@@ -57,6 +63,12 @@ const BOOLEAN_FLAGS = {
   "--no-comment": (options) => {
     options.comment = false;
   },
+  "--update-baseline": (options) => {
+    options.updateBaseline = true;
+  },
+  "--no-baseline": (options) => {
+    options.baseline = false;
+  },
   "--staging": (options) => {
     options.staging = true;
   },
@@ -77,7 +89,10 @@ function readFlags(argv, options) {
 }
 
 export function parseArgs(argv) {
-  const options = { apps: [], comment: true, pr: null, repo: DEFAULT_REPO };
+  const options = {
+    apps: [],
+    baseline: true,
+    comment: true, pr: null, repo: DEFAULT_REPO };
   readFlags(argv, options);
   if (!Number.isInteger(options.pr) || options.pr < 1)
     throw new Error("Pass --pr <number>.");
@@ -165,6 +180,16 @@ async function main() {
     sha,
     title: `PR #${options.pr} review page (${sha.slice(0, 9)})`,
   };
+  const baselineDir = options.baselineDir ?? join(root, "baseline");
+  if (options.updateBaseline) {
+    const count = promoteBaselines(manifest, { baselineDir, outDir });
+    say(`baseline updated: ${count} screenshots in ${baselineDir}`);
+  } else if (options.baseline) {
+    const summary = applyBaselines(manifest, { baselineDir, outDir });
+    say(
+      `baseline: ${summary.changed} changed of ${summary.compared} compared, ${summary.missing} without a baseline`
+    );
+  }
   writeFilmstrip(outDir, manifest);
   const url = `${serve}/pr-${options.pr}/${sha}/`;
   say(`published ${url}`);

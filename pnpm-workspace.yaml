@@ -52,12 +52,12 @@ allowedDeprecatedVersions:
 
 catalog:
   # GMS editorial CMS (keep Payload packages on the same exact version)
-  payload: 3.95.0
-  "@payloadcms/next": 3.95.0
-  "@payloadcms/db-postgres": 3.95.0
-  "@payloadcms/ui": 3.95.0
-  "@payloadcms/email-resend": 3.95.0
-  "@payloadcms/richtext-lexical": 3.95.0
+  payload: 3.96.0
+  "@payloadcms/next": 3.96.0
+  "@payloadcms/db-postgres": 3.96.0
+  "@payloadcms/ui": 3.96.0
+  "@payloadcms/email-resend": 3.96.0
+  "@payloadcms/richtext-lexical": 3.96.0
   # Payload 3.90.2 supports GraphQL 16; revisit when its peer range allows 17.
   graphql: ^16.15.0
   react-markdown: "^10.1.0"
@@ -70,7 +70,7 @@ catalog:
   server-only: "0.0.1"
   # Barcode reading where the browser has no BarcodeDetector (iPhone Safari):
   # apps/pwa/printix. Brings zxing-wasm; the .wasm file is served from the app.
-  barcode-detector: "3.2.5"
+  barcode-detector: "3.2.6"
   # App-first phone apps (apps/pwa/*) build with Vite, not Next.js (owner, 16 Nov 2026).
   vite: "^8.3.3"
   "@vitejs/plugin-react": "^6.3.1"
@@ -93,7 +93,7 @@ catalog:
   react-error-boundary: ^6.1.7
 
   # Weather and GIS maps
-  "maplibre-gl": ^6.21.0
+  "maplibre-gl": ^6.22.0
   "react-map-gl": "^8.1.3"
   "pmtiles": "^4.5.0"
   "@turf/boolean-point-in-polygon": "^7.5.1"
@@ -131,7 +131,7 @@ catalog:
   motion: ^15.0.2
 
   # Types
-  "@types/node": ^26.6.11
+  "@types/node": ^26.6.12
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
 
@@ -167,7 +167,7 @@ catalog:
   ultracite: "8.2.1"
   husky: "^9.1.7"
   knip: "^6.55.0"
-  lint-staged: 17.6.2
+  lint-staged: 17.7.0
 
   # MDX — content-collections stack (docs, signal)
   "@content-collections/core": "^0.15.5"
@@ -192,7 +192,7 @@ catalog:
   # 1.20.20 and its @opennextjs/aws 4.2.2 (both 4 Dec 2026): the owner approved it on 10 Dec 2026 as an exception
   # to the age rule because it fixes #3415 (Next 16.5 500s on 1.20.18).
   "@opennextjs/cloudflare": "1.20.20"
-  wrangler: "4.172.1"
+  wrangler: "4.173.1"
 
   # Passkeys (ADR-0082): browser side of WebAuthn
   "@simplewebauthn/browser": ^14.2.0
@@ -209,11 +209,11 @@ catalog:
   "@stryker-mutator/vitest-runner": 10.1.1
   msw: "^2.15.0"
   "@testing-library/react": "^16.3.3"
-  "@testing-library/user-event": "^14.6.14"
+  "@testing-library/user-event": "^14.6.15"
   "@testing-library/jest-dom": "^8.0.0"
   "@testing-library/dom": ^10.4.2
   jsdom: ^31.0.1
-  "@playwright/test": "^1.65.2"
+  "@playwright/test": "^1.66.0"
   # Accessibility checks in the staging journeys (owner approved, 11 Nov 2026).
   "@axe-core/playwright": "^4.14.1"
 

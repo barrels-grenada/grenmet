@@ -42,7 +42,8 @@ class MissingVolunteerCredential(AppException):
     description=(
         "Header X-Scan-Invite carries the link secret and X-Scan-Device a random id "
         "the phone made. The first device binds the link; another device is refused "
-        "with 403. Call again to sync: a revoked or ended link answers 410."
+        "with 403. Call again to sync: a revoked or ended link answers 410. The Scan "
+        "app calls it from the browser, so both headers are allowed by CORS."
     ),
     operation_id="eventsOpenScanVolunteer",
     responses=RESPONSES,

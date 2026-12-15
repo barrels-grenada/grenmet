@@ -22,6 +22,7 @@ JOB_TOKEN_PREFIX = "BS1"
 JOB_TOKEN_PURPOSE = "events-scan-ticket"
 JOB_TAG_BYTES = 12
 _JOB_LABEL = b"barrels-events-scan-job-v1"
+_INVITE_LABEL = b"barrels-events-scan-invite-v1"
 KEY_BYTES = 32
 
 
@@ -34,6 +35,25 @@ def derive_job_key(job_id: uuid.UUID, *, signing_key: str | None = None) -> byte
         signing_key = configured.get_secret_value()
     return signed_token.hkdf_sha256(
         signing_key.encode(), salt=job_id.bytes, info=_JOB_LABEL, length=KEY_BYTES
+    )
+
+
+def derive_invite_key(
+    job_id: uuid.UUID, invite_id: uuid.UUID, *, signing_key: str | None = None
+) -> bytes:
+    """A volunteer's device key: HKDF of the scan signing key, salted by job and invite
+    id, with its own label. It differs from the job key, so a volunteer never holds the
+    key staff devices use, and revoking the invite lets the server refuse its tokens."""
+    if signing_key is None:
+        configured = events_settings.SCAN_SIGNING_KEY
+        if configured is None:
+            raise EventsScanUnavailable()
+        signing_key = configured.get_secret_value()
+    return signed_token.hkdf_sha256(
+        signing_key.encode(),
+        salt=job_id.bytes + invite_id.bytes,
+        info=_INVITE_LABEL,
+        length=KEY_BYTES,
     )
 
 

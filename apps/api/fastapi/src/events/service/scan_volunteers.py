@@ -159,9 +159,7 @@ async def open_session(
             raise EventsGrantGone()
         bound = await _bind(db, invite.id, device_hash, now)
         if bound:
-            await _audit(
-                db, "scan_volunteer.bound", invite.created_by, invite, listing, job
-            )
+            await _audit(db, "scan_volunteer.bound", None, invite, listing, job)
             await db.commit()
             return _session(job, listing, invite)
         await db.refresh(invite)
@@ -195,7 +193,7 @@ async def _bind(
 def _session(
     job: ScanJob, listing: Listing, invite: ScanVolunteerInvite
 ) -> scan_schemas.VolunteerSession:
-    key = scan_keys.derive_job_key(job.id)
+    key = scan_keys.derive_invite_key(job.id, invite.id)
     return scan_schemas.VolunteerSession(
         job_id=job.id,
         listing_id=listing.id,
@@ -213,13 +211,13 @@ def _session(
 async def _audit(
     db: AsyncSession,
     action: str,
-    actor_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
     invite: ScanVolunteerInvite,
     listing: Listing,
     job: ScanJob,
 ) -> None:
-    """Ids only. The volunteer has no account, so ``bound`` is filed under the organiser
-    who made the invite; the row names the invite, never the volunteer or the device."""
+    """Ids only. The volunteer has no account, so ``bound`` has no human actor (system):
+    the row's subject is the invite, never the volunteer or the device."""
     organiser = await db.get(Organiser, listing.organiser_id)
     await activity.record(
         db,

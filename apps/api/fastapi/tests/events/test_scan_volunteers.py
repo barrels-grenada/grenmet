@@ -115,6 +115,10 @@ async def test_first_device_binds_and_gets_the_job_key_only(
     assert session["job_id"] == job_id
     assert session["event_title"] == "Paid Fete"
     assert session["verification_key"] == scan_keys.encode_key(
+        scan_keys.derive_invite_key(uuid.UUID(job_id), uuid.UUID(body["invite_id"]))
+    )
+    # Never the key staff devices get for the same job.
+    assert session["verification_key"] != scan_keys.encode_key(
         scan_keys.derive_job_key(uuid.UUID(job_id))
     )
     assert SIGNING_KEY not in first.text
@@ -133,6 +137,8 @@ async def test_first_device_binds_and_gets_the_job_key_only(
         )
     bound = await activity_rows(events_db, action="scan_volunteer.bound")
     assert len(bound) == 1
+    assert bound[0].actor_id is None
+    assert bound[0].entity_id == body["invite_id"]
 
 
 @pytest.mark.asyncio

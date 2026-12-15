@@ -515,6 +515,9 @@ def cors_options(origins: list[str]) -> dict[str, Any]:
             "Content-Type",
             ORGANISATION_HEADER,
             idempotency.HEADER_NAME,
+            # Scan volunteers have no account (#4003): the invite secret and device id.
+            "X-Scan-Invite",
+            "X-Scan-Device",
         ],
         # Response headers a browser caller may read: the request ID, and the
         # back-off on a 429 so the phone apps wait as long as the API asks.

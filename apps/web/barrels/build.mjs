@@ -35,6 +35,7 @@ const PAGES = [
   "contact/index.html",
   "terms/index.html",
   "privacy/index.html",
+  "privacy/subprocessors/index.html",
   "subscribe/status/index.html",
   // Served with status 404 by Cloudflare Pages (and Vercel) for unknown paths.
   "404.html",

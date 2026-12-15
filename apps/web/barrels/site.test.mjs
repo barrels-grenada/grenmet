@@ -98,6 +98,7 @@ const PAGES = [
   "contact/index.html",
   "terms/index.html",
   "privacy/index.html",
+  "privacy/subprocessors/index.html",
   "subscribe/status/index.html",
   // Served with status 404 by Cloudflare Pages (and Vercel) for unknown paths.
   "404.html",
@@ -1797,6 +1798,7 @@ test("sitemap lists exactly the indexable pages and robots.txt points to it", ()
     "https://barrels.gd/contact/",
     "https://barrels.gd/terms/",
     "https://barrels.gd/privacy/",
+    "https://barrels.gd/privacy/subprocessors/",
   ]);
   assert.ok(
     !sitemap.includes("subscribe"),
@@ -3112,4 +3114,75 @@ test("a browser opt-out signal blocks Accept and stores nothing", async () => {
     },
     { navigator: { globalPrivacyControl: true } }
   );
+});
+
+// #3998 (ADR-0075 decision 10): one public page says Barrels never sells
+// personal data and lists the subprocessors, linked from the popup and footer.
+const NEVER_SELLS_PAGE = "privacy/subprocessors/index.html";
+const NEVER_SELLS_PATH = "/privacy/subprocessors/";
+const SUBPROCESSOR_LIST = /<ul id="subprocessors">([\s\S]*?)<\/ul>/u;
+const STRONG_NAME = /<strong>([^<]+)<\/strong>/gu;
+
+test("the never-sells page states the promise and is linked from the popup, footer and policy", () => {
+  const html = read(NEVER_SELLS_PAGE);
+  const text = html.replace(WHITESPACE_RUN, " ");
+  assert.equal((html.match(H1_TAG) ?? []).length, 1);
+  assert.ok(text.includes("Barrels never sells personal data"));
+  for (const page of ["index.html", "privacy/index.html", NEVER_SELLS_PAGE]) {
+    const built = read(page);
+    assert.ok(
+      built.match(FOOTER)?.[0].includes(`href="${NEVER_SELLS_PATH}"`),
+      `${page} footer links the page`
+    );
+    assert.match(
+      built,
+      new RegExp(
+        `<section[^>]*id="analytics-settings"[\\s\\S]*?href="${NEVER_SELLS_PATH}"`,
+        "u"
+      ),
+      `${page} popup links the page`
+    );
+  }
+  assert.ok(read("privacy/index.html").includes(`href="${NEVER_SELLS_PATH}"`));
+});
+
+test("the subprocessor list covers every third party the site loads", () => {
+  const listed = [
+    ...(read(NEVER_SELLS_PAGE).match(SUBPROCESSOR_LIST)?.[1] ?? "").matchAll(
+      STRONG_NAME
+    ),
+  ].map(([, name]) => name);
+  assert.ok(listed.length > 0, "list is present");
+  const csp = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
+  ).headers[0].headers.find(
+    ({ key }) => key === "Content-Security-Policy"
+  ).value;
+  const GOOGLE_HOSTS = [
+    "google-analytics.com",
+    "googletagmanager.com",
+    "www.google.com",
+  ];
+  const CLOUDFLARE_HOSTS = ["cloudflare.com", "cloudflareinsights.com"];
+  const operatorFor = (host) => {
+    if (GOOGLE_HOSTS.some((suffix) => host.endsWith(suffix))) return "Google";
+    if (CLOUDFLARE_HOSTS.some((suffix) => host.endsWith(suffix)))
+      return "Cloudflare";
+    return null;
+  };
+  for (const host of hostsIn(csp)) {
+    const operator = operatorFor(host);
+    if (operator)
+      assert.ok(listed.includes(operator), `${host} needs ${operator} listed`);
+  }
+  // Used elsewhere in Barrels and named in the privacy policy.
+  for (const name of [
+    "PostHog",
+    "Sentry",
+    "Stripe",
+    "WiPay",
+    "Resend",
+    "DigitalOcean",
+  ])
+    assert.ok(listed.includes(name), `${name} listed`);
 });

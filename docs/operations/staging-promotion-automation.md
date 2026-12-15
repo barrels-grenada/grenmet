@@ -1,6 +1,6 @@
 # Staging promotion automation
 
-**Status:** On, hold cleared (`PROMOTE_STAGING_HOLD` is not set; owner decision 12 Dec 2026 to keep automation on): `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the hourly weekday cuts run; the owner approves the nightly production release (2-3 Dec 2026; `docs/scrum.md` → Release). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
+**Status:** On, hold cleared (`PROMOTE_STAGING_HOLD` is not set; owner decision 12 Dec 2026 to keep automation on): `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the hourly weekday cuts run; the owner approves the daily production release (morning summary) (2-3 Dec 2026; `docs/scrum.md` → Release). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-12
 

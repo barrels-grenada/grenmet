@@ -78,7 +78,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer + security-reviewer on every PR
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the nightly production release
+        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the daily production release (morning summary, `docs/scrum.md` → Release)
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the

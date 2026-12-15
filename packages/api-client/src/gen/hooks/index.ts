@@ -33,6 +33,11 @@ export {
   useAuthAcceptSuperuserInvitation,
 } from "./useAuthAcceptSuperuserInvitation.js";
 export {
+  authAccountEmailCodeLinkMutationKey,
+  authAccountEmailCodeLinkMutationOptions,
+  useAuthAccountEmailCodeLink,
+} from "./useAuthAccountEmailCodeLink.js";
+export {
   authAccountEmailCodeStartMutationKey,
   authAccountEmailCodeStartMutationOptions,
   useAuthAccountEmailCodeStart,
@@ -360,6 +365,12 @@ export {
   authGetMyUsernameQueryOptions,
   useAuthGetMyUsername,
 } from "./useAuthGetMyUsername.js";
+export type { AuthGetNewsletterQueryKey } from "./useAuthGetNewsletter.js";
+export {
+  authGetNewsletterQueryKey,
+  authGetNewsletterQueryOptions,
+  useAuthGetNewsletter,
+} from "./useAuthGetNewsletter.js";
 export type { AuthGetOnboardingStatusQueryKey } from "./useAuthGetOnboardingStatus.js";
 export {
   authGetOnboardingStatusQueryKey,
@@ -504,6 +515,11 @@ export {
   authLogoutSessionMutationOptions,
   useAuthLogoutSession,
 } from "./useAuthLogoutSession.js";
+export {
+  authNewsletterSubscribeMutationKey,
+  authNewsletterSubscribeMutationOptions,
+  useAuthNewsletterSubscribe,
+} from "./useAuthNewsletterSubscribe.js";
 export type { AuthPasskeyEligibilityQueryKey } from "./useAuthPasskeyEligibility.js";
 export {
   authPasskeyEligibilityQueryKey,
@@ -660,6 +676,11 @@ export {
   authSuperuserInvitationCodeMutationOptions,
   useAuthSuperuserInvitationCode,
 } from "./useAuthSuperuserInvitationCode.js";
+export {
+  authSwitchNewsletterMutationKey,
+  authSwitchNewsletterMutationOptions,
+  useAuthSwitchNewsletter,
+} from "./useAuthSwitchNewsletter.js";
 export {
   authTwofaActivateMutationKey,
   authTwofaActivateMutationOptions,

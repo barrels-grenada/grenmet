@@ -11,7 +11,12 @@ from src.auth.account_security import (
     require_confirmation,
     revoke_owned_session,
 )
-from src.auth.app_schemas import AccountEmailCodeStart, AppEmailCodeVerify
+from src.auth.app_schemas import (
+    AccountEmailCodeLink,
+    AccountEmailCodeStart,
+    AppEmailCodeVerify,
+    NewsletterSubscribe,
+)
 from src.auth.code_risk import code_request_risk
 from src.auth.lockout import normalised_address
 from src.auth.modern_schemas import (
@@ -27,6 +32,9 @@ from src.auth.modern_schemas import (
     SecurityProof,
     TermsVersions,
 )
+from src.auth.newsletter_choice import choose as choose_newsletter
+from src.auth.newsletter_choice import status as newsletter_status
+from src.auth.newsletter_schemas import NewsletterChoice, NewsletterStatus
 from src.auth.schemas import SessionLoginResponse
 from src.auth.superuser_invitation_schemas import (
     SuperuserInvitationAccept,
@@ -294,6 +302,88 @@ async def account_email_code_start(
     return await app_service.account_email_code_start(
         session=session, body=body, client_ip=client_ip
     )
+
+
+@router.post(
+    "/email-code/link",
+    response_model=SessionLoginResponse,
+    status_code=200,
+    summary="Sign in with the Continue link of a code email",
+    description="Finish the sign-in the code email started, with its one-use Continue link (10 minutes, the same challenge as the code: using either spends both). A sign-in started in a browser is finished only by that browser (`browser_nonce`); another device gets 403 `other_device` and nothing is spent. A link from the website newsletter box has no browser to match.",
+    responses={
+        400: {"model": ApiError, "description": "Wrong, used or expired link"},
+        403: {
+            "model": ApiError,
+            "description": "Another device (`other_device`), or registration closed",
+        },
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+    },
+)
+@limiter.limit("10/minute")
+async def account_email_code_link(
+    *, request: Request, session: SessionDep, body: AccountEmailCodeLink
+) -> SessionLoginResponse:
+    return await app_service.account_email_code_link_verify(
+        request=request, session=session, body=body
+    )
+
+
+@router.post(
+    "/newsletter/subscribe",
+    response_model=Message,
+    status_code=200,
+    summary="Subscribe to the Barrels newsletter from a website box",
+    description="Takes an email and the Terms and Privacy versions the box agreed to. The reply is the same for every address and says to check the email: the mail is the ordinary sign-in email (a link and a code). Following the link or typing the code confirms the newsletter and signs in or creates the account. Turnstile is required on every call while AUTH_TURNSTILE_SECRET_KEY is set; the code limits apply (one mail per mailbox per minute, five per hour, twenty per client per hour).",
+    responses={
+        400: {
+            "model": ApiError,
+            "description": "Not agreed to the Terms, or Turnstile failed",
+        },
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+    },
+)
+@limiter.limit("5/minute")
+async def newsletter_subscribe(
+    *, request: Request, session: SessionDep, body: NewsletterSubscribe
+) -> Message:
+    policy = auth_turnstile_policy()
+    # A public box on other sites: a token every time, not only on a risk signal.
+    if policy.mode == "enforce":
+        await require_turnstile(request, body.turnstile_token, policy, session=session)
+    return await app_service.newsletter_subscribe(
+        session=session, body=body, client_ip=mail_limit_address(request)
+    )
+
+
+@router.get(
+    "/users/me/newsletter",
+    response_model=NewsletterStatus,
+    summary="Get my newsletter choice",
+    description="Where the account's own address stands on the Barrels newsletter. Accepts an account token or the account app's session.",
+)
+async def read_newsletter(
+    *, session: SessionDep, current_user: OwnAccountAnyUser
+) -> NewsletterStatus:
+    return await newsletter_status(session, current_user)
+
+
+@router.put(
+    "/users/me/newsletter",
+    response_model=NewsletterStatus,
+    summary="Switch the newsletter on or off",
+    description="For an account with a verified email: `opt_in: true` confirms the Barrels newsletter at once (the mailbox is already proven); `false` stops a confirmed subscription and never touches a pending one. 403 `email_verification_required` for an unverified email.",
+    responses={429: {"model": RateLimitedBody, "description": "Rate limit exceeded"}},
+)
+@limiter.limit("10/minute", key_func=account_address)
+async def switch_newsletter(
+    *,
+    request: Request,
+    session: SessionDep,
+    body: NewsletterChoice,
+    current_user: RateLimitedOwnAccountAnyUser,
+) -> NewsletterStatus:
+    _ = request  # the rate limiter reads it
+    return await choose_newsletter(session, current_user, opt_in=body.opt_in)
 
 
 @router.post(

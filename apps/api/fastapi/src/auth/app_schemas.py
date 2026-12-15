@@ -43,6 +43,31 @@ class AccountEmailCodeStart(AppEmailCodeStart):
 
     #: Required only while AUTH_TURNSTILE_SECRET_KEY is set on the API.
     turnstile_token: str | None = Field(default=None, max_length=2048)
+    #: A random value the auth app keeps in this browser's cookie (never the email).
+    #: With it the code email also carries a Continue link, which signs in only the
+    #: browser that holds the same value (#3976).
+    browser_nonce: str | None = Field(default=None, min_length=32, max_length=200)
+    #: The unticked "Send me the Barrels newsletter" box. Nothing is subscribed until
+    #: the code or link proves the mailbox.
+    newsletter_opt_in: bool = False
+
+
+class AccountEmailCodeLink(BaseModel):
+    """The Continue link of a code email (``/code/link?token=``)."""
+
+    token: str = Field(min_length=32, max_length=200)
+    browser_nonce: str | None = Field(default=None, min_length=32, max_length=200)
+    totp_code: str | None = Field(default=None, max_length=64)
+
+
+class NewsletterSubscribe(BaseModel):
+    """The public website newsletter box."""
+
+    email: EmailStr
+    terms_version: str | None = Field(default=None, max_length=20)
+    privacy_version: str | None = Field(default=None, max_length=20)
+    #: Required while AUTH_TURNSTILE_SECRET_KEY is set on the API.
+    turnstile_token: str | None = Field(default=None, max_length=2048)
 
 
 class AppEmailCodeVerify(BaseModel):

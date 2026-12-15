@@ -42,6 +42,8 @@
 
 - **Lock order (#3357, #3364):** every auth path locks the account row first, then credential rows, then session rows (`revoke_access_material`, passkey ceremonies, `rotate_session`, `second_step_recovery`). Never lock a session before its account. Tests `tests/auth/test_auth_lock_order.py`.
 
+- **Continue link and newsletter at sign-in (#3976, ADR-0086 amendment):** the code email's link is a second `AuthChallenge` (`code-link`) tied to the code by `link_token_hash`; either spends both; a challenge started with a `browser_nonce` is finished only by that browser (403 `other_device`, nothing spent). `newsletter_opt_in` confirms list `barrels` at verify (`subscriptions.confirm_verified`). `POST /auth/newsletter/subscribe` always answers the same. Opt-out never deletes a pending subscription row. Tests `tests/auth/test_code_link_newsletter.py`; detail `docs/api/auth-decisions.md`.
+
 ## Change checklist
 - New permission: declare in its module's manifest (three-part name, `risk`, `entitlement` for an organisation key) and update the snapshot.
 - Session/cookie behaviour: verify `packages/auth`, `apps/web/auth` and every delegating app (root Blast-Radius).

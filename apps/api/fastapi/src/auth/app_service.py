@@ -7,16 +7,17 @@ app and mints an access token carrying that app's claim (ADR-0016).
 import asyncio
 import base64
 import hashlib
+import html
 import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta
-from typing import NoReturn, cast
+from typing import Any, NoReturn, cast
 from urllib.parse import urlencode
 
 import httpx
 import jwt
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
@@ -29,6 +30,7 @@ from src.auth.account_security import (
 )
 from src.auth.app_schemas import (
     AccountAppPublic,
+    AccountEmailCodeLink,
     AccountEmailCodeStart,
     AppEmailCodeStart,
     AppEmailCodeVerify,
@@ -41,6 +43,7 @@ from src.auth.app_schemas import (
     AppPhoneCodeStart,
     AppPhoneCodeVerify,
     ConnectionSource,
+    NewsletterSubscribe,
 )
 from src.auth.apps import (
     AppDefinition,
@@ -97,7 +100,12 @@ from src.utils.datetime import utc_now
 logger = logging.getLogger(__name__)
 
 CODE_TTL_MINUTES = 10
+#: The Continue link of a code email: its own challenge row, bound to the code's.
+LINK_PURPOSE = "code-link"
+#: The mailing list the sign-in newsletter box joins (``subscriptions``).
+NEWSLETTER_LIST_KEY = "barrels"
 MAX_CODE_ATTEMPTS = 5
+NEWSLETTER_CHECK_EMAIL = "Check your email: we sent you a link and a code."
 GENERIC_SENT = "If that address can sign in here, we've sent a 6-digit code."
 GENERIC_PHONE_SENT = (
     "If that number is linked to an account, we've sent a 6-digit code."
@@ -124,7 +132,7 @@ async def _issue_code(
     purpose: str,
     target: str,
     user_id: uuid.UUID | None = None,
-    extra: dict[str, str] | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> str:
     """Replace any outstanding code for this purpose and target with a new one."""
     key = _challenge_key(purpose, target)
@@ -206,6 +214,14 @@ async def _verify_sign_in_code(
                 session, email, method="email_code", app=app.key
             )
         raise
+
+
+async def _account_by_email(session: AsyncSession, email: str) -> User | None:
+    """The account for an address, whatever its letter case."""
+    user: User | None = await session.scalar(
+        select(User).where(func.lower(User.email) == email.lower()).limit(1)
+    )
+    return user
 
 
 async def _unique_username(session: AsyncSession, email: str) -> str:
@@ -513,11 +529,16 @@ _pending_code_emails: set[asyncio.Task[None]] = set()
 
 
 def _schedule_code_email(
-    *, email: str, app_label: str, code: str, subject: str = "Your sign-in code"
+    *,
+    email: str,
+    app_label: str,
+    code: str,
+    subject: str = "Your sign-in code",
+    link: str | None = None,
 ) -> None:
     task = asyncio.get_running_loop().create_task(
         _deliver_code_email(
-            email=email, app_label=app_label, code=code, subject=subject
+            email=email, app_label=app_label, code=code, subject=subject, link=link
         )
     )
     _pending_code_emails.add(task)
@@ -525,8 +546,22 @@ def _schedule_code_email(
 
 
 async def _deliver_code_email(
-    *, email: str, app_label: str, code: str, subject: str = "Your sign-in code"
+    *,
+    email: str,
+    app_label: str,
+    code: str,
+    subject: str = "Your sign-in code",
+    link: str | None = None,
 ) -> None:
+    link_html = (
+        f'<p><a href="{html.escape(link, quote=True)}" style="display:inline-block;'
+        "padding:12px 20px;background:#0b2a5b;color:#ffffff;border-radius:8px;"
+        'text-decoration:none;font-weight:600">Continue</a></p>'
+        "<p>Tap Continue on the device where you started signing in, or type the "
+        "code there. Either one works once.</p>"
+        if link
+        else ""
+    )
     try:
         await run_send(
             send_email,
@@ -535,6 +570,7 @@ async def _deliver_code_email(
             html_content=(
                 f"<p>Your {app_label} code is</p>"
                 f'<p style="font-size:28px;font-weight:700;letter-spacing:4px">{code}</p>'
+                f"{link_html}"
                 f"<p>It expires in {CODE_TTL_MINUTES} minutes. If you didn't ask for it, ignore this email.</p>"
             ),
         )
@@ -645,8 +681,15 @@ async def email_code_start(
     body: AppEmailCodeStart,
     client_ip: str | None = None,
     agreement: terms.Agreement | None = None,
+    newsletter: bool = False,
+    browser_nonce: str | None = None,
+    link: bool = False,
 ) -> Message:
-    """Send a code. New addresses get an account only after verifying it."""
+    """Send a code. New addresses get an account only after verifying it.
+
+    ``link`` adds a Continue link to the mail (#3976): bound to the browser that holds
+    ``browser_nonce``, or, with no nonce (the website newsletter box), to whoever
+    presses its button. ``newsletter`` confirms the ``barrels`` list at verify."""
     _require_own_pages_sign_in(app)
     require_method(app, "email_code")
     email = str(body.email).lower()
@@ -654,17 +697,29 @@ async def email_code_start(
     # and nothing is issued or sent, so the reply never reveals anything.
     if not await _code_request_allowed(client_ip, normalised_address(email)):
         return Message(message=GENERIC_SENT)
-    user = await service.get_user_by_email(session=session, email=email)
+    user = await _account_by_email(session, email)
     if user is None and not app.self_signup:
         return Message(message=GENERIC_SENT)
     if user is not None and not user.is_active:
         return Message(message=GENERIC_SENT)
+    link_token = secrets.token_urlsafe(48) if link else None
     code = await _issue_code(
         session,
         purpose=f"code:{app.key}",
         target=email,
         user_id=user.id if user else None,
         extra={
+            "newsletter": newsletter,
+            **(
+                {"browser_hash": modern_service.digest(browser_nonce)}
+                if browser_nonce
+                else {}
+            ),
+            **(
+                {"link_token_hash": modern_service.digest(link_token)}
+                if link_token
+                else {}
+            ),
             "first_name": (body.first_name or "").strip()[:100],
             "last_name": (body.last_name or "").strip()[:100],
             # What the person agreed to on the button (#3419); read again when the
@@ -683,6 +738,19 @@ async def email_code_start(
             ),
         },
     )
+    if link_token:
+        session.add(
+            AuthChallenge(
+                token_hash=modern_service.digest(link_token),
+                purpose=LINK_PURPOSE,
+                user_id=None,
+                expires_at=utc_now() + timedelta(minutes=CODE_TTL_MINUTES),
+                data={
+                    "email": email,
+                    "code_key": _challenge_key(f"code:{app.key}", email),
+                },
+            )
+        )
     await session.commit()
     if email_settings.EMAILS_ENABLED:
         # Sent in the background so the reply never waits on the mail provider.
@@ -693,6 +761,12 @@ async def email_code_start(
             app_label=app.label,
             code=code,
             subject=f"{code} is your Barrels code",
+            link=(
+                f"{auth_settings.AUTH_FRONTEND_URL.rstrip('/')}/code/link"
+                f"?{urlencode({'token': link_token})}"
+                if link_token
+                else None
+            ),
         )
     elif auth_settings.ENVIRONMENT == "local":
         logger.warning("Email code for %s (%s): %s", email, app.key, code)
@@ -715,7 +789,7 @@ async def email_code_verify(
         challenge.data.get("privacy_version") or None,
     )
     created = False
-    user = await service.get_user_by_email(session=session, email=email)
+    user = await _account_by_email(session, email)
     if user is None:
         if not app.self_signup:
             raise AppException("Ask the team to give you access to this app.", 403)
@@ -1341,7 +1415,30 @@ async def account_email_code_start(
         body=body,
         client_ip=client_ip,
         agreement=terms.Agreement(body.terms_version, body.privacy_version),
+        newsletter=body.newsletter_opt_in,
+        browser_nonce=body.browser_nonce,
+        link=body.browser_nonce is not None,
     )
+
+
+async def newsletter_subscribe(
+    *, session: AsyncSession, body: NewsletterSubscribe, client_ip: str | None = None
+) -> Message:
+    """The public website box (#3976): the same sign-in mail with the newsletter
+    flag and a link that no browser is bound to. Always the same reply."""
+    agreement = terms.Agreement(body.terms_version, body.privacy_version)
+    # Before any lookup, so a missing version never depends on the address.
+    terms.require_given(agreement)
+    await email_code_start(
+        session=session,
+        app=_account(),
+        body=AccountEmailCodeStart(email=body.email),
+        client_ip=client_ip,
+        agreement=agreement,
+        newsletter=True,
+        link=True,
+    )
+    return Message(message=NEWSLETTER_CHECK_EMAIL)
 
 
 async def account_email_code_verify(
@@ -1351,11 +1448,95 @@ async def account_email_code_verify(
     account = _account()
     email = str(body.email).lower()
     challenge = await _verify_sign_in_code(session, account, email, body.code)
+    return await _finish_account_sign_in(
+        request=request,
+        session=session,
+        account=account,
+        email=email,
+        challenge=challenge,
+        totp_code=body.totp_code,
+    )
+
+
+class OtherDeviceError(AppException):
+    """403 ``other_device``: the Continue link was opened on a device that did not ask
+    for the sign-in (#3976). Nothing is spent, so the right device can still use it."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "other_device: open this link on the device where you started signing "
+            "in, or type the code from the email there.",
+            403,
+        )
+
+
+async def account_email_code_link_verify(
+    *, request: Request, session: AsyncSession, body: AccountEmailCodeLink
+) -> SessionLoginResponse:
+    """Finish the sign-in with the Continue link of a code email (#3976).
+
+    The link and the code are two ways to finish one challenge: a link that is not the
+    latest for its code, or whose code is spent or expired, is refused like a made-up
+    one. A challenge started in a browser (a stored digest of its cookie value) is
+    finished only by that browser; a refusal for another device spends nothing."""
+    account = _account()
+    invalid = AppException("That link is wrong or has expired. Request a new one.", 400)
+    link = await session.scalar(
+        select(AuthChallenge).where(
+            AuthChallenge.token_hash == modern_service.digest(body.token),
+            AuthChallenge.purpose == LINK_PURPOSE,
+        )
+    )
+    if link is None or link.expires_at < utc_now():
+        raise invalid
+    email = str(link.data.get("email", ""))
+    challenge = await session.scalar(
+        select(AuthChallenge)
+        .where(
+            AuthChallenge.token_hash == str(link.data.get("code_key", "")),
+            AuthChallenge.purpose == f"code:{account.key}",
+        )
+        .with_for_update()
+    )
+    if (
+        challenge is None
+        or challenge.expires_at < utc_now()
+        or not secrets.compare_digest(
+            str(challenge.data.get("link_token_hash", "")), link.token_hash
+        )
+    ):
+        raise invalid
+    bound = str(challenge.data.get("browser_hash", ""))
+    if bound and not (
+        body.browser_nonce
+        and secrets.compare_digest(bound, modern_service.digest(body.browser_nonce))
+    ):
+        raise OtherDeviceError
+    return await _finish_account_sign_in(
+        request=request,
+        session=session,
+        account=account,
+        email=email,
+        challenge=challenge,
+        totp_code=body.totp_code,
+    )
+
+
+async def _finish_account_sign_in(
+    *,
+    request: Request,
+    session: AsyncSession,
+    account: AppDefinition,
+    email: str,
+    challenge: AuthChallenge,
+    totp_code: str | None,
+) -> SessionLoginResponse:
+    """The rest of an account sign-in once a code or its link has proved the mailbox."""
     agreement = terms.Agreement(
         challenge.data.get("terms_version") or None,
         challenge.data.get("privacy_version") or None,
     )
-    user = await service.get_user_by_email(session=session, email=email)
+    user = await _account_by_email(session, email)
     created = False
     if user is None:
         if not account.self_signup:
@@ -1373,13 +1554,29 @@ async def account_email_code_verify(
     if not user.is_active:
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
     await _retire_unverified_password(session, user)
-    await _require_totp(session, user, body.totp_code)
+    await _require_totp(session, user, totp_code)
     # Only now is the sign-in complete (second factor passed): record the agreement.
     await terms.record_given(session, user.id, agreement, created=created)
+    # One challenge, two ways in: spending it spends the code and its link.
+    link_hash = str(challenge.data.get("link_token_hash", ""))
+    if link_hash:
+        await session.execute(
+            delete(AuthChallenge).where(
+                AuthChallenge.token_hash == link_hash,
+                AuthChallenge.purpose == LINK_PURPOSE,
+            )
+        )
     await session.delete(challenge)
     if user.email_verified_at is None:
         user.email_verified_at = utc_now()
         session.add(user)
+    if challenge.data.get("newsletter") is True:
+        # The proven mailbox is the double opt-in proof (#3976).
+        from src.subscriptions import service as subscriptions
+
+        await subscriptions.confirm_verified(
+            session, list_key=NEWSLETTER_LIST_KEY, email=user.email
+        )
     await record_security(session, user, "code_sign_in")
     await session.commit()
 

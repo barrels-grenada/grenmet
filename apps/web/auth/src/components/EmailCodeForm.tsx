@@ -126,6 +126,7 @@ function EmailCodeStep({
     const data = new FormData();
     data.set("email", state.email);
     data.set("returnTo", returnTo ?? "");
+    if (state.newsletter) data.set("newsletter", "on");
     check.attachToken(data);
     resendRequested.current = true;
     setNotice("");
@@ -165,8 +166,9 @@ function EmailCodeStep({
             </button>
           </p>
           <p className="text-muted-foreground text-sm" role="status">
-            We sent a 6-digit code to that address. Enter it here. It expires in
-            10 minutes. Check your spam or junk folder if it does not arrive.
+            We sent a 6-digit code to that address. Enter it here, or tap
+            Continue in the email on this device. It expires in 10 minutes.
+            Check your spam or junk folder if it does not arrive.
           </p>
           <div ref={codeRef}>
             <CodeField
@@ -219,6 +221,20 @@ function EmailCodeStep({
         </>
       ) : null}
 
+      {sent ? null : (
+        <label
+          className="text-body-sm text-foreground flex items-start gap-3"
+          htmlFor="newsletter"
+        >
+          <input
+            className="mt-0.5 size-5 shrink-0"
+            id="newsletter"
+            name="newsletter"
+            type="checkbox"
+          />
+          <span>Send me the Barrels newsletter</span>
+        </label>
+      )}
       {sent ? null : <AgreementLine />}
       <button
         className={primaryButtonClass}

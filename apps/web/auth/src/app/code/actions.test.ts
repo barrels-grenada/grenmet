@@ -7,6 +7,14 @@ vi.mock("@barrelsgd/auth/server", () => ({ authApiFetch }));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
+// The cookie that ties the code email's Continue link to this browser (#3976).
+const startCodeBrowser = vi.hoisted(() => vi.fn());
+const clearCodeBrowser = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/code-link-cookies", () => ({
+  clearCodeBrowser,
+  startCodeBrowser,
+}));
+const NONCE = "n".repeat(43);
 // The versions come from the API at the moment of the click, never from this build.
 const API_VERSIONS = {
   privacy_version: "2031-02-03",
@@ -50,7 +58,10 @@ async function outcome(promise: Promise<unknown>) {
 }
 
 afterEach(() => vi.resetAllMocks());
-beforeEach(() => currentTermsVersions.mockResolvedValue(API_VERSIONS));
+beforeEach(() => {
+  currentTermsVersions.mockResolvedValue(API_VERSIONS);
+  startCodeBrowser.mockResolvedValue(NONCE);
+});
 
 describe("emailCodeAction", () => {
   it("sends a code, then signs in and returns to where sign-in started", async () => {
@@ -145,6 +156,7 @@ describe("emailCodeAction", () => {
         body: {
           email: "k@example.com",
           ...API_VERSIONS,
+          browser_nonce: NONCE,
           turnstile_token: "tok-1",
         },
         method: "POST",
@@ -163,6 +175,7 @@ describe("emailCodeAction", () => {
       body: {
         email: "k@example.com",
         ...API_VERSIONS,
+        browser_nonce: NONCE,
       },
       method: "POST",
     });
@@ -247,8 +260,53 @@ describe("emailCodeAction and the one-time passkey prompt", () => {
     );
     expect(sent.step).toBe("code");
     expect(authApiFetch.mock.calls[0]?.[3]).toEqual({
-      body: { email: "kezia@example.com" },
+      body: { browser_nonce: NONCE, email: "kezia@example.com" },
       method: "POST",
     });
+  });
+});
+
+describe("emailCodeAction newsletter and the Continue link", () => {
+  it("asks for the newsletter only when the box is ticked, and remembers it for a resend", async () => {
+    authApiFetch.mockResolvedValueOnce({ message: "sent" });
+    const sent = await emailCodeAction(
+      initialEmailCodeState,
+      form({ email: "k@example.com", newsletter: "on", returnTo: "/apps" })
+    );
+    expect(authApiFetch.mock.calls[0]?.[3].body).toEqual({
+      browser_nonce: NONCE,
+      email: "k@example.com",
+      newsletter_opt_in: true,
+      ...API_VERSIONS,
+    });
+    expect(startCodeBrowser).toHaveBeenCalledWith("/apps");
+    expect(sent.newsletter).toBe(true);
+  });
+
+  it("sends no newsletter field when the box is unticked", async () => {
+    authApiFetch.mockResolvedValueOnce({ message: "sent" });
+    const sent = await emailCodeAction(
+      initialEmailCodeState,
+      form({ email: "k@example.com" })
+    );
+    expect(authApiFetch.mock.calls[0]?.[3].body).not.toHaveProperty(
+      "newsletter_opt_in"
+    );
+    expect(sent.newsletter).toBeUndefined();
+  });
+
+  it("clears the browser cookie when the code signs in", async () => {
+    authApiFetch.mockResolvedValueOnce({
+      access_token: "a",
+      session_expires_at: "2031-01-01T00:00:00Z",
+      session_token: "s",
+    });
+    await outcome(
+      emailCodeAction(
+        { email: "k@example.com", error: null, step: "code" },
+        form({ email: "k@example.com", code: "123456" })
+      )
+    );
+    expect(clearCodeBrowser).toHaveBeenCalled();
   });
 });

@@ -16,4 +16,9 @@ export type AccountEmailCodeStart = {
   terms_version?: string | null;
   privacy_version?: string | null;
   turnstile_token?: string | null;
+  browser_nonce?: string | null;
+  /**
+   * @default false
+   */
+  newsletter_opt_in?: boolean;
 };

@@ -872,6 +872,6 @@ test("an empty --live-file is refused, with or without --apply, and never reache
 test("the hosts file names the test that keeps it and the docs agreeing", () => {
   const comment = JSON.parse(readFileSync("scripts/production/cloudflare-hosts.json", "utf8"))._comment;
   assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
-  // The allowlist test above pins the 47 hosts; changing the list means changing it and docs/deployment.md together.
+  // The allowlist test above pins the 48 hosts; changing the list means changing it and docs/deployment.md together.
   assert.ok(comment.includes("pins"));
 });

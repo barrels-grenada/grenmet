@@ -1137,10 +1137,10 @@ those files (the test pins the list), then re-run the script.
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 47 hosts (11 Dec 2026).** Production (25): `www`, `auth`, `account`, `admin`,
+- **Allowlist, 48 hosts (15 Dec 2026).** Production (26): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`. Staging (22, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`. Staging (22, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`. `admin.barrels.gd` is listed and stays
@@ -1148,12 +1148,11 @@ those files (the test pins the list), then re-run the script.
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
   a DNS-only CNAME to Better Stack, so the rule never sees it; the staging name now
   gets the edge 302 to the homepage, #3054). `janitor.staging.barrels.gd` joined it the
-  same day, when Janitor went live on staging (#3301).
-- **To add at launch (issues #2697 and #2891), not in the rule yet:**
-  `janitor.barrels.gd`, **when Janitor reaches `main`** and its production Pages project and
-  custom domain exist (until then it is redirected)
-  ([launch steps](#launch-steps-owner)).
-- **Redirected:** everything else, for example `hr`, `janitor.barrels.gd` (until Janitor reaches `main`),
+  same day, when Janitor went live on staging (#3301). `janitor.barrels.gd` joined on
+  15 Dec 2026: Janitor is on `main` (v1.26.1) and `barrels-janitor.pages.dev` answers 200
+  (#3301). It reaches the app once the owner applies `cloudflare-redirect-rules.py` and the
+  `janitor.barrels.gd` custom domain is active on the `barrels-janitor` Pages project.
+- **Redirected:** everything else, for example `hr`,
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any
   unknown name, on both environments.

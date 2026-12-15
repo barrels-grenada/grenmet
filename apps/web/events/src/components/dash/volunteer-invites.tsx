@@ -86,7 +86,12 @@ export function VolunteerInvites({
     const result = await createVolunteerInvite(listingId);
     if (!result.ok) {
       setPending(false);
-      handleRefusal(result);
+      const left = handleRefusal(result);
+      if (!(left || result.forbidden)) {
+        // A refusal (the event ended while the page stayed open) changes what the
+        // list says, so reload it and let the create button follow canInvite.
+        await load();
+      }
       return;
     }
     const { invite } = result;

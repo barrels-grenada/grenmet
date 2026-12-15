@@ -85,6 +85,24 @@ describe("VolunteerInvites", () => {
     expect(screen.getByText(EVENT_ENDED)).toBeInTheDocument();
   });
 
+  it("reloads the list after a refused create so the button hides once the event ended", async () => {
+    createVolunteerInvite.mockResolvedValue({
+      ok: false,
+      error: "This event has ended, so no new volunteer links can be made.",
+    });
+    show();
+    await waitFor(() => expect(listVolunteerInvites).toHaveBeenCalledTimes(1));
+    listVolunteerInvites.mockResolvedValue({
+      ok: true,
+      canInvite: false,
+      invites: [],
+    });
+    fireEvent.click(screen.getByRole("button", MAKE));
+
+    await waitFor(() => expect(screen.queryByRole("button", MAKE)).toBeNull());
+    expect(listVolunteerInvites).toHaveBeenCalledTimes(2);
+  });
+
   it("lists links from the API on load, hiding revoked and ended ones", async () => {
     lists(
       row("a1"),

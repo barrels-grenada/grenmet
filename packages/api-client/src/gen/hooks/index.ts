@@ -521,6 +521,11 @@ export {
   useAuthNewsletterConfirm,
 } from "./useAuthNewsletterConfirm.js";
 export {
+  authNewsletterPreviewMutationKey,
+  authNewsletterPreviewMutationOptions,
+  useAuthNewsletterPreview,
+} from "./useAuthNewsletterPreview.js";
+export {
   authNewsletterSubscribeMutationKey,
   authNewsletterSubscribeMutationOptions,
   useAuthNewsletterSubscribe,

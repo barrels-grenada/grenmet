@@ -2167,6 +2167,7 @@ export { authLoginSession } from "./clients/authLoginSession.js";
 export { authLogoutAllSessions } from "./clients/authLogoutAllSessions.js";
 export { authLogoutSession } from "./clients/authLogoutSession.js";
 export { authNewsletterConfirm } from "./clients/authNewsletterConfirm.js";
+export { authNewsletterPreview } from "./clients/authNewsletterPreview.js";
 export { authNewsletterSubscribe } from "./clients/authNewsletterSubscribe.js";
 export { authPasskeyEligibility } from "./clients/authPasskeyEligibility.js";
 export { authRecordAccessReview } from "./clients/authRecordAccessReview.js";
@@ -3609,6 +3610,11 @@ export {
   authNewsletterConfirmMutationOptions,
   useAuthNewsletterConfirm,
 } from "./hooks/useAuthNewsletterConfirm.js";
+export {
+  authNewsletterPreviewMutationKey,
+  authNewsletterPreviewMutationOptions,
+  useAuthNewsletterPreview,
+} from "./hooks/useAuthNewsletterPreview.js";
 export {
   authNewsletterSubscribeMutationKey,
   authNewsletterSubscribeMutationOptions,
@@ -9850,6 +9856,15 @@ export {
   authNewsletterConfirmStatus422Schema,
   authNewsletterConfirmStatus429Schema,
 } from "./zod/authNewsletterConfirmSchema.js";
+export {
+  authNewsletterPreviewBodySchema,
+  authNewsletterPreviewErrorSchema,
+  authNewsletterPreviewResponseSchema,
+  authNewsletterPreviewStatus200Schema,
+  authNewsletterPreviewStatus400Schema,
+  authNewsletterPreviewStatus422Schema,
+  authNewsletterPreviewStatus429Schema,
+} from "./zod/authNewsletterPreviewSchema.js";
 export {
   authNewsletterSubscribeBodySchema,
   authNewsletterSubscribeErrorSchema,

@@ -358,6 +358,25 @@ async def newsletter_subscribe(
 
 
 @router.post(
+    "/newsletter/confirm/preview",
+    response_model=NewsletterConfirmed,
+    status_code=200,
+    summary="Which address a newsletter confirmation link is for",
+    description="Read-only: returns the address so the page can show it before the person presses Confirm. Subscribes nobody and spends nothing, so a mail scanner that opens the link changes nothing.",
+    responses={
+        400: {"model": ApiError, "description": "Wrong, used or expired link"},
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+    },
+)
+@limiter.limit("20/minute")
+async def newsletter_preview(
+    *, request: Request, session: SessionDep, body: NewsletterConfirm
+) -> NewsletterConfirmed:
+    del request  # the rate limiter reads it
+    return await app_service.newsletter_preview(session=session, body=body)
+
+
+@router.post(
     "/newsletter/confirm",
     response_model=NewsletterConfirmed,
     status_code=200,

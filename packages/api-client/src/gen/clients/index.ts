@@ -95,6 +95,7 @@ export { authLoginSession } from "./authLoginSession.js";
 export { authLogoutAllSessions } from "./authLogoutAllSessions.js";
 export { authLogoutSession } from "./authLogoutSession.js";
 export { authNewsletterConfirm } from "./authNewsletterConfirm.js";
+export { authNewsletterPreview } from "./authNewsletterPreview.js";
 export { authNewsletterSubscribe } from "./authNewsletterSubscribe.js";
 export { authPasskeyEligibility } from "./authPasskeyEligibility.js";
 export { authRecordAccessReview } from "./authRecordAccessReview.js";

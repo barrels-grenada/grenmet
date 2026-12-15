@@ -48,29 +48,27 @@ async function show(params: Record<string, string>) {
   );
 }
 
-describe("the newsletter confirmation page", () => {
-  it("confirms, then offers the ordinary front door with the address filled in", async () => {
-    authApiFetch.mockResolvedValue({ email: "a@example.com" });
-    await show({ token: "tok" });
-    expect(
-      screen.getByRole("heading", { name: "You're subscribed" })
-    ).toBeTruthy();
-    const form = document.querySelector("form") as HTMLFormElement;
-    expect(form.getAttribute("action")).toBe("/code");
-    expect(form.getAttribute("method")).toBe("get");
-    expect(
-      (form.querySelector("input[name=email]") as HTMLInputElement).value
-    ).toBe("a@example.com");
-    expect(
-      screen.getByRole("button", { name: "Create your Barrels account" })
-    ).toBeTruthy();
-    expect(authApiFetch.mock.calls[0]?.[1]).toBe("/auth/newsletter/confirm");
-  });
+vi.mock("./actions", () => ({ confirmNewsletterAction: vi.fn() }));
 
-  it("opens no session: it never calls a sign-in route", async () => {
+describe("the newsletter confirmation page", () => {
+  it("shows the address and a button, and confirms nothing on its own", async () => {
     authApiFetch.mockResolvedValue({ email: "a@example.com" });
     await show({ token: "tok" });
+    expect(
+      screen.getByText((text) => text.includes("a@example.com"))
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Confirm subscription" })
+    ).toBeTruthy();
     expect(authApiFetch).toHaveBeenCalledTimes(1);
+    expect(authApiFetch.mock.calls[0]?.[1]).toBe(
+      "/auth/newsletter/confirm/preview"
+    );
+    expect(
+      authApiFetch.mock.calls.some(
+        (call) => call[1] === "/auth/newsletter/confirm"
+      )
+    ).toBe(false);
   });
 
   it("says so when the link is used or expired", async () => {

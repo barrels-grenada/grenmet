@@ -1496,22 +1496,35 @@ async def newsletter_subscribe(
     return Message(message=NEWSLETTER_CHECK_EMAIL)
 
 
-async def newsletter_confirm(
-    *, session: AsyncSession, body: NewsletterConfirm
-) -> NewsletterConfirmed:
-    """Follow the confirmation mail: subscribe the address, nothing else. The mailbox
-    holder is the only person who has the token, which is the double opt-in."""
-    invalid = AppException("That link is wrong or has expired.", 400)
+async def _newsletter_row(session: AsyncSession, token: str) -> AuthChallenge:
     row = await session.scalar(
         select(AuthChallenge)
         .where(
-            AuthChallenge.token_hash == modern_service.digest(body.token),
+            AuthChallenge.token_hash == modern_service.digest(token),
             AuthChallenge.purpose == NEWSLETTER_PURPOSE,
         )
         .with_for_update()
     )
     if row is None or row.expires_at < utc_now():
-        raise invalid
+        raise AppException("That link is wrong or has expired.", 400)
+    return row
+
+
+async def newsletter_preview(
+    *, session: AsyncSession, body: NewsletterConfirm
+) -> NewsletterConfirmed:
+    """Which address a confirmation link is for. Changes nothing, so a mail scanner
+    that opens the page cannot subscribe anyone."""
+    row = await _newsletter_row(session, body.token)
+    return NewsletterConfirmed(email=str(row.data.get("email", "")))
+
+
+async def newsletter_confirm(
+    *, session: AsyncSession, body: NewsletterConfirm
+) -> NewsletterConfirmed:
+    """Follow the confirmation mail: subscribe the address, nothing else. The mailbox
+    holder is the only person who has the token, which is the double opt-in."""
+    row = await _newsletter_row(session, body.token)
     email = str(row.data.get("email", ""))
     from src.subscriptions import service as subscriptions
 

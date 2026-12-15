@@ -293,6 +293,27 @@ async def test_following_the_box_mail_for_a_stranger_makes_no_account(
     assert await db_async.scalar(select(func.count(Session.id))) == 0
 
 
+async def test_looking_at_the_link_confirms_nothing(async_client, db_async, news):
+    await subscribe(async_client)
+    token = token_of(news[0])
+    for _ in range(2):  # a mail scanner may look any number of times
+        looked = await async_client.post(
+            f"{BASE}/newsletter/confirm/preview", json={"token": token}
+        )
+        assert looked.status_code == 200
+        assert looked.json() == {"email": EMAIL}
+    assert await rows(db_async) == []
+    assert (await confirm(async_client, token)).status_code == 200
+    assert len(await rows(db_async)) == 1
+
+
+async def test_looking_at_a_bad_link_is_refused(async_client):
+    looked = await async_client.post(
+        f"{BASE}/newsletter/confirm/preview", json={"token": "x" * 64}
+    )
+    assert looked.status_code == 400
+
+
 async def test_a_confirmation_link_works_once(async_client, news):
     await subscribe(async_client)
     token = token_of(news[0])

@@ -1165,6 +1165,15 @@ export {
   authNewsletterConfirmStatus429Schema,
 } from "./authNewsletterConfirmSchema.js";
 export {
+  authNewsletterPreviewBodySchema,
+  authNewsletterPreviewErrorSchema,
+  authNewsletterPreviewResponseSchema,
+  authNewsletterPreviewStatus200Schema,
+  authNewsletterPreviewStatus400Schema,
+  authNewsletterPreviewStatus422Schema,
+  authNewsletterPreviewStatus429Schema,
+} from "./authNewsletterPreviewSchema.js";
+export {
   authNewsletterSubscribeBodySchema,
   authNewsletterSubscribeErrorSchema,
   authNewsletterSubscribeResponseSchema,

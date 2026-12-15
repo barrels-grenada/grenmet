@@ -79499,6 +79499,76 @@
         }
       }
     },
+    "/api/v1/auth/newsletter/confirm/preview": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Which address a newsletter confirmation link is for",
+        "description": "Read-only: returns the address so the page can show it before the person presses Confirm. Subscribes nobody and spends nothing, so a mail scanner that opens the link changes nothing.",
+        "operationId": "authNewsletterPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterConfirmed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authnewsletterpreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/newsletter/confirm": {
       "post": {
         "tags": [

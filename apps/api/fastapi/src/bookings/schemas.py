@@ -1281,16 +1281,6 @@ class BookingCustomerListItem(BaseModel):
     )
 
 
-class BookingCustomerList(BaseModel):
-    """One page of the business's customers. `total` counts every match so a
-    client can page with `limit` and `offset`."""
-
-    total: int
-    limit: int
-    offset: int
-    customers: list[BookingCustomerListItem]
-
-
 class BookingRetentionCounts(BaseModel):
     """Customers per retention state (counts only, never a customer)."""
 
@@ -1307,6 +1297,18 @@ class BookingRetentionSummary(BaseModel):
 
     total: int
     counts: BookingRetentionCounts
+
+
+class BookingCustomerList(BaseModel):
+    """One page of the business's customers. `total` counts every match so a
+    client can page with `limit` and `offset`."""
+
+    total: int
+    limit: int
+    offset: int
+    customers: list[BookingCustomerListItem]
+    #: Only when asked for with `retention=true`.
+    retention: BookingRetentionSummary | None = None
 
 
 #: Longest private customer note, after line endings are normalised.

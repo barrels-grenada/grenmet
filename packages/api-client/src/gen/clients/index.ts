@@ -188,7 +188,6 @@ export { bookingsCreateProvider } from "./bookingsCreateProvider.js";
 export { bookingsCreatePublicBooking } from "./bookingsCreatePublicBooking.js";
 export { bookingsCreateService } from "./bookingsCreateService.js";
 export { bookingsCreateStudioBooking } from "./bookingsCreateStudioBooking.js";
-export { bookingsCustomerRetention } from "./bookingsCustomerRetention.js";
 export { bookingsDeclineStudioBooking } from "./bookingsDeclineStudioBooking.js";
 export { bookingsDeleteClosure } from "./bookingsDeleteClosure.js";
 export { bookingsDeleteException } from "./bookingsDeleteException.js";

@@ -2428,19 +2428,6 @@ export {
   bookingsCreateStudioBookingStatus422Schema,
 } from "./bookingsCreateStudioBookingSchema.js";
 export {
-  bookingsCustomerRetentionErrorSchema,
-  bookingsCustomerRetentionHeadersSchema,
-  bookingsCustomerRetentionHeaderXBarrelsOrganisationSchema,
-  bookingsCustomerRetentionResponseSchema,
-  bookingsCustomerRetentionStatus200Schema,
-  bookingsCustomerRetentionStatus400Schema,
-  bookingsCustomerRetentionStatus401Schema,
-  bookingsCustomerRetentionStatus403Schema,
-  bookingsCustomerRetentionStatus404Schema,
-  bookingsCustomerRetentionStatus422Schema,
-  bookingsCustomerRetentionStatus429Schema,
-} from "./bookingsCustomerRetentionSchema.js";
-export {
   bookingsDeclineStudioBookingBodySchema,
   bookingsDeclineStudioBookingErrorSchema,
   bookingsDeclineStudioBookingHeadersSchema,
@@ -2782,6 +2769,7 @@ export {
   bookingsListCustomersQueryLimitSchema,
   bookingsListCustomersQueryOffsetSchema,
   bookingsListCustomersQueryQSchema,
+  bookingsListCustomersQueryRetentionSchema,
   bookingsListCustomersQuerySchema,
   bookingsListCustomersResponseSchema,
   bookingsListCustomersStatus200Schema,

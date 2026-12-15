@@ -998,12 +998,6 @@ export {
   bookingsCreateStudioBookingMutationOptions,
   useBookingsCreateStudioBooking,
 } from "./useBookingsCreateStudioBooking.js";
-export type { BookingsCustomerRetentionQueryKey } from "./useBookingsCustomerRetention.js";
-export {
-  bookingsCustomerRetentionQueryKey,
-  bookingsCustomerRetentionQueryOptions,
-  useBookingsCustomerRetention,
-} from "./useBookingsCustomerRetention.js";
 export {
   bookingsDeclineStudioBookingMutationKey,
   bookingsDeclineStudioBookingMutationOptions,

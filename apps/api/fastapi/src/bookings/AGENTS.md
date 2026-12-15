@@ -125,4 +125,4 @@ Four optional profile columns (migration `bookingcontact20261115`): `contact_pho
 
 ## Business events and retention state (ADR-0075 decision 7, #3996)
 - `events.py` is the named list of Bookings business events (`BOOKINGS_BUSINESS_EVENTS`, `event_for_status`); counts only, no personal data. It moves into `src/analytics/vocabulary.py` when that lands.
-- `retention_state.py`: `GET /bookings/org/customers/retention` (`BookingsOrgMember`) returns counts of customers per state (new, current, at risk, dormant, resurrected) from kept past bookings, computed from Postgres on each read; thresholds are constants there. Counts only, never a customer. Tests: `test_retention_state.py`.
+- `retention_state.py`: `GET /bookings/org/customers?retention=true` (the existing customers route, `BookingsOrgMember`) adds `retention`: counts of customers per state (new, current, at risk, dormant, resurrected) from kept past bookings, computed from Postgres on each read; thresholds are constants there. Counts only, never a customer. Tests: `test_retention_state.py`.

@@ -18980,7 +18980,7 @@
           "bookings"
         ],
         "summary": "List the business's customers",
-        "description": "One row per customer with a booking that was not cancelled: name, email, phone, how many bookings, the last visit and the next booking. `q` matches name, email or phone, any case. Whoever has a booking coming up is first (soonest first), then the most recent visit. Page with `limit` and `offset`. For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.",
+        "description": "One row per customer with a booking that was not cancelled: name, email, phone, how many bookings, the last visit and the next booking. `q` matches name, email or phone, any case. Whoever has a booking coming up is first (soonest first), then the most recent visit. Page with `limit` and `offset`. `retention=true` adds the retention-state counts (ADR-0075). For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.",
         "operationId": "bookingsListCustomers",
         "security": [
           {
@@ -19030,6 +19030,18 @@
               "default": 0,
               "title": "Offset"
             }
+          },
+          {
+            "name": "retention",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return `retention`: counts of customers per retention state (new, current, at risk, dormant, resurrected).",
+              "default": false,
+              "title": "Retention"
+            },
+            "description": "Also return `retention`: counts of customers per retention state (new, current, at risk, dormant, resurrected)."
           },
           {
             "name": "X-Barrels-Organisation",
@@ -19125,121 +19137,6 @@
                     }
                   ],
                   "title": "Response 429 Bookingslistcustomers"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/bookings/org/customers/retention": {
-      "get": {
-        "tags": [
-          "bookings"
-        ],
-        "summary": "How many customers are new, current, at risk, dormant or resurrected",
-        "description": "The headline Bookings metric (ADR-0075): counts of the business's customers per retention state, from kept past bookings (confirmed or completed). Counts only, no customer is named. For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.",
-        "operationId": "bookingsCustomerRetention",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "X-Barrels-Organisation",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.",
-              "title": "X-Barrels-Organisation"
-            },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BookingRetentionSummary"
-                }
-              }
-            }
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "401": {
-            "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Malformed request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ApiError"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ErrorMessage"
-                    }
-                  ],
-                  "title": "Response 429 Bookingscustomerretention"
                 }
               }
             }
@@ -109049,6 +108946,16 @@
             },
             "type": "array",
             "title": "Customers"
+          },
+          "retention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingRetentionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

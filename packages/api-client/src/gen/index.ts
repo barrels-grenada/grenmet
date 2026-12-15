@@ -61,7 +61,6 @@ export type { BillingGetReceivablesQueryKey } from "./hooks/useBillingGetReceiva
 export type { BillingListAppSubscriptionsQueryKey } from "./hooks/useBillingListAppSubscriptions.js";
 export type { BillingListCustomersQueryKey } from "./hooks/useBillingListCustomers.js";
 export type { BillingListInvoicesQueryKey } from "./hooks/useBillingListInvoices.js";
-export type { BookingsCustomerRetentionQueryKey } from "./hooks/useBookingsCustomerRetention.js";
 export type { BookingsGetAgendaQueryKey } from "./hooks/useBookingsGetAgenda.js";
 export type { BookingsGetAvailabilityQueryKey } from "./hooks/useBookingsGetAvailability.js";
 export type { BookingsGetBusinessSignupStatusQueryKey } from "./hooks/useBookingsGetBusinessSignupStatus.js";
@@ -2263,7 +2262,6 @@ export { bookingsCreateProvider } from "./clients/bookingsCreateProvider.js";
 export { bookingsCreatePublicBooking } from "./clients/bookingsCreatePublicBooking.js";
 export { bookingsCreateService } from "./clients/bookingsCreateService.js";
 export { bookingsCreateStudioBooking } from "./clients/bookingsCreateStudioBooking.js";
-export { bookingsCustomerRetention } from "./clients/bookingsCustomerRetention.js";
 export { bookingsDeclineStudioBooking } from "./clients/bookingsDeclineStudioBooking.js";
 export { bookingsDeleteClosure } from "./clients/bookingsDeleteClosure.js";
 export { bookingsDeleteException } from "./clients/bookingsDeleteException.js";
@@ -4079,11 +4077,6 @@ export {
   bookingsCreateStudioBookingMutationOptions,
   useBookingsCreateStudioBooking,
 } from "./hooks/useBookingsCreateStudioBooking.js";
-export {
-  bookingsCustomerRetentionQueryKey,
-  bookingsCustomerRetentionQueryOptions,
-  useBookingsCustomerRetention,
-} from "./hooks/useBookingsCustomerRetention.js";
 export {
   bookingsDeclineStudioBookingMutationKey,
   bookingsDeclineStudioBookingMutationOptions,
@@ -11143,19 +11136,6 @@ export {
   bookingsCreateStudioBookingStatus422Schema,
 } from "./zod/bookingsCreateStudioBookingSchema.js";
 export {
-  bookingsCustomerRetentionErrorSchema,
-  bookingsCustomerRetentionHeaderXBarrelsOrganisationSchema,
-  bookingsCustomerRetentionHeadersSchema,
-  bookingsCustomerRetentionResponseSchema,
-  bookingsCustomerRetentionStatus200Schema,
-  bookingsCustomerRetentionStatus400Schema,
-  bookingsCustomerRetentionStatus401Schema,
-  bookingsCustomerRetentionStatus403Schema,
-  bookingsCustomerRetentionStatus404Schema,
-  bookingsCustomerRetentionStatus422Schema,
-  bookingsCustomerRetentionStatus429Schema,
-} from "./zod/bookingsCustomerRetentionSchema.js";
-export {
   bookingsDeclineStudioBookingBodySchema,
   bookingsDeclineStudioBookingErrorSchema,
   bookingsDeclineStudioBookingHeaderXBarrelsOrganisationSchema,
@@ -11497,6 +11477,7 @@ export {
   bookingsListCustomersQueryLimitSchema,
   bookingsListCustomersQueryOffsetSchema,
   bookingsListCustomersQueryQSchema,
+  bookingsListCustomersQueryRetentionSchema,
   bookingsListCustomersQuerySchema,
   bookingsListCustomersResponseSchema,
   bookingsListCustomersStatus200Schema,

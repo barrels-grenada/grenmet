@@ -1,5 +1,6 @@
 """Bookings business events and customer retention state (#3996, ADR-0075 decision 7)."""
 
+import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -10,7 +11,7 @@ from src.bookings.events import (
     BOOKINGS_BUSINESS_EVENTS,
     event_for_status,
 )
-from src.bookings.models import BookingStatus
+from src.bookings.models import Booking, BookingStatus
 from src.bookings.retention_state import (
     RetentionState,
     retention_state,
@@ -109,7 +110,14 @@ async def test_route_counts_each_state_and_sends_no_personal_data(
             name=f"Person {label}",
             email=_email(label),
         )
-        await _move_to_past(db_async, ids[label], days=days)
+        booking = await db_async.get(Booking, uuid.UUID(ids[label]))
+        assert booking is not None
+        # Start exactly `days` days before now, whatever slot was booked.
+        await _move_to_past(
+            db_async,
+            ids[label],
+            days=(booking.starts_at - utc_now()).days + days + 1,
+        )
         await _set_status(db_async, ids[label], "completed")
     # A cancelled booking is never a visit, and the customer is not counted.
     cancelled = await _booking(
@@ -118,25 +126,36 @@ async def test_route_counts_each_state_and_sends_no_personal_data(
     await _set_status(db_async, cancelled, "cancelled")
 
     response = await async_client.get(
-        f"{API}/org/customers/retention", headers=studio.headers
+        f"{API}/org/customers",
+        headers=studio.headers,
+        params={"retention": "true"},
     )
     assert response.status_code == 200, response.text
     body: dict[str, Any] = response.json()
-    assert body["counts"] == {
+    assert body["retention"]["counts"] == {
         "new": 1,
         "current": 1,
         "at_risk": 0,
         "dormant": 1,
         "resurrected": 0,
     }
-    assert body["total"] == 3
-    assert "customers" not in body
-    assert "Person" not in response.text
-    assert "example.com" not in response.text
+    assert body["retention"]["total"] == 3
+    assert set(body["retention"]) == {"total", "counts"}
 
 
 async def test_route_refuses_without_sign_in(
     async_client: httpx.AsyncClient,
 ) -> None:
-    response = await async_client.get(f"{API}/org/customers/retention")
+    response = await async_client.get(
+        f"{API}/org/customers", params={"retention": "true"}
+    )
     assert response.status_code in (401, 403)
+
+
+async def test_retention_is_left_out_unless_asked_for(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client)
+    response = await async_client.get(f"{API}/org/customers", headers=studio.headers)
+    assert response.status_code == 200
+    assert response.json()["retention"] is None

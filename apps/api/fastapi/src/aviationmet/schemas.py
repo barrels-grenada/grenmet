@@ -60,7 +60,12 @@ class WarningFields(BaseModel):
     wind_speed_kt: int | None = Field(default=None, ge=0, le=250)
     gust_kt: int | None = Field(default=None, ge=0, le=250)
     wind_direction_deg: int | None = Field(default=None, ge=0, le=360)
-    runway: str | None = Field(default=None, min_length=1, max_length=10)
+    runway: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=10,
+        description="Runway designator such as 10, 28L or 10/28; stored upper case",
+    )
     remarks: str | None = Field(default=None, max_length=300)
     valid_from: UtcDateTime
     valid_to: UtcDateTime

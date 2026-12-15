@@ -170410,7 +170410,8 @@
                 "type": "null"
               }
             ],
-            "title": "Runway"
+            "title": "Runway",
+            "description": "Runway designator such as 10, 28L or 10/28; stored upper case"
           },
           "remarks": {
             "anyOf": [
@@ -171102,7 +171103,8 @@
                 "type": "null"
               }
             ],
-            "title": "Runway"
+            "title": "Runway",
+            "description": "Runway designator such as 10, 28L or 10/28; stored upper case"
           },
           "remarks": {
             "anyOf": [

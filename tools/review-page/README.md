@@ -1,0 +1,14 @@
+# review-page
+
+Per-PR filmstrip of an app's key flows (issue #4016, slices 1 and 2).
+
+```bash
+node tools/review-page/run.mjs --pr <n> --staging --app bookings --app account
+node tools/review-page/run.mjs --pr <n> --base-url http://localhost:3010 --app bookings
+```
+
+- Flows live in `apps/web/<app>/review-flows.json` (steps: goto, click, fill, expect; see `flows.mjs`).
+- Per step: phone (390x844) and desktop (1280x900) screenshots, redirect hops, time, console and network errors; per flow a Playwright trace (open it at trace.playwright.dev).
+- Output goes to `design-review/review/pr-<n>/<sha>/`, served at `http://marcus100:8472/review/pr-<n>/<sha>/`; one PR comment (marker `<!-- review-page -->`) is created or updated. `--no-comment` skips it.
+- Staging basic auth is read from `~/.config/grenmet-factory/staging-basic-auth` and sent only to `*.staging.barrels.gd`; hop URLs are stripped of credentials.
+- Tests: `node --test tools/review-page/review-page.test.mjs`.

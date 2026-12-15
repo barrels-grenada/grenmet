@@ -1,0 +1,38 @@
+{
+  "app": "account",
+  "stagingOrigin": "https://account.staging.barrels.gd",
+  "flows": [
+    {
+      "id": "home-signed-out",
+      "name": "Account home, signed out",
+      "steps": [
+        {
+          "action": "goto",
+          "path": "/",
+          "label": "Open the account home signed out"
+        },
+        {
+          "action": "expect",
+          "urlContains": "signin",
+          "label": "Sent to sign in"
+        }
+      ]
+    },
+    {
+      "id": "access-signed-out",
+      "name": "Access page, signed out",
+      "steps": [
+        {
+          "action": "goto",
+          "path": "/access",
+          "label": "Open the access page signed out"
+        },
+        {
+          "action": "expect",
+          "urlContains": "signin",
+          "label": "Sent to sign in"
+        }
+      ]
+    }
+  ]
+}

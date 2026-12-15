@@ -30,6 +30,15 @@ def sign_timestamped(secret: str | bytes, body: bytes, timestamp: int) -> str:
     return f"t={timestamp},v1={hmac_sha256_hex(secret, signed)}"
 
 
+def sign_timestamped_event(
+    secret: str | bytes, body: bytes, timestamp: int, event_id: str
+) -> str:
+    """``t=<unix>,v1=<hex>`` where the hex is the HMAC of ``<t>.<event_id>.<body>``
+    (CAP's ``X-Cap-Signature-V2``, #3396)."""
+    signed = f"{timestamp}.{event_id}.".encode() + body
+    return f"t={timestamp},v1={hmac_sha256_hex(secret, signed)}"
+
+
 def verify_timestamped(
     secret: str | bytes,
     body: bytes,

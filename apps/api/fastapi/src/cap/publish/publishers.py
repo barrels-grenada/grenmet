@@ -38,7 +38,7 @@ from src.cap.models import (
 from src.cap.pdf import render_alert_pdf
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
-from src.utils.signing import sign_body, sign_timestamped
+from src.utils.signing import sign_body, sign_timestamped_event
 from src.webhooks_out import pinned_post
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
@@ -222,9 +222,11 @@ async def _deliver_to_hook(
         except secret_box.SecretBoxError:
             # Never send unsigned when a secret was set: skip this receiver.
             return "signing secret unreadable"
-        # V1 is unchanged byte for byte (#3245). V2 signs "<timestamp>.<body>".
+        # V1 is unchanged byte for byte (#3245). V2 signs "<timestamp>.<event id>.<body>".
         headers["X-Cap-Signature"] = sign_body(key, body)
-        headers["X-Cap-Signature-V2"] = sign_timestamped(key, body, timestamp)
+        headers["X-Cap-Signature-V2"] = sign_timestamped_event(
+            key, body, timestamp, event_id
+        )
     # One connection pool per hook. Hooks whose hostnames share an address would
     # otherwise share a pooled TLS connection, and with it the first hook's SNI
     # (#2207). The pool is closed when this hook's POST is done.
@@ -251,6 +253,9 @@ async def publish_webhooks(
     ``HOOK_BUDGET_SECONDS``. Failure records hold only the error class or the HTTP
     status, never the URL.
     """
+    # The event id derives from the job id, so jobs must be persisted first.
+    if job.id is None:
+        raise ValueError("publish_webhooks needs a persisted job (job.id is None)")
     del http_client  # dispatch passes it to every publisher; this one pins its own
     if deadline is None:
         deadline = batch_deadline()

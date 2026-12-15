@@ -19,7 +19,7 @@ from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
 from src.cap.publish import publishers
 from src.organisations.config import organisations_settings
 from src.utils import secret_box
-from src.utils.signing import sign_timestamped
+from src.utils.signing import sign_timestamped_event
 from src.webhooks_out import ssrf
 
 KEY = "fake-golden-cap-key"  # test-only, not a credential
@@ -139,8 +139,8 @@ async def test_new_headers_are_additive_and_v2_signs_the_timestamp(
     timestamp = request.headers["X-Cap-Timestamp"]
     assert timestamp.isdigit()
     assert uuid.UUID(request.headers["X-Cap-Event-Id"])
-    assert request.headers["X-Cap-Signature-V2"] == sign_timestamped(
-        KEY, BODY, int(timestamp)
+    assert request.headers["X-Cap-Signature-V2"] == sign_timestamped_event(
+        KEY, BODY, int(timestamp), request.headers["X-Cap-Event-Id"]
     )
     assert request.headers["X-Cap-Signature"] == SIGNATURE
 

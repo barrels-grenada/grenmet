@@ -57,6 +57,7 @@ that screen.
   rule; gate leads get no event-writing controls. A QR code for a new gate code is
   shown once, held only in component state, and never copied, stored or logged.
   A closed event offers no void, restore, import, new code or close.
+- **Scan link** (`/open#grant=<token>`, `src/scan-job/`, ADR-0076 amendment 2, #4002): the token is read from the fragment once, removed from the address bar and held only in this tab's `sessionStorage` (`printix-scan.pending-grant`) while the person signs in at `/organiser` (the registry's one return address), which sends them back to `/open`. Redeem goes through the generated client and its Zod schema; the verification key stays in memory. 410 (expired or used) and 403 (other organisation or no door role) are the API's own answers and are not split further.
 - **Hosting:** `out/` must contain no `404.html` (Pages would not serve
   `index.html` for `/organiser`). The CSP `connect-src` names `api.barrels.gd`
   only (the build rewrites it from an https `VITE_API_URL`); never upload a

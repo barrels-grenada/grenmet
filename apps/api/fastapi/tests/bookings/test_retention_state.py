@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.bookings.events import (
     BOOKINGS_BUSINESS_EVENTS,
     event_for_status,
+    events_for_creation,
 )
 from src.bookings.models import Booking, BookingStatus
 from src.bookings.retention_state import (
@@ -17,7 +18,7 @@ from src.bookings.retention_state import (
     retention_state,
 )
 from src.utils.datetime import utc_now
-from tests.bookings.test_public_bookings import API, _studio
+from tests.bookings.test_public_bookings import API, Studio, _studio
 from tests.bookings.test_studio_customers import (
     _booking,
     _email,
@@ -45,6 +46,16 @@ def test_event_names_are_unique_snake_case_and_cover_every_status() -> None:
         "booking_confirmed",
         "booking_cancelled",
     } <= set(BOOKINGS_BUSINESS_EVENTS)
+
+
+def test_creation_counts_as_created_and_a_confirmed_start_also_as_confirmed() -> None:
+    assert events_for_creation(BookingStatus.PENDING) == ("booking_created",)
+    assert events_for_creation(BookingStatus.CONFIRMED) == (
+        "booking_created",
+        "booking_confirmed",
+    )
+    for status in BookingStatus:
+        assert set(events_for_creation(status)) <= set(BOOKINGS_BUSINESS_EVENTS)
 
 
 def test_new_first_visit_within_thirty_days() -> None:
@@ -159,3 +170,78 @@ async def test_retention_is_left_out_unless_asked_for(
     response = await async_client.get(f"{API}/org/customers", headers=studio.headers)
     assert response.status_code == 200
     assert response.json()["retention"] is None
+
+
+async def _visit(
+    db: AsyncSession,
+    client: httpx.AsyncClient,
+    studio: Studio,
+    label: str,
+    days_ago: tuple[int, ...],
+) -> None:
+    """One customer with a completed visit per entry, each `days` ago."""
+    email = _email(label)
+    for days in days_ago:
+        booking_id = await _booking(
+            db, client, studio, name=f"Person {label}", email=email
+        )
+        booking = await db.get(Booking, uuid.UUID(booking_id))
+        assert booking is not None
+        await _move_to_past(
+            db, booking_id, days=(booking.starts_at - utc_now()).days + days + 1
+        )
+        await _set_status(db, booking_id, "completed")
+
+
+async def test_counts_cover_every_state_and_leave_out_other_organisations(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client, providers=3)
+    other = await _studio(db_async, async_client, providers=3)
+    await _visit(db_async, async_client, studio, "a-new", (10,))
+    await _visit(db_async, async_client, studio, "b-current", (200, 60))
+    await _visit(db_async, async_client, studio, "c-risk", (140,))
+    await _visit(db_async, async_client, studio, "d-dormant", (400,))
+    await _visit(db_async, async_client, studio, "e-back", (500, 20))
+    await _booking(db_async, async_client, studio, name="Soon", email=_email("soon"))
+    # Another organisation's customers must never be counted here.
+    await _visit(db_async, async_client, other, "x-new", (5,))
+    await _visit(db_async, async_client, other, "y-dormant", (400,))
+    await _booking(db_async, async_client, other, name="Soon", email=_email("osoon"))
+
+    mine = await async_client.get(
+        f"{API}/org/customers", headers=studio.headers, params={"retention": "true"}
+    )
+    theirs = await async_client.get(
+        f"{API}/org/customers", headers=other.headers, params={"retention": "true"}
+    )
+    assert mine.json()["retention"]["counts"] == {
+        "new": 2,
+        "current": 1,
+        "at_risk": 1,
+        "dormant": 1,
+        "resurrected": 1,
+    }
+    assert mine.json()["retention"]["total"] == 6
+    assert theirs.json()["retention"]["counts"] == {
+        "new": 2,
+        "current": 0,
+        "at_risk": 0,
+        "dormant": 1,
+        "resurrected": 0,
+    }
+
+
+async def test_retention_ignores_search_and_paging(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio = await _studio(db_async, async_client, providers=2)
+    await _visit(db_async, async_client, studio, "one", (10,))
+    await _visit(db_async, async_client, studio, "two", (400,))
+    response = await async_client.get(
+        f"{API}/org/customers",
+        headers=studio.headers,
+        params={"retention": "true", "q": "one", "limit": 1, "offset": 1},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["retention"]["total"] == 2

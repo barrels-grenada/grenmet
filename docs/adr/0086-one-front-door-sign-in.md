@@ -251,5 +251,11 @@ The front door stays email, 6-digit code, account made at verify, and nothing on
   list includes them.
 - Own-pages sign-in routes (`/auth/apps/{app}/email-code/*`) stay until each app
   has switched and are then removed (step 5).
+- Step 5 status (15 Dec 2026, #3757): done for Events web and the stale
+  `auth.barrels.gd/security` texts. Still open: removing the phone apps' own
+  email-code routes (#3777; the switch stays off until no installed copy calls
+  them) and "two session rules only", which needs the owner to lift the 12-hour
+  Events Scanner cap and the 24-hour Shop Keeper and Janitor caps. Until then
+  the caps in `src/auth/apps.py` stand.
 - Later steps: switch Salesbus, then Shop Keeper, Janitor and the Events Scanner;
   app name and icon on the sign-in page; session lifetimes; "Continue as".

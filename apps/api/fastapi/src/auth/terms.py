@@ -33,6 +33,14 @@ SOURCE_RE_ACCEPT = "re_accept"
 NOT_AGREED_DETAIL = (
     "Agree to the current Terms and Privacy Notice to create an account."
 )
+#: Stable ``code`` of the 403 a handoff answers when the account has not agreed to the
+#: current versions; the sign-in pages route it to the Agree screen (#3661).
+TERMS_ACCEPTANCE_REQUIRED_CODE = "terms_acceptance_required"
+ACCEPTANCE_REQUIRED_DETAIL = (
+    "Agree to the current Terms and Privacy Notice to continue."
+)
+#: The account app stays reachable without agreeing (delete account, sign out).
+EXEMPT_APP_KEY = "account"
 STALE_DETAIL = "The Terms or Privacy Notice changed. Reload the page and agree again."
 
 
@@ -70,6 +78,13 @@ class Agreement:
             self.terms_version == CURRENT_TERMS_VERSION
             and self.privacy_version == CURRENT_PRIVACY_VERSION
         )
+
+
+def acceptance_required_error() -> AppException:
+    """403 whose stable ``code`` lets a page send the person to the Agree screen."""
+    error = AppException(ACCEPTANCE_REQUIRED_DETAIL, 403)
+    error.extra = {"code": TERMS_ACCEPTANCE_REQUIRED_CODE}
+    return error
 
 
 def require_given(agreement: Agreement) -> None:

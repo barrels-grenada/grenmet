@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from src.almanac.register import DOMAIN as ALMANAC
+from src.analytics.register import DOMAIN as ANALYTICS
 from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
@@ -91,6 +92,7 @@ DOMAINS: tuple[Domain, ...] = (
     TICKETING,
     MONITORING,
     OPSLOG,
+    ANALYTICS,
     INCIDENTS,
     AVIATIONMET,
     OPSPICTURE,
@@ -210,6 +212,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "events.moderation",
     "events.org",
     "events.staff",
+    "events.scan",
+    "events.scan_volunteer",
     "auth.onboarding",
     "auth.modern",
     "auth.passkeys",
@@ -231,6 +235,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "ticketing.me",
     "monitoring.admin",
     "opslog.org",
+    "analytics.org",
     "incidents.org",
     "cases.org",
     "commerce.org",

@@ -128,6 +128,10 @@ INVENTORY: dict[str, Decision] = {
     "src/events/models.py:GroupMember.status": _EVENTS,
     "src/events/models.py:Listing.status": _EVENTS,
     "src/events/models.py:Connection.status": _EVENTS,
+    "src/events/models.py:ScanJob.state": _in_place(
+        "open to ended; no route ends a job yet (#4002 follow-up), the check "
+        "constraint holds the two values"
+    ),
     "src/events/models.py:Report.status": _switch(
         "a moderation label; staff may set any value (enum in events/transitions.py)"
     ),
@@ -272,6 +276,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
     "src/events/service/moderation.py": "report and suggestion labels (SWITCH)",
+    "src/events/service/scan_jobs.py": "scan job open to ended, one way, never reopened (#4002)",
     "src/baseline/employment_status.py": "changes employment status and ends roles (SWITCH)",
     "src/hr/leave/service.py": (
         "legacy leave decision for requests that have no workflow instance; "

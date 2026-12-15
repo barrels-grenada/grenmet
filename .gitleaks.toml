@@ -19,6 +19,8 @@ regexes = [
   '''^phc_testkey12345678$''',
   '''^BT1\.CCCCCDDDDD\.abcdEFGH12345678$''',
   '''^BT1\.ABCDEFGHJK\.abcdEFGH12345678$''',
+  '''^BT1\.ABCDEFGHJK\.ntouIF-i228Yx_iS$''',
+  '''^ntouIF-i228Yx_iS$''',
   '''^abcdefghijklmnop1234$''',
   '''^YOUR_TOKEN$''',
   '''^CAP_SIGNING_KEY_REF=cap-signing-key$''',

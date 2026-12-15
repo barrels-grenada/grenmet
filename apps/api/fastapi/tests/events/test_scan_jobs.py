@@ -1,0 +1,408 @@
+"""Scan jobs and single-use grant links (#4002, ADR-0076 amendment 2)."""
+
+import base64
+import hashlib
+import uuid
+from datetime import timedelta
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.config import auth_settings
+from src.events import scan_keys
+from src.events.config import events_settings
+from src.events.models import ScanGrant, ScanJob
+from src.events.service import scan_jobs
+from src.main import app
+from src.organisations import service as organisations
+from src.organisations.models import (
+    MembershipRole,
+    OrganisationStatus,
+    PlatformOrganisation,
+)
+from src.utils import signed_token
+from src.utils.datetime import utc_now
+from tests.events.support import SessionFactory, activity_rows
+from tests.events.test_paid_orders import Shop, _shop, make_user
+from tests.organisations.support import headers_for, make_org
+
+ORG = "/api/v1/events/org"
+REDEEM = "/api/v1/events/me/scan-grants/redeem"
+SIGNING_KEY = "scan-signing-test-key-0123456789abcdef"
+
+
+@pytest.fixture(autouse=True)
+def _signing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(events_settings, "SCAN_SIGNING_KEY", SecretStr(SIGNING_KEY))
+
+
+def _client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    )
+
+
+async def _create(shop: Shop) -> httpx.Response:
+    async with _client() as client:
+        return await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs",
+            headers=headers_for(shop.owner, shop.organisation_id),
+        )
+
+
+async def _redeem(user_headers: dict[str, str], token: str) -> httpx.Response:
+    async with _client() as client:
+        return await client.post(REDEEM, headers=user_headers, json={"token": token})
+
+
+def _b64(value: str) -> bytes:
+    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+
+# --- keys ----------------------------------------------------------------------------
+
+
+def test_job_key_is_derived_per_job_and_never_the_application_secret() -> None:
+    first, second = uuid.uuid4(), uuid.uuid4()
+    key = scan_keys.derive_job_key(first, signing_key=SIGNING_KEY)
+    assert len(key) == scan_keys.KEY_BYTES
+    assert key == scan_keys.derive_job_key(first, signing_key=SIGNING_KEY)
+    assert key != scan_keys.derive_job_key(second, signing_key=SIGNING_KEY)
+    assert key != scan_keys.derive_job_key(first, signing_key="another-signing-key")
+    secret = auth_settings.SECRET_KEY.get_secret_value()
+    assert secret.encode() not in key
+    assert key != secret.encode()[: len(key)]
+
+
+def test_job_token_known_answer_matches_the_device_format() -> None:
+    job = uuid.UUID("11111111-2222-3333-4444-555555555555")
+    key = scan_keys.derive_job_key(job, signing_key=SIGNING_KEY)
+    token = scan_keys.job_token(key, "ABCDEFGHJK")
+    prefix, code, tag = token.split(".")
+    assert (prefix, code) == ("BS1", "ABCDEFGHJK")
+    # The device computes HMAC-SHA256 over "<purpose>:<code>" and keeps 12 bytes.
+    expected = signed_token.tag(
+        key, b"events-scan-ticket:ABCDEFGHJK", length=12, encoding="b64url"
+    )
+    assert tag == expected
+    assert (
+        scan_keys.job_token(
+            scan_keys.derive_job_key(uuid.uuid4(), signing_key=SIGNING_KEY),
+            "ABCDEFGHJK",
+        )
+        != token
+    )
+
+
+# --- create --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_create_returns_a_short_lived_link_and_stores_only_a_hash(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    response = await _create(shop)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    token = body["grant_token"]
+    assert body["grant_link"].endswith(f"/open#grant={token}")
+    assert body["state"] == "open"
+    async with events_db() as events:
+        job = await events.get(ScanJob, uuid.UUID(body["job_id"]))
+        assert job is not None
+        assert job.organisation_id == shop.organisation_id
+        assert job.created_by == shop.owner.id
+        assert job.listing_id == shop.listing_id
+        grant = await events.scalar(select(ScanGrant).where(ScanGrant.job_id == job.id))
+        assert grant is not None
+        assert grant.token_hash == hashlib.sha256(token.encode()).hexdigest()
+        assert token not in str(
+            [getattr(grant, c.name) for c in ScanGrant.__table__.columns]
+        )
+        lifetime = grant.expires_at - grant.created_at
+        assert timedelta(minutes=1) <= lifetime <= timedelta(minutes=30)
+    rows = await activity_rows(events_db, action="scan_job.created")
+    assert [r.entity_id for r in rows] == [body["job_id"]]
+    assert rows[0].actor_id == shop.owner.id
+
+
+@pytest.mark.asyncio
+async def test_create_needs_sign_in_and_the_door_key(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    outsider = await make_user(db_async)
+    async with _client() as client:
+        url = f"{ORG}/events/{shop.listing_id}/scan-jobs"
+        assert (await client.post(url)).status_code == 401
+        # Not a member of the organisation.
+        denied = await client.post(
+            url, headers=headers_for(outsider, shop.organisation_id)
+        )
+        assert denied.status_code in (403, 404)
+
+
+@pytest.mark.asyncio
+async def test_create_for_another_organisations_event_is_404(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    mine = await _shop(db_async, events_db)
+    theirs = await _shop(db_async, events_db)
+    async with _client() as client:
+        response = await client.post(
+            f"{ORG}/events/{theirs.listing_id}/scan-jobs",
+            headers=headers_for(mine.owner, mine.organisation_id),
+        )
+    assert response.status_code == 404
+    async with events_db() as events:
+        assert await events.scalar(select(ScanJob.id)) is None
+
+
+@pytest.mark.asyncio
+async def test_create_is_503_without_a_signing_key(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(events_settings, "SCAN_SIGNING_KEY", None)
+    shop = await _shop(db_async, events_db)
+    response = await _create(shop)
+    assert response.status_code == 503
+    async with events_db() as events:
+        assert await events.scalar(select(ScanJob.id)) is None
+
+
+# --- redeem --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_redeem_gives_the_job_key_once_and_never_the_application_secret(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    door = await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Door Crew",
+        members=((door, MembershipRole.MEMBER),),
+        apps=("events",),
+    )
+    del org  # a member of a different organisation
+    owner_headers = headers_for(shop.owner)
+    first = await _redeem(owner_headers, created["grant_token"])
+    assert first.status_code == 200, first.text
+    body = first.json()
+    job_id = uuid.UUID(created["job_id"])
+    assert body["job_id"] == created["job_id"]
+    assert body["organisation_id"] == shop.organisation_id
+    assert body["event_title"] == "Paid Fete"
+    assert _b64(body["verification_key"]) == scan_keys.derive_job_key(job_id)
+    assert body["token_format"] == {
+        "prefix": "BS1",
+        "purpose": "events-scan-ticket",
+        "tag_bytes": 12,
+    }
+    secret = auth_settings.SECRET_KEY.get_secret_value()
+    assert secret not in first.text
+    assert SIGNING_KEY not in first.text
+    # Reuse fails, whoever tries.
+    second = await _redeem(owner_headers, created["grant_token"])
+    assert second.status_code == 410
+    assert (await _redeem(headers_for(door), created["grant_token"])).status_code == 410
+    opened = await activity_rows(events_db, action="scan_job.opened")
+    assert [r.actor_id for r in opened] == [shop.owner.id]
+
+
+@pytest.mark.asyncio
+async def test_redeem_by_an_account_outside_the_organisation_is_refused_and_keeps_the_link(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    other = await _shop(db_async, events_db)
+    refused = await _redeem(headers_for(other.owner), created["grant_token"])
+    assert refused.status_code == 403
+    stranger = await make_user(db_async)
+    assert (
+        await _redeem(headers_for(stranger), created["grant_token"])
+    ).status_code == 403
+    # The rightful member can still open it: a refusal did not burn the link.
+    ok = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert ok.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_redeem_needs_sign_in(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    token = (await _create(shop)).json()["grant_token"]
+    async with _client() as client:
+        assert (await client.post(REDEEM, json={"token": token})).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_an_expired_link_is_gone(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    async with events_db() as events:
+        grant = await events.scalar(select(ScanGrant))
+        assert grant is not None
+        grant.expires_at = utc_now() - timedelta(seconds=1)
+        await events.commit()
+    response = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert response.status_code == 410
+    assert created["grant_token"] not in response.text
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_token_is_gone(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    response = await _redeem(headers_for(shop.owner), "x" * 43)
+    assert response.status_code == 410
+    short = await _redeem(headers_for(shop.owner), "short")
+    assert short.status_code == 422
+
+
+# --- redeem checks the organisation like create does (#4002 follow-up) ---------------
+
+
+@pytest.mark.asyncio
+async def test_redeem_is_refused_for_a_suspended_organisation_and_keeps_the_link(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    organisation = await db_async.get(PlatformOrganisation, shop.organisation_id)
+    assert organisation is not None
+    organisation.status = OrganisationStatus.SUSPENDED.value
+    await db_async.commit()
+    refused = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert refused.status_code == 403
+    organisation.status = OrganisationStatus.ACTIVE.value
+    await db_async.commit()
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_redeem_is_refused_when_the_events_app_is_switched_off(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    await organisations.set_app_enabled(
+        db_async, organisation_id=shop.organisation_id, app_key="events", enabled=False
+    )
+    await db_async.commit()
+    refused = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert refused.status_code == 403
+    await organisations.set_app_enabled(
+        db_async, organisation_id=shop.organisation_id, app_key="events", enabled=True
+    )
+    await db_async.commit()
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 200
+
+
+# --- ending a job ---------------------------------------------------------------------
+
+
+async def _end(
+    shop: Shop, job_id: str, *, headers: dict[str, str] | None = None
+) -> httpx.Response:
+    async with _client() as client:
+        return await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs/{job_id}/end",
+            headers=headers or headers_for(shop.owner, shop.organisation_id),
+        )
+
+
+@pytest.mark.asyncio
+async def test_ending_a_job_blocks_new_redeems_and_is_audited_once(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    ended = await _end(shop, created["job_id"])
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["state"] == "ended"
+    assert ended.json()["job_id"] == created["job_id"]
+    async with events_db() as events:
+        job = await events.scalar(select(ScanJob))
+        assert job is not None
+        assert job.state == "ended"
+    # The unredeemed link no longer opens the job.
+    assert (
+        await _redeem(headers_for(shop.owner), created["grant_token"])
+    ).status_code == 410
+    # Ending again is a no-op: one audit row.
+    assert (await _end(shop, created["job_id"])).status_code == 200
+    rows = await activity_rows(events_db, action="scan_job.ended")
+    assert [r.actor_id for r in rows] == [shop.owner.id]
+
+
+@pytest.mark.asyncio
+async def test_ending_needs_the_door_key_and_the_right_organisation(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    async with _client() as client:
+        anonymous = await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs/{created['job_id']}/end"
+        )
+    assert anonymous.status_code == 401
+    other = await _shop(db_async, events_db)
+    foreign = await _end(
+        shop,
+        created["job_id"],
+        headers=headers_for(other.owner, other.organisation_id),
+    )
+    assert foreign.status_code == 404
+    unknown = await _end(shop, str(uuid.uuid4()))
+    assert unknown.status_code == 404
+    async with events_db() as events:
+        job = await events.scalar(select(ScanJob))
+        assert job is not None
+        assert job.state == "open"
+
+
+# --- housekeeping ---------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_purge_deletes_expired_and_used_grants_and_keeps_live_ones(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop = await _shop(db_async, events_db)
+    used = (await _create(shop)).json()
+    expired = (await _create(shop)).json()
+    live = (await _create(shop)).json()
+    assert (
+        await _redeem(headers_for(shop.owner), used["grant_token"])
+    ).status_code == 200
+    async with events_db() as events:
+        grant = await events.scalar(
+            select(ScanGrant).where(ScanGrant.job_id == uuid.UUID(expired["job_id"]))
+        )
+        assert grant is not None
+        grant.expires_at = utc_now() - timedelta(hours=2)
+        await events.commit()
+    assert await scan_jobs.purge_grants(db_async) == 2
+    async with events_db() as events:
+        left = (await events.scalars(select(ScanGrant.job_id))).all()
+        assert left == [uuid.UUID(live["job_id"])]
+        # Jobs stay: the device key derives from the job id and the ledger refers to it.
+        assert len((await events.scalars(select(ScanJob.id))).all()) == 3

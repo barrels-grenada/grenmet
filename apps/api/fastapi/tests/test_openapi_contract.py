@@ -282,6 +282,8 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         "export_statistics_csv",
         # Payroll inputs export is a CSV download (quantities only).
         "export_pay_period_csv",
+        # Analytics daily totals export is a CSV download (counts only, ADR-0075).
+        "export_analytics_csv",
         # Payslip PDF and payroll bank and GL files.
         "download_payslip_pdf",
         "export_bank_csv",

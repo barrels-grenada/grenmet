@@ -20,6 +20,11 @@ let client: PostHog | null = null;
 let initializing: Promise<void> | null = null;
 let generation = 0;
 let lastPage: string | null = null;
+let identifiedId: string | null = null;
+
+/** The Barrels user ID is a UUID. Anything else (an email, a name) is refused. */
+const USER_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 function enabled() {
   return config !== null && analyticsAllowed();
@@ -31,6 +36,7 @@ export function filterAnalyticsEvent(
 ): CaptureResult | null {
   if (!(event && enabled() && config)) return null;
   const properties = event.properties;
+  if (event.event === "$identify") return identifyEvent(event, config);
   const safe = sanitizeEvent(
     config.app,
     event.event,
@@ -49,10 +55,71 @@ export function filterAnalyticsEvent(
       schema_version: SCHEMA_VERSION,
       token: properties.token,
       distinct_id: properties.distinct_id,
-      $process_person_profile: false,
+      // Only an identified person has a profile; anonymous events carry none.
+      $process_person_profile:
+        identifiedId !== null && properties.distinct_id === identifiedId,
       $geoip_disable: true,
     },
   };
+}
+
+/** The one provider event that is not a reviewed business event: it links the anonymous ID to the Barrels user ID. */
+function identifyEvent(
+  event: CaptureResult,
+  current: AnalyticsConfig
+): CaptureResult | null {
+  const properties = event.properties;
+  if (!identifiedId || properties.distinct_id !== identifiedId) return null;
+  return {
+    uuid: event.uuid,
+    event: event.event,
+    timestamp: event.timestamp,
+    properties: {
+      app: current.app,
+      environment: current.environment,
+      release: current.release,
+      schema_version: SCHEMA_VERSION,
+      token: properties.token,
+      distinct_id: identifiedId,
+      $anon_distinct_id: properties.$anon_distinct_id,
+      $process_person_profile: true,
+      $geoip_disable: true,
+    },
+  };
+}
+
+/**
+ * Links this browser to the opaque Barrels user ID (ADR-0075 decision 6).
+ * Only an accepted choice identifies, and only a UUID is sent: never an email,
+ * name or phone number. Never calls Sentry.
+ */
+export function identifyUser(userId: string): void {
+  if (!(enabled() && client && USER_ID.test(userId))) return;
+  const id = userId.toLowerCase();
+  if (identifiedId === id) return;
+  try {
+    // After a reload the SDK can still hold another person's identity.
+    if (
+      identifiedId ||
+      (client.get_property("$user_state") === "identified" &&
+        client.get_distinct_id() !== id)
+    )
+      client.reset();
+    identifiedId = id;
+    client.identify(id);
+  } catch {
+    identifiedId = null;
+  }
+}
+
+/** Forgets the identity at sign-out: a new anonymous ID, no person profile. */
+export function resetIdentity(): void {
+  identifiedId = null;
+  try {
+    if (client?.get_property("$user_state") === "identified") client.reset();
+  } catch {
+    /* Best effort SDK cleanup. */
+  }
 }
 export function captureEvent<E extends AnalyticsEvent>(
   event: E,
@@ -120,7 +187,7 @@ export async function startAnalytics(next: AnalyticsConfig): Promise<void> {
         posthog.init(next.posthog.key, {
           api_host: next.posthog.host,
           defaults: "2026-01-30",
-          person_profiles: "never",
+          person_profiles: "identified_only",
           capture_pageview: false,
           capture_pageleave: false,
           autocapture: false,
@@ -147,6 +214,7 @@ export function stopAnalytics(): void {
   config = null;
   initializing = null;
   lastPage = null;
+  identifiedId = null;
   try {
     client?.opt_out_capturing();
     client?.reset();

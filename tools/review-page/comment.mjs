@@ -1,5 +1,6 @@
 // The one sticky PR comment: link plus a few screens described in text.
 import { spawnSync } from "node:child_process";
+import { diffText } from "./baseline.mjs";
 import { collectTraces, summariseRun, traceViewerUrl } from "./filmstrip.mjs";
 
 export const MARKER = "<!-- review-page -->";
@@ -60,6 +61,31 @@ function describe({ flow, run, step, index }) {
   return `- ${flow.app} / ${flow.name}, ${run.viewport.name} step ${index + 1} "${step.label}": ${seconds(step.durationMs ?? 0)}, ${hops} hop${hops === 1 ? "" : "s"}${final ? `, ends at ${final}` : ""}${problems ? `, ${problems} problem${problems === 1 ? "" : "s"}` : ""}`;
 }
 
+/** One line per step that differs from its baseline, biggest first. */
+export function changedSteps(manifest) {
+  const rows = [];
+  for (const flow of manifest.flows)
+    for (const run of flow.runs)
+      run.steps.forEach((step, index) => {
+        if (step.diff?.status === "changed")
+          rows.push({ flow, index, run, step });
+      });
+  return rows.sort((a, b) => b.step.diff.percent - a.step.diff.percent);
+}
+
+const changedLines = (manifest) => {
+  const rows = changedSteps(manifest);
+  if (rows.length === 0) return [];
+  return [
+    `Changed from the dev baseline (${rows.length}):`,
+    ...rows.map(
+      ({ flow, run, step, index }) =>
+        `- ${flow.app} / ${flow.name}, ${run.viewport.name} step ${index + 1} "${step.label}": ${diffText(step.diff)}`
+    ),
+    "",
+  ];
+};
+
 /** Trace links, or the reason there are none (staging runs trace nothing). */
 export function traceLines(manifest, url) {
   const traces = collectTraces(manifest);
@@ -100,6 +126,7 @@ export function buildComment({ manifest, url, sha }) {
     "| --- | --- | --- | --- | --- |",
     ...rows,
     "",
+    ...changedLines(manifest),
     "Screens to look at first:",
     ...shots,
     "",

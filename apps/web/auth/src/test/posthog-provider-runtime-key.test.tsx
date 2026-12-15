@@ -98,7 +98,7 @@ it("starts PostHog after consent with the key the server supplies at run time", 
       api_host: "https://us.i.posthog.com",
       autocapture: false,
       disable_session_recording: true,
-      person_profiles: "never",
+      person_profiles: "identified_only",
     })
   );
   await waitFor(() =>

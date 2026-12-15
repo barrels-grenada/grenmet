@@ -10,6 +10,7 @@ HTTP request and says why its URL is safe.
 """
 
 import socket
+import uuid
 from typing import Any
 
 import httpx
@@ -140,7 +141,10 @@ async def test_cap_webhook_posts_never_reach_a_non_public_address(
 
     monkeypatch.setattr(publishers, "webhook_client_factory", client)
     result = await publishers._deliver_to_hook(
-        url="https://hooks.example.com/cap", secret_ref=None, body=b"{}"
+        url="https://hooks.example.com/cap",
+        secret_ref=None,
+        body=b"{}",
+        event_id=str(uuid.uuid4()),
     )
     assert result == "unsafe webhook target"
     assert seen == []
@@ -197,7 +201,10 @@ async def test_cap_webhook_does_not_follow_a_redirect_to_the_metadata_address(
         ),
     )
     result = await publishers._deliver_to_hook(
-        url="https://hooks.example.com/cap", secret_ref=None, body=b"{}"
+        url="https://hooks.example.com/cap",
+        secret_ref=None,
+        body=b"{}",
+        event_id=str(uuid.uuid4()),
     )
     assert isinstance(result, httpx.Response)
     assert result.status_code == 302

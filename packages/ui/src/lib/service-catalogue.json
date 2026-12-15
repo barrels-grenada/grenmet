@@ -2247,7 +2247,7 @@
             "kind": "probe",
             "monitorId": null,
             "deliveryEvidence": [],
-            "reason": "Not live yet: the probe runner skips this host until deployment is set to unverified, after the owner's launch steps (docs/deployment.md, issue #2891)."
+            "reason": "Live since 15 Dec 2026; the probe runner checks this host and no separate monitor exists yet (docs/deployment.md, issue #2891)."
           }
         }
       },

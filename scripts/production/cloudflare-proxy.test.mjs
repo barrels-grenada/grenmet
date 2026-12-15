@@ -783,6 +783,19 @@ test("a plan from a saved zone needs no token and can never write", () => {
   assert.equal(live.stdout.includes(NO_WRITE), false);
 });
 
+test("account is covered by the never-cache rules in both environments (#2941: staging missed account)", () => {
+  for (const [environment, domain] of [
+    ["staging", "staging.barrels.gd"],
+    ["production", "barrels.gd"],
+  ]) {
+    const rules = cacheRules(environment);
+    for (const suffix of ["default-no-cache", "never-cache-private"]) {
+      const rule = rules.find((item) => item.ref.endsWith(`-${suffix}`));
+      assert.ok(rule.expression.includes(`"account.${domain}"`), `${suffix} ${environment}`);
+    }
+  }
+});
+
 test("/sw.js is never cached on the phone-app hosts, in both environments", () => {
   for (const [environment, domain] of [
     ["staging", "staging.barrels.gd"],

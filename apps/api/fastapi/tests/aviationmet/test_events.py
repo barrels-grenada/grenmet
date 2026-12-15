@@ -64,6 +64,18 @@ async def test_issue_cancel_and_expiry_each_publish_one_event(
     assert data["sequence"] == 1
     assert data["text"].startswith("TGPY AD WRNG 1 VALID ")
 
+    # A second issue advances the shared sequence before the first is cancelled.
+    other = await _draft(async_client, world)
+    other_url = f"{API}/warnings/{other['id']}"
+    checked = await async_client.post(
+        f"{other_url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
+    assert checked.status_code == 200, checked.text
+    issued = await async_client.post(
+        f"{other_url}/issue", headers=world.h(world.forecaster)
+    )
+    assert issued.status_code == 200, issued.text
+
     cancelled = await async_client.post(
         f"{url}/cancel", headers=world.h(world.forecaster), json={"reason": "Cleared"}
     )
@@ -76,9 +88,11 @@ async def test_issue_cancel_and_expiry_each_publish_one_event(
     cancel = found["event:spy:aviationmet.aerodrome_warning_cancelled"].payload["data"]
     stored = await db_async.get(AviationWarning, shown["id"])
     assert stored is not None
-    assert cancel["sequence"] == stored.cancel_sequence == 2
+    assert cancel["sequence"] == stored.cancel_sequence == 3
+    assert cancel["cancels_sequence"] == stored.sequence == 1
     assert cancel["text"] == cancelled.json()["cancel_text"]
-    assert cancel["text"].startswith("TGPY AD WRNG 2 VALID ")
+    assert cancel["text"].startswith("TGPY AD WRNG 3 VALID ")
+    assert "CNL AD WRNG 1 " in cancel["text"]
 
 
 @pytest.mark.asyncio

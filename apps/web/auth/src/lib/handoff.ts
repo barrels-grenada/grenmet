@@ -17,6 +17,8 @@ export type HandoffResult =
   | { kind: "mfa-sign-in" }
   /** A staff tool or the scanner wants a sign-in from the last few minutes (ADR-0086 f). */
   | { kind: "reauth" }
+  /** The API refused: the account has not agreed to the current Terms (#3661). */
+  | { kind: "agree" }
   | { kind: "sign-in" }
   | { kind: "unavailable" };
 
@@ -225,6 +227,7 @@ async function forbiddenResult(
   app: string
 ): Promise<HandoffResult> {
   if (error.code === "fresh_login_required") return { kind: "reauth" };
+  if (error.code === "terms_acceptance_required") return { kind: "agree" };
   if (error.detail.startsWith("Set up two-step verification"))
     return { kind: "mfa-enrol" };
   if (needsMfaSignIn(error)) return { kind: "mfa-sign-in" };

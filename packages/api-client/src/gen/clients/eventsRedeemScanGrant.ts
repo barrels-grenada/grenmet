@@ -26,7 +26,7 @@ type EventsRedeemScanGrantResponses = {
 
 /**
  * `POST /api/v1/events/me/scan-grants/redeem`
- * @description Redeems a single-use grant link and returns the job with its own verification key. A second redeem of the same link answers 410.
+ * @description Redeems a single-use grant link and returns the job with its own verification key. A second redeem of the same link answers 410 with code SCAN_GRANT_USED; an unknown or expired link answers 410 with code SCAN_GRANT_GONE. A refusal of the account answers 403 with code SCAN_WRONG_ORGANISATION, SCAN_NO_DOOR_ROLE or SCAN_ORGANISATION_UNAVAILABLE.
  * @summary Open a Scan job with a grant link
  */
 export function eventsRedeemScanGrant<ThrowOnError extends boolean = true>(

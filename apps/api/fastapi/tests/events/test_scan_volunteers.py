@@ -177,7 +177,11 @@ async def test_a_revoked_link_cannot_be_first_opened(
             f"{ORG}/events/{shop.listing_id}/scan-volunteer-invites/{body['invite_id']}/revoke",
             headers=headers_for(shop.owner, shop.organisation_id),
         )
-    assert (await _open(body["invite_token"])).status_code == 410
+    gone = await _open(body["invite_token"])
+    assert gone.status_code == 410
+    # Pins the shared EventsGrantGone default text and code for volunteers.
+    assert gone.json()["code"] == "SCAN_GRANT_GONE"
+    assert gone.json()["detail"] == "This link has expired or is no longer valid."
 
 
 @pytest.mark.asyncio
@@ -195,7 +199,10 @@ async def test_expired_unopened_link_and_ended_event_are_gone(
                 invite.access_expires_at = utc_now() - timedelta(seconds=1)
         await events.commit()
     assert (await _open(unopened["invite_token"])).status_code == 410
-    assert (await _open(opened["invite_token"])).status_code == 410
+    ended = await _open(opened["invite_token"])
+    assert ended.status_code == 410
+    assert ended.json()["code"] == "SCAN_GRANT_GONE"
+    assert ended.json()["detail"] == "This link has expired or is no longer valid."
 
 
 @pytest.mark.asyncio

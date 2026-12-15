@@ -12,4 +12,5 @@ export type TeamCapabilitiesPublic = {
   role: MembershipRole;
   managed_products: string[];
   is_admin_or_owner: boolean;
+  can_scan_doors: boolean;
 };

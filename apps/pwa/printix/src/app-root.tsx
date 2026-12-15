@@ -7,8 +7,9 @@ import { isOpenPath } from "@/scan-job/routing";
 
 /**
  * Picks the app by address. `/organiser` is the organiser screens, `/open` is the
- * Scan grant-link screen; every other address is the gate scanner, unchanged. Only one of the two mounts per page
- * load, which keeps their API client settings apart.
+ * Scan grant-link screen; every other address is the gate scanner, unchanged.
+ * Only one of the three mounts per page load, which keeps their API client
+ * settings apart.
  */
 export function ScannerRoot({ pathname }: { readonly pathname: string }) {
   if (isOpenPath(pathname)) {

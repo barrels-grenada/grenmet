@@ -20,9 +20,19 @@ const REQUEST_TIMEOUT_MS = 15_000;
 
 /** Why a link did not open, as the screen needs to tell the cases apart. */
 export type RedeemProblem =
-  /** 410: the link is unknown, expired or already used (the API says one thing for all three). */
+  /** 410 SCAN_GRANT_USED: the link was already opened once. */
+  | { readonly kind: "used" }
+  /** 410 SCAN_GRANT_GONE, or a 410 with no code: expired, unknown or the job ended. */
   | { readonly kind: "gone" }
-  /** 403: the account is not allowed to open this job (other organisation, or no door-scanning role). */
+  /** 410 on "Try again" after a failed attempt: that attempt may have used the link. */
+  | { readonly kind: "maybe-used" }
+  /** 403 SCAN_WRONG_ORGANISATION: the account is not in the job's organisation. */
+  | { readonly kind: "wrong-organisation" }
+  /** 403 SCAN_NO_DOOR_ROLE: a member there, but without the door-scanning role. */
+  | { readonly kind: "no-role" }
+  /** 403 SCAN_ORGANISATION_UNAVAILABLE: suspended, or Events switched off. */
+  | { readonly kind: "unavailable" }
+  /** 403 with no code the screen knows: not allowed, reason unknown. */
   | { readonly kind: "not-allowed" }
   /** 400 or 422: the link is not a Scan link. */
   | { readonly kind: "bad-link" }
@@ -31,6 +41,28 @@ export type RedeemProblem =
 export type RedeemOutcome =
   | { readonly ok: true; readonly job: ScanJobOpened }
   | { readonly ok: false; readonly problem: RedeemProblem };
+
+function codeOf(data: unknown): string | null {
+  if (typeof data !== "object" || data === null || !("code" in data)) {
+    return null;
+  }
+  return typeof data.code === "string" ? data.code : null;
+}
+
+function forbiddenKind(
+  data: unknown
+): "wrong-organisation" | "no-role" | "unavailable" | "not-allowed" {
+  switch (codeOf(data)) {
+    case "SCAN_WRONG_ORGANISATION":
+      return "wrong-organisation";
+    case "SCAN_NO_DOOR_ROLE":
+      return "no-role";
+    case "SCAN_ORGANISATION_UNAVAILABLE":
+      return "unavailable";
+    default:
+      return "not-allowed";
+  }
+}
 
 /** Redeems the link for the signed-in person. */
 export async function redeemGrant(
@@ -53,10 +85,11 @@ export async function redeemGrant(
   } catch (error) {
     if (isHttpError(error)) {
       if (error.status === 410) {
-        return { ok: false, problem: { kind: "gone" } };
+        const used = codeOf(error.data) === "SCAN_GRANT_USED";
+        return { ok: false, problem: { kind: used ? "used" : "gone" } };
       }
       if (error.status === 403) {
-        return { ok: false, problem: { kind: "not-allowed" } };
+        return { ok: false, problem: { kind: forbiddenKind(error.data) } };
       }
       if (error.status === 400 || error.status === 422) {
         return { ok: false, problem: { kind: "bad-link" } };

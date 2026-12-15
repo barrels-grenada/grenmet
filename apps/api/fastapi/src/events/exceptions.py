@@ -51,11 +51,23 @@ class EventsScanUnavailable(AppException):
 
 
 class EventsGrantGone(AppException):
-    """A grant link that is unknown, expired or already used: always the same 410."""
+    """A grant link that is unknown, expired or whose job ended: always the same 410
+    and code, so a guessed token reveals nothing. An already-used link is
+    ``EventsGrantUsed``: only the holder of the token can reach that answer."""
+
+    def __init__(
+        self, detail: str = "This link has expired or is no longer valid."
+    ) -> None:
+        super().__init__(detail, 410)
+        self.extra["code"] = "SCAN_GRANT_GONE"
+
+
+class EventsGrantUsed(AppException):
+    """The grant link was already redeemed (410, code ``SCAN_GRANT_USED``)."""
 
     def __init__(self) -> None:
-        super().__init__("This link has expired or was already used.", 410)
-        self.extra["code"] = "SCAN_GRANT_GONE"
+        super().__init__("This link was already used.", 410)
+        self.extra["code"] = "SCAN_GRANT_USED"
 
 
 class EventsScanJobEnded(AppException):

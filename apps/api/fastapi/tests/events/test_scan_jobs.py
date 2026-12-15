@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
@@ -299,6 +299,57 @@ async def test_a_lost_race_is_gone_when_the_link_expired_and_used_when_taken(
     ).status_code == 200
     again = await _redeem(headers_for(shop.owner), second["grant_token"])
     assert again.json()["code"] == "SCAN_GRANT_USED"
+
+
+@pytest.mark.asyncio
+async def test_a_lost_race_is_used_when_another_device_took_the_link(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+
+    async def other_device_wins(
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    ) -> bool:
+        del db, grant_id
+        async with events_db() as events:
+            grant = await events.scalar(select(ScanGrant))
+            assert grant is not None
+            grant.redeemed_at = now
+            grant.redeemed_by = user_id
+            await events.commit()
+        return False
+
+    monkeypatch.setattr(scan_jobs, "_consume", other_device_wins)
+    response = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_GRANT_USED"
+
+
+@pytest.mark.asyncio
+async def test_a_lost_race_is_gone_when_the_purge_deleted_the_grant(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+
+    async def purged_then_lose(
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    ) -> bool:
+        del db, user_id, now
+        async with events_db() as events:
+            await events.execute(delete(ScanGrant).where(ScanGrant.id == grant_id))
+            await events.commit()
+        return False
+
+    monkeypatch.setattr(scan_jobs, "_consume", purged_then_lose)
+    response = await _redeem(headers_for(shop.owner), created["grant_token"])
+    assert response.status_code == 410
+    assert response.json()["code"] == "SCAN_GRANT_GONE"
 
 
 @pytest.mark.asyncio

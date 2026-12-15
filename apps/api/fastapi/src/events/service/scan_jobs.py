@@ -13,7 +13,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import grants
@@ -200,7 +200,7 @@ async def redeem_grant(
             "Your account has no door-scanning role in this organisation",
             code=NO_DOOR_ROLE,
         )
-    consumed = await _consume(db, grant.id, user_id, now)
+    consumed = await _consume(db, grant.id, user_id)
     if not consumed:
         # Lost the race: decide from the row now whether another device took it
         # (used) or it expired or the job ended meanwhile (gone).
@@ -244,18 +244,19 @@ async def _consume(
     db: AsyncSession,
     grant_id: uuid.UUID,
     user_id: uuid.UUID,
-    now: datetime,
 ) -> bool:
     """One conditional UPDATE: only one caller can win a link, and only while the
     job is open and the event's access window (``access_ends_at``) has not closed
-    (the end-vs-redeem race, #4036 review)."""
-    window_start = now - timedelta(minutes=ACCESS_GRACE_MINUTES)
+    (the end-vs-redeem race, #4036 review). Time is the database clock read at the
+    UPDATE (``clock_timestamp``, not the transaction's start), so a window that
+    closes while the request runs still refuses the link."""
+    now = func.timezone("utc", func.clock_timestamp())
     still_open = (
         select(ScanJob.id)
         .join(Listing, Listing.id == ScanJob.listing_id)
         .where(
             ScanJob.state == "open",
-            Listing.ends_at > window_start,
+            Listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES) > now,
         )
     )
     won = await db.scalar(

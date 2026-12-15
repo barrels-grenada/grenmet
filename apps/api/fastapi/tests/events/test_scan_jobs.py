@@ -3,7 +3,7 @@
 import base64
 import hashlib
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -280,9 +280,9 @@ async def test_a_lost_race_is_gone_when_the_link_expired_and_used_when_taken(
     real_consume = scan_jobs._consume
 
     async def expire_then_lose(
-        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID
     ) -> bool:
-        del db, grant_id, user_id, now
+        del db, grant_id, user_id
         async with events_db() as events:
             grant = await events.scalar(select(ScanGrant))
             assert grant is not None
@@ -315,13 +315,13 @@ async def test_a_lost_race_is_used_when_another_device_took_the_link(
     created = (await _create(shop)).json()
 
     async def other_device_wins(
-        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID
     ) -> bool:
         del db, grant_id
         async with events_db() as events:
             grant = await events.scalar(select(ScanGrant))
             assert grant is not None
-            grant.redeemed_at = now
+            grant.redeemed_at = utc_now()
             grant.redeemed_by = user_id
             await events.commit()
         return False
@@ -342,9 +342,9 @@ async def test_a_lost_race_is_gone_when_the_purge_deleted_the_grant(
     created = (await _create(shop)).json()
 
     async def purged_then_lose(
-        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID
     ) -> bool:
-        del db, user_id, now
+        del db, user_id
         async with events_db() as events:
             await events.execute(delete(ScanGrant).where(ScanGrant.id == grant_id))
             await events.commit()
@@ -557,7 +557,7 @@ async def test_a_job_ended_between_the_read_and_the_consume_loses_the_race(
     real_consume = scan_jobs._consume
 
     async def end_then_consume(
-        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+        db: AsyncSession, grant_id: uuid.UUID, user_id: uuid.UUID
     ) -> bool:
         async with events_db() as events:
             if how == "job_ended":
@@ -569,7 +569,7 @@ async def test_a_job_ended_between_the_read_and_the_consume_loses_the_race(
                 assert listing is not None
                 _close_window(listing)
             await events.commit()
-        return await real_consume(db, grant_id, user_id, now)
+        return await real_consume(db, grant_id, user_id)
 
     monkeypatch.setattr(scan_jobs, "_consume", end_then_consume)
     response = await _redeem(headers_for(shop.owner), created["grant_token"])

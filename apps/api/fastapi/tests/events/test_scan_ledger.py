@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.events import scan_keys, tickets
 from src.events.config import events_settings
-from src.events.models import Admission, Order, ScanGrant, ScanJob, Ticket
+from src.events.models import Admission, Listing, Order, ScanGrant, ScanJob, Ticket
 from src.events.service import scan_jobs
 from src.main import app
 from src.organisations.models import MembershipRole
@@ -21,6 +21,7 @@ from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory, activity_rows
 from tests.events.test_paid_orders import Shop, _shop, make_user
+from tests.events.test_scan_jobs import _close_window, _create, _redeem
 from tests.organisations.support import headers_for, make_org
 
 ORG = "/api/v1/events/org"
@@ -367,12 +368,48 @@ async def test_a_grant_cannot_be_consumed_after_its_job_ends(
         grant_id = grant.id
     await _end(shop, job)
     async with events_db() as events:
-        won = await scan_jobs._consume(events, grant_id, shop.owner.id, utc_now())
+        won = await scan_jobs._consume(events, grant_id, shop.owner.id)
         assert won is False
         stored = await events.get(ScanGrant, grant_id)
         assert stored is not None
         assert stored.redeemed_at is None
         assert (await events.get(ScanJob, uuid.UUID(job))) is not None
+
+
+@pytest.mark.asyncio
+async def test_a_window_closing_mid_redeem_does_not_consume_the_grant(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shop = await _shop(db_async, events_db)
+    created = (await _create(shop)).json()
+    token = created["grant_token"]
+    async with events_db() as events:
+        grant = await events.scalar(
+            select(ScanGrant).where(ScanGrant.job_id == uuid.UUID(created["job_id"]))
+        )
+        assert grant is not None
+        grant_id = grant.id
+    # The listing is open when the request reads it; its window closes before the
+    # UPDATE (the clock moves while ``open_refusal`` runs its queries).
+    real = scan_jobs.open_refusal
+
+    async def closes_window(*args: Any, **kwargs: Any) -> str | None:
+        async with events_db() as other:
+            listing = await other.get(Listing, shop.listing_id)
+            assert listing is not None
+            _close_window(listing)
+            await other.commit()
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(scan_jobs, "open_refusal", closes_window)
+    response = await _redeem(headers_for(shop.owner), token)
+    assert response.status_code == 410, response.text
+    async with events_db() as events:
+        stored = await events.get(ScanGrant, grant_id, populate_existing=True)
+        assert stored is not None
+        assert stored.redeemed_at is None
 
 
 # --- late sync of offline scans (#4004 follow-up) -------------------------------------

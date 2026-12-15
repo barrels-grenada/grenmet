@@ -1,0 +1,90 @@
+# marcus100 profile for wis2box (#4083). Layer it LAST, after the files weather.py uses:
+#   wis2box/docker-compose.yml, wis2box/docker-compose.monitoring.yml,
+#   docker-compose.wis2box.yml, docker-compose.wis2box-images.yml, then this file.
+# No Traefik, no LAN ports: the host cloudflared tunnel connects to the loopback
+# port below. MQTT stays internal; global WIS2 is off until the owner says so.
+x-cap: &cap
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  elasticsearch:
+    <<: *cap
+    environment:
+      ES_JAVA_OPTS: -Xms256m -Xmx256m
+    mem_limit: 512m
+    memswap_limit: 512m
+  minio:
+    <<: *cap
+    mem_limit: 128m
+    memswap_limit: 128m
+    # SURFACE's maintenance worker uploads here over the shared weather-bridge network.
+    networks:
+      default:
+      weather-bridge:
+        aliases: [wis2box-minio]
+  wis2box-management:
+    <<: *cap
+    mem_limit: 256m
+    memswap_limit: 256m
+  wis2box-api:
+    <<: *cap
+    mem_limit: 192m
+    memswap_limit: 192m
+  wis2box-ui:
+    <<: *cap
+    mem_limit: 32m
+    memswap_limit: 32m
+  wis2box-webapp:
+    <<: *cap
+    mem_limit: 32m
+    memswap_limit: 32m
+  wis2box-auth:
+    <<: *cap
+    mem_limit: 32m
+    memswap_limit: 32m
+  mosquitto:
+    <<: *cap
+    mem_limit: 32m
+    memswap_limit: 32m
+  web-proxy:
+    <<: *cap
+    mem_limit: 24m
+    memswap_limit: 24m
+    ports: !override
+      - "127.0.0.1:${WIS2BOX_LOCAL_PORT:-8082}:80"
+    networks: !override [default]
+    labels: !reset []
+  loki:
+    <<: *cap
+    mem_limit: 96m
+    memswap_limit: 96m
+  prometheus:
+    <<: *cap
+    mem_limit: 96m
+    memswap_limit: 96m
+  grafana:
+    <<: *cap
+    mem_limit: 96m
+    memswap_limit: 96m
+    # Local only (http://127.0.0.1:3100); not on the tunnel.
+    ports: !override
+      - "127.0.0.1:3100:3000"
+    networks: !override [default]
+    labels: !reset []
+  mqtt_metrics_collector:
+    <<: *cap
+    mem_limit: 32m
+    memswap_limit: 32m
+  elasticsearch-exporter:
+    <<: *cap
+    mem_limit: 24m
+    memswap_limit: 24m
+
+networks:
+  weather-proxy: !reset null
+  weather-bridge:
+    external: true
+    name: ${WEATHER_BRIDGE_NETWORK:-weather-bridge}

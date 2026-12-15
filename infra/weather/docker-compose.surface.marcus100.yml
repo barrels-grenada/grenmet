@@ -1,0 +1,83 @@
+# marcus100 profile for SURFACE (#4083). Layer it after docker-compose.surface.yml:
+#   docker compose -f docker-compose.surface.yml -f docker-compose.surface.marcus100.yml ...
+# The home server has no Traefik: a host cloudflared tunnel connects to the one
+# loopback port below. Nothing is published to the LAN. Memory caps are hard
+# limits (swap off); the total for this file is in docs/operations/weather-marcus100.md.
+x-cap: &cap
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  postgres:
+    <<: *cap
+    mem_limit: 448m
+    memswap_limit: 448m
+    shm_size: 96m
+    # The shared base asks for a 4 GB shm_size; 96 MB is enough for a small station network.
+  redis:
+    <<: *cap
+    mem_limit: 64m
+    memswap_limit: 64m
+  cache:
+    <<: *cap
+    mem_limit: 48m
+    memswap_limit: 48m
+  migrate:
+    # One-shot; runs before the workers start, so it is not part of the steady-state budget.
+    mem_limit: 256m
+    memswap_limit: 256m
+  api:
+    <<: *cap
+    mem_limit: 224m
+    memswap_limit: 224m
+  nginx:
+    <<: *cap
+    mem_limit: 16m
+    memswap_limit: 16m
+    # Only the loopback port the tunnel connects to; the Traefik network and labels are dropped.
+    ports: !override
+      - "127.0.0.1:${SURFACE_LOCAL_PORT:-8081}:80"
+    networks: !override [surface-net]
+    labels: !reset []
+  celery_worker_default:
+    <<: *cap
+    mem_limit: 160m
+    memswap_limit: 160m
+    command: /home/surface/.local/bin/celery -A tempestas_api worker -l info -Q celery --concurrency=2 --prefetch-multiplier=1
+  celery_worker_summary:
+    <<: *cap
+    mem_limit: 160m
+    memswap_limit: 160m
+    command: /home/surface/.local/bin/celery -A tempestas_api worker -l info -Q summary --concurrency=2 --prefetch-multiplier=1
+  celery_worker_ingest:
+    <<: *cap
+    mem_limit: 160m
+    memswap_limit: 160m
+    command: /home/surface/.local/bin/celery -A tempestas_api worker -l info -Q ingest --concurrency=2 --prefetch-multiplier=1
+  celery_worker_maintenance:
+    <<: *cap
+    mem_limit: 128m
+    memswap_limit: 128m
+    command: /home/surface/.local/bin/celery -A tempestas_api worker -l info -Q maintenance --concurrency=1 --prefetch-multiplier=1
+    # Runs wis2publish_task: it must reach the local wis2box MinIO (set
+    # WIS2BOX_ENDPOINT_LOCAL=http://wis2box-minio:9000 in the private SURFACE env file).
+    networks: !override [surface-net, weather-bridge]
+  celery_worker_export:
+    <<: *cap
+    mem_limit: 128m
+    memswap_limit: 128m
+    command: /home/surface/.local/bin/celery -A tempestas_api worker -l info -Q export --concurrency=1 --prefetch-multiplier=1
+  celery_beat:
+    <<: *cap
+    mem_limit: 96m
+    memswap_limit: 96m
+
+networks:
+  # No Traefik on this host.
+  weather-proxy: !reset null
+  # Created once by the operator, shared with the wis2box project so SURFACE can reach its MinIO.
+  weather-bridge:
+    external: true
+    name: ${WEATHER_BRIDGE_NETWORK:-weather-bridge}

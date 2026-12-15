@@ -16,6 +16,12 @@ on the **host** (both stacks are host Docker; the devcontainer has no docker
 CLI). Secrets stay in `surface/api/production.env` and `wis2box/wis2box.env` —
 never paste them into repo files, issues, or chat logs.
 
+> **Where it runs (owner decision, 15 Dec 2026, #4083):** SURFACE and a local
+> wis2box run on the home server marcus100 behind a Cloudflare Tunnel. Bring-up,
+> backup and restore drill and stop steps: [weather-marcus100.md](weather-marcus100.md).
+> There the bridge address below is the `wis2box-minio` alias on the `weather-bridge`
+> network, not `172.25.0.1`.
+
 ## Pipeline facts
 
 | Fact | Value |

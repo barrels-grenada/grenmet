@@ -1,0 +1,19 @@
+# cloudflared config template for marcus100 (#4083). No secrets here.
+# Copy to ~/.cloudflared/config.yml (outside the repository) and replace the two
+# placeholders. The credentials JSON is written by `cloudflared tunnel create` into
+# ~/.cloudflared/ and never enters git. Created, routed and started by the owner.
+tunnel: TUNNEL_UUID
+credentials-file: /home/CHANGEME/.cloudflared/TUNNEL_UUID.json
+
+ingress:
+  # Staging names first (bring-up), production names after the smoke checks pass.
+  - hostname: surface.staging.barrels.gd
+    service: http://127.0.0.1:8081
+  - hostname: wis2box.staging.barrels.gd
+    service: http://127.0.0.1:8082
+  - hostname: surface.barrels.gd
+    service: http://127.0.0.1:8081
+  - hostname: wis2box.barrels.gd
+    service: http://127.0.0.1:8082
+  # Anything else is refused.
+  - service: http_status:404

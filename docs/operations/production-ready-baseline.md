@@ -1,5 +1,7 @@
 # Production-ready baseline
 
+Not to be confused with [production-baseline.md](production-baseline.md) (database baseline).
+
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-15  

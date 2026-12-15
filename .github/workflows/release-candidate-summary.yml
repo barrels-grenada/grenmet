@@ -75,7 +75,7 @@ jobs:
 
           # One comment per Grenada day, also on a re-run.
           if [ "$DRY_RUN" != "true" ] && gh api "repos/${GH_REPO}/issues/${issue}/comments" --paginate \
-              --jq '.[].body' | grep -qF "$marker"; then
+              --jq '.[] | select(.user.login == "github-actions[bot]") | .body' | grep -qF "$marker"; then
             echo "Summary for ${today} is already on #${issue}."
             exit 0
           fi

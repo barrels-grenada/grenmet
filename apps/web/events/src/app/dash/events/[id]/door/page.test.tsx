@@ -82,6 +82,7 @@ describe("Door page", () => {
     canScanDoors.mockResolvedValue(false);
     render(await show());
     expect(screen.queryByText("Open Scan control")).toBeNull();
+    expect(screen.queryByText("Volunteer links control")).toBeNull();
     expect(screen.getByRole("heading", { name: "Door" })).toBeInTheDocument();
   });
 

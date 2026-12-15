@@ -1,6 +1,6 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
+import { BarrelsLockup } from "@barrelsgd/ui/components/barrels-lockup";
 import type { Metadata } from "next";
-import { BarrelsLockup } from "@/components/barrels-lockup";
 import { SignInHandOff } from "@/components/sign-in-hand-off";
 
 export const metadata: Metadata = {

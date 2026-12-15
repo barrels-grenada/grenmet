@@ -21,6 +21,8 @@ import {
 // to list are simply absent; `hidden` counts only the existing launcher keys the
 // status map names so they get no public tile.
 const PICKED = { hidden: 3, live: 13, soon: 23 } as const;
+// Scan is live but a companion tool: it has a status and a record, not a listing.
+const COMPANIONS = 1;
 const TOTAL = PICKED.hidden + PICKED.live + PICKED.soon;
 
 const HTTPS_HOST = /^https:\/\/[a-z.]+$/u;
@@ -53,10 +55,10 @@ describe("app catalogue", () => {
   });
 
   it("matches the owner's counts", () => {
-    expect(liveApps()).toHaveLength(PICKED.live);
+    expect(liveApps()).toHaveLength(PICKED.live - COMPANIONS);
     expect(comingSoonApps()).toHaveLength(PICKED.soon);
     expect(HIDDEN_IDS).toHaveLength(PICKED.hidden);
-    expect(publicApps()).toHaveLength(PICKED.live + PICKED.soon);
+    expect(publicApps()).toHaveLength(PICKED.live + PICKED.soon - COMPANIONS);
   });
 
   it("never returns a hidden app from a public selector", () => {
@@ -151,10 +153,7 @@ describe("app catalogue", () => {
     expect(new Set(byCategory.map((app) => app.id)).size).toBe(
       publicApps().length
     );
-    expect(appsInCategory("events").map((app) => app.id)).toEqual([
-      "events",
-      "printix",
-    ]);
+    expect(appsInCategory("events").map((app) => app.id)).toEqual(["events"]);
   });
 
   it("gives an address only to live apps, over https", () => {
@@ -164,6 +163,13 @@ describe("app catalogue", () => {
       } else if (app.url) {
         expect(app.url, app.id).toMatch(HTTPS_HOST);
       }
+    }
+  });
+
+  it("keeps the Scan companion tool out of every listing", () => {
+    expect(appById("printix")?.companion).toBe(true);
+    for (const list of [publicApps(), liveApps(), comingSoonApps()]) {
+      expect(list.map((app) => app.id)).not.toContain("printix");
     }
   });
 

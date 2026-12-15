@@ -258,7 +258,7 @@ the scope flexes; Ch 21 review).
 | Weekdays, hourly at :17 from 08:17 to 17:17 | `dev → staging` cut, automatic; a dropped slot is covered by the next hour. Skipped when `dev` equals `staging` or a staging deploy is running. (This replaces the earlier twice-a-day cuts at 09:00 and 17:00.) | `promote-staging.yml` |
 | After each cut | Staging smoke and journeys on that exact commit | `staging-smoke.yml` |
 | Every morning, about 07:30 | **Release candidate summary** posted on the sprint tracking issue: version, number of changes, staging journeys passed, and whether `release-readiness.mjs` passes | `release-candidate-summary.yml` |
-| After the summary | **The owner's one approval a day:** reply yes or no. Counts only from `Marcus100`, as a reply to the `github-actions[bot]` summary that names its version and staging sha; any other reply is ignored. One yes authorises only the `staging → main` merge and publication of that exact sha and version. | The owner |
+| After the summary | **The owner's one approval a day:** reply yes or no. Counts only from `Marcus100`, as a reply to the `github-actions[bot]` summary that names its version and staging sha; any other reply is ignored. One yes authorises agents only to open the `staging → main` PR for that exact sha and prepare the draft release and notes for that version; the owner merges the PR, publishes the release and approves the `production` environment. | The owner |
 | Sunday morning, same run | **Review snapshot:** the staging sha is recorded as `review-YYYY-MM-DD`, frozen for the review | `release-candidate-summary.yml` |
 
 Rules:

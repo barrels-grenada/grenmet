@@ -30,11 +30,10 @@ from ..exceptions import (
     EventsNotFound,
 )
 from ..models import Listing, Organiser, ScanJob, ScanVolunteerInvite
+from .scan_jobs import access_ends_at
 
 #: A link must be opened within this long of being made (or the event's end).
 INVITE_OPEN_HOURS = 24
-#: The bound device keeps working this long after the event ends.
-ACCESS_GRACE_MINUTES = 120
 
 
 def hash_secret(value: str) -> str:
@@ -70,7 +69,7 @@ async def create_invite(
         raise EventsNotFound("Scan job not found")
     job, listing = row
     now = utc_now()
-    access_until = listing.ends_at + timedelta(minutes=ACCESS_GRACE_MINUTES)
+    access_until = access_ends_at(listing)
     if job.state != "open" or access_until <= now:
         raise EventsConflict("This event has ended", code="SCAN_JOB_ENDED")
     open_by = min(now + timedelta(hours=INVITE_OPEN_HOURS), access_until)
@@ -96,6 +95,67 @@ async def create_invite(
         invite_token=token,
         open_by=open_by,
         access_until=access_until,
+    )
+
+
+LIST_LIMIT = 100
+
+
+async def list_invites(
+    db: AsyncSession, *, organisation_id: str, listing_id: uuid.UUID
+) -> scan_schemas.VolunteerInviteList:
+    """Every volunteer link of one event (newest first) and its open job, if any."""
+    listing = await db.scalar(
+        select(Listing)
+        .join(Organiser, Organiser.id == Listing.organiser_id)
+        .where(Listing.id == listing_id, Organiser.organisation_id == organisation_id)
+    )
+    if listing is None:
+        raise EventsNotFound("Event not found")
+    # Only a job a new invite can still go on: create_invite refuses once the
+    # event's end plus the grace has passed, so a stale job is not offered.
+    usable = access_ends_at(listing) > utc_now()
+    open_job = (
+        None
+        if not usable
+        else await db.scalar(
+            select(ScanJob.id)
+            .where(
+                ScanJob.listing_id == listing_id,
+                ScanJob.organisation_id == organisation_id,
+                ScanJob.state == "open",
+            )
+            .order_by(ScanJob.created_at.desc())
+            .limit(1)
+        )
+    )
+    rows = (
+        await db.scalars(
+            select(ScanVolunteerInvite)
+            .join(ScanJob, ScanJob.id == ScanVolunteerInvite.job_id)
+            .where(
+                ScanJob.listing_id == listing_id,
+                ScanVolunteerInvite.organisation_id == organisation_id,
+            )
+            .order_by(ScanVolunteerInvite.created_at.desc())
+            .limit(LIST_LIMIT)
+        )
+    ).all()
+    return scan_schemas.VolunteerInviteList(
+        open_job_id=open_job,
+        can_invite=usable,
+        invites=[
+            scan_schemas.VolunteerInviteSummary(
+                invite_id=row.id,
+                job_id=row.job_id,
+                created_at=row.created_at,
+                bound=row.device_hash is not None,
+                open_by=row.invite_expires_at,
+                access_until=row.access_expires_at,
+                revoked=row.revoked_at is not None,
+            )
+            for row in rows
+        ],
     )
 
 

@@ -6114,6 +6114,21 @@ export {
   eventsOrgListOrdersStatus422Schema,
 } from "./eventsOrgListOrdersSchema.js";
 export {
+  eventsOrgListScanVolunteerInvitesErrorSchema,
+  eventsOrgListScanVolunteerInvitesHeadersSchema,
+  eventsOrgListScanVolunteerInvitesHeaderXBarrelsOrganisationSchema,
+  eventsOrgListScanVolunteerInvitesPathListingIdSchema,
+  eventsOrgListScanVolunteerInvitesPathSchema,
+  eventsOrgListScanVolunteerInvitesResponseSchema,
+  eventsOrgListScanVolunteerInvitesStatus200Schema,
+  eventsOrgListScanVolunteerInvitesStatus400Schema,
+  eventsOrgListScanVolunteerInvitesStatus401Schema,
+  eventsOrgListScanVolunteerInvitesStatus403Schema,
+  eventsOrgListScanVolunteerInvitesStatus404Schema,
+  eventsOrgListScanVolunteerInvitesStatus409Schema,
+  eventsOrgListScanVolunteerInvitesStatus422Schema,
+} from "./eventsOrgListScanVolunteerInvitesSchema.js";
+export {
   eventsOrgRecordManualPaymentBodySchema,
   eventsOrgRecordManualPaymentErrorSchema,
   eventsOrgRecordManualPaymentHeaderIdempotencyKeySchema,
@@ -14107,7 +14122,9 @@ export { verificationStatusSchema } from "./verificationStatusSchema.js";
 export { visitOutcomeSchema } from "./visitOutcomeSchema.js";
 export { visitStartSchema } from "./visitStartSchema.js";
 export { volunteerInviteCreatedSchema } from "./volunteerInviteCreatedSchema.js";
+export { volunteerInviteListSchema } from "./volunteerInviteListSchema.js";
 export { volunteerInviteRevokedSchema } from "./volunteerInviteRevokedSchema.js";
+export { volunteerInviteSummarySchema } from "./volunteerInviteSummarySchema.js";
 export { volunteerSessionSchema } from "./volunteerSessionSchema.js";
 export { warningCancelSchema } from "./warningCancelSchema.js";
 export { warningCheckSchema } from "./warningCheckSchema.js";

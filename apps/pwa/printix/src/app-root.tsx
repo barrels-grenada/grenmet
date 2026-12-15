@@ -4,6 +4,8 @@ import { OrganiserApp } from "@/organiser/organiser-app";
 import { isOrganiserPath } from "@/organiser/routing";
 import { OpenApp } from "@/scan-job/open-app";
 import { isOpenPath } from "@/scan-job/routing";
+import { isVolunteerPath } from "@/volunteer/routing";
+import { VolunteerApp } from "@/volunteer/volunteer-app";
 
 /**
  * Picks the app by address. `/organiser` is the organiser screens, `/open` is the
@@ -12,6 +14,9 @@ import { isOpenPath } from "@/scan-job/routing";
  * settings apart.
  */
 export function ScannerRoot({ pathname }: { readonly pathname: string }) {
+  if (isVolunteerPath(pathname)) {
+    return <VolunteerApp apiOrigin={env.VITE_API_URL} />;
+  }
   if (isOpenPath(pathname)) {
     return (
       <OpenApp apiOrigin={env.VITE_API_URL} authOrigin={env.VITE_AUTH_URL} />

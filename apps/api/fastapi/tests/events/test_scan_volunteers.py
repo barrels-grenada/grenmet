@@ -292,3 +292,113 @@ async def test_volunteer_credential_is_refused_on_export_messaging_and_edit(
         for method, url in surfaces:
             response = await client.request(method, url, headers=volunteer)
             assert response.status_code in (401, 403), (method, url, response.text)
+
+
+async def _list(
+    shop: Shop, *, user: Any = None, org: str | None = None
+) -> httpx.Response:
+    async with _client() as client:
+        return await client.get(
+            f"{ORG}/events/{shop.listing_id}/scan-volunteer-invites",
+            headers=headers_for(user or shop.owner, org or shop.organisation_id),
+        )
+
+
+@pytest.mark.asyncio
+async def test_list_shows_state_and_never_the_secret(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop, job_id, created = await _ready(db_async, events_db)
+    empty = await _list(await _shop(db_async, events_db))
+    assert empty.json() == {
+        "open_job_id": None,
+        "can_invite": True,
+        "invites": [],
+    }
+
+    first = (await _list(shop)).json()
+    assert first["open_job_id"] == job_id
+    assert first["can_invite"] is True
+    (row,) = first["invites"]
+    assert row["invite_id"] == created["invite_id"]
+    assert row["bound"] is False
+    assert row["revoked"] is False
+    assert set(row) == {
+        "invite_id",
+        "job_id",
+        "created_at",
+        "bound",
+        "open_by",
+        "access_until",
+        "revoked",
+    }
+    assert created["invite_token"] not in (await _list(shop)).text
+
+    assert (await _open(created["invite_token"])).status_code == 200
+    async with _client() as client:
+        await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-volunteer-invites/"
+            f"{created['invite_id']}/revoke",
+            headers=headers_for(shop.owner, shop.organisation_id),
+        )
+    (after,) = (await _list(shop)).json()["invites"]
+    assert after["bound"] is True
+    assert after["revoked"] is True
+
+
+@pytest.mark.asyncio
+async def test_list_names_no_open_job_once_it_has_ended(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop, job_id, _ = await _ready(db_async, events_db)
+    async with _client() as client:
+        ended = await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs/{job_id}/end",
+            headers=headers_for(shop.owner, shop.organisation_id),
+        )
+    assert ended.status_code == 200
+    assert (await _list(shop)).json()["open_job_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_list_is_org_scoped(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    mine = await _shop(db_async, events_db)
+    theirs, _, _ = await _ready(db_async, events_db)
+    assert (
+        await _list(theirs, user=mine.owner, org=mine.organisation_id)
+    ).status_code == 404
+    async with _client() as client:
+        anon = await client.get(
+            f"{ORG}/events/{theirs.listing_id}/scan-volunteer-invites"
+        )
+    assert anon.status_code == 401
+    stranger = await make_user(db_async)
+    denied = await _list(theirs, user=stranger, org=theirs.organisation_id)
+    assert denied.status_code in (403, 404)
+
+
+@pytest.mark.asyncio
+async def test_list_offers_no_job_once_the_event_is_over(
+    db_async: AsyncSession, events_db: SessionFactory
+) -> None:
+    shop, job_id, _ = await _ready(db_async, events_db)
+    assert (await _list(shop)).json()["open_job_id"] == job_id
+    async with events_db() as events:
+        listing = await events.get(Listing, shop.listing_id)
+        assert listing is not None
+        listing.starts_at = utc_now() - timedelta(hours=10)
+        listing.ends_at = utc_now() - timedelta(hours=5)
+        await events.commit()
+    body = (await _list(shop)).json()
+    assert body["open_job_id"] is None
+    assert body["can_invite"] is False
+    async with _client() as client:
+        refused = await client.post(
+            f"{ORG}/events/{shop.listing_id}/scan-jobs",
+            headers=headers_for(shop.owner, shop.organisation_id),
+        )
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "SCAN_JOB_ENDED"
+    assert len(body["invites"]) == 1

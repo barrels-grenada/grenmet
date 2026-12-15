@@ -2444,6 +2444,12 @@ export {
   eventsOrgListOrdersQueryOptions,
   useEventsOrgListOrders,
 } from "./useEventsOrgListOrders.js";
+export type { EventsOrgListScanVolunteerInvitesQueryKey } from "./useEventsOrgListScanVolunteerInvites.js";
+export {
+  eventsOrgListScanVolunteerInvitesQueryKey,
+  eventsOrgListScanVolunteerInvitesQueryOptions,
+  useEventsOrgListScanVolunteerInvites,
+} from "./useEventsOrgListScanVolunteerInvites.js";
 export {
   eventsOrgRecordManualPaymentMutationKey,
   eventsOrgRecordManualPaymentMutationOptions,

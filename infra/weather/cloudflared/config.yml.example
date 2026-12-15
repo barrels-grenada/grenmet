@@ -1,0 +1,47 @@
+# cloudflared config template for marcus100 (#4083). No secrets here.
+# Copy to ~/.cloudflared/config.yml (outside the repository) and replace the two
+# placeholders. The credentials JSON is written by `cloudflared tunnel create` into
+# ~/.cloudflared/ and never enters git. Created, routed and started by the owner.
+tunnel: TUNNEL_UUID
+credentials-file: /home/CHANGEME/.cloudflared/TUNNEL_UUID.json
+
+# Rules match top to bottom; `path` is a regular expression.
+ingress:
+  # --- SURFACE: second layer behind nginx, which also returns 404 for /data/ ---
+  - hostname: surface.staging.barrels.gd
+    path: ^/data/
+    service: http_status:404
+  - hostname: surface.barrels.gd
+    path: ^/data/
+    service: http_status:404
+  # --- wis2box: only the UI, /oapi and /data (signed by wis2box-auth) go public ---
+  # /wis2box-incoming/ is the MinIO S3 write endpoint, /wis2box-webapp/ is the
+  # admin app, /mqtt is the broker websocket, /sns is internal.
+  - hostname: wis2box.staging.barrels.gd
+    path: ^/(wis2box-incoming|wis2box-webapp|mqtt|sns)(/|$)
+    service: http_status:404
+  - hostname: wis2box.barrels.gd
+    path: ^/(wis2box-incoming|wis2box-webapp|mqtt|sns)(/|$)
+    service: http_status:404
+  # --- routes ---
+  # eRegister (on the production droplet) writes BUFR input to the wis2box-incoming
+  # bucket here: MinIO's S3 API, behind a Cloudflare Access service-token policy on
+  # this hostname (owner step). Only a write-only MinIO user may exist for it.
+  # Only the one bucket path is routed; anything else (other buckets, the MinIO
+  # admin API and console) falls through to the host-level 404 below.
+  - hostname: wis2box-incoming.barrels.gd
+    path: ^/wis2box-incoming/
+    service: http://127.0.0.1:9000
+  - hostname: wis2box-incoming.barrels.gd
+    service: http_status:404
+  # STAGING NAMES: delete these two entries (and their DNS routes) after promotion.
+  - hostname: surface.staging.barrels.gd
+    service: http://127.0.0.1:8081
+  - hostname: wis2box.staging.barrels.gd
+    service: http://127.0.0.1:8082
+  - hostname: surface.barrels.gd
+    service: http://127.0.0.1:8081
+  - hostname: wis2box.barrels.gd
+    service: http://127.0.0.1:8082
+  # Anything else is refused.
+  - service: http_status:404

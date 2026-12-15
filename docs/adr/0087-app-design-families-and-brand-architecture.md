@@ -59,6 +59,10 @@ shop.app.
    spec keeps it until its lane spec is changed.
 4. Each lane spec names its family. A new app picks a family before its first
    screen is built.
+5. **Scan is a tool, not a catalogue app** (owner decision, 15 Dec 2026,
+   [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) amendment 2): host
+   apps open it for a job, so it is never advertised in the launcher grid, the
+   store or a category, and has no "Barrels X" listing name.
 
 ## Consequences
 

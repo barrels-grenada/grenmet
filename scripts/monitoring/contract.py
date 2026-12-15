@@ -20,17 +20,17 @@ Barrels API origin, without following redirects.
 
 import argparse
 import http.client
-from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
 import json
 import os
-from pathlib import Path
 import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "apps/api/fastapi/openapi.json"

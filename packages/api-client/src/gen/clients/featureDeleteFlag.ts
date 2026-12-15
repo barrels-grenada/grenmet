@@ -23,7 +23,7 @@ type FeatureDeleteFlagResponses = {
 
 /**
  * `DELETE /api/v1/feature-flags/admin/{flag_id}`
- * @description Removes a flag once the code it guarded is gone. Superuser holding feature_flags.delete.
+ * @description Removes a flag once the code it guarded is gone. Superuser holding feature_flags.flags.delete.
  * @summary Delete a feature flag
  */
 export function featureDeleteFlag<ThrowOnError extends boolean = true>(

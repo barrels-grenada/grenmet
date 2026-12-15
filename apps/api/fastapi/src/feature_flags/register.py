@@ -18,15 +18,15 @@ DOMAIN = Domain(
             "Umbrella key kept for existing roles; the routes check read, write and delete",
         ),
         PermissionDef(
-            "feature_flags.read",
+            "feature_flags.flags.read",
             "List feature flags, see their audience rules, stale list and change history",
         ),
         PermissionDef(
-            "feature_flags.write",
+            "feature_flags.flags.write",
             "Create feature flags and change their audience, switch and metadata",
         ),
         PermissionDef(
-            "feature_flags.delete",
+            "feature_flags.flags.delete",
             "Delete a feature flag",
         ),
     ),

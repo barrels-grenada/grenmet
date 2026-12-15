@@ -65,7 +65,7 @@ export function featureGetFlagQueryOptions(
 
 /**
  * `GET /api/v1/feature-flags/admin/{flag_id}`
- * @description One flag by id. Superuser holding feature_flags.read.
+ * @description One flag by id. Superuser holding feature_flags.flags.read.
  * @summary Get a feature flag
  */
 export function useFeatureGetFlag<

@@ -23,21 +23,21 @@ depends_on = None
 # (new key, action, entity, description, key whose holders gain it)
 NEW_KEYS = (
     (
-        "feature_flags.read",
+        "feature_flags.flags.read",
         "read",
         "feature_flags",
         "List feature flags, see their audience rules, stale list and change history",
         "feature_flags.manage",
     ),
     (
-        "feature_flags.write",
+        "feature_flags.flags.write",
         "write",
         "feature_flags",
         "Create feature flags and change their audience, switch and metadata",
         "feature_flags.manage",
     ),
     (
-        "feature_flags.delete",
+        "feature_flags.flags.delete",
         "delete",
         "feature_flags",
         "Delete a feature flag",

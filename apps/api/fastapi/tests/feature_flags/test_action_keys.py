@@ -52,9 +52,9 @@ def test_split_keys_keep_the_broad_keys_two_step_rule() -> None:
 @pytest.mark.parametrize(
     ("method", "path", "key", "body"),
     [
-        ("GET", "", "feature_flags.read", None),
-        ("GET", "/stale", "feature_flags.read", None),
-        ("POST", "", "feature_flags.write", {"key": "action-key-probe"}),
+        ("GET", "", "feature_flags.flags.read", None),
+        ("GET", "/stale", "feature_flags.flags.read", None),
+        ("POST", "", "feature_flags.flags.write", {"key": "action-key-probe"}),
     ],
 )
 async def test_each_route_checks_the_key_of_its_action(
@@ -100,4 +100,8 @@ async def test_update_and_delete_check_write_and_delete(
     got = await async_client.get(f"{URL}/{flag_id}", headers=headers)
     gone = await async_client.delete(f"{URL}/{flag_id}", headers=headers)
     assert (patch.status_code, got.status_code, gone.status_code) == (200, 200, 204)
-    assert seen == ["feature_flags.write", "feature_flags.read", "feature_flags.delete"]
+    assert seen == [
+        "feature_flags.flags.write",
+        "feature_flags.flags.read",
+        "feature_flags.flags.delete",
+    ]

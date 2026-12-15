@@ -1288,13 +1288,29 @@
       "audit_reads": false,
       "description": "Sell tickets for cash at the outlet and run your own till"
     },
-    "feature_flags.delete": {
+    "feature_flags.flags.delete": {
       "binding": "global",
       "entitlement": "feature_flags",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
       "description": "Delete a feature flag"
+    },
+    "feature_flags.flags.read": {
+      "binding": "global",
+      "entitlement": "feature_flags",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List feature flags, see their audience rules, stale list and change history"
+    },
+    "feature_flags.flags.write": {
+      "binding": "global",
+      "entitlement": "feature_flags",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create feature flags and change their audience, switch and metadata"
     },
     "feature_flags.manage": {
       "binding": "global",
@@ -1303,22 +1319,6 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
-    },
-    "feature_flags.read": {
-      "binding": "global",
-      "entitlement": "feature_flags",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "List feature flags, see their audience rules, stale list and change history"
-    },
-    "feature_flags.write": {
-      "binding": "global",
-      "entitlement": "feature_flags",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Create feature flags and change their audience, switch and metadata"
     },
     "gmsdash.access.review": {
       "binding": "global",
@@ -2754,10 +2754,10 @@
       "description": "Barrels admin console: platform health, logs, API key reads and feature flags",
       "keys": [
         "app.barrels-admin.access",
-        "feature_flags.delete",
+        "feature_flags.flags.delete",
+        "feature_flags.flags.read",
+        "feature_flags.flags.write",
         "feature_flags.manage",
-        "feature_flags.read",
-        "feature_flags.write",
         "organisations.api_keys.read",
         "platform.health.read",
         "platform.logs.read"

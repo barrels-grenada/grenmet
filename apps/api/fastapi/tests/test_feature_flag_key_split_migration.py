@@ -25,9 +25,9 @@ from tests.database_target import require_owned_database
 REVISION = "featureflagkeysplits20261220"
 SPLITS = {
     "feature_flags.manage": {
-        "feature_flags.read",
-        "feature_flags.write",
-        "feature_flags.delete",
+        "feature_flags.flags.read",
+        "feature_flags.flags.write",
+        "feature_flags.flags.delete",
     }
 }
 NEW_KEYS = sorted({key for keys in SPLITS.values() for key in keys})

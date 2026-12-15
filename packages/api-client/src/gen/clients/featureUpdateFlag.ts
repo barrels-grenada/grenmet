@@ -25,7 +25,7 @@ type FeatureUpdateFlagResponses = {
 
 /**
  * `PATCH /api/v1/feature-flags/admin/{flag_id}`
- * @description Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser holding feature_flags.write.
+ * @description Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser holding feature_flags.flags.write.
  * @summary Update a feature flag
  */
 export function featureUpdateFlag<ThrowOnError extends boolean = true>(

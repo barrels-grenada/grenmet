@@ -2,9 +2,9 @@
 """Manually dispatched synthetic acceptance; API success is not email receipt."""
 
 import argparse
-from datetime import datetime, timezone
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 from incidents import request
@@ -21,7 +21,7 @@ def exercise(environment, api=request, operation="open", incident_id=""):
         "environment": environment,
         "release": os.environ.get("GITHUB_SHA", "unknown"),
         "source": "Better Stack incidents API",
-        "startedAt": datetime.now(timezone.utc).isoformat(),
+        "startedAt": datetime.now(UTC).isoformat(),
         "emailReceipt": "unknown-owner-confirmation-required",
         "recoveryReceipt": "unknown-owner-confirmation-required",
         "status": "failed",
@@ -70,7 +70,7 @@ def exercise(environment, api=request, operation="open", incident_id=""):
         if operation == "open"
         else "resolved-awaiting-recovery-confirmation"
     )
-    report["completedAt"] = datetime.now(timezone.utc).isoformat()
+    report["completedAt"] = datetime.now(UTC).isoformat()
     return report
 
 

@@ -82,9 +82,9 @@ ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.cl
 # delete. Holders of manage hold all three (migration featureflagkeysplits20261220
 # copies existing roles).
 FEATURE_FLAG_SPLIT_KEYS: tuple[str, ...] = (
-    "feature_flags.read",
-    "feature_flags.write",
-    "feature_flags.delete",
+    "feature_flags.flags.read",
+    "feature_flags.flags.write",
+    "feature_flags.flags.delete",
 )
 # Account-administration keys whose holders always need an authenticator and are
 # never set up by another manager (sign-in setup ceiling, account security page).

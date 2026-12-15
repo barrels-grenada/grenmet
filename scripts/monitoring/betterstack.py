@@ -4,10 +4,10 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 BASE = "https://incidents.betterstack.com/api/v2/"
 

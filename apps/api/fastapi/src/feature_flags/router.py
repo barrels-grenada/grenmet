@@ -103,13 +103,13 @@ async def evaluate_for_me(*, session: SessionDep, user: AccountUser) -> Any:
     "/admin",
     response_model=FeatureFlagAdminList,
     summary="List feature flags",
-    description="Every flag with its audience and staleness. Superuser holding feature_flags.read.",
+    description="Every flag with its audience and staleness. Superuser holding feature_flags.flags.read.",
     responses={**AUTHENTICATED},
 )
 async def list_flags(
     *, session: SessionDep, admin: AdminUser, pagination: PaginationDep
 ) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.read")
+    require_permission(current_user=admin, permission_key="feature_flags.flags.read")
     rows, total = await service.list_flags(
         session, offset=pagination.skip, limit=pagination.limit
     )
@@ -122,12 +122,12 @@ async def list_flags(
     summary="List stale feature flags",
     description=(
         "Flags past their expires_at or review_by date: the cleanup list. "
-        "Superuser holding feature_flags.read."
+        "Superuser holding feature_flags.flags.read."
     ),
     responses={**AUTHENTICATED},
 )
 async def list_stale_flags(*, session: SessionDep, admin: AdminUser) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.read")
+    require_permission(current_user=admin, permission_key="feature_flags.flags.read")
     rows = await service.list_stale(session)
     return FeatureFlagAdminList(
         data=[service.to_admin(r) for r in rows], count=len(rows)
@@ -141,14 +141,14 @@ async def list_stale_flags(*, session: SessionDep, admin: AdminUser) -> Any:
     summary="Create a feature flag",
     description=(
         "Creates a flag, off by default. Enabling outside the local environment "
-        "needs a success metric. Superuser holding feature_flags.write."
+        "needs a success metric. Superuser holding feature_flags.flags.write."
     ),
     responses={**AUTHENTICATED, **CONFLICT},
 )
 async def create_flag(
     *, session: SessionDep, admin: StepUpAdminUser, payload: FeatureFlagCreate
 ) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.write")
+    require_permission(current_user=admin, permission_key="feature_flags.flags.write")
     flag = await service.create_flag(session, admin, payload)
     await session.commit()
     service.clear_cache()
@@ -159,13 +159,13 @@ async def create_flag(
     "/admin/{flag_id}",
     response_model=FeatureFlagAdmin,
     summary="Get a feature flag",
-    description="One flag by id. Superuser holding feature_flags.read.",
+    description="One flag by id. Superuser holding feature_flags.flags.read.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def get_flag(
     *, session: SessionDep, admin: AdminUser, flag_id: str = FlagId
 ) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.read")
+    require_permission(current_user=admin, permission_key="feature_flags.flags.read")
     return service.to_admin(await service.get_flag(session, flag_id))
 
 
@@ -175,7 +175,7 @@ async def get_flag(
     summary="Update a feature flag",
     description=(
         "Partial update; the key is immutable. Send null to clear success_metric, "
-        "owner, expires_at or review_by. Superuser holding feature_flags.write."
+        "owner, expires_at or review_by. Superuser holding feature_flags.flags.write."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
@@ -186,7 +186,7 @@ async def update_flag(
     payload: FeatureFlagUpdate,
     flag_id: str = FlagId,
 ) -> Any:
-    require_permission(current_user=admin, permission_key="feature_flags.write")
+    require_permission(current_user=admin, permission_key="feature_flags.flags.write")
     flag = await service.update_flag(session, admin, flag_id, payload)
     await session.commit()
     service.clear_cache()
@@ -197,13 +197,13 @@ async def update_flag(
     "/admin/{flag_id}",
     status_code=http_status.HTTP_204_NO_CONTENT,
     summary="Delete a feature flag",
-    description="Removes a flag once the code it guarded is gone. Superuser holding feature_flags.delete.",
+    description="Removes a flag once the code it guarded is gone. Superuser holding feature_flags.flags.delete.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def delete_flag(
     *, session: SessionDep, admin: StepUpAdminUser, flag_id: str = FlagId
 ) -> None:
-    require_permission(current_user=admin, permission_key="feature_flags.delete")
+    require_permission(current_user=admin, permission_key="feature_flags.flags.delete")
     await service.delete_flag(session, admin, flag_id)
     await session.commit()
     service.clear_cache()

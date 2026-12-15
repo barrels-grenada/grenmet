@@ -2,16 +2,16 @@
 """CI entry point for environment-scoped core backup and isolated restore drills."""
 
 import argparse
-from datetime import datetime, timezone, timedelta
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -194,7 +194,7 @@ def restore(environment, project):
             raise MaintenanceFailure("manifest: invalid") from None
         if not isinstance(manifest, dict):
             raise MaintenanceFailure("manifest: invalid")
-        rows = validate_manifest(manifest, environment, datetime.now(timezone.utc))
+        rows = validate_manifest(manifest, environment, datetime.now(UTC))
         required = max(5 * 1024**3, sum(row["bytes"] for row in rows) * 10)
         memory = dict(
             line.split(":", 1)
@@ -402,7 +402,7 @@ def main():
         "operation": args.operation,
         "source": "github-actions",
         "release": os.environ.get("GITHUB_SHA", "unknown"),
-        "startedAt": datetime.now(timezone.utc).isoformat(),
+        "startedAt": datetime.now(UTC).isoformat(),
         "status": "failed",
     }
     try:
@@ -447,7 +447,7 @@ def main():
         report["failureCategory"] = failure_category(error)
         raise
     finally:
-        report["completedAt"] = datetime.now(timezone.utc).isoformat()
+        report["completedAt"] = datetime.now(UTC).isoformat()
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + "\n")
         args.report.with_suffix(".md").write_text(

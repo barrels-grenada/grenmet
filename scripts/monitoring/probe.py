@@ -17,15 +17,15 @@ does. Without a token, a redirect to our Access team's login is recorded as
 
 import argparse
 import base64
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 import json
 import os
-from uuid import uuid4
-from pathlib import Path
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
 
 CATALOGUE = (
     Path(__file__).resolve().parents[2] / "packages/ui/src/lib/service-catalogue.json"
@@ -82,7 +82,7 @@ def check(service, environment, opener=None):
         "app": service["id"],
         "owner": service["owner"],
         "environment": environment,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "source": "scheduled-probe",
         "status": "unknown",
         "httpStatus": None,
@@ -142,7 +142,7 @@ def check_scan_api(api_service, environment, opener=None):
         "app": SCAN_API_APP,
         "owner": "barrels",
         "environment": environment,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "source": "scheduled-probe",
         "status": "unknown",
         "httpStatus": None,
@@ -267,7 +267,7 @@ def main():
         results.extend(contract.result())
     previous = json.loads(args.state.read_text()) if args.state.exists() else {}
     maintenance = json.loads(os.environ.get("PROBE_MAINTENANCE", "{}"))
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for result in results:
         window = maintenance_window(maintenance, result["app"])
         if window and datetime.fromisoformat(
@@ -329,7 +329,7 @@ def main():
     )
     records.append({"results": results, "transitions": transitions})
     retained = [
-        json.dumps(record) for record in compact(records, datetime.now(timezone.utc))
+        json.dumps(record) for record in compact(records, datetime.now(UTC))
     ]
     journal = args.output.with_suffix(".tmp")
     journal.write_text("\n".join(retained) + "\n")

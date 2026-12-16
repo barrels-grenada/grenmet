@@ -5,6 +5,7 @@ import { LiveAlertGroups } from "@/components/pages/live-alert-groups";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
 import { fetchActiveAlerts } from "@/lib/cap";
+import { fetchEventIcons } from "@/lib/event-icons";
 
 export const metadata = {
   title: "Small craft advisories",
@@ -13,6 +14,8 @@ export const metadata = {
 };
 
 export default async function SmallCraftPage() {
+  // Start the icon read alongside the alerts (request-cached) so it adds no wait.
+  void fetchEventIcons();
   const alerts = await fetchActiveAlerts();
 
   return (

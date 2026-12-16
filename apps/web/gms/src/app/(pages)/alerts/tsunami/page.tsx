@@ -7,6 +7,7 @@ import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
 import { PublishedProducts } from "@/components/pages/published-products";
 import { fetchActiveAlerts } from "@/lib/cap";
+import { fetchEventIcons } from "@/lib/event-icons";
 
 export const metadata = {
   title: "Tsunami information",
@@ -15,6 +16,8 @@ export const metadata = {
 };
 
 export default async function TsunamiPage() {
+  // Start the icon read alongside the alerts (request-cached) so it adds no wait.
+  void fetchEventIcons();
   const alerts = await fetchActiveAlerts();
 
   return (

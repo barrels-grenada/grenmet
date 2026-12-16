@@ -5,7 +5,7 @@ import { captureException } from "@sentry/nextjs";
 import { cache } from "react";
 import { env } from "@/lib/env";
 
-const ICON_FETCH_TIMEOUT_MS = 3000;
+const ICON_FETCH_TIMEOUT_MS = 1000;
 const ICON_REVALIDATE_SECONDS = 300;
 
 /**

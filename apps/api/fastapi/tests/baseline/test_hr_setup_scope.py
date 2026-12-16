@@ -24,7 +24,7 @@ from src.auth.utils import create_access_token
 from src.baseline.models import ApprovalPolicy
 from src.hr.models import Grade, Organisation
 from src.setup_steps import SetupStep
-from src.staff.models import StaffCredential
+from src.staff.models import EmploymentRecord, StaffCredential
 from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
@@ -91,6 +91,7 @@ async def _setup_admin(
         "hr.staff.offboard",
         "hr.staff.approve_registration",
         "hr.catalogue.apply",
+        "hr.employment.grade",
     )
     await assign_role(
         db,
@@ -564,3 +565,51 @@ async def test_setup_department_move_needs_the_transfer_key(
         f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=move
     )
     assert allowed.status_code != 403, allowed.text
+
+
+@pytest.mark.asyncio
+async def test_setup_grade_change_in_the_same_department_needs_the_grade_key(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """#4134: a same-department grade change has its own key, not only hr.setup.manage."""
+    await _seed(db_async)
+    db_async.add(
+        Grade(id="GRADE_OWN_B", department_id=OWN_DEPT, code="B", label="B", rank=2)
+    )
+    await db_async.commit()
+    colleague = await _own_colleague(db_async)
+    employment = await db_async.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == colleague.id)
+    )
+    assert employment is not None
+    employment.grade_id = OWN_GRADE
+    await db_async.commit()
+    admin = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, KEY)
+    await assign_role(db_async, user=admin, role=role, scope=RoleAssignmentScope.ALL)
+    change = {"department_id": OWN_DEPT, "grade_id": "GRADE_OWN_B"}
+    same = {"department_id": OWN_DEPT, "grade_id": OWN_GRADE}
+
+    # Saving the same grade (a baseline edit) needs no grade key.
+    unchanged = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=same
+    )
+    assert unchanged.status_code != 403, unchanged.text
+
+    refused = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=change
+    )
+    assert refused.status_code == 403
+    await db_async.refresh(employment)
+    assert employment.grade_id == OWN_GRADE
+
+    with_key, _ = await make_role_with_permission(db_async, "hr.employment.grade")
+    await assign_role(
+        db_async, user=admin, role=with_key, scope=RoleAssignmentScope.ALL
+    )
+    allowed = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=change
+    )
+    assert allowed.status_code == 200, allowed.text
+    await db_async.refresh(employment)
+    assert employment.grade_id == "GRADE_OWN_B"

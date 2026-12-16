@@ -44,6 +44,13 @@ DOMAIN = Domain(
             "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)",
             audit_reads=True,
         ),
+        # Split from hr.setup.manage (#4134): a same-department grade change on the
+        # staff record; copied to every holder of hr.setup.manage by migration
+        # hremploymentgrade20261227.
+        PermissionDef(
+            "hr.employment.grade",
+            "Change a staff member's grade within their department in the organisation you administer (a move to another department needs hr.employment.transfer)",
+        ),
         PermissionDef(
             "hr.catalogue.apply",
             "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department",

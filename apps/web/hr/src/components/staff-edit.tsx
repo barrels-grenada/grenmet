@@ -1,6 +1,10 @@
 "use client";
 
-import type { GradeSetup, StaffRecord } from "@barrelsgd/api-client";
+import type {
+  DepartmentSetup,
+  GradeSetup,
+  StaffRecord,
+} from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState, useId } from "react";
 import {
@@ -34,10 +38,13 @@ function Result({ state }: { state: SetupFormState }) {
  * shown. Nothing here decides access.
  */
 export function StaffEdit({
+  departments,
   grades,
   member,
   orgSlug,
 }: {
+  /** Names for the grade list; without them a grade shows its label alone, never an id. */
+  departments: DepartmentSetup[];
   grades: GradeSetup[];
   member: StaffRecord;
   orgSlug: string;
@@ -52,6 +59,9 @@ export function StaffEdit({
     FormData
   >(moveStaffAction.bind(null, orgSlug, member.user_id), SETUP_FORM_IDLE);
   const active = grades.filter((grade) => grade.is_active);
+  const departmentNames = new Map(
+    departments.map((department) => [department.id, department.name])
+  );
 
   return (
     <section aria-labelledby="edit-heading" className="space-y-4">
@@ -98,7 +108,9 @@ export function StaffEdit({
             >
               {active.map((grade) => (
                 <option key={grade.id} value={grade.id}>
-                  {grade.department_id} — {grade.label}
+                  {departmentNames.has(grade.department_id)
+                    ? `${departmentNames.get(grade.department_id)} — ${grade.label}`
+                    : grade.label}
                 </option>
               ))}
             </select>

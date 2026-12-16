@@ -1432,6 +1432,14 @@
       "audit_reads": false,
       "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
     },
+    "gaa-admin.forecast-verification.read": {
+      "binding": "organisation",
+      "entitlement": "gaa-admin",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations"
+    },
     "gmsdash.access.review": {
       "binding": "global",
       "entitlement": "gmsdash",

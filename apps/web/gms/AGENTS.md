@@ -173,7 +173,7 @@ src/app/
   read a.m./p.m. (`lib/clock.ts`): hero card, moon card, live posts, desk
   cards; the day tabs and the rest of the site keep the 24-hour clock. Times
   use the body font, never the monospace one. No UV, air quality or warnings here (warnings have their
-  own section above). A Moon tile waits for the planned almanac data. No other
+  own section above). The almanac API exists (`/api/v1/almanac/public/astronomy`, moon phase on `/weather/sun-and-sky`), but the homepage sky card still shows "Moon and tides coming soon" (`components/home/discover.tsx`, owner decision 5 Nov); changing that text is an owner call, and whether the almanac table holds figures on each environment is not checked here. No other
   hero tabs (marine lives at `/marine`). The website has no bottom tab bar;
   `MobileTabBar` is kept for the app.
 - **Units:** every hero measurement is metric or imperial,

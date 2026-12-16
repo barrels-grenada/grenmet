@@ -28,6 +28,7 @@ import re
 from dataclasses import dataclass
 from math import floor
 
+from .corrections import COR_MODIFIER
 from .schemas import SynopDecoded, SynopValidationIssue, SynopWorkbook
 
 # Grenada (Maurice Bishop International): the identifier of a station with no aerodrome
@@ -350,18 +351,21 @@ def text(
     *,
     aerodrome: str | None = None,
     want: Expected | None = None,
+    correction: bool = False,
 ) -> str | None:
     """The METAR the observation implies, for the observer to copy and edit.
 
     ``aerodrome`` is the station's ICAO indicator (default ``ICAO``); ``want`` is an
-    already computed ``expected`` for the same workbook and decoded values.
+    already computed ``expected`` for the same workbook and decoded values;
+    ``correction`` adds the ``COR`` modifier of a corrected report.
     """
     want = want or expected(workbook, decoded)
     day = (workbook.day or "").strip().rjust(2, "0")
     hour = (workbook.time_utc or "").strip().rjust(2, "0")
     if not (day.isdigit() and hour.isdigit() and want.wind):
         return None
-    parts = [f"METAR {aerodrome or ICAO} {day}{hour}00Z", want.wind]
+    kind = f"METAR {COR_MODIFIER}" if correction else "METAR"
+    parts = [f"{kind} {aerodrome or ICAO} {day}{hour}00Z", want.wind]
     parts.append(f"{want.visibility[0]:04d}" if want.visibility else "////")
     if want.obscured is not None:
         parts.append(f"VV{want.obscured[-1]:03d}" if want.obscured else "VV///")

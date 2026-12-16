@@ -14,4 +14,9 @@ export type SynopValidationRequest = {
    * @description When given, the keyed day and hour must match this UTC time.
    */
   observed_at?: string | null;
+  /**
+   * @description True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.
+   * @default false
+   */
+  is_correction?: boolean;
 };

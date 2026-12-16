@@ -112,6 +112,10 @@ class SynopValidationRequest(BaseModel):
         default=None,
         description="When given, the keyed day and hour must match this UTC time.",
     )
+    is_correction: bool = Field(
+        default=False,
+        description="True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.",
+    )
 
 
 class SynopValidationIssue(BaseModel):
@@ -602,6 +606,13 @@ class ObservationSend(BaseModel):
     queued_at: UtcDateTime
     sent_at: UtcDateTime | None = None
     is_correction: bool = False
+    correction_indicator: str | None = Field(
+        default=None,
+        description=(
+            "BBB indicator of a corrected send: `CCA` for the first correction of "
+            "a report, `CCB` for the next (WMO-No. 386). Null for an original."
+        ),
+    )
 
 
 class ObservationSendList(BaseModel):

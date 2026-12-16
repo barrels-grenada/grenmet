@@ -32,6 +32,13 @@ describe("forms (/<orgSlug>/forms)", () => {
     );
   });
 
+  it("links the shift exchange to this app", async () => {
+    render(await FormsPage({ params: Promise.resolve({ orgSlug: "gaa" }) }));
+    expect(
+      screen.getByRole("link", { name: "Shift exchange" })
+    ).toHaveAttribute("href", "/gaa/forms/shift-exchange");
+  });
+
   it("refuses a foreign slug", async () => {
     render(await FormsPage({ params: Promise.resolve({ orgSlug: "x" }) }));
     expect(

@@ -59,7 +59,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 United Nations Office for the Coordination of Humanitarian Affairs (OCHA)
 (https://www.unocha.org)
 --------------------------------------------------------------------------------
-# OCHA Humanitarian Icons (the SVG files in src/cap/event_icons/)
+## OCHA Humanitarian Icons (the SVG files in src/cap/event_icons/)
 Icon library: https://brand.unocha.org/d/xEPytAUjC3sH/icons
 
 The OCHA Humanitarian Icons are published by OCHA (https://www.unocha.org) and are

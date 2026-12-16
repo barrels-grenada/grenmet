@@ -115,8 +115,9 @@ async def test_full_lifecycle_records_authorship_and_lead_time(
     assert body["status"] == "issued"
     assert body["issued_by"] == str(world.forecaster.id)
     assert body["issued_at"] is not None
-    # Drafted to start about an hour from now: the lead time is just under 60 minutes.
-    assert 0 < body["lead_time_minutes"] <= 60
+    # The window starts at the next top of the hour after one hour from now, so the lead
+    # time is 0 to 60 whole minutes: it is 0 in the last minute before the hour.
+    assert 0 <= body["lead_time_minutes"] <= 60
     assert (
         body["text"]
         == (

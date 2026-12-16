@@ -38,6 +38,7 @@ from src.cap.models import (
 from src.cap.pdf import render_alert_pdf
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
+from src.utils.datetime import utc_now
 from src.utils.signing import sign_body, sign_timestamped_event
 from src.webhooks_out import pinned_post
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
@@ -151,9 +152,7 @@ def _prior_next_hook(result: object) -> str | None:
     return str(next_hook) if next_hook is not None else None
 
 
-def _start_at(
-    hooks: list[tuple[str, str, str | None]], next_hook: str | None
-) -> list[tuple[str, str, str | None]]:
+def _start_at[T: tuple[Any, ...]](hooks: list[T], next_hook: str | None) -> list[T]:
     """The hook list, starting at the first hook not before ``next_hook`` (ids compare
     like their canonical text) and wrapping. A stopped hook that was deleted is skipped
     to the next one in id order."""
@@ -193,6 +192,7 @@ async def _deliver_to_hook(
     *,
     url: str,
     secret_ref: str | None,
+    previous_secret_ref: str | None = None,
     body: bytes,
     event_id: str,
 ) -> httpx.Response | str:
@@ -222,10 +222,18 @@ async def _deliver_to_hook(
         except secret_box.SecretBoxError:
             # Never send unsigned when a secret was set: skip this receiver.
             return "signing secret unreadable"
-        # V1 is unchanged byte for byte (#3245). V2 signs "<timestamp>.<event id>.<body>".
-        headers["X-Cap-Signature"] = sign_body(key, body)
+        previous_key: str | None = None
+        if previous_secret_ref:
+            try:
+                previous_key = webhook_secrets.read_signing_secret(previous_secret_ref)
+            except secret_box.SecretBoxError:
+                return "signing secret unreadable"
+        # V1 is unchanged byte for byte (#3245). During a rotation it stays signed with
+        # the previous secret, the one existing receivers hold; V2 carries both
+        # signatures. V2 signs "<timestamp>.<event id>.<body>".
+        headers["X-Cap-Signature"] = sign_body(previous_key or key, body)
         headers["X-Cap-Signature-V2"] = sign_timestamped_event(
-            key, body, timestamp, event_id
+            key, body, timestamp, event_id, also_valid_secret=previous_key
         )
     # One connection pool per hook. Hooks whose hostnames share an address would
     # otherwise share a pooled TLS connection, and with it the first hook's SNI
@@ -265,8 +273,15 @@ async def publish_webhooks(
         .order_by(CapWebhook.id)
     )
     # Plain values: the loop commits, and nothing below reads the ORM rows again.
+    now = utc_now()
     hooks = [
-        (str(hook.id), hook.url, hook.secret_ref) for hook in result.scalars().all()
+        (
+            str(hook.id),
+            hook.url,
+            hook.secret_ref,
+            webhook_secrets.active_previous_secret(hook, now=now),
+        )
+        for hook in result.scalars().all()
     ]
     # Each attempt starts where the last one stopped (job.result["next_hook"]), so a
     # hook that always times out cannot keep the hooks after it from ever being reached:
@@ -282,7 +297,7 @@ async def publish_webhooks(
     delivered: list[str] = list(already_delivered)
     failures: list[dict[str, str]] = []
     stopped_at: str | None = None
-    for index, (hook_id, url, secret_ref) in enumerate(hooks):
+    for index, (hook_id, url, secret_ref, previous_ref) in enumerate(hooks):
         if hook_id in already_delivered:
             continue
         if _clock() + HOOK_BUDGET_SECONDS > deadline:
@@ -296,6 +311,7 @@ async def publish_webhooks(
                 sent = await _deliver_to_hook(
                     url=url,
                     secret_ref=secret_ref,
+                    previous_secret_ref=previous_ref,
                     body=body,
                     event_id=webhook_event_id(job.id, hook_id),
                 )

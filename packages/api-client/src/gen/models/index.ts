@@ -456,6 +456,8 @@ export type { CapValidationResult } from "./CapValidationResult.js";
 export type { CapWebhookCreate } from "./CapWebhookCreate.js";
 export type { CapWebhookCreated } from "./CapWebhookCreated.js";
 export type { CapWebhookPublic } from "./CapWebhookPublic.js";
+export type { CapWebhookRotate } from "./CapWebhookRotate.js";
+export type { CapWebhookRotated } from "./CapWebhookRotated.js";
 export type { CapWebhookUpdate } from "./CapWebhookUpdate.js";
 export type { CaseActionCreate } from "./CaseActionCreate.js";
 export type { CaseActionPublic } from "./CaseActionPublic.js";

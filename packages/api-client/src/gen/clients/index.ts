@@ -318,6 +318,7 @@ export { capPublishAlert } from "./capPublishAlert.js";
 export { capRecordAlertDissemination } from "./capRecordAlertDissemination.js";
 export { capRecordAlertPostEventReview } from "./capRecordAlertPostEventReview.js";
 export { capRecordAlertReview } from "./capRecordAlertReview.js";
+export { capRotateWebhookSecret } from "./capRotateWebhookSecret.js";
 export { capSaveHazardProfile } from "./capSaveHazardProfile.js";
 export { capSubmitAlert } from "./capSubmitAlert.js";
 export { capSuggestIbf } from "./capSuggestIbf.js";

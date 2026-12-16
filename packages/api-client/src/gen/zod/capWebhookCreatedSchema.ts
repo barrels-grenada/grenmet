@@ -36,6 +36,12 @@ export const capWebhookCreatedSchema = z.object({
    */
   updated_at: z.iso.datetime(),
   /**
+   * Previous Secret Expires At
+   */
+  previous_secret_expires_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * Signing Secret
    */
   signing_secret: z.string(),

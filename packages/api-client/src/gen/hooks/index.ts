@@ -1718,6 +1718,11 @@ export {
   useCapRecordAlertReview,
 } from "./useCapRecordAlertReview.js";
 export {
+  capRotateWebhookSecretMutationKey,
+  capRotateWebhookSecretMutationOptions,
+  useCapRotateWebhookSecret,
+} from "./useCapRotateWebhookSecret.js";
+export {
   capSaveHazardProfileMutationKey,
   capSaveHazardProfileMutationOptions,
   useCapSaveHazardProfile,

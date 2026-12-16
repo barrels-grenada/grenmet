@@ -74,18 +74,33 @@ export default async function OrganisationsPage({ searchParams }: PageProps) {
         {memberships.map((membership) => (
           <SettingsRow
             action={
-              rewardsLinks.has(membership.organisation.id) ? (
-                <Link
-                  className={textLinkClass}
-                  href={`/organisations/${membership.organisation.id}/rewards`}
-                >
-                  Manage rewards
-                  <span className="sr-only">
-                    {" "}
-                    for {membership.organisation.name}
-                  </span>
-                </Link>
-              ) : null
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {rewardsLinks.has(membership.organisation.id) ? (
+                  <Link
+                    className={textLinkClass}
+                    href={`/organisations/${membership.organisation.id}/rewards`}
+                  >
+                    Manage rewards
+                    <span className="sr-only">
+                      {" "}
+                      for {membership.organisation.name}
+                    </span>
+                  </Link>
+                ) : null}
+                {membership.role !== "member" &&
+                membership.organisation.status === "active" ? (
+                  <Link
+                    className={textLinkClass}
+                    href={`/organisations/${membership.organisation.id}/analytics`}
+                  >
+                    Analytics
+                    <span className="sr-only">
+                      {" "}
+                      for {membership.organisation.name}
+                    </span>
+                  </Link>
+                ) : null}
+              </div>
             }
             description={
               membership.organisation.status === "suspended"

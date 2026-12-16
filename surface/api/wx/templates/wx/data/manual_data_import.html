@@ -669,7 +669,7 @@
 
           deleteItem(item) {
             this.loading = true;
-            axios.get('delete/?id='+item.id).then(data => {
+            axios.post('delete/?id='+item.id).then(data => {
               this.updateTable();
               this.loading = false;
             });

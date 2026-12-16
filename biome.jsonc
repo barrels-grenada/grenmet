@@ -6,6 +6,9 @@
     "ultracite/biome/next"
   ],
   "files": {
+    // The generated api-client index.ts exceeds the 1 MiB default; Biome skips
+    // files over maxSize, which breaks the Repository Drift format check.
+    "maxSize": 2097152,
     "includes": [
       "!.claude",
       "!apps/api/fastapi",

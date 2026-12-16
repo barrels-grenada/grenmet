@@ -133,7 +133,7 @@ Grenada Meteorological Service brand.
   of its own. "Appearance" is a row beside "Notification preferences" in Data &
   privacy. Search and Get help are outlined buttons; then the privacy note
   and footer links. Avatar, chips and cards have reserved sizes (no layout shift).
-- **Header:** the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
+- **Header:** the shared header (`SharedHeader` in `@barrelsgd/ui`, ADR-0087, #3970): the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
   menu (name, email, Theme, Sign out of this app).
 
 ## Layout (profile blocks)

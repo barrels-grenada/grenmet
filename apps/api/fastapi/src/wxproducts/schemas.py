@@ -86,6 +86,17 @@ class PublishedProductBase[ValuesT](BaseModel):
         return value
 
 
+def stored_record(value: AuthoredProduct) -> dict[str, Any]:
+    """An authored product row as the dict a stored-product model validates."""
+    return {
+        **value.draft,
+        "id": value.id,
+        "revision": value.revision,
+        "publishedRevision": value.published["revision"] if value.published else None,
+        "updatedAt": value.updated_at,
+    }
+
+
 class StoredProductBase[ValuesT](BaseModel):
     guidance: ProductGuidance | None = None
     id: UUID
@@ -98,15 +109,7 @@ class StoredProductBase[ValuesT](BaseModel):
     @classmethod
     def from_record(cls, value: Any) -> Any:
         if isinstance(value, AuthoredProduct):
-            return {
-                **value.draft,
-                "id": value.id,
-                "revision": value.revision,
-                "publishedRevision": value.published["revision"]
-                if value.published
-                else None,
-                "updatedAt": value.updated_at,
-            }
+            return stored_record(value)
         return value
 
 
@@ -584,7 +587,10 @@ class TropicalSystemUpdate(BaseModel):
             str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
         ]
         | None
-    ) = Field(default=None, description="Why the change was made (audit trail).")
+    ) = Field(
+        default=None,
+        description="Why the change was made (audit trail). Required when closing or merging a system.",
+    )
 
 
 class TropicalSystemRead(BaseModel):

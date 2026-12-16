@@ -4,6 +4,7 @@ Nothing touches the network: the POST goes to a mock transport and DNS is table-
 """
 
 import logging
+import uuid
 
 import httpx
 import pytest
@@ -71,7 +72,9 @@ async def _deliver(
         return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
     monkeypatch.setattr(publishers, "webhook_client_factory", factory)
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     result = await publish_webhooks(session=db, job=job, http_client=factory())
     return received, result
 
@@ -151,7 +154,9 @@ async def test_delivery_skips_a_boxed_row_it_cannot_unseal_without_posting(
 ) -> None:
     other = [Fernet.generate_key().decode()]
     await _hook(db_async, secret_box.encrypt(PLAIN, other))
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     received: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:

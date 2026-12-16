@@ -18980,7 +18980,7 @@
           "bookings"
         ],
         "summary": "List the business's customers",
-        "description": "One row per customer with a booking that was not cancelled: name, email, phone, how many bookings, the last visit and the next booking. `q` matches name, email or phone, any case. Whoever has a booking coming up is first (soonest first), then the most recent visit. Page with `limit` and `offset`. For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.",
+        "description": "One row per customer with a booking that was not cancelled: name, email, phone, how many bookings, the last visit and the next booking. `q` matches name, email or phone, any case. Whoever has a booking coming up is first (soonest first), then the most recent visit. Page with `limit` and `offset`. `retention=true` adds the retention-state counts (ADR-0075). For a signed-in member of the organisation only: an API key is refused. At most 30 requests a minute.",
         "operationId": "bookingsListCustomers",
         "security": [
           {
@@ -19030,6 +19030,18 @@
               "default": 0,
               "title": "Offset"
             }
+          },
+          {
+            "name": "retention",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return `retention`: counts of customers per retention state (new, current, at risk, dormant, resurrected).",
+              "default": false,
+              "title": "Retention"
+            },
+            "description": "Also return `retention`: counts of customers per retention state (new, current, at risk, dormant, resurrected)."
           },
           {
             "name": "X-Barrels-Organisation",
@@ -47522,7 +47534,7 @@
           "feature-flags"
         ],
         "summary": "List feature flags",
-        "description": "Every flag with its audience and staleness. Superuser only.",
+        "description": "Every flag with its audience and staleness. Superuser holding feature_flags.flags.read.",
         "operationId": "featureListFlags",
         "security": [
           {
@@ -47607,7 +47619,7 @@
           "feature-flags"
         ],
         "summary": "Create a feature flag",
-        "description": "Creates a flag, off by default. Enabling outside the local environment needs a success metric. Superuser only.",
+        "description": "Creates a flag, off by default. Enabling outside the local environment needs a success metric. Superuser holding feature_flags.flags.write.",
         "operationId": "featureCreateFlag",
         "security": [
           {
@@ -47684,7 +47696,7 @@
           "feature-flags"
         ],
         "summary": "List stale feature flags",
-        "description": "Flags past their expires_at or review_by date: the cleanup list. Superuser only.",
+        "description": "Flags past their expires_at or review_by date: the cleanup list. Superuser holding feature_flags.flags.read.",
         "operationId": "featureListStaleFlags",
         "responses": {
           "200": {
@@ -47741,7 +47753,7 @@
           "feature-flags"
         ],
         "summary": "Get a feature flag",
-        "description": "One flag by id. Superuser only.",
+        "description": "One flag by id. Superuser holding feature_flags.flags.read.",
         "operationId": "featureGetFlag",
         "security": [
           {
@@ -47819,7 +47831,7 @@
           "feature-flags"
         ],
         "summary": "Update a feature flag",
-        "description": "Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser only.",
+        "description": "Partial update; the key is immutable. Send null to clear success_metric, owner, expires_at or review_by. Superuser holding feature_flags.flags.write.",
         "operationId": "featureUpdateFlag",
         "security": [
           {
@@ -47907,7 +47919,7 @@
           "feature-flags"
         ],
         "summary": "Delete a feature flag",
-        "description": "Removes a flag once the code it guarded is gone. Superuser only.",
+        "description": "Removes a flag once the code it guarded is gone. Superuser holding feature_flags.flags.delete.",
         "operationId": "featureDeleteFlag",
         "security": [
           {
@@ -60027,7 +60039,7 @@
           "eregister"
         ],
         "summary": "Validate a SYNOP observation",
-        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).",
+        "description": "Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).",
         "operationId": "eregisterValidateSynopObservation",
         "requestBody": {
           "content": {
@@ -60071,7 +60083,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
             "content": {
               "application/json": {
                 "schema": {
@@ -77655,6 +77667,776 @@
         }
       }
     },
+    "/api/v1/events/org/events/{listing_id}/scan-jobs": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Create a Scan job and its single-use grant link",
+        "description": "Opens a door-check job for one of the organisation's events and returns a single-use grant link that expires in minutes. The token is shown once.",
+        "operationId": "eventsOrgCreateScanJob",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJobCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scan jobs are not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/org/events/{listing_id}/scan-jobs/{job_id}/volunteer-invites": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Invite a volunteer to scan one event on one device",
+        "description": "Returns a single-use link for a person without a Barrels account. It opens on the first device only, expires after the event ends and can be revoked. The secret is shown once and kept only as a hash.",
+        "operationId": "eventsOrgCreateScanVolunteerInvite",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolunteerInviteCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scan jobs are not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/org/events/{listing_id}/scan-volunteer-invites": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List an event's volunteer Scan links",
+        "description": "Newest first, up to 100: id, job, created, bound yes or no, end times and revoked. Never the secret or its hash. Also names the event's open Scan job, so a new link reuses it instead of opening another.",
+        "operationId": "eventsOrgListScanVolunteerInvites",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolunteerInviteList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/org/events/{listing_id}/scan-volunteer-invites/{invite_id}/revoke": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Revoke a volunteer's Scan link",
+        "description": "Cuts the volunteer off. It takes effect on the device's next call; revoking twice is harmless.",
+        "operationId": "eventsOrgRevokeScanVolunteerInvite",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "invite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invite Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolunteerInviteRevoked"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/org/events/{listing_id}/scan-jobs/{job_id}/end": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "End a Scan job",
+        "description": "Ends the job: its grant link and device key can no longer be used to open it again. Ending an ended job changes nothing.",
+        "operationId": "eventsOrgEndScanJob",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJobEnded"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/org/events/{listing_id}/scan-log": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Download an event's scan log",
+        "description": "Every door admission of one of the organisation's events, oldest first: ticket code, server and device scan times, method, admitting account and Scan job. No names or contact details.",
+        "operationId": "eventsOrgScanLog",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Listing Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_ScanLogEntry_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/admin/events": {
       "get": {
         "tags": [
@@ -77907,6 +78689,401 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/me/scan-grants/redeem": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Open a Scan job with a grant link",
+        "description": "Redeems a single-use grant link and returns the job with its own verification key. A second redeem of the same link answers 410 with code SCAN_GRANT_USED; an unknown or expired link answers 410 with code SCAN_GRANT_GONE. A refusal of the account answers 403 with code SCAN_WRONG_ORGANISATION, SCAN_NO_DOOR_ROLE or SCAN_ORGANISATION_UNAVAILABLE.",
+        "operationId": "eventsRedeemScanGrant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanGrantRedeem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJobOpened"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is unknown or expired (code SCAN_GRANT_GONE), or was already used (code SCAN_GRANT_USED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/events/me/scan-jobs/{job_id}/ticket-list": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Download the signed ticket list for a Scan job",
+        "description": "Codes and signed tokens of the event's valid tickets, with whether each is already admitted. No names or contact details. The caller must still hold the door key; an ended job answers 410 and the device clears its list. POST so the list is never cached by a proxy.",
+        "operationId": "eventsScanTicketList",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanTicketList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The Scan job has ended; clear the list from the device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsscanticketlist"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/me/scan-jobs/{job_id}/scans": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Sync queued scans to the door ledger",
+        "description": "Each scan is checked again on the server. The first to reach the ledger is admitted; another scan of the same ticket answers duplicate with the first admission time. Up to 500 scans per call. After the job ends only scans the device stamped before the end are taken; the rest come back refused.",
+        "operationId": "eventsScanSync",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanSyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanSyncResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsscansync"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/scan-volunteer/open": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Open or re-open a volunteer's Scan job",
+        "description": "Header X-Scan-Invite carries the link secret and X-Scan-Device a random id the phone made. The first device binds the link; another device is refused with 403. Call again to sync: a revoked or ended link answers 410. The Scan app calls it from the browser, so both headers are allowed by CORS.",
+        "operationId": "eventsOpenScanVolunteer",
+        "parameters": [
+          {
+            "name": "X-Scan-Invite",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Invite"
+            }
+          },
+          {
+            "name": "X-Scan-Device",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Scan-Device"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolunteerSession"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link is open on another device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is unknown, expired, revoked or its event ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eventsopenscanvolunteer"
                 }
               }
             }
@@ -79347,6 +80524,436 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/auth/email-code/link": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Sign in with the Continue link of a code email",
+        "description": "Finish the sign-in the code email started, with its one-use Continue link (10 minutes, the same challenge as the code: using either spends both). A sign-in started in a browser is finished only by that browser (`browser_nonce`); another device gets 403 `other_device` and nothing is spent.",
+        "operationId": "authAccountEmailCodeLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountEmailCodeLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionLoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Another device (`other_device`), or registration closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authaccountemailcodelink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/newsletter/subscribe": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Subscribe to the Barrels newsletter from a website box",
+        "description": "Takes an email. The reply is the same for every address and says to check the email: the mail is a newsletter confirmation (it says so), and its link only confirms the `barrels` subscription: it never signs in, makes an account or records Terms. Turnstile is required on every call while AUTH_TURNSTILE_SECRET_KEY is set; the code limits apply (one mail per mailbox per minute, five per hour, twenty per client per hour).",
+        "operationId": "authNewsletterSubscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterSubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Turnstile failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authnewslettersubscribe"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/newsletter/confirm/preview": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Which address a newsletter confirmation link is for",
+        "description": "Read-only: returns the address so the page can show it before the person presses Confirm. Subscribes nobody and spends nothing, so a mail scanner that opens the link changes nothing.",
+        "operationId": "authNewsletterPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterConfirmed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authnewsletterpreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/newsletter/confirm": {
+      "post": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Confirm the newsletter from its confirmation email",
+        "description": "Subscribes the address in the confirmation email to the `barrels` newsletter. One use, 24 hours. It opens no session and makes no account.",
+        "operationId": "authNewsletterConfirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterConfirmed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authnewsletterconfirm"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/users/me/newsletter": {
+      "get": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Get my newsletter choice",
+        "description": "Where the account's own address stands on the Barrels newsletter. Accepts an account token or the account app's session.",
+        "operationId": "authGetNewsletter",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Switch the newsletter on or off",
+        "description": "For an account with a verified email: `opt_in: true` confirms the Barrels newsletter at once (the mailbox is already proven); `false` stops a confirmed subscription and never touches a pending one. 403 `email_verification_required` for an unverified email.",
+        "operationId": "authSwitchNewsletter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsletterChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsletterStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authswitchnewsletter"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/auth/email-code/verify": {
@@ -91442,6 +93049,355 @@
         }
       }
     },
+    "/api/v1/analytics/org/dashboard": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "My organisation's daily totals",
+        "description": "Counts for the organisation in the header between two days (inclusive, at most 366 days). A day with a count under 5 is withheld (`count` is null), never merged, and adds nothing to the total. Totals only: never one visitor's trail.",
+        "operationId": "analyticsOrgDashboard",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day, inclusive",
+              "title": "Start"
+            },
+            "description": "First day, inclusive"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day, inclusive",
+              "title": "End"
+            },
+            "description": "Last day, inclusive"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsDashboard"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/org/export": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Export my organisation's daily totals as CSV",
+        "description": "The same counts as the dashboard, one row per day, app, event and dimension; a count under 5 is written as `fewer than 5`.",
+        "operationId": "analyticsOrgExport",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day, inclusive",
+              "title": "Start"
+            },
+            "description": "First day, inclusive"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day, inclusive",
+              "title": "End"
+            },
+            "description": "Last day, inclusive"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/org/dashboard-switch": {
+      "put": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Switch my organisation's dashboard on or off",
+        "description": "Owners only (ADR-0075 decision 4). Switching on grants the organisation the `analytics` entitlement; switching off removes it. Counts already stored are kept.",
+        "operationId": "analyticsOrgSetDashboardSwitch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsDashboardSwitch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsDashboardSwitchPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/incidents/org/categories": {
       "get": {
         "tags": [
@@ -102117,6 +104073,47 @@
         ],
         "title": "AccountAppPublic"
       },
+      "AccountEmailCodeLink": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 32,
+            "title": "Token"
+          },
+          "browser_nonce": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser Nonce"
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "AccountEmailCodeLink",
+        "description": "The Continue link of a code email (``/code/link?token=``)."
+      },
       "AccountEmailCodeStart": {
         "properties": {
           "email": {
@@ -102183,6 +104180,24 @@
               }
             ],
             "title": "Turnstile Token"
+          },
+          "browser_nonce": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser Nonce"
+          },
+          "newsletter_opt_in": {
+            "type": "boolean",
+            "title": "Newsletter Opt In",
+            "default": false
           }
         },
         "type": "object",
@@ -103761,6 +105776,134 @@
           "time"
         ],
         "title": "AirRow"
+      },
+      "AnalyticsDashboard": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsEventTotal"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "small_count_threshold": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Small Count Threshold"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "events",
+          "small_count_threshold"
+        ],
+        "title": "AnalyticsDashboard"
+      },
+      "AnalyticsDashboardSwitch": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "AnalyticsDashboardSwitch"
+      },
+      "AnalyticsDashboardSwitchPublic": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "AnalyticsDashboardSwitchPublic"
+      },
+      "AnalyticsDayCount": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "count"
+        ],
+        "title": "AnalyticsDayCount"
+      },
+      "AnalyticsEventTotal": {
+        "properties": {
+          "app": {
+            "type": "string",
+            "title": "App"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "dimension_name": {
+            "type": "string",
+            "title": "Dimension Name"
+          },
+          "dimension_value": {
+            "type": "string",
+            "title": "Dimension Value"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDayCount"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app",
+          "event",
+          "dimension_name",
+          "dimension_value",
+          "total",
+          "days"
+        ],
+        "title": "AnalyticsEventTotal",
+        "description": "One event (and dimension value) over the range. Counts only."
       },
       "AnnouncementPublic": {
         "properties": {
@@ -108445,6 +110588,16 @@
             },
             "type": "array",
             "title": "Customers"
+          },
+          "retention": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingRetentionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -111759,6 +113912,58 @@
           "deposit_minor"
         ],
         "title": "BookingPublicService"
+      },
+      "BookingRetentionCounts": {
+        "properties": {
+          "new": {
+            "type": "integer",
+            "title": "New"
+          },
+          "current": {
+            "type": "integer",
+            "title": "Current"
+          },
+          "at_risk": {
+            "type": "integer",
+            "title": "At Risk"
+          },
+          "dormant": {
+            "type": "integer",
+            "title": "Dormant"
+          },
+          "resurrected": {
+            "type": "integer",
+            "title": "Resurrected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new",
+          "current",
+          "at_risk",
+          "dormant",
+          "resurrected"
+        ],
+        "title": "BookingRetentionCounts",
+        "description": "Customers per retention state (counts only, never a customer)."
+      },
+      "BookingRetentionSummary": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BookingRetentionCounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "counts"
+        ],
+        "title": "BookingRetentionSummary",
+        "description": "The headline Bookings metric (ADR-0075 decision 7): how many customers\nare in each retention state. `total` is the sum of the counts."
       },
       "BookingServiceCreate": {
         "properties": {
@@ -135415,6 +137620,99 @@
         ],
         "title": "NewPassword"
       },
+      "NewsletterChoice": {
+        "properties": {
+          "opt_in": {
+            "type": "boolean",
+            "title": "Opt In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opt_in"
+        ],
+        "title": "NewsletterChoice"
+      },
+      "NewsletterConfirm": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 32,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "NewsletterConfirm",
+        "description": "The token of the newsletter confirmation email."
+      },
+      "NewsletterConfirmed": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "NewsletterConfirmed",
+        "description": "The address that is now subscribed (it opens the front door pre-filled)."
+      },
+      "NewsletterStatus": {
+        "properties": {
+          "list_key": {
+            "type": "string",
+            "title": "List Key"
+          },
+          "list_name": {
+            "type": "string",
+            "title": "List Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NewsletterStatusPropertiesStatusEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "list_key",
+          "list_name",
+          "status"
+        ],
+        "title": "NewsletterStatus"
+      },
+      "NewsletterSubscribe": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "NewsletterSubscribe",
+        "description": "The public website newsletter box."
+      },
       "NewsletterTestAccepted": {
         "properties": {
           "message": {
@@ -140815,6 +143113,42 @@
           "count"
         ],
         "title": "PaginatedResponse[SalesbusRunPublic]"
+      },
+      "PaginatedResponse_ScanLogEntry_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ScanLogEntry"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[ScanLogEntry]"
       },
       "PaginatedResponse_StaffEventRow_": {
         "properties": {
@@ -154310,6 +156644,395 @@
         ],
         "title": "SalesbusVisitPublic"
       },
+      "ScanGrantRedeem": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 20,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "ScanGrantRedeem"
+      },
+      "ScanJobCreated": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScanJobCreatedPropertiesStateEnum"
+          },
+          "grant_token": {
+            "type": "string",
+            "title": "Grant Token",
+            "description": "Single-use token, shown once and kept only as a hash."
+          },
+          "grant_link": {
+            "type": "string",
+            "title": "Grant Link",
+            "description": "Opens Scan for this job; the token is in the fragment, so it never reaches a server log."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "state",
+          "grant_token",
+          "grant_link",
+          "expires_at"
+        ],
+        "title": "ScanJobCreated"
+      },
+      "ScanJobEnded": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScanJobCreatedPropertiesStateEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "state"
+        ],
+        "title": "ScanJobEnded"
+      },
+      "ScanJobOpened": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScanJobCreatedPropertiesStateEnum"
+          },
+          "event_title": {
+            "type": "string",
+            "title": "Event Title"
+          },
+          "verification_key": {
+            "type": "string",
+            "title": "Verification Key",
+            "description": "This job's own HMAC key, unpadded URL-safe base64. Derived per job; never the application secret."
+          },
+          "token_format": {
+            "$ref": "#/components/schemas/ScanTokenFormat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "organisation_id",
+          "state",
+          "event_title",
+          "verification_key",
+          "token_format"
+        ],
+        "title": "ScanJobOpened"
+      },
+      "ScanListTicket": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "admitted": {
+            "type": "boolean",
+            "title": "Admitted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "token",
+          "admitted"
+        ],
+        "title": "ScanListTicket",
+        "description": "One ticket on a job's list: its code and signed token, nothing about the\nholder. Guest search by name is a later slice and needs its own decision."
+      },
+      "ScanLogEntry": {
+        "properties": {
+          "admission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Admission Id"
+          },
+          "ticket_code": {
+            "type": "string",
+            "title": "Ticket Code"
+          },
+          "admitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Admitted At"
+          },
+          "scanned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned At"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "admitted_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Admitted By"
+          },
+          "scan_job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "admission_id",
+          "ticket_code",
+          "admitted_at",
+          "method",
+          "admitted_by"
+        ],
+        "title": "ScanLogEntry",
+        "description": "One admission in an event's scan log: ids, codes and times, no personal data."
+      },
+      "ScanResult": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "title": "Client Id"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ScanResultPropertiesOutcomeEnum"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanResultPropertiesReasonAnyOfEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "repeat": {
+            "type": "boolean",
+            "title": "Repeat",
+            "default": false
+          },
+          "admitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted At",
+            "description": "When the ledger first admitted the ticket."
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "outcome"
+        ],
+        "title": "ScanResult"
+      },
+      "ScanSubmission": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Id",
+            "description": "Chosen by the device, one per scan; a retry reuses it."
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value"
+          },
+          "scanned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned At",
+            "description": "When the device scanned it. After the job ends only scans stamped before the end are accepted; one without a time is refused."
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "value"
+        ],
+        "title": "ScanSubmission"
+      },
+      "ScanSyncRequest": {
+        "properties": {
+          "scans": {
+            "items": {
+              "$ref": "#/components/schemas/ScanSubmission"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Scans"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scans"
+        ],
+        "title": "ScanSyncRequest"
+      },
+      "ScanSyncResult": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ScanResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "results"
+        ],
+        "title": "ScanSyncResult"
+      },
+      "ScanTicketList": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/ScanListTicket"
+            },
+            "type": "array",
+            "title": "Tickets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "generated_at",
+          "tickets"
+        ],
+        "title": "ScanTicketList"
+      },
+      "ScanTokenFormat": {
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "title": "Prefix"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "tag_bytes": {
+            "type": "integer",
+            "title": "Tag Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prefix",
+          "purpose",
+          "tag_bytes"
+        ],
+        "title": "ScanTokenFormat",
+        "description": "How the device checks a job token (matches pwa-kit ``ScanTokenFormat``)."
+      },
       "ScopeKind": {
         "type": "string",
         "enum": [
@@ -158182,6 +160905,18 @@
             ],
             "title": "Wigos Id"
           },
+          "aerodrome_icao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerodrome Icao"
+          },
           "source_kind": {
             "$ref": "#/components/schemas/StationCreatePropertiesSourceKindEnum"
           },
@@ -158245,6 +160980,18 @@
             ],
             "title": "Wigos Id",
             "description": "WIGOS identifier, for example 0-20000-0-78958."
+          },
+          "aerodrome_icao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerodrome Icao",
+            "description": "ICAO location indicator of the station's aerodrome, used in the METAR the register builds; null uses the default TGPY."
           },
           "source_kind": {
             "$ref": "#/components/schemas/StationCreatePropertiesSourceKindEnum"
@@ -158488,6 +161235,18 @@
               }
             ],
             "title": "Wigos Id"
+          },
+          "aerodrome_icao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerodrome Icao"
           },
           "source_kind": {
             "anyOf": [
@@ -162342,13 +165101,18 @@
           "is_admin_or_owner": {
             "type": "boolean",
             "title": "Is Admin Or Owner"
+          },
+          "can_scan_doors": {
+            "type": "boolean",
+            "title": "Can Scan Doors"
           }
         },
         "type": "object",
         "required": [
           "role",
           "managed_products",
-          "is_admin_or_owner"
+          "is_admin_or_owner",
+          "can_scan_doors"
         ],
         "title": "TeamCapabilitiesPublic",
         "description": "What the caller may do on the Team screen."
@@ -168044,7 +170808,7 @@
               }
             ],
             "title": "Reason",
-            "description": "Why the change was made (audit trail)."
+            "description": "Why the change was made (audit trail). Required when closing or merging a system."
           }
         },
         "additionalProperties": false,
@@ -169721,6 +172485,207 @@
         ],
         "title": "VisitStart"
       },
+      "VolunteerInviteCreated": {
+        "properties": {
+          "invite_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invite Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "invite_link": {
+            "type": "string",
+            "title": "Invite Link",
+            "description": "Opens Scan on the volunteer's phone; the secret is in the fragment, so it never reaches a server log. Shown once."
+          },
+          "invite_token": {
+            "type": "string",
+            "title": "Invite Token",
+            "description": "The link secret, shown once and kept only as a hash."
+          },
+          "open_by": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Open By",
+            "description": "The link must be opened by this time."
+          },
+          "access_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Access Until",
+            "description": "The bound device stops working at this time (event end plus a short grace), or sooner if the link is revoked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite_id",
+          "job_id",
+          "listing_id",
+          "invite_link",
+          "invite_token",
+          "open_by",
+          "access_until"
+        ],
+        "title": "VolunteerInviteCreated",
+        "description": "A volunteer link for one job. Ids, times and the link only; no volunteer data."
+      },
+      "VolunteerInviteList": {
+        "properties": {
+          "open_job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Job Id",
+            "description": "The event's current open Scan job, if any: new links go on it."
+          },
+          "can_invite": {
+            "type": "boolean",
+            "title": "Can Invite",
+            "description": "False once the event is over (its end plus the grace): no new link or job can be made."
+          },
+          "invites": {
+            "items": {
+              "$ref": "#/components/schemas/VolunteerInviteSummary"
+            },
+            "type": "array",
+            "title": "Invites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open_job_id",
+          "can_invite",
+          "invites"
+        ],
+        "title": "VolunteerInviteList"
+      },
+      "VolunteerInviteRevoked": {
+        "properties": {
+          "invite_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invite Id"
+          },
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite_id",
+          "revoked"
+        ],
+        "title": "VolunteerInviteRevoked"
+      },
+      "VolunteerInviteSummary": {
+        "properties": {
+          "invite_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invite Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "bound": {
+            "type": "boolean",
+            "title": "Bound",
+            "description": "True once a phone has opened the link."
+          },
+          "open_by": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Open By",
+            "description": "An unopened link ends at this time."
+          },
+          "access_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Access Until"
+          },
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invite_id",
+          "job_id",
+          "created_at",
+          "bound",
+          "open_by",
+          "access_until",
+          "revoked"
+        ],
+        "title": "VolunteerInviteSummary",
+        "description": "One volunteer link, as the organiser lists it. Never the secret or its hash."
+      },
+      "VolunteerSession": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Id"
+          },
+          "event_title": {
+            "type": "string",
+            "title": "Event Title"
+          },
+          "access_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Access Until"
+          },
+          "verification_key": {
+            "type": "string",
+            "title": "Verification Key",
+            "description": "This job's own HMAC key, unpadded URL-safe base64."
+          },
+          "token_format": {
+            "$ref": "#/components/schemas/ScanTokenFormat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "listing_id",
+          "event_title",
+          "access_until",
+          "verification_key",
+          "token_format"
+        ],
+        "title": "VolunteerSession",
+        "description": "What a volunteer's phone needs to scan: the job, its key and the end time."
+      },
       "WarningCancel": {
         "properties": {
           "reason": {
@@ -169828,7 +172793,8 @@
                 "type": "null"
               }
             ],
-            "title": "Runway"
+            "title": "Runway",
+            "description": "Runway designator such as 10, 28L or 10/28; stored upper case"
           },
           "remarks": {
             "anyOf": [
@@ -170520,7 +173486,8 @@
                 "type": "null"
               }
             ],
-            "title": "Runway"
+            "title": "Runway",
+            "description": "Runway designator such as 10, 28L or 10/28; stored upper case"
           },
           "remarks": {
             "anyOf": [
@@ -173010,6 +175977,14 @@
           "connections"
         ]
       },
+      "NewsletterStatusPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "none",
+          "pending",
+          "confirmed"
+        ]
+      },
       "NhcEditionPropertiesFamilyEnum": {
         "type": "string",
         "enum": [
@@ -173286,6 +176261,32 @@
           "trackthetropics",
           "uwyo",
           "gnca"
+        ]
+      },
+      "ScanJobCreatedPropertiesStateEnum": {
+        "type": "string",
+        "enum": [
+          "open",
+          "ended"
+        ]
+      },
+      "ScanResultPropertiesOutcomeEnum": {
+        "type": "string",
+        "enum": [
+          "admitted",
+          "duplicate",
+          "refused"
+        ]
+      },
+      "ScanResultPropertiesReasonAnyOfEnum": {
+        "type": "string",
+        "enum": [
+          "invalid_token",
+          "unknown_ticket",
+          "wrong_event",
+          "ticket_cancelled",
+          "job_ended",
+          "scanned_after_end"
         ]
       },
       "SectorOutlookItemPropertiesSourceEnum": {
@@ -173659,6 +176660,10 @@
     {
       "name": "incidents",
       "description": "Incidents: draft, open and closed incidents with a shared response timeline, notes and category checklists for an organisation (incidents entitlement, organisation-bound keys)."
+    },
+    {
+      "name": "analytics",
+      "description": "Analytics: an organisation's own daily totals and CSV export, counts only (analytics entitlement, organisation-bound key, ADR-0075)."
     },
     {
       "name": "opslog",

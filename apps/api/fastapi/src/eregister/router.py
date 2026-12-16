@@ -226,14 +226,15 @@ async def list_register_observations(
     "/observations/validate-synop",
     response_model=SynopValidationResponse,
     summary="Validate a SYNOP observation",
-    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).",
-    responses={**AUTHENTICATED},
+    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).",
+    responses={**REGISTER_RESPONSES},
 )
 async def validate_synop_observation(
     body: SynopValidationRequest,
-    _user: BrowserUser,
+    user: BrowserUser,
     register: PublicRegisterSession,
 ) -> SynopValidationResponse:
+    _require_register_access(user)
     # The station's pressure amounts (78958: owner confirmed); none if unknown.
     station = await stations.pressure_for(register, body.workbook.station_id)
     workbook = derive.apply_to_workbook(body.workbook, station)
@@ -245,7 +246,7 @@ async def validate_synop_observation(
             register, body.workbook.station_id, body.observed_at
         )
     )
-    issues, decoded = rules.validate_synop(workbook, station, history)
+    issues, decoded, want = rules.validate_synop_expected(workbook, station, history)
     if body.observed_at is not None:
         issues = [*issues, *rules.check_observation_time(workbook, body.observed_at)]
     valid = all(issue.severity != "error" for issue in issues)
@@ -254,7 +255,18 @@ async def validate_synop_observation(
         issues=issues,
         normalized=workbook,
         decoded=decoded,
-        expected_metar=None if decoded.is_nil_report else metar.text(workbook, decoded),
+        expected_metar=(
+            None
+            if want is None
+            else metar.text(
+                workbook,
+                decoded,
+                aerodrome=await registry.aerodrome_for(
+                    register, body.workbook.station_id
+                ),
+                want=want,
+            )
+        ),
     )
 
 

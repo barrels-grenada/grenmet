@@ -83,7 +83,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
 | 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Live on Cloudflare Pages, staging and production (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3060 | `@barrelsgd/web-gaa` (GAA corporate site) | Reserved (client) |
-| 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
+| 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Live on Cloudflare Pages: staging 11 Dec 2026, production 15 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd/<org>`, ADR-0079) | Reserved (Barrels product) |
 | 3063 | `@barrelsgd/web-gms-pwa` (GMS PWA) | Reserved (client) |
 | 3064 | `@barrelsgd/pwa-printix` (Printix ticket scanner PWA, `apps/pwa/printix`) | Live at `scan.barrels.gd`. Filed as a client app; Printix is now a Barrels collaboration (ADR-0064), but the port stays because ports are never renumbered |
@@ -189,7 +189,7 @@ record pointing at Pages, overriding the DigitalOcean wildcard.
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |
 
-The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way, but its projects are not created yet. Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ### Planned host changes and new hosts
 
@@ -213,8 +213,11 @@ the Status says so.
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
 | `status.barrels.gd` | Status page | — | Live 8 Dec 2026, hosted by Better Stack (DNS-only CNAME, not on the droplet); `docs/operations/status-page.md` |
+| `surface.barrels.gd` | SURFACE, the observation network (vendored `surface/`), on the home server marcus100 behind a Cloudflare Tunnel (#4083); sign-in required, plus Cloudflare Access on the whole host; tunnel connects to `127.0.0.1:8081`; staging name `surface.staging.barrels.gd` | 8081 | Prepared, not routed; `docs/operations/weather-marcus100.md` |
+| `wis2box.barrels.gd` | Local wis2box (vendored `wis2box/`), same host and tunnel; tunnel connects to `127.0.0.1:8082`; staging name `wis2box.staging.barrels.gd`; global WIS2 stays off | 8082 | Prepared, not routed; `docs/operations/weather-marcus100.md` |
+| `wis2box-incoming.barrels.gd` | Write-only MinIO S3 endpoint for eRegister on the production droplet, same host and tunnel (to `127.0.0.1:9000`), behind a Cloudflare Access service-token policy (#4083) | 9000 | Prepared, not routed; `docs/operations/weather-marcus100.md` |
 | `mail.barrels.gd` | Reserved mail name, no app | — | Reserved; redirects to the homepage (#1657) |
-| `janitor.barrels.gd` | Janitor: the cleaners' app (ADR-0079), a Barrels product for any cleaning organisation, browser-only, `apps/pwa/janitor`; the organisation is a path (`janitor.barrels.gd/<org>`) | 3061 | Built and ready for Cloudflare Pages; not live. Production and staging (`janitor.staging.barrels.gd`) redirect to the homepage at the Cloudflare edge (302) until the owner creates the Pages projects, custom domains and allowlist entries (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2891) |
+| `janitor.barrels.gd` | Janitor: the cleaners' app (ADR-0079), a Barrels product for any cleaning organisation, browser-only, `apps/pwa/janitor`; the organisation is a path (`janitor.barrels.gd/<org>`) | 3061 | Live on Cloudflare Pages: staging (`janitor.staging.barrels.gd`) since 11 Dec 2026, production since 15 Dec 2026; both are on the Cloudflare allowlist (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2891) |
 
 ### Host classes and rules
 
@@ -300,7 +303,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, csp-report, developers.
-- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
+- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor, surface, wis2box, wis2box-incoming.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.

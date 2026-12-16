@@ -30,6 +30,7 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.routing import APIRoute, iter_route_contexts
+from pydantic import SecretStr
 from sqlalchemy import Table, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,6 +53,9 @@ from src.config import settings
 from src.contacts import service as contacts_service
 from src.database import async_session_factory
 from src.events import dependencies as events_deps
+from src.events.config import events_settings
+from src.events.models import ScanJob
+from src.events.service import scan_jobs, scan_volunteers
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
 from src.hr.models import Organisation
@@ -456,6 +460,46 @@ async def events_listing(w: World) -> Params:
     shop = await _shop(w.db, w.events, apps=APPS)
     _use_tenant_org(w, shop)
     return {"listing_id": str(shop.listing_id)}
+
+
+async def events_scan_invite(w: World) -> Params:
+    shop = await _shop(w.db, w.events, apps=APPS)
+    _use_tenant_org(w, shop)
+    async with w.events() as events:
+        job = await scan_jobs.create_job(
+            events,
+            organisation_id=shop.organisation_id,
+            listing_id=shop.listing_id,
+            actor_id=shop.owner.id,
+        )
+    async with w.events() as events:
+        invite = await scan_volunteers.create_invite(
+            events,
+            organisation_id=shop.organisation_id,
+            listing_id=shop.listing_id,
+            job_id=job.job_id,
+            actor_id=shop.owner.id,
+        )
+    return {
+        "listing_id": str(shop.listing_id),
+        "job_id": str(job.job_id),
+        "invite_id": str(invite.invite_id),
+    }
+
+
+async def events_scan_job(w: World) -> Params:
+    shop = await _shop(w.db, w.events, apps=APPS)
+    _use_tenant_org(w, shop)
+    async with w.events() as events:
+        job = ScanJob(
+            listing_id=shop.listing_id,
+            organisation_id=shop.organisation_id,
+            created_by=shop.owner.id,
+        )
+        events.add(job)
+        await events.commit()
+        job_id = job.id
+    return {"listing_id": str(shop.listing_id), "job_id": str(job_id)}
 
 
 async def events_order(w: World) -> Params:
@@ -1363,11 +1407,36 @@ CASES: list[Case] = [
         control_ok=False,
     ),
     Case("GET", f"{EO}/events/{{listing_id}}/attendees", events_listing),
+    Case("GET", f"{EO}/events/{{listing_id}}/scan-log", events_listing),
     Case(
         "POST",
         f"{EO}/events/{{listing_id}}/cancel",
         events_listing,
         {"confirm": True},
+    ),
+    Case("POST", f"{EO}/events/{{listing_id}}/scan-jobs", events_listing),
+    Case("GET", f"{EO}/events/{{listing_id}}/scan-volunteer-invites", events_listing),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/volunteer-invites",
+        events_scan_invite,
+    ),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-volunteer-invites/{{invite_id}}/revoke",
+        events_scan_invite,
+    ),
+    Case(
+        "POST",
+        f"{EO}/events/{{listing_id}}/scan-jobs/{{job_id}}/end",
+        events_scan_job,
+    ),
+    Case("POST", "/events/me/scan-jobs/{job_id}/ticket-list", events_scan_job),
+    Case(
+        "POST",
+        "/events/me/scan-jobs/{job_id}/scans",
+        events_scan_job,
+        {"scans": []},
     ),
     Case("GET", f"{EO}/events/{{listing_id}}/orders", events_listing),
     Case("GET", f"{EO}/orders/{{order_id}}", events_order),
@@ -1785,6 +1854,9 @@ def test_no_domain_is_exempt() -> None:
 @pytest.fixture
 def world_setup(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(limiter, "enabled", False)
+    monkeypatch.setattr(
+        events_settings, "SCAN_SIGNING_KEY", SecretStr("matrix-scan-signing-key-01")
+    )
     flags.clear_cache()
     yield monkeypatch
     flags.clear_cache()

@@ -8,6 +8,8 @@ failed (Evidence, below). Amends ADR-0016 (a connected-app record sits beside
 the access role), ADR-0057 (the account app's Apps page becomes "Your apps and
 data") and ADR-0031 (domain manifests gain a personal-data entry). Leaves
 ADR-0017, ADR-0033, ADR-0044, ADR-0061, ADR-0065 and ADR-0066 unchanged.
+Amended 15 December 2026 by ADR-0075: analytics identity uses the Barrels user
+ID, not a per-app identifier.
 
 ## Context
 

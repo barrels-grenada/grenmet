@@ -40,3 +40,39 @@ class EventsPaymentUnavailable(AppException):
             503,
         )
         self.extra["code"] = "CARD_PAYMENT_UNAVAILABLE"
+
+
+class EventsScanUnavailable(AppException):
+    """Scan jobs are not configured on this server (no scan signing key): 503."""
+
+    def __init__(self) -> None:
+        super().__init__("Scan jobs are not available right now.", 503)
+        self.extra["code"] = "SCAN_NOT_CONFIGURED"
+
+
+class EventsGrantGone(AppException):
+    """A grant link that is unknown, expired or whose job ended: always the same 410
+    and code, so a guessed token reveals nothing. An already-used link is
+    ``EventsGrantUsed``: only the holder of the token can reach that answer."""
+
+    def __init__(
+        self, detail: str = "This link has expired or is no longer valid."
+    ) -> None:
+        super().__init__(detail, 410)
+        self.extra["code"] = "SCAN_GRANT_GONE"
+
+
+class EventsGrantUsed(AppException):
+    """The grant link was already redeemed (410, code ``SCAN_GRANT_USED``)."""
+
+    def __init__(self) -> None:
+        super().__init__("This link was already used.", 410)
+        self.extra["code"] = "SCAN_GRANT_USED"
+
+
+class EventsScanJobEnded(AppException):
+    """The Scan job has ended: its list and scans are refused and the device clears."""
+
+    def __init__(self) -> None:
+        super().__init__("This Scan job has ended.", 410)
+        self.extra["code"] = "SCAN_JOB_ENDED"

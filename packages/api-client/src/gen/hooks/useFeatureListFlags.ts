@@ -66,7 +66,7 @@ export function featureListFlagsQueryOptions(
 
 /**
  * `GET /api/v1/feature-flags/admin`
- * @description Every flag with its audience and staleness. Superuser only.
+ * @description Every flag with its audience and staleness. Superuser holding feature_flags.flags.read.
  * @summary List feature flags
  */
 export function useFeatureListFlags<

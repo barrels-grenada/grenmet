@@ -31,6 +31,8 @@ import {
 } from "@/organiser/sign-in";
 import { SignInScreen } from "@/organiser/sign-in-screen";
 import { ALERT, PAGE } from "@/organiser/styles";
+import { dropGrant, heldGrant } from "@/scan-job/grant";
+import { OPEN_PATH } from "@/scan-job/routing";
 
 type View =
   | { readonly kind: "events" }
@@ -218,7 +220,10 @@ function ConnectedOrganiser({
     if (returned.kind === "code") {
       setPhase({ kind: "choosing", organisations: null, problem: null });
       redeemSignIn(session, apiOrigin, authOrigin, returned).then((outcome) => {
-        if (outcome.ok) {
+        if (outcome.ok && heldGrant(browserSessionStorage()) !== null) {
+          // The person came here from a Scan link: back to it, now signed in.
+          navigate(OPEN_PATH);
+        } else if (outcome.ok) {
           enterOrganisations();
         } else {
           setPhase({
@@ -233,7 +238,7 @@ function ConnectedOrganiser({
     } else if (session.hasSession()) {
       enterOrganisations();
     }
-  }, [session, enterOrganisations, apiOrigin, authOrigin]);
+  }, [session, enterOrganisations, apiOrigin, authOrigin, navigate]);
 
   async function beginSignIn() {
     const attempt = browserSessionStorage();
@@ -263,6 +268,8 @@ function ConnectedOrganiser({
 
   const signOut = useCallback(async () => {
     await session.signOut();
+    // A Scan link waiting for this person's sign-in must not outlive their sign-out.
+    dropGrant(browserSessionStorage());
     // The screen leaves the signed-in view first, so Back from the next page
     // cannot show the last organiser's events.
     setPhase({ kind: "signed-out", notice: null });

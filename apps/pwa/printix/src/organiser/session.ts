@@ -3,7 +3,8 @@
 // - The access token lives in memory only and is renewed before it ends.
 // - The session token lives in this tab's sessionStorage under one key, so a
 //   reload keeps the person signed in and closing the tab ends it. The scanner
-//   stays privileged (ADR-0086): it keeps sessionStorage and the 12-hour cap.
+//   keeps sessionStorage (ADR-0086). Its sessions follow the everyday rule, and
+//   the privileged rule (12 hours) only for a privileged person (#3757).
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
 // - Nothing goes in localStorage, IndexedDB, a cache or a URL.
@@ -42,7 +43,7 @@ export interface SessionStorageLike {
   setItem: (key: string, value: string) => void;
 }
 
-/** This browser's localStorage, or null where it blocks it. Holds only the not-secret fresh-sign-in flag. */
+/** This browser's localStorage, or null where it blocks it. Holds the not-secret fresh-sign-in flag, and the volunteer screen's invite secret and device id (`src/volunteer/invite.ts`). */
 export function browserLocalStorage(): SessionStorageLike | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;

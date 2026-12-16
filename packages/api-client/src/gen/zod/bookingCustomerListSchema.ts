@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { bookingCustomerListItemSchema } from "./bookingCustomerListItemSchema.js";
+import { bookingRetentionSummarySchema } from "./bookingRetentionSummarySchema.js";
 
 /**
  * BookingCustomerList
@@ -28,4 +29,7 @@ export const bookingCustomerListSchema = z.object({
    * Customers
    */
   customers: z.array(bookingCustomerListItemSchema),
+  retention: z
+    .union([bookingRetentionSummarySchema, z.null().nullable()])
+    .optional(),
 });

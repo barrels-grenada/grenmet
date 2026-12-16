@@ -1281,6 +1281,24 @@ class BookingCustomerListItem(BaseModel):
     )
 
 
+class BookingRetentionCounts(BaseModel):
+    """Customers per retention state (counts only, never a customer)."""
+
+    new: int
+    current: int
+    at_risk: int
+    dormant: int
+    resurrected: int
+
+
+class BookingRetentionSummary(BaseModel):
+    """The headline Bookings metric (ADR-0075 decision 7): how many customers
+    are in each retention state. `total` is the sum of the counts."""
+
+    total: int
+    counts: BookingRetentionCounts
+
+
 class BookingCustomerList(BaseModel):
     """One page of the business's customers. `total` counts every match so a
     client can page with `limit` and `offset`."""
@@ -1289,6 +1307,8 @@ class BookingCustomerList(BaseModel):
     limit: int
     offset: int
     customers: list[BookingCustomerListItem]
+    #: Only when asked for with `retention=true`.
+    retention: BookingRetentionSummary | None = None
 
 
 #: Longest private customer note, after line endings are normalised.

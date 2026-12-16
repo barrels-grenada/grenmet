@@ -3,13 +3,14 @@
 Every session has an absolute lifetime, counted from the original sign-in, and an
 idle timeout, counted from its last activity:
 
-- **Privileged** sessions (staff-scope apps, apps whose members are privileged, and
+- **Privileged** sessions (staff-scope apps, privileged people on any app, and
   CMS): ``SESSION_PRIVILEGED_ABSOLUTE_HOURS`` (12) and
   ``SESSION_PRIVILEGED_IDLE_MINUTES`` (30).
 - **Ordinary** sessions (account, self-service apps): ``SESSION_EXPIRE_DAYS`` (30)
   and ``SESSION_IDLE_DAYS`` (14).
-- An app's own ``max_session_hours`` (ADR-0061) and ``max_idle_minutes`` (#3630) can
-  only shorten the absolute lifetime and the idle timeout.
+- An app's own ``max_session_hours`` (ADR-0061) and ``max_idle_minutes`` can only
+  shorten the absolute lifetime and the idle timeout. No registered app sets either
+  (owner decision, 15 Dec 2026, #3757): every app follows the two rules above.
 
 ``rotate_session`` carries ``signed_in_at`` through each refresh, so refreshing
 never extends the absolute lifetime. The idle clock is ``last_used_at``, set by
@@ -59,12 +60,10 @@ def session_policy(app_name: str | None, privileged: bool = False) -> SessionPol
     Privileged when the person is (``privileged``, stamped on the session from
     ``privileged_mfa.is_privileged``: a superuser or a holder of a privileged
     permission, in any app including the auth.barrels.gd account session), or the app
-    is a staff-scope, ``privileged_members`` or CMS app. Otherwise ordinary."""
+    is a staff-scope or CMS app. Otherwise ordinary. ``privileged_members`` is about
+    authenticator enrolment only and does not change lifetimes (#3757)."""
     app = find_app(app_name)
-    if privileged or (
-        app is not None
-        and (app.scope == "staff" or app.privileged_members or app.key == "cms")
-    ):
+    if privileged or (app is not None and (app.scope == "staff" or app.key == "cms")):
         absolute = timedelta(hours=auth_settings.SESSION_PRIVILEGED_ABSOLUTE_HOURS)
         idle = timedelta(minutes=auth_settings.SESSION_PRIVILEGED_IDLE_MINUTES)
     else:

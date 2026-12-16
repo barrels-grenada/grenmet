@@ -10,8 +10,8 @@ Follow `docs/operations/release-runbook.md`. Work reaches `dev` by PR into `dev`
 that the agent merges once CI is green and the review is clean (`/commit` step
 4). Staging promotion is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
 opens and merges the staging PR at the hourly weekday cuts, 08:17 to 17:17 Grenada,
-with `staging-smoke.yml` testing the deploy (smoke and journeys on that exact commit: only a green run marks the tree verified for production, the end-to-end testing decision (#3077); re-run on the same commit with `gh run rerun <run-id> --failed`). Production follows nightly from
-21:00 with the owner's approval; automatic rollback is on. Monitor each staging
+with `staging-smoke.yml` testing the deploy (smoke and journeys on that exact commit: only a green run marks the tree verified for production, the end-to-end testing decision (#3077); re-run on the same commit with `gh run rerun <run-id> --failed`). Production follows the owner's one daily
+approval (morning summary about 07:30 Grenada, `docs/scrum.md` → Release); automatic rollback is on. Monitor each staging
 deployment. Main merges and production publication/deployment need the owner's
 explicit authorization each time. Never bypass protection, hooks, or failing checks.
 
@@ -23,6 +23,15 @@ signed-in checks. Hold it (`PROMOTE_STAGING_HOLD=true`) or turn it off per
 `docs/operations/staging-promotion-automation.md`. Section 2 below applies only
 when the owner has turned the automation off or held it and asks for a manual
 promotion.
+
+**0. Readiness check, before any release request**
+Never ask the owner for a release until this passes (Sprint 2 retro, #3971):
+`node scripts/ops/release-readiness.mjs --version vX.Y.Z [--sha <staging sha>]`.
+It checks staging has commits production lacks, the Commit blog post and
+`docs/releases/vX.Y.Z.md` are on staging, CI is green, the `Staging Smoke` run for
+that exact sha passed smoke, journeys and verify, and no `incident` issue is open.
+Exit 0 means ready. The release request quotes its report and the Staging Smoke
+run link. On a failure, fix it first; do not ask.
 
 **1. Pre-flight**
 Start from the current `origin/dev`; never push `dev` yourself. See

@@ -98,6 +98,7 @@ const PAGES = [
   "contact/index.html",
   "terms/index.html",
   "privacy/index.html",
+  "privacy/subprocessors/index.html",
   "subscribe/status/index.html",
   // Served with status 404 by Cloudflare Pages (and Vercel) for unknown paths.
   "404.html",
@@ -656,10 +657,7 @@ test("every live app is a row that opens its own address (Install for a phone ap
       `${app.id} verb`
     );
   }
-  assert.ok(
-    rows.get("printix").includes(">Install<"),
-    "Printix, a phone app, says Install"
-  );
+  assert.ok(!rows.has("printix"), "Scan is a companion tool, never listed");
   assert.ok(!rows.has(SELF_ID), "the store does not list itself");
 });
 
@@ -1092,14 +1090,12 @@ test("the empty-category line names every empty category and no filled one", () 
 
 test("tile colours are read from the launcher, not silently neutral", () => {
   const tiles = launcherTiles();
-  assert.equal(
-    tiles.printix,
-    "green",
-    "printix is the launcher's success tile"
-  );
   assert.equal(tiles.bookings, "blue", "bookings is the launcher's info tile");
   const html = read("index.html");
-  assert.ok(html.includes('data-app-id="printix"'));
+  assert.ok(
+    !html.includes('data-app-id="printix"'),
+    "the Scan companion tool has no tile"
+  );
   assert.ok(html.includes("app-tile app-tile-green"), "green tile rendered");
   assert.ok(html.includes("app-tile app-tile-blue"), "blue tile rendered");
 });
@@ -1802,6 +1798,7 @@ test("sitemap lists exactly the indexable pages and robots.txt points to it", ()
     "https://barrels.gd/contact/",
     "https://barrels.gd/terms/",
     "https://barrels.gd/privacy/",
+    "https://barrels.gd/privacy/subprocessors/",
   ]);
   assert.ok(
     !sitemap.includes("subscribe"),
@@ -1947,6 +1944,22 @@ test("the CSP lets the site load its own favicon and images", () => {
   );
 });
 
+test("the CSP lets GA4 load its pixel images from Google Tag Manager (#3020)", () => {
+  const config = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
+  );
+  const csp = config.headers[0].headers.find(
+    (header) => header.key === "Content-Security-Policy"
+  ).value;
+  const img = directiveSources(csp, "img-src");
+  for (const origin of [
+    "https://www.googletagmanager.com",
+    "https://www.google-analytics.com",
+  ]) {
+    assert.ok(img.includes(origin), `img-src allows ${origin}`);
+  }
+});
+
 test("every page links the favicon, and the built site ships it as an ICO", () => {
   for (const page of PAGES) {
     assert.ok(
@@ -1978,7 +1991,8 @@ const BAND_GEOMETRY = [
   'height="10" rx="5" width="28" x="10" y="32" />',
 ];
 const ICON_TRANSFORM = /translate\((\d+) (\d+)\) scale\((\d+)\)/u;
-const SITE_HEADER = /<header class="site-header">[\s\S]*?<\/header>/u;
+const SITE_HEADER =
+  /<header class="site-header shared-header">[\s\S]*?<\/header>/u;
 const MARK_BAR_CLASS = /class="brand-mark-bar"/gu;
 const MARK_BAND_CLASS = /class="brand-mark-band"/gu;
 const MARK_BAR_RULE = /\.brand-mark-bar \{\s*fill: var\(--barrels-mark-bar\);/u;
@@ -2211,7 +2225,16 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
       header.includes('<span class="wordmark">Barrels</span'),
       `${page} wordmark`
     );
-    assert.ok(header.includes("Grenada, West Indies"), `${page} location`);
+    assert.ok(
+      header.includes('class="shared-header-grid"'),
+      `${page} shared header app grid`
+    );
+    assert.ok(
+      header.includes(
+        '<a class="shared-header-signin" href="https://account.barrels.gd">Sign in</a>'
+      ),
+      `${page} shared header Sign in`
+    );
   }
   // The bars follow the theme: outer bars the text colour, middle the blue.
   assert.match(css, MARK_BAR_RULE);
@@ -2219,17 +2242,10 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
   assert.match(css, WORDMARK_RULE);
 });
 
-const LOCATION_NOWRAP = /\.location \{[^}]*white-space: nowrap;/u;
-const LOCATION_HIDDEN_BELOW_48REM =
-  /@media \(max-width: 48rem\) \{\s*\.location,\s*\.brand-divider \{\s*display: none;/u;
-
-test("the header label stays on one line and steps aside below 48rem; the search field uses the brand tokens", () => {
+test("the search field uses the brand tokens and drops native search styling", () => {
   const css = read("style.css");
-  assert.match(css, LOCATION_NOWRAP);
-  assert.match(css, LOCATION_HIDDEN_BELOW_48REM);
   const field = declarationsFor(css, ".store-search input");
   const value = (prop) => field.find((d) => d.prop === prop)?.value;
-  // Native search styling is off, so the field is not a bare browser box.
   assert.equal(value("appearance"), "none");
   assert.equal(value("color-scheme"), "light dark");
   assert.equal(value("background-color"), "var(--barrels-ground)");
@@ -2606,7 +2622,6 @@ const PHONE = "not all and (min-width: 640px)";
 const PHONE_HEADER = "not all and (min-width: 36rem)";
 const PHONE_NARROW = "not all and (min-width: 22.5rem)";
 const MEDIA_REM = /min-width: ([\d.]+)rem/u;
-const REM_LENGTH = /^([\d.]+)rem$/u;
 const CARD_OPEN = ".privacy-card:not([hidden])";
 const TOUCH_TARGET_PX = 44;
 
@@ -2704,6 +2719,7 @@ test("prompt buttons are 44px targets, equal in weight, with a focus ring", () =
 
 // Phone header (#2695): brand and Sign in on the first row, the other links
 // in one row beneath, and no empty band before the page.
+const MAIN_NAV = /<nav aria-label="Main">[\s\S]*?<\/nav>/u;
 const NAV_LINK = /<li><a href="[^"]+">([^<]+)<\/a><\/li>/gu;
 
 test("phone header is two tight rows with Sign in drawn at the top right", () => {
@@ -2716,37 +2732,38 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
     0,
     "no gap between the two rows"
   );
-  const signIn = declarations(header, ".site-header .nav-list li:last-child");
-  assert.deepEqual(
-    [signIn.position, signIn.top, signIn.right],
-    ["absolute", "0", "0"]
+  assert.equal(
+    declarations(header, ".shared-header-actions").order,
+    "2",
+    "the grid button and Sign in sit on the brand's row"
   );
-  for (const selector of [".site-header .brand", ".site-header .nav-list a"])
-    assert.ok(
-      pixels(declarations(header, selector)["min-height"], tokens) >=
-        TOUCH_TARGET_PX,
-      `${selector} is a 44px target`
-    );
-  // Sign in is out of the flow, so the brand keeps its room: a rem length
-  // (it grows with the text) of at least "Sign in" plus the gap, about 67px.
-  // With less room than that the word wraps under the mark.
+  assert.equal(declarations(header, ".site-header nav").order, "3");
   const brand = declarations(header, ".site-header .brand");
-  const reserve = Number(brand["padding-inline-end"]?.match(REM_LENGTH)?.[1]);
-  assert.ok(reserve >= 4, `the brand reserves ${reserve}rem for Sign in`);
-  assert.equal(brand["flex-wrap"], "wrap");
   assert.equal(brand["min-width"], "0");
+  assert.equal(
+    brand["min-height"],
+    "2.75rem",
+    "the home link is a 44px target"
+  );
+  assert.ok(
+    pixels(
+      declarations(header, ".site-header .nav-list a")["min-height"],
+      tokens
+    ) >= TOUCH_TARGET_PX,
+    "header links are 44px targets"
+  );
   assert.ok(
     declarations(header, ".site-header a:focus-visible")["outline-offset"],
     "header links keep a focus ring that fits the tight rows"
   );
   // The rule relies on Sign in being the last link, on every page.
   for (const page of PAGES) {
-    const names = [...read(page).match(SITE_HEADER)[0].matchAll(NAV_LINK)].map(
-      ([, name]) => name
-    );
+    const names = [
+      ...read(page).match(SITE_HEADER)[0].match(MAIN_NAV)[0].matchAll(NAV_LINK),
+    ].map(([, name]) => name);
     assert.deepEqual(
       names,
-      ["Search apps", "Work with us", "Contact", "Sign in"],
+      ["Search apps", "Work with us", "Contact"],
       `${page} header links`
     );
   }
@@ -2758,7 +2775,8 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
   assert.ok(
     !elsewhere.some(
       (rule) =>
-        rule.selector.includes(".nav-list li:last-child") ||
+        (rule.selector.includes(".shared-header-actions") &&
+          rule.body.includes("position")) ||
         (rule.selector.includes(".brand") &&
           rule.body.includes("padding-inline-end"))
     ),
@@ -2771,9 +2789,9 @@ test("the narrowest phones step the second header row down to the 14px body size
   const rules = cssRules(read("style.css"));
   const links = declarations(
     mediaRules(rules, PHONE_NARROW),
-    ".site-header .nav-list li:not(:last-child) a"
+    ".site-header .nav-list a"
   );
-  // Only the size changes, and Sign in (the last link) is left out.
+  // Only the size changes.
   assert.deepEqual(Object.keys(links), ["font-size"]);
   const size = pixels(links["font-size"], tokens);
   assert.equal(size, pixels("var(--font-size-body)", tokens));
@@ -3112,4 +3130,75 @@ test("a browser opt-out signal blocks Accept and stores nothing", async () => {
     },
     { navigator: { globalPrivacyControl: true } }
   );
+});
+
+// #3998 (ADR-0075 decision 10): one public page says Barrels never sells
+// personal data and lists the subprocessors, linked from the popup and footer.
+const NEVER_SELLS_PAGE = "privacy/subprocessors/index.html";
+const NEVER_SELLS_PATH = "/privacy/subprocessors/";
+const SUBPROCESSOR_LIST = /<ul id="subprocessors">([\s\S]*?)<\/ul>/u;
+const STRONG_NAME = /<strong>([^<]+)<\/strong>/gu;
+
+test("the never-sells page states the promise and is linked from the popup, footer and policy", () => {
+  const html = read(NEVER_SELLS_PAGE);
+  const text = html.replace(WHITESPACE_RUN, " ");
+  assert.equal((html.match(H1_TAG) ?? []).length, 1);
+  assert.ok(text.includes("Barrels never sells personal data"));
+  for (const page of ["index.html", "privacy/index.html", NEVER_SELLS_PAGE]) {
+    const built = read(page);
+    assert.ok(
+      built.match(FOOTER)?.[0].includes(`href="${NEVER_SELLS_PATH}"`),
+      `${page} footer links the page`
+    );
+    assert.match(
+      built,
+      new RegExp(
+        `<section[^>]*id="analytics-settings"[\\s\\S]*?href="${NEVER_SELLS_PATH}"`,
+        "u"
+      ),
+      `${page} popup links the page`
+    );
+  }
+  assert.ok(read("privacy/index.html").includes(`href="${NEVER_SELLS_PATH}"`));
+});
+
+test("the subprocessor list covers every third party the site loads", () => {
+  const listed = [
+    ...(read(NEVER_SELLS_PAGE).match(SUBPROCESSOR_LIST)?.[1] ?? "").matchAll(
+      STRONG_NAME
+    ),
+  ].map(([, name]) => name);
+  assert.ok(listed.length > 0, "list is present");
+  const csp = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
+  ).headers[0].headers.find(
+    ({ key }) => key === "Content-Security-Policy"
+  ).value;
+  const GOOGLE_HOSTS = [
+    "google-analytics.com",
+    "googletagmanager.com",
+    "www.google.com",
+  ];
+  const CLOUDFLARE_HOSTS = ["cloudflare.com", "cloudflareinsights.com"];
+  const operatorFor = (host) => {
+    if (GOOGLE_HOSTS.some((suffix) => host.endsWith(suffix))) return "Google";
+    if (CLOUDFLARE_HOSTS.some((suffix) => host.endsWith(suffix)))
+      return "Cloudflare";
+    return null;
+  };
+  for (const host of hostsIn(csp)) {
+    const operator = operatorFor(host);
+    if (operator)
+      assert.ok(listed.includes(operator), `${host} needs ${operator} listed`);
+  }
+  // Used elsewhere in Barrels and named in the privacy policy.
+  for (const name of [
+    "PostHog",
+    "Sentry",
+    "Stripe",
+    "WiPay",
+    "Resend",
+    "DigitalOcean",
+  ])
+    assert.ok(listed.includes(name), `${name} listed`);
 });

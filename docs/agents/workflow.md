@@ -61,6 +61,10 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - Run `pnpm guardrails:fast` (about 3 s; `--all`, `--dry-run`): it runs only the
   checks the diff touches, the same ones CI runs (env reference, ADR index,
   API routes, portfolio map, AGENTS.md chain and Codex byte budget, blast radius).
+- Run `pnpm verify:changed --dry-run` to list the gates the diff needs, then run
+  the matching ones, including the Web Apps build and type-check for any
+  `apps/web` or `packages` change, and scan the touched files for secrets (fake
+  values as `wipay-test-api-key-01`). These are the two most frequent first-run CI failures.
 - Optional scope check before opening the PR: `node scripts/agents/scope-judge.mjs
   <issue> [--branch <name>] [--allow <prefix>]` lists the changed paths that fall
   outside the areas the issue names (another domain, app or package, or an
@@ -195,6 +199,32 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
 - Owner-merge PRs: `land.mjs` prints `OWNER-MERGE` and refuses. Give the owner
   `gh pr merge <n> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>`.
 
+**Agents act on GitHub as the App `barrels-factory`, not as the owner
+(ADR-0084, #3985).** On a machine that has the App key, run every PR, comment,
+issue and merge into `dev` through `scripts/agents/gh-as-app` instead of bare
+`gh`: `scripts/agents/gh-as-app pr create ...`,
+`scripts/agents/gh-as-app pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`.
+It mints a one-hour installation token (`scripts/agents/app-token.mjs`), caches
+it at `~/.cache/grenmet-factory/` (mode 0600, reused until 5 minutes before
+expiry) and runs `gh` with it. With no key it warns on stderr and runs plain
+`gh` with the owner's login. Inline `GH_TOKEN=$(node scripts/agents/app-token.mjs) gh ...`
+also works, but the hook refuses a `GH_TOKEN=` prefix on some shapes, so prefer
+the wrapper. Once the owner applies the `dev` ruleset, GitHub requires the
+owner's review for every owner-merge path (`.github/CODEOWNERS` lists them), so
+an App-authored PR that touches one cannot merge until the owner does.
+- **Rollback:** `export GRENMET_FACTORY_APP=off` (the wrapper then uses plain
+  `gh`), or delete the cache (`rm -r ~/.cache/grenmet-factory`) to force a fresh
+  token, or move the key away (`~/.config/grenmet-factory/barrels-factory.pem`)
+  and every caller falls back to the owner's `gh` login. If the App is
+  suspended, agents fall back the same way with a warning.
+- **Key rotation:** in the App settings (organisation, Developer settings) the
+  owner generates a new private key, writes it to
+  `~/.config/grenmet-factory/barrels-factory.pem` (mode 0600, outside every repo,
+  never printed or committed), deletes the old key in the App settings, then
+  runs `rm -r ~/.cache/grenmet-factory`. Do this at once if a key or token
+  leaks; a leaked token also dies within the hour. The same file pair is copied
+  to the Marcus200 account by the owner.
+
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 
@@ -208,16 +238,17 @@ one home for that schedule. Scheduled workflows run from the default branch,
 
 | Copy | Schedule (Grenada, UTC-4) | Runs today? |
 | --- | --- | --- |
-| `main` | 09:17 cut, 09:47 and 10:17 backups, 17:17 cut; every day | Yes |
-| `dev` | Hourly at :17, 08:17 to 17:17, Monday to Friday | From the next production release |
+| `main` | Hourly at :17, 08:17 to 17:17, Monday to Friday (owner, 15 Dec 2026) | Yes |
+| `dev` | Same | Same |
 
 Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
 auto-merge; only when the owner has turned it off or held it and asks for a
 manual promotion does the `release` skill (section 2) apply.
-Production ships nightly with the owner's approval; `staging → main`, releases
-and deploys need separate explicit authorization (`docs/scrum.md`).
+Production ships on the owner's one approval a day (a release candidate summary
+at about 07:30 Grenada, answered yes or no; `docs/scrum.md` → Release);
+`staging → main`, releases and deploys need separate explicit authorization (`docs/scrum.md`).
 
 ### File groups
 
@@ -352,6 +383,26 @@ most 10 lines to the log (branch, head SHA, PR, done, next, open decisions).
 - A rule that must hold every time belongs in a hook or a test, not prose.
 - `scripts/guardrails/check-agent-config.test.mjs` checks every chain fits the
   Codex `project_doc_max_bytes` in `.codex/config.toml`.
+
+## Model routing and session cap
+
+- Builders and code reviews run on Sonnet, security reviews on Opus, docs and
+  reading tasks on Haiku. Fable (design) is paused until 21 Dec 2026.
+- A lead or builder hands off to a fresh session after about 400k tokens (the
+  Switchboard token column): write the hand-back or `SESSION_LOG.md` entry first.
+
+## Commands the guard hooks reject
+
+| Rejected | Allowed form |
+| --- | --- |
+| `gh pr merge` chained with another git or gh command | `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>` alone in its command |
+| `git push origin dev` (also `staging`, `main`, tags, remote deletes) | push the task branch, open a PR into `dev` |
+| `git reset --hard`, `git clean`, `git stash`, `git branch -D`, force-push | edit the change back by hand; new commit instead of a rewrite |
+| tests, builds, installs, lint, commits or pushes run bare | `~/.local/bin/heavy <command>`, one at a time |
+| `pgrep -f "<pattern>"` wait loop (matches its own command line) | `wait $pid`, `tail --pid=$pid -f /dev/null`, or wait on an output file |
+| `gh api graphql` with "merge" in the query, or an unreadable query (`--input`, from a file) | `gh pr merge` in the allowed form above |
+| `gh api` writes to PR endpoints, `gh pr edit --base` chained with a merge | `gh pr` subcommands, one per command |
+| Editing `.env*`, `packages/api-client/src/gen/`, hooks, settings | regenerate with `pnpm generate:api-client`; hooks and settings are owner edits |
 
 ## Hooks
 

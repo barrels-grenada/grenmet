@@ -16,6 +16,14 @@
       "audit_reads": false,
       "description": "Read absentee reports across a department"
     },
+    "analytics.dashboard.view": {
+      "binding": "organisation",
+      "entitlement": "analytics",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Analytics: see the organisation's own daily totals and export them"
+    },
     "app.account.access": {
       "binding": "global",
       "entitlement": "app",
@@ -1264,6 +1272,14 @@
       "audit_reads": false,
       "description": "Record manual refunds of outlet tickets and refund online orders, including the refund of an order cancel (cancelling an order is events.orders.cancel)"
     },
+    "events.scans.audit": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download the scan log of the organisation's events (who was admitted, when, by which Scan job)"
+    },
     "events.settlement.view": {
       "binding": "organisation",
       "entitlement": "events",
@@ -1288,13 +1304,37 @@
       "audit_reads": false,
       "description": "Sell tickets for cash at the outlet and run your own till"
     },
+    "feature_flags.flags.delete": {
+      "binding": "global",
+      "entitlement": "feature_flags",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete a feature flag"
+    },
+    "feature_flags.flags.read": {
+      "binding": "global",
+      "entitlement": "feature_flags",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List feature flags, see their audience rules, stale list and change history"
+    },
+    "feature_flags.flags.write": {
+      "binding": "global",
+      "entitlement": "feature_flags",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create feature flags and change their audience, switch and metadata"
+    },
     "feature_flags.manage": {
       "binding": "global",
       "entitlement": "feature_flags",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Create, change and delete feature flags and their audience rules"
+      "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
     },
     "gmsdash.access.review": {
       "binding": "global",
@@ -2730,6 +2770,9 @@
       "description": "Barrels admin console: platform health, logs, API key reads and feature flags",
       "keys": [
         "app.barrels-admin.access",
+        "feature_flags.flags.delete",
+        "feature_flags.flags.read",
+        "feature_flags.flags.write",
         "feature_flags.manage",
         "organisations.api_keys.read",
         "platform.health.read",

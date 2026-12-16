@@ -922,7 +922,7 @@
         },
         deleteItem(item) {
           this.loading = true;
-          axios.get('delete/?id='+item.id).then(data => {
+          axios.post('delete/?id='+item.id).then(data => {
             // this.updateTable();
             // this.loading = false; // note: this is redundant as loading is already set to false in updateTable
           }).finally(() => {
@@ -932,7 +932,7 @@
         // to delete the combine xlsx file
         deleteCombineItem(item) {
           this.loading = true;
-          axios.get('delete/?id=combine-'+item.id).then(data => {
+          axios.post('delete/?id=combine-'+item.id).then(data => {
             this.updateCombineTable();
             this.loading = false;
           });

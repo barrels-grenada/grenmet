@@ -1,0 +1,34 @@
+{
+  "app": "bookings",
+  "stagingOrigin": "https://bookings.staging.barrels.gd",
+  "flows": [
+    {
+      "id": "storefront",
+      "name": "Public storefront",
+      "steps": [
+        { "action": "goto", "path": "/", "label": "Open the storefront" },
+        {
+          "action": "expect",
+          "selector": "main",
+          "label": "Storefront is visible"
+        }
+      ]
+    },
+    {
+      "id": "studio-signin-redirect",
+      "name": "Studio sign-in redirect",
+      "steps": [
+        {
+          "action": "goto",
+          "path": "/studio",
+          "label": "Open the studio signed out"
+        },
+        {
+          "action": "expect",
+          "urlContains": "returnTo",
+          "label": "Sent to sign in"
+        }
+      ]
+    }
+  ]
+}

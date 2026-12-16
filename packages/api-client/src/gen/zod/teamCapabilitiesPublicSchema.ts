@@ -23,4 +23,8 @@ export const teamCapabilitiesPublicSchema = z.object({
    * Is Admin Or Owner
    */
   is_admin_or_owner: z.boolean(),
+  /**
+   * Can Scan Doors
+   */
+  can_scan_doors: z.boolean(),
 });

@@ -28,7 +28,7 @@ describe("bookings account control", () => {
     render(await AccountControl({}));
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      "/signin?returnTo=%2F"
+      "/auth/start?returnTo=%2F"
     );
     expect(screen.queryByRole("button")).toBeNull();
   });

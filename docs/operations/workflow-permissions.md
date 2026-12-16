@@ -35,9 +35,10 @@ merged, and they do not prevent the forged check from appearing.
    The test is a guardrail for honest changes. The branch under attack can
    edit or delete the test itself.
 2. **CODEOWNERS (review routing at merge time).** `/.github/` and
-   `/scripts/guardrails/` are owned by the owner. The rulesets do not require
-   code-owner review (`require_code_owner_review: false`), so this routes a
-   review request but blocks nothing.
+   `/scripts/guardrails/` are owned by the owner. The `dev` ruleset requires
+   code-owner review once the owner applies it (ADR-0084; the owner is the only
+   bypass, the agent App is not), so an agent cannot merge an owner-merge path.
+   The `staging` and `main` rulesets still only route a review request.
 3. **Require workflows to pass (owner step, below).** The result then comes
    from the workflow file on the base branch, not from a name a branch claims.
    This is the only layer that works against a hostile branch.

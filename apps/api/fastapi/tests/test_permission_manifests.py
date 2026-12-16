@@ -309,7 +309,9 @@ async def test_a_partly_seeded_role_is_topped_up_when_its_module_returns(
     await seed_permissions_and_roles_async(
         db_async, catalogue=permission_catalogue(_without("feature_flags"))
     )
-    assert (await _role_keys(db_async))[role_name] == bundle - {missing}
+    assert (await _role_keys(db_async))[role_name] == bundle - {
+        k for k in bundle if k.startswith("feature_flags.")
+    }
     assert await db_async.get(SetupStep, marker) is not None
 
     await seed_permissions_and_roles_async(db_async)
@@ -359,7 +361,9 @@ async def test_the_sync_seeder_tops_up_a_partly_seeded_role_when_its_module_retu
             seed_permissions_and_roles(
                 session, catalogue=permission_catalogue(_without("feature_flags"))
             )
-            assert _role_keys_sync(session)[role_name] == bundle - {missing}
+            assert _role_keys_sync(session)[role_name] == bundle - {
+                k for k in bundle if k.startswith("feature_flags.")
+            }
             assert session.get(SetupStep, marker) is not None
 
             seed_permissions_and_roles(session)

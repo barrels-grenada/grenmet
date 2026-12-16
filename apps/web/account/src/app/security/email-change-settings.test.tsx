@@ -12,15 +12,6 @@ vi.mock("@/app/delete-account/actions", () => ({
 }));
 vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
 
-// jsdom has no layout: the one-time-code input calls elementFromPoint when it is
-// focused (autoFocus), so give it a stub. Not an app behaviour.
-if (!("elementFromPoint" in document)) {
-  Object.defineProperty(document, "elementFromPoint", {
-    configurable: true,
-    value: () => null,
-  });
-}
-
 const TELL_OLD_ADDRESS = /We will email old@example\.com to tell it/u;
 const STAY_SIGNED_IN = /you stay signed in here/u;
 const OLD_EMAIL = "old@example.com";

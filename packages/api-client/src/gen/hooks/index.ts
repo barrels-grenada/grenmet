@@ -10,6 +10,23 @@ export {
   almanacGetTidesQueryOptions,
   useAlmanacGetTides,
 } from "./useAlmanacGetTides.js";
+export type { AnalyticsOrgDashboardQueryKey } from "./useAnalyticsOrgDashboard.js";
+export {
+  analyticsOrgDashboardQueryKey,
+  analyticsOrgDashboardQueryOptions,
+  useAnalyticsOrgDashboard,
+} from "./useAnalyticsOrgDashboard.js";
+export type { AnalyticsOrgExportQueryKey } from "./useAnalyticsOrgExport.js";
+export {
+  analyticsOrgExportQueryKey,
+  analyticsOrgExportQueryOptions,
+  useAnalyticsOrgExport,
+} from "./useAnalyticsOrgExport.js";
+export {
+  analyticsOrgSetDashboardSwitchMutationKey,
+  analyticsOrgSetDashboardSwitchMutationOptions,
+  useAnalyticsOrgSetDashboardSwitch,
+} from "./useAnalyticsOrgSetDashboardSwitch.js";
 export type { AuditGetHistoryQueryKey } from "./useAuditGetHistory.js";
 export {
   auditGetHistoryQueryKey,
@@ -32,6 +49,11 @@ export {
   authAcceptSuperuserInvitationMutationOptions,
   useAuthAcceptSuperuserInvitation,
 } from "./useAuthAcceptSuperuserInvitation.js";
+export {
+  authAccountEmailCodeLinkMutationKey,
+  authAccountEmailCodeLinkMutationOptions,
+  useAuthAccountEmailCodeLink,
+} from "./useAuthAccountEmailCodeLink.js";
 export {
   authAccountEmailCodeStartMutationKey,
   authAccountEmailCodeStartMutationOptions,
@@ -360,6 +382,12 @@ export {
   authGetMyUsernameQueryOptions,
   useAuthGetMyUsername,
 } from "./useAuthGetMyUsername.js";
+export type { AuthGetNewsletterQueryKey } from "./useAuthGetNewsletter.js";
+export {
+  authGetNewsletterQueryKey,
+  authGetNewsletterQueryOptions,
+  useAuthGetNewsletter,
+} from "./useAuthGetNewsletter.js";
 export type { AuthGetOnboardingStatusQueryKey } from "./useAuthGetOnboardingStatus.js";
 export {
   authGetOnboardingStatusQueryKey,
@@ -504,6 +532,21 @@ export {
   authLogoutSessionMutationOptions,
   useAuthLogoutSession,
 } from "./useAuthLogoutSession.js";
+export {
+  authNewsletterConfirmMutationKey,
+  authNewsletterConfirmMutationOptions,
+  useAuthNewsletterConfirm,
+} from "./useAuthNewsletterConfirm.js";
+export {
+  authNewsletterPreviewMutationKey,
+  authNewsletterPreviewMutationOptions,
+  useAuthNewsletterPreview,
+} from "./useAuthNewsletterPreview.js";
+export {
+  authNewsletterSubscribeMutationKey,
+  authNewsletterSubscribeMutationOptions,
+  useAuthNewsletterSubscribe,
+} from "./useAuthNewsletterSubscribe.js";
 export type { AuthPasskeyEligibilityQueryKey } from "./useAuthPasskeyEligibility.js";
 export {
   authPasskeyEligibilityQueryKey,
@@ -660,6 +703,11 @@ export {
   authSuperuserInvitationCodeMutationOptions,
   useAuthSuperuserInvitationCode,
 } from "./useAuthSuperuserInvitationCode.js";
+export {
+  authSwitchNewsletterMutationKey,
+  authSwitchNewsletterMutationOptions,
+  useAuthSwitchNewsletter,
+} from "./useAuthSwitchNewsletter.js";
 export {
   authTwofaActivateMutationKey,
   authTwofaActivateMutationOptions,
@@ -2339,6 +2387,11 @@ export {
   useEventsListVerificationCases,
 } from "./useEventsListVerificationCases.js";
 export {
+  eventsOpenScanVolunteerMutationKey,
+  eventsOpenScanVolunteerMutationOptions,
+  useEventsOpenScanVolunteer,
+} from "./useEventsOpenScanVolunteer.js";
+export {
   eventsOpenThreadMutationKey,
   eventsOpenThreadMutationOptions,
   useEventsOpenThread,
@@ -2358,6 +2411,21 @@ export {
   eventsOrgCancelOrderMutationOptions,
   useEventsOrgCancelOrder,
 } from "./useEventsOrgCancelOrder.js";
+export {
+  eventsOrgCreateScanJobMutationKey,
+  eventsOrgCreateScanJobMutationOptions,
+  useEventsOrgCreateScanJob,
+} from "./useEventsOrgCreateScanJob.js";
+export {
+  eventsOrgCreateScanVolunteerInviteMutationKey,
+  eventsOrgCreateScanVolunteerInviteMutationOptions,
+  useEventsOrgCreateScanVolunteerInvite,
+} from "./useEventsOrgCreateScanVolunteerInvite.js";
+export {
+  eventsOrgEndScanJobMutationKey,
+  eventsOrgEndScanJobMutationOptions,
+  useEventsOrgEndScanJob,
+} from "./useEventsOrgEndScanJob.js";
 export type { EventsOrgGetOrderQueryKey } from "./useEventsOrgGetOrder.js";
 export {
   eventsOrgGetOrderQueryKey,
@@ -2376,6 +2444,12 @@ export {
   eventsOrgListOrdersQueryOptions,
   useEventsOrgListOrders,
 } from "./useEventsOrgListOrders.js";
+export type { EventsOrgListScanVolunteerInvitesQueryKey } from "./useEventsOrgListScanVolunteerInvites.js";
+export {
+  eventsOrgListScanVolunteerInvitesQueryKey,
+  eventsOrgListScanVolunteerInvitesQueryOptions,
+  useEventsOrgListScanVolunteerInvites,
+} from "./useEventsOrgListScanVolunteerInvites.js";
 export {
   eventsOrgRecordManualPaymentMutationKey,
   eventsOrgRecordManualPaymentMutationOptions,
@@ -2387,10 +2461,26 @@ export {
   useEventsOrgRefundOrder,
 } from "./useEventsOrgRefundOrder.js";
 export {
+  eventsOrgRevokeScanVolunteerInviteMutationKey,
+  eventsOrgRevokeScanVolunteerInviteMutationOptions,
+  useEventsOrgRevokeScanVolunteerInvite,
+} from "./useEventsOrgRevokeScanVolunteerInvite.js";
+export type { EventsOrgScanLogQueryKey } from "./useEventsOrgScanLog.js";
+export {
+  eventsOrgScanLogQueryKey,
+  eventsOrgScanLogQueryOptions,
+  useEventsOrgScanLog,
+} from "./useEventsOrgScanLog.js";
+export {
   eventsPostponeEventMutationKey,
   eventsPostponeEventMutationOptions,
   useEventsPostponeEvent,
 } from "./useEventsPostponeEvent.js";
+export {
+  eventsRedeemScanGrantMutationKey,
+  eventsRedeemScanGrantMutationOptions,
+  useEventsRedeemScanGrant,
+} from "./useEventsRedeemScanGrant.js";
 export {
   eventsRefundTicketMutationKey,
   eventsRefundTicketMutationOptions,
@@ -2436,6 +2526,16 @@ export {
   eventsSaveListingMutationOptions,
   useEventsSaveListing,
 } from "./useEventsSaveListing.js";
+export {
+  eventsScanSyncMutationKey,
+  eventsScanSyncMutationOptions,
+  useEventsScanSync,
+} from "./useEventsScanSync.js";
+export {
+  eventsScanTicketListMutationKey,
+  eventsScanTicketListMutationOptions,
+  useEventsScanTicketList,
+} from "./useEventsScanTicketList.js";
 export {
   eventsSellOutletTicketsMutationKey,
   eventsSellOutletTicketsMutationOptions,

@@ -411,17 +411,17 @@ def test_every_other_registered_app_defaults_to_the_unchanged_behaviour():
         assert app.privileged_members is (app.key == "barrels-admin"), app.key
 
 
-def test_shopkeeper_has_the_session_cap_and_email_code_only():
+def test_shopkeeper_has_no_session_cap_and_email_code_only():
     shopkeeper = apps.get_app("shopkeeper")
-    assert shopkeeper.max_session_hours == 24  # #3630: at most a day
-    assert shopkeeper.max_idle_minutes == 240
+    assert shopkeeper.max_session_hours is None  # #3757: the everyday rule
+    assert shopkeeper.max_idle_minutes is None
     assert shopkeeper.require_authenticator is False
     assert shopkeeper.methods == frozenset({"email_code"})
 
 
 def test_printix_has_the_three_safeguards_switched_on():
     printix = apps.get_app("ticketing")
-    assert printix.max_session_hours == 12
+    assert printix.max_session_hours is None  # everyday rule (#3757)
     assert printix.require_authenticator is True
     assert printix.privileged_members is True
 
@@ -700,7 +700,7 @@ async def test_a_new_address_is_refused_before_an_account_exists_and_the_code_is
     assert again.status_code == 403
 
 
-# --- Printix switch-on (max_session_hours=12, require_authenticator, privileged_members)
+# --- Printix switch-on (require_authenticator, privileged_members for enrolment)
 
 TICKETING_BASE = "/api/v1/auth/apps/ticketing"
 
@@ -720,7 +720,7 @@ async def printix_code_sign_in(client, email: str, totp_code: str | None = None)
 
 
 @pytest.mark.usefixtures("roles")
-async def test_printix_sessions_are_capped_at_twelve_hours(
+async def test_printix_sessions_get_the_everyday_lifetime(
     async_client, db_async, clock
 ):
     user = await make_user(db_async)
@@ -736,7 +736,7 @@ async def test_printix_sessions_are_capped_at_twelve_hours(
     row = await stored(db_async, response.json()["session_token"])
     assert row.app_name == "ticketing"
     assert row.signed_in_at == signed_in
-    assert row.expires_at == signed_in + timedelta(hours=12)
+    assert row.expires_at == signed_in + timedelta(days=30)
 
 
 @pytest.mark.usefixtures("roles")
@@ -811,16 +811,16 @@ def test_salesbus_is_a_public_client_with_everyday_session_lengths():
     # The scanner is switched below (#3753).
 
 
-def test_the_scanner_is_a_public_client_that_stays_privileged():
+def test_the_scanner_is_a_public_client_with_an_authenticator():
     """#3753 (ADR-0086 step 2): a public client with exact return addresses, and
-    every privileged rule kept: 12 hours, an authenticator, app scope (a public
+    an authenticator, the everyday session rule (#3757), app scope (a public
     client can never be staff scope: test_public_client_registration_rules)."""
     scanner = apps.get_app("ticketing")
     assert scanner.public_client is True
     assert scanner.sso is True
     assert scanner.client_secret == ""
     assert scanner.scope == "app"
-    assert scanner.max_session_hours == 12
+    assert scanner.max_session_hours is None  # everyday rule (#3757)
     assert scanner.require_authenticator is True
     assert scanner.privileged_members is True
     assert set(scanner.redirect_uris) == {
@@ -843,16 +843,16 @@ def test_scanner_return_address_follows_its_own_url_and_local_is_dev_only(
     )
 
 
-def test_shopkeeper_is_a_public_client_that_has_the_day_cap():
+def test_shopkeeper_is_a_public_client_without_a_session_cap():
     """#3749 (ADR-0086 step 2): registered for the PKCE handoff with exact return
-    addresses; 24 hours at most and 4 idle (#3630)."""
+    addresses; no per-app cap (#3757)."""
     shopkeeper = apps.get_app("shopkeeper")
     assert shopkeeper.public_client is True
     assert shopkeeper.sso is True
     assert shopkeeper.client_secret == ""
     assert shopkeeper.scope == "app"
-    assert shopkeeper.max_session_hours == 24  # #3630: at most a day
-    assert shopkeeper.max_idle_minutes == 240
+    assert shopkeeper.max_session_hours is None
+    assert shopkeeper.max_idle_minutes is None
     assert set(shopkeeper.redirect_uris) == {
         "https://shopkeeper.barrels.gd/",
         "http://localhost:3043/",
@@ -873,16 +873,16 @@ def test_shopkeeper_return_address_follows_its_own_url_and_local_is_dev_only(
     )
 
 
-def test_janitor_is_a_public_client_that_has_the_day_cap():
-    """#3751 (ADR-0086 step 2): a public client with exact return addresses; 24 hours
-    at most and 4 idle (#3630)."""
+def test_janitor_is_a_public_client_without_a_session_cap():
+    """#3751 (ADR-0086 step 2): a public client with exact return addresses; no
+    per-app session cap (#3757)."""
     janitor = apps.get_app("janitor")
     assert janitor.public_client is True
     assert janitor.sso is True
     assert janitor.client_secret == ""
     assert janitor.scope == "app"
-    assert janitor.max_session_hours == 24  # #3630: at most a day
-    assert janitor.max_idle_minutes == 240
+    assert janitor.max_session_hours is None
+    assert janitor.max_idle_minutes is None
     assert set(janitor.redirect_uris) == {
         "https://janitor.barrels.gd/",
         "http://localhost:3061/",
@@ -970,4 +970,4 @@ async def test_scanner_handoff_needs_pkce_and_an_authenticator_checked_at_sign_i
     assert ok.status_code == 200, ok.text
     row = await stored(db_async, ok.json()["session_token"])
     assert row.app_name == "ticketing"
-    assert row.expires_at - row.created_at <= timedelta(hours=12, minutes=1)
+    assert row.expires_at == row.signed_in_at + timedelta(days=30)

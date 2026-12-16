@@ -64,13 +64,19 @@ def _prior_delivered(result: object) -> set[str]:
     return {str(hook_id) for hook_id in delivered if hook_id is not None}
 
 
+#: Client-level timeout for webhook POSTs; ``pinned_post`` also sets 10 s per request.
+WEBHOOK_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=10.0, write=10.0, pool=5.0)
+
+
 def _new_webhook_client() -> httpx.AsyncClient:
     """The client for CAP webhook POSTs: no redirects, no proxy or netrc from the environment.
 
     Not the shared job client: a receiver's answer never changes how other jobs run.
     Tests replace ``webhook_client_factory`` to inject a mock transport.
     """
-    return httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    return httpx.AsyncClient(
+        follow_redirects=False, trust_env=False, timeout=WEBHOOK_CLIENT_TIMEOUT
+    )
 
 
 webhook_client_factory: Callable[[], httpx.AsyncClient] = _new_webhook_client

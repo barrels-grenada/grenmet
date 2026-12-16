@@ -18,6 +18,14 @@ class MonitoringConfig(BaseSettings):
     # (src/monitoring/forward_budget.py). Above it, reports are counted and kept back.
     CLIENT_ERROR_FORWARD_PER_HOUR: int = 600
 
+    # Uptime history (src/monitoring/uptime.py). Public URLs the worker checks every
+    # five minutes. Unset website: not checked. Unset CAP feed: the public
+    # latest-active feed of API_BASE_URL outside local; locally nothing is checked.
+    UPTIME_WEBSITE_URL: str | None = None
+    UPTIME_CAP_FEED_URL: str | None = None
+    UPTIME_TIMEOUT_SECONDS: float = 10.0
+    UPTIME_RETENTION_DAYS: int = 400
+
     def probe_secret(self) -> str | None:
         if self.PROBE_TOKEN is None:
             return None

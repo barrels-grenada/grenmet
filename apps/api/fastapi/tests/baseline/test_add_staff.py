@@ -769,3 +769,54 @@ async def test_a_delegated_staff_grant_with_no_source_is_replaced_by_a_direct_on
     assert again.status_code == 200, again.text
     await db_async.refresh(grant)
     assert grant.authority_assignment_id is None
+
+
+@pytest.mark.asyncio
+async def test_expected_user_id_mismatch_is_refused_before_any_write(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await make_user(db_async, superuser=True)
+    pending = await make_user(db_async)
+    pending.registration_pending = True
+    pending.staff_access_requested_at = utc_now()
+    db_async.add(pending)
+    await db_async.commit()
+    moved = "moved-away-3295@example.com"
+
+    # The address in the form now belongs to nobody (the person's email changed).
+    response = await async_client.post(
+        URL,
+        json=_body(moved, expected_user_id=str(pending.id)),
+        headers=_headers(admin),
+    )
+
+    assert response.status_code == 409, response.text
+    assert (
+        await db_async.scalar(select(User).where(func.lower(User.email) == moved))
+        is None
+    )
+    await db_async.refresh(pending)
+    assert pending.registration_pending is True
+
+
+@pytest.mark.asyncio
+async def test_expected_user_id_matching_approves_the_bound_person(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await make_user(db_async, superuser=True)
+    pending = await make_user(db_async)
+    pending.registration_pending = True
+    pending.staff_access_requested_at = utc_now()
+    db_async.add(pending)
+    await db_async.commit()
+
+    response = await async_client.post(
+        URL,
+        json=_body(pending.email, expected_user_id=str(pending.id)),
+        headers=_headers(admin),
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["user_id"] == str(pending.id)

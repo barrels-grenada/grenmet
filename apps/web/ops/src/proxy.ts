@@ -1,4 +1,9 @@
 import { startAppSignIn } from "@barrelsgd/auth/server";
+import {
+  contentSecurityPolicyNonceHeaders,
+  generateNonce,
+  noTransformCacheControl,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
@@ -9,7 +14,23 @@ const PUBLIC_PATHS = [
   "/api/health",
   "/auth/start",
   "/auth/callback",
+  // Browsers post CSP violation reports here without a session (#3462).
+  "/csp-report",
 ];
+
+/** Route handlers set their own Cache-Control; the proxy leaves it alone. */
+const HANDLER_PATHS: ReadonlySet<string> = new Set([
+  "/csp-report",
+  "/api/health",
+]);
+const HANDLER_PREFIXES = ["/auth/", "/api/"] as const;
+
+function isHandlerPath(pathname: string): boolean {
+  return (
+    HANDLER_PATHS.has(pathname) ||
+    HANDLER_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  );
+}
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(
@@ -24,28 +45,66 @@ function isPublicPath(pathname: string): boolean {
  * lapsed session shows as a sign-in prompt and never as a redirect page body.
  */
 export function proxy(request: NextRequest) {
+  const csp = contentSecurityPolicyNonceHeaders({
+    app: "ops",
+    isProduction: env.NODE_ENV === "production",
+    nonce: generateNonce(),
+  });
+  const requestHeaders = new Headers(request.headers);
+  // A client-sent CSP request header must never reach Next or pick the nonce.
+  requestHeaders.delete("content-security-policy");
+  requestHeaders.delete("content-security-policy-report-only");
+  const forwarded = csp[0];
+  if (forwarded) {
+    requestHeaders.set(forwarded.key, forwarded.value);
+  }
+  const withCsp = (response: NextResponse): NextResponse => {
+    for (const { key, value } of csp) {
+      response.headers.set(key, value);
+    }
+    if (csp.length > 0 && !isHandlerPath(request.nextUrl.pathname)) {
+      // Stop Cloudflare's HTML rewrites, whose scripts carry no nonce.
+      response.headers.set(
+        "Cache-Control",
+        noTransformCacheControl(response.headers.get("Cache-Control"))
+      );
+    }
+    return response;
+  };
+  const next = () =>
+    withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
+  return route(request, next, withCsp);
+}
+
+function route(
+  request: NextRequest,
+  next: () => NextResponse,
+  withCsp: (response: NextResponse) => NextResponse
+) {
   const { pathname, search } = request.nextUrl;
   // Signed-out visitors: one hop to auth, the same response /auth/start gives.
   // A failed hand-off (sign_in=expired) stays on the page, which says so
   // instead of redirecting again (that would loop).
   if (pathname === "/signin") {
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
-      return NextResponse.next();
+      return next();
     }
-    return startAppSignIn(getAuthConfig(), request);
+    return withCsp(startAppSignIn(getAuthConfig(), request));
   }
   if (isPublicPath(pathname) || pathname === "/auth/logout") {
-    return NextResponse.next();
+    return next();
   }
   if (!request.cookies.get(env.OPS_SESSION_COOKIE_NAME)?.value) {
     if (pathname.startsWith("/api/")) {
-      return NextResponse.json({ error: "signed-out" }, { status: 401 });
+      return withCsp(
+        NextResponse.json({ error: "signed-out" }, { status: 401 })
+      );
     }
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
-    return NextResponse.redirect(signInUrl);
+    return withCsp(NextResponse.redirect(signInUrl));
   }
-  return NextResponse.next();
+  return next();
 }
 
 /** Skip static assets so JS/CSS chunks are not redirected to /signin. */

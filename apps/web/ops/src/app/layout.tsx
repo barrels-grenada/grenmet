@@ -21,8 +21,8 @@ export const metadata: Metadata = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  // Render every route per request: the picture is live and the session is read
-  // on the server.
+  // Render every route per request: the CSP nonce is made per request in
+  // src/proxy.ts, the picture is live and the session is read on the server.
   await connection();
   return (
     <html className={notoSans.variable} lang="en">

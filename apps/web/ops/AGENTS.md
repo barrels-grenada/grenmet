@@ -18,7 +18,7 @@ Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/ga
 
 ## Env and tests
 
-Typed env in `src/lib/env.ts` (`docs/env.md`). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-ops test | type-check | build`. Not yet: Sentry, a nonce CSP in `proxy.ts` (only the baseline headers in `next.config.ts`; add the app to `NONCE_APPS` in `@barrelsgd/ui` when it deploys), Cloudflare Workers and Docker, e2e journeys.
+Typed env in `src/lib/env.ts` (`docs/env.md`). A per-request nonce CSP is set in `proxy.ts` (`ops` is in `NONCE_APPS`; Report-Only until a clean report window, reports go to `/csp-report`). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-ops test | type-check | build`. Not yet: Sentry, Cloudflare Workers and Docker, e2e journeys.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

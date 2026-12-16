@@ -43,8 +43,15 @@ wis2box auth add-token --path processes/wis2box    # save output privately (weba
 wis2box metadata discovery publish /data/wis2box/metadata/discovery/metadata-synop-gd-metservice.yml
 wis2box metadata station publish-collection \
   --path /data/wis2box/metadata/station/station_list_gd.csv \
-  --topic-hierarchy gd-metservice/data/core/weather/surface-based-observations/synop
+  --topic-hierarchy origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop
 exit
+
+# Note: publish-collection needs the origin/a/wis2/ prefix on the topic; without
+# it the command fails. The dataset YAML keeps the unprefixed topic_hierarchy.
+# SYNOP text files (e.g. A_SMGD..._YYYYMM*.txt) are converted by the txt plugin
+# (synop2bufr) in the dataset YAML; the CSV path is unchanged.
+# Barometer height 13.7 m in station_list_gd.csv came from an old row, not
+# OSCAR: confirm it with GMS before global registration.
 
 # 3. Dry-run ingest (or ask the agent to run it from the devcontainer)
 <home>/grenmet/scripts/wis2-setup/dryrun-upload.sh

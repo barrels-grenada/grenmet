@@ -10,6 +10,10 @@ wis2box:
                   template: Surface-RA-IV-100
                   notify: true
                   file-pattern: '^.*\.csv$'
+            txt:
+                - plugin: wis2box.data.synop2bufr.ObservationDataSYNOP2BUFR
+                  notify: true
+                  file-pattern: '^.*_(\d{4})(\d{2}).*\.txt$'
             bufr4:
                 - plugin: wis2box.data.bufr2geojson.ObservationDataBUFR2GeoJSON
                   buckets:
@@ -64,7 +68,8 @@ contact:
     host:
         organization: Grenada Meteorological Service
         url: https://weather.gd
-        # Set the real duty contact before production cutover (ADR-0010 gate)
+        # TODO(#4100): replace the placeholder name, position and email with the
+        # real GMS duty contact before global registration (ADR-0010 gate).
         individualname: Duty Forecaster
         positionname: Digital Transformation Officer
         phone: null

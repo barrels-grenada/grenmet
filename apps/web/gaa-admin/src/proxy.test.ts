@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 // Matcher tests do not need deployment credentials or the auth service.
 vi.mock("@/lib/auth-config", () => ({
@@ -17,11 +17,8 @@ vi.mock("@/lib/auth-config", () => ({
 // startAppSignIn is server-only; the proxy test runs in node, not the RSC layer.
 vi.mock("server-only", () => ({}));
 
-const cutover = vi.hoisted(() => ({
-  deskUrl: undefined as string | undefined,
-}));
 vi.mock("@/lib/env", () => ({
-  getCapDeskCutoverUrl: () => cutover.deskUrl,
+  getCapDeskUrl: () => "https://cap.test/desk/",
   env: {
     NODE_ENV: "test",
     NEXT_PUBLIC_SENTRY_DSN: undefined,
@@ -127,14 +124,7 @@ function adminRequest(path: string, signedIn = false): NextRequest {
   return request;
 }
 
-describe("CAP desk cutover", () => {
-  beforeEach(() => {
-    cutover.deskUrl = `${CAP_ORIGIN}/desk/`;
-  });
-  afterEach(() => {
-    cutover.deskUrl = undefined;
-  });
-
+describe("retired /cap pages redirect to the CAP desk (#2277)", () => {
   it.each([
     ["/cap", "/desk"],
     ["/cap/admin/new", "/desk/new"],
@@ -165,6 +155,14 @@ describe("CAP desk cutover", () => {
     );
   });
 
+  it("redirects a signed-in visitor the same way", () => {
+    const response = proxy(adminRequest("/cap/profiles", true));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      `${CAP_ORIGIN}/desk/profiles`
+    );
+  });
+
   it.each(["/hr/forms", "/wxwatch", "/wxproducts", "/salesbus", "/capture"])(
     "leaves the existing proxy behavior for %s",
     (path) => {
@@ -184,22 +182,17 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
   }
 
   it("answers a client fetch of a CAP desk address with a plain page", () => {
-    cutover.deskUrl = `${CAP_ORIGIN}/desk/`;
-    try {
-      for (const [path, headers] of [
-        ["/cap/alerts/urn%3Aexample?_rsc=abc12", {}],
-        ["/cap/profiles", { rsc: "1", "next-router-prefetch": "1" }],
-      ] as const) {
-        const response = clientFetch(path, headers);
-        expect(response.status).toBe(200);
-        expect(response.headers.get("location")).toBeNull();
-        expect(response.headers.get("content-type")).toContain("text/plain");
-      }
-      // A full page load still gets the redirect.
-      expect(clientFetch("/cap/profiles").status).toBe(307);
-    } finally {
-      cutover.deskUrl = undefined;
+    for (const [path, headers] of [
+      ["/cap/alerts/urn%3Aexample?_rsc=abc12", {}],
+      ["/cap/profiles", { rsc: "1", "next-router-prefetch": "1" }],
+    ] as const) {
+      const response = clientFetch(path, headers);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("content-type")).toContain("text/plain");
     }
+    // A full page load still gets the redirect.
+    expect(clientFetch("/cap/profiles").status).toBe(307);
   });
 
   it("answers a client fetch of sign-in with a plain page", () => {
@@ -222,22 +215,11 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
     );
   });
 
-  it("leaves client fetches of other pages, and CAP before the cutover, alone", () => {
-    expect(
-      clientFetch("/cap/audit", { rsc: "1" }).headers.get("location")
-    ).toContain("/signin");
+  it("leaves client fetches of other pages alone", () => {
     expect(
       clientFetch("/hr/forms", { rsc: "1" }).headers.get("location")
     ).toContain("/signin");
   });
-});
-
-it("keeps legacy CAP routing when cutover is off", () => {
-  const path = "/cap/admin/new";
-  expect(proxy(adminRequest(path, true)).headers.get("location")).toBeNull();
-  expect(proxy(adminRequest(path)).headers.get("location")).toBe(
-    "https://admin.test/signin?returnTo=%2Fcap%2Fadmin%2Fnew"
-  );
 });
 
 it("sends signed-out /signin visitors to auth in one hop, keeping the return path and state cookie", () => {

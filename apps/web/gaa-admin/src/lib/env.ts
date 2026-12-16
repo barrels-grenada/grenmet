@@ -18,13 +18,13 @@ export const env = createEnv({
     GAA_ADMIN_SSO_CLIENT_SECRET: z.string().min(32).optional(),
     // CAP alert API base URL (falls back to AUTH_API_URL when unset).
     CAP_API_URL: z.string().url().optional(),
-    // The new CAP warning desk (apps/web/cap /desk), linked during the parallel run.
+    // The CAP warning desk (apps/web/cap /desk): the only place warnings are
+    // issued. The retired /cap pages redirect here (#2277).
     CAP_DESK_URL: z
       .string()
       .url()
       .optional()
       .default("http://localhost:3010/desk"),
-    CAP_DESK_CUTOVER: z.enum(["true", "false"]).default("false"),
     // Barrels HR (apps/web/hr, hr.barrels.gd). When set, the HR dashboard links
     // to it ("Open the new HR site"); unset keeps the portal as it was (#2273).
     HR_APP_URL: z.string().url().optional(),
@@ -68,7 +68,6 @@ export const env = createEnv({
     GAA_ADMIN_SSO_CLIENT_SECRET: process.env.GAA_ADMIN_SSO_CLIENT_SECRET,
     CAP_API_URL: process.env.CAP_API_URL,
     CAP_DESK_URL: process.env.CAP_DESK_URL,
-    CAP_DESK_CUTOVER: process.env.CAP_DESK_CUTOVER,
     HR_APP_URL: process.env.HR_APP_URL,
     JANITOR_APP_URL: process.env.JANITOR_APP_URL,
     TRUSTED_WEB_SECRET: process.env.TRUSTED_WEB_SECRET,
@@ -85,6 +84,7 @@ export const env = createEnv({
   },
 });
 
-export function getCapDeskCutoverUrl(): string | undefined {
-  return env.CAP_DESK_CUTOVER === "true" ? env.CAP_DESK_URL : undefined;
+/** Where the retired /cap pages and every CAP link in this portal point. */
+export function getCapDeskUrl(): string {
+  return env.CAP_DESK_URL;
 }

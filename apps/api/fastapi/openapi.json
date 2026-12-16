@@ -163178,6 +163178,19 @@
             "title": "Organisation Id",
             "description": "Optional check: must match the department's organisation."
           },
+          "expected_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected User Id",
+            "description": "Optional bind to a known person (a pending registration): the account found by email must have this id, else the request is refused with a 409 before anything is written."
+          },
           "department_id": {
             "type": "string",
             "title": "Department Id"

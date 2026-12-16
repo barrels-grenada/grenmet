@@ -21,7 +21,7 @@ DOMAIN = Domain(
     ),
     permissions=(
         PermissionDef(
-            "forecast_verification.scores.read",
+            "gaa-admin.forecast-verification.read",
             "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations",
             binding="organisation",
             entitlement="gaa-admin",

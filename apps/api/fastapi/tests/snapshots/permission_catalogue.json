@@ -1336,7 +1336,7 @@
       "audit_reads": false,
       "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
     },
-    "forecast_verification.scores.read": {
+    "gaa-admin.forecast-verification.read": {
       "binding": "organisation",
       "entitlement": "gaa-admin",
       "risk": "standard",

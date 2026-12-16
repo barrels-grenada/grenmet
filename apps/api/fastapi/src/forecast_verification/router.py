@@ -2,7 +2,7 @@
 
 Acts for the organisation named in ``X-Barrels-Organisation``; the organisation
 needs the ``gaa-admin`` entitlement and the caller the key
-``forecast_verification.scores.read``. No superuser bypass. Read only.
+``gaa-admin.forecast-verification.read``. No superuser bypass. Read only.
 """
 
 from datetime import timedelta
@@ -20,7 +20,7 @@ from .schemas import ForecastVerification
 router = APIRouter(prefix="/forecast-verification", tags=["forecast-verification"])
 
 Reader = Annotated[
-    OrgContext, Depends(require_org_permission("forecast_verification.scores.read"))
+    OrgContext, Depends(require_org_permission("gaa-admin.forecast-verification.read"))
 ]
 
 

@@ -8,7 +8,7 @@ Published forecasts scored against approved observations at MBIA (78958), issue
 ## Owners and scope
 
 - Product module, tier `high`, schema `forecast_verification` (main database, table `daily_score`), entitlement `gaa-admin`.
-- One read route in the `org` zone, `GET /forecast-verification/org/mbia`, behind `forecast_verification.scores.read` (declared in `register.py`). No superuser bypass, read only.
+- One read route in the `org` zone, `GET /forecast-verification/org/mbia`, behind `gaa-admin.forecast-verification.read` (declared in `register.py`). No superuser bypass, read only.
 - Worker job `score_forecasts` (06:20 UTC = 02:20 Grenada, `jobs.py`) rescores the last seven days with `service.score_recent`; upserts on `(station_id, day)`, so it is safe to rerun and a late approval fills in its day.
 - Imports no other product (ADR-0077): wxproducts (`wxproducts/verification_source.py`) and eRegister (`eregister/verification_source.py`) register their sources with `src/verification_sources.py` from their manifests.
 

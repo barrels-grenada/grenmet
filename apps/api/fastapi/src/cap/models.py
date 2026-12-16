@@ -523,6 +523,39 @@ class CapAuditEvent(Base):
     created_at: Mapped[datetime] = column(default_factory=utc_now, index=True)
 
 
+class CapDisseminationEntry(Base):
+    """One line of the per-warning dissemination log: channel, time, who (#4104)."""
+
+    __tablename__ = "dissemination_entry"
+    __table_args__ = {"schema": "cap"}
+
+    id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
+    alert_id: Mapped[uuid.UUID] = column(foreign_key="cap.alert.id", index=True)
+    channel: Mapped[str] = column(max_length=40)
+    disseminated_at: Mapped[datetime] = column()
+    recipient: Mapped[str | None] = column(default=None, max_length=200)
+    note: Mapped[str | None] = column(default=None, max_length=2000)
+    recorded_by_user_id: Mapped[uuid.UUID | None] = column(
+        default=None, foreign_key="user.id"
+    )
+    created_at: Mapped[datetime] = column(default_factory=utc_now)
+
+
+class CapPostEventReview(Base):
+    """A note written once a warning has closed (expired or cancelled; #4104)."""
+
+    __tablename__ = "post_event_review"
+    __table_args__ = {"schema": "cap"}
+
+    id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
+    alert_id: Mapped[uuid.UUID] = column(foreign_key="cap.alert.id", index=True)
+    body: Mapped[str] = column(max_length=4000)
+    recorded_by_user_id: Mapped[uuid.UUID | None] = column(
+        default=None, foreign_key="user.id"
+    )
+    created_at: Mapped[datetime] = column(default_factory=utc_now)
+
+
 class CapHazardProfile(Base):
     __tablename__ = "hazard_profile"
     __table_args__ = (

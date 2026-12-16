@@ -4,8 +4,8 @@ Additive: two tables and two permission keys. Each key is copied to every role t
 holds ``cap.alert.publish``, so the people who issue warnings can log and review
 them on deploy and nobody else gains access. Re-running is harmless.
 
-Revision ID: capdissemination20261224
-Revises: eventsscanfollowups20261223
+Revision ID: capdissemination20261226
+Revises: aviationmetbriefing20261225
 """
 
 import uuid
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "capdissemination20261224"
-down_revision = "eventsscanfollowups20261223"
+revision = "capdissemination20261226"
+down_revision = "aviationmetbriefing20261225"
 branch_labels = None
 depends_on = None
 

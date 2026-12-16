@@ -86596,7 +86596,7 @@
           "staff-setup"
         ],
         "summary": "List the staff of an organisation",
-        "description": "List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation.",
+        "description": "List the staff of the named organisation for HR staff. Needs hr.staff.read held organisation-wide in that organisation; another organisation is a 404, the same as an unknown one. Superusers may read any organisation. Paged with limit (default 1000, max 2000) and offset, ordered by user id.",
         "operationId": "hrListOrgStaff",
         "security": [
           {
@@ -86613,6 +86613,29 @@
               "minLength": 1,
               "maxLength": 100,
               "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 1,
+              "default": 1000,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
             }
           }
         ],

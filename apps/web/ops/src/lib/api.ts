@@ -1,7 +1,11 @@
 import "server-only";
 
 import {
+  incidentCategoryListSchema,
+  incidentDetailSchema,
   myMembershipPublicSchema,
+  opsLogEntryPublicSchema,
+  opsLogListSchema,
   opsPictureSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
@@ -24,11 +28,13 @@ export class OpsApiError extends Error {
  * the `X-Barrels-Organisation` header the picture route needs, so this is the
  * one place that does.
  */
-async function get<T>(
+async function request<T>(
+  method: "GET" | "POST",
   path: string,
   parser: { parse: (payload: unknown) => T },
   accessToken: string,
-  organisationId?: string
+  organisationId?: string,
+  body?: unknown
 ): Promise<T> {
   const config = getAuthConfig();
   const headers = new Headers({
@@ -36,16 +42,28 @@ async function get<T>(
     authorization: `Bearer ${accessToken}`,
   });
   if (organisationId) headers.set("x-barrels-organisation", organisationId);
+  if (body !== undefined) headers.set("content-type", "application/json");
   const response = await fetch(
     `${config.authApiBaseUrl}${config.authApiPrefix}${path}`,
     {
+      body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
       headers,
+      method,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }
   );
   if (!response.ok) throw new OpsApiError(response.status);
   return parser.parse(await response.json());
+}
+
+function get<T>(
+  path: string,
+  parser: { parse: (payload: unknown) => T },
+  accessToken: string,
+  organisationId?: string
+) {
+  return request("GET", path, parser, accessToken, organisationId);
 }
 
 /** The person's active organisation memberships (`GET /organisations/mine`). */
@@ -62,6 +80,82 @@ export function getPicture(accessToken: string, organisationId: string) {
   return get(
     "/opspicture/org/picture",
     opsPictureSchema,
+    accessToken,
+    organisationId
+  );
+}
+
+/** The organisation's ops logs (`GET /opslog/org/logs`); archived ones are hidden by the caller. */
+export async function listLogs(accessToken: string, organisationId: string) {
+  return (
+    await get("/opslog/org/logs", opsLogListSchema, accessToken, organisationId)
+  ).data;
+}
+
+/** Write an entry (`POST /opslog/org/logs/{id}/entries`). */
+export function createLogEntry(
+  accessToken: string,
+  organisationId: string,
+  logId: string,
+  body: { text: string; location?: string }
+) {
+  return request(
+    "POST",
+    `/opslog/org/logs/${encodeURIComponent(logId)}/entries`,
+    opsLogEntryPublicSchema,
+    accessToken,
+    organisationId,
+    body
+  );
+}
+
+/** Incident categories (`GET /incidents/org/categories`). */
+export async function listIncidentCategories(
+  accessToken: string,
+  organisationId: string
+) {
+  return (
+    await get(
+      "/incidents/org/categories",
+      incidentCategoryListSchema,
+      accessToken,
+      organisationId
+    )
+  ).data;
+}
+
+/** Report a draft incident (`POST /incidents/org/incidents`). */
+export function createIncident(
+  accessToken: string,
+  organisationId: string,
+  body: {
+    title: string;
+    summary?: string;
+    location?: string;
+    category_id?: string;
+    exercise?: boolean;
+  }
+) {
+  return request(
+    "POST",
+    "/incidents/org/incidents",
+    incidentDetailSchema,
+    accessToken,
+    organisationId,
+    body
+  );
+}
+
+/** Open a draft (`POST /incidents/org/incidents/{id}/open`). */
+export function openIncident(
+  accessToken: string,
+  organisationId: string,
+  incidentId: string
+) {
+  return request(
+    "POST",
+    `/incidents/org/incidents/${encodeURIComponent(incidentId)}/open`,
+    incidentDetailSchema,
     accessToken,
     organisationId
   );

@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const getSession = vi.hoisted(() => vi.fn());
+const reportIncident = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session", () => ({ getSession }));
+vi.mock("@/lib/actions", () => ({ reportIncident, addLogEntry: vi.fn() }));
+
+import { POST } from "./route";
+
+const params = Promise.resolve({ org: "gaa" });
+
+function post(body: BodyInit, headers: Record<string, string> = {}) {
+  return new Request("https://ops.barrels.gd/api/org/gaa/incident", {
+    body,
+    headers: { host: "ops.barrels.gd", ...headers },
+    method: "POST",
+  });
+}
+
+const json = {
+  "content-type": "application/json",
+  origin: "https://ops.barrels.gd",
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  getSession.mockResolvedValue({ accessToken: "tok" });
+});
+
+describe("POST /api/org/<org>/incident", () => {
+  it("refuses another origin", async () => {
+    const response = await POST(
+      post("{}", { ...json, origin: "https://cap.barrels.gd" }),
+      { params }
+    );
+    expect(response.status).toBe(403);
+    expect(reportIncident).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 without a session", async () => {
+    getSession.mockResolvedValue(null);
+    expect((await POST(post("{}", json), { params })).status).toBe(401);
+  });
+
+  it("rejects a missing title with 422 and calls nothing", async () => {
+    const response = await POST(post(JSON.stringify({ title: " " }), json), {
+      params,
+    });
+    expect(response.status).toBe(422);
+    expect(reportIncident).not.toHaveBeenCalled();
+  });
+
+  it("opens an incident and answers 201", async () => {
+    reportIncident.mockResolvedValue({ kind: "ok", message: "INC-1 is open." });
+    const response = await POST(
+      post(JSON.stringify({ title: "Bird strike", exercise: true }), json),
+      { params }
+    );
+    expect(response.status).toBe(201);
+    expect(reportIncident).toHaveBeenCalledWith("tok", "gaa", {
+      title: "Bird strike",
+      exercise: true,
+    });
+  });
+
+  it("passes a refusal on as 403", async () => {
+    reportIncident.mockResolvedValue({ kind: "forbidden", message: "no" });
+    const response = await POST(post(JSON.stringify({ title: "x" }), json), {
+      params,
+    });
+    expect(response.status).toBe(403);
+  });
+
+  it("redirects a plain form post back to the Now view with a fixed code", async () => {
+    reportIncident.mockResolvedValue({ kind: "ok", message: "INC-1 is open." });
+    const response = await POST(
+      post(new URLSearchParams({ title: "Bird strike" }), {
+        origin: "https://ops.barrels.gd",
+      }),
+      { params }
+    );
+    expect(response.status).toBe(303);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/gaa");
+    expect(location.searchParams.get("result")).toBe("ok");
+    expect(location.searchParams.get("form")).toBe("incident");
+  });
+});

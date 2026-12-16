@@ -2,6 +2,7 @@
 
 import type { OpsPicture, PictureItemPublic } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useState } from "react";
+import { QuickActions } from "@/components/quick-actions";
 import {
   formatTime,
   isSevere,
@@ -15,6 +16,12 @@ import {
 export const POLL_MS = 15_000;
 
 interface NowViewProps {
+  /** The writable logs and incident categories the forms offer. */
+  choices?: {
+    categories: readonly { id: string; name: string }[];
+    logs: readonly { id: string; name: string }[];
+  };
+  initialNotice?: { good: boolean; text: string } | null;
   initialPicture: OpsPicture;
   /** The organisation's address segment, used for the polling route. */
   org: string;
@@ -90,6 +97,8 @@ function Section({
  * stale screen never passes for a live one.
  */
 export function NowView({
+  choices,
+  initialNotice,
   initialPicture,
   org,
   pollMs = POLL_MS,
@@ -151,6 +160,15 @@ export function NowView({
             />
           ))}
       </div>
+      {choices ? (
+        <QuickActions
+          categories={choices.categories}
+          initialNotice={initialNotice}
+          logs={choices.logs}
+          onDone={refresh}
+          org={org}
+        />
+      ) : null}
       {warnings && !warnings.enabled ? (
         <p className="text-muted-foreground text-sm">
           Aerodrome warnings are not switched on for this organisation.

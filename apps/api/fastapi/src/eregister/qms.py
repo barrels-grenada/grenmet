@@ -29,6 +29,8 @@ from .schemas import QmsMetric, QmsMetricStatus
 
 STATION_ID: Final = "78958"
 MAX_DAYS: Final = 366
+#: Earliest day a range may name; keeps date arithmetic far from ``date.min``.
+EARLIEST_DAY: Final = date(2000, 1, 1)
 #: Records that count as archived: QC-accepted, or the imported archive.
 ARCHIVED_STATES: Final = ("accepted", "historical")
 

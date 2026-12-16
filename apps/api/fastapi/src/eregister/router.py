@@ -810,9 +810,20 @@ async def get_qms_metrics(
     session: SessionDep,
     register: RegisterSession,
     response: Response,
-    start: Annotated[date | None, Query(description="First UTC day")] = None,
-    end: Annotated[date | None, Query(description="Last UTC day, inclusive")] = None,
+    start: Annotated[
+        date | None, Query(ge=qms.EARLIEST_DAY, description="First UTC day")
+    ] = None,
+    end: Annotated[
+        date | None,
+        Query(ge=qms.EARLIEST_DAY, description="Last UTC day, inclusive"),
+    ] = None,
 ) -> QmsMetrics:
+    """GMS quality targets for a UTC day range.
+
+    Under ``/org`` for the audience (ADR-0025) but not organisation-scoped: the key
+    is global and there is one GMS register, so there is no ``OrgContext``, like
+    every other eRegister route.
+    """
     require_permission(current_user=user, permission_key="eregister.qms.read")
     response.headers["Cache-Control"] = "private, no-store"
     now = datetime.now(UTC)

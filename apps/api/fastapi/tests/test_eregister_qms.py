@@ -207,6 +207,10 @@ async def test_route_needs_sign_in(send_client: Client) -> None:
         {"start": "2024-01-01", "end": "2026-12-01"},
         {"start": "2999-01-01", "end": "2999-01-02"},
         {"start": "not-a-date"},
+        {"end": "0001-01-05"},
+        {"start": "0001-01-01", "end": "0001-01-05"},
+        {"end": "9999-12-31"},
+        {"start": "9999-12-30", "end": "9999-12-31"},
     ],
 )
 async def test_route_rejects_bad_ranges(

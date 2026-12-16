@@ -20,3 +20,8 @@ class SecondPersonError(AppException):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, status.HTTP_403_FORBIDDEN)
+
+
+class RecordNotFoundError(AppException):
+    def __init__(self, what: str) -> None:
+        super().__init__(f"{what} not found", status.HTTP_404_NOT_FOUND)

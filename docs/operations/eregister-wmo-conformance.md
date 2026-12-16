@@ -317,9 +317,14 @@ blocks acceptance.
   and writes it to the gitignored `src/eregister/iwxxm_xsd/2025-2`. The Docker
   images and the CI test job run it. Without the schemas the record is kept with
   `valid` null and a `note` (false when a gap is already known); the XSD tests skip
-  locally and fail in CI. Schematron is not run: the upstream rules need an XSLT
-  2.0 engine. Until it runs, `schematron` is `not_run`, so `valid` means XSD-valid
-  with no gaps, not conformant.
+  locally and fail in CI. After the XSD check, the bundle's
+  `IWXXM/rule/iwxxm.sch` runs with SaxonC-HE (`saxonche`, XSLT 2.0;
+  `iwxxm_schematron.py`): the ISO Schematron skeleton (MIT, vendored in
+  `src/eregister/schematron/`) compiles it once per process, and each failed rule
+  is an error line `Schematron: <rule id>: <message>`. `schematron` is `passed`,
+  `failed` or `not_run` (no schemas, XSD failed, or the engine itself failed,
+  which is also an error). `valid` means XSD-valid, Schematron-clean and no gaps.
+  The record is stored, not sent: no send path carries IWXXM yet.
 - **Reference data to confirm:** aerodrome coordinates and elevations (OurAirports
   and Wikipedia, cross-checked; not yet the Grenada AIP) and the ww to METAR table
   (WMO code table 4677 meanings). Both need GMS confirmation before any use outside
@@ -404,7 +409,7 @@ so empty: soil, radiation, snow, wind gust direction. The ground state E fills `
 - **IWXXM:** METAR and SPECI first slice is built (see the IWXXM section above).
   A first TAF encoder (`src/eregister/iwxxm_taf.py`, #1492, from TAC text) is on dev;
   no route or worker calls it yet, and it is not stored on any record. Still open:
-  Schematron (needs an XSLT 2.0 engine), the agreed exchange profile and transport
-  decision with CMO and ROC. The external converter
+  TAF (FM 51) lifecycle (#4111, in review), the agreed
+  exchange profile and transport decision with CMO and ROC. The external converter
   evaluation is in `docs/archive/aviation-converter-evaluation.md`; no converter was adopted.
 - **Annex 3 conformance of a whole SPECI decision** and **TAF forecast quality**.

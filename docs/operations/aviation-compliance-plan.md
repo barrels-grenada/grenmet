@@ -11,9 +11,12 @@
 > a first IWXXM TAF encoder (`src/eregister/iwxxm_taf.py`, #1492) that no route calls yet;
 > aerodrome and wind-shear warnings with a two-person check, amendment, and an insert-only
 > transmission log in `src/aviationmet` ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)),
-> with a desk at `/wxproducts/warnings` in gaa-admin. Not built: TAF approval and amendment
-> workflow, IWXXM Schematron (not run), warning thresholds and notification recipients, any
-> real transmission channel (AFTN, ATIS), SIGMET coordination, pilot briefing records.
+> with a desk at `/wxproducts/warnings` in gaa-admin; a briefing record and a SIGMET
+> coordination log in `src/aviationmet/service_briefing.py` (#4112, API only, insert-only,
+> kept two years); IWXXM Schematron run after the XSD check (`src/eregister/iwxxm_schematron.py`, #4098).
+> Not built: TAF approval and amendment workflow (#4111, in review), forecast verification
+> (#4113, in review), warning thresholds and notification recipients, any real transmission
+> channel (AFTN, ATIS), a briefing dashboard or screen, and a SIGMET coordination procedure.
 
 | Field | Detail |
 |---|---|
@@ -143,7 +146,7 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Digital briefing dashboard | Consolidated view of current METAR, TAF, aerodrome warnings, and NWP for briefing support |
 | Archive | Briefing records retained for a minimum of 2 years |
 
-**Current status:** Gap. No briefing record or aviation dashboard implemented.
+**Current status (2026-12-16):** Partial. The briefing record is built (`src/aviationmet/service_briefing.py`, `briefing_router.py`, #4112): recipient type and name, aerodrome, channel, time and summary, insert-only and kept two years. The SIGMET coordination log is built in the same module. No gaa-admin screen and no digital briefing dashboard yet.
 
 ---
 
@@ -153,7 +156,7 @@ IWXXM (ICAO Weather Information Exchange Model) is the XML/GML standard for enco
 
 **Current requirement:** Not immediately mandatory for MBIA operations, but GMS should build toward IWXXM output as part of regional and WMO interoperability.
 
-**Current status (2026-12-16):** Encoders exist for METAR and SPECI (IWXXM 2025-2, XSD-checked when the schemas are installed) and for a first TAF slice (`src/eregister/iwxxm_taf.py`). Schematron is not run, and no IWXXM product is transmitted.
+**Current status (2026-12-16):** Encoders exist for METAR and SPECI (IWXXM 2025-2, XSD-checked when the schemas are installed) and for a first TAF slice (`src/eregister/iwxxm_taf.py`). IWXXM Schematron runs after the XSD check (`iwxxm_schematron.py`, #4098) when the rule bundle is installed. No IWXXM product is transmitted.
 
 | Action | Owner | Target |
 |---|---|---|
@@ -205,7 +208,7 @@ Backup procedures are documented in full in the Aviation SOP (see [SOP Index](./
 | TAF archive | Gap | High |
 | Aerodrome warnings | Partial (lifecycle built; thresholds and channels open) | Critical |
 | Wind shear alerts | Partial (same lifecycle; thresholds open) | High |
-| Aviation briefing records | Gap | Medium |
+| Aviation briefing records | Partial (record API built; no screen) | Medium |
 | Aviation dashboard | Gap | Medium |
 | QMS audit trail | Partial (CAP domain only) | High |
 | IWXXM output | Partial (METAR, SPECI, TAF encoders; nothing transmitted) | Low (Year 2) |

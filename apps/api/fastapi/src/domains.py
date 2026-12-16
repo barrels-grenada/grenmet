@@ -207,6 +207,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "wxwatch.public",
     "nhc.nhc",
     "wxwatch.ingestion",
+    "wxwatch.receiver_alerts",
     "auth.browser",
     "janitorial.janitorial",
     "transport.transport",

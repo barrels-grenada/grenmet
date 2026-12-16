@@ -6,7 +6,12 @@ import os
 import sys
 from pathlib import Path
 
-from gnc_collector.archive import ConfigurationError, Storage, client_from_env
+from gnc_collector.archive import (
+    ConfigurationError,
+    Storage,
+    client_from_env,
+    receiver_client_from_env,
+)
 from gnc_collector.collector import (
     DRY_RUN_STATE_FILE,
     STATE_FILE,
@@ -48,7 +53,7 @@ def report_stall(problems: list[str]) -> None:
     """
     detail = "The receiver check failed: " + "; ".join(problems) + "."
     try:
-        client_from_env().report_receiver_stall(detail[:500])
+        receiver_client_from_env().report_receiver_stall(detail[:500])
     except (ConfigurationError, RuntimeError, OSError) as exc:
         print(f"could not alert the archive API: {exc}", file=sys.stderr)
     else:

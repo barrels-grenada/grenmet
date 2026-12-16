@@ -108,6 +108,7 @@ Environment (never commit values):
 | --- | --- |
 | `WXWATCH_API_URL` | e.g. `https://<api-host>/api/v1/wxwatch` (HTTPS for remote) |
 | `WXWATCH_INGEST_TOKEN` | the same ≥ 32-character worker token FastAPI uses |
+| `WXWATCH_RECEIVER_TOKEN` | stall check only, in its own `/etc/gnc-collector/check-env`: a separate ≥ 32-character token that opens `receiver-alerts` and nothing else. While unset the check falls back to `WXWATCH_INGEST_TOKEN` |
 | `STORAGE_ENDPOINT_URL`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | all four, or none for a local archive |
 | `STORAGE_PREFIX`, `STORAGE_REGION` | optional; prefix defaults to `wxwatch` like scrapy-wxwatch |
 

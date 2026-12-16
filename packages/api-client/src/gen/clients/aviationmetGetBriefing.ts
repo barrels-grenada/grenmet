@@ -25,6 +25,7 @@ type AviationmetGetBriefingResponses = {
 
 /**
  * `GET /api/v1/aviationmet/org/briefings/{briefing_id}`
+ * @description Returns one recorded briefing of the caller's organisation.
  * @summary Read a briefing
  */
 export function aviationmetGetBriefing<ThrowOnError extends boolean = true>(

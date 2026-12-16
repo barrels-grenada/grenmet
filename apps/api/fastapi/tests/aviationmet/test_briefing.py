@@ -117,6 +117,7 @@ async def test_a_member_without_the_keys_is_refused(
     "changes",
     [
         {"briefed_at": (utc_now() + timedelta(hours=2)).isoformat() + "Z"},
+        {"briefed_at": (utc_now() - timedelta(days=8)).isoformat() + "Z"},
         {"aerodrome": "TG1Y"},
         {"summary": ""},
         {"recipient_name": " " * 0},
@@ -153,6 +154,13 @@ async def test_the_log_records_and_filters(
         json=_entry(coordinated_at=(utc_now() + timedelta(days=1)).isoformat() + "Z"),
     )
     assert refused.status_code in {400, 422}
+    stale = await async_client.post(
+        LOG,
+        headers=world.h(world.forecaster),
+        json=_entry(coordinated_at=(utc_now() - timedelta(days=8)).isoformat() + "Z"),
+    )
+    assert stale.status_code in {400, 422}
+    assert "7 days" in stale.text
 
 
 async def test_another_organisation_cannot_read_them(

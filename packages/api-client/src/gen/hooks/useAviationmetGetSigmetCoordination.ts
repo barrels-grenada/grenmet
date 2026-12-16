@@ -78,6 +78,7 @@ export function aviationmetGetSigmetCoordinationQueryOptions(
 
 /**
  * `GET /api/v1/aviationmet/org/sigmet-coordination/{coordination_id}`
+ * @description Returns one SIGMET coordination log entry of the caller's organisation.
  * @summary Read a SIGMET coordination entry
  */
 export function useAviationmetGetSigmetCoordination<

@@ -108,6 +108,7 @@ async def list_briefings(
     "/org/briefings/{briefing_id}",
     response_model=BriefingPublic,
     summary="Read a briefing",
+    description="Returns one recorded briefing of the caller's organisation.",
     operation_id="aviationmetGetBriefing",
     responses=ERRORS,
 )
@@ -172,6 +173,7 @@ async def list_coordination(
     "/org/sigmet-coordination/{coordination_id}",
     response_model=CoordinationPublic,
     summary="Read a SIGMET coordination entry",
+    description="Returns one SIGMET coordination log entry of the caller's organisation.",
     operation_id="aviationmetGetSigmetCoordination",
     responses=ERRORS,
 )

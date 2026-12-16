@@ -103632,6 +103632,7 @@
           "aviationmet"
         ],
         "summary": "Read a briefing",
+        "description": "Returns one recorded briefing of the caller's organisation.",
         "operationId": "aviationmetGetBriefing",
         "security": [
           {
@@ -104002,6 +104003,7 @@
           "aviationmet"
         ],
         "summary": "Read a SIGMET coordination entry",
+        "description": "Returns one SIGMET coordination log entry of the caller's organisation.",
         "operationId": "aviationmetGetSigmetCoordination",
         "security": [
           {

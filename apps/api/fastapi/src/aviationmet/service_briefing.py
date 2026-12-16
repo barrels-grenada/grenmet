@@ -23,12 +23,15 @@ from .service import naive_utc
 RETENTION = timedelta(days=731)
 #: Clock difference tolerated between the desk and the server.
 FUTURE_TOLERANCE = timedelta(minutes=5)
+MAX_BACKDATE = timedelta(days=7)
 
 
 def _past(moment: datetime, name: str) -> datetime:
     naive = naive_utc(moment)
     if naive > utc_now() + FUTURE_TOLERANCE:
         raise AppValidationError(f"{name} cannot be in the future")
+    if naive < utc_now() - MAX_BACKDATE:
+        raise AppValidationError(f"{name} cannot be more than 7 days in the past")
     return naive
 
 

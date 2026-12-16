@@ -1,5 +1,6 @@
 # Ops picture desk: runbook and pilot checklist
 
+**Status:** Active runbook (app not deployed yet; checklist reflects the code today).  
 **Owner:** Barrels Grenada engineering. **Client:** GAA (operations).
 **Last updated:** 2026-12-16. **Issues:** #3785, #1887, #2872.
 

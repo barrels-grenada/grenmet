@@ -33,6 +33,7 @@ Set `PITR_POSTGRES_IMAGE` to its digest. Until then the overlay refuses to start
 ## Config in the repository
 
 - `infra/docker/docker-compose.pitr.yml`: overlay that swaps the db image, turns on `archive_mode` and sets `archive_command`. Not loaded by the deploy workflow or `core.sh`.
+- `infra/postgres/pitr/pitr-env.sh`: derives the per-cluster prefix; source it (`. /opt/grenmet/pitr/pitr-env.sh`) before any manual `wal-g` command. **New cluster = new prefix**: a re-initialised volume, a restore promoted to production or a major upgrade gets a new identifier and starts a fresh archive with a new base backup. Never point two clusters at one prefix.
 - `infra/postgres/pitr/walg-archive.sh`: the `archive_command`.
 - `infra/postgres/pitr/pitr-health.sh`: the health check.
 
@@ -41,7 +42,7 @@ Variables (names only; values go in the environment's runtime secrets, never in 
 | Variable | Meaning |
 | --- | --- |
 | `PITR_POSTGRES_IMAGE` | Reviewed PostgreSQL 18 + WAL-G image, by digest |
-| `PITR_WALG_S3_PREFIX` | `s3://<bucket>/<environment>/pitr` (separate prefix per environment) |
+| `PITR_WALG_S3_PREFIX` | Base prefix `s3://<bucket>/<environment>/pitr`. `pitr-env.sh` appends the PostgreSQL system identifier, so the archive lives under `<environment>/pitr/<sysid>/` |
 | `PITR_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
 | `PITR_R2_ACCESS_KEY_ID`, `PITR_R2_SECRET_ACCESS_KEY` | Key pair of the db host's token (secret) |
 | `PITR_WALG_PGP_PUBLIC_KEY` | Armored PGP **public** key, newlines as `\n` (not secret). The private half stays offline with the owner and is only supplied to a restore or drill |
@@ -134,9 +135,9 @@ runs readiness checks and reopens only after the smoke checks.
 
 1. `psql -c "select last_archived_wal, last_failed_wal, last_failed_time, failed_count from pg_stat_archiver"` names the segment that fails. Read the db log for the `wal-g` error.
 2. Credentials or network (expired or revoked host token, R2 outage): fix the cause. PostgreSQL retries by itself and the backlog uploads in order; check `pg_wal` shrinks.
-3. Lock refusal (an `overwrite`/`object locked` error): the script already treats a segment present in `wal_005/` as done, so a refusal that persists means the existing object is a different, damaged or truncated one. Do not delete under the lock. Take a new base backup (`wal-g backup-push`) so recovery no longer depends on the broken segment, accept that recovery to times inside that gap is lost, and ask the owner to decide on the segment. The owner decides how to clear the stuck segment; do not improvise by deleting files in `pg_wal`.
-4. Disk close to full before it clears: stop the bleeding in this order, free unrelated space first; as a last resort turn `archive_mode` off (restart) to let PostgreSQL recycle WAL, then immediately take a base backup and turn it on again. This breaks the PITR chain, so record the gap here.
-5. `wal-g st ls wal_005/` lists archived segments; the script's existence check relies on that output format, so confirm it in the first staging drill.
+3. Lock refusal (an `overwrite`/`object locked` error): the script already treats the exact object `<segment>.zst` in this cluster's prefix as done. It cannot tell a damaged object from a good one, so a refusal that persists means no such object name exists yet the lock still refuses (for example a leftover object under another name), or the listing format changed. Do not delete under the lock. Take a new base backup (`wal-g backup-push`) so recovery no longer depends on the broken segment, accept that recovery to times inside that gap is lost, and ask the owner to decide on the segment. The owner decides how to clear the stuck segment; do not improvise by deleting files in `pg_wal`.
+4. Disk close to full before it clears: stop the bleeding in this order, free unrelated space first; as a last resort turn `archive_mode` off (restart) to let PostgreSQL recycle WAL. This breaks the PITR chain: record the gap here, then re-enable `archive_mode` (restart) **first** and only then take the new base backup, so the backup is followed by archived WAL.
+5. `wal-g st ls wal_005/` lists archived segments; the script matches the exact object `<segment>.zst` in the last field of each line, so confirm that output format in the first staging drill. Whether the listing shows the object's last-modified time is not verified here; if it does, add a check that it is not older than the local segment file.
 
 ## Cost and limits
 

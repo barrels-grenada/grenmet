@@ -8,6 +8,7 @@
 # MIN_DISK_FREE_PCT: free space on the data volume (default 20).
 # MAX_BASE_AGE_HOURS: newest base backup (default 192 = weekly plus a day of slack).
 set -eu
+. /opt/grenmet/pitr/pitr-env.sh
 max_wal="${MAX_WAL_AGE_SECONDS:-900}"
 max_base="${MAX_BASE_AGE_HOURS:-192}"
 max_pgwal="${MAX_PG_WAL_MB:-2048}"

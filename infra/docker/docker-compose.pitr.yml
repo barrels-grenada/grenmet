@@ -28,7 +28,8 @@ services:
       - -c
       - archive_command=/opt/grenmet/pitr/walg-archive.sh %p
     environment:
-      WALG_S3_PREFIX: ${PITR_WALG_S3_PREFIX:?s3://<bucket>/<environment>/pitr}
+      # Base prefix only; pitr-env.sh appends the cluster's system identifier.
+      PITR_WALG_S3_PREFIX: ${PITR_WALG_S3_PREFIX:?s3://<bucket>/<environment>/pitr}
       AWS_ENDPOINT: ${PITR_R2_ENDPOINT:?https://<account id>.r2.cloudflarestorage.com}
       AWS_REGION: auto
       AWS_S3_FORCE_PATH_STYLE: "true"
@@ -42,4 +43,5 @@ services:
       PGDATABASE: ${POSTGRES_DB}
     volumes:
       - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/walg-archive.sh:/opt/grenmet/pitr/walg-archive.sh:ro
+      - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/pitr-env.sh:/opt/grenmet/pitr/pitr-env.sh:ro
       - ${CORE_DB_SCRIPTS_DIR:-../postgres}/pitr/pitr-health.sh:/opt/grenmet/pitr/pitr-health.sh:ro

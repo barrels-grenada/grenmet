@@ -977,6 +977,7 @@ class CombineDataFile(BaseModel):
     source = models.CharField(max_length=30, null=False, blank=False, default="Raw data")
     lines = models.IntegerField(null=True, blank=True, default=None)
     prepared_by = models.CharField(max_length=256, null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     stations_ids = models.TextField(null=False, blank=False)
     variable_ids= models.TextField(null=True, blank=True)
     aggregation = models.CharField(max_length=256, null=True, blank=False, default="N/A")
@@ -994,6 +995,7 @@ class DataFile(BaseModel):
     source = models.CharField(max_length=30, null=False, blank=False, default="Raw data")
     lines = models.IntegerField(null=True, blank=True, default=None)
     prepared_by = models.CharField(max_length=256, null=True, blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     interval_in_seconds = models.IntegerField(null=True, blank=True)
 
     def __str__(self):

@@ -40,6 +40,7 @@ from src.cap.common import (
     feed_grace_expired,
     is_plain_http,
 )
+from src.cap.event_term_map import with_event_terms
 from src.cap.exceptions import (
     CapAlertNotFoundError,
     CapFeedNotFoundError,
@@ -133,6 +134,8 @@ from src.cap.validation import (
 from src.cap.xml import alert_to_cap_xml, ensure_well_formed, xml_to_alert_data
 from src.cap.xsd import first_schema_error, gate_cap_xml
 from src.config import settings as app_config
+from src.feature_flags.keys import CAP_OASIS_EVENT_TERMS
+from src.feature_flags.service import is_enabled as is_flag_enabled
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -960,6 +963,23 @@ def _require_imported_confirmation(alert: CapAlert, confirmed: bool) -> None:
         )
 
 
+async def _with_flagged_event_terms(
+    session: AsyncSession, public: CapAlertPublic
+) -> CapAlertPublic:
+    """Add the OASIS event terms when ``cap-oasis-event-terms`` is on; else unchanged."""
+    # Never let a flag or mapping problem block a cancel or an emergency publish: a
+    # false warning must stay cancellable. The lookup runs in a savepoint so a database
+    # error cannot abort the publish transaction. The log holds no alert content.
+    try:
+        async with session.begin_nested():
+            if not await is_flag_enabled(session, CAP_OASIS_EVENT_TERMS):
+                return public
+        return with_event_terms(public)
+    except Exception:
+        logger.exception("cap event terms skipped: flag or mapping failed")
+        return public
+
+
 async def _publish(
     *,
     session: AsyncSession,
@@ -987,7 +1007,7 @@ async def _publish(
     public = await _to_public(session=session, alert=alert)
     emergency = emergency_reason is not None
     xml, mismatch = await gate_cap_xml(
-        alert_to_cap_xml(public),
+        alert_to_cap_xml(await _with_flagged_event_terms(session, public)),
         action="emergency_publish" if emergency else "publish",
         identifier=alert.identifier,
         alert_id=alert.id,
@@ -1140,7 +1160,7 @@ async def cancel_alert(
     # A cancellation is never blocked by a schema mismatch: a false warning must be
     # cancellable. A mismatch is audited and sent to the duty supervisor instead.
     cancel_xml, cancel_mismatch = await gate_cap_xml(
-        alert_to_cap_xml(public_cancel),
+        alert_to_cap_xml(await _with_flagged_event_terms(session, public_cancel)),
         action="cancel",
         identifier=cancellation.identifier,
         alert_id=cancellation.id,

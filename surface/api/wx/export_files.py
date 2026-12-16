@@ -4,10 +4,10 @@ A request names an export by its database id only. The file path is built here
 from the record's integer primary key and the fixed export directory, never
 from request text, so `../` and absolute paths cannot reach the filesystem.
 
-Ownership: neither DataFile nor CombineDataFile has a user column. The export
-views record the requester in `prepared_by` (full name, or the username when
-the name is incomplete). A file therefore belongs to the user whose
-`prepared_by_label` equals that value; staff and superusers may reach any file.
+Ownership: DataFile and CombineDataFile carry a nullable `requested_by` user
+FK (#4092). A file belongs to that user; staff and superusers may reach any
+file. `prepared_by` stays as the display name only. Rows with no requester
+(old rows whose name matched no single user) are visible to staff only.
 """
 import os
 import re
@@ -15,6 +15,8 @@ import re
 from django.conf import settings
 
 from wx.models import CombineDataFile, DataFile
+
+MANUAL_CHECK_ROOT = "/data/documents/ingest/manual/check"
 
 # "12" is a DataFile id; "combine-12" is a CombineDataFile id.
 _EXPORT_ID = re.compile(r"(combine-)?([0-9]{1,18})", re.ASCII)
@@ -32,7 +34,19 @@ def user_owns_export(user, record):
         return False
     if user.is_staff or user.is_superuser:
         return True
-    return bool(record.prepared_by) and record.prepared_by == prepared_by_label(user)
+    return record.requested_by_id is not None and record.requested_by_id == user.pk
+
+
+def owned_exports(user, queryset):
+    """Narrow an export queryset to what `user` may see (staff see all)."""
+    if user.is_staff or user.is_superuser:
+        return queryset
+    return queryset.filter(requested_by_id=user.pk)
+
+
+def manual_check_dir(user):
+    """Per-user staging folder for manual-import uploads (#4092)."""
+    return os.path.join(MANUAL_CHECK_ROOT, str(int(user.pk)))
 
 
 def export_path(name):

@@ -113,6 +113,7 @@ async def test_product_content_stores_the_forecaster_id_and_reads_resolve_the_na
     weather_sessions,
     superuser_token_headers_async: dict[str, str],
     monkeypatch,
+    caplog,
 ):
     headers = superuser_token_headers_async
     me = (await async_client.get("/api/v1/auth/users/me", headers=headers)).json()
@@ -166,9 +167,27 @@ async def test_product_content_stores_the_forecaster_id_and_reads_resolve_the_na
         raise OperationalError("select", {}, Exception("main database down"))
 
     monkeypatch.setattr(service, "async_session_factory", broken)
+    caplog.set_level("WARNING", logger=service.logger.name)
     feed = await async_client.get(BASE + "/public/products")
     assert feed.status_code == 200, feed.text
     assert feed.json()["products"][0]["values"]["forecaster"] == service.NEUTRAL_BYLINE
+    # The log names the error class and no personal data (#4084).
+    assert "OperationalError" in caplog.text
+    assert me["email"] not in caplog.text
+    if me["full_name"]:
+        assert me["full_name"] not in caplog.text
+
+    # The signed-in history routes fall back too instead of returning 500.
+    caplog.clear()
+    history = await async_client.get(
+        f"{BASE}/products/{product.id}/history", headers=headers
+    )
+    assert history.status_code == 200, history.text
+    assert {h["actorName"] for h in history.json()["history"]} == {
+        service.NEUTRAL_BYLINE
+    }
+    assert "OperationalError" in caplog.text
+    assert me["email"] not in caplog.text
 
 
 async def test_unknown_or_anonymised_forecaster_reads_as_former_staff():

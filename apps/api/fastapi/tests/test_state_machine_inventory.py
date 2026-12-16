@@ -273,6 +273,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/content_distribution/service.py": "delivery lifecycle (IN_PLACE)",
     "src/eregister/cl1_import.py": "an import report object, not a stored row",
     "src/eregister/daily_import.py": "an import report object, not a stored row",
+    "src/eregister/iwxxm_taf.py": "the TAF status of a parsed message (NORMAL, AMENDMENT), not a stored row",
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
     "src/events/service/moderation.py": "report and suggestion labels (SWITCH)",

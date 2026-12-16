@@ -71,6 +71,7 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
     {
         "almanac",
         "app_waitlists",
+        "aviation_reports",
         "aviationmet",
         "bookings",
         "cap",

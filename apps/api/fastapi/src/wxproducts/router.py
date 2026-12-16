@@ -15,6 +15,7 @@ from src.audit import exports as audit_exports
 from src.auth.policy import require_permission
 from src.dependencies import SessionDep
 from src.exceptions import AppException, NotFoundError
+from src.models import AuthoringError
 from src.openapi_responses import RateLimitedBody
 from src.rate_limit import account_address, limiter
 from src.streaming import release_before_streaming
@@ -24,7 +25,6 @@ from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
     advisories,
-    aviation_rules,
     export,
     forecast,
     forecast_pdf,
@@ -47,15 +47,12 @@ from .observation_service import list_observations
 from .observations import ObservationKind, ObservationList
 from .schemas import (
     AuthoredProducts,
-    AuthoringError,
     AviationDraftList,
     AviationDraftRead,
     AviationDraftWrite,
     AviationHistory,
     AviationKind,
     AviationRevisionRead,
-    AviationValidationRequest,
-    AviationValidationResponse,
     IssuedProducts,
     ProductFeedError,
     ProductHistory,
@@ -85,6 +82,9 @@ from .schemas import (
 )
 
 router = APIRouter()
+# The routes after the aviation check (now in ``src/aviation_reports``) go on a
+# second router mounted after it, so the OpenAPI path order stays as it was.
+router_tail = APIRouter()
 logger = logging.getLogger(__name__)
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -548,42 +548,7 @@ async def save_aviation_draft(
         raise WeatherUnavailable()
 
 
-@router.post(
-    "/wxproducts/aviation/drafts/validate",
-    response_model=AviationValidationResponse,
-    tags=["wxproducts"],
-    responses={403: {"model": AuthoringError}},
-    summary="Validate a coded METAR, SPECI or TAF",
-    description=(
-        "Checks the coded text against WMO-No. 306 FM 15/16/51 and ICAO Annex 3 "
-        "coding rules. Findings are advisory: errors are code violations, warnings "
-        "are reporting practice. Nothing is saved, issued or transmitted."
-    ),
-)
-async def validate_aviation_message(
-    *,
-    author: AuthorDep,
-    response: Response,
-    body: AviationValidationRequest,
-) -> AviationValidationResponse:
-    response.headers.update(NO_STORE)
-    author.require_kind("aviation")
-    issues = aviation_rules.validate_aviation(
-        body.kind,
-        body.station,
-        body.message,
-        observed_at=body.observed_at,
-        issued_at=body.issued_at,
-        valid_from=body.valid_from,
-        valid_to=body.valid_to,
-        previous_message=body.previous_message,
-    )
-    return AviationValidationResponse(
-        valid=not any(issue.severity == "error" for issue in issues), issues=issues
-    )
-
-
-@router.get(
+@router_tail.get(
     "/wxproducts/aviation/drafts/{draft_id}/history",
     response_model=AviationHistory,
     tags=["wxproducts"],
@@ -618,7 +583,7 @@ async def load_aviation_history(
         raise WeatherUnavailable()
 
 
-@router.post(
+@router_tail.post(
     "/wxproducts/products/preview",
     response_model=ProductPreview,
     status_code=200,
@@ -655,7 +620,7 @@ async def preview_product(
     )
 
 
-@router.post(
+@router_tail.post(
     "/wxproducts/products/preview/pdf",
     response_class=Response,
     status_code=200,
@@ -724,7 +689,7 @@ async def preview_product_pdf(
     return response
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/products/{product_id}/revisions/{revision}/pdf",
     response_class=Response,
     status_code=200,
@@ -802,7 +767,7 @@ def public_identity(
     }
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/tropical-systems",
     response_model=TropicalSystemList,
     status_code=200,
@@ -832,7 +797,7 @@ async def list_tropical_systems(
     return TropicalSystemList(systems=[system_view(row) for row in rows])
 
 
-@router.post(
+@router_tail.post(
     "/wxproducts/tropical-systems",
     response_model=TropicalSystemRead,
     status_code=status.HTTP_201_CREATED,
@@ -861,7 +826,7 @@ async def create_tropical_system(
     return system_view(system)
 
 
-@router.patch(
+@router_tail.patch(
     "/wxproducts/tropical-systems/{system_id}",
     response_model=TropicalSystemRead,
     status_code=200,
@@ -894,7 +859,7 @@ async def update_tropical_system(
     return system_view(system)
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/tropical-systems/{system_id}/history",
     response_model=TropicalSystemHistory,
     status_code=200,
@@ -928,7 +893,7 @@ async def load_tropical_system_history(
     )
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/public/tropical-systems",
     response_model=TropicalSystemPublicList,
     status_code=200,
@@ -965,7 +930,7 @@ async def list_public_tropical_systems(
     )
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/public/tropical-systems/{system_id}",
     response_model=TropicalSystemPublicHistory,
     status_code=200,
@@ -1003,7 +968,7 @@ async def _finished(export_id: UUID, user_id: UUID, rows: int) -> None:
     )
 
 
-@router.get(
+@router_tail.get(
     "/wxproducts/export",
     response_model=None,
     status_code=200,

@@ -10,7 +10,12 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="wxproducts",
-    mounts=(Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),),
+    mounts=(
+        Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),
+        # After the aviation check (``aviation_reports``), which sat between
+        # the two halves; keeps the OpenAPI path order (#3001).
+        Mount("wxproducts.wxproducts_tail", "src.wxproducts.router:router_tail"),
+    ),
     # The source of aerodrome reports for other modules (#2888).
     # Aerodrome report handlers; the newsletter forecast (subscriptions imports
     # no wxProducts code, #2873).

@@ -7,9 +7,9 @@
 What the eRegister (SYNOP workbook) and the aviation composer (METAR, SPECI,
 TAF) check against WMO-No. 306 (Manual on Codes, Vol. I.1 and I.2) and ICAO
 Annex 3 / WMO-No. 49 Vol. II. Code: `apps/api/fastapi/src/eregister/rules.py`
-(SYNOP), `apps/api/fastapi/src/wxproducts/aviation_rules.py` (METAR/SPECI/TAF).
+(SYNOP), `apps/api/fastapi/src/aviation_reports/aviation_rules.py` (METAR/SPECI/TAF).
 Tests: `tests/test_eregister_validation.py`, `tests/test_eregister_public.py`,
-`tests/wxproducts/test_aviation_rules.py`, and gaa-admin
+`tests/aviation_reports/test_aviation_rules.py`, and gaa-admin
 `eregister-metar.test.ts`, `eregister-readings.test.ts`.
 
 Severity: `error` is a code violation (SYNOP: blocks saving); `warning` is
@@ -208,7 +208,7 @@ The register builds the METAR the observation implies (`expected_metar` in the v
 | Temperature, dew point | Whole degrees, 0.5 rounds up; observed below zero but rounded to zero is written M00 (00 also accepted). The dew point is the decoded value, so a 2 9UUU humidity group gives the calculated dew point |
 | QNH | Whole hPa, rounded down |
 
-The token parser here duplicates some of `wxproducts/aviation_rules.py` (wind, visibility, cloud and temperature groups); it is kept separate because it compares values with the observation rather than checking coding grammar, and the two should be merged later. The aerodrome identifier is fixed to TGPY.
+The token parser here duplicates some of `aviation_reports/aviation_rules.py` (wind, visibility, cloud and temperature groups); it is kept separate because it compares values with the observation rather than checking coding grammar, and the two should be merged later. The aerodrome identifier is fixed to TGPY.
 
 ## METAR / SPECI (FM 15/16), `POST /api/v1/wxproducts/aviation/drafts/validate`
 
@@ -252,7 +252,7 @@ skipped rather than guessed.
 Not covered: half-period limits for TEMPO, maximum/minimum temperature windows
 against the validity, aerodrome-specific criteria (wind through runway limits,
 minimum-sector altitude for CAVOK), and national remarks. The change criteria
-and SPECI comparison live in `wxproducts/aviation_changes.py`; the thresholds
+and SPECI comparison live in `aviation_reports/aviation_changes.py`; the thresholds
 are Annex 3 values written from memory of the 2020s editions, so confirm them
 against the edition GMS works to.
 

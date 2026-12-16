@@ -1,15 +1,19 @@
 """METAR/SPECI/TAF coding rules (FM 15/16/51, ICAO Annex 3 App. 3 and 5)."""
 
 from datetime import UTC, datetime
+from typing import cast
 from uuid import uuid4
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.aviation_reports import dependencies
+from src.aviation_reports.aviation_rules import Kind, validate_aviation
+from src.aviation_reports.dependencies import require_aviation_author
+from src.exceptions import AuthorizationError
 from src.main import app
-from src.wxproducts.aviation_rules import Kind, validate_aviation
-from src.wxproducts.dependencies import ProductAuthor, get_author
 
 METAR = "METAR TGPY 181200Z 08012KT 9999 FEW020 SCT120 31/24 Q1014 NOSIG="
 TAF = (
@@ -339,15 +343,7 @@ def test_taf_temperature_groups() -> None:
 
 
 async def test_validate_endpoint_contract() -> None:
-    user = User(
-        id=uuid4(),
-        email="forecaster@example.test",
-        is_active=True,
-        registration_pending=False,
-        is_superuser=True,
-    )
-    author = ProductAuthor(user=user, allowed_kinds=["aviation"])
-    app.dependency_overrides[get_author] = lambda: author
+    app.dependency_overrides[require_aviation_author] = lambda: None
     url = "/api/v1/wxproducts/aviation/drafts/validate"
     body = {"kind": "METAR", "station": "TGPY", "message": METAR}
     try:
@@ -368,10 +364,31 @@ async def test_validate_endpoint_contract() -> None:
                 "missing_qnh",
             }
             assert payload["issues"][0]["rule"].startswith("WMO-No. 306")
-            author.allowed_kinds = ["marine"]
-            assert (await client.post(url, json=body)).status_code == 403
     finally:
-        app.dependency_overrides.pop(get_author, None)
+        app.dependency_overrides.pop(require_aviation_author, None)
+
+
+async def test_validate_endpoint_needs_aviation_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = User(
+        id=uuid4(),
+        email="forecaster@example.test",
+        is_active=True,
+        registration_pending=False,
+        is_superuser=True,
+    )
+
+    async def kinds(_session: object, _user: User) -> list[str]:
+        return granted
+
+    monkeypatch.setattr(dependencies.product_access, "allowed_kinds", kinds)
+    no_session = cast(AsyncSession, None)
+    granted = ["marine"]
+    with pytest.raises(AuthorizationError):
+        await require_aviation_author(user, no_session)
+    granted = ["aviation"]
+    assert await require_aviation_author(user, no_session) is None
 
 
 def test_taf_nsw_only_in_change_groups() -> None:
@@ -455,7 +472,7 @@ def test_previous_report_is_ignored_for_metar_and_taf() -> None:
 
 
 def test_speci_previous_message_reaches_the_endpoint_schema() -> None:
-    from src.wxproducts.schemas import AviationValidationRequest
+    from src.aviation_reports.schemas import AviationValidationRequest
 
     request = AviationValidationRequest(
         kind="SPECI",

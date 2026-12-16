@@ -9,6 +9,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 const LICENCE = /CC BY 3\.0 IGO/u;
+const ADAPTED = /icons adapted from the OCHA/u;
 
 const FLOOD: EventIconData = {
   shapes: [
@@ -85,7 +86,11 @@ describe("EventIconsCredit", () => {
       "href",
       "https://brand.unocha.org/d/xEPytAUjC3sH/icons"
     );
-    expect(screen.getByText(LICENCE)).toBeVisible();
+    expect(screen.getByRole("link", { name: LICENCE })).toHaveAttribute(
+      "href",
+      "https://creativecommons.org/licenses/by/3.0/igo/"
+    );
+    expect(screen.getByText(ADAPTED)).toBeVisible();
   });
 
   it("shows no credit when no icons are on", () => {

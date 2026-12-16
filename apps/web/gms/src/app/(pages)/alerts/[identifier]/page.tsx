@@ -86,6 +86,8 @@ function WarningStrip({
  * structure, read from the public CAP feed.
  */
 export default async function WarningPage({ params, searchParams }: Props) {
+  // Started now so the icon request runs beside the warning request.
+  const iconsRequest = fetchEventIcons();
   const result = await load(params);
 
   if (result.status === "not-found") {
@@ -120,7 +122,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
   }
 
   const { updatedFrom } = await searchParams;
-  const icons = await fetchEventIcons();
+  const icons = await iconsRequest;
   const eventIcon = eventIconFor(icons, detail.event);
   const previous = updatedFrom ? await fetchPublicAlert(updatedFrom) : null;
   const previousDetail =

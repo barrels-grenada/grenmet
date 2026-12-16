@@ -6,6 +6,8 @@
  * `EventIconsCredit` (CC BY 3.0 IGO needs the credit).
  */
 
+const LICENCE_URL = "https://creativecommons.org/licenses/by/3.0/igo/";
+
 export interface EventIconShape {
   attributes: Record<string, string>;
   tag: "circle" | "path" | "rect";
@@ -108,7 +110,16 @@ export function EventIconsCredit({
   }
   return (
     <p className={className}>
-      Event icons: OCHA Humanitarian Icons (CC BY 3.0 IGO).{" "}
+      Event icons adapted from the OCHA Humanitarian Icons, licensed{" "}
+      <a
+        className="underline"
+        href={LICENCE_URL}
+        rel="noreferrer"
+        target="_blank"
+      >
+        CC BY 3.0 IGO
+      </a>
+      .{" "}
       <a
         className="underline"
         href={catalogue.credit_url}

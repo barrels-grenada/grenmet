@@ -7,7 +7,7 @@ from src.rate_limit import limiter
 
 from . import service
 from .points import PointId, get_point
-from .schemas import AirResponse, MarineResponse
+from .schemas import AirResponse, ClimateDailyResponse, MarineResponse
 
 router = APIRouter(prefix="/environment", tags=["environment"])
 
@@ -69,5 +69,38 @@ async def get_air(
     result = await service.get_air(session, get_point(point))
     response.headers["Cache-Control"] = (
         CACHE_AVAILABLE if result.available else CACHE_UNAVAILABLE
+    )
+    return result
+
+
+@router.get(
+    "/public/climate-daily",
+    response_model=ClimateDailyResponse,
+    summary="NASA POWER daily rainfall and solar series for a Grenada point",
+    description=(
+        "Public. Daily corrected precipitation (mm) and all-sky surface solar "
+        "irradiance (kWh/m2) from NASA POWER, a satellite and model estimate for "
+        "a grid cell, not a station record. Credit NASA POWER (see `attribution`); "
+        "never a GMS product. The newest `days` stored days, oldest first. "
+        "`available` is false when the fetch is switched off or nothing has been "
+        "stored; clients must show an unavailable state, never sample data."
+    ),
+)
+@limiter.limit("60/minute")
+async def get_climate_daily(
+    *,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    point: Annotated[PointId, Query()],
+    days: Annotated[int, Query(ge=1, le=366)] = 30,
+) -> ClimateDailyResponse:
+    _ = request
+    result = await service.get_climate_daily(session, get_point(point), days=days)
+    # The series changes once a day: let Cloudflare hold it for 6 hours.
+    response.headers["Cache-Control"] = (
+        "public, max-age=900, s-maxage=21600, stale-while-revalidate=86400"
+        if result.available
+        else CACHE_UNAVAILABLE
     )
     return result

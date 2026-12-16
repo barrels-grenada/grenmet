@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Literal
 
 from pydantic import Field
@@ -69,3 +70,20 @@ class MarineResponse(_EnvironmentResponse):
 class AirResponse(_EnvironmentResponse):
     latest: AirRow | None = None
     series: list[AirRow] = []
+
+
+class ClimateDay(BaseModel):
+    date: dt.date
+    precipitation_mm: float | None = Field(
+        default=None, description="Corrected precipitation, mm per day"
+    )
+    solar_kwh_m2: float | None = Field(
+        default=None,
+        description="All-sky surface shortwave downward irradiance, kWh/m2 per day",
+    )
+
+
+class ClimateDailyResponse(_EnvironmentResponse):
+    """NASA POWER daily series for one point, oldest day first."""
+
+    series: list[ClimateDay] = []

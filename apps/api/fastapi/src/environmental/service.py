@@ -2,30 +2,42 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import provider_health
+from src.db_io import end_transaction
 from src.utils.datetime import utc_now
 
-from . import parsing, providers
+from . import nasa_power, parsing, providers
 from .config import EnvironmentalConfig, environmental_settings
-from .models import EnvironmentSeries
+from .models import ClimateDaily, EnvironmentSeries
 from .points import (
     ATTRIBUTION_AIR,
+    ATTRIBUTION_CLIMATE,
     ATTRIBUTION_MARINE,
     POINTS,
     Point,
 )
-from .schemas import AirResponse, AirRow, MarineResponse, MarineRow, Provenance
+from .schemas import (
+    AirResponse,
+    AirRow,
+    ClimateDailyResponse,
+    ClimateDay,
+    MarineResponse,
+    MarineRow,
+    Provenance,
+)
 
 logger = logging.getLogger(__name__)
 
 MARINE_SOURCE = "Copernicus Marine Service (Global Ocean analysis and forecast)"
+CLIMATE_SOURCE = "NASA POWER (daily point data, community RE)"
 AIR_SOURCE = "Copernicus Atmosphere Monitoring Service (CAMS global forecast)"
 # Marine series start a few hours back so the current sea state is included.
 MARINE_LOOKBACK = timedelta(hours=6)
@@ -231,3 +243,101 @@ async def refresh_air(
         products=config.CAMS_DATASET_ID,
     )
     return sum(1 for series in rows.values() if series)
+
+
+async def get_climate_daily(
+    session: AsyncSession,
+    point: Point,
+    *,
+    days: int,
+    config: EnvironmentalConfig = environmental_settings,
+    now: datetime | None = None,
+) -> ClimateDailyResponse:
+    """The newest ``days`` stored NASA POWER days for a point, oldest first."""
+    now = now or datetime.now(UTC)
+    base: dict[str, Any] = {
+        "point": point.id,
+        "point_name": point.name,
+        "lat": point.lat,
+        "lon": point.lon,
+        "attribution": ATTRIBUTION_CLIMATE,
+    }
+    if not config.NASA_POWER_ENABLED:
+        return ClimateDailyResponse(available=False, **base)
+    result = await session.execute(
+        select(ClimateDaily)
+        .where(ClimateDaily.point_id == point.id)
+        .order_by(ClimateDaily.day.desc())
+        .limit(days)
+    )
+    rows = list(result.scalars())
+    if not rows:
+        return ClimateDailyResponse(available=False, **base)
+    fetched = max(_aware(r.fetched_at) for r in rows)
+    stale = now - fetched > timedelta(hours=config.NASA_POWER_STALE_AFTER_HOURS)
+    return ClimateDailyResponse(
+        available=True,
+        provenance=Provenance(source=CLIMATE_SOURCE, fetched_at=fetched),
+        stale=stale,
+        series=[
+            ClimateDay(
+                date=r.day,
+                precipitation_mm=r.precipitation_mm,
+                solar_kwh_m2=r.solar_kwh_m2,
+            )
+            for r in reversed(rows)
+        ],
+        **base,
+    )
+
+
+async def refresh_climate(
+    session: AsyncSession,
+    *,
+    config: EnvironmentalConfig = environmental_settings,
+    client: httpx.AsyncClient | None = None,
+    today: date | None = None,
+) -> int:
+    """Fetch NASA POWER daily rows for every point and upsert them by (point, day).
+
+    Returns rows stored; 0 when disabled. Any point failing raises ProviderError
+    before anything is written, so the stored rows stay as they were. Re-running
+    over the same days overwrites them (idempotent)."""
+    if not config.NASA_POWER_ENABLED:
+        return 0
+    end = today or datetime.now(UTC).date()
+    start = end - timedelta(days=config.NASA_POWER_LOOKBACK_DAYS)
+    # No external call inside an open transaction (#2596).
+    await end_transaction(session)
+    owned = client is None
+    http = client or nasa_power.make_client(config)
+    fetched_rows: list[dict[str, Any]] = []
+    try:
+        with provider_health.watch(
+            "nasa_power", "daily", errors=(nasa_power.ProviderError,)
+        ):
+            for point in POINTS:
+                rows = await nasa_power.fetch_daily(
+                    http, config, point, start=start, end=end
+                )
+                fetched_rows.extend({"point_id": point.id, **row} for row in rows)
+    finally:
+        if owned:
+            await http.aclose()
+    if not fetched_rows:
+        return 0
+    statement = insert(ClimateDaily).values(
+        [{**row, "fetched_at": utc_now()} for row in fetched_rows]
+    )
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["point_id", "day"],
+            set_={
+                "precipitation_mm": statement.excluded.precipitation_mm,
+                "solar_kwh_m2": statement.excluded.solar_kwh_m2,
+                "fetched_at": statement.excluded.fetched_at,
+            },
+        )
+    )
+    await session.commit()
+    return len(fetched_rows)

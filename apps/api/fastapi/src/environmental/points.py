@@ -37,6 +37,14 @@ ATTRIBUTION_AIR = (
 )
 
 
+ATTRIBUTION_CLIMATE = (
+    "These data were obtained from the NASA Langley Research Center (LaRC) POWER "
+    "Project funded through the NASA Earth Science/Applied Science Program. "
+    "Satellite and model estimates for a 0.5 degree grid cell, not a station "
+    "measurement. Not a GMS product."
+)
+
+
 PointId = Literal["st-georges", "grenada-east", "grenada-south", "carriacou"]
 
 

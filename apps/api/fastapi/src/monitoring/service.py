@@ -68,6 +68,11 @@ def feed_rules() -> tuple[FeedRule, ...]:
             timedelta(hours=14),
             lambda: environmental_settings.air_enabled,
         ),
+        FeedRule(
+            "nasa_power",
+            timedelta(hours=50),
+            lambda: environmental_settings.NASA_POWER_ENABLED,
+        ),
         # Product feeds (model guidance, wis2box publications) come from their
         # manifests (``feeds.register_feed``, #2873).
         *product_feeds(),

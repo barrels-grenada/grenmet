@@ -37,6 +37,7 @@ describe("sidebar visibility", () => {
       "cap-administration",
       "climate-data",
       "quality-metrics",
+      "quality-limits",
     ]) {
       expect(shown).toContain(id);
     }

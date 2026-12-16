@@ -585,6 +585,9 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     ("gms-lead", "eregister.observations.export"),
     # QMS metrics: GMS leads only; everyone else needs a grant.
     ("gms-lead", "eregister.qms.read"),
+    # Automatic value-check limits (#1310): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.qc_limits.read"),
+    ("gms-lead", "eregister.qc_limits.set"),
 )
 
 

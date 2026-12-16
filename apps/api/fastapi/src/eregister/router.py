@@ -3,7 +3,7 @@ from functools import partial
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -32,6 +32,7 @@ from . import (
     metar,
     public,
     qc,
+    qc_limits,
     qms,
     registry,
     rules,
@@ -40,6 +41,8 @@ from . import (
 )
 from .dependencies import PublicRegisterSession, RegisterSession
 from .schemas import (
+    QC_ELEMENT_PATTERN,
+    STATION_ID_PATTERN,
     AwcCrosscheckList,
     AwcCrosscheckRead,
     AwcFailureRead,
@@ -51,6 +54,10 @@ from .schemas import (
     PublicMonthSummaryResponse,
     QcDecisionBody,
     QcDecisionRequest,
+    QcFlaggedList,
+    QcLimitsList,
+    QcLimitsRead,
+    QcLimitsUpdate,
     QmsMetrics,
     RegisterObservationCorrection,
     RegisterObservationCreate,
@@ -862,6 +869,112 @@ async def get_qms_metrics(
             qms.archive_completeness(archived, now=now, first=first, last=last),
             *qms.unmeasured_targets(),
         ],
+    )
+
+
+@router.get(
+    "/org/qc-limits",
+    response_model=QcLimitsList,
+    summary="Automatic value-check limits",
+    description=(
+        "The thresholds the range, step, stuck and spike checks use, one row per "
+        "element and station (`station_id` null is the default for every station; a "
+        "station row overrides it). With `station_id`, only the defaults and that "
+        "station's rows. A null threshold means that check is off; no row means no "
+        "check. Needs `eregister.qc_limits.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.read`"},
+    },
+)
+async def list_qc_limits(
+    user: BrowserUser,
+    register: RegisterSession,
+    response: Response,
+    station_id: Annotated[
+        str | None, Query(pattern=STATION_ID_PATTERN, description="Only this station")
+    ] = None,
+) -> QcLimitsList:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    return QcLimitsList(
+        limits=await qc_limits.list_limits(register, station_id=station_id)
+    )
+
+
+@router.put(
+    "/org/qc-limits/{element}",
+    response_model=QcLimitsRead,
+    summary="Set the value-check limits of an element",
+    description=(
+        "Replaces all seven thresholds of one element, for one station (`station_id`) "
+        "or, when null, as the default for every station; each key is required and an "
+        "explicit null switches a check off. Refused with 422 when `range_min` is "
+        "above `range_max`, a step or window is not positive or out of bounds, or "
+        "`max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set "
+        "together. Checks only warn: they never block saving or sending. Recorded in "
+        "the change history (entity `eregister_qc_limits`) with the values before and "
+        "after. Needs `eregister.qc_limits.set`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.set`"},
+        404: {"model": ApiError, "description": "Unknown station"},
+    },
+)
+async def put_qc_limits(
+    element: Annotated[str, Path(pattern=QC_ELEMENT_PATTERN, max_length=64)],
+    body: QcLimitsUpdate,
+    user: BrowserUser,
+    register: RegisterSession,
+    app_session: SessionDep,
+    response: Response,
+) -> QcLimitsRead:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.set")
+    response.headers["Cache-Control"] = "no-store"
+    if body.station_id is not None and not await qc_limits.station_exists(
+        register, body.station_id
+    ):
+        raise StationNotFoundError()
+    before, after = await qc_limits.set_limits(register, element, body)
+    await qc_limits.record_change(app_session, user=user, before=before, after=after)
+    return after
+
+
+@router.get(
+    "/org/qc-flags",
+    response_model=QcFlaggedList,
+    summary="Station values flagged by the automatic checks",
+    description=(
+        "The newest stored station values (`observations.observations`) that carry "
+        "`qc_flags` (`out_of_range`, `step`, `stuck`, `spike`), newest first, "
+        "optionally for one `station_id` or `element`. Flags only warn. Needs "
+        "`eregister.qc_limits.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qc_limits.read`"},
+    },
+)
+async def list_qc_flags(
+    user: BrowserUser,
+    register: RegisterSession,
+    response: Response,
+    station_id: Annotated[
+        str | None, Query(pattern=STATION_ID_PATTERN, description="Only this station")
+    ] = None,
+    element: Annotated[
+        str | None, Query(pattern=QC_ELEMENT_PATTERN, description="Only this element")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> QcFlaggedList:
+    require_permission(current_user=user, permission_key="eregister.qc_limits.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    return QcFlaggedList(
+        observations=await qc_limits.flagged(
+            register, station_id=station_id, element=element, limit=limit
+        )
     )
 
 

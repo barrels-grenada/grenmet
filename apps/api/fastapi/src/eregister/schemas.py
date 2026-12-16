@@ -724,3 +724,107 @@ class AwcCrosscheckList(BaseModel):
     last_failure: AwcFailureRead | None = Field(
         default=None, description="The latest AWC fetch that produced no payload."
     )
+
+
+# Automatic value checks (#1310): sane bounds, so a typo cannot switch a check into
+# nonsense (a step window of years, a stuck run of thousands).
+QC_ELEMENT_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+QC_VALUE_BOUND = 1_000_000.0
+QC_MAX_WINDOW_MINUTES = 1440
+QC_MAX_STUCK_COUNT = 48
+QC_MAX_SPIKE_WINDOW = 200
+QC_MAX_SIGMA = 20.0
+
+
+class QcLimitsUpdate(BaseModel):
+    """Every limit is required: send an explicit null to switch one check off."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    station_id: Annotated[str, StringConstraints(pattern=STATION_ID_PATTERN)] | None = (
+        Field(
+            default=None,
+            description="Set the override for this station; null sets the default for every station.",
+        )
+    )
+    range_min: float | None = Field(
+        ge=-QC_VALUE_BOUND, le=QC_VALUE_BOUND, allow_inf_nan=False
+    )
+    range_max: float | None = Field(
+        ge=-QC_VALUE_BOUND, le=QC_VALUE_BOUND, allow_inf_nan=False
+    )
+    max_step: float | None = Field(
+        gt=0,
+        le=QC_VALUE_BOUND,
+        allow_inf_nan=False,
+        description="Largest accepted change between two values; pairs with `step_window_minutes`.",
+    )
+    step_window_minutes: int | None = Field(
+        gt=0,
+        le=QC_MAX_WINDOW_MINUTES,
+        description="Step check applies within this gap.",
+    )
+    stuck_count: int | None = Field(
+        ge=2,
+        le=QC_MAX_STUCK_COUNT,
+        description="Equal values in a row that flag a stuck sensor.",
+    )
+    spike_window: int | None = Field(
+        ge=3,
+        le=QC_MAX_SPIKE_WINDOW,
+        description="Earlier values the spike check reads; pairs with `spike_sigma`.",
+    )
+    spike_sigma: float | None = Field(gt=0, le=QC_MAX_SIGMA, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if (
+            self.range_min is not None
+            and self.range_max is not None
+            and self.range_min > self.range_max
+        ):
+            raise ValueError("range_min must not be above range_max")
+        if (self.max_step is None) != (self.step_window_minutes is None):
+            raise ValueError(
+                "max_step and step_window_minutes are set together or both null"
+            )
+        if (self.spike_window is None) != (self.spike_sigma is None):
+            raise ValueError(
+                "spike_window and spike_sigma are set together or both null"
+            )
+        return self
+
+
+class QcLimitsRead(BaseModel):
+    """The thresholds of one element for one station (null station: the default)."""
+
+    station_id: str | None = None
+    element: str
+    range_min: float | None = None
+    range_max: float | None = None
+    max_step: float | None = None
+    step_window_minutes: int | None = None
+    stuck_count: int | None = None
+    spike_window: int | None = None
+    spike_sigma: float | None = None
+    updated_at: UtcDateTime
+
+
+class QcLimitsList(BaseModel):
+    limits: list[QcLimitsRead]
+
+
+class QcFlaggedObservation(BaseModel):
+    """A stored station value that failed an automatic check (warn only)."""
+
+    station_id: str
+    element: str
+    valid_time_utc: UtcDateTime
+    source: str
+    value: float | None = None
+    unit: str | None = None
+    qc_flags: list[str]
+
+
+class QcFlaggedList(BaseModel):
+    observations: list[QcFlaggedObservation]

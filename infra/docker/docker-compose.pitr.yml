@@ -6,6 +6,9 @@
 #   docker compose --env-file <env>.env --env-file <runtime secrets file> \
 #     -f docker-compose.deploy.yml -f docker-compose.pitr.yml -p <project> up -d db
 #
+# Never enable this overlay on an older copy of a volume (a restored or swapped
+# one) without a NEW PITR_WALG_GENERATION: it would write into the old archive.
+#
 # Needs PITR_POSTGRES_IMAGE: the reviewed PostgreSQL 18 image plus the WAL-G
 # binary (a new image; proposed in the PR, not built here). Compose refuses to
 # start without it, so the overlay cannot half-apply.
@@ -28,7 +31,8 @@ services:
       - -c
       - archive_command=/opt/grenmet/pitr/walg-archive.sh %p
     environment:
-      # Base prefix only; pitr-env.sh appends the cluster's system identifier.
+      # Base prefix only; pitr-env.sh appends the generation and the cluster's system identifier.
+      PITR_WALG_GENERATION: ${PITR_WALG_GENERATION:?archive generation, g1 first; raise after any restore or volume swap}
       PITR_WALG_S3_PREFIX: ${PITR_WALG_S3_PREFIX:?s3://<bucket>/<environment>/pitr}
       AWS_ENDPOINT: ${PITR_R2_ENDPOINT:?https://<account id>.r2.cloudflarestorage.com}
       AWS_REGION: auto

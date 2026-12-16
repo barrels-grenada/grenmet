@@ -33,7 +33,7 @@ Set `PITR_POSTGRES_IMAGE` to its digest. Until then the overlay refuses to start
 ## Config in the repository
 
 - `infra/docker/docker-compose.pitr.yml`: overlay that swaps the db image, turns on `archive_mode` and sets `archive_command`. Not loaded by the deploy workflow or `core.sh`.
-- `infra/postgres/pitr/pitr-env.sh`: derives the per-cluster prefix; source it (`. /opt/grenmet/pitr/pitr-env.sh`) before any manual `wal-g` command. **New cluster = new prefix**: a re-initialised volume, a restore promoted to production or a major upgrade gets a new identifier and starts a fresh archive with a new base backup. Never point two clusters at one prefix.
+- `infra/postgres/pitr/pitr-env.sh`: builds the archive prefix `<base>/<generation>/<system identifier>`; source it (`. /opt/grenmet/pitr/pitr-env.sh`) before any manual `wal-g` command. The identifier does **not** make a restore a new cluster: `backup-fetch` copies `pg_control`, so a restored copy has its source's identifier. The **generation** (`PITR_WALG_GENERATION`: `g1`, then `g2`, ...) is what separates them. Raise it whenever a restore or a volume swap goes into production, and take a base backup first under the new prefix. Never enable the overlay on an older copy of a volume, and never point two clusters at one prefix.
 - `infra/postgres/pitr/walg-archive.sh`: the `archive_command`.
 - `infra/postgres/pitr/pitr-health.sh`: the health check.
 
@@ -42,7 +42,8 @@ Variables (names only; values go in the environment's runtime secrets, never in 
 | Variable | Meaning |
 | --- | --- |
 | `PITR_POSTGRES_IMAGE` | Reviewed PostgreSQL 18 + WAL-G image, by digest |
-| `PITR_WALG_S3_PREFIX` | Base prefix `s3://<bucket>/<environment>/pitr`. `pitr-env.sh` appends the PostgreSQL system identifier, so the archive lives under `<environment>/pitr/<sysid>/` |
+| `PITR_WALG_S3_PREFIX` | Base prefix `s3://<bucket>/<environment>/pitr`. `pitr-env.sh` appends the generation and the system identifier: `<environment>/pitr/<generation>/<sysid>/` |
+| `PITR_WALG_GENERATION` | `g1` first; a new value after any restore or volume swap goes into production |
 | `PITR_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
 | `PITR_R2_ACCESS_KEY_ID`, `PITR_R2_SECRET_ACCESS_KEY` | Key pair of the db host's token (secret) |
 | `PITR_WALG_PGP_PUBLIC_KEY` | Armored PGP **public** key, newlines as `\n` (not secret). The private half stays offline with the owner and is only supplied to a restore or drill |
@@ -116,6 +117,8 @@ EOF' "$T"
 docker run -d --name pitr-test -v pitr-test:/var/lib/postgresql --env-file <restore secrets: read-only R2 token, private PGP key> "$PITR_POSTGRES_IMAGE"
 docker logs -f pitr-test    # wait for "recovery stopping before/at ... " then "database system is ready"
 ```
+
+Set `WALG_S3_PREFIX` in the restore container to `<base>/<generation>/<source sysid>`, the prefix the source cluster archived to (not `pitr-env.sh`, which would read the empty new volume). Find the identifier: `pg_controldata <old PGDATA> | grep identifier` on the old volume, or, when the cluster is lost, list the base prefix with the read-only token (`WALG_S3_PREFIX=<base> wal-g st ls <generation>/`; each directory is a sysid). Run the restore container's `postgres` with `archive_mode` off.
 
 Pass criteria, all on staging:
 

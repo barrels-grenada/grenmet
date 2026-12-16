@@ -7,8 +7,9 @@
 # (https://developers.cloudflare.com/r2/buckets/bucket-locks/), and PGP output
 # differs on every push. So a retry after an upload that succeeded but whose
 # answer was lost would fail forever. After a failed push, treat the segment as
-# archived when exactly this object is already in this cluster's prefix (the
-# prefix holds the system identifier, so another cluster's WAL cannot match).
+# archived when exactly this object is already in this prefix (it holds the
+# generation and the system identifier). A restore keeps its source's identifier,
+# so only a new generation keeps a restored copy from sharing the old archive.
 # R2 PUTs are atomic, so an existing object is complete. The check cannot tell
 # a damaged object from a good one: that case is in the runbook.
 set -u

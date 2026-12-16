@@ -8548,6 +8548,8 @@ export {
 } from "./hrListMyShiftSwapsSchema.js";
 export {
   hrListOrgStaffErrorSchema,
+  hrListOrgStaffQueryLimitSchema,
+  hrListOrgStaffQueryOffsetSchema,
   hrListOrgStaffQueryOrganisationIdSchema,
   hrListOrgStaffQuerySchema,
   hrListOrgStaffResponseSchema,

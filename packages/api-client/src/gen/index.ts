@@ -17567,6 +17567,8 @@ export {
 } from "./zod/hrListMyShiftSwapsSchema.js";
 export {
   hrListOrgStaffErrorSchema,
+  hrListOrgStaffQueryLimitSchema,
+  hrListOrgStaffQueryOffsetSchema,
   hrListOrgStaffQueryOrganisationIdSchema,
   hrListOrgStaffQuerySchema,
   hrListOrgStaffResponseSchema,

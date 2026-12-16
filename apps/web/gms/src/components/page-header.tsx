@@ -17,7 +17,11 @@ export function PageHeader({ title, description, icon }: PageHeaderProps) {
   return (
     <div className="mb-6 pt-3 lg:pt-4">
       <h1
-        className={`font-gm-display text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase${icon ? "flex items-center gap-3" : ""}`}
+        className={
+          icon
+            ? "font-gm-display text-gm-display text-gm-heading flex items-center gap-3 font-bold tracking-wide text-balance uppercase"
+            : "font-gm-display text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase"
+        }
       >
         {icon}
         {title}

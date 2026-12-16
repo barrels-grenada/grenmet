@@ -120,8 +120,9 @@ Nothing breaks if you do this in any order, because the API accepts
 
 1. Make a token: `openssl rand -hex 32`.
 2. Server: set `WXWATCH_RECEIVER_TOKEN` in the API environment and restart the API.
-   **Production waits:** `render-env.py` rewrites the production env on each
-   deploy and would drop it, so do this only on staging or a hand-managed API until
+   **Staging and production wait:** `render-env.py` rewrites both envs on each
+   deploy and would drop it, so do this only on a hand-managed API (local or
+   devcontainer) until
    the owner-merge follow-up to `deploy.yml` and `render-env.py` lands.
    From this moment the ingest token no longer opens `receiver-alerts`, so finish
    step 3 straight away or the stall alert is silent (the unit still fails).

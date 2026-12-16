@@ -803,3 +803,55 @@ class CapStatisticsPublic(BaseModel):
     by_colour: list[CapStatisticsBucket]
     by_parish: list[CapStatisticsBucket]
     by_month: list[CapStatisticsBucket]
+
+
+DisseminationChannel = Literal[
+    "sms",
+    "email",
+    "radio",
+    "television",
+    "social_media",
+    "phone",
+    "disaster_agency",
+    "airport",
+    "website",
+    "other",
+]
+
+
+class CapDisseminationCreate(BaseModel):
+    """One channel the warning went out on, with when and to whom."""
+
+    channel: DisseminationChannel
+    disseminated_at: AwareDatetime
+    recipient: str | None = Field(default=None, max_length=200)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class CapDisseminationEntryPublic(BaseModel):
+    id: uuid.UUID
+    channel: DisseminationChannel
+    disseminated_at: UtcDateTime
+    recipient: str | None = None
+    note: str | None = None
+    recorded_by_user_id: uuid.UUID | None = None
+    created_at: UtcDateTime
+
+
+class CapPostEventReviewCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class CapPostEventReviewPublic(BaseModel):
+    id: uuid.UUID
+    body: str
+    recorded_by_user_id: uuid.UUID | None = None
+    created_at: UtcDateTime
+
+
+class CapDisseminationLogPublic(BaseModel):
+    """The dissemination checklist and post-event review notes of one warning."""
+
+    alert_id: uuid.UUID
+    entries: list[CapDisseminationEntryPublic]
+    reviews: list[CapPostEventReviewPublic]

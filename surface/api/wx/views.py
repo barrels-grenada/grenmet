@@ -81,7 +81,7 @@ from wx.utils import get_altitude, get_watershed, get_district, get_interpolatio
     parse_int_value
 from .utils import get_raw_data, get_station_raw_data
 from wx.models import MaintenanceReport, VisitType, Technician
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 from django.utils.decorators import method_decorator
 from base64 import b64encode
 
@@ -193,6 +193,7 @@ def ScheduleDataExport(request):
                                                   final_date=end_date_utc,
                                                   source=data_source_description, 
                                                   prepared_by=prepared_by,
+                                                  requested_by=request.user,
                                                   interval_in_seconds=data_interval_seconds,
                                                   aqc_checks = aqc_checks,
                                                   mqc_checks = mqc_checks)
@@ -218,6 +219,7 @@ def ScheduleDataExport(request):
                                               final_date=end_date_utc,
                                               source=data_source_description, 
                                               prepared_by=prepared_by,
+                                              requested_by=request.user,
                                               interval_in_seconds=data_interval_seconds,
                                               aqc_checks = aqc_checks,
                                               mqc_checks = mqc_checks
@@ -246,7 +248,7 @@ def ScheduleDataExport(request):
 @wx_mapped_permission_required
 def DataExportFiles(request):
     files = []
-    for df in DataFile.objects.all().order_by('-created_at').values()[:100:1]:
+    for df in export_files.owned_exports(request.user, DataFile.objects.all()).order_by('-created_at').values()[:100:1]:
         if df['ready'] and df['ready_at']:
             file_status = {'text': "Ready", 'value': 1}
         elif df['ready_at']:
@@ -403,6 +405,7 @@ def CombineFilesXLSX(request):
                                                    final_date=end_date_utc,
                                                    source=data_source_description, 
                                                    prepared_by=prepared_by,
+                                                   requested_by=request.user,
                                                    stations_ids=station_ids_string, 
                                                    variable_ids=variable_ids_string, 
                                                    aggregation="  ".join(aggregation).upper(),                                                  
@@ -424,7 +427,7 @@ def CombineFilesXLSX(request):
 def combineDataExportFiles(request):
     files = []
     try:
-        for df in CombineDataFile.objects.all().order_by('-created_at').values()[:100:1]:
+        for df in Combineexport_files.owned_exports(request.user, DataFile.objects.all()).order_by('-created_at').values()[:100:1]:
             if df['ready'] and df['ready_at']:
                 file_status = {'text': "Ready", 'value': 1}
             elif df['ready_at']:
@@ -486,7 +489,8 @@ def combineDataExportFiles(request):
         return JsonResponse({"error": str(e)}, status=500)
 
 
-# to delete data file
+# to delete data file (POST only, CSRF-protected: a GET must never delete)
+@require_POST
 @wx_mapped_permission_required
 def DeleteDataFile(request):
     resolved = export_files.resolve_export(request.GET.get('id'), request.user)
@@ -659,18 +663,19 @@ class ManualDataImportView(WxPermissionRequiredMixin, LoginRequiredMixin, Templa
     def get_context_data(self, **kwargs):
         return super().get_context_data(**kwargs)
 
-    # reseting the directory which holds uploaded files before processing
-    UPLOAD_DIR = '/data/documents/ingest/manual/check'
-
     def dispatch(self, request, *args, **kwargs):
-        '''Ensure the directory exists before handling a request'''
-        if os.path.exists(self.UPLOAD_DIR):  # Check if the directory exists
-            shutil.rmtree(self.UPLOAD_DIR)
-            logger.info(f"Directory '{self.UPLOAD_DIR}' deleted. (Prep work for Manual Import)")
+        '''Reset the signed-in user's own staging folder before handling a request'''
+        if not request.user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
+
+        upload_dir = export_files.manual_check_dir(request.user)
+        if os.path.exists(upload_dir):  # Check if the directory exists
+            shutil.rmtree(upload_dir)
+            logger.info(f"Directory '{upload_dir}' deleted. (Prep work for Manual Import)")
 
         try:
-            os.makedirs(self.UPLOAD_DIR, exist_ok=True)
-            logger.info(f"Created directory '{self.UPLOAD_DIR}'.")
+            os.makedirs(upload_dir, exist_ok=True)
+            logger.info(f"Created directory '{upload_dir}'.")
         except PermissionError as e:
             logger.error(f"Permission denied: {e}")
             return HttpResponse("Server error: Unable to create directory.", status=500)
@@ -683,7 +688,7 @@ class ManualDataImportView(WxPermissionRequiredMixin, LoginRequiredMixin, Templa
 @wx_mapped_permission_required
 def ManualDataFiles(request):
     files = []
-    for df in ManualStationDataFile.objects.all().order_by('-created_at').values()[:100:1]:
+    for df in ManualStationexport_files.owned_exports(request.user, DataFile.objects.all()).order_by('-created_at').values()[:100:1]:
 
         file_status = df['status_id']
 
@@ -730,7 +735,6 @@ def DeleteManualDataFile(request):
 
 
 # recieve files from the manual import page, run some checks and return a success response
-@csrf_exempt
 @wx_mapped_permission_required
 def CheckManualImportView(request):
     if request.method != "POST":
@@ -742,7 +746,7 @@ def CheckManualImportView(request):
     f2000_errors = []
     non_existent_stations = []
 
-    UPLOAD_DIR = "/data/documents/ingest/manual/check"
+    UPLOAD_DIR = export_files.manual_check_dir(request.user)
     os.makedirs(UPLOAD_DIR, exist_ok=True)
 
     decoder_format = request.POST.get("decoder_format", "default")
@@ -875,7 +879,6 @@ def CheckManualImportView(request):
 
 
 # remove manual data files
-@csrf_exempt
 @wx_mapped_permission_required
 def RemoveManualDataFile(request):
     if request.method == 'POST':
@@ -883,7 +886,7 @@ def RemoveManualDataFile(request):
             data = json.loads(request.body)
             file_name = data.get('file')
             remaining_files = {}
-            UPLOAD_DIR = '/data/documents/ingest/manual/check'  #Directory path
+            UPLOAD_DIR = export_files.manual_check_dir(request.user)
 
             # check if the request it to reset the entire folder
             if file_name == 'reset':
@@ -943,10 +946,9 @@ def RemoveManualDataFile(request):
 
 
 # process the uploaded manual data files
-@csrf_exempt
 @wx_mapped_permission_required
 def UploadManualDataFile(request):
-    UPLOAD_DIR = '/data/documents/ingest/manual/check'  #Upload Directory path
+    UPLOAD_DIR = export_files.manual_check_dir(request.user)
     PROCESS_DIR = '/data/documents/ingest/manual/process'  #Process Directory path 
 
     try:

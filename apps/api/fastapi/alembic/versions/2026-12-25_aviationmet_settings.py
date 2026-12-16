@@ -47,10 +47,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.create_check_constraint(
-        "warning_two_person_check", "warning", _TWO_PERSON, schema=SCHEMA
-    )
-    op.create_check_constraint(
-        "taf_two_person_check", "taf", _TWO_PERSON, schema=SCHEMA
-    )
+    # NOT VALID: rows self-checked and self-issued while the setting was off
+    # would otherwise block the rollback; new rows are still checked.
+    for table in ("warning", "taf"):
+        op.execute(
+            f"ALTER TABLE {SCHEMA}.{table} ADD CONSTRAINT {table}_two_person_check "
+            f"CHECK ({_TWO_PERSON}) NOT VALID"
+        )
     op.drop_table("settings", schema=SCHEMA)

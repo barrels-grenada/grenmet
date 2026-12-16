@@ -354,7 +354,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `WEBPUSH_VAPID_PRIVATE_KEY` | api: push | yes | no | hidden (secret) |
 | `WEBPUSH_VAPID_PUBLIC_KEY` | api: push | no | no | unset |
 | `WIS2BOX_ANEMOMETER_HEIGHT_M` | api: eregister | no | no | `10.0` |
-| `WIS2BOX_BAROMETER_HEIGHT_M` | api: eregister | no | no | `13.7` |
+| `WIS2BOX_BAROMETER_HEIGHT_M` | api: eregister | no | no | `12.2` |
 | `WIS2BOX_INCOMING_DIR` | api: eregister | no | no | unset |
 | `WIS2BOX_MAX_ATTEMPTS` | api: eregister | no | no | `5` |
 | `WIS2BOX_S3_ACCESS_KEY_ID` | api: eregister | no | no | unset |

@@ -8,6 +8,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@barrelsgd/ui/components/ui/sidebar";
+import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isNavItemActive, NAV_GROUPS } from "./nav-items";
@@ -30,7 +31,7 @@ export function AppNav() {
                       render={
                         <Link
                           aria-current={active ? "page" : undefined}
-                          href={item.href}
+                          href={item.href as Route}
                         />
                       }
                     >

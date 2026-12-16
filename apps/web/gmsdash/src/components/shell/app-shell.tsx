@@ -81,7 +81,7 @@ export async function AppShell({
             orientation="vertical"
           />
           <p className="text-muted-foreground text-sm">
-            Official GMS products and model guidance, kept apart
+            Model guidance for Grenada forecasters
           </p>
         </header>
         <main

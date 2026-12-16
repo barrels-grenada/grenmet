@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.aviationmet.config import aviationmet_settings
 from src.organisations import service as org_service
 from src.organisations.models import MembershipRole
 from tests.aviationmet.test_taf import TAFS, _check, _draft, _issue, _issued
@@ -16,6 +17,18 @@ from tests.organisations.support import make_org
 pytestmark = pytest.mark.asyncio
 
 LATEST = "/api/v1/aviationmet/gmspro/tafs/latest"
+
+
+@pytest.fixture(autouse=True)
+def issuer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test sets its own issuing organisation (``_world``) or none."""
+    monkeypatch.setattr(aviationmet_settings, "AVIATIONMET_ISSUER_ORGANISATION_ID", "")
+
+
+def _issuer_is(monkeypatch: pytest.MonkeyPatch, world: World) -> None:
+    monkeypatch.setattr(
+        aviationmet_settings, "AVIATIONMET_ISSUER_ORGANISATION_ID", world.org_id
+    )
 
 
 async def _reader(db: AsyncSession) -> tuple[User, str]:
@@ -74,9 +87,12 @@ async def test_empty_when_nothing_is_issued(
 
 
 async def test_drafts_and_checked_are_never_returned(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
     await _draft(async_client, world, aerodrome="tgpy")
     checked = await _draft(async_client, world, aerodrome="tgpz")
     assert (await _check(async_client, world, checked["id"])).status_code == 200
@@ -86,9 +102,12 @@ async def test_drafts_and_checked_are_never_returned(
 
 
 async def test_issued_taf_is_returned_with_a_narrow_body(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
     taf_id = await _issued(async_client, world)
     issued = (
         await async_client.get(f"{TAFS}/{taf_id}", headers=world.h(world.forecaster))
@@ -112,9 +131,12 @@ async def test_issued_taf_is_returned_with_a_narrow_body(
 
 
 async def test_open_amendment_is_hidden_then_replaces_the_taf_once_issued(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
     original = await _issued(async_client, world)
     made = await async_client.post(
         f"{TAFS}/{original}/amend",
@@ -139,9 +161,12 @@ async def test_open_amendment_is_hidden_then_replaces_the_taf_once_issued(
 
 
 async def test_cancelled_taf_is_not_returned(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
     original = await _issued(async_client, world)
     cancelled = await async_client.post(
         f"{TAFS}/{original}/cancel",
@@ -153,23 +178,37 @@ async def test_cancelled_taf_is_not_returned(
     assert response.json()["data"] == []
 
 
-async def test_taf_of_an_organisation_without_aviationmet_is_not_returned(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+async def test_another_entitled_organisations_taf_is_not_returned(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    world: World = await _world(db_async)
-    await _issued(async_client, world)
-    await org_service.set_app_enabled(
-        db_async, organisation_id=world.org_id, app_key="aviationmet", enabled=False
-    )
-    await db_async.commit()
-    response = await _get(async_client, db_async)
-    assert response.json()["data"] == []
+    gms = await _world(db_async)
+    other = await _world(db_async)
+    await _issued(async_client, other, aerodrome="tgpy")
+    _issuer_is(monkeypatch, gms)
+    assert (await _get(async_client, db_async)).json()["data"] == []
+    await _issued(async_client, gms, aerodrome="tglb")
+    rows = (await _get(async_client, db_async)).json()["data"]
+    assert [r["aerodrome"] for r in rows] == ["TGLB"]
 
 
-async def test_latest_per_aerodrome_across_stations(
+async def test_nothing_is_returned_when_no_issuer_is_configured(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
+    await _issued(async_client, world)
+    # The autouse fixture leaves the setting empty: fail closed.
+    assert (await _get(async_client, db_async)).json()["data"] == []
+
+
+async def test_latest_per_aerodrome_across_stations(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
     await _issued(async_client, world, aerodrome="tgpy")
     await _issued(async_client, world, aerodrome="tglb")
     rows = (await _get(async_client, db_async)).json()["data"]

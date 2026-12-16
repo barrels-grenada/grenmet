@@ -79,8 +79,8 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   Gate is `models_guidance.dependencies.GuidanceReader` (entitled `gmsdash` organisation
   member, or GMS staff with `gmsdash.guidance.view`); no `aviationmet.*` key.
 - Returns ISSUED TAFs only: status `issued`, type `TAF` or `AMD` (never CNL, draft, checked,
-  cancelled, superseded, discarded), the latest per aerodrome, from organisations holding the
-  `aviationmet` entitlement. Body `GmsProTaf` carries no user ids or notes; keep it narrow.
+  cancelled, superseded, discarded), the latest per aerodrome, from the one organisation named by
+  `AVIATIONMET_ISSUER_ORGANISATION_ID` (default `gaa`; empty returns nothing, never another tenant's TAFs). Body `GmsProTaf` carries no user ids or notes; keep it narrow.
   Warnings, briefings and METAR are not exposed.
 
 ## Tests

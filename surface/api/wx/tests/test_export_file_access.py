@@ -146,6 +146,19 @@ class ExportFileAccessTests(TestCase):
                 self.assertEqual(strict.post("/wx/data/manual-import/" + path, "{}", content_type="application/json").status_code, 403)
         self.assertNotEqual(manual_check_dir(self.alice), manual_check_dir(self.bob))
 
+    def test_lists_return_200(self):
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.get("/wx/data/export/combine_files/").status_code, 200)
+        self.assertEqual(self.client.get("/wx/data/export/files/").status_code, 200)
+        self.assertEqual(self.client.get("/wx/data/manual-import/data-files/").status_code, 200)
+
+    def test_manual_file_delete_is_post_with_csrf(self):
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.get("/wx/data/manual-import/delete/?id=1").status_code, 405)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.alice)
+        self.assertEqual(strict.post("/wx/data/manual-import/delete/?id=1").status_code, 403)
+
     def test_schedule_and_combine_need_csrf(self):
         strict = Client(enforce_csrf_checks=True)
         strict.force_login(self.alice)

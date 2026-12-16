@@ -425,7 +425,7 @@ def CombineFilesXLSX(request):
 def combineDataExportFiles(request):
     files = []
     try:
-        for df in Combineexport_files.owned_exports(request.user, DataFile.objects.all()).order_by('-created_at').values()[:100:1]:
+        for df in export_files.owned_exports(request.user, CombineDataFile.objects.all()).order_by('-created_at').values()[:100:1]:
             if df['ready'] and df['ready_at']:
                 file_status = {'text': "Ready", 'value': 1}
             elif df['ready_at']:
@@ -686,7 +686,7 @@ class ManualDataImportView(WxPermissionRequiredMixin, LoginRequiredMixin, Templa
 @wx_mapped_permission_required
 def ManualDataFiles(request):
     files = []
-    for df in ManualStationexport_files.owned_exports(request.user, DataFile.objects.all()).order_by('-created_at').values()[:100:1]:
+    for df in ManualStationDataFile.objects.all().order_by('-created_at').values()[:100:1]:
 
         file_status = df['status_id']
 
@@ -720,7 +720,8 @@ def ManualDataFiles(request):
     return Response(files, status=status.HTTP_200_OK)
 
 
-# delete manual data file
+# delete manual data file (POST only, CSRF-protected)
+@require_POST
 @wx_mapped_permission_required
 def DeleteManualDataFile(request):
     file_id = request.GET.get('id', None)

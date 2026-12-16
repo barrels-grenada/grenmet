@@ -17,7 +17,7 @@ from src.auth.models import (
     UserRoleAssignment,
     UserRoleLink,
 )
-from src.auth.policy import ACCOUNT_APP_ROLE, _active_assignments
+from src.auth.policy import ACCOUNT_APP_ROLE, _active_assignments, require_permission
 from src.auth.schemas import AccessReviewData as AccessReviewData
 from src.auth.schemas import EffectiveAccess as EffectiveAccess
 from src.auth.schemas import ReviewAssignment as ReviewAssignment
@@ -25,10 +25,17 @@ from src.auth.schemas import ReviewInput as ReviewInput
 from src.auth.schemas import ReviewPublic as ReviewPublic
 from src.exceptions import AppException
 
+REVIEW_DECIDE_KEY = "auth.access_reviews.decide"
+
 
 def require_admin(user: User) -> None:
     if not user.is_superuser:
         raise AppException("Administrator access required", 403)
+
+
+def require_review_decider(user: User) -> None:
+    """A superuser, or a holder of ``auth.access_reviews.decide`` (#3424 B3)."""
+    require_permission(current_user=user, permission_key=REVIEW_DECIDE_KEY)
 
 
 async def effective_roles(session: AsyncSession, user: User) -> list[Role]:
@@ -257,7 +264,7 @@ async def review(
     *,
     token: str,
 ) -> ReviewPublic:
-    require_admin(actor)
+    require_review_decider(actor)
     assignment = (
         (
             await session.execute(
@@ -341,7 +348,7 @@ async def review_legacy(
     *,
     token: str,
 ) -> ReviewPublic:
-    require_admin(actor)
+    require_review_decider(actor)
     links = (
         (
             await session.execute(

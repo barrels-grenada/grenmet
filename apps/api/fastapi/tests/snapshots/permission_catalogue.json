@@ -152,6 +152,14 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
+    "auth.access_reviews.decide": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Retain or revoke a staff role assignment in an access review (needs two-step sign-in; revoking also needs a fresh step-up)"
+    },
     "auth.permissions.create": {
       "binding": "global",
       "entitlement": "auth",

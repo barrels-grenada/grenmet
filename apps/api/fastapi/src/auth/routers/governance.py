@@ -8,11 +8,12 @@ registration setup routers, ``router`` just before baseline's governance router.
 """
 
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from src.auth import access, role_configuration, step_up
+from src.auth.models import User
 from src.auth.schemas import RoleConfiguration, RolePermissionsInput
 from src.dependencies import (
     AdminUser,
@@ -20,6 +21,7 @@ from src.dependencies import (
     OwnAccountAnyUser,
     SessionDep,
     TokenDep,
+    require_global_permission,
 )
 from src.models import ApiError
 
@@ -42,6 +44,12 @@ SETUP_RESPONSES: dict[int | str, dict[str, Any]] = {
     },
     409: {"model": ApiError, "description": "Setup conflict"},
 }
+
+# Deciding an access review needs the global key (a superuser holds it); reading the
+# review list stays superuser-only (#3424 B3).
+ReviewDecider = Annotated[
+    User, Depends(require_global_permission("auth.access_reviews.decide"))
+]
 
 router = APIRouter(tags=["governance"], responses=RESPONSES)
 
@@ -83,12 +91,12 @@ async def read_access_reviews(
         }
     },
     summary="Record access review",
-    description="Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
+    description="Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
 )
 async def record_access_review(
     *,
     session: SessionDep,
-    current_user: AdminUser,
+    current_user: ReviewDecider,
     token: TokenDep,
     assignment_id: uuid.UUID,
     body: access.ReviewInput,

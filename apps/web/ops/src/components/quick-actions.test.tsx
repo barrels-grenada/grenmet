@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QuickActions } from "@/components/quick-actions";
-import { noticeFrom } from "@/lib/notice";
+import { noticeFrom, noticeFromFlash } from "@/lib/notice";
 
 afterEach(() => {
   cleanup();
@@ -85,5 +85,19 @@ describe("noticeFrom", () => {
     expect(noticeFrom("<script>", "entry")).toBeNull();
     expect(noticeFrom("ok", "other")).toBeNull();
     expect(noticeFrom("forbidden", "entry")?.good).toBe(false);
+  });
+});
+
+describe("noticeFromFlash", () => {
+  it("reads only a well-formed flash value", () => {
+    expect(noticeFromFlash("ok.entry")).toEqual({
+      good: true,
+      text: "Entry added.",
+    });
+    expect(noticeFromFlash("too-large.incident")?.good).toBe(false);
+    expect(noticeFromFlash(undefined)).toBeNull();
+    expect(noticeFromFlash("ok")).toBeNull();
+    expect(noticeFromFlash("ok.entry.extra")).toBeNull();
+    expect(noticeFromFlash("<script>.entry")).toBeNull();
   });
 });

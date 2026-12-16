@@ -3,6 +3,7 @@ import {
   buildSharedSignInUrl,
   getRequestOrigin,
   getSafeLocalReturnTo,
+  isSameOrigin,
 } from "../auth-redirect";
 
 describe("getSafeLocalReturnTo", () => {
@@ -131,5 +132,27 @@ describe("getRequestOrigin on Cloudflare Workers", () => {
       host: "account.example.com",
     });
     expect(getRequestOrigin(h)).toBe("https://account.example.com");
+  });
+});
+
+describe("isSameOrigin", () => {
+  it("accepts this host's own origin", () => {
+    const h = new Headers({
+      host: "app.example.com",
+      origin: "https://app.example.com",
+    });
+    expect(isSameOrigin(h)).toBe(true);
+  });
+
+  it("refuses a sibling host on the same site", () => {
+    const h = new Headers({
+      host: "app.example.com",
+      origin: "https://evil.example.com",
+    });
+    expect(isSameOrigin(h)).toBe(false);
+  });
+
+  it("refuses a missing Origin", () => {
+    expect(isSameOrigin(new Headers({ host: "app.example.com" }))).toBe(false);
   });
 });

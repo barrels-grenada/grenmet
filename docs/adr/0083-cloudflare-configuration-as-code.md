@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted 10 Dec 2026 (owner decision; refs #2697), except the open items listed below. Nothing here is built yet;
-the slices are listed at the end. Amends [ADR-0073](0073-web-front-ends-on-cloudflare.md)
+Accepted 10 Dec 2026 (owner decision; refs #2697), except the open items listed below. Slice 2 has started (staging root and `web-host` module for gmsdash and gaa-admin, `infra/cloudflare/tofu/README.md`); the rest is not built.
+The slices are listed at the end. Amends [ADR-0073](0073-web-front-ends-on-cloudflare.md)
 (see its amendment of 10 Dec 2026).
 
 ## Context

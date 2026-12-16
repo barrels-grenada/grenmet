@@ -126,6 +126,11 @@ INVENTORY: dict[str, str] = {
         "aviationweather.gov data API (AWC_BASE_URL, one station every 30 minutes): "
         "fixed host, no user input in the URL, redirects never followed"
     ),
+    "environmental/nasa_power.py": (
+        "power.larc.nasa.gov daily point API (NASA_POWER_BASE_URL, four fixed points "
+        "once a day): fixed host, no user input in the URL, redirects never "
+        "followed, environment proxies ignored, explicit timeouts (#2425)"
+    ),
     "subscriptions/newsletter.py": CONFIG,  # NEWSLETTER_POSTS_FEED_URL
     "storage/service.py": CONFIG,  # S3 client: STORAGE_ENDPOINT_URL, server-chosen keys
     "cap/publish/dispatch.py": (

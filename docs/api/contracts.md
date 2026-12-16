@@ -370,6 +370,16 @@ nothing has been fetched; clients must show an unavailable state, never sample
 data. Responses carry `Cache-Control` with `s-maxage` for Cloudflare. See
 `apps/api/fastapi/src/environmental/AGENTS.md`.
 
+`GET /api/v1/environment/climate-daily?point=&days=` (#2425; `point` required,
+`days` 1 to 366, default 30) is anonymous and rate-limited (60/min per IP). It
+returns the newest stored NASA POWER days for the point, oldest first
+(`date`, `precipitation_mm`, `solar_kwh_m2`; a missing value is null), with
+`provenance` (`status: external`), the NASA LaRC POWER credit in `attribution`
+(clients must show it), `stale` (over 48 h since the last fetch) and
+`is_gms_product: false`. It is a grid-cell estimate, not a station record.
+`available` is false while `NASA_POWER_ENABLED` is off or nothing is stored.
+Cached for Cloudflare (`s-maxage` 6 h).
+
 `GET /api/v1/almanac/public/astronomy?location=&from=&to=` (`location` is `mbia`
 or `lauriston`; `from`/`to` are Grenada local dates, inclusive, at most 366 days)
 and `GET /api/v1/almanac/public/tides?station=&from=&to=` (`station` is `pric`)

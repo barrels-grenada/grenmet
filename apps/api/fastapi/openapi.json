@@ -57224,6 +57224,60 @@
         }
       }
     },
+    "/api/v1/environment/climate-daily": {
+      "get": {
+        "tags": [
+          "environment"
+        ],
+        "summary": "NASA POWER daily rainfall and solar series for a Grenada point",
+        "description": "Public. Daily corrected precipitation (mm) and all-sky surface solar irradiance (kWh/m2) from NASA POWER, a satellite and model estimate for a grid cell, not a station record. Credit NASA POWER (see `attribution`); never a GMS product. The newest `days` stored days, oldest first. `available` is false when the fetch is switched off or nothing has been stored; clients must show an unavailable state, never sample data.",
+        "operationId": "environmentGetClimateDaily",
+        "parameters": [
+          {
+            "name": "point",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EnvironmentGetMarineParametersSchemaEnum"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateDailyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/almanac/public/astronomy": {
       "get": {
         "tags": [
@@ -125529,6 +125583,112 @@
           "completedAt"
         ],
         "title": "CleanerVisit"
+      },
+      "ClimateDailyResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "point": {
+            "type": "string",
+            "title": "Point"
+          },
+          "point_name": {
+            "type": "string",
+            "title": "Point Name"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "is_gms_product": {
+            "type": "boolean",
+            "const": false,
+            "title": "Is Gms Product",
+            "default": false
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ClimateDay"
+            },
+            "type": "array",
+            "title": "Series",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "point",
+          "point_name",
+          "lat",
+          "lon",
+          "attribution"
+        ],
+        "title": "ClimateDailyResponse",
+        "description": "NASA POWER daily series for one point, oldest day first."
+      },
+      "ClimateDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "precipitation_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation Mm",
+            "description": "Corrected precipitation, mm per day"
+          },
+          "solar_kwh_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solar Kwh M2",
+            "description": "All-sky surface shortwave downward irradiance, kWh/m2 per day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "title": "ClimateDay"
       },
       "ClockInRequest": {
         "properties": {

@@ -2374,7 +2374,7 @@ and explicit null scope returns 400. Employment derives organisation from its
 department; transfers and supervisors across organisations are rejected.
 
 
-`approval_authority` (the `can_approve_*` flags) was removed from `UserProfilePublic` and from the body of `PATCH /api/v1/hr/employment/{user_id}`, with its table, in #3257 (deprecated in #3244; no approval ever read it).
+`approval_authority` (the `can_approve_*` flags) was removed from `UserProfilePublic` and from the body of `PATCH /api/v1/hr/employment/{user_id}`, in #3257 (the table is dropped later) (deprecated in #3244; no approval ever read it).
 
 Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
 

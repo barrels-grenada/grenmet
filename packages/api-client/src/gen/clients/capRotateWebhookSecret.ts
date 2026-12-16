@@ -31,7 +31,7 @@ type CapRotateWebhookSecretResponses = {
 export function capRotateWebhookSecret<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: CapWebhookRotate | null;
+      body?: CapWebhookRotate;
       path: {
         webhook_id: string;
       };

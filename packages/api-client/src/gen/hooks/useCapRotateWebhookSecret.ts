@@ -17,7 +17,7 @@ import type { CapWebhookRotated } from "../models/CapWebhookRotated.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CapRotateWebhookSecretOptions = {
-  body?: CapWebhookRotate | null;
+  body?: CapWebhookRotate;
   path: {
     webhook_id: string;
   };

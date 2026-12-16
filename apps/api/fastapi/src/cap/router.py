@@ -721,13 +721,13 @@ async def rotate_webhook_secret(
     session: SessionDep,
     current_user: CurrentUser,
     webhook_id: uuid.UUID,
-    payload: CapWebhookRotate | None = None,
+    payload: CapWebhookRotate = CapWebhookRotate(),
 ) -> CapWebhookRotated:
     return await service.rotate_webhook_secret(
         session=session,
         current_user=current_user,
         webhook_id=webhook_id,
-        payload=payload or CapWebhookRotate(),
+        payload=payload,
     )
 
 

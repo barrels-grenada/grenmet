@@ -3,7 +3,7 @@
 Additive and nullable: existing rows have no previous secret and sign exactly as before.
 
 Revision ID: capwebhookrotation20261224
-Revises: aviationmetbriefing20261225
+Revises: capdissemination20261226
 """
 
 import sqlalchemy as sa
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "capwebhookrotation20261224"
-down_revision = "aviationmetbriefing20261225"
+down_revision = "capdissemination20261226"
 branch_labels = None
 depends_on = None
 
@@ -24,9 +24,7 @@ def upgrade() -> None:
     )
     op.add_column(
         "webhook",
-        sa.Column(
-            "previous_secret_expires_at", sa.DateTime(timezone=True), nullable=True
-        ),
+        sa.Column("previous_secret_expires_at", sa.DateTime(), nullable=True),
         schema="cap",
     )
 

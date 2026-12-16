@@ -51902,15 +51902,10 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/CapWebhookRotate"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Payload"
+                "$ref": "#/components/schemas/CapWebhookRotate",
+                "default": {
+                  "overlap_hours": 72
+                }
               }
             }
           }

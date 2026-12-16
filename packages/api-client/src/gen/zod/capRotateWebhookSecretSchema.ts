@@ -56,11 +56,12 @@ export const capRotateWebhookSecretErrorSchema = z.union([
 ]);
 
 /**
- * Payload
+ * CapWebhookRotate
+ * How long the previous secret keeps working after a rotation.
  */
-export const capRotateWebhookSecretBodySchema = z
-  .union([capWebhookRotateSchema, z.null().nullable()])
-  .optional();
+export const capRotateWebhookSecretBodySchema = capWebhookRotateSchema
+  .optional()
+  .default({ overlap_hours: 72 });
 
 export const capRotateWebhookSecretPathSchema = z.object({
   webhook_id: capRotateWebhookSecretPathWebhookIdSchema,

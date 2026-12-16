@@ -5,9 +5,9 @@ itself recorded as sent. Since 29 Nov 2026 eRegister is the only publisher of 78
 (#619, #2221), so this counts what eRegister handed to WIS2; it does not prove the
 WMO global system received it. Failed and queued rows are not deliveries.
 
-All days and hours are UTC. A day expects one SYNOP per three-hourly synoptic hour
-(00, 03, ..., 21 UTC). ``rules.MAIN_HOURS`` is the four-hour set for Tx/Tn and rainfall,
-a different rule. A report is on time when it was sent within ``ON_TIME_MINUTES`` of
+All days and hours are UTC. 78958 reports every hour (owner, 16 Dec 2026), so a day
+expects one SYNOP per hour, 00 to 23 UTC. ``rules.MAIN_HOURS`` is the four-hour set
+for Tx/Tn and rainfall, a different rule. A report is on time when it was sent within ``ON_TIME_MINUTES`` of
 its observation hour (an assumption: no WMO or owner deadline is recorded in the
 repository), late when sent after that, missing when nothing was sent by then. An
 hour whose deadline has not passed yet is pending and is not expected yet.
@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import STATUS_SENT, TARGET_WIS2, ERegisterSend
 
-EXPECTED_HOURS_UTC = (0, 3, 6, 9, 12, 15, 18, 21)
+EXPECTED_HOURS_UTC = tuple(range(24))
 ON_TIME_MINUTES = 30
 DEFAULT_DAYS = 30
 MAX_DAYS = 90

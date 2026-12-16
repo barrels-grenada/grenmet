@@ -61134,9 +61134,12 @@
           "eregister"
         ],
         "summary": "Daily WMO delivery figures for a station",
-        "description": "Per UTC day, how many of the expected three-hourly SYNOP reports (00, 03, ..., 21 UTC) eRegister recorded as sent to WIS2, on time, late or missing, newest day last. Read from the eRegister send log; it does not prove the WMO global system received them. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; accepts an account or GMS Dashboard session.",
+        "description": "Per UTC day, how many of the expected hourly SYNOP reports (00 to 23 UTC) eRegister recorded as sent to WIS2, on time, late or missing, newest day last. Read from the eRegister send log; it does not prove the WMO global system received them. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
         "operationId": "eregisterGetWmoDeliveries",
         "security": [
+          {
+            "APIKeyCookie": []
+          },
           {
             "HTTPBearer": []
           }
@@ -174555,7 +174558,7 @@
           "expected": {
             "type": "integer",
             "title": "Expected",
-            "description": "Three-hourly synoptic hours (00, 03, ..., 21 UTC) already due."
+            "description": "Hourly reports (00 to 23 UTC) already due."
           },
           "on_time": {
             "type": "integer",

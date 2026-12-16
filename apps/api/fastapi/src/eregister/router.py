@@ -3,24 +3,21 @@ from functools import partial
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.audit import exports as audit_exports
-from src.auth.app_dependencies import OptionalBearer
 from src.auth.browser import BrowserUser
 from src.auth.models import User
 from src.auth.policy import has_permission, require_permission
 from src.dependencies import SessionDep
 from src.eregister.registry import StationNotFoundError
-from src.exceptions import AppException, AuthenticationError
+from src.exceptions import AppException
 from src.models import ApiError, ValidationErrorResponse
-from src.models_guidance.constants import GUIDANCE_APP_KEY
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody, ResponseMap
 from src.rate_limit import account_address, limiter
-from src.storage.dependencies import resolve_caller
 from src.streaming import release_before_streaming
 from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
@@ -747,35 +744,21 @@ SOURCE_NOTE = (
 )
 
 
-async def get_delivery_reader(session: SessionDep, credentials: OptionalBearer) -> User:
-    """An account session or a GMS Dashboard app session; the key check follows."""
-    user, token_app = await resolve_caller(session, credentials)
-    if token_app not in (None, GUIDANCE_APP_KEY):
-        raise AuthenticationError(
-            "Sign in to this app to continue", headers={"WWW-Authenticate": "Bearer"}
-        )
-    return user
-
-
-DeliveryReader = Annotated[User, Depends(get_delivery_reader)]
-
-
 @router.get(
     "/wmo-deliveries",
     response_model=WmoDeliveries,
     summary="Daily WMO delivery figures for a station",
     description=(
-        "Per UTC day, how many of the expected three-hourly SYNOP reports "
-        "(00, 03, ..., 21 UTC) eRegister recorded as sent to WIS2, on time, late "
+        "Per UTC day, how many of the expected hourly SYNOP reports "
+        "(00 to 23 UTC) eRegister recorded as sent to WIS2, on time, late "
         "or missing, newest day last. Read from the eRegister send log; it does not "
         "prove the WMO global system received them. Requires `eregister.observe`, "
-        "`eregister.qc` or `eregister.send`; accepts an account or GMS Dashboard "
-        "session."
+        "`eregister.qc` or `eregister.send`."
     ),
     responses=REGISTER_RESPONSES,
 )
 async def get_wmo_deliveries(
-    user: DeliveryReader,
+    user: BrowserUser,
     session: SessionDep,
     response: Response,
     station_id: Annotated[str, Query(min_length=1, max_length=64)] = "78958",

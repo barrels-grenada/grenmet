@@ -12,7 +12,7 @@ export type WmoDeliveryDay = {
    */
   day: string;
   /**
-   * @description Three-hourly synoptic hours (00, 03, ..., 21 UTC) already due.
+   * @description Hourly reports (00 to 23 UTC) already due.
    */
   expected: number;
   /**

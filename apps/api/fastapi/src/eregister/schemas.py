@@ -612,9 +612,7 @@ class WmoDeliveryDay(BaseModel):
     """One UTC day of SYNOP deliveries recorded by eRegister for a station."""
 
     day: CalendarDate
-    expected: int = Field(
-        description="Three-hourly synoptic hours (00, 03, ..., 21 UTC) already due."
-    )
+    expected: int = Field(description="Hourly reports (00 to 23 UTC) already due.")
     on_time: int = Field(description="Sent to WIS2 within the on-time window.")
     late: int = Field(description="Sent to WIS2 after the on-time window.")
     missing: int = Field(description="Due, with no sent record.")

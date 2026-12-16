@@ -23,7 +23,7 @@ type EregisterGetWmoDeliveriesResponses = {
 
 /**
  * `GET /api/v1/eregister/wmo-deliveries`
- * @description Per UTC day, how many of the expected three-hourly SYNOP reports (00, 03, ..., 21 UTC) eRegister recorded as sent to WIS2, on time, late or missing, newest day last. Read from the eRegister send log; it does not prove the WMO global system received them. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; accepts an account or GMS Dashboard session.
+ * @description Per UTC day, how many of the expected hourly SYNOP reports (00 to 23 UTC) eRegister recorded as sent to WIS2, on time, late or missing, newest day last. Read from the eRegister send log; it does not prove the WMO global system received them. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary Daily WMO delivery figures for a station
  */
 export function eregisterGetWmoDeliveries<ThrowOnError extends boolean = true>(
@@ -50,7 +50,7 @@ export function eregisterGetWmoDeliveries<ThrowOnError extends boolean = true>(
     apiClient<EregisterGetWmoDeliveriesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/wmo-deliveries",
-      security: [securitySchemes.HTTPBearer],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
       throwOnError: resolveThrowOnError(config.throwOnError, true),
     })

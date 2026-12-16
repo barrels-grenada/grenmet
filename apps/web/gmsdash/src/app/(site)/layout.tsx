@@ -34,12 +34,6 @@ export default async function SiteLayout({
             >
               {session ? "Meteogram" : "Meteogram (sign in first)"}
             </Link>
-            <Link
-              className="underline-offset-4 hover:underline"
-              href="/deliveries"
-            >
-              WMO deliveries
-            </Link>
             <Link className="underline-offset-4 hover:underline" href="/access">
               Access
             </Link>

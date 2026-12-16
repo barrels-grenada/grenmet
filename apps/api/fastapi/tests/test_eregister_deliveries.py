@@ -7,11 +7,12 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.config import auth_settings
 from src.auth.models import User
+from src.auth.utils import create_access_token
 from src.eregister import deliveries
 from src.eregister.deliveries import summarise
 from src.eregister.models import ERegisterSend
-from src.eregister.router import get_delivery_reader
 from src.main import app
 from tests.factories import assign_role, make_role_with_permission, make_user
 
@@ -24,14 +25,14 @@ def figures_for(rows: list[tuple[datetime, datetime]], now: datetime, days: int 
     return {item.day: item for item in summarise(rows, now=now, days=days)}
 
 
-def test_expected_hours_are_the_eight_synoptic_hours() -> None:
-    assert deliveries.EXPECTED_HOURS_UTC == (0, 3, 6, 9, 12, 15, 18, 21)
+def test_expected_hours_are_every_hour_of_the_day() -> None:
+    assert tuple(range(24)) == deliveries.EXPECTED_HOURS_UTC
 
 
 def test_all_on_time_day() -> None:
     rows = [(at(10, h), at(10, h, 5)) for h in deliveries.EXPECTED_HOURS_UTC]
     day = figures_for(rows, at(11, 12))[date(2026, 12, 10)]
-    assert (day.expected, day.on_time, day.late, day.missing) == (8, 8, 0, 0)
+    assert (day.expected, day.on_time, day.late, day.missing) == (24, 24, 0, 0)
 
 
 def test_late_and_missing() -> None:
@@ -41,13 +42,13 @@ def test_late_and_missing() -> None:
         (at(10, 6), at(10, 9)),  # hours late
     ]
     day = figures_for(rows, at(11, 12))[date(2026, 12, 10)]
-    assert (day.expected, day.on_time, day.late, day.missing) == (8, 1, 2, 5)
+    assert (day.expected, day.on_time, day.late, day.missing) == (24, 1, 2, 21)
 
 
-def test_non_synoptic_hours_are_ignored() -> None:
+def test_every_hour_counts() -> None:
     rows = [(at(10, 1), at(10, 1, 2)), (at(10, 4), at(10, 4, 2))]
     day = figures_for(rows, at(11, 12))[date(2026, 12, 10)]
-    assert (day.expected, day.on_time, day.missing) == (8, 0, 8)
+    assert (day.expected, day.on_time, day.missing) == (24, 2, 22)
 
 
 def test_earliest_send_of_an_hour_wins() -> None:
@@ -60,15 +61,25 @@ def test_earliest_send_of_an_hour_wins() -> None:
 def test_today_counts_only_hours_already_due() -> None:
     now = at(11, 6, 29)  # 06:00 is not due until 06:30
     today = figures_for([], now)[date(2026, 12, 11)]
-    assert (today.expected, today.missing) == (2, 2)  # 00 and 03
+    assert (today.expected, today.missing) == (6, 6)  # 00 to 05
     later = figures_for([], at(11, 6, 30))[date(2026, 12, 11)]
-    assert later.expected == 3
+    assert later.expected == 7
 
 
 def test_a_report_sent_before_its_deadline_counts_while_pending() -> None:
     now = at(11, 6, 10)
     today = figures_for([(at(11, 6), at(11, 6, 5))], now)[date(2026, 12, 11)]
-    assert (today.expected, today.on_time, today.missing) == (3, 1, 2)
+    assert (today.expected, today.on_time, today.missing) == (7, 1, 6)
+
+
+def test_a_late_send_counts_for_its_observation_hour_not_the_send_day() -> None:
+    # The 23:00 report of the 10th left on the 11th: late on the 10th, and the
+    # 11th must not gain a delivery from it.
+    rows = [(at(10, 23), at(11, 5))]
+    result = figures_for(rows, at(11, 12))
+    tenth, eleventh = result[date(2026, 12, 10)], result[date(2026, 12, 11)]
+    assert (tenth.late, tenth.missing, tenth.on_time) == (1, 23, 0)
+    assert (eleventh.on_time, eleventh.late) == (0, 0)
 
 
 def test_day_boundary_is_utc() -> None:
@@ -133,7 +144,7 @@ async def test_loader_counts_only_sent_wis2_rows_for_the_station(
     )
     assert len(result) == 1
     assert result[0].on_time == 1
-    assert result[0].missing == 3  # 03, 06, 09 are due; 12:00 is not past its grace
+    assert result[0].missing == 11  # 01 to 11 are due; 12:00 is not past its grace
 
 
 @pytest.fixture
@@ -145,15 +156,19 @@ async def reader(db_async: AsyncSession) -> User:
 
 
 async def _get(user: User | None, query: str = "") -> httpx.Response:
+    headers = {}
     if user is not None:
-        app.dependency_overrides[get_delivery_reader] = lambda: user
-    try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            return await client.get(f"/api/v1/eregister/wmo-deliveries{query}")
-    finally:
-        app.dependency_overrides.pop(get_delivery_reader, None)
+        token = create_access_token(
+            user.id,
+            expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        )
+        headers = {"Authorization": f"Bearer {token}"}
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        return await client.get(
+            f"/api/v1/eregister/wmo-deliveries{query}", headers=headers
+        )
 
 
 async def test_route_returns_figures_and_note(reader: User) -> None:

@@ -42,10 +42,10 @@ export function WmoDeliveriesPanel({ deliveries }: Props) {
         Station {deliveries.station_id}: SYNOP deliveries per day
       </h2>
       <p className="bg-muted max-w-3xl rounded-md border px-3 py-2 text-sm">
-        {deliveries.source_note} Each day expects one report at every
-        three-hourly synoptic hour (00, 03, 06, 09, 12, 15, 18 and 21 UTC). On
-        time means sent within {deliveries.on_time_minutes} minutes of the
-        observation hour. Days run midnight to midnight UTC, newest first.
+        {deliveries.source_note} Each day expects one report every hour (00 to
+        23 UTC). On time means sent within {deliveries.on_time_minutes} minutes
+        of the observation hour. Days run midnight to midnight UTC, newest
+        first.
       </p>
       <p className="text-sm" data-testid="wmo-totals">
         Last {days.length} days: {totals.onTime} on time, {totals.late} late,{" "}

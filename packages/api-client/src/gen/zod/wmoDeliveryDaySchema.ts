@@ -16,7 +16,7 @@ export const wmoDeliveryDaySchema = z.object({
   day: z.iso.date(),
   /**
    * Expected
-   * Three-hourly synoptic hours (00, 03, ..., 21 UTC) already due.
+   * Hourly reports (00 to 23 UTC) already due.
    */
   expected: z.int(),
   /**

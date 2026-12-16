@@ -11,7 +11,7 @@ Storage contract (the register's ``iwxxm`` column): ``{"version", "xml", "valid"
 "errors", "note", "schematron"}``. ``valid`` means no gap was found and the XML passes
 the XSD and the Schematron rules; it is null when the schemas are not installed.
 ``schematron`` is ``passed``, ``failed`` or ``not_run`` (no schemas, an XSD failure or an
-unexpected engine error, which is logged and added to ``errors``). Nothing here sends
+engine error, which is logged and added to ``errors``; a missing rules file is ``failed``). Nothing here sends
 anything.
 
 Gaps are never dropped silently: an element that cannot be encoded is written as a
@@ -172,6 +172,8 @@ def preload_schema_in_background() -> threading.Thread | None:
         target=_load_schema, name="iwxxm-schema-preload", daemon=True
     )
     thread.start()
+    if iwxxm_schematron.rules_installed():
+        iwxxm_schematron.warm_in_background()
     return thread
 
 
@@ -491,11 +493,14 @@ def schemas_installed() -> bool:
 def run_schematron(xml_text: str) -> tuple[str, list[str]]:
     """Run the WMO Schematron rules; the status and the failures found.
 
-    An engine failure is never a pass: it is logged and reported as an error, so the
-    record is not valid.
+    A missing rules file or an engine failure is never a pass: it is reported as an
+    error, so the record is not valid.
     """
     if not iwxxm_schematron.rules_installed():
-        return SCHEMATRON_NOT_RUN, []
+        return "failed", [
+            "Schematron rules (IWXXM/rule/iwxxm.sch) are missing from the installed "
+            "schema bundle; run `python -m scripts.fetch_iwxxm_schemas`"
+        ]
     try:
         failures = iwxxm_schematron.schematron_errors(xml_text)
     except Exception:

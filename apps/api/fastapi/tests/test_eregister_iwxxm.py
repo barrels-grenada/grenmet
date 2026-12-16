@@ -6,9 +6,12 @@ encoder must produce, then validated against the vendored WMO/ICAO XSD bundle.
 """
 
 import re
+import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -463,3 +466,56 @@ def test_an_engine_failure_is_an_error_not_a_pass(
     assert stored["valid"] is False
     assert stored["schematron"] == "not_run"
     assert any("Schematron could not be run" in error for error in stored["errors"])
+
+
+def test_missing_rules_file_with_xsd_present_is_failed_not_valid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(iwxxm_schematron, "RULES", iwxxm_schematron.HERE / "no.sch")
+    stored = record()
+    assert stored["schematron"] == "failed"
+    assert stored["valid"] is False
+    assert any("iwxxm.sch" in error for error in stored["errors"])
+
+
+def test_a_compile_failure_is_remembered_then_retried_after_the_ttl(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+
+    def broken(_processor: object) -> object:
+        calls.append(1)
+        raise RuntimeError("bad stylesheet")
+
+    clock = [1000.0]
+    monkeypatch.setattr(iwxxm_schematron, "_compile", broken)
+    monkeypatch.setattr(iwxxm_schematron, "_validator", None)
+    monkeypatch.setattr(iwxxm_schematron, "_compile_failure", None)
+    monkeypatch.setattr(
+        iwxxm_schematron, "time", SimpleNamespace(monotonic=lambda: clock[0])
+    )
+    for _ in range(3):
+        with pytest.raises(RuntimeError):
+            iwxxm_schematron.schematron_errors("<a/>")
+    assert len(calls) == 1, "the failure must be remembered, not recompiled"
+    clock[0] += iwxxm_schematron.COMPILE_FAILURE_TTL_SECONDS + 1
+    with pytest.raises(RuntimeError):
+        iwxxm_schematron.schematron_errors("<a/>")
+    assert len(calls) == 2
+
+
+def test_all_saxon_work_runs_on_one_thread() -> None:
+    names: set[str] = set()
+    original = iwxxm_schematron._run
+
+    def spy(xml_text: str) -> str | None:
+        names.add(threading.current_thread().name)
+        return original(xml_text)
+
+    xml = record()["xml"]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(iwxxm_schematron, "_run", spy)
+        with ThreadPoolExecutor(max_workers=4) as callers:
+            results = list(callers.map(iwxxm_schematron.schematron_errors, [xml] * 6))
+    assert results == [[]] * 6
+    assert len(names) == 1

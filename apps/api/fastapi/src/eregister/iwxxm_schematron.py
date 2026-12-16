@@ -8,11 +8,14 @@ SVRL report and every ``failed-assert`` or ``successful-report`` becomes one err
 line. The stylesheet is compiled with the rule directory as its base, so the code-list
 ``document('codes.wmo.int-...rdf')`` lookups in the rules resolve to the bundle.
 
-SaxonC is not thread-safe per processor: one lock serialises compile and runs (a run
-is milliseconds once compiled). Nothing here does network I/O.
+SaxonC is not thread-safe per processor, so all Saxon work (compile and every run)
+happens on one dedicated single-thread executor and the processor is only ever touched
+by that thread. A failed compile is remembered for ``COMPILE_FAILURE_TTL_SECONDS`` so
+a broken bundle is not recompiled on every request. Nothing here does network I/O.
 """
 
-import threading
+import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -27,9 +30,13 @@ PIPELINE = ("iso_dsdl_include", "iso_abstract_expand", "iso_svrl_for_xslt2")
 SVRL_NAMESPACE = "http://purl.oclc.org/dsdl/svrl"
 MESSAGE_LIMIT = 300
 
-_lock = threading.Lock()
+COMPILE_FAILURE_TTL_SECONDS = 60.0
+
+_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="iwxxm-schematron")
+# The three below are only read or written on the executor thread.
 _processor: Any = None
 _validator: Any = None
+_compile_failure: tuple[float, str] | None = None
 
 
 def rules_installed() -> bool:
@@ -53,19 +60,39 @@ def _compile(processor: Any) -> Any:
 
 
 def _ensure() -> tuple[Any, Any]:
-    global _processor, _validator
+    """Compile once (executor thread only); a failure is repeated for a minute."""
+    global _processor, _validator, _compile_failure
     if _validator is None:
-        _processor = PySaxonProcessor(license=False)
-        _validator = _compile(_processor)
+        if _compile_failure is not None:
+            failed_at, message = _compile_failure
+            if time.monotonic() - failed_at < COMPILE_FAILURE_TTL_SECONDS:
+                raise RuntimeError(message)
+            _compile_failure = None
+        try:
+            processor = PySaxonProcessor(license=False)
+            validator = _compile(processor)
+        except Exception as exc:
+            _compile_failure = (time.monotonic(), f"Schematron compile failed: {exc}")
+            raise
+        _processor, _validator = processor, validator
     return _processor, _validator
+
+
+def _run(xml_text: str) -> str | None:
+    processor, validator = _ensure()
+    node = processor.parse_xml(xml_text=xml_text)
+    result: str | None = validator.transform_to_string(xdm_node=node)
+    return result
+
+
+def warm_in_background() -> Future[tuple[Any, Any]]:
+    """Start the compile on the executor thread; never blocks the caller."""
+    return _executor.submit(_ensure)
 
 
 def schematron_errors(xml_text: str) -> list[str]:
     """Schematron failures for an IWXXM document (empty when every rule holds)."""
-    with _lock:
-        processor, validator = _ensure()
-        node = processor.parse_xml(xml_text=xml_text)
-        svrl = validator.transform_to_string(xdm_node=node)
+    svrl = _executor.submit(_run, xml_text).result()
     if svrl is None:
         raise RuntimeError("Schematron run produced no report")
     root = safe_et.fromstring(svrl)

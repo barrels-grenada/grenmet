@@ -64,7 +64,7 @@ src/app/
   page.tsx                 ← organisation picker (server read)
   [orgSlug]/page.tsx       ← one organisation's home (server read, slug checked)
   [orgSlug]/staff/page.tsx ← staff list for HR admins; Add staff form (grades read first; API decides access)
-  [orgSlug]/staff/[userId]/page.tsx ← one staff record (`GET /hr/org/staff/{userId}`), read only; edits are #3846
+  [orgSlug]/staff/[userId]/page.tsx ← one staff record (`GET /hr/org/staff/{userId}`) with edits (#3846): `staff/[userId]/actions.ts` re-reads the slug, then the record from that organisation (a foreign id is refused before any write). Status: `PATCH /hr/employment/{id}` (only `status`; the API checks `hr.employment.end`, the organisation-wide rule and refuses your own). Department and grade: `PUT /hr/setup/staff/{id}` with the rest of the record resent unchanged (`lib/hr-staff-edit.ts`); the grade chosen decides the department, and a new department clears the supervisor. A 403 `step_up_required` says to confirm two-step verification. Forms show to every reader and the API refuses what the person lacks; no personal data is logged or reported (`hr-staff-status-change`, `hr-staff-move`)
   [orgSlug]/me/page.tsx    ← own employment and leave balances (slug checked first)
   [orgSlug]/me/leave/page.tsx ← own leave requests (`GET /hr/leave-requests/me`), links to the form
   [orgSlug]/me/leave/new/page.tsx ← request leave: department from `/hr/me/employment`, Server Action posts `POST /hr/leave-requests` (days blank = `/hr/leave/working-days`); signs with the saved signature version (`/hr/signature/me`, consent box; saving one is still in the portal) and optional co-approvers from the own department (`/hr/departments/{id}/members`, `roster.view`)

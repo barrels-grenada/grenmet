@@ -1,4 +1,4 @@
-import type { StaffRecord } from "@barrelsgd/api-client";
+import type { GradeSetup, StaffRecord } from "@barrelsgd/api-client";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { NoAccess } from "@/components/no-access";
@@ -7,8 +7,13 @@ import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
+import { StaffEdit } from "@/components/staff-edit";
 import { StaffFact, StaffStatusBadge } from "@/components/staff-status";
-import { loadStaffRecord, type StaffRecordLoad } from "@/lib/hr-staff";
+import {
+  loadOrganisationGrades,
+  loadStaffRecord,
+  type StaffRecordLoad,
+} from "@/lib/hr-staff";
 import {
   employmentTypeLabel,
   formatRecordDate,
@@ -32,7 +37,8 @@ interface StaffRecordProps {
  * slug is checked against the person's own organisation list first. The record
  * comes from `GET /hr/org/staff/{userId}` for that organisation, which the API
  * only answers for people holding `hr.staff.read` organisation-wide there; a
- * foreign or unknown id gets the same "not found". Read-only.
+ * foreign or unknown id gets the same "not found". Edits (status, department
+ * and grade) are Server Actions in `actions.ts`; the API decides who may.
  */
 export default async function StaffRecordPage({ params }: StaffRecordProps) {
   const { orgSlug, userId } = await params;
@@ -73,6 +79,10 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
     userId
   );
   const member = load.ok ? load.record : undefined;
+  // Grades feed the move form only; a failed read leaves that form out.
+  const grades = member
+    ? await loadOrganisationGrades(session.accessToken, organisation.id)
+    : undefined;
 
   return (
     <OrganisationPage>
@@ -91,6 +101,7 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
         </h1>
       </header>
       <StaffRecordState
+        grades={grades?.ok ? grades.grades : []}
         load={load}
         member={member}
         orgSlug={organisation.slug}
@@ -100,10 +111,12 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
 }
 
 function StaffRecordState({
+  grades,
   load,
   member,
   orgSlug,
 }: {
+  grades: GradeSetup[];
   load: StaffRecordLoad;
   member: StaffRecord | undefined;
   orgSlug: string;
@@ -220,11 +233,8 @@ function StaffRecordState({
             value={member.service_details_source ?? NOT_SET}
           />
         </dl>
-        <p className="text-muted-foreground text-sm">
-          This record is read-only. Changes are still made in the GAA staff
-          portal until HR screens move into Barrels HR.
-        </p>
       </section>
+      <StaffEdit grades={grades} member={member} orgSlug={orgSlug} />
     </>
   );
 }

@@ -41,7 +41,7 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              aria-label="GAA Admin home"
+              aria-label="GMS Admin home"
               render={<Link href="/" />}
               size="lg"
             >

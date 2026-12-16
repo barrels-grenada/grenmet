@@ -2,7 +2,9 @@
 
 Last verified against the code: 2026-12-09.
 
-Port **3001** (`docs/ports.md`). The heaviest app in the monorepo: the GMS/GAA staff portal, served by the DigitalOcean stack at `gms.barrels.gd` (staging `gms.staging.barrels.gd`; the Barrels staff console is the separate `apps/web/admin` at `admin.barrels.gd`). Health: `/` redirects to sign-in; `/api/health` answers `{"status":"ok","service":"web-admin"}` (the service name is a leftover from the app's old name) and `/api/ready` checks the imagery and wxproducts reads and FastAPI readiness.
+User-visible name: **GMS Admin** (owner, 16 Dec 2026). The directory, package, host, keys and `gaa-admin` app key keep their names until the single rename PR.
+
+Port **3001** (`docs/ports.md`). The heaviest app in the monorepo: GMS Admin, served by the DigitalOcean stack at `gms.barrels.gd` (staging `gms.staging.barrels.gd`; the Barrels staff console is the separate `apps/web/admin` at `admin.barrels.gd`). Health: `/` redirects to sign-in; `/api/health` answers `{"status":"ok","service":"web-admin"}` (the service name is a leftover from the app's old name) and `/api/ready` checks the imagery and wxproducts reads and FastAPI readiness.
 
 **Design-system role: internal dashboard lane.** Preserve operational density; map TailAdmin aliases back to GMS `--gm-*` tokens (highest migration debt). Charts use `var(--gm-*)` directly. See `docs/design-workflow.md`.
 

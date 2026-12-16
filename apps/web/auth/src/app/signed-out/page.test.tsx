@@ -69,10 +69,10 @@ describe("/signed-out", () => {
     readSessionCookie.mockResolvedValue("account-session");
     await show({ app: "gaa-admin" });
     expect(
-      screen.getByRole("heading", { name: "You signed out of GAA Admin" })
+      screen.getByRole("heading", { name: "You signed out of GMS Admin" })
     ).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Sign in to GAA Admin again" })
+      screen.getByRole("link", { name: "Sign in to GMS Admin again" })
     ).toHaveProperty("href", "https://admin.example.test/");
     expect(
       screen.getByRole("button", { name: "Sign out of all apps" })

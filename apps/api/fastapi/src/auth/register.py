@@ -204,7 +204,7 @@ DOMAIN = Domain(
         ),
         PermissionDef("app.signal.access", "Sign in to Grenada Signal"),
         PermissionDef("app.docs.access", "Sign in to GMS Documentation"),
-        PermissionDef("app.gmsdash.access", "Sign in to the GMS Dashboard"),
+        PermissionDef("app.gmsdash.access", "Sign in to GMS Pro"),
         PermissionDef("app.account.access", "Sign in to your Barrels account"),
     ),
 )

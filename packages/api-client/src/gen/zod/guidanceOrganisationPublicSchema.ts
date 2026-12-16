@@ -7,7 +7,7 @@ import * as z from "zod";
 
 /**
  * GuidanceOrganisationPublic
- * An organisation the caller belongs to, with its GMS Dashboard standing.
+ * An organisation the caller belongs to, with its GMS Pro standing.
  */
 export const guidanceOrganisationPublicSchema = z.object({
   /**

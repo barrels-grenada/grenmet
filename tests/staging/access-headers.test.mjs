@@ -332,7 +332,7 @@ test("each Access spec opts in to its own app only, at file level before its des
   const optingIn = (constant) =>
     specs.filter((name) => read(name).includes(constant));
   assert.deepEqual(optingIn("EVENTS_ACCESS_USE"), ["products.spec.ts"]);
-  // The GMS Dashboard staging site uses the staging password, not Access (#3638).
+  // GMS Pro staging site uses the staging password, not Access (#3638).
   const gmsdashSpecs = specs.filter((name) => name.startsWith("gmsdash-"));
   assert.ok(gmsdashSpecs.length >= 4);
   for (const name of gmsdashSpecs) {

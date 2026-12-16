@@ -10,7 +10,7 @@ import {
 } from "../../../../tests/kit";
 
 // The setups sign in through POST /auth/sessions, which opens an account session
-// (not GAA Admin's own staff session). Staff routes accept an account session only
+// (not GMS Admin's own staff session). Staff routes accept an account session only
 // within 10 minutes of its sign-in (#3842), and a journey may start later than
 // that after the setup project (other journeys, retries). Each journey therefore
 // asks for its storage state through `freshStorageState`, which signs in again

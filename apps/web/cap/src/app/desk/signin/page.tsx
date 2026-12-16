@@ -43,7 +43,7 @@ export default async function DeskSignIn({ searchParams }: SignInPageProps) {
         <h1 className="text-2xl font-semibold">Desk sign-in is switched off</h1>
         <p className="text-muted-foreground" role="alert">
           This server has no single sign-on secret for the warning desk. Use the
-          CAP desk in GAA Admin until it is set.
+          CAP desk in GMS Admin until it is set.
         </p>
       </section>
     );

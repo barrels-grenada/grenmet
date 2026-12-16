@@ -1,5 +1,5 @@
 /**
- * The advanced HR screens that still live in the GMS/GAA staff portal
+ * The advanced HR screens that still live in GMS Admin
  * (#2273, slice 8). Each is a path in the portal; the Advanced page links
  * there until the screen moves into this app.
  */

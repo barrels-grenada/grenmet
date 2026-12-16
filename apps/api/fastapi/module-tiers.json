@@ -19,6 +19,7 @@
   "feature_flags": "high",
   "feedback": "high",
   "flights": "high",
+  "forecast_verification": "high",
   "hr": "high",
   "incidents": "high",
   "janitorial": "high",

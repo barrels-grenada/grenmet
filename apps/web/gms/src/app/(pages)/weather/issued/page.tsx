@@ -21,7 +21,7 @@ export default function ForecastProductsPage() {
       <p className="text-body-sm leading-body-sm">
         Every issued product keeps its own page and PDF.{" "}
         <a
-          className="text-gm-blue-ink hover:underline"
+          className="text-gm-blue-ink underline"
           href="/weather/issued/feed.xml"
         >
           Follow new issues by RSS

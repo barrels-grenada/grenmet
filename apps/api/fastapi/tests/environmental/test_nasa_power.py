@@ -1,6 +1,7 @@
 """NASA POWER daily climate: parsing, client, idempotent storage, endpoint (no network)."""
 
 import json
+from collections.abc import AsyncIterator
 from datetime import date
 
 import httpx
@@ -192,7 +193,7 @@ async def test_endpoint_unavailable_when_disabled(
 ) -> None:
     monkeypatch.setattr(environmental_settings, "NASA_POWER_ENABLED", False)
     response = await async_client.get(
-        "/api/v1/environment/climate-daily?point=carriacou"
+        "/api/v1/environment/public/climate-daily?point=carriacou"
     )
     assert response.status_code == 200, response.text
     body = response.json()
@@ -214,7 +215,7 @@ async def test_endpoint_serves_stored_days_with_credit(
             db_async, config=environmental_settings, client=client, today=TODAY
         )
     response = await async_client.get(
-        "/api/v1/environment/climate-daily?point=carriacou&days=365"
+        "/api/v1/environment/public/climate-daily?point=carriacou&days=365"
     )
     assert response.status_code == 200, response.text
     body = response.json()
@@ -238,10 +239,45 @@ async def test_endpoint_serves_stored_days_with_credit(
 async def test_endpoint_validates_point_and_days(
     async_client: httpx.AsyncClient,
 ) -> None:
-    base = "/api/v1/environment/climate-daily"
+    base = "/api/v1/environment/public/climate-daily"
     assert (await async_client.get(f"{base}?point=nowhere")).status_code == 422
     assert (await async_client.get(base)).status_code == 422
     assert (await async_client.get(f"{base}?point=carriacou&days=0")).status_code == 422
     assert (
         await async_client.get(f"{base}?point=carriacou&days=99999")
     ).status_code == 422
+
+
+def test_parse_drops_non_finite_values() -> None:
+    rows = nasa_power.parse_daily(
+        _payload(
+            {"20261213": float("nan"), "20261214": float("inf"), "20261215": 2.0},
+            {"20261213": float("-inf"), "20261214": 4.0, "20261215": 1.0},
+        )
+    )
+    assert rows == [
+        {"day": date(2026, 12, 14), "precipitation_mm": None, "solar_kwh_m2": 4.0},
+        {"day": date(2026, 12, 15), "precipitation_mm": 2.0, "solar_kwh_m2": 1.0},
+    ]
+
+
+async def test_fetch_daily_stops_reading_an_oversized_body(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(nasa_power, "MAX_BYTES", 1000)
+    pulled: list[int] = []
+
+    class Endless(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            for _ in range(10_000):
+                pulled.append(1)
+                yield b"x" * 400
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, stream=Endless()))
+    ) as client:
+        with pytest.raises(nasa_power.ProviderError, match="too large"):
+            await nasa_power.fetch_daily(
+                client, _config(), POINTS[0], start=TODAY, end=TODAY
+            )
+    assert len(pulled) <= 4

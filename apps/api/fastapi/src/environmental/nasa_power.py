@@ -9,7 +9,9 @@ keeps the stored rows.
 
 from __future__ import annotations
 
+import json
 import logging
+import math
 from datetime import date
 from typing import Any
 
@@ -49,7 +51,9 @@ def _value(raw: Any) -> float | None:
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
     value = float(raw)
-    return None if value == FILL_VALUE else value
+    if not math.isfinite(value) or value == FILL_VALUE:
+        return None
+    return value
 
 
 def parse_daily(payload: Any) -> list[dict[str, Any]]:
@@ -98,16 +102,21 @@ async def fetch_daily(
         "end": end.strftime("%Y%m%d"),
         "format": "JSON",
     }
+    body = bytearray()
     try:
-        response = await client.get(config.NASA_POWER_BASE_URL, params=params)
+        async with client.stream(
+            "GET", config.NASA_POWER_BASE_URL, params=params
+        ) as response:
+            if response.status_code != 200:
+                raise ProviderError(f"NASA POWER answered HTTP {response.status_code}")
+            async for chunk in response.aiter_bytes():
+                body.extend(chunk)
+                if len(body) > MAX_BYTES:
+                    raise ProviderError("NASA POWER payload too large")
     except httpx.HTTPError as exc:
         raise ProviderError(f"NASA POWER request failed: {type(exc).__name__}") from exc
-    if response.status_code != 200:
-        raise ProviderError(f"NASA POWER answered HTTP {response.status_code}")
-    if len(response.content) > MAX_BYTES:
-        raise ProviderError("NASA POWER payload too large")
     try:
-        payload = response.json()
+        payload = json.loads(bytes(body))
     except ValueError as exc:
         raise ProviderError("NASA POWER answered invalid JSON") from exc
     return parse_daily(payload)

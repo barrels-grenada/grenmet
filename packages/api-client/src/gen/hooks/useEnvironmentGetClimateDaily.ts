@@ -31,7 +31,7 @@ export const environmentGetClimateDailyQueryKey = ({
   query,
 }: Omit<EnvironmentGetClimateDailyOptions, "headers">) =>
   [
-    { url: "/api/v1/environment/climate-daily" },
+    { url: "/api/v1/environment/public/climate-daily" },
     ...(query ? [query] : []),
   ] as const;
 
@@ -68,7 +68,7 @@ export function environmentGetClimateDailyQueryOptions(
 }
 
 /**
- * `GET /api/v1/environment/climate-daily`
+ * `GET /api/v1/environment/public/climate-daily`
  * @description Public. Daily corrected precipitation (mm) and all-sky surface solar irradiance (kWh/m2) from NASA POWER, a satellite and model estimate for a grid cell, not a station record. Credit NASA POWER (see `attribution`); never a GMS product. The newest `days` stored days, oldest first. `available` is false when the fetch is switched off or nothing has been stored; clients must show an unavailable state, never sample data.
  * @summary NASA POWER daily rainfall and solar series for a Grenada point
  */

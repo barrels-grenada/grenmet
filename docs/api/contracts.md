@@ -370,7 +370,7 @@ nothing has been fetched; clients must show an unavailable state, never sample
 data. Responses carry `Cache-Control` with `s-maxage` for Cloudflare. See
 `apps/api/fastapi/src/environmental/AGENTS.md`.
 
-`GET /api/v1/environment/climate-daily?point=&days=` (#2425; `point` required,
+`GET /api/v1/environment/public/climate-daily?point=&days=` (#2425; `point` required,
 `days` 1 to 366, default 30) is anonymous and rate-limited (60/min per IP). It
 returns the newest stored NASA POWER days for the point, oldest first
 (`date`, `precipitation_mm`, `solar_kwh_m2`; a missing value is null), with
@@ -1426,7 +1426,7 @@ is not an uptime monitor target: a signed-in token expires within about an hour.
 check is proposed in a GitHub issue.
 
 - `feeds[]`: `cap_feeds`, `opensky_flights`, `copernicus_marine`, `copernicus_cams`,
-  `model_guidance`, `wis2box_publications`. Each has `status` (`fresh`, `stale`, `never`,
+  `nasa_power`, `model_guidance`, `wis2box_publications`. Each has `status` (`fresh`, `stale`, `never`,
   `unknown` when telemetry is off or Redis is unreachable, `disabled` when its flag is
   off), `last_success_at` and `max_age_minutes`.
 - `jobs[]` (28 Nov 2026): every scheduled worker job in `operational_metrics.JOBS`, with

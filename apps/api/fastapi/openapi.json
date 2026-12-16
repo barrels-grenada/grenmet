@@ -57224,7 +57224,7 @@
         }
       }
     },
-    "/api/v1/environment/climate-daily": {
+    "/api/v1/environment/public/climate-daily": {
       "get": {
         "tags": [
           "environment"

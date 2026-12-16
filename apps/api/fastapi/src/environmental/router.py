@@ -74,7 +74,7 @@ async def get_air(
 
 
 @router.get(
-    "/climate-daily",
+    "/public/climate-daily",
     response_model=ClimateDailyResponse,
     summary="NASA POWER daily rainfall and solar series for a Grenada point",
     description=(

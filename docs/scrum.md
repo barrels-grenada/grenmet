@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-12-15 (operating model v3, based on Kenneth Rubin, *Essential Scrum*; owner decisions of 14 and 15 December 2026)
+**Last updated:** 2026-12-16 (R1 scope; operating model v3, based on Kenneth Rubin, *Essential Scrum*; owner decisions of 14 and 15 December 2026)
 **Started:** Monday 30 November 2026
 
 This page is the one home of how the team plans, builds, reviews and releases.
@@ -24,7 +24,8 @@ repository.
   Shop Keeper and the rest) is a feature area of that product, not its own
   product, so there is one Product Backlog and one priority order (Ch 2-3).
 - **Shared platform first** (owner decision, 14 December 2026; Ch 18): Release 1 is
-  the shared platform. Live apps get bug and safety fixes from the reserve, and
+  GMS and GAA work plus hardening the Barrels fundamentals, above all the
+  FastAPI backend (owner decision, 16 December 2026); other products are parked. Live apps get bug and safety fixes from the reserve, and
   the live clients' apps (Shop Keeper, Salesbus) get a share right after the
   sprint goal (Ch 9 and Ch 16: the Product Owner orders the backlog and the portfolio).
 - **Proving app: Bookings, with Babydoll Beauty Bar.** Each R1 sprint's shared
@@ -58,7 +59,7 @@ The 14 December 2026 decisions replace these earlier focus decisions:
 
 | Release | Sprints | Date | Scope |
 | --- | --- | --- | --- |
-| **R1 Shared platform** | 3-6 | ends Sunday 10 January 2027 | Must-haves: one sign-in front door; the access and people model; permission keys (one action each, step-up on console roles); monitoring and the Stripe adapter (first to slip) |
+| **R1 Shared platform** | 3-6 | ends Sunday 10 January 2027 | Scope: GMS and GAA work, plus hardening Barrels fundamentals (especially the FastAPI backend); other products parked. Must-haves: one sign-in front door; the access and people model; permission keys (one action each, step-up on console roles); monitoring and the Stripe adapter (first to slip) |
 | **R2 Apps on the platform** | from Sprint 7 | February-March 2027 | HR, Bookings, Events money, contractor apps, each built on R1 |
 | R3 | later | — | Operations Center, app store, Health and the rest |
 

@@ -4,7 +4,7 @@ Additive: one new table ``aviationmet.taf`` (a TAF, AMD or CNL message, with its
 authorship, check, issue and lead-time record). Nothing existing changes.
 
 Revision ID: aviationmettaf20261224
-Revises: aviationmetbriefing20261225
+Revises: capdissemination20261226
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "aviationmettaf20261224"
-down_revision = "aviationmetbriefing20261225"
+down_revision = "capdissemination20261226"
 branch_labels = None
 depends_on = None
 

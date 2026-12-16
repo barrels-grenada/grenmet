@@ -13,7 +13,8 @@
     // every package's `biome ci .` indexed the >1 MiB gen file through the
     // workspace dependency and used ~1.9 GB, so parallel runs were OOM-killed
     // (exit 137, #4122). The file is still formatted and checked when a run
-    // targets it (api-client `generate` and `check:ci`).
+    // targets it (api-client `generate` runs biome on ./src/gen). The option
+    // takes folder names, not paths: keep hand-written code out of any `gen` folder.
     "experimentalScannerIgnores": ["gen"],
     "includes": [
       "!.claude",

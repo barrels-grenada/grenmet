@@ -53,6 +53,7 @@ from src.events.register import DOMAIN as EVENTS
 from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
+from src.forecast_verification.register import DOMAIN as FORECAST_VERIFICATION
 from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
 from src.janitorial.register import DOMAIN as JANITORIAL
@@ -95,6 +96,7 @@ DOMAINS: tuple[Domain, ...] = (
     ANALYTICS,
     INCIDENTS,
     AVIATIONMET,
+    FORECAST_VERIFICATION,
     OPSPICTURE,
     CASES,
     COMMERCE,
@@ -242,6 +244,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "commerce.me",
     "salesbus.org",
     "aviationmet.org",
+    "forecast_verification.org",
     "opspicture.org",
 )
 

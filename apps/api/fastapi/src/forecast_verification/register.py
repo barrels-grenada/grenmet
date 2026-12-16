@@ -1,0 +1,30 @@
+"""What the forecast_verification module adds to the app (ADR-0031 manifest, #4102).
+
+Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
+"""
+
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+
+DOMAIN = Domain(
+    name="forecast_verification",
+    mounts=(
+        Mount("forecast_verification.org", "src.forecast_verification.router:router"),
+    ),
+    schemas=("forecast_verification",),
+    model_modules=("src.forecast_verification.models",),
+    jobs=(
+        # Scores the last week against approved observations, 06:20 UTC (02:20 Grenada).
+        WorkerJob(
+            "src.forecast_verification.jobs:score_forecasts",
+            cron={"hour": {6}, "minute": {20}},
+        ),
+    ),
+    permissions=(
+        PermissionDef(
+            "forecast_verification.scores.read",
+            "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations",
+            binding="organisation",
+            entitlement="gaa-admin",
+        ),
+    ),
+)

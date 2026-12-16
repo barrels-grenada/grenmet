@@ -433,6 +433,10 @@
       {
         "path": "/api/v1/payments/org/connect",
         "reason": "reads Stripe and stores the answer (rate limited per member)"
+      },
+      {
+        "path": "/api/v1/forecast-verification/org/mbia",
+        "reason": "needs an organisation with the gaa-admin entitlement and the forecast_verification.scores.read key; the sweep's role accounts hold neither (#4102)"
       }
     ],
     "_paramsComment": "params: fixed, read-only values for GETs whose required parameters are dates, a period or a catalogue key and need no real record (reviewed 11 Dec 2026). Dates sit in the past so the answer never changes; a GET that needs a real id stays out of the sweep.",

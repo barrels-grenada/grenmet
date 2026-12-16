@@ -12233,6 +12233,8 @@ export { rateKindSchema } from "./rateKindSchema.js";
 export { readinessUnavailableSchema } from "./readinessUnavailableSchema.js";
 export { receivableRowPublicSchema } from "./receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./receivablesPublicSchema.js";
+export { receiverAlertResultSchema } from "./receiverAlertResultSchema.js";
+export { receiverAlertSchema } from "./receiverAlertSchema.js";
 export { recoveryCodesPublicSchema } from "./recoveryCodesPublicSchema.js";
 export { redemptionConfirmedSchema } from "./redemptionConfirmedSchema.js";
 export { redemptionConfirmSchema } from "./redemptionConfirmSchema.js";
@@ -15105,6 +15107,16 @@ export {
   wxwatchReadyStatus204Schema,
   wxwatchReadyStatus422Schema,
 } from "./wxwatchReadySchema.js";
+export {
+  wxwatchReceiverAlertBodySchema,
+  wxwatchReceiverAlertErrorSchema,
+  wxwatchReceiverAlertHeaderAuthorizationSchema,
+  wxwatchReceiverAlertHeadersSchema,
+  wxwatchReceiverAlertResponseSchema,
+  wxwatchReceiverAlertStatus200Schema,
+  wxwatchReceiverAlertStatus401Schema,
+  wxwatchReceiverAlertStatus422Schema,
+} from "./wxwatchReceiverAlertSchema.js";
 export {
   wxwatchRegisterDerivationBodySchema,
   wxwatchRegisterDerivationErrorSchema,

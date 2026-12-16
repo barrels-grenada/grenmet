@@ -41,6 +41,20 @@ def positive_minutes(value: str) -> float:
     return minutes
 
 
+def report_stall(problems: list[str]) -> None:
+    """Tell the API so a person hears; never hides the failed exit status.
+
+    Without an API token the check still fails its systemd unit, as before.
+    """
+    detail = "The receiver check failed: " + "; ".join(problems) + "."
+    try:
+        client_from_env().report_receiver_stall(detail[:500])
+    except (ConfigurationError, RuntimeError, OSError) as exc:
+        print(f"could not alert the archive API: {exc}", file=sys.stderr)
+    else:
+        print("alert sent to the archive API")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="gnc-collector", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -109,9 +123,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "check":
         stale = False
+        problems: list[str] = []
         for band in freshness(args.input_dir, args.bands):
             if band.newest is None or band.received_minutes_ago is None:
                 print(f"band {band.band}: no GOES-19 full-disk file found")
+                problems.append(f"band {band.band}: no GOES-19 file found")
                 stale = True
                 continue
             if band.received_minutes_ago < -CLOCK_SKEW_MINUTES:
@@ -121,16 +137,23 @@ def main(argv: list[str] | None = None) -> int:
                     f"band {band.band}: CLOCK - newest {band.newest} is dated "
                     f"{-band.received_minutes_ago:.0f} min in the future"
                 )
+                problems.append(f"band {band.band}: file dates are in the future")
                 stale = True
                 continue
             late = band.received_minutes_ago > args.max_age_minutes
             stale = stale or late
             arrived = max(band.received_minutes_ago, 0.0)
+            if late:
+                problems.append(
+                    f"band {band.band}: newest file arrived {arrived:.0f} min ago"
+                )
             print(
                 f"band {band.band}: {'STALE' if late else 'ok'} - newest "
                 f"{band.newest} arrived {arrived:.0f} min ago "
                 f"(scan {band.scan_minutes_ago:.0f} min ago)"
             )
+        if stale:
+            report_stall(problems)
         return 1 if stale else 0
     try:
         client = None if args.dry_run else client_from_env()

@@ -1081,6 +1081,7 @@ export { wxwatchPoint } from "./wxwatchPoint.js";
 export { wxwatchPropose } from "./wxwatchPropose.js";
 export { wxwatchPull } from "./wxwatchPull.js";
 export { wxwatchReady } from "./wxwatchReady.js";
+export { wxwatchReceiverAlert } from "./wxwatchReceiverAlert.js";
 export { wxwatchRegisterDerivation } from "./wxwatchRegisterDerivation.js";
 export { wxwatchRequestStatus } from "./wxwatchRequestStatus.js";
 export { wxwatchRetrievals } from "./wxwatchRetrievals.js";

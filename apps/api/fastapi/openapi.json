@@ -61128,6 +61128,92 @@
         }
       }
     },
+    "/api/v1/eregister/wmo-deliveries": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Daily WMO delivery figures for a station",
+        "description": "Per UTC day, how many of the expected hourly SYNOP reports (00 to 23 UTC) eRegister recorded as sent to WIS2, on time, late or missing, newest day last. Read from the eRegister send log; it does not prove the WMO global system received them. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "operationId": "eregisterGetWmoDeliveries",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "78958",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmoDeliveries"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/stations": {
       "get": {
         "tags": [
@@ -174429,6 +174515,77 @@
         ],
         "title": "WiPayRefundRecord",
         "description": "A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.\nThe same WiPay reference is the same refund: a repeat is answered with the first."
+      },
+      "WmoDeliveries": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "on_time_minutes": {
+            "type": "integer",
+            "title": "On Time Minutes"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WmoDeliveryDay"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Oldest first, ending today (UTC)."
+          },
+          "source_note": {
+            "type": "string",
+            "title": "Source Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "on_time_minutes",
+          "days",
+          "source_note"
+        ],
+        "title": "WmoDeliveries"
+      },
+      "WmoDeliveryDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "expected": {
+            "type": "integer",
+            "title": "Expected",
+            "description": "Hourly reports (00 to 23 UTC) already due."
+          },
+          "on_time": {
+            "type": "integer",
+            "title": "On Time",
+            "description": "Sent to WIS2 within the on-time window."
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late",
+            "description": "Sent to WIS2 after the on-time window."
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing",
+            "description": "Due, with no sent record."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "expected",
+          "on_time",
+          "late",
+          "missing"
+        ],
+        "title": "WmoDeliveryDay",
+        "description": "One UTC day of SYNOP deliveries recorded by eRegister for a station."
       },
       "WorkPattern": {
         "type": "string",

@@ -5226,6 +5226,17 @@ export {
   eregisterGetStationSettingsStatus422Schema,
 } from "./eregisterGetStationSettingsSchema.js";
 export {
+  eregisterGetWmoDeliveriesErrorSchema,
+  eregisterGetWmoDeliveriesQueryDaysSchema,
+  eregisterGetWmoDeliveriesQuerySchema,
+  eregisterGetWmoDeliveriesQueryStationIdSchema,
+  eregisterGetWmoDeliveriesResponseSchema,
+  eregisterGetWmoDeliveriesStatus200Schema,
+  eregisterGetWmoDeliveriesStatus401Schema,
+  eregisterGetWmoDeliveriesStatus403Schema,
+  eregisterGetWmoDeliveriesStatus422Schema,
+} from "./eregisterGetWmoDeliveriesSchema.js";
+export {
   eregisterListAwcCrosscheckErrorSchema,
   eregisterListAwcCrosscheckQueryLimitSchema,
   eregisterListAwcCrosscheckQueryObservedFromSchema,
@@ -14295,6 +14306,8 @@ export {
 export { webhookTestResultSchema } from "./webhookTestResultSchema.js";
 export { whyStepSchema } from "./whyStepSchema.js";
 export { wiPayRefundRecordSchema } from "./wiPayRefundRecordSchema.js";
+export { wmoDeliveriesSchema } from "./wmoDeliveriesSchema.js";
+export { wmoDeliveryDaySchema } from "./wmoDeliveryDaySchema.js";
 export { workerTypeSchema } from "./workerTypeSchema.js";
 export { workflowActionRequestSchema } from "./workflowActionRequestSchema.js";
 export { workflowActionSchema } from "./workflowActionSchema.js";

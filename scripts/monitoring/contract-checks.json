@@ -182,6 +182,7 @@
       "/api/v1/eregister/public/current",
       "/api/v1/eregister/public/month-summary",
       "/api/v1/eregister/stations",
+      "/api/v1/eregister/wmo-deliveries",
       "/api/v1/events/admin/events",
       "/api/v1/events/admin/organisers",
       "/api/v1/events/groups",

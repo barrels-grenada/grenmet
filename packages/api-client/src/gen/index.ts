@@ -394,6 +394,7 @@ export { eregisterEmailRegisterObservation } from "./clients/eregisterEmailRegis
 export { eregisterExportRegisterObservations } from "./clients/eregisterExportRegisterObservations.js";
 export { eregisterGetRegistryStation } from "./clients/eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./clients/eregisterGetStationSettings.js";
+export { eregisterGetWmoDeliveries } from "./clients/eregisterGetWmoDeliveries.js";
 export { eregisterListAwcCrosscheck } from "./clients/eregisterListAwcCrosscheck.js";
 export { eregisterListObservationSends } from "./clients/eregisterListObservationSends.js";
 export { eregisterListRegisterObservations } from "./clients/eregisterListRegisterObservations.js";
@@ -3136,6 +3137,12 @@ export {
   eregisterGetStationSettingsQueryOptions,
   useEregisterGetStationSettings,
 } from "./hooks/useEregisterGetStationSettings.js";
+export type { EregisterGetWmoDeliveriesQueryKey } from "./hooks/useEregisterGetWmoDeliveries.js";
+export {
+  eregisterGetWmoDeliveriesQueryKey,
+  eregisterGetWmoDeliveriesQueryOptions,
+  useEregisterGetWmoDeliveries,
+} from "./hooks/useEregisterGetWmoDeliveries.js";
 export type { EregisterListAwcCrosscheckQueryKey } from "./hooks/useEregisterListAwcCrosscheck.js";
 export {
   eregisterListAwcCrosscheckQueryKey,
@@ -8771,6 +8778,8 @@ export type { WebhookEventTypePublic } from "./models/WebhookEventTypePublic.js"
 export type { WebhookTestResult } from "./models/WebhookTestResult.js";
 export type { WhyStep } from "./models/WhyStep.js";
 export type { WiPayRefundRecord } from "./models/WiPayRefundRecord.js";
+export type { WmoDeliveries } from "./models/WmoDeliveries.js";
+export type { WmoDeliveryDay } from "./models/WmoDeliveryDay.js";
 export type { WorkerType } from "./models/WorkerType.js";
 export { workerType } from "./models/WorkerType.js";
 export type { WorkflowAction } from "./models/WorkflowAction.js";
@@ -14030,6 +14039,17 @@ export {
   eregisterGetStationSettingsStatus404Schema,
   eregisterGetStationSettingsStatus422Schema,
 } from "./zod/eregisterGetStationSettingsSchema.js";
+export {
+  eregisterGetWmoDeliveriesErrorSchema,
+  eregisterGetWmoDeliveriesQueryDaysSchema,
+  eregisterGetWmoDeliveriesQuerySchema,
+  eregisterGetWmoDeliveriesQueryStationIdSchema,
+  eregisterGetWmoDeliveriesResponseSchema,
+  eregisterGetWmoDeliveriesStatus200Schema,
+  eregisterGetWmoDeliveriesStatus401Schema,
+  eregisterGetWmoDeliveriesStatus403Schema,
+  eregisterGetWmoDeliveriesStatus422Schema,
+} from "./zod/eregisterGetWmoDeliveriesSchema.js";
 export {
   eregisterListAwcCrosscheckErrorSchema,
   eregisterListAwcCrosscheckQueryLimitSchema,
@@ -23100,6 +23120,8 @@ export {
 export { webhookTestResultSchema } from "./zod/webhookTestResultSchema.js";
 export { whyStepSchema } from "./zod/whyStepSchema.js";
 export { wiPayRefundRecordSchema } from "./zod/wiPayRefundRecordSchema.js";
+export { wmoDeliveriesSchema } from "./zod/wmoDeliveriesSchema.js";
+export { wmoDeliveryDaySchema } from "./zod/wmoDeliveryDaySchema.js";
 export { workerTypeSchema } from "./zod/workerTypeSchema.js";
 export { workflowActionRequestSchema } from "./zod/workflowActionRequestSchema.js";
 export { workflowActionSchema } from "./zod/workflowActionSchema.js";

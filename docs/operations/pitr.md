@@ -101,10 +101,13 @@ a workflow is a `.github` change and is left as a follow-up for the owner. Also 
 Never restore over a live database to test. Use a throwaway container and volume
 from the same image. Drills use the **read-only restore token** and the private key supplied for the run (`WALG_PGP_KEY` set to the private key, plus `WALG_PGP_KEY_PASSPHRASE` if set), keep **`archive_mode` off** (do not use the overlay; a restored cluster must never push into the production archive), and never get the host token:
 
+Set `WALG_S3_PREFIX` in the restore container to `<base>/<generation>/<source sysid>`, the prefix the source cluster archived to (not `pitr-env.sh`, which would read the empty new volume). Find the identifier: `pg_controldata <old PGDATA> | grep identifier` on the old volume, or, when the cluster is lost, list the base prefix with the read-only token (`WALG_S3_PREFIX=<base> wal-g st ls <generation>/`; each directory is a sysid). Run the restore container's `postgres` with `archive_mode` off.
+
 ```bash
+export WALG_S3_PREFIX='s3://<bucket>/<env>/pitr/<generation>/<source sysid>'
 T='2026-12-20 14:30:00+00'                       # target time, UTC
 docker volume create pitr-test
-docker run --rm -v pitr-test:/var/lib/postgresql --env-file <restore secrets: read-only R2 token, private PGP key> \
+docker run --rm -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file <restore secrets: read-only R2 token, private PGP key> \
   "$PITR_POSTGRES_IMAGE" sh -c '
     D=/var/lib/postgresql/18/docker; mkdir -p "$D" && chmod 700 "$D"
     wal-g backup-fetch "$D" LATEST
@@ -114,11 +117,9 @@ restore_command = '"'"'wal-g wal-fetch %f %p'"'"'
 recovery_target_time = '"'"'$0'"'"'
 recovery_target_action = promote
 EOF' "$T"
-docker run -d --name pitr-test -v pitr-test:/var/lib/postgresql --env-file <restore secrets: read-only R2 token, private PGP key> "$PITR_POSTGRES_IMAGE"
+docker run -d --name pitr-test -e WALG_S3_PREFIX -v pitr-test:/var/lib/postgresql --env-file <restore secrets: read-only R2 token, private PGP key> "$PITR_POSTGRES_IMAGE"
 docker logs -f pitr-test    # wait for "recovery stopping before/at ... " then "database system is ready"
 ```
-
-Set `WALG_S3_PREFIX` in the restore container to `<base>/<generation>/<source sysid>`, the prefix the source cluster archived to (not `pitr-env.sh`, which would read the empty new volume). Find the identifier: `pg_controldata <old PGDATA> | grep identifier` on the old volume, or, when the cluster is lost, list the base prefix with the read-only token (`WALG_S3_PREFIX=<base> wal-g st ls <generation>/`; each directory is a sysid). Run the restore container's `postgres` with `archive_mode` off.
 
 Pass criteria, all on staging:
 

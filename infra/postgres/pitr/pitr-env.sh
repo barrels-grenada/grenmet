@@ -16,5 +16,18 @@ case "$sysid" in
     return 1 2>/dev/null || exit 1
     ;;
 esac
-WALG_S3_PREFIX="${PITR_WALG_S3_PREFIX:?PITR_WALG_S3_PREFIX not set}/${PITR_WALG_GENERATION:?PITR_WALG_GENERATION not set (g1, g2, ...)}/$sysid"
+gen="${PITR_WALG_GENERATION:-}"
+case "$gen" in
+  g[0-9]*)
+    case "${gen#g}" in
+      *[!0-9]*) gen="" ;;
+    esac
+    ;;
+  *) gen="" ;;
+esac
+if [ -z "$gen" ]; then
+  echo "pitr-env: PITR_WALG_GENERATION must be g followed by digits (g1, g2, ...)" >&2
+  return 1 2>/dev/null || exit 1
+fi
+WALG_S3_PREFIX="${PITR_WALG_S3_PREFIX:?PITR_WALG_S3_PREFIX not set}/$gen/$sysid"
 export WALG_S3_PREFIX

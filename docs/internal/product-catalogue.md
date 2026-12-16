@@ -133,7 +133,7 @@ red) are CAP alerts, so only those levels reach the CAP feed.
 | `GMS-AV-METAR` | METAR | Partial | AFTN, API, archive | Annex 3 |
 | `GMS-AV-SPECI` | SPECI | Partial | AFTN, API, archive | Annex 3 |
 | `GMS-AV-TAF` | TAF | Partial | AFTN, API, archive | Annex 3 |
-| `GMS-AV-AWY` | Aerodrome Warning | Gap | AFTN, archive | Annex 3 |
+| `GMS-AV-AWY` | Aerodrome Warning | Partial (lifecycle and transmission log built; no AFTN channel) | Archive; AFTN not built | Annex 3 |
 | `GMS-AV-BRIEF` | Aviation Briefing | Gap | Dashboard, briefing log | PANS-MET |
 
 ### Data and Digital

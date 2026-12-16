@@ -61,6 +61,10 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - Run `pnpm guardrails:fast` (about 3 s; `--all`, `--dry-run`): it runs only the
   checks the diff touches, the same ones CI runs (env reference, ADR index,
   API routes, portfolio map, AGENTS.md chain and Codex byte budget, blast radius).
+- Run `pnpm verify:changed --dry-run` to list the gates the diff needs, then run
+  the matching ones, including the Web Apps build and type-check for any
+  `apps/web` or `packages` change, and scan the touched files for secrets (fake
+  values as `wipay-test-api-key-01`). These are the two most frequent first-run CI failures.
 - Optional scope check before opening the PR: `node scripts/agents/scope-judge.mjs
   <issue> [--branch <name>] [--allow <prefix>]` lists the changed paths that fall
   outside the areas the issue names (another domain, app or package, or an
@@ -379,6 +383,26 @@ most 10 lines to the log (branch, head SHA, PR, done, next, open decisions).
 - A rule that must hold every time belongs in a hook or a test, not prose.
 - `scripts/guardrails/check-agent-config.test.mjs` checks every chain fits the
   Codex `project_doc_max_bytes` in `.codex/config.toml`.
+
+## Model routing and session cap
+
+- Builders and code reviews run on Sonnet, security reviews on Opus, docs and
+  reading tasks on Haiku. Fable (design) is paused until 21 Dec 2026.
+- A lead or builder hands off to a fresh session after about 400k tokens (the
+  Switchboard token column): write the hand-back or `SESSION_LOG.md` entry first.
+
+## Commands the guard hooks reject
+
+| Rejected | Allowed form |
+| --- | --- |
+| `gh pr merge` chained with another git or gh command | `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>` alone in its command |
+| `git push origin dev` (also `staging`, `main`, tags, remote deletes) | push the task branch, open a PR into `dev` |
+| `git reset --hard`, `git clean`, `git stash`, `git branch -D`, force-push | edit the change back by hand; new commit instead of a rewrite |
+| tests, builds, installs, lint, commits or pushes run bare | `~/.local/bin/heavy <command>`, one at a time |
+| `pgrep -f "<pattern>"` wait loop (matches its own command line) | `wait $pid`, `tail --pid=$pid -f /dev/null`, or wait on an output file |
+| `gh api graphql` with "merge" in the query, or an unreadable query (`--input`, from a file) | `gh pr merge` in the allowed form above |
+| `gh api` writes to PR endpoints, `gh pr edit --base` chained with a merge | `gh pr` subcommands, one per command |
+| Editing `.env*`, `packages/api-client/src/gen/`, hooks, settings | regenerate with `pnpm generate:api-client`; hooks and settings are owner edits |
 
 ## Hooks
 

@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-347 variables.
+351 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -210,6 +210,10 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `MODELS_GUIDANCE_TIMEOUT_SECONDS` | api: models_guidance | no | no | `60.0` |
 | `MONITORING_CLIENT_ERROR_FORWARD_PER_HOUR` | api: monitoring | no | no | `600` |
 | `MONITORING_PROBE_TOKEN` | api: monitoring | yes | no | hidden (secret) |
+| `MONITORING_UPTIME_CAP_FEED_URL` | api: monitoring | no | no | unset |
+| `MONITORING_UPTIME_RETENTION_DAYS` | api: monitoring | no | no | `400` |
+| `MONITORING_UPTIME_TIMEOUT_SECONDS` | api: monitoring | no | no | `10.0` |
+| `MONITORING_UPTIME_WEBSITE_URL` | api: monitoring | no | no | unset |
 | `NEWSLETTER_BATCH_INTERVAL_SECONDS` | api: subscriptions | no | no | `60` |
 | `NEWSLETTER_BATCH_SIZE` | api: subscriptions | no | no | `50` |
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |

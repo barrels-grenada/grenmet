@@ -22,7 +22,7 @@ shift. It is a GAA/GMS client surface, so it carries the GMS palette
 
 A duty controller or a supervisor with the screen in the corner of their eye. So:
 
-- Read only. There is nothing to click to make the picture true; it follows the events.
+- The picture is read only: it follows the events. Below it sit two small forms for the duty manager, "Add a log entry" and "Open an incident"; each says plainly what happened (added, refused, or saved as a draft) and keeps what was typed on a failure.
 - A warning is never missed: active met warnings sit in a full-width banner at the
   top, above every section, in the `destructive` tokens (severe) or `warning`
   tokens (the rest), with the title, the severity word and the time it was issued.

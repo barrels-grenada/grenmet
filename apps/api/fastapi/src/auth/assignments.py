@@ -149,13 +149,13 @@ async def create_user_role_assignment(
     # After the caller's authority checks, so an unauthorised caller learns
     # nothing about whether the target's email is verified.
     await require_verified_or_admin_activated(session, target, "receive a staff role")
-    capped = await _cap_console_grant_at_employment_end(
-        session, db_assignment, employment
+    capped, requested = await _cap_console_grant_at_employment_end(
+        session, db_assignment
     )
     session.add(db_assignment)
     await audit_assignment(session, db_assignment, "CREATE")
     if capped:
-        await _audit_employment_end_cap(session, db_assignment)
+        await _audit_employment_end_cap(session, db_assignment, requested)
     if commit:
         await session.commit()
         await session.refresh(db_assignment)
@@ -165,33 +165,40 @@ async def create_user_role_assignment(
 
 
 async def _cap_console_grant_at_employment_end(
-    session: AsyncSession, assignment: UserRoleAssignment, employment: object | None
-) -> bool:
+    session: AsyncSession, assignment: UserRoleAssignment
+) -> tuple[bool, datetime | None]:
     """Cap a console grant at the person's scheduled last day (#3628).
 
     The daily job ends records past their end date with no actor or step-up, so a
     console role granted after the end date was set would be ended unseen. The grant
     already had step-up; it now also stops at midnight Grenada time after the last
-    day, the moment the job ends the roles. Returns whether the expiry changed."""
+    day, the moment the job ends the roles. Returns whether the expiry changed and the
+    requested (pre-cap) expiry, for the audit row."""
     from datetime import time, timedelta
 
     from src.auth.step_up import is_console_role
     from src.staff.models import EmploymentRecord
     from src.utils.timezones import GRENADA, local_to_utc
 
-    if not isinstance(employment, EmploymentRecord) or employment.end_date is None:
-        return False
-    if not await is_console_role(session, assignment.role_id):
-        return False
-    cap = local_to_utc(employment.end_date + timedelta(days=1), time(0, 0), GRENADA)
-    if assignment.effective_to is not None and assignment.effective_to <= cap:
-        return False
+    requested = assignment.effective_to
+    end_date = await session.scalar(
+        select(EmploymentRecord.end_date).where(
+            EmploymentRecord.user_id == assignment.user_id
+        )
+    )
+    if end_date is None or not await is_console_role(session, assignment.role_id):
+        return False, requested
+    cap = local_to_utc(end_date + timedelta(days=1), time(0, 0), GRENADA)
+    if requested is not None and requested <= cap:
+        return False, requested
     assignment.effective_to = cap
-    return True
+    return True, requested
 
 
 async def _audit_employment_end_cap(
-    session: AsyncSession, assignment: UserRoleAssignment
+    session: AsyncSession,
+    assignment: UserRoleAssignment,
+    requested: datetime | None,
 ) -> None:
     from src.audit.service import record_change
 
@@ -203,7 +210,12 @@ async def _audit_employment_end_cap(
         record_id=str(assignment.id),
         organisation_id=assignment.organisation_id,
         action="CAP_TO_END_DATE",
-        changes={"effective_to": (None, str(assignment.effective_to))},
+        changes={
+            "effective_to": (
+                str(requested) if requested is not None else None,
+                str(assignment.effective_to),
+            )
+        },
     )
 
 
@@ -268,8 +280,13 @@ async def update_user_role_assignment(
         set_actor(session, current_user.id)
     for key, value in assignment_data.items():
         setattr(db_assignment, key, value)
+    capped, requested = await _cap_console_grant_at_employment_end(
+        session, db_assignment
+    )
     session.add(db_assignment)
     await audit_assignment(session, db_assignment, "UPDATE")
+    if capped:
+        await _audit_employment_end_cap(session, db_assignment, requested)
     await session.commit()
     await session.refresh(db_assignment)
     return db_assignment

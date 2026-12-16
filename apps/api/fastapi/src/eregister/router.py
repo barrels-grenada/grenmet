@@ -24,6 +24,7 @@ from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
     crosscheck,
+    deliveries,
     derive,
     entries,
     export,
@@ -64,6 +65,8 @@ from .schemas import (
     StationUpdate,
     SynopValidationRequest,
     SynopValidationResponse,
+    WmoDeliveries,
+    WmoDeliveryDay,
 )
 
 router = APIRouter(prefix="/eregister", tags=["eregister"])
@@ -732,6 +735,55 @@ async def list_observation_sends(
     _require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     return ObservationSendList(sends=await sends.list_sends(session, observation_id))
+
+
+SOURCE_NOTE = (
+    "Counts what eRegister recorded as sent to WIS2 (the eRegister send log). "
+    "eRegister is the only publisher of station 78958; a record here is not proof "
+    "that the WMO global system received the report."
+)
+
+
+@router.get(
+    "/wmo-deliveries",
+    response_model=WmoDeliveries,
+    summary="Daily WMO delivery figures for a station",
+    description=(
+        "Per UTC day, how many of the expected hourly SYNOP reports "
+        "(00 to 23 UTC) eRegister recorded as sent to WIS2, on time, late "
+        "or missing, newest day last. Read from the eRegister send log; it does not "
+        "prove the WMO global system received them. Requires `eregister.observe`, "
+        "`eregister.qc` or `eregister.send`."
+    ),
+    responses=REGISTER_RESPONSES,
+)
+async def get_wmo_deliveries(
+    user: BrowserUser,
+    session: SessionDep,
+    response: Response,
+    station_id: Annotated[SqlText, Query(min_length=1, max_length=64)] = "78958",
+    days: Annotated[int, Query(ge=1, le=deliveries.MAX_DAYS)] = deliveries.DEFAULT_DAYS,
+) -> WmoDeliveries:
+    _require_register_access(user)
+    response.headers["Cache-Control"] = "private, no-store"
+    figures = await deliveries.daily_figures(
+        session, station_id=station_id.strip(), now=datetime.now(UTC), days=days
+    )
+    return WmoDeliveries(
+        station_id=station_id.strip(),
+        on_time_minutes=deliveries.ON_TIME_MINUTES,
+        days=[
+            WmoDeliveryDay(
+                day=item.day,
+                expected=item.expected,
+                on_time=item.on_time,
+                late=item.late,
+                missing=item.missing,
+            )
+            for item in figures
+        ],
+        source_note=SOURCE_NOTE,
+    )
 
 
 #: Changing a station or its settings needs ``eregister.stations.manage`` (#3424).

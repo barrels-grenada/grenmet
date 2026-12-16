@@ -274,6 +274,8 @@ _APPEND_ONLY = (
     ("commerce.sale", "sale_append_only"),
     ("commerce.sale_line", "sale_line_append_only"),
     ("aviationmet.transmission", "transmission_append_only"),
+    ("aviationmet.briefing", "briefing_retained"),
+    ("aviationmet.sigmet_coordination", "sigmet_coordination_retained"),
 )
 _clear_sql: str | None = None
 

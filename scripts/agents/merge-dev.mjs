@@ -97,12 +97,12 @@ export function findHeads(cwd) {
   return result;
 }
 
-function reportHeads(multi, branchAdded) {
+function reportHeads(multi, branchAdded, attempted = null) {
   for (const { dir, heads } of multi) {
     const ids = heads.map((h) => h.rev).join(" and ");
     const mine = heads.find((h) => branchAdded.has(h.file)) ?? heads[0];
     console.error(
-      `merge-dev: two Alembic heads in ${dir}: ${ids}. Re-parent ${mine.file} (set down_revision to the other head), then bump the head-pinning tests. Not auto-edited.`
+      `merge-dev: two Alembic heads in ${dir}: ${ids}. Re-parent ${mine.file} (set down_revision to the other head), then bump the head-pinning tests. ${attempted ? `Auto re-point failed (${attempted}) and was undone, the file is unchanged.` : "Not auto-edited."}`
     );
   }
 }
@@ -146,21 +146,33 @@ export function repointHead(root, multi, branchAdded, now = new Date()) {
   if (!DOWN_LINE.test(text)) {
     return { error: `${head.file} has no plain down_revision line` };
   }
-  let next = text.replace(DOWN_LINE, `$1"${parent.rev}"`);
-  next = next.replace(REVISES_LINE, `$1${parent.rev}`);
+  // Replacer functions: a revision id containing $& or $' must stay literal.
+  const next = text
+    .replace(DOWN_LINE, (_m, lead) => `${lead}"${parent.rev}"`)
+    .replace(REVISES_LINE, (_m, lead) => `${lead}${parent.rev}`);
   writeFileSync(path, next);
   let file = head.file;
+  const undo = (error) => {
+    if (file !== head.file) git(root, ["mv", file, head.file]);
+    writeFileSync(join(root, head.file), text);
+    git(root, ["add", "--", head.file]);
+    return { attempted: true, error };
+  };
   const today = localToday(now);
   const name = basename(file);
   const date = DATE_PREFIX.exec(name)?.[1];
   if (date && date < today) {
-    file = `${dir}/${today}_${name.slice(date.length + 1)}`;
-    const mv = git(root, ["mv", head.file, file]);
-    if (mv.status !== 0) return { error: `git mv failed: ${mv.out}` };
+    const target = `${dir}/${today}_${name.slice(date.length + 1)}`;
+    const mv = git(root, ["mv", head.file, target]);
+    if (mv.status !== 0) return undo(`git mv failed: ${mv.out}`);
+    file = target;
   }
-  git(root, ["add", "--", file]);
-  const left = findHeads(root);
-  if (left.length > 0) return { error: "still two heads after re-pointing" };
+  if (git(root, ["add", "--", file]).status !== 0) {
+    return undo("git add failed");
+  }
+  if (findHeads(root).length > 0) {
+    return undo("still two heads after re-pointing");
+  }
   return {
     files: [file],
     note: `re-pointed ${head.file} onto ${parent.rev}${file === head.file ? "" : ` (now ${file})`}`,
@@ -225,7 +237,7 @@ function finishCleanMerge(root, base, branchAdded, now) {
   }
   const fix = repointHead(root, heads, branchAdded, now);
   if (fix.error) {
-    reportHeads(heads, branchAdded);
+    reportHeads(heads, branchAdded, fix.attempted ? fix.error : null);
     return {
       code: 1,
       message: `merge-dev: merged cleanly but Alembic has two heads (${fix.error})`,
@@ -297,7 +309,7 @@ export function mergeDev({
   if (heads.length > 0) {
     const fix = repointHead(root, heads, branchAdded, now);
     if (fix.error) {
-      reportHeads(heads, branchAdded);
+      reportHeads(heads, branchAdded, fix.attempted ? fix.error : null);
       return {
         code: 1,
         message: `merge-dev: merge left in progress, Alembic has two heads (${fix.error})`,

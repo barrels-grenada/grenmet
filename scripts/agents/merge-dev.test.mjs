@@ -25,6 +25,8 @@ const RE_IDS = /rev_dev and rev_task|rev_task and rev_dev/u;
 const RE_REPOINTED = /re-pointed .*b_task\.py|re-pointed .*task\.py/u;
 const RE_PARENT_DEV = /down_revision = "rev_dev"/u;
 const RE_REVISES_DEV = /Revises: rev_dev/u;
+const RE_UNDONE = /re-point failed .*undone/u;
+const RE_NOT_AUTO = /Not auto-edited/u;
 const RE_PARENT_KEPT = /down_revision = "rev_a"/u;
 const RE_HAND = /hand-written conflicts in: src\/app\.txt/u;
 const RE_MARKERS = /conflict marker|--check/u;
@@ -249,6 +251,43 @@ test("re-pointing also works while generated files conflict", (t) => {
   assert.equal(r.code, 0, r.message);
   assert.equal(findHeads(work).length, 0);
   assert.equal(git(work, "status", "--porcelain"), "");
+});
+
+test("a failed re-point is undone and reported as attempted", (t) => {
+  const { other, work } = fixture(t);
+  // dev already has a file at the name the re-dated branch file would take
+  write(other, `${VERSIONS}/2026-12-16_task.py`, migration("rev_dev", "rev_a"));
+  commitAll(other, "dev migration");
+  pushDev(other);
+  const original = docMigration("rev_task", "rev_a");
+  write(work, `${VERSIONS}/2026-12-01_task.py`, original);
+  commitAll(work, "task migration");
+  const { errors, r } = quiet(() =>
+    mergeDev({ cwd: work, now: new Date(2026, 11, 16), runner: () => 0 })
+  );
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_TWO_HEADS);
+  assert.match(errors[0], RE_UNDONE);
+  assert.doesNotMatch(errors[0], RE_NOT_AUTO);
+  assert.equal(
+    readFileSync(join(work, VERSIONS, "2026-12-01_task.py"), "utf8"),
+    original
+  );
+  assert.equal(git(work, "status", "--porcelain"), "");
+});
+
+test("revision ids with replacement patterns stay literal", (t) => {
+  const { other, work } = fixture(t);
+  write(other, `${VERSIONS}/b_dev.py`, migration("rev$&dev$1", "rev_a"));
+  commitAll(other, "dev migration");
+  pushDev(other);
+  write(work, `${VERSIONS}/b_task.py`, docMigration("rev_task", "rev_a"));
+  commitAll(work, "task migration");
+  const { r } = quiet(() => mergeDev({ cwd: work, runner: () => 0 }));
+  assert.equal(r.code, 0, r.message);
+  const text = readFileSync(join(work, VERSIONS, "b_task.py"), "utf8");
+  assert.ok(text.includes(`down_revision = "rev$&dev$1"`));
+  assert.ok(text.includes("Revises: rev$&dev$1"));
 });
 
 test("two Alembic heads are reported when the branch added two files", (t) => {

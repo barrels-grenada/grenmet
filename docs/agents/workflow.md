@@ -47,7 +47,8 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
   and bump the head-pinning tests when another branch landed. Migration filenames
   use today's date; `merge-dev.mjs` re-points a lone branch migration onto dev's
-  head (and re-dates it) after merging, so do not hand-edit it.
+  head (and re-dates it) after merging. Tests that pin the migration filename or
+  the old `down_revision` must be updated after an auto re-point (CI catches them).
 - Git stashes are shared by every worktree: never share one, apply an exact stash
   SHA, never the implicit latest. Never use `git restore` or `git checkout --` on
   paths you do not own (the hook blocks `restore .` and `checkout .`); undo your

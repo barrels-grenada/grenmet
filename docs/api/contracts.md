@@ -438,7 +438,7 @@ never take a place in the limit. The GMS website renders it as RSS at
 `/weather/issued/feed.xml`, one item per product, linking its permanent page and
 PDF.
 
-GAA Admin's existing `/api/public/products` forwards anonymously to this FastAPI
+GMS Admin's existing `/api/public/products` forwards anonymously to this FastAPI
 route using its configured `AUTH_API_URL` and `AUTH_API_V1_STR`. The GMS website's
 URL and response shape are unchanged. FastAPI needs `WXPRODUCTS_DATABASE_URL`
 pointing to the existing separate weather database before this forwarding route
@@ -532,7 +532,7 @@ sheet shows a labelled placeholder where each belongs.
 
 The **figures** for the month reviewed (rainfall, rain days, heavy-rain days,
 longest dry spell and maximum and minimum temperature) are not stored in the product: the GMS monthly climate page and
-the GAA Admin climate desk read them from `GET /api/v1/eregister/public/month-summary?month=YYYY-MM`,
+the GMS Admin climate desk read them from `GET /api/v1/eregister/public/month-summary?month=YYYY-MM`,
 documented under "Public month summary" in the eRegister section, which also
 returns mean wind, prevailing direction and maximum gust (not shown on the climate pages yet).
 
@@ -694,7 +694,7 @@ outliers moved, with no aliases (operation IDs unchanged unless noted):
 self-service app" below).** Self-service apps (Events, weather, mbia, signal,
 docs, elections) no longer ask "Join <app>?": the handoff issues the code and
 the role is granted when the app redeems it. `join: true` still grants at
-once. GAA Admin (`scope="staff"`): the 409 detail starts "Request access";
+once. GMS Admin (`scope="staff"`): the 409 detail starts "Request access";
 `join: true` records `staff_access_requested_at` and returns 403
 `"Your request is waiting for an administrator to approve it."` until an
 administrator approves. CMS cannot be joined (superuser grant). On
@@ -757,7 +757,7 @@ app) can start a handoff. Staff apps (`gaa-admin`, `cms`) have no sign-in routes
 their own: their handoff requires an approved staff account and their sessions mint
 ordinary staff tokens without an `app` claim. `POST /auth/sessions` ignores an
 `app_name` that names any registered app. The cookie-authenticated routes read
-GAA Admin's host-only cookie, `admin_session` (`BROWSER_SESSION_COOKIE_NAME`).
+GMS Admin's host-only cookie, `admin_session` (`BROWSER_SESSION_COOKIE_NAME`).
 
 Barrels HR registers as the `hr` staff client. Its handoff and redeem endpoints
 return 503 while `HR_SSO_CLIENT_SECRET` is empty. An approved staff account gets an
@@ -950,7 +950,7 @@ organiser as `verified`.
 **Privileged MFA enrolment (issue #501).** With `AUTH_PRIVILEGED_MFA_MODE=enforce`
 (the default outside `ENVIRONMENT=local`), a superuser or privileged-permission
 holder (superuser, `user.manage`, or a CAP approve/publish key) without an enrolled
-authenticator gets 403 on every `CurrentUser` route, the cookie routes, GAA Admin and CMS
+authenticator gets 403 on every `CurrentUser` route, the cookie routes, GMS Admin and CMS
 admission, and (superusers only) the Events moderator and organiser routes, with a `detail` that starts `Set up two-step verification` and ends
 `(mfa_enrolment_required)`. Account security (`/auth/users/me/security*`), sign-in
 and sessions stay reachable so the person can enrol. Clients match the stable
@@ -2639,7 +2639,7 @@ limit is 10 MiB; larger artifacts require a separate streaming-import extension.
 
 `ArchiveEdition.image_asset_id` is nullable and identifies an NHC original raster
 for authenticated delivery through `/api/v1/wxwatch/assets/{asset_id}`. It does
-not expose filesystem paths. GAA Admin's existing NHC Products archive renders
+not expose filesystem paths. GMS Admin's existing NHC Products archive renders
 these assets and offers a full-size link; legacy WxWatch image paths still work.
 No derived image is created by this import, so no derivation record is invented.
 
@@ -2776,8 +2776,8 @@ additive and `null` when not reported.
 GMS now fetches this endpoint directly from the existing FastAPI origin
 `AUTH_API_URL` and prefix `AUTH_API_V1_STR`, without cookies. Its published-product
 pages use `/wxproducts/public/products` at the same origin and generated Kubb
-validators. GMS never calls GAA Admin; the old `WXPRODUCTS_API_URL` proxy
-origin has been removed. The GAA Admin public-products compatibility route remains
+validators. GMS never calls GMS Admin; the old `WXPRODUCTS_API_URL` proxy
+origin has been removed. The GMS Admin public-products compatibility route remains
 available to other callers.
 
 The website formats labels, icons and units; it no longer selects forecast
@@ -2890,7 +2890,7 @@ schedule. GAA uses the generated Kubb request/response contracts.
 
 FastAPI owns `GET /api/v1/wxproducts/products/{product_id}/revisions/{revision}/pdf`. Staff session and product-kind access are required. It renders the exact stored revision, includes draft/withdrawal/archive labels and preserves forecast text, copied CAP attribution, and validity fields. Downloads do not publish or mutate data. Responses are private/no-store; unknown and inaccessible revisions return 404.
 
-GAA Admin offers separate saved and published revision downloads. Unsaved edits must be saved before export; the published copy remains available independently. The legacy Node sample-page export command is retired. No database migration is needed.
+GMS Admin offers separate saved and published revision downloads. Unsaved edits must be saved before export; the published copy remains available independently. The legacy Node sample-page export command is retired. No database migration is needed.
 
 ### Forecast and bulletin PDF sheets and draft preview (2026-09-24)
 
@@ -2907,7 +2907,7 @@ Structured forecast parameters (flat string values, no contract change): `windDi
 ### eRegister structured SYNOP workbook
 
 `POST /api/v1/eregister/observations/validate-synop` accepts the structured
-FM-12 workbook model used by GAA Admin. It needs `eregister.observe`, `eregister.qc` or `eregister.send` (403 otherwise: it reads the station's settings and earlier observations). Observers key coded groups as on the
+FM-12 workbook model used by GMS Admin. It needs `eregister.observe`, `eregister.qc` or `eregister.send` (403 otherwise: it reads the station's settings and earlier observations). Observers key coded groups as on the
 paper register (dd=07, TTT=254, PPPP=0149, VV=65, ww=05). The endpoint checks
 each entry against the FM-12 code tables and the WMO-No. 306 Vol. I.2 B/C1
 regulations and returns `valid`, field-level `issues`, the normalized workbook
@@ -2917,7 +2917,7 @@ malformed and make the workbook invalid; `warning` entries are reporting
 practice advice and never change `valid`. Beyond code ranges the endpoint checks
 cross-field rules: the iR/ix indicators against the groups present, the pressure
 tendency against its change, cloud type and layer amounts against N and Nh,
-and wind speeds of 99 or more as three-digit 00fff. GAA Admin validates before saving and
+and wind speeds of 99 or more as three-digit 00fff. GMS Admin validates before saving and
 blocks the save on errors only. A workbook with only identification fields is a
 NIL report (`decoded.is_nil_report`). Optional entries beyond the original
 workbook are the wet bulb (`wet_bulb`), wind gust (`wind_gust`), relative
@@ -3138,7 +3138,7 @@ is audited (`eregister_observation`).
 ### GAA operational catalogues
 
 `GET /api/v1/janitorial/spec` and `GET /api/v1/transport/spec` are authenticated
-read contracts for the GAA Admin Janitorial and Staff Transportation pages.
+read contracts for the GMS Admin Janitorial and Staff Transportation pages.
 FastAPI owns the database connections, Alembic histories, SQL reads, and
 response shapes; the web app only renders the generated Kubb contracts. Existing
 catalogue rows are adopted in place by the domain migrations, and no write or
@@ -3465,7 +3465,7 @@ system administrators retain full CMS access.
 ### Administrator-mediated account activation
 
 - `POST /api/v1/auth/onboarding/accounts` (`authCreateOnboardingAccount`): superuser creates an active, staff-approved account with an unusable random password and password setup pending; no roles or CMS grants are assigned. Existing email/username conflicts return 409.
-- `GET /api/v1/auth/onboarding/{user_id}` (`authGetOnboardingStatus`): superuser receives email/activation state and typed GAA Admin/CMS blockers. This is app admission, not HR workflow readiness.
+- `GET /api/v1/auth/onboarding/{user_id}` (`authGetOnboardingStatus`): superuser receives email/activation state and typed GMS Admin/CMS blockers. This is app admission, not HR workflow readiness.
 - `POST /api/v1/auth/onboarding/{user_id}/activation` (`authIssueActivation`): requires explicit `identity_confirmed: true`; returns a private URL and expiry once with `Cache-Control: no-store`. The URL uses a fragment so its secret is not sent in page requests. Valid for 30 minutes; replacement invalidates earlier links.
 - `POST /api/v1/auth/onboarding/{user_id}/admin-activate` (`authAdminActivateAccount`): superuser with an enrolled authenticator vouches for an existing active, non-superuser account (also one with `email_verification_required` true). Body `{reason, expected_email}` (reason 10 to 500 characters; `expected_email` must equal the account's address or the call is refused with 409, and it is stored in the audit entry). Clears `email_verification_required` and writes the `account_activation`/`activated` audit entry (actor, reason, `admin_override`), so `require_verified_or_admin_activated` passes (staff role, owner/admin membership); `email_verified_at` stays empty and the deposit and organiser-request gate (`require_verified_email`) still refuses. Idempotent (a repeat writes an `admin_activate_noop` audit entry); returns the onboarding status (`admin_activated`). 409 for inactive or superuser targets.
 - `POST /api/v1/auth/onboarding/{user_id}/resend-verification` (`authAdminResendVerification`): same caller rule and body; rate limited (5/minute). Sends the existing verification email again and answers `{delivered, message}` (`delivered: false` when mail is unconfigured or fails); audited as `resend_sent` / `resend_failed`.
@@ -3483,7 +3483,7 @@ Activation is limited to incomplete or unverified non-superuser accounts. Establ
 
 ### Privileged MFA session evidence
 
-Session responses add optional `session.mfa_verified_at`, preserving compatibility while distinguishing an actual factor challenge from `totp_enabled` enrolment. Account security adds `privileged_mfa_required`, `privileged_mfa_enforced` and `authenticator_storage_ready`; active security sessions expose optional MFA timestamps without secrets. In enforce mode, privileged staff requests and GAA Admin/CMS admission return 403 until encrypted enrolment and a live session challenge are present. Account security/enrolment, recovery and logout remain available. See [rollout and recovery](../operations/privileged-mfa.md).
+Session responses add optional `session.mfa_verified_at`, preserving compatibility while distinguishing an actual factor challenge from `totp_enabled` enrolment. Account security adds `privileged_mfa_required`, `privileged_mfa_enforced` and `authenticator_storage_ready`; active security sessions expose optional MFA timestamps without secrets. In enforce mode, privileged staff requests and GMS Admin/CMS admission return 403 until encrypted enrolment and a live session challenge are present. Account security/enrolment, recovery and logout remain available. See [rollout and recovery](../operations/privileged-mfa.md).
 
 `AppPhoneCodeVerify` adds optional `totp_code` for enrolled authenticators/recovery codes. Email and phone challenges remain locked until factor verification succeeds and are consumed in that transaction; a missing factor keeps the valid primary code available for the MFA prompt. Failed-factor attempts use the existing account lockout.
 

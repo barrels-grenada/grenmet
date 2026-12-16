@@ -20,7 +20,7 @@ Port **3006** (`docs/ports.md`), served by the DigitalOcean stack at `cms.barrel
 Editor-facing guide for desk posts (plain language): `docs/operations/cms-editor-guide.md`. Keep it in step when these fields change.
 
 ## Rules
-- **CMS admission:** only system administrators grant `none`/`writer`/`publisher` in GAA Admin Users. Department and legacy Payload roles never grant access; CMS tokens must remain isolated from staff APIs.
+- **CMS admission:** only system administrators grant `none`/`writer`/`publisher` in GMS Admin Users. Department and legacy Payload roles never grant access; CMS tokens must remain isolated from staff APIs.
 - Env through `src/env.ts` only. New: `GMS_SITE_URL` (the weather site's public origin, for newsletter and social links) and `CMS_DISTRIBUTION_SECRET` (at least 32 characters, shared with FastAPI as `X-CMS-Secret`). Neither is written to any `.env` file by agents.
 - `src/lib/zod-jitless.ts` stops Zod's eval probe under the CSP (#2163). Payload's migration loader loads this config without Sentry. Lib modules that the config imports must load `./report-error` lazily (as `lib/social-attachments.ts` and `lib/social-distribution.ts` do).
 - After changing collections, run `generate:types` and `generate:importmap` and commit the generated `payload-types.ts` / import map. Commit them exactly as Payload writes them: Biome ignores both (`biome.jsonc`), so the dev server's rewrites never fail `check:ci`.

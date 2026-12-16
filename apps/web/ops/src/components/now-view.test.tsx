@@ -34,6 +34,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const EXIT_WALL = /Exit wall screen/u;
+const UPDATED = /^Updated /u;
+
 describe("NowView", () => {
   it("says there are no warnings, and marks a switched-off section", () => {
     render(<NowView initialPicture={picture()} org="gaa" />);
@@ -89,5 +92,57 @@ describe("NowView", () => {
       "Could not refresh, showing the picture from"
     );
     expect(screen.getByText("No active warnings")).toBeInTheDocument();
+  });
+
+  it("wall mode uses large type and hides the forms", () => {
+    render(
+      <NowView
+        choices={{ categories: [], logs: [{ id: "l", name: "Log" }] }}
+        initialPicture={picture()}
+        org="gaa"
+        wall
+      />
+    );
+    expect(screen.queryByRole("region", { name: "Quick actions" })).toBeNull();
+    expect(screen.getByText("No active warnings")).toHaveClass("text-3xl");
+    expect(screen.getByRole("link", { name: EXIT_WALL })).toHaveAttribute(
+      "href",
+      "/gaa"
+    );
+  });
+
+  it("desk mode offers the wall screen link and keeps the forms", () => {
+    render(
+      <NowView
+        choices={{ categories: [], logs: [{ id: "l", name: "Log" }] }}
+        initialPicture={picture()}
+        org="gaa"
+      />
+    );
+    expect(screen.getByRole("link", { name: "Wall screen" })).toHaveAttribute(
+      "href",
+      "/gaa?wall=1"
+    );
+    expect(
+      screen.getByRole("region", { name: "Quick actions" })
+    ).toBeInTheDocument();
+  });
+
+  it("wall mode shows when the picture was last read and keeps polling", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify(picture()), { status: 200 })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<NowView initialPicture={picture()} org="gaa" pollMs={1000} wall />);
+    expect(screen.getByText(UPDATED)).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/picture/gaa",
+      expect.anything()
+    );
   });
 });

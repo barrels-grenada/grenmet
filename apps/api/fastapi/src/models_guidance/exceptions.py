@@ -6,7 +6,7 @@ from src.exceptions import AppException
 class NotEntitledError(AppException):
     def __init__(self) -> None:
         super().__init__(
-            "Your organisation does not have GMS Dashboard access",
+            "Your organisation does not have GMS Pro access",
             status.HTTP_403_FORBIDDEN,
         )
 
@@ -39,7 +39,7 @@ class AccessRequestPendingError(AppException):
 class AlreadyEntitledError(AppException):
     def __init__(self) -> None:
         super().__init__(
-            "This organisation already has GMS Dashboard access",
+            "This organisation already has GMS Pro access",
             status.HTTP_409_CONFLICT,
         )
 

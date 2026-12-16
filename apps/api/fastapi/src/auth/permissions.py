@@ -426,7 +426,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.docs.access",),
     ),
     "gmsdash-member": (
-        "GMS Dashboard member: granted on first sign-in",
+        "GMS Pro member: granted on first sign-in",
         ("app.gmsdash.access",),
     ),
     # Printix app access. Not self-service (no sign-up): a Barrels admin grants it.
@@ -459,7 +459,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.account.access",),
     ),
     "gmsdash-operator": (
-        "GMS Dashboard operator: reads model guidance and decides organisation access requests",
+        "GMS Pro operator: reads model guidance and decides organisation access requests",
         ("gmsdash.guidance.view", "gmsdash.access.review"),
     ),
     "transport-officer": (

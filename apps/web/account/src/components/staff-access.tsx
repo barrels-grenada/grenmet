@@ -4,7 +4,7 @@ import { formatDate } from "@/lib/format-date";
 
 /**
  * Public accounts ask for GAA/GMS staff access here (ADR-0017); only accounts
- * that ask appear in GAA Admin's staff setup and approval queue.
+ * that ask appear in GMS Admin's staff setup and approval queue.
  */
 export function StaffAccess({ requestedAt }: { requestedAt: string | null }) {
   return (
@@ -26,7 +26,7 @@ export function StaffAccess({ requestedAt }: { requestedAt: string | null }) {
               </button>
             </form>
           }
-          description="Work at GAA or GMS? Ask for access to staff tools such as GAA Admin."
+          description="Work at GAA or GMS? Ask for access to staff tools such as GMS Admin."
           title="Staff tools"
         />
       )}

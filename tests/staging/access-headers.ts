@@ -1,6 +1,6 @@
 /**
  * Cloudflare Access service-token headers for the staging sites behind Access:
- * Events (the GMS Dashboard left Access for the staging password, #3638). The rule matches scripts/production/smoke.mjs
+ * Events (GMS Pro left Access for the staging password, #3638). The rule matches scripts/production/smoke.mjs
  * `withAccessToken`: the two headers go only on requests whose origin is exactly
  * https://<app>.<domain> for the one app a journey opts in to, never on the API,
  * the Barrels sign-in host or another app, and nothing is sent when either
@@ -27,7 +27,7 @@ export const EVENTS_ACCESS_USE = {
 } as const;
 
 /**
- * The app label whose origin carries the token. Only Events is behind Access: the GMS Dashboard
+ * The app label whose origin carries the token. Only Events is behind Access: GMS Pro
  * staging site uses the same browser password as every other staging host, not
  * Access (#3638).
  */

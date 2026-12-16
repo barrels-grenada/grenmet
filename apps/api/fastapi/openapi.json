@@ -57367,7 +57367,7 @@
           "models-guidance"
         ],
         "summary": "Forecast points and models with their latest stored run",
-        "description": "Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
+        "description": "Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
         "operationId": "modelsGetCatalogue",
         "security": [
           {
@@ -57388,10 +57388,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.",
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
           }
         ],
         "responses": {
@@ -57454,7 +57454,7 @@
           "models-guidance"
         ],
         "summary": "Point meteogram from the latest stored model run",
-        "description": "Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
+        "description": "Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
         "operationId": "modelsGetMeteogram",
         "security": [
           {
@@ -57497,10 +57497,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.",
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
           }
         ],
         "responses": {
@@ -57572,8 +57572,8 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "The caller's organisations and their GMS Dashboard standing",
-        "description": "Active memberships of the signed-in account (GMS Dashboard or account session) with entitlement and the latest access-request status.",
+        "summary": "The caller's organisations and their GMS Pro standing",
+        "description": "Active memberships of the signed-in account (GMS Pro or account session) with entitlement and the latest access-request status.",
         "operationId": "modelsListOrganisations",
         "responses": {
           "200": {
@@ -57633,7 +57633,7 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "Whether the organisation has GMS Dashboard access, and its latest request",
+        "summary": "Whether the organisation has GMS Pro access, and its latest request",
         "description": "Any active member of the organisation named in `X-Barrels-Organisation`.",
         "operationId": "modelsGetAccessStatus",
         "security": [
@@ -57730,7 +57730,7 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "Ask GMS to enable the GMS Dashboard for the organisation",
+        "summary": "Ask GMS to enable GMS Pro for the organisation",
         "description": "Admins and owners of the organisation named in `X-Barrels-Organisation`. Staff with `gmsdash.access.review` decide the request.",
         "operationId": "modelsCreateAccessRequest",
         "security": [
@@ -132940,7 +132940,7 @@
           "request_status"
         ],
         "title": "GuidanceOrganisationPublic",
-        "description": "An organisation the caller belongs to, with its GMS Dashboard standing."
+        "description": "An organisation the caller belongs to, with its GMS Pro standing."
       },
       "GuidancePointPublic": {
         "properties": {
@@ -181055,7 +181055,7 @@
     },
     {
       "name": "models-guidance",
-      "description": "Raw ECMWF and NOAA model point guidance for the GMS Dashboard (not an official GMS forecast)."
+      "description": "Raw ECMWF and NOAA model point guidance for GMS Pro (not an official GMS forecast)."
     },
     {
       "name": "flights",

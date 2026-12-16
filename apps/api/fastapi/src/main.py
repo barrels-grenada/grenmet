@@ -192,7 +192,7 @@ OPENAPI_TAGS = [
     {
         "name": "models-guidance",
         "description": (
-            "Raw ECMWF and NOAA model point guidance for the GMS Dashboard "
+            "Raw ECMWF and NOAA model point guidance for GMS Pro "
             "(not an official GMS forecast)."
         ),
     },

@@ -45,7 +45,7 @@ export default async function MeteogramPage({ searchParams }: PageProps) {
   if (!organisation.entitled) {
     return (
       <Message title="Access is not enabled yet">
-        {organisation.name} does not have the GMS Dashboard yet.{" "}
+        {organisation.name} does not have GMS Pro yet.{" "}
         <Link
           className="underline underline-offset-4"
           href={`/access?org=${encodeURIComponent(organisation.id)}`}

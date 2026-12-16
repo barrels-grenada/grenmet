@@ -12,7 +12,7 @@ import { requestAccessAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "Access",
-  description: "Whether your organisation can use the GMS Dashboard.",
+  description: "Whether your organisation can use GMS Pro.",
 };
 
 export const dynamic = "force-dynamic";
@@ -89,7 +89,7 @@ export default async function AccessPage({ searchParams }: PageProps) {
         <h2 className="font-medium">{organisation.name}</h2>
         {access.entitled ? (
           <p className="text-sm">
-            The GMS Dashboard is enabled for this organisation.{" "}
+            GMS Pro is enabled for this organisation.{" "}
             <Link
               className="underline underline-offset-4"
               href={`/meteogram?org=${encodeURIComponent(organisation.id)}`}
@@ -100,7 +100,7 @@ export default async function AccessPage({ searchParams }: PageProps) {
           </p>
         ) : (
           <p className="text-sm">
-            The GMS Dashboard is not enabled for this organisation yet.
+            GMS Pro is not enabled for this organisation yet.
           </p>
         )}
         {request ? (

@@ -1,10 +1,10 @@
-# GMS Dashboard runbook
+# GMS Pro runbook
 
 **Status:** Active guide  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-09
 
-For `apps/web/gmsdash`, the GMS Dashboard: point meteograms from raw ECMWF IFS, ECMWF AIFS and
+For `apps/web/gmsdash`, GMS Pro: point meteograms from raw ECMWF IFS, ECMWF AIFS and
 NOAA GFS model runs for entitled organisations. Code context: `apps/web/gmsdash/AGENTS.md`;
 backend: `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 

@@ -152,7 +152,7 @@ class AuthConfig(BaseSettings):
     # A rotated secret replayed within this many seconds is a retry (two tabs, a lost
     # response) and gets a plain 401. After it, the replay ends the session chain (#2193).
     SESSION_REUSE_GRACE_SECONDS: int = 30
-    # GAA Admin's host-only session cookie (ADR-0017). Its same-origin proxy
+    # GMS Admin's host-only session cookie (ADR-0017). Its same-origin proxy
     # forwards it to the cookie-authenticated routes (src/auth/browser.py).
     BROWSER_SESSION_COOKIE_NAME: str = "admin_session"
     # Account lockout (Redis-backed; disabled when REDIS_URL is unset — fail-open).

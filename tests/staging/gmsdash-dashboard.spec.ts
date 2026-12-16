@@ -8,7 +8,7 @@ import {
 
 /**
  * Read-only journey (#2902): a signed-in member of an organisation opens the
- * GMS Dashboard home and sees their organisations. Nothing is requested or
+ * GMS Pro home and sees their organisations. Nothing is requested or
  * changed.
  */
 
@@ -17,7 +17,7 @@ const ORGANISATIONS_HEADING = /^your organisations$/iu;
 const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
 
-test.describe("GMS Dashboard home", {
+test.describe("GMS Pro home", {
   tag: "@journey-gmsdash-dashboard",
 }, () => {
   test("a signed-in member opens the dashboard and sees the organisations section", async ({

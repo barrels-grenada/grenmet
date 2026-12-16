@@ -159,11 +159,17 @@ export { authUpdateUserMe } from "./clients/authUpdateUserMe.js";
 export { aviationmetAmendWarning } from "./clients/aviationmetAmendWarning.js";
 export { aviationmetCancelWarning } from "./clients/aviationmetCancelWarning.js";
 export { aviationmetCheckWarning } from "./clients/aviationmetCheckWarning.js";
+export { aviationmetCreateBriefing } from "./clients/aviationmetCreateBriefing.js";
+export { aviationmetCreateSigmetCoordination } from "./clients/aviationmetCreateSigmetCoordination.js";
 export { aviationmetCreateWarning } from "./clients/aviationmetCreateWarning.js";
 export { aviationmetDiscardWarning } from "./clients/aviationmetDiscardWarning.js";
+export { aviationmetGetBriefing } from "./clients/aviationmetGetBriefing.js";
 export { aviationmetGetMyAccess } from "./clients/aviationmetGetMyAccess.js";
+export { aviationmetGetSigmetCoordination } from "./clients/aviationmetGetSigmetCoordination.js";
 export { aviationmetGetWarning } from "./clients/aviationmetGetWarning.js";
 export { aviationmetIssueWarning } from "./clients/aviationmetIssueWarning.js";
+export { aviationmetListBriefings } from "./clients/aviationmetListBriefings.js";
+export { aviationmetListSigmetCoordination } from "./clients/aviationmetListSigmetCoordination.js";
 export { aviationmetListWarnings } from "./clients/aviationmetListWarnings.js";
 export { aviationmetUpdateWarning } from "./clients/aviationmetUpdateWarning.js";
 export { billingCreateAppSubscriptionCheckout } from "./clients/billingCreateAppSubscriptionCheckout.js";
@@ -395,6 +401,7 @@ export { eregisterEmailRegisterObservation } from "./clients/eregisterEmailRegis
 export { eregisterExportRegisterObservations } from "./clients/eregisterExportRegisterObservations.js";
 export { eregisterGetRegistryStation } from "./clients/eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./clients/eregisterGetStationSettings.js";
+export { eregisterGetWmoDeliveries } from "./clients/eregisterGetWmoDeliveries.js";
 export { eregisterListAwcCrosscheck } from "./clients/eregisterListAwcCrosscheck.js";
 export { eregisterListObservationSends } from "./clients/eregisterListObservationSends.js";
 export { eregisterListRegisterObservations } from "./clients/eregisterListRegisterObservations.js";
@@ -1862,6 +1869,16 @@ export {
   useAviationmetCheckWarning,
 } from "./hooks/useAviationmetCheckWarning.js";
 export {
+  aviationmetCreateBriefingMutationKey,
+  aviationmetCreateBriefingMutationOptions,
+  useAviationmetCreateBriefing,
+} from "./hooks/useAviationmetCreateBriefing.js";
+export {
+  aviationmetCreateSigmetCoordinationMutationKey,
+  aviationmetCreateSigmetCoordinationMutationOptions,
+  useAviationmetCreateSigmetCoordination,
+} from "./hooks/useAviationmetCreateSigmetCoordination.js";
+export {
   aviationmetCreateWarningMutationKey,
   aviationmetCreateWarningMutationOptions,
   useAviationmetCreateWarning,
@@ -1871,12 +1888,24 @@ export {
   aviationmetDiscardWarningMutationOptions,
   useAviationmetDiscardWarning,
 } from "./hooks/useAviationmetDiscardWarning.js";
+export type { AviationmetGetBriefingQueryKey } from "./hooks/useAviationmetGetBriefing.js";
+export {
+  aviationmetGetBriefingQueryKey,
+  aviationmetGetBriefingQueryOptions,
+  useAviationmetGetBriefing,
+} from "./hooks/useAviationmetGetBriefing.js";
 export type { AviationmetGetMyAccessQueryKey } from "./hooks/useAviationmetGetMyAccess.js";
 export {
   aviationmetGetMyAccessQueryKey,
   aviationmetGetMyAccessQueryOptions,
   useAviationmetGetMyAccess,
 } from "./hooks/useAviationmetGetMyAccess.js";
+export type { AviationmetGetSigmetCoordinationQueryKey } from "./hooks/useAviationmetGetSigmetCoordination.js";
+export {
+  aviationmetGetSigmetCoordinationQueryKey,
+  aviationmetGetSigmetCoordinationQueryOptions,
+  useAviationmetGetSigmetCoordination,
+} from "./hooks/useAviationmetGetSigmetCoordination.js";
 export type { AviationmetGetWarningQueryKey } from "./hooks/useAviationmetGetWarning.js";
 export {
   aviationmetGetWarningQueryKey,
@@ -1888,6 +1917,18 @@ export {
   aviationmetIssueWarningMutationOptions,
   useAviationmetIssueWarning,
 } from "./hooks/useAviationmetIssueWarning.js";
+export type { AviationmetListBriefingsQueryKey } from "./hooks/useAviationmetListBriefings.js";
+export {
+  aviationmetListBriefingsQueryKey,
+  aviationmetListBriefingsQueryOptions,
+  useAviationmetListBriefings,
+} from "./hooks/useAviationmetListBriefings.js";
+export type { AviationmetListSigmetCoordinationQueryKey } from "./hooks/useAviationmetListSigmetCoordination.js";
+export {
+  aviationmetListSigmetCoordinationQueryKey,
+  aviationmetListSigmetCoordinationQueryOptions,
+  useAviationmetListSigmetCoordination,
+} from "./hooks/useAviationmetListSigmetCoordination.js";
 export type { AviationmetListWarningsQueryKey } from "./hooks/useAviationmetListWarnings.js";
 export {
   aviationmetListWarningsQueryKey,
@@ -3143,6 +3184,12 @@ export {
   eregisterGetStationSettingsQueryOptions,
   useEregisterGetStationSettings,
 } from "./hooks/useEregisterGetStationSettings.js";
+export type { EregisterGetWmoDeliveriesQueryKey } from "./hooks/useEregisterGetWmoDeliveries.js";
+export {
+  eregisterGetWmoDeliveriesQueryKey,
+  eregisterGetWmoDeliveriesQueryOptions,
+  useEregisterGetWmoDeliveries,
+} from "./hooks/useEregisterGetWmoDeliveries.js";
 export type { EregisterListAwcCrosscheckQueryKey } from "./hooks/useEregisterListAwcCrosscheck.js";
 export {
   eregisterListAwcCrosscheckQueryKey,
@@ -7191,6 +7238,13 @@ export { bookingWaitlistWindow } from "./models/BookingWaitlistWindow.js";
 export type { BookingWorkingHoursUpdate } from "./models/BookingWorkingHoursUpdate.js";
 export type { BookingWorkingPeriodIn } from "./models/BookingWorkingPeriodIn.js";
 export type { BookingWorkingPeriodPublic } from "./models/BookingWorkingPeriodPublic.js";
+export type { BriefingChannel } from "./models/BriefingChannel.js";
+export { briefingChannel } from "./models/BriefingChannel.js";
+export type { BriefingCreate } from "./models/BriefingCreate.js";
+export type { BriefingPage } from "./models/BriefingPage.js";
+export type { BriefingPublic } from "./models/BriefingPublic.js";
+export type { BriefingRecipient } from "./models/BriefingRecipient.js";
+export { briefingRecipient } from "./models/BriefingRecipient.js";
 export type { BrowserSession } from "./models/BrowserSession.js";
 export type { BufrOverrideRequest } from "./models/BufrOverrideRequest.js";
 export type { BuildingCreate } from "./models/BuildingCreate.js";
@@ -7417,6 +7471,11 @@ export type { ContractorUpdate } from "./models/ContractorUpdate.js";
 export type { ContributingFactorCreate } from "./models/ContributingFactorCreate.js";
 export type { ContributingFactorPublic } from "./models/ContributingFactorPublic.js";
 export type { ContributingFactorUpdate } from "./models/ContributingFactorUpdate.js";
+export type { CoordinationCreate } from "./models/CoordinationCreate.js";
+export type { CoordinationDirection } from "./models/CoordinationDirection.js";
+export { coordinationDirection } from "./models/CoordinationDirection.js";
+export type { CoordinationPage } from "./models/CoordinationPage.js";
+export type { CoordinationPublic } from "./models/CoordinationPublic.js";
 export type { Currency } from "./models/Currency.js";
 export { currency } from "./models/Currency.js";
 export type { CurrentOrganisationPublic } from "./models/CurrentOrganisationPublic.js";
@@ -8784,6 +8843,8 @@ export type { WebhookEventTypePublic } from "./models/WebhookEventTypePublic.js"
 export type { WebhookTestResult } from "./models/WebhookTestResult.js";
 export type { WhyStep } from "./models/WhyStep.js";
 export type { WiPayRefundRecord } from "./models/WiPayRefundRecord.js";
+export type { WmoDeliveries } from "./models/WmoDeliveries.js";
+export type { WmoDeliveryDay } from "./models/WmoDeliveryDay.js";
 export type { WorkerType } from "./models/WorkerType.js";
 export { workerType } from "./models/WorkerType.js";
 export type { WorkflowAction } from "./models/WorkflowAction.js";
@@ -10559,6 +10620,32 @@ export {
   aviationmetCheckWarningStatus422Schema,
 } from "./zod/aviationmetCheckWarningSchema.js";
 export {
+  aviationmetCreateBriefingBodySchema,
+  aviationmetCreateBriefingErrorSchema,
+  aviationmetCreateBriefingHeadersSchema,
+  aviationmetCreateBriefingHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateBriefingResponseSchema,
+  aviationmetCreateBriefingStatus201Schema,
+  aviationmetCreateBriefingStatus400Schema,
+  aviationmetCreateBriefingStatus401Schema,
+  aviationmetCreateBriefingStatus403Schema,
+  aviationmetCreateBriefingStatus404Schema,
+  aviationmetCreateBriefingStatus422Schema,
+} from "./zod/aviationmetCreateBriefingSchema.js";
+export {
+  aviationmetCreateSigmetCoordinationBodySchema,
+  aviationmetCreateSigmetCoordinationErrorSchema,
+  aviationmetCreateSigmetCoordinationHeadersSchema,
+  aviationmetCreateSigmetCoordinationHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateSigmetCoordinationResponseSchema,
+  aviationmetCreateSigmetCoordinationStatus201Schema,
+  aviationmetCreateSigmetCoordinationStatus400Schema,
+  aviationmetCreateSigmetCoordinationStatus401Schema,
+  aviationmetCreateSigmetCoordinationStatus403Schema,
+  aviationmetCreateSigmetCoordinationStatus404Schema,
+  aviationmetCreateSigmetCoordinationStatus422Schema,
+} from "./zod/aviationmetCreateSigmetCoordinationSchema.js";
+export {
   aviationmetCreateWarningBodySchema,
   aviationmetCreateWarningErrorSchema,
   aviationmetCreateWarningHeadersSchema,
@@ -10587,6 +10674,20 @@ export {
   aviationmetDiscardWarningStatus422Schema,
 } from "./zod/aviationmetDiscardWarningSchema.js";
 export {
+  aviationmetGetBriefingErrorSchema,
+  aviationmetGetBriefingHeadersSchema,
+  aviationmetGetBriefingHeaderXBarrelsOrganisationSchema,
+  aviationmetGetBriefingPathBriefingIdSchema,
+  aviationmetGetBriefingPathSchema,
+  aviationmetGetBriefingResponseSchema,
+  aviationmetGetBriefingStatus200Schema,
+  aviationmetGetBriefingStatus400Schema,
+  aviationmetGetBriefingStatus401Schema,
+  aviationmetGetBriefingStatus403Schema,
+  aviationmetGetBriefingStatus404Schema,
+  aviationmetGetBriefingStatus422Schema,
+} from "./zod/aviationmetGetBriefingSchema.js";
+export {
   aviationmetGetMyAccessErrorSchema,
   aviationmetGetMyAccessHeadersSchema,
   aviationmetGetMyAccessHeaderXBarrelsOrganisationSchema,
@@ -10598,6 +10699,20 @@ export {
   aviationmetGetMyAccessStatus404Schema,
   aviationmetGetMyAccessStatus422Schema,
 } from "./zod/aviationmetGetMyAccessSchema.js";
+export {
+  aviationmetGetSigmetCoordinationErrorSchema,
+  aviationmetGetSigmetCoordinationHeadersSchema,
+  aviationmetGetSigmetCoordinationHeaderXBarrelsOrganisationSchema,
+  aviationmetGetSigmetCoordinationPathCoordinationIdSchema,
+  aviationmetGetSigmetCoordinationPathSchema,
+  aviationmetGetSigmetCoordinationResponseSchema,
+  aviationmetGetSigmetCoordinationStatus200Schema,
+  aviationmetGetSigmetCoordinationStatus400Schema,
+  aviationmetGetSigmetCoordinationStatus401Schema,
+  aviationmetGetSigmetCoordinationStatus403Schema,
+  aviationmetGetSigmetCoordinationStatus404Schema,
+  aviationmetGetSigmetCoordinationStatus422Schema,
+} from "./zod/aviationmetGetSigmetCoordinationSchema.js";
 export {
   aviationmetGetWarningErrorSchema,
   aviationmetGetWarningHeadersSchema,
@@ -10627,6 +10742,41 @@ export {
   aviationmetIssueWarningStatus409Schema,
   aviationmetIssueWarningStatus422Schema,
 } from "./zod/aviationmetIssueWarningSchema.js";
+export {
+  aviationmetListBriefingsErrorSchema,
+  aviationmetListBriefingsHeadersSchema,
+  aviationmetListBriefingsHeaderXBarrelsOrganisationSchema,
+  aviationmetListBriefingsQueryAerodromeSchema,
+  aviationmetListBriefingsQueryPageSchema,
+  aviationmetListBriefingsQuerySchema,
+  aviationmetListBriefingsQuerySinceSchema,
+  aviationmetListBriefingsQuerySizeSchema,
+  aviationmetListBriefingsQueryUntilSchema,
+  aviationmetListBriefingsResponseSchema,
+  aviationmetListBriefingsStatus200Schema,
+  aviationmetListBriefingsStatus400Schema,
+  aviationmetListBriefingsStatus401Schema,
+  aviationmetListBriefingsStatus403Schema,
+  aviationmetListBriefingsStatus404Schema,
+  aviationmetListBriefingsStatus422Schema,
+} from "./zod/aviationmetListBriefingsSchema.js";
+export {
+  aviationmetListSigmetCoordinationErrorSchema,
+  aviationmetListSigmetCoordinationHeadersSchema,
+  aviationmetListSigmetCoordinationHeaderXBarrelsOrganisationSchema,
+  aviationmetListSigmetCoordinationQueryFirSchema,
+  aviationmetListSigmetCoordinationQueryPageSchema,
+  aviationmetListSigmetCoordinationQuerySchema,
+  aviationmetListSigmetCoordinationQuerySigmetRefSchema,
+  aviationmetListSigmetCoordinationQuerySizeSchema,
+  aviationmetListSigmetCoordinationResponseSchema,
+  aviationmetListSigmetCoordinationStatus200Schema,
+  aviationmetListSigmetCoordinationStatus400Schema,
+  aviationmetListSigmetCoordinationStatus401Schema,
+  aviationmetListSigmetCoordinationStatus403Schema,
+  aviationmetListSigmetCoordinationStatus404Schema,
+  aviationmetListSigmetCoordinationStatus422Schema,
+} from "./zod/aviationmetListSigmetCoordinationSchema.js";
 export {
   aviationmetListWarningsErrorSchema,
   aviationmetListWarningsHeadersSchema,
@@ -12200,6 +12350,11 @@ export { bookingWaitlistWindowSchema } from "./zod/bookingWaitlistWindowSchema.j
 export { bookingWorkingHoursUpdateSchema } from "./zod/bookingWorkingHoursUpdateSchema.js";
 export { bookingWorkingPeriodInSchema } from "./zod/bookingWorkingPeriodInSchema.js";
 export { bookingWorkingPeriodPublicSchema } from "./zod/bookingWorkingPeriodPublicSchema.js";
+export { briefingChannelSchema } from "./zod/briefingChannelSchema.js";
+export { briefingCreateSchema } from "./zod/briefingCreateSchema.js";
+export { briefingPageSchema } from "./zod/briefingPageSchema.js";
+export { briefingPublicSchema } from "./zod/briefingPublicSchema.js";
+export { briefingRecipientSchema } from "./zod/briefingRecipientSchema.js";
 export { browserSessionSchema } from "./zod/browserSessionSchema.js";
 export { bufrOverrideRequestSchema } from "./zod/bufrOverrideRequestSchema.js";
 export { buildingCreatePropertiesKindEnumSchema } from "./zod/buildingCreatePropertiesKindEnumSchema.js";
@@ -13849,6 +14004,10 @@ export { contractorUpdateSchema } from "./zod/contractorUpdateSchema.js";
 export { contributingFactorCreateSchema } from "./zod/contributingFactorCreateSchema.js";
 export { contributingFactorPublicSchema } from "./zod/contributingFactorPublicSchema.js";
 export { contributingFactorUpdateSchema } from "./zod/contributingFactorUpdateSchema.js";
+export { coordinationCreateSchema } from "./zod/coordinationCreateSchema.js";
+export { coordinationDirectionSchema } from "./zod/coordinationDirectionSchema.js";
+export { coordinationPageSchema } from "./zod/coordinationPageSchema.js";
+export { coordinationPublicSchema } from "./zod/coordinationPublicSchema.js";
 export { currencySchema } from "./zod/currencySchema.js";
 export { currentOrganisationPublicSchema } from "./zod/currentOrganisationPublicSchema.js";
 export { customerCreateSchema } from "./zod/customerCreateSchema.js";
@@ -14054,6 +14213,17 @@ export {
   eregisterGetStationSettingsStatus404Schema,
   eregisterGetStationSettingsStatus422Schema,
 } from "./zod/eregisterGetStationSettingsSchema.js";
+export {
+  eregisterGetWmoDeliveriesErrorSchema,
+  eregisterGetWmoDeliveriesQueryDaysSchema,
+  eregisterGetWmoDeliveriesQuerySchema,
+  eregisterGetWmoDeliveriesQueryStationIdSchema,
+  eregisterGetWmoDeliveriesResponseSchema,
+  eregisterGetWmoDeliveriesStatus200Schema,
+  eregisterGetWmoDeliveriesStatus401Schema,
+  eregisterGetWmoDeliveriesStatus403Schema,
+  eregisterGetWmoDeliveriesStatus422Schema,
+} from "./zod/eregisterGetWmoDeliveriesSchema.js";
 export {
   eregisterListAwcCrosscheckErrorSchema,
   eregisterListAwcCrosscheckQueryLimitSchema,
@@ -23124,6 +23294,8 @@ export {
 export { webhookTestResultSchema } from "./zod/webhookTestResultSchema.js";
 export { whyStepSchema } from "./zod/whyStepSchema.js";
 export { wiPayRefundRecordSchema } from "./zod/wiPayRefundRecordSchema.js";
+export { wmoDeliveriesSchema } from "./zod/wmoDeliveriesSchema.js";
+export { wmoDeliveryDaySchema } from "./zod/wmoDeliveryDaySchema.js";
 export { workerTypeSchema } from "./zod/workerTypeSchema.js";
 export { workflowActionRequestSchema } from "./zod/workflowActionRequestSchema.js";
 export { workflowActionSchema } from "./zod/workflowActionSchema.js";

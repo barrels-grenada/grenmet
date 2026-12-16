@@ -608,6 +608,23 @@ class ObservationSendList(BaseModel):
     sends: list[ObservationSend]
 
 
+class WmoDeliveryDay(BaseModel):
+    """One UTC day of SYNOP deliveries recorded by eRegister for a station."""
+
+    day: CalendarDate
+    expected: int = Field(description="Hourly reports (00 to 23 UTC) already due.")
+    on_time: int = Field(description="Sent to WIS2 within the on-time window.")
+    late: int = Field(description="Sent to WIS2 after the on-time window.")
+    missing: int = Field(description="Due, with no sent record.")
+
+
+class WmoDeliveries(BaseModel):
+    station_id: str
+    on_time_minutes: int
+    days: list[WmoDeliveryDay] = Field(description="Oldest first, ending today (UTC).")
+    source_note: str
+
+
 class SendObservationBody(RootModel[SendObservationRequest | None]):
     """Optional send options. An absent body and null are both accepted."""
 

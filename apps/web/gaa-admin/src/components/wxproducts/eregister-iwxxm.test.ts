@@ -12,7 +12,7 @@ describe("IWXXM status line", () => {
     expect(iwxxmStatus(row(undefined))).toBeNull();
   });
 
-  it("says a valid record was built, and that business rules are not checked yet", () => {
+  it("says a valid record was built, and that business rules are not checked", () => {
     expect(
       iwxxmStatus(
         row({
@@ -24,7 +24,23 @@ describe("IWXXM status line", () => {
       )
     ).toEqual({
       ok: true,
-      text: "IWXXM 2025-2 METAR built; schema valid (WMO business rules not checked yet).",
+      text: "IWXXM 2025-2 METAR built; schema valid (WMO business rules not checked).",
+    });
+  });
+
+  it("says the WMO business rules passed when Schematron passed", () => {
+    expect(
+      iwxxmStatus(
+        row({
+          version: "2025-2",
+          valid: true,
+          errors: [],
+          schematron: "passed",
+        })
+      )
+    ).toEqual({
+      ok: true,
+      text: "IWXXM 2025-2 METAR built; schema and WMO business rules valid.",
     });
   });
 

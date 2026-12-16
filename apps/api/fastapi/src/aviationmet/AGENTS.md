@@ -53,6 +53,13 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - **Free text** (`remarks`, `runway`, the cancel reason) is limited to the AFTN character set (no `=`,
   no line breaks, no `NNNN` or `ZCZC`); it flows into the text sent.
 
+- **Briefing record and SIGMET coordination log** (#4103, `briefing_router.py`,
+  `service_briefing.py`; keys `aviationmet.briefings.{read,write}` and
+  `aviationmet.sigmet_log.{read,write}`): add and read only. Each row is insert
+  only, kept two years (`retain_until`, 731 days after the event); triggers refuse
+  UPDATE, and DELETE until `retain_until`. The event time may not be in the future.
+  `recipient_name` is personal data GMS owns (ADR-0033).
+
 ## Tests
 
 `tests/aviationmet/` (transitions, rendering, routes, validity), the cross-tenant

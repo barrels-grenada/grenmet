@@ -4,8 +4,9 @@ Both are insert-only records kept at least two years (``RETENTION``)."""
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from typing import Any
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -34,7 +35,7 @@ def _past(moment: datetime, name: str) -> datetime:
 async def _page[T](
     session: AsyncSession,
     query: Select[tuple[T]],
-    order: Sequence[object],
+    order: Sequence[ColumnElement[Any]],
     pagination: PaginationParams,
 ) -> tuple[Sequence[T], int]:
     count = await session.scalar(select(func.count()).select_from(query.subquery()))

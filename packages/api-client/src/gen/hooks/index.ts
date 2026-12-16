@@ -765,36 +765,89 @@ export {
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
 export {
+  aviationmetAmendTafMutationKey,
+  aviationmetAmendTafMutationOptions,
+  useAviationmetAmendTaf,
+} from "./useAviationmetAmendTaf.js";
+export {
   aviationmetAmendWarningMutationKey,
   aviationmetAmendWarningMutationOptions,
   useAviationmetAmendWarning,
 } from "./useAviationmetAmendWarning.js";
+export {
+  aviationmetCancelTafMutationKey,
+  aviationmetCancelTafMutationOptions,
+  useAviationmetCancelTaf,
+} from "./useAviationmetCancelTaf.js";
 export {
   aviationmetCancelWarningMutationKey,
   aviationmetCancelWarningMutationOptions,
   useAviationmetCancelWarning,
 } from "./useAviationmetCancelWarning.js";
 export {
+  aviationmetCheckTafMutationKey,
+  aviationmetCheckTafMutationOptions,
+  useAviationmetCheckTaf,
+} from "./useAviationmetCheckTaf.js";
+export {
   aviationmetCheckWarningMutationKey,
   aviationmetCheckWarningMutationOptions,
   useAviationmetCheckWarning,
 } from "./useAviationmetCheckWarning.js";
+export {
+  aviationmetCreateBriefingMutationKey,
+  aviationmetCreateBriefingMutationOptions,
+  useAviationmetCreateBriefing,
+} from "./useAviationmetCreateBriefing.js";
+export {
+  aviationmetCreateSigmetCoordinationMutationKey,
+  aviationmetCreateSigmetCoordinationMutationOptions,
+  useAviationmetCreateSigmetCoordination,
+} from "./useAviationmetCreateSigmetCoordination.js";
+export {
+  aviationmetCreateTafMutationKey,
+  aviationmetCreateTafMutationOptions,
+  useAviationmetCreateTaf,
+} from "./useAviationmetCreateTaf.js";
 export {
   aviationmetCreateWarningMutationKey,
   aviationmetCreateWarningMutationOptions,
   useAviationmetCreateWarning,
 } from "./useAviationmetCreateWarning.js";
 export {
+  aviationmetDiscardTafMutationKey,
+  aviationmetDiscardTafMutationOptions,
+  useAviationmetDiscardTaf,
+} from "./useAviationmetDiscardTaf.js";
+export {
   aviationmetDiscardWarningMutationKey,
   aviationmetDiscardWarningMutationOptions,
   useAviationmetDiscardWarning,
 } from "./useAviationmetDiscardWarning.js";
+export type { AviationmetGetBriefingQueryKey } from "./useAviationmetGetBriefing.js";
+export {
+  aviationmetGetBriefingQueryKey,
+  aviationmetGetBriefingQueryOptions,
+  useAviationmetGetBriefing,
+} from "./useAviationmetGetBriefing.js";
 export type { AviationmetGetMyAccessQueryKey } from "./useAviationmetGetMyAccess.js";
 export {
   aviationmetGetMyAccessQueryKey,
   aviationmetGetMyAccessQueryOptions,
   useAviationmetGetMyAccess,
 } from "./useAviationmetGetMyAccess.js";
+export type { AviationmetGetSigmetCoordinationQueryKey } from "./useAviationmetGetSigmetCoordination.js";
+export {
+  aviationmetGetSigmetCoordinationQueryKey,
+  aviationmetGetSigmetCoordinationQueryOptions,
+  useAviationmetGetSigmetCoordination,
+} from "./useAviationmetGetSigmetCoordination.js";
+export type { AviationmetGetTafQueryKey } from "./useAviationmetGetTaf.js";
+export {
+  aviationmetGetTafQueryKey,
+  aviationmetGetTafQueryOptions,
+  useAviationmetGetTaf,
+} from "./useAviationmetGetTaf.js";
 export type { AviationmetGetWarningQueryKey } from "./useAviationmetGetWarning.js";
 export {
   aviationmetGetWarningQueryKey,
@@ -802,16 +855,44 @@ export {
   useAviationmetGetWarning,
 } from "./useAviationmetGetWarning.js";
 export {
+  aviationmetIssueTafMutationKey,
+  aviationmetIssueTafMutationOptions,
+  useAviationmetIssueTaf,
+} from "./useAviationmetIssueTaf.js";
+export {
   aviationmetIssueWarningMutationKey,
   aviationmetIssueWarningMutationOptions,
   useAviationmetIssueWarning,
 } from "./useAviationmetIssueWarning.js";
+export type { AviationmetListBriefingsQueryKey } from "./useAviationmetListBriefings.js";
+export {
+  aviationmetListBriefingsQueryKey,
+  aviationmetListBriefingsQueryOptions,
+  useAviationmetListBriefings,
+} from "./useAviationmetListBriefings.js";
+export type { AviationmetListSigmetCoordinationQueryKey } from "./useAviationmetListSigmetCoordination.js";
+export {
+  aviationmetListSigmetCoordinationQueryKey,
+  aviationmetListSigmetCoordinationQueryOptions,
+  useAviationmetListSigmetCoordination,
+} from "./useAviationmetListSigmetCoordination.js";
+export type { AviationmetListTafsQueryKey } from "./useAviationmetListTafs.js";
+export {
+  aviationmetListTafsQueryKey,
+  aviationmetListTafsQueryOptions,
+  useAviationmetListTafs,
+} from "./useAviationmetListTafs.js";
 export type { AviationmetListWarningsQueryKey } from "./useAviationmetListWarnings.js";
 export {
   aviationmetListWarningsQueryKey,
   aviationmetListWarningsQueryOptions,
   useAviationmetListWarnings,
 } from "./useAviationmetListWarnings.js";
+export {
+  aviationmetUpdateTafMutationKey,
+  aviationmetUpdateTafMutationOptions,
+  useAviationmetUpdateTaf,
+} from "./useAviationmetUpdateTaf.js";
 export {
   aviationmetUpdateWarningMutationKey,
   aviationmetUpdateWarningMutationOptions,
@@ -1474,6 +1555,12 @@ export {
   capGetAlertByIdentifierQueryOptions,
   useCapGetAlertByIdentifier,
 } from "./useCapGetAlertByIdentifier.js";
+export type { CapGetAlertDisseminationQueryKey } from "./useCapGetAlertDissemination.js";
+export {
+  capGetAlertDisseminationQueryKey,
+  capGetAlertDisseminationQueryOptions,
+  useCapGetAlertDissemination,
+} from "./useCapGetAlertDissemination.js";
 export type { CapGetAlertsQueryKey } from "./useCapGetAlerts.js";
 export {
   capGetAlertsQueryKey,
@@ -1516,6 +1603,12 @@ export {
   capGetEscalationQueryOptions,
   useCapGetEscalation,
 } from "./useCapGetEscalation.js";
+export type { CapGetEventIconsQueryKey } from "./useCapGetEventIcons.js";
+export {
+  capGetEventIconsQueryKey,
+  capGetEventIconsQueryOptions,
+  useCapGetEventIcons,
+} from "./useCapGetEventIcons.js";
 export type { CapGetFeedsQueryKey } from "./useCapGetFeeds.js";
 export {
   capGetFeedsQueryKey,
@@ -1610,10 +1703,25 @@ export {
   useCapPublishAlert,
 } from "./useCapPublishAlert.js";
 export {
+  capRecordAlertDisseminationMutationKey,
+  capRecordAlertDisseminationMutationOptions,
+  useCapRecordAlertDissemination,
+} from "./useCapRecordAlertDissemination.js";
+export {
+  capRecordAlertPostEventReviewMutationKey,
+  capRecordAlertPostEventReviewMutationOptions,
+  useCapRecordAlertPostEventReview,
+} from "./useCapRecordAlertPostEventReview.js";
+export {
   capRecordAlertReviewMutationKey,
   capRecordAlertReviewMutationOptions,
   useCapRecordAlertReview,
 } from "./useCapRecordAlertReview.js";
+export {
+  capRotateWebhookSecretMutationKey,
+  capRotateWebhookSecretMutationOptions,
+  useCapRotateWebhookSecret,
+} from "./useCapRotateWebhookSecret.js";
 export {
   capSaveHazardProfileMutationKey,
   capSaveHazardProfileMutationOptions,
@@ -2055,6 +2163,12 @@ export {
   eregisterGetStationSettingsQueryOptions,
   useEregisterGetStationSettings,
 } from "./useEregisterGetStationSettings.js";
+export type { EregisterGetWmoDeliveriesQueryKey } from "./useEregisterGetWmoDeliveries.js";
+export {
+  eregisterGetWmoDeliveriesQueryKey,
+  eregisterGetWmoDeliveriesQueryOptions,
+  useEregisterGetWmoDeliveries,
+} from "./useEregisterGetWmoDeliveries.js";
 export type { EregisterListAwcCrosscheckQueryKey } from "./useEregisterListAwcCrosscheck.js";
 export {
   eregisterListAwcCrosscheckQueryKey,
@@ -2653,6 +2767,12 @@ export {
   flightsGetFlightBoardQueryOptions,
   useFlightsGetFlightBoard,
 } from "./useFlightsGetFlightBoard.js";
+export type { ForecastVerificationOrgMbiaQueryKey } from "./useForecastVerificationOrgMbia.js";
+export {
+  forecastVerificationOrgMbiaQueryKey,
+  forecastVerificationOrgMbiaQueryOptions,
+  useForecastVerificationOrgMbia,
+} from "./useForecastVerificationOrgMbia.js";
 export {
   hrActionLeaveRequestMutationKey,
   hrActionLeaveRequestMutationOptions,
@@ -5750,6 +5870,11 @@ export {
   wxwatchReadyQueryKey,
   wxwatchReadyQueryOptions,
 } from "./useWxwatchReady.js";
+export {
+  useWxwatchReceiverAlert,
+  wxwatchReceiverAlertMutationKey,
+  wxwatchReceiverAlertMutationOptions,
+} from "./useWxwatchReceiverAlert.js";
 export {
   useWxwatchRegisterDerivation,
   wxwatchRegisterDerivationMutationKey,

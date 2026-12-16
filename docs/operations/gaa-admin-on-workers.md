@@ -1,11 +1,11 @@
-# GAA Admin on Cloudflare Workers: runbook
+# GMS Admin on Cloudflare Workers: runbook
 
 **Status:** Built, additive and off; `deploy-gaa-admin-workers.yml` deploys the staging Worker when the `staging` branch moves (first successful run 11 Dec 2026); Docker `web-gaa-admin` serves gms.barrels.gd until the owner cuts over  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
 **Last updated:** 2026-12-11  
 **Issue:** #2653 (ADR-0073 phase 3)
 
-`apps/web/gaa-admin` (the GMS/GAA staff portal) builds for Workers the same way
+`apps/web/gaa-admin` (GMS Admin) builds for Workers the same way
 gmsdash does. Read [gmsdash-on-workers.md](gmsdash-on-workers.md) and
 [events-on-workers.md](events-on-workers.md) for the background (DNS cutover
 mechanics, Sentry on workerd, known risks); this page lists what differs.

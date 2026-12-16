@@ -2,7 +2,7 @@
 
 The Met desk's regulated products. First slice: aerodrome warnings and wind-shear
 warnings (ICAO Annex 3 sections 7.3 and 7.4), with their second-person check and
-transmission log. The airport forecast lifecycle follows.
+transmission log. TAFs (#4101): ``taf`` table, ``taf_router.py``, ``service_taf.py``.
 
 - Organisation scoped: entitlement ``aviationmet``, routes in the ``org`` zone
   only, each behind one ``aviationmet.*`` organisation key; no superuser bypass;

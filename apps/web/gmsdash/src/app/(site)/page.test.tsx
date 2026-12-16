@@ -18,7 +18,7 @@ const NO_ACCESS = "You do not have access yet";
 
 describe("home page metadata", () => {
   it("titles the home page once, without the layout template repeating the name", () => {
-    expect(metadata.title).toEqual({ absolute: "GMS Dashboard" });
+    expect(metadata.title).toEqual({ absolute: "GMS Pro" });
   });
 });
 

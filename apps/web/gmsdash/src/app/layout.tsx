@@ -16,8 +16,8 @@ const notoSans = Noto_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "GMS Dashboard",
-    template: "%s | GMS Dashboard",
+    default: "GMS Pro",
+    template: "%s | GMS Pro",
   },
   description:
     "Raw model guidance for Grenada, from the Grenada Meteorological Service.",

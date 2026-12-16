@@ -3,8 +3,8 @@ import type { RegisterObservationRead } from "@barrelsgd/api-client";
 /**
  * The IWXXM METAR the API builds from an accepted SYNOP (#1201), in words.
  * Nothing is sent yet; this only tells the reviewer whether the record the
- * aviation channel would carry is valid. Schematron (WMO business rules) is not
- * run yet, which the line says rather than implying full validity.
+ * aviation channel would carry is valid. The line says whether the WMO Schematron
+ * business rules also passed, rather than implying full validity.
  */
 export interface IwxxmStatus {
   ok: boolean;
@@ -35,7 +35,10 @@ export function iwxxmStatus(
   if (record.valid === true)
     return {
       ok: true,
-      text: `${version} METAR built; schema valid (WMO business rules not checked yet).`,
+      text:
+        record.schematron === "passed"
+          ? `${version} METAR built; schema and WMO business rules valid.`
+          : `${version} METAR built; schema valid (WMO business rules not checked).`,
     };
   const errors = Array.isArray(record.errors)
     ? record.errors.filter((item): item is string => typeof item === "string")

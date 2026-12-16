@@ -29,6 +29,23 @@ export function holdsKey(
   return access.is_superuser || access.permission_keys.includes(key);
 }
 
+const REGISTER_ACCESS_KEYS = [
+  "eregister.observe",
+  "eregister.qc",
+  "eregister.send",
+];
+
+/** Whether the account holds one of the broad register read keys the API accepts. */
+export function holdsRegisterAccess(
+  access: EffectiveAccess | undefined
+): boolean {
+  if (!access) return false;
+  return (
+    access.is_superuser ||
+    REGISTER_ACCESS_KEYS.some((key) => access.permission_keys.includes(key))
+  );
+}
+
 /**
  * Checks one eRegister action key per button. The server re-checks every call;
  * this only hides an action it would refuse, so nothing shows before access loads.
@@ -36,4 +53,10 @@ export function holdsKey(
 export function useEregisterCan(): (key: EregisterActionKey) => boolean {
   const access = useAuthGetEffectiveAccess();
   return (key) => holdsKey(access.data, key);
+}
+
+/** Whether the register read keys are held; false until access has loaded. */
+export function useRegisterAccess(): boolean {
+  const access = useAuthGetEffectiveAccess();
+  return holdsRegisterAccess(access.data);
 }

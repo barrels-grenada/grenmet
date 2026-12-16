@@ -9,7 +9,9 @@ from fastapi.responses import RedirectResponse
 from src.cap import (
     attachments,
     cache,
+    dissemination,
     escalation,
+    event_icons,
     mapping,
     service,
     warning_statistics,
@@ -29,13 +31,19 @@ from src.cap.schemas import (
     CapAlertUpdate,
     CapAuditEventListPublic,
     CapCatalogsPublic,
+    CapDisseminationCreate,
+    CapDisseminationEntryPublic,
+    CapDisseminationLogPublic,
     CapEmergencyPublish,
     CapEscalationCreate,
     CapEscalationLookup,
     CapEscalationPublic,
+    CapEventIconsPublic,
     CapFeedImportCreate,
     CapFeedImportPublic,
     CapFeedImportUpdate,
+    CapPostEventReviewCreate,
+    CapPostEventReviewPublic,
     CapPredefinedAreaCreate,
     CapPredefinedAreaPublic,
     CapPredefinedAreaUpdate,
@@ -49,6 +57,8 @@ from src.cap.schemas import (
     CapWebhookCreate,
     CapWebhookCreated,
     CapWebhookPublic,
+    CapWebhookRotate,
+    CapWebhookRotated,
     CapWebhookUpdate,
     GmsCataloguePublic,
     PublicWarnings,
@@ -370,6 +380,85 @@ async def record_alert_review(
     )
 
 
+@router.get(
+    "/alerts/{alert_id}/dissemination",
+    response_model=CapDisseminationLogPublic,
+    summary="Read a warning's dissemination log and review notes",
+    description=(
+        "The channels, times and people recorded for one warning, and the "
+        "post-event review notes. Requires `cap.alert.read`."
+    ),
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def get_alert_dissemination(
+    *, session: SessionDep, current_user: CurrentUser, alert_id: uuid.UUID
+) -> CapDisseminationLogPublic:
+    return await dissemination.get_log(
+        session=session, current_user=current_user, alert_id=alert_id
+    )
+
+
+@router.post(
+    "/alerts/{alert_id}/dissemination",
+    response_model=CapDisseminationEntryPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record a channel a warning was disseminated on",
+    description=(
+        "Appends one line to the warning's dissemination log: channel, time and "
+        "recipient. The recorder is the signed-in user. Needs a published, "
+        "expired or cancelled warning. Requires `cap.dissemination.record`. Audited."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        409: {"model": ApiError, "description": "Warning was never published"},
+    },
+)
+async def record_alert_dissemination(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    alert_id: uuid.UUID,
+    payload: CapDisseminationCreate,
+) -> CapDisseminationEntryPublic:
+    return await dissemination.record_dissemination(
+        session=session,
+        current_user=current_user,
+        alert_id=alert_id,
+        payload=payload,
+    )
+
+
+@router.post(
+    "/alerts/{alert_id}/post-event-reviews",
+    response_model=CapPostEventReviewPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a post-event review note to a closed warning",
+    description=(
+        "Adds a review note once the warning has expired or been cancelled. "
+        "Nobody else has to sign it off. Requires `cap.postevent.record`. Audited."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        409: {"model": ApiError, "description": "Warning has not closed yet"},
+    },
+)
+async def record_alert_post_event_review(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    alert_id: uuid.UUID,
+    payload: CapPostEventReviewCreate,
+) -> CapPostEventReviewPublic:
+    return await dissemination.record_post_event_review(
+        session=session,
+        current_user=current_user,
+        alert_id=alert_id,
+        payload=payload,
+    )
+
+
 @router.post(
     "/alerts/{alert_id}/approve",
     response_model=CapAlertPublic,
@@ -610,6 +699,33 @@ async def update_webhook(
     payload: CapWebhookUpdate,
 ) -> CapWebhookPublic:
     return await service.update_webhook(
+        session=session,
+        current_user=current_user,
+        webhook_id=webhook_id,
+        payload=payload,
+    )
+
+
+@router.post(
+    "/webhooks/{webhook_id}/rotate-secret",
+    response_model=CapWebhookRotated,
+    summary="Rotate a CAP webhook signing secret",
+    description=(
+        "Issues a new signing secret, returned once. The previous secret keeps working "
+        "for `overlap_hours` (default 72, 0 to 720; 0 cuts it off at once): `X-Cap-Signature-V2` then carries "
+        "a signature for each secret and `X-Cap-Signature` stays signed with the previous "
+        "one. Needs `cap.webhooks.manage`."
+    ),
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def rotate_webhook_secret(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    webhook_id: uuid.UUID,
+    payload: CapWebhookRotate = CapWebhookRotate(),
+) -> CapWebhookRotated:
+    return await service.rotate_webhook_secret(
         session=session,
         current_user=current_user,
         webhook_id=webhook_id,
@@ -877,6 +993,20 @@ async def read_public_warnings(*, session: SessionDep, response: Response) -> An
         )
     except SQLAlchemyError, OSError, TimeoutError, ValidationError:
         raise AppException("Warning information is unavailable", 503)
+
+
+@public_router.get(
+    "/event-icons",
+    response_model=CapEventIconsPublic,
+    summary="List the OCHA icon of each CAP event",
+    description="Returns each warning event's OASIS event term and OCHA icon, with the credit line to show in the footer. Empty (enabled false) while the cap-oasis-event-terms flag is off.",
+)
+async def read_event_icons(
+    *, session: SessionDep, response: Response
+) -> CapEventIconsPublic:
+    result = await event_icons.event_icon_catalogue(session)
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
+    return result
 
 
 @public_router.get(

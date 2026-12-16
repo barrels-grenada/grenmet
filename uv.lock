@@ -1448,6 +1448,7 @@ dependencies = [
     { name = "pywebpush" },
     { name = "redis" },
     { name = "resend" },
+    { name = "saxonche" },
     { name = "scalar-fastapi" },
     { name = "sentry-sdk", extra = ["fastapi"] },
     { name = "setuptools" },
@@ -1514,6 +1515,7 @@ requires-dist = [
     { name = "pywebpush", specifier = ">=2.5.0" },
     { name = "redis", specifier = ">=5.3.1" },
     { name = "resend", specifier = ">=2.53.2,<3.0.0" },
+    { name = "saxonche", specifier = ">=13.1.1,<14.0.0" },
     { name = "scalar-fastapi", specifier = ">=1.4.4" },
     { name = "sentry-sdk", extras = ["fastapi"], specifier = ">=2.75.0,<3.0.0" },
     { name = "setuptools", specifier = ">=78.1.1" },
@@ -5786,6 +5788,23 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ed/54/145f0100a15d56dd09a3fea7bec210ca1876a288093bd2c1c459246eb397/satpy-0.60.0.tar.gz", hash = "sha256:618af895696247b048f27ed58588eb581593ee164a72db6aa5b368c783ddddb1", size = 1547440, upload-time = "2026-03-04T14:53:35.565Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4b/ca/5b49d8f31838581c1a6f75a04a66242a9be263726b8cd95e62a316ea0978/satpy-0.60.0-py3-none-any.whl", hash = "sha256:0ac0544f7464e294cf3f87b5568c6bbbb6432dedbe6b4bf430a2390494830da3", size = 1922026, upload-time = "2026-03-04T14:53:33.612Z" },
+]
+
+[[package]]
+name = "saxonche"
+version = "13.1.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/83/5d/bf62593264fef13adde70810ea11e8be5bef1ef117471b5af2c89e452e61/saxonche-13.1.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:66ec8bba0b278f2f2b8706cb239c30c11f0b5f9ab71d2c533f680e539f33a0fd", size = 37534025, upload-time = "2026-10-27T13:37:08.034Z" },
+    { url = "https://files.pythonhosted.org/packages/e9/c6/27d6934d2740ccfb6be924cc054b5d3a788a12426967f6047a8364c6dde8/saxonche-13.1.1-cp314-cp314-macosx_11_0_x86_64.whl", hash = "sha256:87e6c855ecd795803147f12ad5b7f07b5930e68cb48368fb491303f57e9975c9", size = 39295637, upload-time = "2026-10-27T13:37:28.809Z" },
+    { url = "https://files.pythonhosted.org/packages/d0/ac/a77b65f460de1b8ad0c754d0e8a5dc53fb95c6a326b2eba12ed936090526/saxonche-13.1.1-cp314-cp314-manylinux_2_24_aarch64.whl", hash = "sha256:3c25f51ae65dfe6cf3f71f5b7440db4826f7f1bd15d969d4f3d903f32e517dcf", size = 38229167, upload-time = "2026-10-27T13:37:47.289Z" },
+    { url = "https://files.pythonhosted.org/packages/be/18/25a5a2889211975d74f3bd05f945c8fd8cf79e59193d7d58941b1e40c7e9/saxonche-13.1.1-cp314-cp314-manylinux_2_24_x86_64.whl", hash = "sha256:a424520ec53d0f3b4714c26f44432f8ede7ab17fc89b73e2301640159657b2e9", size = 38947477, upload-time = "2026-10-27T13:38:10.642Z" },
+    { url = "https://files.pythonhosted.org/packages/11/d5/d5788c9c17eb9e7dacde9ddbae28a402c0c6d4c0d9d5379ba5b40433625a/saxonche-13.1.1-cp314-cp314-win_amd64.whl", hash = "sha256:f4749a2313d97f5fc1d1a766abd191b4e76142ef0c4eda8f277bc318ed1c38d7", size = 37066177, upload-time = "2026-10-27T13:38:30.255Z" },
+    { url = "https://files.pythonhosted.org/packages/96/c2/47dcdbf92389ccfb303ce9b251a22bf851b11962f3813d7c28dff2e4d094/saxonche-13.1.1-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:dcb60337054ae36810337c5be7734c491894f9c605f0043beda971dc0f39511d", size = 37552378, upload-time = "2026-10-27T13:38:51.734Z" },
+    { url = "https://files.pythonhosted.org/packages/5b/47/6013ffabc151193bf7d599611e9adae7883cc34710bd3c83f7f822ccd5d0/saxonche-13.1.1-cp314-cp314t-macosx_11_0_x86_64.whl", hash = "sha256:9587c20f9a6db2b667ca7b1ff9a5da803223f9c09bbf6ac060cdf156d25f5eec", size = 39330094, upload-time = "2026-10-27T13:39:13.264Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/08/4ad52327fb498d814227ae46884263aab3404fb1442c11967380fb450022/saxonche-13.1.1-cp314-cp314t-manylinux_2_24_aarch64.whl", hash = "sha256:e8e49f408c6233e6e9783a25107b6869ddd7ed7e4cc65db098180f628c57cc2d", size = 38498404, upload-time = "2026-10-27T13:39:35.163Z" },
+    { url = "https://files.pythonhosted.org/packages/06/12/8b9148984500731da2e99e1b20c5b1aa48f3db984545138147a5029624f0/saxonche-13.1.1-cp314-cp314t-manylinux_2_24_x86_64.whl", hash = "sha256:0ca90c5e179764d21c14fabae2dcf0a2a3b082a9164268c9dc30560e5bc2c573", size = 39144427, upload-time = "2026-10-27T13:39:55.85Z" },
+    { url = "https://files.pythonhosted.org/packages/b6/36/f86fbaf73d638655ae0e5bec98f5f38d8a4158af6ec01a897d7ee010b78b/saxonche-13.1.1-cp314-cp314t-win_amd64.whl", hash = "sha256:55face89726a4bd528c41c4295198cc5dc74f12c1ef97c4b1a12ef2774ab8972", size = 37109508, upload-time = "2026-10-27T13:40:14.714Z" },
 ]
 
 [[package]]

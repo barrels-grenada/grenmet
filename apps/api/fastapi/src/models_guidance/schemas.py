@@ -103,7 +103,7 @@ class AccessStatusPublic(BaseModel):
 
 
 class GuidanceOrganisationPublic(BaseModel):
-    """An organisation the caller belongs to, with its GMS Dashboard standing."""
+    """An organisation the caller belongs to, with its GMS Pro standing."""
 
     id: str
     name: str

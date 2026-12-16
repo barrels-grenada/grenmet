@@ -52,8 +52,28 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   and its foreign keys restrict. Test cleanup lifts the trigger in `tests/conftest.py`.
 - **Free text** (`remarks`, `runway`, the cancel reason) is limited to the AFTN character set (no `=`,
   no line breaks, no `NNNN` or `ZCZC`); it flows into the text sent.
+- **Briefing record and SIGMET coordination log** (#4103, `briefing_router.py`,
+  `service_briefing.py`; keys `aviationmet.briefings.{read,write}` and
+  `aviationmet.sigmet_log.{read,write}`): add and read only. Each row is insert
+  only, kept two years (`retain_until`, 731 days after the event); triggers refuse
+  UPDATE, and DELETE until `retain_until`. The event time may not be in the future.
+  `recipient_name` is personal data GMS owns (ADR-0033).
+
+## TAF lifecycle (#4101)
+
+- Table `taf` (`Taf`), one row per message: `TAF`, `AMD` (draft copy with `supersedes_id`
+  and a required `reason`) or `CNL` (born issued, `supersedes_id` names the TAF it withdraws).
+  Routes `/aviationmet/org/tafs` in `taf_router.py`; logic in `service_taf.py`; text in
+  `rendering_taf.py`; bodies in `schemas_taf.py` (structured base and change groups, 6 to 30 h).
+- Keys `aviationmet.tafs.{read,write,check,issue,amend,cancel}`. Same two-person rule as
+  warnings (`transitions.py` `*_taf`; DB refuses `issued_by = checked_by`). Every bundle holding
+  `tafs.issue` also holds `amend` and `cancel`; a bundle holding `check` never holds `issue`
+  (a test enforces both).
+- Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
+  Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
+  and archives the CNL row. No expiry job, no integration events, no IWXXM yet.
 
 ## Tests
 
-`tests/aviationmet/` (transitions, rendering, routes, validity), the cross-tenant
+`tests/aviationmet/` (`test_taf.py`, transitions, rendering, routes, validity), the cross-tenant
 matrix, the state-machine inventory row, `tests/organisations/test_api_keys.py`.

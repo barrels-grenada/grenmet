@@ -97,6 +97,9 @@ class ArchiveClient:
     def finish_run(self, run_id: str, status: str) -> None:
         self.post(f"/runs/{run_id}/finish", {"status": status})
 
+    def report_receiver_stall(self, detail: str) -> None:
+        self.post("/receiver-alerts", {"source": SOURCE, "detail": detail})
+
     def ingest(self, payload: Mapping[str, Any]) -> Any:
         return self.post("/ingest", payload)
 

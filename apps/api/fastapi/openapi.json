@@ -50639,6 +50639,281 @@
         }
       }
     },
+    "/api/v1/cap/alerts/{alert_id}/dissemination": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Read a warning's dissemination log and review notes",
+        "description": "The channels, times and people recorded for one warning, and the post-event review notes. Requires `cap.alert.read`.",
+        "operationId": "capGetAlertDissemination",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapDisseminationLogPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Record a channel a warning was disseminated on",
+        "description": "Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. Requires `cap.dissemination.record`. Audited.",
+        "operationId": "capRecordAlertDissemination",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapDisseminationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapDisseminationEntryPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Warning was never published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cap/alerts/{alert_id}/post-event-reviews": {
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Add a post-event review note to a closed warning",
+        "description": "Adds a review note once the warning has expired or been cancelled. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.",
+        "operationId": "capRecordAlertPostEventReview",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapPostEventReviewCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapPostEventReviewPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Warning has not closed yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/alerts/{alert_id}/approve": {
       "post": {
         "tags": [
@@ -51598,6 +51873,97 @@
         }
       }
     },
+    "/api/v1/cap/webhooks/{webhook_id}/rotate-secret": {
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Rotate a CAP webhook signing secret",
+        "description": "Issues a new signing secret, returned once. The previous secret keeps working for `overlap_hours` (default 72, 0 to 720; 0 cuts it off at once): `X-Cap-Signature-V2` then carries a signature for each secret and `X-Cap-Signature` stays signed with the previous one. Needs `cap.webhooks.manage`.",
+        "operationId": "capRotateWebhookSecret",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "webhook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapWebhookRotate",
+                "default": {
+                  "overlap_hours": 72
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapWebhookRotated"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/areas/predefined/{area_id}": {
       "patch": {
         "tags": [
@@ -52480,6 +52846,38 @@
           },
           "503": {
             "description": "Warning feed unavailable"
+          }
+        }
+      }
+    },
+    "/api/cap/event-icons": {
+      "get": {
+        "tags": [
+          "cap-public"
+        ],
+        "summary": "List the OCHA icon of each CAP event",
+        "description": "Returns each warning event's OASIS event term and OCHA icon, with the credit line to show in the footer. Empty (enabled false) while the cap-oasis-event-terms flag is off.",
+        "operationId": "capGetEventIcons",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapEventIconsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -56969,7 +57367,7 @@
           "models-guidance"
         ],
         "summary": "Forecast points and models with their latest stored run",
-        "description": "Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
+        "description": "Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
         "operationId": "modelsGetCatalogue",
         "security": [
           {
@@ -56990,10 +57388,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.",
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
           }
         ],
         "responses": {
@@ -57056,7 +57454,7 @@
           "models-guidance"
         ],
         "summary": "Point meteogram from the latest stored model run",
-        "description": "Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
+        "description": "Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
         "operationId": "modelsGetMeteogram",
         "security": [
           {
@@ -57099,10 +57497,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.",
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
           }
         ],
         "responses": {
@@ -57174,8 +57572,8 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "The caller's organisations and their GMS Dashboard standing",
-        "description": "Active memberships of the signed-in account (GMS Dashboard or account session) with entitlement and the latest access-request status.",
+        "summary": "The caller's organisations and their GMS Pro standing",
+        "description": "Active memberships of the signed-in account (GMS Pro or account session) with entitlement and the latest access-request status.",
         "operationId": "modelsListOrganisations",
         "responses": {
           "200": {
@@ -57235,7 +57633,7 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "Whether the organisation has GMS Dashboard access, and its latest request",
+        "summary": "Whether the organisation has GMS Pro access, and its latest request",
         "description": "Any active member of the organisation named in `X-Barrels-Organisation`.",
         "operationId": "modelsGetAccessStatus",
         "security": [
@@ -57332,7 +57730,7 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "Ask GMS to enable the GMS Dashboard for the organisation",
+        "summary": "Ask GMS to enable GMS Pro for the organisation",
         "description": "Admins and owners of the organisation named in `X-Barrels-Organisation`. Staff with `gmsdash.access.review` decide the request.",
         "operationId": "modelsCreateAccessRequest",
         "security": [
@@ -61128,6 +61526,92 @@
         }
       }
     },
+    "/api/v1/eregister/wmo-deliveries": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Daily WMO delivery figures for a station",
+        "description": "Per UTC day, how many of the expected hourly SYNOP reports (00 to 23 UTC) eRegister recorded as sent to WIS2, on time, late or missing, newest day last. Read from the eRegister send log; it does not prove the WMO global system received them. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "operationId": "eregisterGetWmoDeliveries",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "default": "78958",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmoDeliveries"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/stations": {
       "get": {
         "tags": [
@@ -63575,6 +64059,76 @@
           },
           "409": {
             "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wxwatch/receiver-alerts": {
+      "post": {
+        "tags": [
+          "wxwatch"
+        ],
+        "summary": "Report a stalled satellite receiver",
+        "description": "Authenticated receiver check: tells the configured roles that the receiver stopped delivering files. Repeats inside six hours are not sent again.",
+        "operationId": "wxwatchReceiverAlert",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiverAlert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiverAlertResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
             "content": {
               "application/json": {
                 "schema": {
@@ -103344,6 +103898,1986 @@
         }
       }
     },
+    "/api/v1/aviationmet/org/tafs": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "List TAFs",
+        "description": "Newest first, every message (TAF, AMD, CNL) of the archive.",
+        "operationId": "aviationmetListTafs",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TafStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "message_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TafMessageType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Message Type"
+            }
+          },
+          {
+            "name": "aerodrome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 4,
+                  "maxLength": 4
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aerodrome"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Draft a TAF",
+        "description": "Creates a draft from a structured forecast (base group and change groups). Valid for 6 to 30 hours, starting at most 24 hours ahead.",
+        "operationId": "aviationmetCreateTaf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TafCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/tafs/{taf_id}": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Read a TAF",
+        "description": "The TAF with its rendered text, authorship and lead time.",
+        "operationId": "aviationmetGetTaf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taf Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Edit a draft TAF",
+        "description": "Only a draft is edited, and only by its drafter (403 otherwise); send the whole TAF again.",
+        "operationId": "aviationmetUpdateTaf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taf Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TafUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/tafs/{taf_id}/check": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Check a draft TAF (second person)",
+        "description": "Send the `revision` you read; an edit since answers 409. The drafter cannot check their own TAF (403).",
+        "operationId": "aviationmetCheckTaf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taf Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TafCheck"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/tafs/{taf_id}/issue": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Issue a checked TAF",
+        "description": "Needs a check by a different person (403 when the issuer is the checker). Records the issue time and the lead time; issuing an AMD supersedes the TAF it amends and records the delta.",
+        "operationId": "aviationmetIssueTaf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taf Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/tafs/{taf_id}/amend": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Amend an issued TAF (AMD)",
+        "description": "Creates an AMD draft copied from the issued TAF, owned by the caller, with the reason. Edit, check and issue it as any draft. One open amendment per TAF (409); only an issued TAF that has not ended.",
+        "operationId": "aviationmetAmendTaf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taf Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TafAmend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/tafs/{taf_id}/cancel": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Cancel an issued TAF (CNL)",
+        "description": "Withdraws an issued TAF that has not ended. Returns the CNL message, issued at once and archived; the TAF becomes `cancelled`.",
+        "operationId": "aviationmetCancelTaf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taf Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TafCancel"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/tafs/{taf_id}/discard": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Discard a draft TAF",
+        "description": "Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409).",
+        "operationId": "aviationmetDiscardTaf",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taf_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taf Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecast-verification/org/mbia": {
+      "get": {
+        "tags": [
+          "forecast-verification"
+        ],
+        "summary": "Forecast scores at MBIA",
+        "description": "Daily scores of the published forecast against the approved eRegister record at MBIA (78958), newest day first, with a summary over the same days: mean absolute error of the maximum and minimum temperature, and the rain hit rate, false alarm ratio and critical success index. The window ends yesterday (Grenada). A rate is null when nothing was scored.",
+        "operationId": "forecastVerificationOrgMbia",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "description": "How many days to read, ending yesterday",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "How many days to read, ending yesterday"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastVerification"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/briefings": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Record a briefing",
+        "description": "Records a formal briefing to a pilot, airline, ATC or airport: who, when and a summary. The record is kept at least two years and cannot be edited.",
+        "operationId": "aviationmetCreateBriefing",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefingCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefingPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "List briefings",
+        "description": "Newest briefing first; filter by aerodrome and by briefing time.",
+        "operationId": "aviationmetListBriefings",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "aerodrome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 4,
+                  "maxLength": 4
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aerodrome"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefingPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/briefings/{briefing_id}": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Read a briefing",
+        "description": "Returns one recorded briefing of the caller's organisation.",
+        "operationId": "aviationmetGetBriefing",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "briefing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Briefing Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefingPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/sigmet-coordination": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Log a SIGMET coordination step",
+        "description": "Records one coordination step on a SIGMET (with the ACC, an adjacent MWO or the airport). The entry cannot be edited.",
+        "operationId": "aviationmetCreateSigmetCoordination",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoordinationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinationPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "List SIGMET coordination entries",
+        "description": "Newest first; filter by SIGMET designator or FIR.",
+        "operationId": "aviationmetListSigmetCoordination",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sigmet_ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sigmet Ref"
+            }
+          },
+          {
+            "name": "fir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 4,
+                  "maxLength": 4
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fir"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinationPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/sigmet-coordination/{coordination_id}": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Read a SIGMET coordination entry",
+        "description": "Returns one SIGMET coordination log entry of the caller's organisation.",
+        "operationId": "aviationmetGetSigmetCoordination",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "coordination_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Coordination Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinationPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/opspicture/org/picture": {
       "get": {
         "tags": [
@@ -116284,6 +118818,180 @@
         "title": "BookingsPricing",
         "description": "The Bookings price list in XCD minor units, with an optional worked quote."
       },
+      "BriefingChannel": {
+        "type": "string",
+        "enum": [
+          "in_person",
+          "phone",
+          "radio",
+          "email"
+        ],
+        "title": "BriefingChannel"
+      },
+      "BriefingCreate": {
+        "properties": {
+          "recipient_type": {
+            "$ref": "#/components/schemas/BriefingRecipient"
+          },
+          "recipient_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Recipient Name"
+          },
+          "aerodrome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4,
+                "minLength": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerodrome"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/BriefingChannel"
+          },
+          "briefed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Briefed At",
+            "description": "When the briefing was given; not in the future"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient_type",
+          "recipient_name",
+          "channel",
+          "briefed_at",
+          "summary"
+        ],
+        "title": "BriefingCreate"
+      },
+      "BriefingPage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BriefingPublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size",
+          "total_pages"
+        ],
+        "title": "BriefingPage"
+      },
+      "BriefingPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "recipient_type": {
+            "$ref": "#/components/schemas/BriefingRecipient"
+          },
+          "recipient_name": {
+            "type": "string",
+            "title": "Recipient Name"
+          },
+          "aerodrome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerodrome"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/BriefingChannel"
+          },
+          "briefed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Briefed At"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "briefed_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Briefed By"
+          },
+          "retain_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Retain Until"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "recipient_type",
+          "recipient_name",
+          "aerodrome",
+          "channel",
+          "briefed_at",
+          "summary",
+          "briefed_by",
+          "retain_until",
+          "created_at"
+        ],
+        "title": "BriefingPublic"
+      },
+      "BriefingRecipient": {
+        "type": "string",
+        "enum": [
+          "pilot",
+          "airline",
+          "atc",
+          "airport",
+          "other"
+        ],
+        "title": "BriefingRecipient"
+      },
       "BrowserSession": {
         "properties": {
           "userId": {
@@ -118192,6 +120900,144 @@
         ],
         "title": "CapColourRulePublic"
       },
+      "CapDisseminationCreate": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/CapDisseminationCreatePropertiesChannelEnum"
+          },
+          "disseminated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Disseminated At"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "disseminated_at"
+        ],
+        "title": "CapDisseminationCreate",
+        "description": "One channel the warning went out on, with when and to whom."
+      },
+      "CapDisseminationEntryPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/CapDisseminationCreatePropertiesChannelEnum"
+          },
+          "disseminated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Disseminated At"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recorded_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By User Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "channel",
+          "disseminated_at",
+          "created_at"
+        ],
+        "title": "CapDisseminationEntryPublic"
+      },
+      "CapDisseminationLogPublic": {
+        "properties": {
+          "alert_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Alert Id"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CapDisseminationEntryPublic"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/CapPostEventReviewPublic"
+            },
+            "type": "array",
+            "title": "Reviews"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alert_id",
+          "entries",
+          "reviews"
+        ],
+        "title": "CapDisseminationLogPublic",
+        "description": "The dissemination checklist and post-event review notes of one warning."
+      },
       "CapEmergencyPublish": {
         "properties": {
           "reason": {
@@ -118325,6 +121171,129 @@
           "kind"
         ],
         "title": "CapEscalationSource"
+      },
+      "CapEventIcon": {
+        "properties": {
+          "view_box": {
+            "type": "string",
+            "title": "View Box"
+          },
+          "shapes": {
+            "items": {
+              "$ref": "#/components/schemas/CapEventIconShape"
+            },
+            "type": "array",
+            "title": "Shapes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "view_box",
+          "shapes"
+        ],
+        "title": "CapEventIcon",
+        "description": "An OCHA Humanitarian Icon as data. Draw it with ``fill=\"currentColor\"``."
+      },
+      "CapEventIconItem": {
+        "properties": {
+          "event": {
+            "type": "string",
+            "title": "Event",
+            "description": "Event name in lower case, as in the GMS catalogue"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "OET code, e.g. OET-042"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapEventIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no OCHA icon exists for the term"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "code",
+          "term"
+        ],
+        "title": "CapEventIconItem",
+        "description": "The OASIS event term of one warning event and its icon, when it has one."
+      },
+      "CapEventIconShape": {
+        "properties": {
+          "tag": {
+            "$ref": "#/components/schemas/CapEventIconShapePropertiesTagEnum"
+          },
+          "attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Attributes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "attributes"
+        ],
+        "title": "CapEventIconShape",
+        "description": "One drawing element of an OCHA event icon; every attribute is a plain string."
+      },
+      "CapEventIconsPublic": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "credit": {
+            "type": "string",
+            "title": "Credit"
+          },
+          "credit_url": {
+            "type": "string",
+            "title": "Credit Url"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CapEventIconItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapEventIconItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Used for an event that is not in the catalogue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "credit",
+          "credit_url",
+          "items"
+        ],
+        "title": "CapEventIconsPublic",
+        "description": "Event icons for the desk and public pages; empty while the flag is off."
       },
       "CapFeedImportCreate": {
         "properties": {
@@ -118976,6 +121945,58 @@
           "short_name"
         ],
         "title": "CapParishPublic"
+      },
+      "CapPostEventReviewCreate": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "CapPostEventReviewCreate"
+      },
+      "CapPostEventReviewPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "recorded_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By User Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "body",
+          "created_at"
+        ],
+        "title": "CapPostEventReviewPublic"
       },
       "CapPredefinedAreaCreate": {
         "properties": {
@@ -120561,6 +123582,18 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
+          },
           "signing_secret": {
             "type": "string",
             "title": "Signing Secret"
@@ -120606,6 +123639,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
           }
         },
         "type": "object",
@@ -120619,6 +123664,78 @@
         ],
         "title": "CapWebhookPublic",
         "description": "A webhook as staff see it. The signing secret is not part of this shape."
+      },
+      "CapWebhookRotate": {
+        "properties": {
+          "overlap_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Overlap Hours",
+            "default": 72
+          }
+        },
+        "type": "object",
+        "title": "CapWebhookRotate",
+        "description": "How long the previous secret keeps working after a rotation."
+      },
+      "CapWebhookRotated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapIntegrationStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
+          },
+          "signing_secret": {
+            "type": "string",
+            "title": "Signing Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "status",
+          "created_at",
+          "updated_at",
+          "signing_secret"
+        ],
+        "title": "CapWebhookRotated",
+        "description": "Returned once by rotate. ``signing_secret`` is the new secret, shown then and never again."
       },
       "CapWebhookUpdate": {
         "properties": {
@@ -121923,6 +125040,17 @@
         ],
         "title": "ChallengeStatus"
       },
+      "ChangeIndicator": {
+        "type": "string",
+        "enum": [
+          "BECMG",
+          "TEMPO",
+          "FM",
+          "PROB30",
+          "PROB40"
+        ],
+        "title": "ChangeIndicator"
+      },
       "CheckInCreate": {
         "properties": {
           "token": {
@@ -122768,6 +125896,54 @@
           "count"
         ],
         "title": "ClockSitesPublic"
+      },
+      "CloudAmount": {
+        "type": "string",
+        "enum": [
+          "FEW",
+          "SCT",
+          "BKN",
+          "OVC"
+        ],
+        "title": "CloudAmount"
+      },
+      "CloudLayer": {
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/CloudAmount"
+          },
+          "height_ft": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Height Ft",
+            "description": "Base, in multiples of 100"
+          },
+          "cloud_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloudType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "height_ft"
+        ],
+        "title": "CloudLayer"
+      },
+      "CloudType": {
+        "type": "string",
+        "enum": [
+          "CB",
+          "TCU"
+        ],
+        "title": "CloudType"
       },
       "CommerceMyOrganisation": {
         "properties": {
@@ -123740,6 +126916,167 @@
         "type": "object",
         "title": "ContributingFactorUpdate",
         "description": "Only the fields sent change. A retired factor (``is_active`` false) stays on\nthe investigations that chose it but cannot be chosen again."
+      },
+      "CoordinationCreate": {
+        "properties": {
+          "fir": {
+            "type": "string",
+            "maxLength": 4,
+            "minLength": 4,
+            "title": "Fir",
+            "description": "ICAO indicator of the FIR"
+          },
+          "sigmet_ref": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Sigmet Ref"
+          },
+          "counterpart": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Counterpart"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/CoordinationDirection"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/BriefingChannel"
+          },
+          "coordinated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Coordinated At",
+            "description": "Not in the future"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fir",
+          "sigmet_ref",
+          "counterpart",
+          "direction",
+          "channel",
+          "coordinated_at",
+          "note"
+        ],
+        "title": "CoordinationCreate"
+      },
+      "CoordinationDirection": {
+        "type": "string",
+        "enum": [
+          "outbound",
+          "inbound"
+        ],
+        "title": "CoordinationDirection"
+      },
+      "CoordinationPage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CoordinationPublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size",
+          "total_pages"
+        ],
+        "title": "CoordinationPage"
+      },
+      "CoordinationPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "fir": {
+            "type": "string",
+            "title": "Fir"
+          },
+          "sigmet_ref": {
+            "type": "string",
+            "title": "Sigmet Ref"
+          },
+          "counterpart": {
+            "type": "string",
+            "title": "Counterpart"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/CoordinationDirection"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/BriefingChannel"
+          },
+          "coordinated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Coordinated At"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "logged_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Logged By"
+          },
+          "retain_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Retain Until"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "fir",
+          "sigmet_ref",
+          "counterpart",
+          "direction",
+          "channel",
+          "coordinated_at",
+          "note",
+          "logged_by",
+          "retain_until",
+          "created_at"
+        ],
+        "title": "CoordinationPublic"
       },
       "Currency": {
         "type": "string",
@@ -128381,6 +131718,48 @@
         ],
         "title": "ForecastSource"
       },
+      "ForecastVerification": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/VerificationSummary"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationDay"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "start",
+          "end",
+          "basis",
+          "summary",
+          "days"
+        ],
+        "title": "ForecastVerification"
+      },
       "Frequency": {
         "properties": {
           "count": {
@@ -129561,7 +132940,7 @@
           "request_status"
         ],
         "title": "GuidanceOrganisationPublic",
-        "description": "An organisation the caller belongs to, with its GMS Dashboard standing."
+        "description": "An organisation the caller belongs to, with its GMS Pro standing."
       },
       "GuidancePointPublic": {
         "properties": {
@@ -150611,6 +153990,17 @@
         "type": "object",
         "title": "QcDecisionRequest"
       },
+      "RainOutcome": {
+        "type": "string",
+        "enum": [
+          "hit",
+          "miss",
+          "false_alarm",
+          "correct_negative"
+        ],
+        "title": "RainOutcome",
+        "description": "The rain yes/no result of a day (a 2x2 contingency cell)."
+      },
       "RateKind": {
         "type": "string",
         "enum": [
@@ -150736,6 +154126,40 @@
           "size"
         ],
         "title": "ReceivablesPublic"
+      },
+      "ReceiverAlert": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "const": "gnca",
+            "title": "Source"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "detail"
+        ],
+        "title": "ReceiverAlert"
+      },
+      "ReceiverAlertResult": {
+        "properties": {
+          "notified": {
+            "type": "integer",
+            "title": "Notified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notified"
+        ],
+        "title": "ReceiverAlertResult"
       },
       "RecoveryCodesPublic": {
         "properties": {
@@ -159858,6 +163282,19 @@
             "title": "Organisation Id",
             "description": "Optional check: must match the department's organisation."
           },
+          "expected_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected User Id",
+            "description": "Optional bind to a known person (a pending registration): the account found by email must have this id, else the request is refused with a 409 before anything is written."
+          },
           "department_id": {
             "type": "string",
             "title": "Department Id"
@@ -164652,6 +168089,553 @@
           "note"
         ],
         "title": "TableStateUpdate"
+      },
+      "TafAmend": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "TafAmend"
+      },
+      "TafCancel": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "TafCancel"
+      },
+      "TafChange": {
+        "properties": {
+          "wind_direction_deg": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Direction Deg"
+          },
+          "wind_speed_kt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Speed Kt"
+          },
+          "gust_kt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gust Kt"
+          },
+          "cavok": {
+            "type": "boolean",
+            "title": "Cavok",
+            "default": false
+          },
+          "visibility_m": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9999.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility M"
+          },
+          "weather": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Weather"
+          },
+          "clouds": {
+            "items": {
+              "$ref": "#/components/schemas/CloudLayer"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Clouds"
+          },
+          "indicator": {
+            "$ref": "#/components/schemas/ChangeIndicator"
+          },
+          "from_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "From Time"
+          },
+          "to_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "indicator",
+          "from_time"
+        ],
+        "title": "TafChange"
+      },
+      "TafCheck": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "TafCheck",
+        "description": "The check names the revision the checker read; an edit since is a 409."
+      },
+      "TafCreate": {
+        "properties": {
+          "aerodrome": {
+            "type": "string",
+            "maxLength": 4,
+            "minLength": 4,
+            "title": "Aerodrome",
+            "description": "ICAO indicator"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/TafForecast"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aerodrome",
+          "valid_from",
+          "valid_to",
+          "forecast"
+        ],
+        "title": "TafCreate"
+      },
+      "TafForecast": {
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/TafGroup"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TafChange"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base"
+        ],
+        "title": "TafForecast"
+      },
+      "TafGroup": {
+        "properties": {
+          "wind_direction_deg": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Direction Deg"
+          },
+          "wind_speed_kt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Speed Kt"
+          },
+          "gust_kt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gust Kt"
+          },
+          "cavok": {
+            "type": "boolean",
+            "title": "Cavok",
+            "default": false
+          },
+          "visibility_m": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9999.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visibility M"
+          },
+          "weather": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Weather"
+          },
+          "clouds": {
+            "items": {
+              "$ref": "#/components/schemas/CloudLayer"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Clouds"
+          }
+        },
+        "type": "object",
+        "title": "TafGroup",
+        "description": "Conditions: the base forecast, or what a change group says changes."
+      },
+      "TafMessageType": {
+        "type": "string",
+        "enum": [
+          "TAF",
+          "AMD",
+          "CNL"
+        ],
+        "title": "TafMessageType"
+      },
+      "TafPage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TafPublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size",
+          "total_pages"
+        ],
+        "title": "TafPage"
+      },
+      "TafPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "message_type": {
+            "$ref": "#/components/schemas/TafMessageType"
+          },
+          "aerodrome": {
+            "type": "string",
+            "title": "Aerodrome"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TafForecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TafStatus"
+          },
+          "supersedes_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "delta": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "drafted_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Drafted By"
+          },
+          "checked_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "issued_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued By"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "lead_time_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Minutes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "message_type",
+          "aerodrome",
+          "valid_from",
+          "valid_to",
+          "forecast",
+          "status",
+          "supersedes_id",
+          "reason",
+          "delta",
+          "revision",
+          "text",
+          "drafted_by",
+          "checked_by",
+          "checked_at",
+          "issued_by",
+          "issued_at",
+          "lead_time_minutes",
+          "created_at"
+        ],
+        "title": "TafPublic"
+      },
+      "TafStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "checked",
+          "issued",
+          "cancelled",
+          "superseded",
+          "discarded"
+        ],
+        "title": "TafStatus"
+      },
+      "TafUpdate": {
+        "properties": {
+          "aerodrome": {
+            "type": "string",
+            "maxLength": 4,
+            "minLength": 4,
+            "title": "Aerodrome",
+            "description": "ICAO indicator"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/TafForecast"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aerodrome",
+          "valid_from",
+          "valid_to",
+          "forecast"
+        ],
+        "title": "TafUpdate",
+        "description": "A draft is edited by sending it whole again."
       },
       "TaskCreate": {
         "properties": {
@@ -172392,6 +176376,139 @@
         ],
         "title": "VerificationCaseOwner"
       },
+      "VerificationDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "forecast_published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Forecast Published At"
+          },
+          "forecast_revision": {
+            "type": "integer",
+            "title": "Forecast Revision"
+          },
+          "forecast_max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Max C"
+          },
+          "forecast_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Min C"
+          },
+          "forecast_rain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Rain"
+          },
+          "observed_max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Max C"
+          },
+          "observed_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Min C"
+          },
+          "observed_rain_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Rain Mm"
+          },
+          "max_abs_error_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Abs Error C"
+          },
+          "min_abs_error_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Abs Error C"
+          },
+          "rain_outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RainOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "forecast_published_at",
+          "forecast_revision",
+          "forecast_max_c",
+          "forecast_min_c",
+          "forecast_rain",
+          "observed_max_c",
+          "observed_min_c",
+          "observed_rain_mm",
+          "max_abs_error_c",
+          "min_abs_error_c",
+          "rain_outcome"
+        ],
+        "title": "VerificationDay",
+        "description": "One day: the forecast matched, the approved observation and the errors.\n\nA field is null when it was not forecast, not recorded or not yet approved; a\nmissing observation is never scored as zero or as a correct forecast."
+      },
       "VerificationDecision": {
         "properties": {
           "reason": {
@@ -172448,6 +176565,115 @@
           "rejected"
         ],
         "title": "VerificationStatus"
+      },
+      "VerificationSummary": {
+        "properties": {
+          "days_with_forecast": {
+            "type": "integer",
+            "title": "Days With Forecast"
+          },
+          "max_scored_days": {
+            "type": "integer",
+            "title": "Max Scored Days"
+          },
+          "max_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Mae C"
+          },
+          "min_scored_days": {
+            "type": "integer",
+            "title": "Min Scored Days"
+          },
+          "min_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Mae C"
+          },
+          "rain_scored_days": {
+            "type": "integer",
+            "title": "Rain Scored Days"
+          },
+          "hits": {
+            "type": "integer",
+            "title": "Hits"
+          },
+          "misses": {
+            "type": "integer",
+            "title": "Misses"
+          },
+          "false_alarms": {
+            "type": "integer",
+            "title": "False Alarms"
+          },
+          "correct_negatives": {
+            "type": "integer",
+            "title": "Correct Negatives"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "false_alarm_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "False Alarm Ratio"
+          },
+          "csi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days_with_forecast",
+          "max_scored_days",
+          "max_mae_c",
+          "min_scored_days",
+          "min_mae_c",
+          "rain_scored_days",
+          "hits",
+          "misses",
+          "false_alarms",
+          "correct_negatives",
+          "hit_rate",
+          "false_alarm_ratio",
+          "csi"
+        ],
+        "title": "VerificationSummary",
+        "description": "Scores over the days asked for; a rate is null when its denominator is zero."
       },
       "VisitOutcome": {
         "type": "string",
@@ -174430,6 +178656,77 @@
         "title": "WiPayRefundRecord",
         "description": "A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.\nThe same WiPay reference is the same refund: a repeat is answered with the first."
       },
+      "WmoDeliveries": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "on_time_minutes": {
+            "type": "integer",
+            "title": "On Time Minutes"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WmoDeliveryDay"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Oldest first, ending today (UTC)."
+          },
+          "source_note": {
+            "type": "string",
+            "title": "Source Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "on_time_minutes",
+          "days",
+          "source_note"
+        ],
+        "title": "WmoDeliveries"
+      },
+      "WmoDeliveryDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "expected": {
+            "type": "integer",
+            "title": "Expected",
+            "description": "Hourly reports (00 to 23 UTC) already due."
+          },
+          "on_time": {
+            "type": "integer",
+            "title": "On Time",
+            "description": "Sent to WIS2 within the on-time window."
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late",
+            "description": "Sent to WIS2 after the on-time window."
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing",
+            "description": "Due, with no sent record."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "expected",
+          "on_time",
+          "late",
+          "missing"
+        ],
+        "title": "WmoDeliveryDay",
+        "description": "One UTC day of SYNOP deliveries recorded by eRegister for a station."
+      },
       "WorkPattern": {
         "type": "string",
         "enum": [
@@ -175531,12 +179828,35 @@
         ],
         "default": "xml"
       },
+      "CapDisseminationCreatePropertiesChannelEnum": {
+        "type": "string",
+        "enum": [
+          "sms",
+          "email",
+          "radio",
+          "television",
+          "social_media",
+          "phone",
+          "disaster_agency",
+          "airport",
+          "website",
+          "other"
+        ]
+      },
       "CapEscalationCreatePropertiesAwarenessLevelEnum": {
         "type": "string",
         "enum": [
           "yellow",
           "orange",
           "red"
+        ]
+      },
+      "CapEventIconShapePropertiesTagEnum": {
+        "type": "string",
+        "enum": [
+          "path",
+          "circle",
+          "rect"
         ]
       },
       "CapProfileCellTextPropertiesLikelihoodEnum": {
@@ -176666,6 +180986,10 @@
       "description": "Analytics: an organisation's own daily totals and CSV export, counts only (analytics entitlement, organisation-bound key, ADR-0075)."
     },
     {
+      "name": "forecast-verification",
+      "description": "Forecast verification: published forecasts scored against approved MBIA observations, daily rows and a summary (gaa-admin entitlement, organisation-bound key)."
+    },
+    {
       "name": "opslog",
       "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys)."
     },
@@ -176731,7 +181055,7 @@
     },
     {
       "name": "models-guidance",
-      "description": "Raw ECMWF and NOAA model point guidance for the GMS Dashboard (not an official GMS forecast)."
+      "description": "Raw ECMWF and NOAA model point guidance for GMS Pro (not an official GMS forecast)."
     },
     {
       "name": "flights",

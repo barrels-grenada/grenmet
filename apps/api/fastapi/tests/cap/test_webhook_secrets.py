@@ -5,6 +5,7 @@ Nothing touches the network: the POST goes to a mock transport and DNS is table-
 
 import logging
 import uuid
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -14,14 +15,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import service as cap_service
 from src.cap import webhook_secrets
-from src.cap.exceptions import CapWebhookSecretStorageUnavailableError
+from src.cap.exceptions import (
+    CapWebhookNotFoundError,
+    CapWebhookSecretStorageUnavailableError,
+)
 from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
 from src.cap.publish import publishers
 from src.cap.publish.publishers import PublishError, publish_webhooks
-from src.cap.schemas import CapWebhookCreate
+from src.cap.schemas import CapWebhookCreate, CapWebhookRotate
+from src.exceptions import AuthorizationError
 from src.organisations.config import organisations_settings
 from src.utils import secret_box
-from src.utils.signing import sign_body
+from src.utils.datetime import utc_now
+from src.utils.signing import hmac_sha256_hex, sign_body
 from src.webhooks_out import ssrf
 from tests.factories import make_user
 
@@ -244,3 +250,192 @@ async def test_backfill_never_logs_the_secret(
     caplog.set_level(logging.DEBUG)
     await webhook_secrets.backfill_batch(db_async, limit=50)
     assert PLAIN not in caplog.text
+
+
+# --- rotation (#3396) ------------------------------------------------------------------
+
+
+def _v1_values(header: str) -> list[str]:
+    return [p.split("=", 1)[1] for p in header.split(",") if p.startswith("v1=")]
+
+
+async def test_rotate_returns_a_new_secret_and_keeps_the_old_one_for_the_overlap(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    su = await make_user(db_async, superuser=True)
+    created = await cap_service.create_webhook(
+        session=db_async,
+        current_user=su,
+        payload=CapWebhookCreate(name="Partner", url=HOOK_URL),
+    )
+    rotated = await cap_service.rotate_webhook_secret(
+        session=db_async,
+        current_user=su,
+        webhook_id=created.id,
+        payload=CapWebhookRotate(overlap_hours=24),
+    )
+    assert rotated.signing_secret != created.signing_secret
+    assert rotated.previous_secret_expires_at is not None
+    stored = await db_async.get(CapWebhook, created.id)
+    assert stored is not None
+    assert stored.secret_ref is not None
+    assert stored.previous_secret_ref is not None
+    assert secret_box.decrypt(stored.secret_ref, keys) == rotated.signing_secret
+    assert (
+        secret_box.decrypt(stored.previous_secret_ref, keys) == created.signing_secret
+    )
+
+
+async def test_rotate_needs_the_webhooks_permission(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    del keys
+    su = await make_user(db_async, superuser=True)
+    created = await cap_service.create_webhook(
+        session=db_async,
+        current_user=su,
+        payload=CapWebhookCreate(name="Partner", url=HOOK_URL),
+    )
+    nobody = await make_user(db_async)
+    with pytest.raises(AuthorizationError):
+        await cap_service.rotate_webhook_secret(
+            session=db_async,
+            current_user=nobody,
+            webhook_id=created.id,
+            payload=CapWebhookRotate(),
+        )
+    stored = await db_async.get(CapWebhook, created.id)
+    assert stored is not None
+    assert stored.previous_secret_ref is None
+
+
+async def test_rotate_unknown_webhook_is_404(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    del keys
+    su = await make_user(db_async, superuser=True)
+    with pytest.raises(CapWebhookNotFoundError):
+        await cap_service.rotate_webhook_secret(
+            session=db_async,
+            current_user=su,
+            webhook_id=uuid.uuid4(),
+            payload=CapWebhookRotate(),
+        )
+
+
+async def test_during_overlap_v2_carries_both_signatures_and_v1_keeps_the_old_secret(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hook = await _hook(db_async, PLAIN)
+    hook.previous_secret_ref = "old-secret-0123456789"
+    hook.secret_ref = "new-secret-0123456789"
+    hook.previous_secret_expires_at = utc_now() + timedelta(hours=1)
+    await db_async.commit()
+    received, _ = await _deliver(db_async, monkeypatch)
+    request = received[0]
+    body = request.content
+    t = int(request.headers["X-Cap-Timestamp"])
+    event_id = request.headers["X-Cap-Event-Id"]
+    signed = f"{t}.{event_id}.".encode() + body
+    assert _v1_values(request.headers["X-Cap-Signature-V2"]) == [
+        hmac_sha256_hex("new-secret-0123456789", signed),
+        hmac_sha256_hex("old-secret-0123456789", signed),
+    ]
+    assert request.headers["X-Cap-Signature"] == sign_body(
+        "old-secret-0123456789", body
+    )
+
+
+async def test_after_the_overlap_only_the_new_secret_signs(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hook = await _hook(db_async, "new-secret-0123456789")
+    hook.previous_secret_ref = "old-secret-0123456789"
+    hook.previous_secret_expires_at = utc_now() - timedelta(seconds=1)
+    await db_async.commit()
+    received, _ = await _deliver(db_async, monkeypatch)
+    request = received[0]
+    assert len(_v1_values(request.headers["X-Cap-Signature-V2"])) == 1
+    assert request.headers["X-Cap-Signature"] == sign_body(
+        "new-secret-0123456789", request.content
+    )
+
+
+async def test_an_unreadable_previous_secret_skips_the_hook_rather_than_sending_unsigned(
+    db_async: AsyncSession, keys: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = [Fernet.generate_key().decode()]
+    hook = await _hook(db_async, secret_box.encrypt("current-secret-0123456789", keys))
+    hook.previous_secret_ref = secret_box.encrypt("old-secret-0123456789", other)
+    hook.previous_secret_expires_at = utc_now() + timedelta(hours=1)
+    await db_async.commit()
+    with pytest.raises(PublishError) as raised:
+        await _deliver(db_async, monkeypatch)
+    assert "signing secret unreadable" in str(raised.value)
+
+
+async def test_rotating_a_legacy_plain_secret_seals_the_previous_one(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    su = await make_user(db_async, superuser=True)
+    hook = await _hook(db_async, PLAIN)
+    await cap_service.rotate_webhook_secret(
+        session=db_async,
+        current_user=su,
+        webhook_id=hook.id,
+        payload=CapWebhookRotate(overlap_hours=24),
+    )
+    await db_async.refresh(hook)
+    assert hook.previous_secret_ref is not None
+    assert secret_box.is_encrypted(hook.previous_secret_ref)
+    assert secret_box.decrypt(hook.previous_secret_ref, keys) == PLAIN
+
+
+async def test_rotate_with_zero_overlap_cuts_the_old_secret_off_at_once(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    su = await make_user(db_async, superuser=True)
+    created = await cap_service.create_webhook(
+        session=db_async,
+        current_user=su,
+        payload=CapWebhookCreate(name="Partner", url=HOOK_URL),
+    )
+    rotated = await cap_service.rotate_webhook_secret(
+        session=db_async,
+        current_user=su,
+        webhook_id=created.id,
+        payload=CapWebhookRotate(overlap_hours=0),
+    )
+    assert rotated.previous_secret_expires_at is None
+    stored = await db_async.get(CapWebhook, created.id)
+    assert stored is not None
+    assert stored.previous_secret_ref is None
+    assert secret_box.decrypt(stored.secret_ref or "", keys) == rotated.signing_secret
+
+
+def test_overlap_hours_zero_is_valid_and_negative_is_not() -> None:
+    assert CapWebhookRotate(overlap_hours=0).overlap_hours == 0
+    with pytest.raises(ValueError, match="greater than or equal"):
+        CapWebhookRotate(overlap_hours=-1)
+
+
+@pytest.mark.usefixtures("keys")
+async def test_backfill_clears_an_expired_previous_secret_and_keeps_a_live_one(
+    db_async: AsyncSession,
+) -> None:
+    expired = await _hook(db_async, "new-secret-0123456789")
+    expired.previous_secret_ref = "old-secret-0123456789"
+    expired.previous_secret_expires_at = utc_now() - timedelta(seconds=1)
+    live = await _hook(db_async, "new-secret-0123456789", url="https://b.hooks.test/x")
+    live.previous_secret_ref = "old-secret-0123456789"
+    live.previous_secret_expires_at = utc_now() + timedelta(hours=1)
+    await db_async.commit()
+
+    await webhook_secrets.backfill_batch(db_async, limit=50)
+    await db_async.commit()
+
+    await db_async.refresh(expired)
+    await db_async.refresh(live)
+    assert expired.previous_secret_ref is None
+    assert expired.previous_secret_expires_at is None
+    assert live.previous_secret_ref == "old-secret-0123456789"

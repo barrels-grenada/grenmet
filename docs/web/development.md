@@ -51,7 +51,7 @@ The token and key are the owner's; never commit them or put them in an env file.
 | events | `pnpm dev:web:events` | 3009 | Yes | Listings, community, organiser console and ticketing on FastAPI |
 | cap | `pnpm dev:web:cap` | 3010 | Yes | Public CAP alert hub and the warning desk; Playwright e2e |
 | admin | `pnpm dev:web:admin` | 3012 | Yes | Barrels staff and superuser console |
-| gmsdash | `pnpm dev:web:gmsdash` | 3013 | Yes | GMS Dashboard (point meteograms) |
+| gmsdash | `pnpm dev:web:gmsdash` | 3013 | Yes | GMS Pro (point meteograms) |
 | babydoll | `pnpm dev:web:babydoll` | 3014 | No | Static client site |
 | bookings | `pnpm dev:web:bookings` | 3015 | Yes | Public booking pages and the `/studio` staff area; Playwright e2e |
 | hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Scaffold, not deployed |

@@ -70,7 +70,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to the GMS Dashboard"
+      "description": "Sign in to GMS Pro"
     },
     "app.janitor.access": {
       "binding": "global",
@@ -191,6 +191,86 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
+    },
+    "aviationmet.briefings.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read the aviation briefing record"
+    },
+    "aviationmet.briefings.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: record an aviation briefing"
+    },
+    "aviationmet.sigmet_log.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read the SIGMET coordination log"
+    },
+    "aviationmet.sigmet_log.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: log a SIGMET coordination step"
+    },
+    "aviationmet.tafs.amend": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: start an amendment (AMD) of an issued TAF"
+    },
+    "aviationmet.tafs.cancel": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: cancel (CNL) an issued TAF"
+    },
+    "aviationmet.tafs.check": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: check another person's draft TAF (second-person check)"
+    },
+    "aviationmet.tafs.issue": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: issue checked TAFs"
+    },
+    "aviationmet.tafs.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read TAFs and their archive"
+    },
+    "aviationmet.tafs.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: draft, edit and discard TAFs"
     },
     "aviationmet.team.manage": {
       "binding": "organisation",
@@ -720,6 +800,14 @@
       "audit_reads": false,
       "description": "Manage the saved CAP predefined areas"
     },
+    "cap.dissemination.record": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a channel a CAP warning was disseminated on (#4104)"
+    },
     "cap.feed.delete": {
       "binding": "global",
       "entitlement": "cap",
@@ -759,6 +847,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve"
+    },
+    "cap.postevent.record": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a post-event review note to a closed CAP warning (#4104)"
     },
     "cap.settings.manage": {
       "binding": "global",
@@ -1336,13 +1432,21 @@
       "audit_reads": false,
       "description": "Umbrella key kept for existing roles; the routes check read, write and delete"
     },
+    "gaa-admin.forecast-verification.read": {
+      "binding": "organisation",
+      "entitlement": "gaa-admin",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations"
+    },
     "gmsdash.access.review": {
       "binding": "global",
       "entitlement": "gmsdash",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Review and decide GMS Dashboard organisation access requests"
+      "description": "Review and decide GMS Pro organisation access requests"
     },
     "gmsdash.guidance.view": {
       "binding": "global",
@@ -2701,11 +2805,13 @@
         "cap.alert.review",
         "cap.alert.submit",
         "cap.areas.manage",
+        "cap.dissemination.record",
         "cap.feed.delete",
         "cap.feed.manage",
         "cap.integrations.manage",
         "cap.integrations.read",
         "cap.library.manage",
+        "cap.postevent.record",
         "cap.settings.manage",
         "cap.webhooks.manage"
       ]
@@ -2741,7 +2847,9 @@
         "cap.alert.publish",
         "cap.alert.publish_emergency",
         "cap.alert.read",
-        "cap.alert.submit"
+        "cap.alert.submit",
+        "cap.dissemination.record",
+        "cap.postevent.record"
       ]
     },
     "cap-publisher": {
@@ -2750,7 +2858,9 @@
         "cap.alert.cancel",
         "cap.alert.expire",
         "cap.alert.publish",
-        "cap.alert.read"
+        "cap.alert.read",
+        "cap.dissemination.record",
+        "cap.postevent.record"
       ]
     },
     "console-admin": {
@@ -2999,13 +3109,13 @@
       ]
     },
     "gmsdash-member": {
-      "description": "GMS Dashboard member: granted on first sign-in",
+      "description": "GMS Pro member: granted on first sign-in",
       "keys": [
         "app.gmsdash.access"
       ]
     },
     "gmsdash-operator": {
-      "description": "GMS Dashboard operator: reads model guidance and decides organisation access requests",
+      "description": "GMS Pro operator: reads model guidance and decides organisation access requests",
       "keys": [
         "gmsdash.access.review",
         "gmsdash.guidance.view"

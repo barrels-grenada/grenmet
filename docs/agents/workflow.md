@@ -43,9 +43,12 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   `docs/env-reference.md`), regenerates and commits only when those files
   conflict (a clean merge is not regenerated: run the regeneration commands
   yourself when it changed their inputs); a conflict in a hand-written
-  file leaves the merge open and exits 1, and two Alembic heads are printed.
+  file leaves the merge open and exits 1, and two Alembic heads are re-pointed when exactly one head file is yours, else printed.
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
-  and bump the head-pinning tests when another branch landed.
+  and bump the head-pinning tests when another branch landed. Migration filenames
+  use today's date; `merge-dev.mjs` re-points a lone branch migration onto dev's
+  head (and re-dates it) after merging. Tests that pin the migration filename or
+  the old `down_revision` must be updated after an auto re-point (CI catches them).
 - Git stashes are shared by every worktree: never share one, apply an exact stash
   SHA, never the implicit latest. Never use `git restore` or `git checkout --` on
   paths you do not own (the hook blocks `restore .` and `checkout .`); undo your
@@ -391,15 +394,18 @@ most 10 lines to the log (branch, head SHA, PR, done, next, open decisions).
 - A lead or builder hands off to a fresh session after about 400k tokens (the
   Switchboard token column): write the hand-back or `SESSION_LOG.md` entry first.
 
-## Commands the guard hooks reject
+## Commands the hooks and workspace rules reject
+
+The hooks reject the first rows; the rows marked "rule" have no hook and rest on this doc and the briefs.
 
 | Rejected | Allowed form |
 | --- | --- |
 | `gh pr merge` chained with another git or gh command | `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>` alone in its command |
 | `git push origin dev` (also `staging`, `main`, tags, remote deletes) | push the task branch, open a PR into `dev` |
-| `git reset --hard`, `git clean`, `git stash`, `git branch -D`, force-push | edit the change back by hand; new commit instead of a rewrite |
-| tests, builds, installs, lint, commits or pushes run bare | `~/.local/bin/heavy <command>`, one at a time |
-| `pgrep -f "<pattern>"` wait loop (matches its own command line) | `wait $pid`, `tail --pid=$pid -f /dev/null`, or wait on an output file |
+| `git reset --hard`, `git clean -f`, `git branch -D`, `git stash clear`, force-push | edit the change back by hand; new commit instead of a rewrite |
+| `git stash` (rule: the hook blocks only `git stash clear`) | edit the change back by hand; new commit instead of a rewrite |
+| tests, builds, installs, lint, commits or pushes run bare (Claude rewrites them through `heavy`; Codex's hook requires it) | `~/.local/bin/heavy <command>`, one at a time |
+| `pgrep -f "<pattern>"` wait loop (rule: no hook; matches its own command line) | `wait $pid`, `tail --pid=$pid -f /dev/null`, or wait on an output file |
 | `gh api graphql` with "merge" in the query, or an unreadable query (`--input`, from a file) | `gh pr merge` in the allowed form above |
 | `gh api` writes to PR endpoints, `gh pr edit --base` chained with a merge | `gh pr` subcommands, one per command |
 | Editing `.env*`, `packages/api-client/src/gen/`, hooks, settings | regenerate with `pnpm generate:api-client`; hooks and settings are owner edits |

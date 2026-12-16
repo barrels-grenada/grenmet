@@ -67,7 +67,7 @@ describe("AppSidebar", () => {
         <AppSidebar user={USER} />
       </SidebarProvider>
     );
-    const home = screen.getByRole("link", { name: "GAA Admin home" });
+    const home = screen.getByRole("link", { name: "GMS Admin home" });
     expect(home.getAttribute("href")).toBe("/");
   });
 });

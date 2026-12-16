@@ -34,7 +34,8 @@ export type CspApp =
   | "gaa-admin"
   | "gms"
   | "gmsdash"
-  | "hr";
+  | "hr"
+  | "ops";
 
 /**
  * The PostHog ingest hosts the signed-in funnels may reach. Defined here, not
@@ -247,6 +248,13 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: [],
     frame: [],
   },
+  // Staff operations picture, server-rendered. Nothing beyond self.
+  ops: {
+    script: [],
+    connect: [],
+    img: [],
+    frame: [],
+  },
 };
 
 export interface SentryReporting {
@@ -337,6 +345,7 @@ export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "gaa-admin",
   "gmsdash",
   "hr",
+  "ops",
 ]);
 
 /**

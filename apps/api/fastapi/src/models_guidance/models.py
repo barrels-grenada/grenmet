@@ -60,7 +60,7 @@ class ModelGuidanceSeries(Base):
 
 
 class GuidanceAccessRequest(Base):
-    """An organisation's request to use the GMS Dashboard (app ``gmsdash``).
+    """An organisation's request to use GMS Pro (app ``gmsdash``).
 
     GMS staff decide it; approval enables ``org.organisation_app`` for the app.
     """

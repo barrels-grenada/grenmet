@@ -612,6 +612,43 @@ class GmsCataloguePublic(BaseModel):
     geocode_name: str
 
 
+class CapEventIconShape(BaseModel):
+    """One drawing element of an OCHA event icon; every attribute is a plain string."""
+
+    tag: Literal["path", "circle", "rect"]
+    attributes: dict[str, str]
+
+
+class CapEventIcon(BaseModel):
+    """An OCHA Humanitarian Icon as data. Draw it with ``fill="currentColor"``."""
+
+    view_box: str
+    shapes: list[CapEventIconShape]
+
+
+class CapEventIconItem(BaseModel):
+    """The OASIS event term of one warning event and its icon, when it has one."""
+
+    event: str = Field(description="Event name in lower case, as in the GMS catalogue")
+    code: str = Field(description="OET code, e.g. OET-042")
+    term: str
+    icon: CapEventIcon | None = Field(
+        default=None, description="Null when no OCHA icon exists for the term"
+    )
+
+
+class CapEventIconsPublic(BaseModel):
+    """Event icons for the desk and public pages; empty while the flag is off."""
+
+    enabled: bool
+    credit: str
+    credit_url: str
+    items: list[CapEventIconItem]
+    fallback: CapEventIconItem | None = Field(
+        default=None, description="Used for an event that is not in the catalogue"
+    )
+
+
 class CapPredefinedAreaCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     area_desc: str = Field(min_length=1, max_length=1000)
@@ -679,6 +716,21 @@ class CapWebhookPublic(BaseModel):
     status: CapIntegrationStatus
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    # Set while a rotation overlap runs: the previous secret still verifies until then.
+    previous_secret_expires_at: UtcDateTime | None = None
+
+
+class CapWebhookRotate(BaseModel):
+    """How long the previous secret keeps working after a rotation."""
+
+    # 0 cuts the previous secret off at once (a leaked secret).
+    overlap_hours: int = Field(default=72, ge=0, le=720)
+
+
+class CapWebhookRotated(CapWebhookPublic):
+    """Returned once by rotate. ``signing_secret`` is the new secret, shown then and never again."""
+
+    signing_secret: str
 
 
 class CapWebhookCreated(CapWebhookPublic):
@@ -788,3 +840,55 @@ class CapStatisticsPublic(BaseModel):
     by_colour: list[CapStatisticsBucket]
     by_parish: list[CapStatisticsBucket]
     by_month: list[CapStatisticsBucket]
+
+
+DisseminationChannel = Literal[
+    "sms",
+    "email",
+    "radio",
+    "television",
+    "social_media",
+    "phone",
+    "disaster_agency",
+    "airport",
+    "website",
+    "other",
+]
+
+
+class CapDisseminationCreate(BaseModel):
+    """One channel the warning went out on, with when and to whom."""
+
+    channel: DisseminationChannel
+    disseminated_at: AwareDatetime
+    recipient: str | None = Field(default=None, max_length=200)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class CapDisseminationEntryPublic(BaseModel):
+    id: uuid.UUID
+    channel: DisseminationChannel
+    disseminated_at: UtcDateTime
+    recipient: str | None = None
+    note: str | None = None
+    recorded_by_user_id: uuid.UUID | None = None
+    created_at: UtcDateTime
+
+
+class CapPostEventReviewCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class CapPostEventReviewPublic(BaseModel):
+    id: uuid.UUID
+    body: str
+    recorded_by_user_id: uuid.UUID | None = None
+    created_at: UtcDateTime
+
+
+class CapDisseminationLogPublic(BaseModel):
+    """The dissemination checklist and post-event review notes of one warning."""
+
+    alert_id: uuid.UUID
+    entries: list[CapDisseminationEntryPublic]
+    reviews: list[CapPostEventReviewPublic]

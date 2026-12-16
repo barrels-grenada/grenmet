@@ -4,7 +4,7 @@ The settings migration (expand) made the second-person rule an organisation
 setting the service enforces. This drops the ``two_person`` check on ``warning``
 and ``taf`` so a record may be issued by the person who checked it when the
 setting is off. Each row still names its drafter, checker and issuer. Nothing is
-deleted. Do not merge before 2027-01-04.
+deleted. Do not merge before 2027-01-05.
 
 Revision ID: aviationmetdroptwoperson20270101
 Revises: aviationmetsettings20261225
@@ -18,7 +18,7 @@ branch_labels = None
 depends_on = None
 CONTRACT = {
     "expand_revision": "aviationmetsettings20261225",
-    "contract_after": "2027-01-04",
+    "contract_after": "2027-01-05",
 }
 
 SCHEMA = "aviationmet"

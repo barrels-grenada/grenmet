@@ -91,6 +91,9 @@ _CAP_SWITCH = _switch("an integration is active or paused by a CAP administrator
 
 #: ``<models file>:<Model>.<column>`` -> the decision for that column.
 INVENTORY: dict[str, Decision] = {
+    "src/monitoring/models.py:UptimeCheck.status": _attribute(
+        "the HTTP status code a probe received, not a lifecycle state"
+    ),
     "src/almanac/models.py:TidePrediction.status": _attribute(
         "the source agency's label for a tide prediction"
     ),

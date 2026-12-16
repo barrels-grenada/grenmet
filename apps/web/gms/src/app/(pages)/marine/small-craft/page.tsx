@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/page-header";
-import { AlertGroups } from "@/components/pages/alert-groups";
 import { Checklist } from "@/components/pages/checklist";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
+import { LiveAlertGroups } from "@/components/pages/live-alert-groups";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
 import { fetchActiveAlerts } from "@/lib/cap";
@@ -23,7 +23,7 @@ export default async function SmallCraftPage() {
       />
       <ExerciseBanner result={alerts} />
       <PageSection heading="In effect now">
-        <AlertGroups
+        <LiveAlertGroups
           emptyLabel="No small craft advisory is in effect for Grenada waters."
           only={["Marine / Small Craft"]}
           result={alerts}

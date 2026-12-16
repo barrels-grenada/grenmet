@@ -3574,6 +3574,11 @@ export { capEscalationCreateSchema } from "./capEscalationCreateSchema.js";
 export { capEscalationLookupSchema } from "./capEscalationLookupSchema.js";
 export { capEscalationPublicSchema } from "./capEscalationPublicSchema.js";
 export { capEscalationSourceSchema } from "./capEscalationSourceSchema.js";
+export { capEventIconItemSchema } from "./capEventIconItemSchema.js";
+export { capEventIconSchema } from "./capEventIconSchema.js";
+export { capEventIconShapePropertiesTagEnumSchema } from "./capEventIconShapePropertiesTagEnumSchema.js";
+export { capEventIconShapeSchema } from "./capEventIconShapeSchema.js";
+export { capEventIconsPublicSchema } from "./capEventIconsPublicSchema.js";
 export {
   capExpireAlertBodySchema,
   capExpireAlertErrorSchema,
@@ -3694,6 +3699,12 @@ export {
   capGetEscalationStatus403Schema,
   capGetEscalationStatus422Schema,
 } from "./capGetEscalationSchema.js";
+export {
+  capGetEventIconsErrorSchema,
+  capGetEventIconsResponseSchema,
+  capGetEventIconsStatus200Schema,
+  capGetEventIconsStatus422Schema,
+} from "./capGetEventIconsSchema.js";
 export {
   capGetFeedsErrorSchema,
   capGetFeedsResponseSchema,

@@ -6,9 +6,9 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
-import { AlertGroups } from "@/components/pages/alert-groups";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
 import { InfoTable } from "@/components/pages/info-table";
+import { LiveAlertGroups } from "@/components/pages/live-alert-groups";
 import { PageSection } from "@/components/pages/page-section";
 import { PublishedProducts } from "@/components/pages/published-products";
 import { BULLETIN_GUIDANCE } from "@/lib/bulletins";
@@ -53,7 +53,7 @@ export default async function BulletinPage({
       />
       <ExerciseBanner result={alerts} />
       <PageSection heading="Warnings in effect (yellow, orange and red)">
-        <AlertGroups
+        <LiveAlertGroups
           emptyLabel={`No ${BULLETIN_CATEGORIES[category].toLowerCase()} warning is in effect for Grenada, Carriacou or Petite Martinique.`}
           only={[BULLETIN_CATEGORIES[category]]}
           result={alerts}

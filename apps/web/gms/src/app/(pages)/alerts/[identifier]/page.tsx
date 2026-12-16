@@ -1,3 +1,8 @@
+import {
+  EventIcon,
+  EventIconsCredit,
+  eventIconFor,
+} from "@barrelsgd/gms/components/event-icon";
 import { TriangleAlertIcon } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
@@ -5,6 +10,7 @@ import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { fetchPublicAlert, severityLevel } from "@/lib/cap";
+import { fetchEventIcons } from "@/lib/event-icons";
 import { cn } from "@/lib/utils";
 import { toWarningDetail, warningHref } from "@/lib/warning-detail";
 import {
@@ -114,6 +120,8 @@ export default async function WarningPage({ params, searchParams }: Props) {
   }
 
   const { updatedFrom } = await searchParams;
+  const icons = await fetchEventIcons();
+  const eventIcon = eventIconFor(icons, detail.event);
   const previous = updatedFrom ? await fetchPublicAlert(updatedFrom) : null;
   const previousDetail =
     previous?.status === "ok" &&
@@ -123,7 +131,11 @@ export default async function WarningPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader description={detail.headline} title={detail.event} />
+      <PageHeader
+        description={detail.headline}
+        icon={<EventIcon className="size-9 shrink-0" icon={eventIcon} />}
+        title={detail.event}
+      />
 
       {previousDetail && (
         <p className="border-gm-border bg-gm-surface text-body text-gm-text-secondary leading-body mb-6 rounded border p-4 lg:p-5">
@@ -206,6 +218,10 @@ export default async function WarningPage({ params, searchParams }: Props) {
           </ul>
         </aside>
       </div>
+      <EventIconsCredit
+        catalogue={eventIcon ? icons : null}
+        className="text-body-sm text-gm-text-secondary leading-body-sm mt-8"
+      />
     </>
   );
 }

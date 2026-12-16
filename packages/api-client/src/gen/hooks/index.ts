@@ -1516,6 +1516,12 @@ export {
   capGetEscalationQueryOptions,
   useCapGetEscalation,
 } from "./useCapGetEscalation.js";
+export type { CapGetEventIconsQueryKey } from "./useCapGetEventIcons.js";
+export {
+  capGetEventIconsQueryKey,
+  capGetEventIconsQueryOptions,
+  useCapGetEventIcons,
+} from "./useCapGetEventIcons.js";
 export type { CapGetFeedsQueryKey } from "./useCapGetFeeds.js";
 export {
   capGetFeedsQueryKey,

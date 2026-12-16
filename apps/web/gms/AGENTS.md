@@ -19,7 +19,7 @@ No DB access. Two backends, never gaa-admin (it only authors into FastAPI):
 - **FastAPI = weather data** (`AUTH_API_URL` + `AUTH_API_V1_STR`, no cookies):
   forecast, current conditions, the MBIA month summary behind Grenada in data
   (`fetchMonthSummary`, mapped by `src/lib/month-summary.ts`), published products (`src/lib/products.ts`,
-  `src/lib/weather-snapshot.ts`); CAP alerts via `CAP_API_URL` (`src/lib/cap.ts`).
+  `src/lib/weather-snapshot.ts`); CAP alerts via `CAP_API_URL` (`src/lib/cap.ts`); OCHA event icons and their credit from `/api/cap/event-icons` (`src/lib/event-icons.ts`, empty while the `cap-oasis-event-terms` flag is off; `LiveAlertGroups` and the warning page draw them, #1308).
   Types/validators come from `@barrelsgd/api-client`; new data = new FastAPI
   public endpoint.
 - **Payload CMS = the words around it** (`CMS_API_URL`, `src/lib/cms.ts`):

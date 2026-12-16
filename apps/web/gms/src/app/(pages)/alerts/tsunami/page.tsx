@@ -1,8 +1,8 @@
 import { PageHeader } from "@/components/page-header";
-import { AlertGroups } from "@/components/pages/alert-groups";
 import { Checklist } from "@/components/pages/checklist";
 import { ExerciseBanner } from "@/components/pages/exercise-banner";
 import { InfoTable } from "@/components/pages/info-table";
+import { LiveAlertGroups } from "@/components/pages/live-alert-groups";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
 import { PublishedProducts } from "@/components/pages/published-products";
@@ -25,7 +25,7 @@ export default async function TsunamiPage() {
       />
       <ExerciseBanner result={alerts} />
       <PageSection heading="In effect now">
-        <AlertGroups
+        <LiveAlertGroups
           emptyLabel="No tsunami message is in effect for Grenada, Carriacou or Petite Martinique."
           only={["Tsunami"]}
           result={alerts}

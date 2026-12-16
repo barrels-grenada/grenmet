@@ -52484,6 +52484,38 @@
         }
       }
     },
+    "/api/cap/event-icons": {
+      "get": {
+        "tags": [
+          "cap-public"
+        ],
+        "summary": "List the OCHA icon of each CAP event",
+        "description": "Returns each warning event's OASIS event term and OCHA icon, with the credit line to show in the footer. Empty (enabled false) while the cap-oasis-event-terms flag is off.",
+        "operationId": "capGetEventIcons",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapEventIconsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cap/latest-active": {
       "get": {
         "tags": [
@@ -118326,6 +118358,129 @@
         ],
         "title": "CapEscalationSource"
       },
+      "CapEventIcon": {
+        "properties": {
+          "view_box": {
+            "type": "string",
+            "title": "View Box"
+          },
+          "shapes": {
+            "items": {
+              "$ref": "#/components/schemas/CapEventIconShape"
+            },
+            "type": "array",
+            "title": "Shapes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "view_box",
+          "shapes"
+        ],
+        "title": "CapEventIcon",
+        "description": "An OCHA Humanitarian Icon as data. Draw it with ``fill=\"currentColor\"``."
+      },
+      "CapEventIconItem": {
+        "properties": {
+          "event": {
+            "type": "string",
+            "title": "Event",
+            "description": "Event name in lower case, as in the GMS catalogue"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "OET code, e.g. OET-042"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapEventIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no OCHA icon exists for the term"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "code",
+          "term"
+        ],
+        "title": "CapEventIconItem",
+        "description": "The OASIS event term of one warning event and its icon, when it has one."
+      },
+      "CapEventIconShape": {
+        "properties": {
+          "tag": {
+            "$ref": "#/components/schemas/CapEventIconShapePropertiesTagEnum"
+          },
+          "attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Attributes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tag",
+          "attributes"
+        ],
+        "title": "CapEventIconShape",
+        "description": "One drawing element of an OCHA event icon; every attribute is a plain string."
+      },
+      "CapEventIconsPublic": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "credit": {
+            "type": "string",
+            "title": "Credit"
+          },
+          "credit_url": {
+            "type": "string",
+            "title": "Credit Url"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CapEventIconItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapEventIconItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Used for an event that is not in the catalogue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "credit",
+          "credit_url",
+          "items"
+        ],
+        "title": "CapEventIconsPublic",
+        "description": "Event icons for the desk and public pages; empty while the flag is off."
+      },
       "CapFeedImportCreate": {
         "properties": {
           "name": {
@@ -175537,6 +175692,14 @@
           "yellow",
           "orange",
           "red"
+        ]
+      },
+      "CapEventIconShapePropertiesTagEnum": {
+        "type": "string",
+        "enum": [
+          "path",
+          "circle",
+          "rect"
         ]
       },
       "CapProfileCellTextPropertiesLikelihoodEnum": {

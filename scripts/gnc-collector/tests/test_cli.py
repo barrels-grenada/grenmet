@@ -14,6 +14,7 @@ def test_dry_run_renders_without_api_or_credentials(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.delenv("WXWATCH_INGEST_TOKEN", raising=False)
+    monkeypatch.delenv("WXWATCH_RECEIVER_TOKEN", raising=False)
     code = main(
         [
             "collect",
@@ -36,6 +37,7 @@ def test_collect_without_token_fails_closed(
     tmp_path: Path, receiver: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("WXWATCH_INGEST_TOKEN", raising=False)
+    monkeypatch.delenv("WXWATCH_RECEIVER_TOKEN", raising=False)
     assert (
         main(["collect", "--input-dir", str(receiver), "--work-dir", str(tmp_path)])
         == 2
@@ -154,7 +156,7 @@ def test_stalled_check_alerts_the_api(
     receiver: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     client = FakeClient()
-    monkeypatch.setattr("gnc_collector.cli.client_from_env", lambda: client)
+    monkeypatch.setattr("gnc_collector.cli.receiver_client_from_env", lambda: client)
     args = ["check", "--input-dir", str(receiver), "--bands", "8"]
     assert main([*args, "--max-age-minutes", "1"]) == 1
     (detail,) = client.sent
@@ -166,7 +168,7 @@ def test_healthy_check_sends_no_alert(
     receiver: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = FakeClient()
-    monkeypatch.setattr("gnc_collector.cli.client_from_env", lambda: client)
+    monkeypatch.setattr("gnc_collector.cli.receiver_client_from_env", lambda: client)
     assert main(["check", "--input-dir", str(receiver), "--max-age-minutes", "30"]) == 0
     assert client.sent == []
 
@@ -175,7 +177,7 @@ def test_alert_failure_still_fails_the_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(
-        "gnc_collector.cli.client_from_env", lambda: FakeClient(fail=True)
+        "gnc_collector.cli.receiver_client_from_env", lambda: FakeClient(fail=True)
     )
     assert main(["check", "--input-dir", str(tmp_path), "--bands", "13"]) == 1
     assert "could not alert the archive API" in capsys.readouterr().err
@@ -185,5 +187,32 @@ def test_check_without_api_token_still_fails_cleanly(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.delenv("WXWATCH_INGEST_TOKEN", raising=False)
+    monkeypatch.delenv("WXWATCH_RECEIVER_TOKEN", raising=False)
     assert main(["check", "--input-dir", str(tmp_path), "--bands", "13"]) == 1
     assert "could not alert the archive API" in capsys.readouterr().err
+
+
+def test_stall_client_prefers_the_receiver_token() -> None:
+    from gnc_collector.archive import receiver_client_from_env
+
+    env = {
+        "WXWATCH_API_URL": "https://api.example.test/api/v1/wxwatch",
+        "WXWATCH_RECEIVER_TOKEN": "r" * 40,
+        "WXWATCH_INGEST_TOKEN": "i" * 40,
+    }
+    assert receiver_client_from_env(env).token == "r" * 40
+    del env["WXWATCH_RECEIVER_TOKEN"]
+    assert receiver_client_from_env(env).token == "i" * 40
+
+
+def test_short_receiver_token_error_does_not_print_it() -> None:
+    from gnc_collector.archive import ConfigurationError, receiver_client_from_env
+
+    env = {
+        "WXWATCH_API_URL": "https://api.example.test/api/v1/wxwatch",
+        "WXWATCH_RECEIVER_TOKEN": "secret-short",
+    }
+    with pytest.raises(ConfigurationError) as caught:
+        receiver_client_from_env(env)
+    assert "secret-short" not in str(caught.value)
+    assert "WXWATCH_RECEIVER_TOKEN" in str(caught.value)

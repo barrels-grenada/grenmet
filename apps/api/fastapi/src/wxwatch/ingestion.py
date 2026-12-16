@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header
-from pydantic import Field, JsonValue, field_validator
+from pydantic import Field, JsonValue, SecretStr, field_validator
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
@@ -20,17 +20,43 @@ from .config import wxwatch_settings
 from .dependencies import ImageSession
 
 
-def authenticate_worker(authorization: Annotated[str | None, Header()] = None) -> None:
-    token = wxwatch_settings.INGEST_TOKEN
+def _check_bearer(
+    token: SecretStr | None, authorization: str | None, *, what: str, message: str
+) -> None:
     if token is None or len(token.get_secret_value()) < 32:
-        raise AppException("Archive ingestion is not configured", 503)
+        raise AppException(f"{what} is not configured", 503)
     expected = f"Bearer {token.get_secret_value()}".encode()
     if not authorization or not hmac.compare_digest(authorization.encode(), expected):
-        raise AuthenticationError("Invalid collector credentials")
+        raise AuthenticationError(message)
+
+
+def authenticate_worker(authorization: Annotated[str | None, Header()] = None) -> None:
+    _check_bearer(
+        wxwatch_settings.INGEST_TOKEN,
+        authorization,
+        what="Archive ingestion",
+        message="Invalid collector credentials",
+    )
+
+
+def authenticate_receiver(
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    """The receiver check has its own token; INGEST_TOKEN is the rollout fallback."""
+    token = wxwatch_settings.RECEIVER_TOKEN or wxwatch_settings.INGEST_TOKEN
+    _check_bearer(
+        token,
+        authorization,
+        what="Receiver alerts",
+        message="Invalid receiver credentials",
+    )
 
 
 router = APIRouter(
     prefix="/wxwatch", tags=["wxwatch"], dependencies=[Depends(authenticate_worker)]
+)
+receiver_router = APIRouter(
+    prefix="/wxwatch", tags=["wxwatch"], dependencies=[Depends(authenticate_receiver)]
 )
 Source = Literal["goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "gnca"]
 
@@ -158,7 +184,7 @@ async def finish_run(run_id: UUID, body: RunFinish, session: ImageSession) -> No
     await session.commit()
 
 
-@router.post(
+@receiver_router.post(
     "/receiver-alerts",
     response_model=ReceiverAlertResult,
     summary="Report a stalled satellite receiver",

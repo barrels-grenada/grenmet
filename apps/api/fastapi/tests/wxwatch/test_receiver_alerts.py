@@ -12,6 +12,8 @@ from tests.factories import assign_role, make_role_with_permission, make_user
 
 TOKEN = "receiver-test-token-" + "x" * 40
 HEADERS = {"Authorization": "Bearer " + TOKEN}
+INGEST = "ingest-test-token-" + "z" * 40
+INGEST_HEADERS = {"Authorization": "Bearer " + INGEST}
 URL = "/api/v1/wxwatch/receiver-alerts"
 BODY = {"source": "gnca", "detail": "band 13: STALE - newest file arrived 90 min ago"}
 
@@ -97,3 +99,40 @@ async def test_nobody_configured_notifies_nobody(
     assert response.status_code == 200
     assert response.json() == {"notified": 0}
     assert list(await db_async.scalars(select(Notification))) == []
+
+
+async def test_receiver_token_is_scoped_to_receiver_alerts(
+    async_client, db_async: AsyncSession, monkeypatch
+) -> None:
+    monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", SecretStr(INGEST))
+    monkeypatch.setattr(wxwatch_settings, "RECEIVER_TOKEN", SecretStr(TOKEN))
+    user = await _recipient(db_async)
+
+    # The collector token can no longer raise alerts once a receiver token is set.
+    leaked = await async_client.post(URL, json=BODY, headers=INGEST_HEADERS)
+    assert leaked.status_code == 401
+    assert await _inbox(db_async, user) == []
+    assert (await async_client.post(URL, json=BODY, headers=HEADERS)).status_code == 200
+
+    # The receiver token opens nothing else.
+    runs = await async_client.post(
+        "/api/v1/wxwatch/runs", json={"source": "gnca"}, headers=HEADERS
+    )
+    assert runs.status_code == 401
+
+
+async def test_receiver_token_too_short_fails_closed(async_client, monkeypatch) -> None:
+    monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", SecretStr(INGEST))
+    monkeypatch.setattr(wxwatch_settings, "RECEIVER_TOKEN", SecretStr("short"))
+    response = await async_client.post(URL, json=BODY, headers=INGEST_HEADERS)
+    assert response.status_code == 503
+
+
+async def test_falls_back_to_ingest_token_until_receiver_token_is_set(
+    async_client, monkeypatch
+) -> None:
+    monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", SecretStr(INGEST))
+    monkeypatch.setattr(wxwatch_settings, "RECEIVER_TOKEN", None)
+    ok = await async_client.post(URL, json=BODY, headers=INGEST_HEADERS)
+    assert ok.status_code == 200
+    assert (await async_client.post(URL, json=BODY, headers=HEADERS)).status_code == 401

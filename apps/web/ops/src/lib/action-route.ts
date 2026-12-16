@@ -3,6 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
+import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
 import { isSameOrigin } from "@/lib/request-guards";
@@ -97,6 +98,13 @@ function tooLarge(
   return redirectBack(request, org, form, "too-large");
 }
 
+/** Secure unless the proxy says the request came in over plain http (dev); default true in production. */
+function isSecure(request: Request): boolean {
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (proto) return proto === "https";
+  return env.NODE_ENV === "production";
+}
+
 /** 303 back to the Now view; the outcome rides in a flash cookie, not the address. */
 function redirectBack(
   request: Request,
@@ -107,11 +115,11 @@ function redirectBack(
   const target = new URL(`/${encodeURIComponent(org)}`, request.url);
   const response = NextResponse.redirect(target, 303);
   response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
-    httpOnly: false,
+    httpOnly: true,
     maxAge: FLASH_MAX_AGE,
     path: target.pathname,
     sameSite: "lax",
-    secure: target.protocol === "https:",
+    secure: isSecure(request),
   });
   response.headers.set("Cache-Control", "no-store");
   return response;

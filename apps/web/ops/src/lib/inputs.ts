@@ -36,7 +36,7 @@ export class BodyTooLargeError extends Error {
   }
 }
 
-/** The body as text, stopping at the cap so a huge post is never held in memory. */
+/** The body as text, stopping at the cap so the cap bounds what the handler reads. */
 async function readCapped(request: Request): Promise<string> {
   const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {

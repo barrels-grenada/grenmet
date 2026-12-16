@@ -76,6 +76,7 @@ describe("POST /api/org/<org>/incident", () => {
     const response = await POST(
       post(new URLSearchParams({ title: "Bird strike" }), {
         origin: "https://ops.barrels.gd",
+        "x-forwarded-proto": "https",
       }),
       { params }
     );
@@ -89,6 +90,20 @@ describe("POST /api/org/<org>/incident", () => {
     expect(cookie?.maxAge).toBe(20);
     expect(cookie?.path).toBe("/gaa");
     expect(cookie?.sameSite).toBe("lax");
+    expect(cookie?.httpOnly).toBe(true);
+    expect(cookie?.secure).toBe(true);
+  });
+
+  it("marks the flash cookie plain http only when the proxy says so", async () => {
+    reportIncident.mockResolvedValue({ kind: "ok", message: "ok" });
+    const response = await POST(
+      post(new URLSearchParams({ title: "x" }), {
+        origin: "https://ops.barrels.gd",
+        "x-forwarded-proto": "http",
+      }),
+      { params }
+    );
+    expect(response.cookies.get("ops_flash")?.secure).not.toBe(true);
   });
 
   it("refuses an oversized JSON body with 413 and calls nothing", async () => {

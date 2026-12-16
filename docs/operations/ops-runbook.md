@@ -18,8 +18,11 @@ refresh fails (the old picture stays, marked stale). It asks the browser to keep
 the screen awake where supported. Escape (or the "Exit wall screen" link) goes
 back to the desk view.
 
-Setting up a wall screen: sign in with a person's Barrels account that holds
-the organisation's `opspicture.read`, open the wall address in a full-screen
+Setting up a wall screen: run it under a **dedicated account that holds only
+the organisation's `opspicture.read`** and no write key (`opslog.entries.write`,
+`incidents.incidents.write`), never a controller's own account: the screen is
+unattended and visible, so it must not be able to write or inherit a person's
+access. Sign that account in open the wall address in a full-screen
 or kiosk browser (`F11`), leave it. If the session ends, the screen goes to the
 sign-in page (a controller signs in again; there is no guest or service
 login). Check from 3 m on the real screen before the pilot.
@@ -52,13 +55,14 @@ must act.
 | 9 | Accessibility: contrast, keyboard, labels | P | Labelled controls, text severity, semantic tokens, keyboard exit from wall mode. Axe journey comes with the staging journeys |
 | 10 | Client export and audit trail | P | Writes go through `opslog` and `incidents`, which keep their own audit records; an export of the picture is not built |
 | 11 | Runbook and AGENTS.md | Y | This page and `apps/web/ops/AGENTS.md` |
+| 7a | Wall screen account is read-only | N | Create the dedicated `opspicture.read`-only account for each wall screen and review it with the access review (owner action). The wall view shows no forms at all, so a write key is never needed |
 | 12 | Pilot group used it for a week, client signed off | N | Needs deployment, then a named GAA pilot group and a signer (owner action) |
 
 ### Needs GAA or the owner
 
 1. Item 1 and 12: name the GAA signer and the pilot group; run the pilot week.
 2. Item 2: Better Stack component once the app is deployed.
-3. Item 7: access review, and CSP enforcement when the report window is clean.
+3. Item 7: the dedicated read-only wall-screen account, access review, and CSP enforcement when the report window is clean.
 4. Check wall mode on the real wall screen from 3 m (acceptance in #3785).
 
 ### Needs a later engineering slice (deployment)

@@ -8162,6 +8162,8 @@ export {
 } from "./hrGetStaffCardSchema.js";
 export {
   hrGetStaffSetupErrorSchema,
+  hrGetStaffSetupQueryLimitSchema,
+  hrGetStaffSetupQueryOffsetSchema,
   hrGetStaffSetupQueryOrganisationIdSchema,
   hrGetStaffSetupQuerySchema,
   hrGetStaffSetupQueryUnassignedSchema,

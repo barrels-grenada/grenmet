@@ -17172,6 +17172,8 @@ export {
 } from "./zod/hrGetStaffCardSchema.js";
 export {
   hrGetStaffSetupErrorSchema,
+  hrGetStaffSetupQueryLimitSchema,
+  hrGetStaffSetupQueryOffsetSchema,
   hrGetStaffSetupQueryOrganisationIdSchema,
   hrGetStaffSetupQuerySchema,
   hrGetStaffSetupQueryUnassignedSchema,

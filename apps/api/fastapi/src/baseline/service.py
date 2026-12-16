@@ -184,6 +184,8 @@ async def list_staff(
     *,
     unassigned: bool = False,
     user_id: uuid.UUID | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[StaffSetup]:
     if unassigned and organisation_id is not None:
         raise AppException(
@@ -216,27 +218,57 @@ async def list_staff(
                 & User.id.in_(credential_ownership),
             )
         )
-    rows = (
-        await session.execute(
-            select(StaffCredential, User)
-            .select_from(User)
-            .outerjoin(StaffCredential, StaffCredential.user_id == User.id)
-            .where(
-                *filters,
-                User.username != "admin",
-                # Public accounts appear only once they ask for staff access.
-                or_(
-                    User.registration_pending.is_(False),
-                    User.staff_access_requested_at.is_not(None),
-                ),
-            )
+    page = (
+        select(StaffCredential, User)
+        .select_from(User)
+        .outerjoin(StaffCredential, StaffCredential.user_id == User.id)
+        .where(
+            *filters,
+            User.username != "admin",
+            # Public accounts appear only once they ask for staff access.
+            or_(
+                User.registration_pending.is_(False),
+                User.staff_access_requested_at.is_not(None),
+            ),
         )
-    ).all()
+        .order_by(User.id)
+        .offset(offset)
+    )
+    if limit is not None:
+        page = page.limit(limit)
+    rows = (await session.execute(page)).all()
+    # Two batched lookups for the whole page instead of one pair per row.
+    employments: dict[uuid.UUID, EmploymentRecord] = {}
+    if rows:
+        for record in (
+            await session.execute(
+                select(EmploymentRecord).where(
+                    EmploymentRecord.user_id.in_([user.id for _, user in rows])
+                )
+            )
+        ).scalars():
+            employments.setdefault(record.user_id, record)
+    department_ids = {
+        credential.department_id
+        for credential, user in rows
+        if credential and user.id not in employments
+    }
+    departments: dict[str, Department] = {}
+    if department_ids:
+        departments = {
+            d.id: d
+            for d in (
+                await session.execute(
+                    select(Department).where(Department.id.in_(department_ids))
+                )
+            ).scalars()
+        }
     result = []
     for credential, user in rows:
-        employment = await employment_for(session, user.id)
+        employment = employments.get(user.id)
         department = (
-            await department_for(session, credential.department_id)
+            departments.get(credential.department_id)
+            or await department_for(session, credential.department_id)
             if credential and not employment
             else None
         )

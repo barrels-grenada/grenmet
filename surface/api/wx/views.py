@@ -126,7 +126,6 @@ User = get_user_model()
 EPOCH = datetime_constructor(1970, 1, 1, tzinfo=timezone.utc)
 
 
-@csrf_exempt
 @wx_mapped_permission_required
 def ScheduleDataExport(request):
     if request.method != 'POST':
@@ -329,7 +328,6 @@ def DownloadDataFileXLSX(request):
 
 
 # combine csv files into a .xlsx file and then download them
-@csrf_exempt
 @wx_mapped_permission_required
 def CombineFilesXLSX(request):
     # ensure that the request method is post

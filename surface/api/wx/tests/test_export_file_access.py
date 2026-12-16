@@ -146,6 +146,14 @@ class ExportFileAccessTests(TestCase):
                 self.assertEqual(strict.post("/wx/data/manual-import/" + path, "{}", content_type="application/json").status_code, 403)
         self.assertNotEqual(manual_check_dir(self.alice), manual_check_dir(self.bob))
 
+    def test_schedule_and_combine_need_csrf(self):
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.alice)
+        for path in ("/wx/data/export/schedule/", "/wx/data/export/combine_xlsx/"):
+            with self.subTest(path=path):
+                response = strict.post(path, "{}", content_type="application/json")
+                self.assertEqual(response.status_code, 403)
+
     def test_delete_own_file_removes_record_and_file(self):
         self.write(f"{self.alice_file.pk}.csv")
         DataFileStation.objects.filter(datafile=self.alice_file).delete()

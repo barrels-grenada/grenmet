@@ -43,9 +43,11 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   `docs/env-reference.md`), regenerates and commits only when those files
   conflict (a clean merge is not regenerated: run the regeneration commands
   yourself when it changed their inputs); a conflict in a hand-written
-  file leaves the merge open and exits 1, and two Alembic heads are printed.
+  file leaves the merge open and exits 1, and two Alembic heads are re-pointed when exactly one head file is yours, else printed.
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
-  and bump the head-pinning tests when another branch landed.
+  and bump the head-pinning tests when another branch landed. Migration filenames
+  use today's date; `merge-dev.mjs` re-points a lone branch migration onto dev's
+  head (and re-dates it) after merging, so do not hand-edit it.
 - Git stashes are shared by every worktree: never share one, apply an exact stash
   SHA, never the implicit latest. Never use `git restore` or `git checkout --` on
   paths you do not own (the hook blocks `restore .` and `checkout .`); undo your

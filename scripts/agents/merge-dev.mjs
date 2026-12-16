@@ -2,11 +2,12 @@
 // Merge origin/dev into the current task branch (never rebase, never force).
 // When the only conflicts are generated files, take dev's side, regenerate them
 // with the repo's own commands and finish the merge. Any hand-written conflict
-// leaves the merge in progress and exits 1; two Alembic heads are reported, never
-// auto-edited. Usage: node scripts/agents/merge-dev.mjs [--base origin/dev]
+// leaves the merge in progress and exits 1. Two Alembic heads where exactly one
+// head file was added on this branch are fixed by re-pointing that file onto
+// dev's head (any other two-head shape is reported, never edited). Usage: node scripts/agents/merge-dev.mjs [--base origin/dev]
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -106,6 +107,66 @@ function reportHeads(multi, branchAdded) {
   }
 }
 
+const DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})_/u;
+const DOWN_LINE = /^(down_revision\s*(?::[^=]+)?=\s*)["'][^"']+["']/mu;
+const REVISES_LINE = /^(Revises:\s*).*$/mu;
+
+function localToday(now) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+// Two heads in one versions directory, exactly one of them a file this branch
+// added (and the only file it added there): point it at the other head and, when
+// its filename date is before today, move it to today's date. Returns
+// { error } when the shape is anything else, or { files, note } on success.
+export function repointHead(root, multi, branchAdded, now = new Date()) {
+  if (multi.length !== 1 || multi[0].heads.length !== 2) {
+    return { error: "more than one directory or more than two heads" };
+  }
+  const { dir, heads } = multi[0];
+  const mine = heads.filter((h) => branchAdded.has(h.file));
+  const theirs = heads.filter((h) => !branchAdded.has(h.file));
+  if (mine.length !== 1 || theirs.length !== 1) {
+    return { error: "not exactly one head file added on this branch" };
+  }
+  const addedHere = [...branchAdded].filter(
+    (f) => f.startsWith(`${dir}/`) && f.endsWith(".py")
+  );
+  if (addedHere.length !== 1) {
+    return { error: `this branch added ${addedHere.length} files in ${dir}` };
+  }
+  const [head] = mine;
+  const [parent] = theirs;
+  if (head.down.length !== 1) {
+    return { error: `${head.file} has no single down_revision` };
+  }
+  const path = join(root, head.file);
+  const text = readFileSync(path, "utf8");
+  if (!DOWN_LINE.test(text)) {
+    return { error: `${head.file} has no plain down_revision line` };
+  }
+  let next = text.replace(DOWN_LINE, `$1"${parent.rev}"`);
+  next = next.replace(REVISES_LINE, `$1${parent.rev}`);
+  writeFileSync(path, next);
+  let file = head.file;
+  const today = localToday(now);
+  const name = basename(file);
+  const date = DATE_PREFIX.exec(name)?.[1];
+  if (date && date < today) {
+    file = `${dir}/${today}_${name.slice(date.length + 1)}`;
+    const mv = git(root, ["mv", head.file, file]);
+    if (mv.status !== 0) return { error: `git mv failed: ${mv.out}` };
+  }
+  git(root, ["add", "--", file]);
+  const left = findHeads(root);
+  if (left.length > 0) return { error: "still two heads after re-pointing" };
+  return {
+    files: [file],
+    note: `re-pointed ${head.file} onto ${parent.rev}${file === head.file ? "" : ` (now ${file})`}`,
+  };
+}
+
 const MARKER = /^(<{7}|>{7})( |$)/mu;
 
 // Refuse to commit staged content that still has conflict markers.
@@ -157,11 +218,36 @@ function resolveGenerated(root, ref, unmerged, runner) {
   return null;
 }
 
+function finishCleanMerge(root, base, branchAdded, now) {
+  const heads = findHeads(root);
+  if (heads.length === 0) {
+    return { code: 0, message: `merge-dev: merged ${base}, no conflicts` };
+  }
+  const fix = repointHead(root, heads, branchAdded, now);
+  if (fix.error) {
+    reportHeads(heads, branchAdded);
+    return {
+      code: 1,
+      message: `merge-dev: merged cleanly but Alembic has two heads (${fix.error})`,
+    };
+  }
+  const c = git(root, [
+    "commit",
+    "-q",
+    "-m",
+    "chore(migrations): re-point head onto dev's Alembic head",
+  ]);
+  if (c.status !== 0)
+    return { code: 1, message: `merge-dev: commit failed: ${c.out}` };
+  return { code: 0, message: `merge-dev: merged ${base}, ${fix.note}` };
+}
+
 export function mergeDev({
   base = "origin/dev",
   cwd = ROOT,
   fetch = true,
   runner = defaultRunner,
+  now = new Date(),
 } = {}) {
   const top = git(resolve(cwd), ["rev-parse", "--show-toplevel"]);
   if (top.status !== 0)
@@ -192,17 +278,7 @@ export function mergeDev({
   );
   const multi = () => findHeads(root);
 
-  if (merge.status === 0) {
-    const heads = multi();
-    if (heads.length > 0) {
-      reportHeads(heads, branchAdded);
-      return {
-        code: 1,
-        message: "merge-dev: merged cleanly but Alembic has two heads",
-      };
-    }
-    return { code: 0, message: `merge-dev: merged ${base}, no conflicts` };
-  }
+  if (merge.status === 0) return finishCleanMerge(root, base, branchAdded, now);
   if (unmerged.length === 0 && !resuming) {
     return {
       code: 1,
@@ -217,18 +293,23 @@ export function mergeDev({
     };
   }
   const heads = multi();
+  let note = "";
   if (heads.length > 0) {
-    reportHeads(heads, branchAdded);
-    return {
-      code: 1,
-      message: "merge-dev: merge left in progress, Alembic has two heads",
-    };
+    const fix = repointHead(root, heads, branchAdded, now);
+    if (fix.error) {
+      reportHeads(heads, branchAdded);
+      return {
+        code: 1,
+        message: `merge-dev: merge left in progress, Alembic has two heads (${fix.error})`,
+      };
+    }
+    note = `, ${fix.note}`;
   }
   const failure = resolveGenerated(root, ref, unmerged, runner);
   if (failure) return { code: 1, message: failure };
   return {
     code: 0,
-    message: `merge-dev: merged ${base}, regenerated ${unmerged.length} generated file(s)`,
+    message: `merge-dev: merged ${base}, regenerated ${unmerged.length} generated file(s)${note}`,
   };
 }
 

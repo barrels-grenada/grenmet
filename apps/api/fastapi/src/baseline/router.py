@@ -84,9 +84,13 @@ async def read_staff_setup(
     current_user: HrSetupUser,
     organisation_id: str | None = None,
     unassigned: bool = False,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 1000,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[StaffSetup]:
     await service.require_setup_organisation(session, current_user, organisation_id)
-    rows = await service.list_staff(session, organisation_id, unassigned=unassigned)
+    rows = await service.list_staff(
+        session, organisation_id, unassigned=unassigned, limit=limit, offset=offset
+    )
     if organisation_id is not None:
         # The same staff list the audited org-zone read serves, so it is audited too
         # (#3899); the unassigned and legacy no-organisation lists have no organisation.

@@ -53,13 +53,13 @@ hand before enabling.
 ## Owner steps in Cloudflare
 
 1. Create the R2 buckets at [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview), Create bucket: `grenmet-pitr-staging` and `grenmet-pitr-production`. Public access off. No lifecycle (expiration) rules: an expiry on `pitr/` would delete WAL that base backups need.
-2. Bucket lock (bucket, Settings, Bucket lock rules, Add rule): prefix `<environment>/pitr/`, retain for **28 days**. This stops anyone with the host token from deleting or overwriting archives younger than 28 days. It is a lock, not an expiry: nothing is deleted by it. 28 days is shorter than the 5-week (35-day) base backup window, so `wal-g delete` can still trim the oldest backups. The lock also means a segment pushed twice with different content is refused, which is correct.
+2. Bucket lock (bucket, Settings, Bucket lock rules, Add rule): prefix `<environment>/pitr/`, retain for **28 days**. This stops anyone with the host token from deleting or overwriting archives younger than 28 days. It is a lock, not an expiry: nothing is deleted by it. 28 days is shorter than the 5-week (35-day) base backup window, so `wal-g delete` can still trim the oldest backups. Per Cloudflare's [bucket lock documentation](https://developers.cloudflare.com/r2/buckets/bucket-locks/), a lock blocks deleting and overwriting any object under the rule, whatever its content. PGP output differs on every push, so pushing a segment twice is always refused; `walg-archive.sh` therefore treats a segment already in the bucket as archived (see stuck archive below).
 3. Create two tokens per bucket at [R2 API tokens](https://dash.cloudflare.com/?to=/:account/r2/api-tokens), Create API token, each scoped to that one bucket:
    - `pitr-<env>-host`: **Object Read & Write**. This goes on the db host. R2 has no write-only permission, and `wal-push` needs to read to check for duplicates, so this is the narrowest that works; the bucket lock above is what limits the damage.
    - `pitr-<env>-restore`: **Object Read only**. Used only by restores and drills; never stored on the host.
    Cloudflare shows each key id and secret once.
 4. Retention (`wal-g delete retain FULL 5`) runs weekly. Prefer to run it from an operator machine with the restore token upgraded for that run, not from the host; from the host it only succeeds on objects older than the lock anyway.
-5. Generate the PGP key pair offline (`gpg --quick-generate-key`, no expiry or a long one), give the engineer only the armored **public** key (`gpg --armor --export`), and keep the private key and passphrase offline, as with the dump key.
+5. Generate a **separate PGP key pair per environment** (staging and production never share one, so a staging drill never sees the production private key). Offline, `gpg --quick-generate-key`, no expiry or a long one; give the engineer only the armored **public** key (`gpg --armor --export`), and keep each private key and passphrase offline, as with the dump key.
 6. Put the account id, the host token pair and the public key into the environment's runtime secrets, never in chat or Git.
 
 ## Preconditions for enabling production
@@ -129,6 +129,14 @@ Repeat with `LATEST` replaced by the oldest kept base backup (`wal-g backup-list
 A real production recovery follows the same fetch, then stops the app containers,
 swaps the volume in the [upgrade runbook's](postgres-18-upgrade-runbook.md) way,
 runs readiness checks and reopens only after the smoke checks.
+
+## Stuck archive (pg_wal growing, health check failing)
+
+1. `psql -c "select last_archived_wal, last_failed_wal, last_failed_time, failed_count from pg_stat_archiver"` names the segment that fails. Read the db log for the `wal-g` error.
+2. Credentials or network (expired or revoked host token, R2 outage): fix the cause. PostgreSQL retries by itself and the backlog uploads in order; check `pg_wal` shrinks.
+3. Lock refusal (an `overwrite`/`object locked` error): the script already treats a segment present in `wal_005/` as done, so a refusal that persists means the existing object is a different, damaged or truncated one. Do not delete under the lock. Take a new base backup (`wal-g backup-push`) so recovery no longer depends on the broken segment, accept that recovery to times inside that gap is lost, and ask the owner to decide on the segment; PostgreSQL will keep failing on it, so as a last resort the operator may `pg_archivecleanup`-style advance by removing that single segment from `pg_wal/archive_status` only with the owner's approval.
+4. Disk close to full before it clears: stop the bleeding in this order, free unrelated space first; as a last resort turn `archive_mode` off (restart) to let PostgreSQL recycle WAL, then immediately take a base backup and turn it on again. This breaks the PITR chain, so record the gap here.
+5. `wal-g st ls wal_005/` lists archived segments; the script's existence check relies on that output format, so confirm it in the first staging drill.
 
 ## Cost and limits
 

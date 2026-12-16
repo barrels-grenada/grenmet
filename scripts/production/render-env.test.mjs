@@ -1291,6 +1291,10 @@ test("independent secrets must not share a value, and the error never echoes it"
       "MONITORING_PROBE_TOKEN",
     ],
     [
+      { WXWATCH_INGEST_TOKEN: shared, WXWATCH_RECEIVER_TOKEN: shared },
+      "WXWATCH_RECEIVER_TOKEN",
+    ],
+    [
       { PAYLOAD_SECRET: shared, CMS_SSO_CLIENT_SECRET: shared },
       "CMS_SSO_CLIENT_SECRET",
     ],

@@ -26,12 +26,60 @@ interface NowViewProps {
   /** The organisation's address segment, used for the polling route. */
   org: string;
   pollMs?: number;
+  /** Wall-screen mode (#3785): large type, no forms, no pointer needed. */
+  wall?: boolean;
 }
 
-function Banner({ items }: { items: readonly PictureItemPublic[] }) {
+/** Type sizes for the two modes: wall text must read at 3 m on a 1080p screen. */
+const SIZE = {
+  desk: { body: "text-sm", item: "text-sm", title: "font-semibold" },
+  wall: {
+    body: "text-3xl",
+    item: "text-3xl leading-snug",
+    title: "text-4xl font-bold",
+  },
+} as const;
+
+type Size = (typeof SIZE)[keyof typeof SIZE];
+
+/** Keeps a wall screen awake where the browser allows it; quietly nothing elsewhere. */
+function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!(active && "wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | undefined;
+    let cancelled = false;
+    const acquire = async () => {
+      try {
+        lock = await navigator.wakeLock.request("screen");
+      } catch {
+        lock = undefined;
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && !cancelled) acquire();
+    };
+    acquire();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      lock?.release().catch(() => undefined);
+    };
+  }, [active]);
+}
+
+function Banner({
+  items,
+  size,
+}: {
+  items: readonly PictureItemPublic[];
+  size: Size;
+}) {
   if (items.length === 0) {
     return (
-      <p className="text-muted-foreground rounded-md border px-4 py-3 text-sm">
+      <p
+        className={`text-muted-foreground rounded-md border px-4 py-3 ${size.body}`}
+      >
         No active warnings
       </p>
     );
@@ -47,8 +95,8 @@ function Banner({ items }: { items: readonly PictureItemPublic[] }) {
           }`}
           key={item.id}
         >
-          <p className="font-semibold">{item.title}</p>
-          <p className="text-muted-foreground text-sm">
+          <p className={size.title}>{item.title}</p>
+          <p className={`text-muted-foreground ${size.body}`}>
             {item.severity}, issued {formatTime(item.occurred_at)}
           </p>
         </li>
@@ -60,23 +108,25 @@ function Banner({ items }: { items: readonly PictureItemPublic[] }) {
 function Section({
   enabled,
   items,
+  size,
   title,
 }: {
   enabled: boolean;
   items: readonly PictureItemPublic[];
+  size: Size;
   title: string;
 }) {
   return (
     <section aria-label={title} className="bg-card rounded-md border p-4">
-      <h2 className="mb-2 font-semibold">{title}</h2>
+      <h2 className={`mb-2 ${size.title}`}>{title}</h2>
       {enabled ? null : (
-        <p className="text-muted-foreground text-sm">Not switched on</p>
+        <p className={`text-muted-foreground ${size.item}`}>Not switched on</p>
       )}
       {enabled && items.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Nothing open</p>
+        <p className={`text-muted-foreground ${size.item}`}>Nothing open</p>
       ) : null}
       {enabled && items.length > 0 ? (
-        <ul className="space-y-1 text-sm">
+        <ul className={`space-y-1 ${size.item}`}>
           {newestFirst(items).map((item) => (
             <li className="flex gap-3" key={item.id}>
               <span className="text-muted-foreground tabular-nums">
@@ -102,7 +152,9 @@ export function NowView({
   initialPicture,
   org,
   pollMs = POLL_MS,
+  wall = false,
 }: NowViewProps) {
+  const size = wall ? SIZE.wall : SIZE.desk;
   const [picture, setPicture] = useState(initialPicture);
   const [lastGood, setLastGood] = useState(() => new Date());
   const [failed, setFailed] = useState(false);
@@ -130,13 +182,40 @@ export function NowView({
     return () => clearInterval(timer);
   }, [refresh, pollMs]);
 
+  useWakeLock(wall);
+
+  // Escape leaves the wall screen: no pointer needed at the screen.
+  useEffect(() => {
+    if (!wall) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape")
+        window.location.assign(`/${encodeURIComponent(org)}`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [wall, org]);
+
   const warnings = warningsSection(picture);
+  const href = wall
+    ? `/${encodeURIComponent(org)}`
+    : `/${encodeURIComponent(org)}?wall=1`;
 
   return (
-    <div className="space-y-4">
+    <div className={wall ? "space-y-6" : "space-y-4"}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p className={`text-muted-foreground ${size.body}`}>
+          Updated {formatTime(lastGood.toISOString())}
+        </p>
+        <a
+          className={`hover:bg-muted ml-auto rounded-md border px-2.5 py-1 ${size.body}`}
+          href={href}
+        >
+          {wall ? "Exit wall screen (Esc)" : "Wall screen"}
+        </a>
+      </div>
       {failed ? (
         <p
-          className="border-warning rounded-md border px-4 py-2 text-sm"
+          className={`border-warning rounded-md border px-4 py-2 ${size.body}`}
           role="alert"
         >
           Could not refresh, showing the picture from{" "}
@@ -145,10 +224,12 @@ export function NowView({
       ) : null}
       {warnings?.enabled ? (
         <div aria-live="polite">
-          <Banner items={warnings.items} />
+          <Banner items={warnings.items} size={size} />
         </div>
       ) : null}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div
+        className={`grid gap-4 ${wall ? "lg:grid-cols-2" : "md:grid-cols-2"}`}
+      >
         {picture.sections
           .filter((s) => s.key !== WARNINGS_SECTION)
           .map((s) => (
@@ -156,11 +237,12 @@ export function NowView({
               enabled={s.enabled}
               items={s.items}
               key={s.key}
+              size={size}
               title={sectionTitle(s.key)}
             />
           ))}
       </div>
-      {choices ? (
+      {choices && !wall ? (
         <QuickActions
           categories={choices.categories}
           initialNotice={initialNotice}
@@ -170,7 +252,7 @@ export function NowView({
         />
       ) : null}
       {warnings && !warnings.enabled ? (
-        <p className="text-muted-foreground text-sm">
+        <p className={`text-muted-foreground ${size.body}`}>
           Aerodrome warnings are not switched on for this organisation.
         </p>
       ) : null}

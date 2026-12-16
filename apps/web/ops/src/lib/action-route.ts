@@ -3,7 +3,8 @@ import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
-import { readBody, wantsJson } from "@/lib/inputs";
+import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
+import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
 import { isSameOrigin } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
@@ -27,8 +28,9 @@ function messageOf(result: ActionResult): string {
 
 /**
  * The shared shape of the two write routes: same-origin only, a signed-in
- * person, a validated body. A script answers JSON; a plain form post (scripts
- * off) gets a redirect back to the Now view with the outcome in the address.
+ * person, a size-capped validated body. A script answers JSON; a plain form
+ * post (scripts off) gets a redirect back to the Now view and a short-lived
+ * flash cookie with the outcome, so a link alone can never show a notice.
  */
 export async function handleAction<S extends z.ZodType>(
   request: Request,
@@ -56,7 +58,14 @@ export async function handleAction<S extends z.ZodType>(
   }
   const { org } = await params;
   const json = wantsJson(request);
-  const parsed = schema.safeParse(await readBody(request));
+  let raw: unknown;
+  try {
+    raw = await readBody(request);
+  } catch (error) {
+    if (!(error instanceof BodyTooLargeError)) throw error;
+    return tooLarge(request, org, form, json);
+  }
+  const parsed = schema.safeParse(raw);
   const result: ActionResult = parsed.success
     ? await run(session.accessToken, org, parsed.data)
     : {
@@ -70,9 +79,40 @@ export async function handleAction<S extends z.ZodType>(
       { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
     );
   }
+  return redirectBack(request, org, form, invalid ? "invalid" : result.kind);
+}
+
+function tooLarge(
+  request: Request,
+  org: string,
+  form: "entry" | "incident",
+  json: boolean
+) {
+  if (json) {
+    return NextResponse.json(
+      { kind: "failed", message: "That was too long to send." },
+      { headers: NO_STORE, status: 413 }
+    );
+  }
+  return redirectBack(request, org, form, "too-large");
+}
+
+/** 303 back to the Now view; the outcome rides in a flash cookie, not the address. */
+function redirectBack(
+  request: Request,
+  org: string,
+  form: "entry" | "incident",
+  code: string
+) {
   const target = new URL(`/${encodeURIComponent(org)}`, request.url);
-  // Fixed codes only: the page words them, so the address cannot carry text.
-  target.searchParams.set("result", invalid ? "invalid" : result.kind);
-  target.searchParams.set("form", form);
-  return NextResponse.redirect(target, 303);
+  const response = NextResponse.redirect(target, 303);
+  response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
+    httpOnly: false,
+    maxAge: FLASH_MAX_AGE,
+    path: target.pathname,
+    sameSite: "lax",
+    secure: target.protocol === "https:",
+  });
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 }

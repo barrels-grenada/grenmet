@@ -26,12 +26,52 @@ export const incidentFormSchema = z.object({
     .transform((v) => v === true || v === "true" || v === "on"),
 });
 
-/** A JSON body, or a plain HTML form post (scripts off), as a flat object. */
+/** Largest body a write route reads. The biggest valid form is about 50 KB of text. */
+export const MAX_BODY_BYTES = 64 * 1024;
+
+export class BodyTooLargeError extends Error {
+  constructor() {
+    super("Request body too large");
+    this.name = "BodyTooLargeError";
+  }
+}
+
+/** The body as text, stopping at the cap so a huge post is never held in memory. */
+async function readCapped(request: Request): Promise<string> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    throw new BodyTooLargeError();
+  }
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new BodyTooLargeError();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+/**
+ * A JSON body, or a plain HTML form post (scripts off), as a flat object.
+ * Throws `BodyTooLargeError` past `MAX_BODY_BYTES`; any other unreadable body is null.
+ */
 export async function readBody(request: Request): Promise<unknown> {
   const type = request.headers.get("content-type") ?? "";
+  const text = await readCapped(request);
   try {
-    if (type.includes("application/json")) return await request.json();
-    const form = await request.formData();
+    if (type.includes("application/json")) return JSON.parse(text);
+    const form = await new Response(text, {
+      headers: { "content-type": type },
+    }).formData();
     return Object.fromEntries(
       [...form.entries()].filter(([, v]) => typeof v === "string")
     );

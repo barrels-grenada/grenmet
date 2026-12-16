@@ -622,6 +622,17 @@ The public CAP alert hub plus the staff warning desk under `/desk`. No database.
 | `NEXT_PUBLIC_SITE_URL` | Canonical address for absolute links (run time; default `http://localhost:3010`) |
 | `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` / `NEXT_PUBLIC_RELEASE` | Optional server-side error reporting. No client SDK and no analytics, to keep pages light |
 
+### ops (`apps/web/ops/.env.local`)
+
+Operations picture desk (staff scope; sign-in through the Barrels auth app). No database; it calls the `/org/*` routes with the person's token. Not yet in the Docker release set.
+
+| Variable | Purpose |
+|---|---|
+| `AUTH_API_URL` / `AUTH_API_V1_STR` / `AUTH_APP_URL` | FastAPI base URL, API prefix and the Barrels sign-in app |
+| `OPS_SESSION_COOKIE_NAME` | Host-only session cookie (default `ops_session`) |
+| `OPS_SSO_CLIENT_SECRET` | Same value as the API's (32+ characters, different from every other app's); without it `/auth/callback` returns 503 and nobody can sign in |
+| `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | Worker only: the visitor-address pair, so the API keys the sign-in hand-off limit on the visitor and not on shared proxy addresses |
+
 ### gmsdash (`apps/web/gmsdash/.env.local`)
 
 GMS Dashboard (model meteograms for entitled organisations). No database; it calls the `/models/*` routes with the person's app-scoped token.

@@ -50,16 +50,13 @@ async def test_the_author_can_check_and_issue_their_own_warning_when_off(
         f"{url}/check", headers=headers, json={"revision": 1}
     )
     assert checked.status_code == 200, checked.text
-    # Self-issue waits for the contract migration: a clear 409, not a 500.
     issued = await async_client.post(f"{url}/issue", headers=headers)
-    assert issued.status_code == 409, issued.text
-    assert "follow-up" in issued.json()["detail"]
+    assert issued.status_code == 200, issued.text
     row = await db_async.scalar(
         select(AviationWarning).where(AviationWarning.id == made.json()["id"])
     )
     assert row is not None
-    assert row.drafted_by == row.checked_by == world.owner.id
-    assert row.issued_by is None
+    assert row.drafted_by == row.checked_by == row.issued_by == world.owner.id
 
 
 async def test_the_author_can_check_and_issue_their_own_taf_when_off(
@@ -75,12 +72,10 @@ async def test_the_author_can_check_and_issue_their_own_taf_when_off(
     )
     assert checked.status_code == 200, checked.text
     issued = await async_client.post(f"{url}/issue", headers=headers)
-    assert issued.status_code == 409, issued.text
-    assert "follow-up" in issued.json()["detail"]
+    assert issued.status_code == 200, issued.text
     row = await db_async.scalar(select(Taf).where(Taf.id == made.json()["id"]))
     assert row is not None
-    assert row.drafted_by == row.checked_by == world.owner.id
-    assert row.issued_by is None
+    assert row.drafted_by == row.checked_by == row.issued_by == world.owner.id
 
 
 async def test_when_on_the_two_person_rule_holds(

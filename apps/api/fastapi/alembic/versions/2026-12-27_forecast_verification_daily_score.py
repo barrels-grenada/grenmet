@@ -5,7 +5,7 @@ station and Grenada day: the forecast matched, the approved observation and the
 errors.
 
 Revision ID: forecastverification20261224
-Revises: eventsscanfollowups20261223
+Revises: capdissemination20261226
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "forecastverification20261224"
-down_revision = "aviationmetbriefing20261225"
+down_revision = "capdissemination20261226"
 branch_labels = None
 depends_on = None
 

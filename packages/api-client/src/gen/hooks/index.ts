@@ -765,25 +765,50 @@ export {
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
 export {
+  aviationmetAmendTafMutationKey,
+  aviationmetAmendTafMutationOptions,
+  useAviationmetAmendTaf,
+} from "./useAviationmetAmendTaf.js";
+export {
   aviationmetAmendWarningMutationKey,
   aviationmetAmendWarningMutationOptions,
   useAviationmetAmendWarning,
 } from "./useAviationmetAmendWarning.js";
+export {
+  aviationmetCancelTafMutationKey,
+  aviationmetCancelTafMutationOptions,
+  useAviationmetCancelTaf,
+} from "./useAviationmetCancelTaf.js";
 export {
   aviationmetCancelWarningMutationKey,
   aviationmetCancelWarningMutationOptions,
   useAviationmetCancelWarning,
 } from "./useAviationmetCancelWarning.js";
 export {
+  aviationmetCheckTafMutationKey,
+  aviationmetCheckTafMutationOptions,
+  useAviationmetCheckTaf,
+} from "./useAviationmetCheckTaf.js";
+export {
   aviationmetCheckWarningMutationKey,
   aviationmetCheckWarningMutationOptions,
   useAviationmetCheckWarning,
 } from "./useAviationmetCheckWarning.js";
 export {
+  aviationmetCreateTafMutationKey,
+  aviationmetCreateTafMutationOptions,
+  useAviationmetCreateTaf,
+} from "./useAviationmetCreateTaf.js";
+export {
   aviationmetCreateWarningMutationKey,
   aviationmetCreateWarningMutationOptions,
   useAviationmetCreateWarning,
 } from "./useAviationmetCreateWarning.js";
+export {
+  aviationmetDiscardTafMutationKey,
+  aviationmetDiscardTafMutationOptions,
+  useAviationmetDiscardTaf,
+} from "./useAviationmetDiscardTaf.js";
 export {
   aviationmetDiscardWarningMutationKey,
   aviationmetDiscardWarningMutationOptions,
@@ -795,6 +820,12 @@ export {
   aviationmetGetMyAccessQueryOptions,
   useAviationmetGetMyAccess,
 } from "./useAviationmetGetMyAccess.js";
+export type { AviationmetGetTafQueryKey } from "./useAviationmetGetTaf.js";
+export {
+  aviationmetGetTafQueryKey,
+  aviationmetGetTafQueryOptions,
+  useAviationmetGetTaf,
+} from "./useAviationmetGetTaf.js";
 export type { AviationmetGetWarningQueryKey } from "./useAviationmetGetWarning.js";
 export {
   aviationmetGetWarningQueryKey,
@@ -802,16 +833,32 @@ export {
   useAviationmetGetWarning,
 } from "./useAviationmetGetWarning.js";
 export {
+  aviationmetIssueTafMutationKey,
+  aviationmetIssueTafMutationOptions,
+  useAviationmetIssueTaf,
+} from "./useAviationmetIssueTaf.js";
+export {
   aviationmetIssueWarningMutationKey,
   aviationmetIssueWarningMutationOptions,
   useAviationmetIssueWarning,
 } from "./useAviationmetIssueWarning.js";
+export type { AviationmetListTafsQueryKey } from "./useAviationmetListTafs.js";
+export {
+  aviationmetListTafsQueryKey,
+  aviationmetListTafsQueryOptions,
+  useAviationmetListTafs,
+} from "./useAviationmetListTafs.js";
 export type { AviationmetListWarningsQueryKey } from "./useAviationmetListWarnings.js";
 export {
   aviationmetListWarningsQueryKey,
   aviationmetListWarningsQueryOptions,
   useAviationmetListWarnings,
 } from "./useAviationmetListWarnings.js";
+export {
+  aviationmetUpdateTafMutationKey,
+  aviationmetUpdateTafMutationOptions,
+  useAviationmetUpdateTaf,
+} from "./useAviationmetUpdateTaf.js";
 export {
   aviationmetUpdateWarningMutationKey,
   aviationmetUpdateWarningMutationOptions,

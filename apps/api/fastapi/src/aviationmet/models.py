@@ -1,7 +1,8 @@
 """Aviation met tables (ADR-0079, main database, ``aviationmet`` schema).
 
 ``warning`` is one aerodrome or wind-shear warning as structured data;
-``transmission`` is the log of each send. User ids carry no foreign key.
+``transmission`` is the log of each send; ``taf`` is one TAF message (original,
+amendment or cancellation, #4101). User ids carry no foreign key.
 Datetimes are naive UTC.
 """
 
@@ -9,9 +10,11 @@ import secrets
 import uuid
 from datetime import date, datetime
 from enum import Enum
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
@@ -209,3 +212,103 @@ class Transmission(Base):
     sent_at: Mapped[datetime] = mapped_column(default=utc_now)
     result: Mapped[str] = mapped_column(String(20))
     detail: Mapped[str | None] = mapped_column(String(300))
+
+
+class TafStatus(str, Enum):
+    DRAFT = "draft"
+    CHECKED = "checked"
+    ISSUED = "issued"
+    #: An issued TAF withdrawn by a CNL message.
+    CANCELLED = "cancelled"
+    #: An issued TAF replaced by an issued AMD.
+    SUPERSEDED = "superseded"
+    #: A draft its drafter set aside.
+    DISCARDED = "discarded"
+
+
+class TafMessageType(str, Enum):
+    ORIGINAL = "TAF"
+    AMENDMENT = "AMD"
+    CANCELLATION = "CNL"
+
+
+def new_taf_id() -> str:
+    return f"taf_{secrets.token_hex(8)}"
+
+
+class Taf(Base):
+    """One TAF message. An AMD or CNL is its own row that points at the TAF it
+    replaces or withdraws (``supersedes_id``), so every message stays archived with
+    its author, checker, issuer and times. Datetimes are naive UTC."""
+
+    __tablename__ = "taf"
+    __table_args__ = (
+        sa.CheckConstraint(f"status IN ({_values(TafStatus)})", name="status"),
+        sa.CheckConstraint(
+            f"message_type IN ({_values(TafMessageType)})", name="message_type"
+        ),
+        sa.CheckConstraint("char_length(aerodrome) = 4", name="aerodrome"),
+        sa.CheckConstraint("valid_to > valid_from", name="validity"),
+        sa.CheckConstraint(
+            "(message_type = 'TAF') = (supersedes_id IS NULL)", name="supersedes_type"
+        ),
+        sa.CheckConstraint(
+            "supersedes_id IS NULL OR supersedes_id <> id", name="supersedes_other"
+        ),
+        sa.CheckConstraint(
+            "status <> 'draft' OR (checked_by IS NULL AND issued_by IS NULL)",
+            name="draft_unsigned",
+        ),
+        sa.CheckConstraint(
+            "issued_by IS NULL OR issued_by <> checked_by", name="two_person"
+        ),
+        sa.Index("taf_organisation_status_idx", "organisation_id", "status"),
+        sa.Index(
+            "taf_aerodrome_issued_idx", "organisation_id", "aerodrome", "issued_at"
+        ),
+        # One open amendment (a draft or checked AMD) per issued TAF.
+        sa.Index(
+            "taf_one_open_amendment",
+            "supersedes_id",
+            unique=True,
+            postgresql_where=sa.text(
+                "message_type = 'AMD' AND status IN ('draft', 'checked')"
+            ),
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True, default=new_taf_id)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    message_type: Mapped[str] = mapped_column(
+        String(3), default=TafMessageType.ORIGINAL.value
+    )
+    #: ICAO location indicator, upper case.
+    aerodrome: Mapped[str] = mapped_column(String(4))
+    valid_from: Mapped[datetime]
+    valid_to: Mapped[datetime]
+    #: The validated forecast (``schemas_taf.TafForecast``); empty for a CNL.
+    forecast: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default=TafStatus.DRAFT.value)
+    #: The issued TAF this AMD amends or CNL withdraws.
+    supersedes_id: Mapped[str | None] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.taf.id", ondelete="RESTRICT")
+    )
+    #: Why an AMD or CNL was made.
+    reason: Mapped[str | None] = mapped_column(String(300))
+    #: What an AMD changed against the TAF it amends, recorded at issue.
+    delta: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    revision: Mapped[int] = mapped_column(default=1)
+    drafted_by: Mapped[uuid.UUID]
+    checked_by: Mapped[uuid.UUID | None]
+    checked_at: Mapped[datetime | None]
+    issued_by: Mapped[uuid.UUID | None]
+    issued_at: Mapped[datetime | None]
+    #: Minutes from issue to the start of validity (negative when issued late).
+    lead_time_minutes: Mapped[int | None]
+    #: The text as issued, kept.
+    issued_text: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)

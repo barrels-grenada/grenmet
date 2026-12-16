@@ -1,0 +1,70 @@
+"""The text form of a TAF (Annex 3 Appendix 5), written from the stored data.
+
+Times are UTC. ``issued_at`` is the origin time of an issued message; a draft
+shows the time it is rendered.
+"""
+
+from datetime import datetime
+
+from .models import Taf, TafMessageType
+from .schemas_taf import CloudLayer, TafChange, TafForecast, TafGroup
+
+
+def _day_hour(moment: datetime) -> str:
+    return f"{moment:%d%H}"
+
+
+def _wind(group: TafGroup) -> str | None:
+    if group.wind_speed_kt is None:
+        return None
+    direction = (
+        "VRB" if group.wind_direction_deg is None else f"{group.wind_direction_deg:03d}"
+    )
+    gust = f"G{group.gust_kt:02d}" if group.gust_kt is not None else ""
+    return f"{direction}{group.wind_speed_kt:02d}{gust}KT"
+
+
+def _cloud(layer: CloudLayer) -> str:
+    kind = layer.cloud_type.value if layer.cloud_type else ""
+    return f"{layer.amount.value}{layer.height_ft // 100:03d}{kind}"
+
+
+def _group(group: TafGroup) -> list[str]:
+    parts = [_wind(group)]
+    if group.cavok:
+        parts.append("CAVOK")
+    elif group.visibility_m is not None:
+        parts.append(f"{group.visibility_m:04d}")
+    parts.extend(group.weather)
+    parts.extend(_cloud(layer) for layer in group.clouds)
+    return [part for part in parts if part]
+
+
+def _change(change: TafChange) -> list[str]:
+    start = _day_hour(change.from_time)
+    if change.indicator.value == "FM":
+        lead = f"FM{change.from_time:%d%H%M}"
+    else:
+        end = _day_hour(change.to_time) if change.to_time else start
+        lead = f"{change.indicator.value} {start}/{end}"
+    return [lead, *_group(change)]
+
+
+def render_forecast(forecast: TafForecast) -> list[str]:
+    parts = _group(forecast.base)
+    for change in forecast.changes:
+        parts.extend(_change(change))
+    return parts
+
+
+def render_taf(taf: Taf, *, now: datetime) -> str:
+    origin = taf.issued_at or now
+    period = f"{_day_hour(taf.valid_from)}/{_day_hour(taf.valid_to)}"
+    head = ["TAF"]
+    if taf.message_type != TafMessageType.ORIGINAL.value:
+        head.append(taf.message_type)
+    head += [taf.aerodrome, f"{origin:%d%H%M}Z", period]
+    if taf.message_type == TafMessageType.CANCELLATION.value:
+        return " ".join([*head, "CNL"]) + "="
+    forecast = TafForecast.model_validate(taf.forecast)
+    return " ".join([*head, *render_forecast(forecast)]) + "="

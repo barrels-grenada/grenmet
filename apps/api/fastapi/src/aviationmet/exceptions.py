@@ -20,3 +20,8 @@ class SecondPersonError(AppException):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, status.HTTP_403_FORBIDDEN)
+
+
+class TafNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("TAF not found", status.HTTP_404_NOT_FOUND)

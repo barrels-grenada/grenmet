@@ -9,7 +9,8 @@ Port **3013** (`docs/ports.md`), host `gmsdash.${BASE_DOMAIN}` on the DigitalOce
 ## Boundary
 
 - Every page carries "raw model guidance, not an official GMS forecast". Never imply an official forecast or warning. ECMWF attribution (CC-BY-4.0) comes from the API and is shown under each meteogram.
-- Server Components only. Charts are server-rendered SVG (`src/components/meteogram-chart.tsx`, geometry in `src/lib/chart.ts`); no chart library and no client JS beyond Next itself. Selectors are a plain GET form.
+- Signed-in pages sit in the shared dashboard shell (`src/components/shell`: `@barrelsgd/ui` sidebar + header, as gaa-admin/account; nav in `nav-items.ts`); signed-out visitors see only the public explainer at `/` with the plain header. Frame every product: `OfficialProduct` (issuer, issue/valid time; official GMS or another service's product, shown with its issuer) and `ModelGuidance` (fixed "Model guidance, not an official forecast" label; the meteogram uses it). Never put model output in `OfficialProduct`.
+- Server Components except the sidebar nav (`app-nav.tsx`, the shell's only client component). Charts are server-rendered SVG (`src/components/meteogram-chart.tsx`, geometry in `src/lib/chart.ts`); no chart library. Selectors are a plain GET form.
 - Backend logic stays in FastAPI. This app validates, proxies and renders. `src/lib/api.ts` calls `/models/*` itself (not `authApiFetch`) because those routes need the `X-Barrels-Organisation` header; responses are parsed with Zod schemas from `@barrelsgd/api-client`.
 - Pages: `/` (public: what it is, how access works, your organisations), `/meteogram?org=&point=&model=`, `/access?org=` (entitlement status, request form for organisation owners/admins). `/signin`, `/auth/*`, `/runtime-env.js` (public settings read per request, so one image serves every environment) and `/api/health` are plumbing.
 

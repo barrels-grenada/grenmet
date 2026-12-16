@@ -57,7 +57,7 @@
 - `qc._store_encodings` builds both in the same register transaction as the acceptance and stores them on the row; nothing is sent there. An encoder failure is kept in the record's `errors` and never blocks acceptance.
 - BUFR (`bufr.py`, template `Surface-RA-IV-100`, column `bufr`): the wis2box CSV (`encode.wis2_row`) is converted with `csv2bufr`, the message is decoded with ecCodes, and each element is compared with the observation's decoded SI values (not with the CSV). The record (`template`, `base64`, `checks`, `valid`, `errors`) is valid only when every element matches. `sends.load_sendable` refuses WIS2 and email while it is not valid (409).
 - Reviewer override: `POST /observations/{id}/bufr-override` (requires `eregister.bufr.override`; the observer of the observation, or of any observation it corrects, is refused; a reason of 10 to 500 characters). It lets a failed check send for that exact record only: the stored `record_sha256` must match the record's digest, so any re-encoding or correction ends it. It never changes the message or its validity.
-- IWXXM 2025-2 METAR/SPECI (`iwxxm.py`, checked against the XSD bundle, column `iwxxm`) is built the same way. It is stored for the record and never gates sends.
+- IWXXM 2025-2 METAR/SPECI (`iwxxm.py`, checked against the XSD bundle and then the WMO Schematron rules through SaxonC-HE in `iwxxm_schematron.py`, column `iwxxm`; `schematron` is `passed`, `failed` or `not_run`) is built the same way. It is stored for the record and never gates sends.
 
 ## QC (accept, reject, reopen)
 

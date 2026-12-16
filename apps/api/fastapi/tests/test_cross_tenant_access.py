@@ -1134,7 +1134,11 @@ async def aviationmet_checked(w: World) -> Params:
 
 
 def _taf_body() -> dict[str, Any]:
-    start = (datetime.now(UTC) + timedelta(hours=1)).replace(microsecond=0)
+    # A routine TAF starts at 00, 06, 12 or 18Z (the check refuses any other hour).
+    soon = datetime.now(UTC) + timedelta(minutes=1)
+    start = soon.replace(hour=soon.hour // 6 * 6, minute=0, second=0, microsecond=0)
+    if start < soon:
+        start += timedelta(hours=6)
     return {
         "aerodrome": "TGPY",
         "valid_from": start.isoformat(),

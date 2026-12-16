@@ -20,8 +20,15 @@ pytestmark = pytest.mark.asyncio
 TAFS = f"{API}/tafs"
 
 
+def _routine_start() -> datetime:
+    """The next 00, 06, 12 or 18Z at least a minute ahead."""
+    now = utc_now() + timedelta(minutes=1)
+    start = now.replace(hour=now.hour // 6 * 6, minute=0, second=0, microsecond=0)
+    return start if start >= now else start + timedelta(hours=6)
+
+
 def _body(**changes: object) -> dict[str, Any]:
-    start = (utc_now() + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
+    start = _routine_start()
     end = start + timedelta(hours=24)
     body: dict[str, Any] = {
         "aerodrome": "tgpy",
@@ -115,8 +122,8 @@ async def test_full_lifecycle_records_authorship_and_lead_time(
     assert body["status"] == "issued"
     assert body["issued_by"] == str(world.forecaster.id)
     assert body["issued_at"] is not None
-    # Drafted to start about an hour from now: the lead time is just under 60 minutes.
-    assert 0 < body["lead_time_minutes"] <= 60
+    # Drafted for the next routine start, at most six hours away.
+    assert 0 <= body["lead_time_minutes"] <= 360
     assert (
         body["text"]
         == (
@@ -378,7 +385,7 @@ async def test_validation_refuses_bad_forecasts(
 ) -> None:
     world = await _world(db_async)
     h = world.h(world.forecaster)
-    start = utc_now() + timedelta(hours=1)
+    start = _routine_start()
 
     def times(hours: int) -> dict[str, str]:
         return {
@@ -557,3 +564,123 @@ async def test_database_refuses_a_checked_taf_without_a_checker(
     with pytest.raises(IntegrityError):
         await db_async.flush()
     await db_async.rollback()
+
+
+def _window(start: datetime, hours: int = 24) -> dict[str, Any]:
+    return {
+        "forecast": {**_body()["forecast"], "changes": []},
+        "valid_from": start.isoformat() + "Z",
+        "valid_to": (start + timedelta(hours=hours)).isoformat() + "Z",
+    }
+
+
+async def test_check_refuses_a_start_hour_off_the_routine_schedule(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    # Valid as a draft (24 h, in the future) but 03Z is not a TAF start.
+    start = _routine_start() + timedelta(hours=3)
+    draft = await _draft(async_client, world, **_window(start))
+    refused = await _check(async_client, world, draft["id"])
+    assert refused.status_code == 422, refused.text
+    assert "00, 06, 12 or 18Z" in refused.text
+    # Minutes past the hour are refused too.
+    odd = await _draft(
+        async_client, world, **_window(_routine_start() + timedelta(minutes=30))
+    )
+    assert (await _check(async_client, world, odd["id"])).status_code == 422
+
+
+async def test_check_refuses_a_period_that_is_not_24_hours(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    for hours in (6, 12, 30):
+        body = _body(**_window(_routine_start(), hours))
+        made = await async_client.post(
+            TAFS, headers=world.h(world.forecaster), json=body
+        )
+        assert made.status_code == 201, made.text
+        refused = await _check(async_client, world, made.json()["id"])
+        assert refused.status_code == 422, refused.text
+        assert "24 hours" in refused.text
+
+
+async def test_an_amd_keeps_the_original_validity_end(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    amd = (
+        await async_client.post(
+            f"{TAFS}/{original}/amend",
+            headers=world.h(world.forecaster),
+            json={"reason": "Wind change"},
+        )
+    ).json()
+    # The AMD starts mid-period (not on a routine hour) and is still accepted.
+    assert (await _check(async_client, world, amd["id"])).status_code == 200
+
+
+async def test_an_amd_with_a_moved_validity_end_is_refused_at_check(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    amd = (
+        await async_client.post(
+            f"{TAFS}/{original}/amend",
+            headers=world.h(world.forecaster),
+            json={"reason": "Wind change"},
+        )
+    ).json()
+    shorter = _body()
+    shorter["valid_from"] = amd["valid_from"]
+    shorter["valid_to"] = (
+        datetime.fromisoformat(amd["valid_to"]) - timedelta(hours=2)
+    ).isoformat()
+    shorter["forecast"]["changes"] = []
+    edit = await async_client.put(
+        f"{TAFS}/{amd['id']}", headers=world.h(world.forecaster), json=shorter
+    )
+    assert edit.status_code == 200, edit.text
+    refused = await _check(async_client, world, amd["id"], revision=2)
+    assert refused.status_code == 422, refused.text
+    assert "validity end" in refused.text
+
+
+async def test_next_window_names_the_next_issue_and_validity(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    response = await async_client.get(
+        f"{TAFS}/next-window", headers=world.h(world.checker)
+    )
+    assert response.status_code == 200, response.text
+    window = response.json()
+    start = datetime.fromisoformat(window["valid_from"])
+    issue = datetime.fromisoformat(window["issue_at"])
+    assert start.hour in (0, 6, 12, 18)
+    assert start - issue == timedelta(hours=2)
+    assert datetime.fromisoformat(window["valid_to"]) - start == timedelta(hours=24)
+    assert issue.replace(tzinfo=None) >= utc_now() - timedelta(minutes=1)
+
+
+@pytest.mark.parametrize(
+    ("now", "issue_at", "valid_from"),
+    [
+        ("2026-12-16T09:59:00", "2026-12-16T10:00:00", "2026-12-16T12:00:00"),
+        ("2026-12-16T10:00:00", "2026-12-16T10:00:00", "2026-12-16T12:00:00"),
+        ("2026-12-16T10:01:00", "2026-12-16T16:00:00", "2026-12-16T18:00:00"),
+        ("2026-12-16T21:00:00", "2026-12-16T22:00:00", "2026-12-17T00:00:00"),
+        ("2026-12-16T23:00:00", "2026-12-17T04:00:00", "2026-12-17T06:00:00"),
+    ],
+)
+def test_next_window_arithmetic(now: str, issue_at: str, valid_from: str) -> None:
+    from datetime import UTC
+
+    from src.aviationmet.taf_schedule import next_window
+
+    window = next_window(datetime.fromisoformat(now).replace(tzinfo=UTC))
+    assert window["issue_at"].replace(tzinfo=None).isoformat() == issue_at
+    assert window["valid_from"].replace(tzinfo=None).isoformat() == valid_from

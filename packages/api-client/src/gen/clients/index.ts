@@ -160,6 +160,7 @@ export { aviationmetIssueTaf } from "./aviationmetIssueTaf.js";
 export { aviationmetIssueWarning } from "./aviationmetIssueWarning.js";
 export { aviationmetListTafs } from "./aviationmetListTafs.js";
 export { aviationmetListWarnings } from "./aviationmetListWarnings.js";
+export { aviationmetNextTafWindow } from "./aviationmetNextTafWindow.js";
 export { aviationmetUpdateTaf } from "./aviationmetUpdateTaf.js";
 export { aviationmetUpdateWarning } from "./aviationmetUpdateWarning.js";
 export { billingCreateAppSubscriptionCheckout } from "./billingCreateAppSubscriptionCheckout.js";

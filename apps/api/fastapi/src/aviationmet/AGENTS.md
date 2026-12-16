@@ -58,11 +58,15 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - Table `taf` (`Taf`), one row per message: `TAF`, `AMD` (draft copy with `supersedes_id`
   and a required `reason`) or `CNL` (born issued, `supersedes_id` names the TAF it withdraws).
   Routes `/aviationmet/org/tafs` in `taf_router.py`; logic in `service_taf.py`; text in
-  `rendering_taf.py`; bodies in `schemas_taf.py` (structured base and change groups, 6 to 30 h).
+  `rendering_taf.py`; bodies in `schemas_taf.py` (structured base and change groups; drafts 6 to 30 h).
 - Keys `aviationmet.tafs.{read,write,check,issue,amend,cancel}`. Same two-person rule as
   warnings (`transitions.py` `*_taf`; DB refuses `issued_by = checked_by`). Every bundle holding
   `tafs.issue` also holds `amend` and `cancel`; a bundle holding `check` never holds `issue`
   (a test enforces both).
+- **Routine validity** (`taf_schedule.py`, owner 16 Dec): the check refuses a TAF that is not valid
+  for exactly 24 h from 00, 06, 12 or 18Z (issue times 22, 04, 10, 16Z, two hours before). An AMD
+  keeps the original's validity end and never starts before it (it starts mid-period, so the start
+  rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next issue time and validity.
 - Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. No expiry job, no integration events, no IWXXM yet.

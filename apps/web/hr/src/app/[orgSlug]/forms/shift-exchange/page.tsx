@@ -96,7 +96,7 @@ async function renderBody(
     return (
       <p className="text-muted-foreground">
         Your employment record has no department yet, so you cannot file an
-        absentee report. Ask HR to add one.
+        shift exchange. Ask HR to add one.
       </p>
     );
   }

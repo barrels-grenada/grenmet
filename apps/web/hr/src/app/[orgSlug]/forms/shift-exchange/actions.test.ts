@@ -31,7 +31,6 @@ const NO_RECORD_RE = /no current employment record/u;
 const TRY_AGAIN_RE = /Try again/u;
 const VALID = {
   counterpart_user_id: COLLEAGUE,
-  swap_type: "TEMPORARY",
   source_date: "2026-12-20",
   source_shift_code: "D",
   target_date: "2026-12-22",
@@ -102,13 +101,10 @@ describe("fileShiftExchangeAction", () => {
     expect(submitShiftExchange).toHaveBeenCalledWith("tok-1", {
       counterpartUserId: COLLEAGUE,
       departmentId: "dept-1",
-      effectiveDate: "",
       reason: "Family event",
-      restorationDate: "",
       signatureVersion: VERSION,
       sourceDate: "2026-12-20",
       sourceShiftCode: "D",
-      swapType: "TEMPORARY",
       targetDate: "2026-12-22",
       targetShiftCode: "N",
     });
@@ -136,18 +132,9 @@ describe("fileShiftExchangeAction", () => {
         { ...VALID, counterpart_user_id: SELF },
         "Choose a colleague, not yourself.",
       ],
-      [{ ...VALID, swap_type: "FOREVER" }, "Choose a type of exchange."],
       [
         { ...VALID, source_date: "" },
         "Enter both duty days as real calendar days.",
-      ],
-      [
-        {
-          ...VALID,
-          effective_date: "2026-12-25",
-          restoration_date: "2026-12-24",
-        },
-        "The restoration day cannot be before the effective day.",
       ],
       [{ ...VALID, target_shift_code: "" }, "Enter both shift codes."],
       [

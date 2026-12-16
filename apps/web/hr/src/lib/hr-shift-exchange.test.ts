@@ -41,13 +41,10 @@ const CREATED = {
 const FIELDS = {
   counterpartUserId: COLLEAGUE,
   departmentId: "dept-1",
-  effectiveDate: "",
   reason: "",
-  restorationDate: "",
   signatureVersion: VERSION,
   sourceDate: "2026-12-20",
   sourceShiftCode: "D",
-  swapType: "TEMPORARY" as const,
   targetDate: "2026-12-22",
   targetShiftCode: "N",
 };
@@ -81,7 +78,7 @@ function problem(status: number, detail = "No") {
 }
 
 describe("submitShiftExchange", () => {
-  it("files a submitted exchange with the signature version and no co-approvers", async () => {
+  it("files a temporary, submitted exchange with the signature version and no co-approvers", async () => {
     const outcome = await submitShiftExchange("tok-1", FIELDS);
 
     expect(outcome).toMatchObject({ ok: true, request: { id: CREATED.id } });
@@ -102,22 +99,6 @@ describe("submitShiftExchange", () => {
       as_draft: false,
     });
     expect(bodies[0]).not.toHaveProperty("requesting_user_id");
-  });
-
-  it("sends the optional days and reason when given", async () => {
-    await submitShiftExchange("tok-1", {
-      ...FIELDS,
-      effectiveDate: "2026-12-20",
-      reason: "Family event",
-      restorationDate: "2027-01-03",
-      swapType: "PERMANENT",
-    });
-    expect(bodies[0]).toMatchObject({
-      swap_type: "PERMANENT",
-      effective_date: "2026-12-20",
-      restoration_date: "2027-01-03",
-      reason: "Family event",
-    });
   });
 
   it("passes the API's reason through for a refusal, without reporting", async () => {

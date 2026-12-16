@@ -1,6 +1,5 @@
 "use server";
 
-import { swapTypeSchema } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
@@ -43,18 +42,11 @@ function readExchange(
   if (counterpartUserId === selfUserId) {
     return { ok: false, message: "Choose a colleague, not yourself." };
   }
-  const swapType = swapTypeSchema.safeParse(text(data, "swap_type"));
-  if (!swapType.success) {
-    return { ok: false, message: "Choose a type of exchange." };
-  }
   const input: ExchangeInput = {
     counterpartUserId,
-    effectiveDate: text(data, "effective_date"),
     reason: text(data, "reason"),
-    restorationDate: text(data, "restoration_date"),
     sourceDate: text(data, "source_date"),
     sourceShiftCode: text(data, "source_shift_code"),
-    swapType: swapType.data,
     targetDate: text(data, "target_date"),
     targetShiftCode: text(data, "target_shift_code"),
   };

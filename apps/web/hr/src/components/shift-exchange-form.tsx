@@ -13,8 +13,6 @@ import {
   SHIFT_EXCHANGE_IDLE,
   SHIFT_EXCHANGE_REASON_MAX_LENGTH,
   type ShiftExchangeState,
-  SWAP_TYPE_LABELS,
-  SWAP_TYPES,
 } from "@/lib/shift-exchange-state";
 import { type SignatureChoice, SignatureField } from "./leave-request-form";
 
@@ -69,8 +67,6 @@ export function ShiftExchangeForm({
   function check(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget);
     const found = checkShiftExchangeFields({
-      effectiveDate: String(data.get("effective_date") ?? ""),
-      restorationDate: String(data.get("restoration_date") ?? ""),
       sourceDate: String(data.get("source_date") ?? ""),
       targetDate: String(data.get("target_date") ?? ""),
     });
@@ -114,22 +110,6 @@ export function ShiftExchangeForm({
           {colleagues.map((colleague) => (
             <option key={colleague.userId} value={colleague.userId}>
               {colleague.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1" htmlFor={`${id}-type`}>
-        Type of exchange
-        <select
-          className={FIELD_CLASS}
-          defaultValue="TEMPORARY"
-          id={`${id}-type`}
-          name="swap_type"
-          required
-        >
-          {SWAP_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {SWAP_TYPE_LABELS[type]}
             </option>
           ))}
         </select>
@@ -178,16 +158,6 @@ export function ShiftExchangeForm({
           />
         </label>
       </fieldset>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1" htmlFor={`${id}-effective`}>
-          Takes effect (optional)
-          <Input id={`${id}-effective`} name="effective_date" type="date" />
-        </label>
-        <label className="grid gap-1" htmlFor={`${id}-restoration`}>
-          Swap back on (optional)
-          <Input id={`${id}-restoration`} name="restoration_date" type="date" />
-        </label>
-      </div>
       <label className="grid gap-1" htmlFor={`${id}-reason`}>
         Reason (optional)
         <textarea

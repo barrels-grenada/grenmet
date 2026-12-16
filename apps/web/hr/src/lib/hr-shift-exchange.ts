@@ -3,7 +3,6 @@ import "server-only";
 import {
   hrCreateShiftSwapStatus201Schema,
   type ShiftSwapRequestPublic,
-  type SwapType,
   shiftSwapRequestCreateSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
@@ -25,14 +24,11 @@ export interface ShiftExchangeFields {
   counterpartUserId: string;
   /** From the person's own employment read, never from the form. */
   departmentId: string;
-  effectiveDate: string;
   reason: string;
-  restorationDate: string;
   /** The saved signature version the person saw and agreed to apply. */
   signatureVersion: string;
   sourceDate: string;
   sourceShiftCode: string;
-  swapType: SwapType;
   targetDate: string;
   targetShiftCode: string;
 }
@@ -54,13 +50,13 @@ export async function submitShiftExchange(
     const parsed = shiftSwapRequestCreateSchema.safeParse({
       counterpart_user_id: fields.counterpartUserId,
       department_id: fields.departmentId,
-      swap_type: fields.swapType,
+      swap_type: "TEMPORARY",
       source_date: fields.sourceDate,
       source_shift_code: fields.sourceShiftCode,
       target_date: fields.targetDate,
       target_shift_code: fields.targetShiftCode,
-      effective_date: fields.effectiveDate || null,
-      restoration_date: fields.restorationDate || null,
+      effective_date: null,
+      restoration_date: null,
       reason: fields.reason || null,
       co_approver_user_ids: [],
       signature_version: fields.signatureVersion,

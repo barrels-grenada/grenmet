@@ -136,3 +136,19 @@ async def test_falls_back_to_ingest_token_until_receiver_token_is_set(
     ok = await async_client.post(URL, json=BODY, headers=INGEST_HEADERS)
     assert ok.status_code == 200
     assert (await async_client.post(URL, json=BODY, headers=HEADERS)).status_code == 401
+
+
+async def test_fallback_logs_one_warning_without_the_token(
+    async_client, monkeypatch, caplog
+) -> None:
+    from src.wxwatch import ingestion
+
+    monkeypatch.setattr(ingestion, "_fallback_warned", False)
+    monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", SecretStr(INGEST))
+    monkeypatch.setattr(wxwatch_settings, "RECEIVER_TOKEN", None)
+    with caplog.at_level("WARNING", logger=ingestion.__name__):
+        for _ in range(2):
+            await async_client.post(URL, json=BODY, headers=INGEST_HEADERS)
+    warnings = [r for r in caplog.records if "RECEIVER_TOKEN" in r.getMessage()]
+    assert len(warnings) == 1
+    assert INGEST not in caplog.text

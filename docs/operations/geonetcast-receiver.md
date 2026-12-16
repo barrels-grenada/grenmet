@@ -105,8 +105,9 @@ storage, so the receiver never needs to accept connections for it.
    journal. The unit reads only `/etc/gnc-collector/check-env` (mode 600, owned
    by root: `WXWATCH_API_URL` and `WXWATCH_RECEIVER_TOKEN`) and, when the check
    fails, posts to `POST /api/v1/wxwatch/receiver-alerts` (outbound HTTPS). That
-   token opens this route and nothing else, so a leak from the PC cannot write
-   to the archive. The API raises the `wxwatch.receiver_stalled` notification to the
+   token opens this route and nothing else, so a leak of `check-env` cannot
+   write to the archive (the PC still holds the collector env, so a full PC
+   compromise is not covered). The API raises the `wxwatch.receiver_stalled` notification to the
    `cap-admin` and `management` roles by default (an admin changes the roles in
    notification settings; the organisation is `WXWATCH_ALERT_ORGANISATION_ID`),
    at most once every six hours while the stall lasts. If the post fails the
@@ -119,6 +120,9 @@ Nothing breaks if you do this in any order, because the API accepts
 
 1. Make a token: `openssl rand -hex 32`.
 2. Server: set `WXWATCH_RECEIVER_TOKEN` in the API environment and restart the API.
+   **Production waits:** `render-env.py` rewrites the production env on each
+   deploy and would drop it, so do this only on staging or a hand-managed API until
+   the owner-merge follow-up to `deploy.yml` and `render-env.py` lands.
    From this moment the ingest token no longer opens `receiver-alerts`, so finish
    step 3 straight away or the stall alert is silent (the unit still fails).
 3. Receiver PC: write `/etc/gnc-collector/check-env` (mode 600, owner root) with

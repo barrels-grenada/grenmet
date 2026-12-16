@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import logging
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -39,11 +40,24 @@ def authenticate_worker(authorization: Annotated[str | None, Header()] = None) -
     )
 
 
+_logger = logging.getLogger(__name__)
+_fallback_warned = False
+
+
 def authenticate_receiver(
     authorization: Annotated[str | None, Header()] = None,
 ) -> None:
     """The receiver check has its own token; INGEST_TOKEN is the rollout fallback."""
-    token = wxwatch_settings.RECEIVER_TOKEN or wxwatch_settings.INGEST_TOKEN
+    global _fallback_warned
+    token = wxwatch_settings.RECEIVER_TOKEN
+    if token is None:
+        token = wxwatch_settings.INGEST_TOKEN
+        if not _fallback_warned:
+            _fallback_warned = True
+            _logger.warning(
+                "WXWATCH_RECEIVER_TOKEN is not set: receiver-alerts accepts the "
+                "ingest token. Set a separate receiver token."
+            )
     _check_bearer(
         token,
         authorization,

@@ -134,7 +134,7 @@ export default async function OrganisationHomePage({
         </h2>
         <p className="text-muted-foreground">
           HR screens move into Barrels HR in later releases. Until then, HR work
-          stays in the GAA staff portal.
+          stays in GMS Admin.
         </p>
         <Link
           className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"

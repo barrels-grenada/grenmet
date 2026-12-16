@@ -9,7 +9,7 @@ that they be enforced as fully as possible. Source: the client's agreed roster a
 
 Every rule is on by default. The values are data: one organisation default
 (`hr.roster_rule_set` with no department) and, optionally, a department rule set
-that replaces it entirely. HR administrators edit both in GAA Admin, HR setup >
+that replaces it entirely. HR administrators edit both in GMS Admin, HR setup >
 Roster rules. Without any saved row the built-in defaults below apply. An empty
 limit switches that rule off.
 

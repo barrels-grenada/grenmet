@@ -51873,6 +51873,97 @@
         }
       }
     },
+    "/api/v1/cap/webhooks/{webhook_id}/rotate-secret": {
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Rotate a CAP webhook signing secret",
+        "description": "Issues a new signing secret, returned once. The previous secret keeps working for `overlap_hours` (default 72, 0 to 720; 0 cuts it off at once): `X-Cap-Signature-V2` then carries a signature for each secret and `X-Cap-Signature` stays signed with the previous one. Needs `cap.webhooks.manage`.",
+        "operationId": "capRotateWebhookSecret",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "webhook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapWebhookRotate",
+                "default": {
+                  "overlap_hours": 72
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapWebhookRotated"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/areas/predefined/{area_id}": {
       "patch": {
         "tags": [
@@ -57276,7 +57367,7 @@
           "models-guidance"
         ],
         "summary": "Forecast points and models with their latest stored run",
-        "description": "Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
+        "description": "Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
         "operationId": "modelsGetCatalogue",
         "security": [
           {
@@ -57297,10 +57388,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.",
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
           }
         ],
         "responses": {
@@ -57363,7 +57454,7 @@
           "models-guidance"
         ],
         "summary": "Point meteogram from the latest stored model run",
-        "description": "Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
+        "description": "Time series for one point from one model's newest stored run, with the run time and the provider attribution. Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.",
         "operationId": "modelsGetMeteogram",
         "security": [
           {
@@ -57406,10 +57497,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.",
+              "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
+            "description": "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
           }
         ],
         "responses": {
@@ -57481,8 +57572,8 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "The caller's organisations and their GMS Dashboard standing",
-        "description": "Active memberships of the signed-in account (GMS Dashboard or account session) with entitlement and the latest access-request status.",
+        "summary": "The caller's organisations and their GMS Pro standing",
+        "description": "Active memberships of the signed-in account (GMS Pro or account session) with entitlement and the latest access-request status.",
         "operationId": "modelsListOrganisations",
         "responses": {
           "200": {
@@ -57542,7 +57633,7 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "Whether the organisation has GMS Dashboard access, and its latest request",
+        "summary": "Whether the organisation has GMS Pro access, and its latest request",
         "description": "Any active member of the organisation named in `X-Barrels-Organisation`.",
         "operationId": "modelsGetAccessStatus",
         "security": [
@@ -57639,7 +57730,7 @@
         "tags": [
           "models-guidance"
         ],
-        "summary": "Ask GMS to enable the GMS Dashboard for the organisation",
+        "summary": "Ask GMS to enable GMS Pro for the organisation",
         "description": "Admins and owners of the organisation named in `X-Barrels-Organisation`. Staff with `gmsdash.access.review` decide the request.",
         "operationId": "modelsCreateAccessRequest",
         "security": [
@@ -63968,6 +64059,76 @@
           },
           "409": {
             "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wxwatch/receiver-alerts": {
+      "post": {
+        "tags": [
+          "wxwatch"
+        ],
+        "summary": "Report a stalled satellite receiver",
+        "description": "Authenticated receiver check: tells the configured roles that the receiver stopped delivering files. Repeats inside six hours are not sent again.",
+        "operationId": "wxwatchReceiverAlert",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiverAlert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiverAlertResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
             "content": {
               "application/json": {
                 "schema": {
@@ -123421,6 +123582,18 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
+          },
           "signing_secret": {
             "type": "string",
             "title": "Signing Secret"
@@ -123466,6 +123639,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
           }
         },
         "type": "object",
@@ -123479,6 +123664,78 @@
         ],
         "title": "CapWebhookPublic",
         "description": "A webhook as staff see it. The signing secret is not part of this shape."
+      },
+      "CapWebhookRotate": {
+        "properties": {
+          "overlap_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Overlap Hours",
+            "default": 72
+          }
+        },
+        "type": "object",
+        "title": "CapWebhookRotate",
+        "description": "How long the previous secret keeps working after a rotation."
+      },
+      "CapWebhookRotated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapIntegrationStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
+          },
+          "signing_secret": {
+            "type": "string",
+            "title": "Signing Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "status",
+          "created_at",
+          "updated_at",
+          "signing_secret"
+        ],
+        "title": "CapWebhookRotated",
+        "description": "Returned once by rotate. ``signing_secret`` is the new secret, shown then and never again."
       },
       "CapWebhookUpdate": {
         "properties": {
@@ -132683,7 +132940,7 @@
           "request_status"
         ],
         "title": "GuidanceOrganisationPublic",
-        "description": "An organisation the caller belongs to, with its GMS Dashboard standing."
+        "description": "An organisation the caller belongs to, with its GMS Pro standing."
       },
       "GuidancePointPublic": {
         "properties": {
@@ -153870,6 +154127,40 @@
         ],
         "title": "ReceivablesPublic"
       },
+      "ReceiverAlert": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "const": "gnca",
+            "title": "Source"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "detail"
+        ],
+        "title": "ReceiverAlert"
+      },
+      "ReceiverAlertResult": {
+        "properties": {
+          "notified": {
+            "type": "integer",
+            "title": "Notified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notified"
+        ],
+        "title": "ReceiverAlertResult"
+      },
       "RecoveryCodesPublic": {
         "properties": {
           "codes": {
@@ -162990,6 +163281,19 @@
             ],
             "title": "Organisation Id",
             "description": "Optional check: must match the department's organisation."
+          },
+          "expected_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected User Id",
+            "description": "Optional bind to a known person (a pending registration): the account found by email must have this id, else the request is refused with a 409 before anything is written."
           },
           "department_id": {
             "type": "string",
@@ -180751,7 +181055,7 @@
     },
     {
       "name": "models-guidance",
-      "description": "Raw ECMWF and NOAA model point guidance for the GMS Dashboard (not an official GMS forecast)."
+      "description": "Raw ECMWF and NOAA model point guidance for GMS Pro (not an official GMS forecast)."
     },
     {
       "name": "flights",

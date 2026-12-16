@@ -1,5 +1,5 @@
 {
-  // GAA Admin (the GMS/GAA staff portal) on Cloudflare Workers (ADR-0073 phase 3, #2653). Additive and
+  // GMS Admin (GMS Admin) on Cloudflare Workers (ADR-0073 phase 3, #2653). Additive and
   // off until the owner deploys it and attaches a domain. Docker stays live.
   // Runbook: docs/operations/gaa-admin-on-workers.md
   "$schema": "node_modules/wrangler/config-schema.json",

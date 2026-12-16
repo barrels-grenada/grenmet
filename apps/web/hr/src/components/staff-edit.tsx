@@ -1,0 +1,121 @@
+"use client";
+
+import type { GradeSetup, StaffRecord } from "@barrelsgd/api-client";
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import { useActionState, useId } from "react";
+import {
+  changeStatusAction,
+  moveStaffAction,
+} from "@/app/[orgSlug]/staff/[userId]/actions";
+import { SETUP_FORM_IDLE, type SetupFormState } from "@/lib/setup-form-state";
+
+const SELECT_CLASS =
+  "border-input bg-background block min-h-11 w-full rounded-md border px-3";
+
+const STATUS_OPTIONS = [
+  { value: "ACTIVE", label: "Active" },
+  { value: "INACTIVE", label: "Inactive" },
+  { value: "TERMINATED", label: "Ended" },
+] as const;
+
+function Result({ state }: { state: SetupFormState }) {
+  if (!state.message) {
+    return null;
+  }
+  return (
+    <p role={state.status === "error" ? "alert" : "status"}>{state.message}</p>
+  );
+}
+
+/**
+ * Edits on a staff record: status and department/grade. Plain forms with
+ * Server Actions, so they work with scripts off. Each shows for every reader;
+ * the API refuses a person without that action's own key and the refusal is
+ * shown. Nothing here decides access.
+ */
+export function StaffEdit({
+  grades,
+  member,
+  orgSlug,
+}: {
+  grades: GradeSetup[];
+  member: StaffRecord;
+  orgSlug: string;
+}) {
+  const id = useId();
+  const [statusState, statusAction, statusPending] = useActionState<
+    SetupFormState,
+    FormData
+  >(changeStatusAction.bind(null, orgSlug, member.user_id), SETUP_FORM_IDLE);
+  const [moveState, moveAction, movePending] = useActionState<
+    SetupFormState,
+    FormData
+  >(moveStaffAction.bind(null, orgSlug, member.user_id), SETUP_FORM_IDLE);
+  const active = grades.filter((grade) => grade.is_active);
+
+  return (
+    <section aria-labelledby="edit-heading" className="space-y-4">
+      <h2 className="text-lg font-semibold" id="edit-heading">
+        Change this record
+      </h2>
+      <form action={statusAction} className="grid max-w-md gap-3">
+        <label htmlFor={`${id}-status`}>
+          Employment status
+          <select
+            className={SELECT_CLASS}
+            defaultValue={member.employment_status ?? "ACTIVE"}
+            id={`${id}-status`}
+            name="status"
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-muted-foreground text-sm">
+          Any change of status ends the person&apos;s roles here, and
+          reinstating does not bring them back. You cannot change your own
+          status.
+        </p>
+        <div>
+          <Button disabled={statusPending} type="submit">
+            {statusPending ? "Saving…" : "Save status"}
+          </Button>
+        </div>
+        <Result state={statusState} />
+      </form>
+      {active.length > 0 ? (
+        <form action={moveAction} className="grid max-w-md gap-3">
+          <label htmlFor={`${id}-grade`}>
+            Department and grade
+            <select
+              className={SELECT_CLASS}
+              defaultValue={member.grade_id}
+              id={`${id}-grade`}
+              name="grade"
+            >
+              {active.map((grade) => (
+                <option key={grade.id} value={grade.id}>
+                  {grade.department_id} — {grade.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-muted-foreground text-sm">
+            Moving to another department ends the person&apos;s roles in this
+            organisation and clears their supervisor. Grant roles again at the
+            new department.
+          </p>
+          <div>
+            <Button disabled={movePending} type="submit">
+              {movePending ? "Saving…" : "Save department and grade"}
+            </Button>
+          </div>
+          <Result state={moveState} />
+        </form>
+      ) : null}
+    </section>
+  );
+}

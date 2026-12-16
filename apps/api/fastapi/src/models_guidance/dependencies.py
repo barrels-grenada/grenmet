@@ -99,8 +99,7 @@ async def get_guidance_caller(
         Header(
             alias=ORGANISATION_HEADER,
             description=(
-                "Organisation entitled to the GMS Dashboard. Omit only when "
-                "reading as GMS staff."
+                "Organisation entitled to GMS Pro. Omit only when reading as GMS staff."
             ),
         ),
     ] = None,

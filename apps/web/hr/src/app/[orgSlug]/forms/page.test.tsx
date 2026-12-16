@@ -32,8 +32,14 @@ describe("forms (/<orgSlug>/forms)", () => {
     );
   });
 
-  it("links the shift exchange to this app", async () => {
+  it("links the absentee report, leave form and shift exchange to this app", async () => {
     render(await FormsPage({ params: Promise.resolve({ orgSlug: "gaa" }) }));
+    expect(
+      screen.getByRole("link", { name: "Absentee report" })
+    ).toHaveAttribute("href", "/gaa/forms/absentee");
+    expect(
+      screen.getByRole("link", { name: "Leave application" })
+    ).toHaveAttribute("href", "/gaa/me/leave/new");
     expect(
       screen.getByRole("link", { name: "Shift exchange" })
     ).toHaveAttribute("href", "/gaa/forms/shift-exchange");

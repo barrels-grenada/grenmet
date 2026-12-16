@@ -231,7 +231,7 @@ the API image and the local source mount contain the same migration assets.
 | `PASSKEY_RP_ID` | Passkey relying party ID: the registrable domain the auth site runs on (`barrels.gd`; `localhost` locally). Empty (default) turns passkeys off. A passkey only works for this domain (#3092) |
 | `PASSKEY_ORIGIN` | The one origin allowed to register and use passkeys: the auth site, such as `https://auth.barrels.gd`. Matched exactly, never widened. Empty (default) turns passkeys off |
 | `PASSKEY_RP_NAME` | Relying party name shown by the browser or device when it asks for a passkey (default `Barrels`) |
-| `BROWSER_SESSION_COOKIE_NAME` | GAA Admin's session cookie, read by the cookie-authenticated routes (default `admin_session`); must match gaa-admin's `ADMIN_SESSION_COOKIE_NAME` |
+| `BROWSER_SESSION_COOKIE_NAME` | GMS Admin's session cookie, read by the cookie-authenticated routes (default `admin_session`); must match gaa-admin's `ADMIN_SESSION_COOKIE_NAME` |
 | `GAA_ADMIN_APP_URL` / `CMS_APP_URL` | Public URLs of the staff apps for single sign-on callbacks (ADR-0017). Defaults `http://localhost:3001` / `http://localhost:3006`. The HR web app (`apps/web/hr`) also reads `GAA_ADMIN_APP_URL` for its Advanced page links: set it to the portal origin on the deployed HR service, never the localhost default |
 | `OPS_APP_URL` / `OPS_SSO_CLIENT_SECRET` | Operations picture desk (`apps/web/ops`, registry key `ops`, staff scope: it reads organisation routes, which refuse app-scoped tokens). Default URL `http://localhost:3044`. Empty secret (the default) keeps the desk's sign-in off. Not deployed yet: the GitHub environment secret and `scripts/production/render-env.py` entry wait for the deployment slice (#3783 follow-up) |
 | `CAP_APP_URL` / `CAP_SSO_CLIENT_SECRET` | CAP warning desk (`apps/web/cap`, pages under `/desk`, registry key `cap`, staff scope: ordinary staff tokens, so `/api/v1/cap/*` permissions apply). Default URL `http://localhost:3010`. Empty secret (the default) keeps the desk's sign-in off; the public alert pages are unaffected. Deployment sets the URL to `https://cap.${BASE_DOMAIN}` and passes the GitHub environment secret `CAP_SSO_CLIENT_SECRET` |
@@ -266,8 +266,8 @@ the API image and the local source mount contain the same migration assets.
 | `EVENTS_SCAN_SIGNING_KEY` | Secret. Dedicated key from which each Scan job's device verification key is derived (HKDF with the job id), so the application `SECRET_KEY` never reaches a device. Unset: creating a Scan job answers 503. Set in production and staging by the owner; `deploy.yml` passes the GitHub environment secret, `render-env.py` requires 32 or more characters when set and refuses a value shared with another secret, and `docker-compose.deploy.yml` hands it to the API service only. |
 | `EVENTS_APP_URL` | Public URL of the Barrels Events web app (app-scoped sign-in, ADR-0016; also where Stripe Checkout returns an Events buyer, `/me/orders/<order id>`). Default `http://localhost:3009`. |
 | `EVENTS_SSO_CLIENT_SECRET` | Secret the Events web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters (`openssl rand -base64 32`). Set the same value for the API and the Events web app (which also needs `AUTH_APP_URL`); deployment reads the GitHub environment secret of this name. Empty disables single sign-on into Events and hides "Continue with your Barrels account". |
-| `GMSDASH_APP_URL` | Public URL of the GMS Dashboard web app (app-scoped sign-in). Default `http://localhost:3013`. |
-| `GMSDASH_SSO_CLIENT_SECRET` | Secret the GMS Dashboard web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Set the same value for the API and `apps/web/gmsdash`. |
+| `GMSDASH_APP_URL` | Public URL of GMS Pro web app (app-scoped sign-in). Default `http://localhost:3013`. |
+| `GMSDASH_SSO_CLIENT_SECRET` | Secret GMS Pro web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Set the same value for the API and `apps/web/gmsdash`. |
 | `NEXT_PUBLIC_SITE_URL` (bookings) | `apps/web/bookings` only: its own public address (`docker-compose.deploy.yml` sets `https://bookings.${BASE_DOMAIN}`; read at run time). The booking page's sign-up link tells auth to return a new account to `<this address>/signin?returnTo=/<slug>`; auth accepts it only if that origin is in `AUTH_ALLOWED_RETURN_HOSTS`. Unset (local default): the link is the plain sign-up page with no return target. |
 | `NEXT_PHASE` | Set by Next.js itself, never by hand. `apps/web/account` reads it to skip the `ACCOUNT_APP_URL` production check while `phase-production-build` is running (no runtime env exists yet at build). |
 | `BOOKINGS_APP_URL` | Public URL of the Barrels Bookings web app (app-scoped sign-in). Also read by the account app (`web-account`) to link each business on the My bookings page, by the admin console (`web-admin`) to link each business on the listing review page, and by the Babydoll seed for the manage link. Default `http://localhost:3015`. |
@@ -461,7 +461,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `ACCOUNT_APP_URL` | Optional account app URL (`account.barrels.gd`, ADR-0057) read by the auth app. The old auth paths for the security, password, sessions, access, apps, rewards and tickets pages answer 308 to it, and the signed-in auth home sends the visitor here. The account app itself reads `EVENTS_APP_URL` (the Tickets empty-state link); unset, that link is not shown. Unset outside development, those paths fall back to the auth home rather than a guessed host |
 | `ACCOUNT_SSO_ENABLED` | Optional switch (auth app, not a secret): whether account sign-in is configured (#2307). The old auth account paths and the signed-in auth home send the visitor to `ACCOUNT_APP_URL` only when it is `true` (or `1`); otherwise the paths answer 503 and the visitor stays on auth. Unset or empty: on in development, off elsewhere; `false`/`0` forces it off. `docker-compose.deploy.yml` sets it to `true` only when `ACCOUNT_SSO_CLIENT_SECRET` is set (`${ACCOUNT_SSO_CLIENT_SECRET:+true}`), so no new deploy secret or `render-env.py` key is needed and auth never reads the secret |
 | `BARRELS_ADMIN_APP_URL` | Optional Barrels staff console URL for the account-page app links and the signed-out "sign in again" link |
-| `ADMIN_APP_URL` | Optional GAA Admin (GMS/GAA portal, `gms.*`) URL for the account-page app links |
+| `ADMIN_APP_URL` | Optional GMS Admin (GMS/GAA portal, `gms.*`) URL for the account-page app links |
 | `MBIA_APP_URL` | Optional airport website URL for the account-page app links |
 | `GMS_APP_URL` | Optional GMS weather site URL for the account-page app links |
 | `DOCS_APP_URL` | Optional docs site URL for the account-page app links |
@@ -586,7 +586,7 @@ gaa-admin hosts the consolidated CAP/HR/wxwatch/wxproducts/eRegister/janitorial/
 | `CAP_API_URL` | FastAPI base URL for the consolidated CAP module |
 | `CAP_DESK_URL` | CAP warning desk URL and cutover destination (default `http://localhost:3010/desk`; `https://cap.${BASE_DOMAIN}/desk` in deployment) |
 | `HR_APP_URL` | Optional, gaa-admin. Origin of Barrels HR (`https://hr.barrels.gd`; staging `https://hr.staging.barrels.gd`). When set, the portal's HR dashboard shows an "Open the new HR site" link; unset hides it. Not yet passed through Compose or `render-env` (owner-merge deploy files), so setting it needs those lines first (#2273) |
-| `CAP_DESK_CUTOVER` | Server-only switch for GAA Admin. `true` sends its `/cap/*` pages to `CAP_DESK_URL` with HTTP 307 and points portal CAP links straight at the desk; `false` (default) keeps the portal's own CAP pages. Deployed as `CAP_DESK_CUTOVER: ${CAP_DESK_CUTOVER:-false}` on the gaa-admin service, fed by the GitHub environment variable of the same name. Turn-on procedure: [deployment guide, CAP desk cutover](deployment.md#cap-desk-cutover) |
+| `CAP_DESK_CUTOVER` | Server-only switch for GMS Admin. `true` sends its `/cap/*` pages to `CAP_DESK_URL` with HTTP 307 and points portal CAP links straight at the desk; `false` (default) keeps the portal's own CAP pages. Deployed as `CAP_DESK_CUTOVER: ${CAP_DESK_CUTOVER:-false}` on the gaa-admin service, fed by the GitHub environment variable of the same name. Turn-on procedure: [deployment guide, CAP desk cutover](deployment.md#cap-desk-cutover) |
 | `JANITOR_APP_URL` | Optional janitor PWA origin. Area QR labels encode `<origin>/a/<area code>`; unset, they encode the bare code |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | `true` or `false` (code default `false`): whether weather images come from object storage. The Docker image build sets it to `true` (`ARG` in `apps/web/gaa-admin/Dockerfile`), so it is build-time |
 | `WXPRODUCTS_ACCESS_TOKEN` | Only `scripts/publish-local-forecasts.mjs`: personal access token of an authorised local author. Not read by the app |
@@ -635,7 +635,7 @@ Operations picture desk (staff scope; sign-in through the Barrels auth app). No 
 
 ### gmsdash (`apps/web/gmsdash/.env.local`)
 
-GMS Dashboard (model meteograms for entitled organisations). No database; it calls the `/models/*` routes with the person's app-scoped token.
+GMS Pro (model meteograms for entitled organisations). No database; it calls the `/models/*` routes with the person's app-scoped token.
 
 | Variable | Purpose |
 |---|---|

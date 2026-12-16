@@ -57,7 +57,7 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | App | Port | Audience and purpose | Current data and authentication |
 | --- | --- | --- | --- |
 | `auth` | 3000 | Shared staff sign-in and account interface | FastAPI identity and browser sessions |
-| `gaa-admin` | 3001 | GAA staff portal, piloted in GMS | Sign-in through the auth.barrels.gd handoff (ADR-0017); FastAPI contracts for operational modules, including Salesbus (the Stores module, `/api/v1/stores/*`) |
+| `gaa-admin` | 3001 | GMS Admin, piloted in GMS | Sign-in through the auth.barrels.gd handoff (ADR-0017); FastAPI contracts for operational modules, including Salesbus (the Stores module, `/api/v1/stores/*`) |
 | `docs` | 3002 | Public Barrels documentation (GMS documents are in `gaa-admin` at `/docs`, behind sign-in) | Local MDX; public pages; `public/_redirects` forwards old GMS paths |
 | `gms` | 3003 | Public GMS weather service | Public FastAPI weather products and CMS content |
 | `signal` | 3004 | Barrels news and entertainment | Local editorial MDX; public reader |
@@ -67,7 +67,7 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | `events` | 3009 | Barrels event discovery, community, and organiser console | FastAPI listings/community and sign-in through auth.barrels.gd (app-scoped session); ticketing, door admission, outlet cash, settlement and paid tiers (Stripe test mode) on FastAPI |
 | `cap` | 3010 | GMS-branded public CAP alert hub | Public FastAPI CAP feeds and alerts |
 | `admin` | 3012 | Barrels control plane for superusers | FastAPI platform APIs; staff sign-in through the auth.barrels.gd handoff |
-| `gmsdash` | 3013 | GMS Dashboard: raw-model point meteograms for entitled organisations | FastAPI models-guidance API; app-scoped sign-in through the auth.barrels.gd handoff |
+| `gmsdash` | 3013 | GMS Pro: raw-model point meteograms for entitled organisations | FastAPI models-guidance API; app-scoped sign-in through the auth.barrels.gd handoff |
 | `babydoll` | 3014 | Babydoll Beauty Bar client website (static, Cloudflare Pages, since 13 Nov 2026) | Local content; no API calls. Book buttons open `bookings.barrels.gd/babydoll-beauty-bar` |
 | `bookings` | 3015 | Barrels Bookings on `bookings.barrels.gd`: public booking pages and the `/studio` staff area | Bookings API (public and org routes); app-scoped Barrels sign-in (registered in `src/auth/apps.py`) |
 | `hr` | 3016 | Barrels HR, a multi-organisation app with the organisation in the path (scaffold, not deployed) | App-scoped sign-in through the auth.barrels.gd handoff; HR screens still live in `gaa-admin` |
@@ -145,7 +145,7 @@ Browser sends session cookie
   → FastAPI checks permissions and returns the allowed data
 ```
 
-The sign-in app writes the cookie with `writeSessionCookie()`. GAA Admin's
+The sign-in app writes the cookie with `writeSessionCookie()`. GMS Admin's
 server wrappers use React `cache()` to reuse cookie reads and session exchanges
 within a render. UI gating complements, but never replaces, API permission
 checks. See the [auth package reference](../packages/auth/README.md).
@@ -199,7 +199,7 @@ not require every page to fetch on the client.
 | WxWatch, WxProducts, eRegister, Janitorial, and Transport databases (Events is the `events` schema of the main database) | FastAPI domain sessions and each domain's own Alembic history |
 | Editorial CMS database | Payload collections and CMS migrations |
 
-GAA Admin has no operational database access. FastAPI owns operational schema
+GMS Admin has no operational database access. FastAPI owns operational schema
 changes, catalogue seeds, reads, and writes. Its domain modules generally split
 responsibilities into `router.py` (HTTP), `service.py` (business rules),
 `models.py` (SQLAlchemy tables), and `schemas.py` (Pydantic API shapes).
@@ -224,7 +224,7 @@ app in `apps/web`. Follow the Rules of Hooks and avoid adding
 
 Use this existing feature to trace one request across the repository:
 
-1. **Page and auth boundary.** The browser requests `/hr` in GAA Admin. Its
+1. **Page and auth boundary.** The browser requests `/hr` in GMS Admin. Its
    `src/app/(admin)/layout.tsx` reads and exchanges the session cookie, redirects
    unauthenticated users to `/signin`, and renders the shared application shell.
 2. **Server-side data loading.** `src/app/(admin)/hr/page.tsx` calls

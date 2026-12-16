@@ -716,6 +716,21 @@ class CapWebhookPublic(BaseModel):
     status: CapIntegrationStatus
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    # Set while a rotation overlap runs: the previous secret still verifies until then.
+    previous_secret_expires_at: UtcDateTime | None = None
+
+
+class CapWebhookRotate(BaseModel):
+    """How long the previous secret keeps working after a rotation."""
+
+    # 0 cuts the previous secret off at once (a leaked secret).
+    overlap_hours: int = Field(default=72, ge=0, le=720)
+
+
+class CapWebhookRotated(CapWebhookPublic):
+    """Returned once by rotate. ``signing_secret`` is the new secret, shown then and never again."""
+
+    signing_secret: str
 
 
 class CapWebhookCreated(CapWebhookPublic):

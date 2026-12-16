@@ -12,7 +12,7 @@
 @import "@barrelsgd/theme/styles/presets/soft-pop";
 @import "@barrelsgd/theme/styles/presets/tangerine";
 
-/* GMS brand palette. This app is the GAA staff portal and hosts GMS
+/* GMS brand palette. This app is GMS Admin and hosts GMS
    surfaces, so it carries the client palette; shared UI no longer does. */
 @import "@barrelsgd/gms/styles/foundation";
 

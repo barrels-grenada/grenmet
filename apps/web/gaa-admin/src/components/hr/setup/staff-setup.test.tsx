@@ -251,6 +251,7 @@ it("approves a pending registration through Add staff with department and role",
   await waitFor(() => expect(added).toHaveLength(1));
   expect(added[0]).toMatchObject({
     email: "staff@example.com",
+    expected_user_id: user.user_id,
     department_id: "meteorological_department",
     grade_id: "GMS_SENIOR_TECH",
     role_ids: ["00000000-0000-4000-8000-0000000000a2"],

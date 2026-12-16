@@ -23,7 +23,7 @@ interface AdvancedProps {
 
 /**
  * The advanced HR settings at `/<orgSlug>/advanced`. Each one links to its
- * current screen in the GMS/GAA staff portal, which keeps enforcing its own
+ * current screen in GMS Admin, which keeps enforcing its own
  * permissions. The slug is checked against the person's own list first.
  */
 export default async function AdvancedPage({ params }: AdvancedProps) {
@@ -69,8 +69,8 @@ export default async function AdvancedPage({ params }: AdvancedProps) {
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">Advanced</h1>
         <p className="text-muted-foreground text-sm">
-          These screens are still in the GMS staff portal. They open there and
-          check your access again. Setting up a new organisation? Start with{" "}
+          These screens are still in GMS Admin. They open there and check your
+          access again. Setting up a new organisation? Start with{" "}
           <Link
             className="underline underline-offset-4"
             href={`/${organisation.slug}/setup` as Route}

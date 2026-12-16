@@ -70,7 +70,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to the GMS Dashboard"
+      "description": "Sign in to GMS Pro"
     },
     "app.janitor.access": {
       "binding": "global",
@@ -1446,7 +1446,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Review and decide GMS Dashboard organisation access requests"
+      "description": "Review and decide GMS Pro organisation access requests"
     },
     "gmsdash.guidance.view": {
       "binding": "global",
@@ -3109,13 +3109,13 @@
       ]
     },
     "gmsdash-member": {
-      "description": "GMS Dashboard member: granted on first sign-in",
+      "description": "GMS Pro member: granted on first sign-in",
       "keys": [
         "app.gmsdash.access"
       ]
     },
     "gmsdash-operator": {
-      "description": "GMS Dashboard operator: reads model guidance and decides organisation access requests",
+      "description": "GMS Pro operator: reads model guidance and decides organisation access requests",
       "keys": [
         "gmsdash.access.review",
         "gmsdash.guidance.view"

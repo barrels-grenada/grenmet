@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { NowView } from "@/components/now-view";
 import { Shell } from "@/components/shell";
 import { loadFormChoices } from "@/lib/actions";
 import { loadPicture } from "@/lib/load-picture";
-import { noticeFrom } from "@/lib/notice";
+import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +17,13 @@ export default async function NowPage({
   searchParams,
 }: {
   params: Promise<{ org: string }>;
-  searchParams: Promise<{ form?: string; result?: string }>;
+  searchParams: Promise<{ wall?: string }>;
 }) {
   const { org } = await params;
-  const { form, result: outcome } = await searchParams;
+  const { wall: wallParam } = await searchParams;
+  const wall = wallParam === "1";
+  // The notice comes only from the flash cookie a real form post just set.
+  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
   const session = await requireSession(`/${org}`);
   const result = await loadPicture(session.accessToken, org);
 
@@ -27,7 +31,7 @@ export default async function NowPage({
     redirect(`/signin?returnTo=${encodeURIComponent(`/${org}`)}`);
   if (result.kind === "not-found") notFound();
   const choices =
-    result.kind === "ok"
+    result.kind === "ok" && !wall
       ? await loadFormChoices(session.accessToken, org)
       : undefined;
 
@@ -35,13 +39,15 @@ export default async function NowPage({
     <Shell
       email={session.email}
       title={result.kind === "ok" ? `${result.organisationName}, now` : "Now"}
+      wall={wall}
     >
       {result.kind === "ok" ? (
         <NowView
           choices={choices}
-          initialNotice={noticeFrom(outcome, form)}
+          initialNotice={wall ? null : noticeFromFlash(flash)}
           initialPicture={result.picture}
           org={org}
+          wall={wall}
         />
       ) : (
         <p role="alert">

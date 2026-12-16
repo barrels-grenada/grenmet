@@ -21,6 +21,7 @@ The NHC feed lives in `src/nhc/` (#2997); its tables stay in this archive databa
 
 - `alerts.py` only reads NHC job state to notify; it never writes the archive. Set `WXWATCH_ALERT_ORGANISATION_ID` (default `gaa`) and `nhc.pull_failed` goes to `cap-admin` and `management` by default; an admin can change the roles in notification settings (and with none chosen nobody is told).
 - `alerts.py` also watches the collectors (`notify_stale_feeds`, worker job `check_feed_freshness`): a source in `collection_runs` whose last `finished` run is older than `WXWATCH_FEED_STALE_MINUTES` (default 180) raises `wxwatch.feed_stale` to the same default roles, once a day per source. Failed, expired and running runs do not count as good. A source with no run at all for 14 days is treated as retired; list a source in `WXWATCH_FEED_IGNORED_SOURCES` to silence it sooner.
+- `POST /wxwatch/receiver-alerts` (worker token) is the GNC-A receiver check's hook (#4105): `alerts.notify_receiver_stalled` raises `wxwatch.receiver_stalled` (urgent) to the same default roles, at most once per 6 hours per source. Only `gnca` is accepted; the collector cannot see a stall itself.
 - Audit: the archive is machine-ingested and has no human edits; image changes are not audited (#2906 non-goal).
 
 ## Tests

@@ -16,7 +16,7 @@ export const FORM_LINKS: readonly HubLink[] = [
   {
     label: "Leave application",
     description: "Annual, sick or special leave. Submitted for approval.",
-    portalPath: "/hr/leave",
+    ownPath: "/me/leave/new",
   },
   {
     label: "Shift exchange",
@@ -26,7 +26,7 @@ export const FORM_LINKS: readonly HubLink[] = [
   {
     label: "Absentee report",
     description: "Log an unplanned absence. Submitted for approval.",
-    portalPath: "/hr/absentee",
+    ownPath: "/forms/absentee",
   },
   {
     label: "Daily status report",

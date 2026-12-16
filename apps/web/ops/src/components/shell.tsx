@@ -6,7 +6,28 @@ export function Shell({
   children,
   email,
   title,
-}: Readonly<{ children: React.ReactNode; email: string; title: string }>) {
+  wall = false,
+}: Readonly<{
+  children: React.ReactNode;
+  email: string;
+  title: string;
+  wall?: boolean;
+}>) {
+  if (wall) {
+    // Wall screen (#3785): no chrome, no pointer targets; the whole width is the picture.
+    return (
+      <div className="flex min-h-screen cursor-none flex-col px-8 py-6">
+        <p className="mb-4 text-4xl font-bold">{title}</p>
+        <main
+          className="w-full flex-1 outline-none"
+          id={MAIN_CONTENT_ID}
+          tabIndex={-1}
+        >
+          {children}
+        </main>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-screen flex-col">
       <header className="bg-card border-b">

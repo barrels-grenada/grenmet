@@ -10,11 +10,12 @@ from pydantic import Field, JsonValue, field_validator
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
+from src.dependencies import SessionDep
 from src.exceptions import AppException, AppValidationError, AuthenticationError
 from src.models import BaseModel, UtcDateTime
 from src.openapi_responses import CONFLICT, UNAUTHENTICATED
 
-from . import catalogue, derivations
+from . import alerts, catalogue, derivations
 from .config import wxwatch_settings
 from .dependencies import ImageSession
 
@@ -44,6 +45,20 @@ class RunResult(BaseModel):
 
 class RunFinish(BaseModel):
     status: Literal["finished", "failed"]
+
+
+class ReceiverAlert(BaseModel):
+    source: Literal["gnca"]
+    detail: Annotated[str, Field(min_length=1, max_length=500)]
+
+    @field_validator("detail")
+    @classmethod
+    def single_line(cls, value: str) -> str:
+        return " ".join(value.split())
+
+
+class ReceiverAlertResult(BaseModel):
+    notified: int
 
 
 class ImageInput(BaseModel):
@@ -141,6 +156,22 @@ async def finish_run(run_id: UUID, body: RunFinish, session: ImageSession) -> No
     if result.scalar_one_or_none() is None:
         raise AppException("Run is not active", 409)
     await session.commit()
+
+
+@router.post(
+    "/receiver-alerts",
+    response_model=ReceiverAlertResult,
+    summary="Report a stalled satellite receiver",
+    description="Authenticated receiver check: tells the configured roles that the receiver stopped delivering files. Repeats inside six hours are not sent again.",
+    responses=UNAUTHENTICATED,
+)
+async def receiver_alert(
+    body: ReceiverAlert, session: SessionDep
+) -> ReceiverAlertResult:
+    notified = await alerts.notify_receiver_stalled(
+        session, source=body.source, detail=body.detail
+    )
+    return ReceiverAlertResult(notified=notified)
 
 
 @router.post(

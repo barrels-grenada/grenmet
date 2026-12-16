@@ -84,7 +84,7 @@ export const MEMBER_NOTICES = {
   },
   "member-unverified": {
     tone: "problem",
-    text: "That person has not verified their email, so they cannot become an admin or owner. Run Activate account for them first (GAA Admin, Users), or add them as a member.",
+    text: "That person has not verified their email, so they cannot become an admin or owner. Run Activate account for them first (GMS Admin, Users), or add them as a member.",
   },
   "member-forbidden": {
     tone: "problem",

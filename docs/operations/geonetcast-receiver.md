@@ -102,8 +102,13 @@ storage, so the receiver never needs to accept connections for it.
    read that folder). `gnc-collector check --input-dir <folder>` prints the newest file
    per band and exits 1 if either band has not arrived for `--max-age-minutes`
    (default 45). A stalled receiver then shows in `systemctl --failed` and the
-   journal. Forwarding that to a person (email or an in-app notification) is
-   not built yet.
+   journal. The unit also reads `/etc/gnc-collector/env` and, when the check
+   fails, posts to `POST /api/v1/wxwatch/receiver-alerts` (outbound HTTPS, same
+   token). The API raises the `wxwatch.receiver_stalled` notification to the
+   `cap-admin` and `management` roles by default (an admin changes the roles in
+   notification settings; the organisation is `WXWATCH_ALERT_ORGANISATION_ID`),
+   at most once every six hours while the stall lasts. If the post fails the
+   check still exits 1 and the journal says `could not alert the archive API`.
 
 ## Housekeeping
 
@@ -136,6 +141,5 @@ storage, so the receiver never needs to accept connections for it.
   the `goes19` web source is public). Owner decision.
 - Which additional products to automate (visible band, true colour,
   rainfall rate, lightning, NWP charts) after the first two run reliably.
-- Alerting on receiver staleness: the check exists and fails a systemd unit;
-  how a person is told (email, in-app notification) is the remaining part of
-  the integration roadmap's failure-alerting exit criterion.
+- Whether the stall alert should repeat more or less often than every six
+  hours, and whether another role should hear it (a notification setting).

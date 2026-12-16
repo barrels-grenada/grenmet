@@ -76,13 +76,64 @@ describe("POST /api/org/<org>/incident", () => {
     const response = await POST(
       post(new URLSearchParams({ title: "Bird strike" }), {
         origin: "https://ops.barrels.gd",
+        "x-forwarded-proto": "https",
       }),
       { params }
     );
     expect(response.status).toBe(303);
     const location = new URL(response.headers.get("location") ?? "");
     expect(location.pathname).toBe("/gaa");
-    expect(location.searchParams.get("result")).toBe("ok");
-    expect(location.searchParams.get("form")).toBe("incident");
+    // Nothing in the address: the outcome rides in a short-lived flash cookie.
+    expect(location.search).toBe("");
+    const cookie = response.cookies.get("ops_flash");
+    expect(cookie?.value).toBe("ok.incident");
+    expect(cookie?.maxAge).toBe(20);
+    expect(cookie?.path).toBe("/gaa");
+    expect(cookie?.sameSite).toBe("lax");
+    expect(cookie?.httpOnly).toBe(true);
+    expect(cookie?.secure).toBe(true);
+  });
+
+  it("marks the flash cookie plain http only when the proxy says so", async () => {
+    reportIncident.mockResolvedValue({ kind: "ok", message: "ok" });
+    const response = await POST(
+      post(new URLSearchParams({ title: "x" }), {
+        origin: "https://ops.barrels.gd",
+        "x-forwarded-proto": "http",
+      }),
+      { params }
+    );
+    expect(response.cookies.get("ops_flash")?.secure).not.toBe(true);
+  });
+
+  it("refuses an oversized JSON body with 413 and calls nothing", async () => {
+    const response = await POST(
+      post(JSON.stringify({ title: "x", summary: "y".repeat(70_000) }), json),
+      { params }
+    );
+    expect(response.status).toBe(413);
+    expect(reportIncident).not.toHaveBeenCalled();
+  });
+
+  it("refuses an oversized body that lies about its length", async () => {
+    const big = JSON.stringify({ title: "x", summary: "y".repeat(70_000) });
+    const response = await POST(
+      post(big, { ...json, "content-length": "10" }),
+      { params }
+    );
+    expect(response.status).toBe(413);
+    expect(reportIncident).not.toHaveBeenCalled();
+  });
+
+  it("sends an oversized plain form post back with a too-large flash", async () => {
+    const response = await POST(
+      post(new URLSearchParams({ title: "x", summary: "y".repeat(70_000) }), {
+        origin: "https://ops.barrels.gd",
+      }),
+      { params }
+    );
+    expect(response.status).toBe(303);
+    expect(response.cookies.get("ops_flash")?.value).toBe("too-large.incident");
+    expect(reportIncident).not.toHaveBeenCalled();
   });
 });

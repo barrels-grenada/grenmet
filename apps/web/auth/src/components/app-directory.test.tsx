@@ -9,7 +9,7 @@ describe("AppDirectory", () => {
     for (const label of ["GAA", "GMS", "Barrels"]) {
       expect(screen.getByRole("heading", { name: label })).toBeInTheDocument();
     }
-    expect(screen.getByText("GAA Admin")).toBeInTheDocument();
+    expect(screen.getByText("GMS Admin")).toBeInTheDocument();
     expect(screen.getByText("Weather")).toBeInTheDocument();
     expect(screen.getByText("Signal")).toBeInTheDocument();
   });
@@ -25,7 +25,7 @@ describe("AppDirectory", () => {
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", "https://admin.example.gd");
     expect(
-      within(links[0] as HTMLElement).getByText("GAA Admin")
+      within(links[0] as HTMLElement).getByText("GMS Admin")
     ).toBeInTheDocument();
   });
 
@@ -36,7 +36,7 @@ describe("AppDirectory", () => {
       .filter((item) => item.getAttribute("aria-current") === "true");
     expect(current).toHaveLength(1);
     expect(
-      within(current[0] as HTMLElement).getByText("GAA Admin")
+      within(current[0] as HTMLElement).getByText("GMS Admin")
     ).toBeInTheDocument();
   });
 });

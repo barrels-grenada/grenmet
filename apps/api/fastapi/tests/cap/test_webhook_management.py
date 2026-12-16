@@ -294,6 +294,83 @@ async def test_the_route_refuses_a_user_without_the_permission(
     assert response.status_code == 403
 
 
+async def _route_created_id(
+    async_client: httpx.AsyncClient, headers: dict[str, str]
+) -> tuple[str, str]:
+    created = await async_client.post(
+        "/api/v1/cap/webhooks",
+        json={"name": "Partner", "url": HOOK_URL},
+        headers=headers,
+    )
+    assert created.status_code == 201
+    body = created.json()
+    return body["id"], body["signing_secret"]
+
+
+async def test_the_rotate_route_returns_a_new_secret_and_keeps_the_old_one_for_a_while(
+    async_client: httpx.AsyncClient, superuser_token_headers_async: dict[str, str]
+) -> None:
+    webhook_id, first_secret = await _route_created_id(
+        async_client, superuser_token_headers_async
+    )
+
+    rotated = await async_client.post(
+        f"/api/v1/cap/webhooks/{webhook_id}/rotate-secret",
+        json={},
+        headers=superuser_token_headers_async,
+    )
+
+    assert rotated.status_code == 200
+    body = rotated.json()
+    assert body["signing_secret"]
+    assert body["signing_secret"] != first_secret
+    assert body["previous_secret_expires_at"] is not None
+
+
+async def test_the_rotate_route_with_zero_overlap_drops_the_previous_secret(
+    async_client: httpx.AsyncClient, superuser_token_headers_async: dict[str, str]
+) -> None:
+    webhook_id, _ = await _route_created_id(async_client, superuser_token_headers_async)
+
+    rotated = await async_client.post(
+        f"/api/v1/cap/webhooks/{webhook_id}/rotate-secret",
+        json={"overlap_hours": 0},
+        headers=superuser_token_headers_async,
+    )
+
+    assert rotated.status_code == 200
+    assert rotated.json()["signing_secret"]
+    assert rotated.json()["previous_secret_expires_at"] is None
+
+
+async def test_the_rotate_route_refuses_a_user_without_the_permission(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    normal_user_token_headers_async: dict[str, str],
+) -> None:
+    webhook_id, _ = await _route_created_id(async_client, superuser_token_headers_async)
+
+    response = await async_client.post(
+        f"/api/v1/cap/webhooks/{webhook_id}/rotate-secret",
+        json={},
+        headers=normal_user_token_headers_async,
+    )
+
+    assert response.status_code == 403
+
+
+async def test_the_rotate_route_returns_404_for_an_unknown_webhook(
+    async_client: httpx.AsyncClient, superuser_token_headers_async: dict[str, str]
+) -> None:
+    response = await async_client.post(
+        f"/api/v1/cap/webhooks/{uuid.uuid4()}/rotate-secret",
+        json={},
+        headers=superuser_token_headers_async,
+    )
+
+    assert response.status_code == 404
+
+
 def _client_for(
     handler: Callable[[httpx.Request], httpx.Response],
 ) -> httpx.AsyncClient:

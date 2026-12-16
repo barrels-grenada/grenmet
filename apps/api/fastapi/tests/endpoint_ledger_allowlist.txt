@@ -16,7 +16,6 @@ POST /api/v1/cap/hazard-profiles/{profile_id}/draft
 GET /api/v1/cap/ibf/matrix
 GET /api/v1/cap/ibf/suggest
 GET /api/v1/cap/settings
-POST /api/v1/cap/webhooks/{webhook_id}/rotate-secret
 DELETE /api/v1/events/listings/{slug}/save
 GET /api/v1/events/me/profile
 POST /api/v1/hr/absentee-reports

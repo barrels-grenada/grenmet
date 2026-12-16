@@ -21,7 +21,9 @@ from src.webhooks_out import delivery
     ],
 )
 @pytest.mark.asyncio
-async def test_client_factories_use_their_named_timeout(client_factory, expected) -> None:
+async def test_client_factories_use_their_named_timeout(
+    client_factory, expected
+) -> None:
     async with client_factory() as client:
         assert client.timeout == expected
 
@@ -46,7 +48,9 @@ async def test_render_remote_passes_an_explicit_timeout(monkeypatch) -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["timeout"] = request.extensions["timeout"]
-        return httpx.Response(200, json={"html": "<p>x</p>", "text": "x", "subject": "s"})
+        return httpx.Response(
+            200, json={"html": "<p>x</p>", "text": "x", "subject": "s"}
+        )
 
     real = httpx.AsyncClient
 
@@ -54,7 +58,9 @@ async def test_render_remote_passes_an_explicit_timeout(monkeypatch) -> None:
         seen["client_timeout"] = kwargs.get("timeout")
         return real(transport=httpx.MockTransport(handler), **kwargs)
 
-    monkeypatch.setattr(email_module.email_settings, "EMAIL_RENDER_URL", "http://render.test")
+    monkeypatch.setattr(
+        email_module.email_settings, "EMAIL_RENDER_URL", "http://render.test"
+    )
     monkeypatch.setattr(email_module.httpx, "AsyncClient", factory)
     with contextlib.suppress(KeyError, TypeError):  # response shape is not under test
         await email_module.render_remote("t", {}, timeout_seconds=7.0)

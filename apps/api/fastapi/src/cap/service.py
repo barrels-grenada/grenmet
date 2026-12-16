@@ -295,7 +295,9 @@ async def _fetch_document(
     if remaining <= 0:
         raise CapImportError("source did not finish within the deadline")
     owns_client = http_client is None
-    client = http_client or httpx.AsyncClient(trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT)
+    client = http_client or httpx.AsyncClient(
+        trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT
+    )
     try:
         fetched = await fetch_pinned(
             client,
@@ -1760,7 +1762,9 @@ async def ingest_all_active_feeds(
     )
     feeds = list(result.scalars().all())
     owns_client = http_client is None
-    client = http_client or httpx.AsyncClient(trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT)
+    client = http_client or httpx.AsyncClient(
+        trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT
+    )
     try:
         for feed in feeds:
             try:

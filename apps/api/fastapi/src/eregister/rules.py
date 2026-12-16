@@ -1452,7 +1452,25 @@ def validate_synop(
     *,
     recompute: bool = True,
 ) -> tuple[list[SynopValidationIssue], SynopDecoded]:
-    """Check a workbook and decode it to SI values.
+    """Check a workbook and decode it to SI values (see ``validate_synop_expected``)."""
+    issues, decoded, _ = validate_synop_expected(
+        workbook, amounts, history, limits, recompute=recompute
+    )
+    return issues, decoded
+
+
+def validate_synop_expected(
+    workbook: SynopWorkbook,
+    amounts: derive.PressureSettings | None = None,
+    history: Mapping[int, SynopWorkbook] | None = None,
+    limits: hourly.HourlyLimits | None = None,
+    *,
+    recompute: bool = True,
+) -> tuple[list[SynopValidationIssue], SynopDecoded, metar.Expected | None]:
+    """Check a workbook, decode it to SI values and give the METAR it implies.
+
+    The third value is ``metar.expected`` computed once, for the caller to pass on to
+    ``metar.text``; it is None for a NIL report.
 
     ``history`` maps hours-before (1 and 3) to the saved observation of that hour; when
     given, the hour-to-hour warnings of ``hourly`` are added (``limits`` overrides the
@@ -1578,9 +1596,10 @@ def validate_synop(
                 history.get(1),
             )
         )
-    if not is_nil:
-        c.issues.extend(metar.compare(workbook, decoded))
-    return c.issues, decoded
+    want = None if is_nil else metar.expected(workbook, decoded)
+    if want is not None:
+        c.issues.extend(metar.compare(workbook, decoded, want))
+    return c.issues, decoded, want
 
 
 def check_observation_time(

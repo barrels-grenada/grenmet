@@ -483,6 +483,17 @@ async def create_system(
             )
             session.add(system)
             await session.flush()
+            # Creation is the first line of the trail: nothing before, the identity after.
+            session.add(
+                TropicalSystemChange(
+                    system_id=system.id,
+                    actor_id=_actor(actor),
+                    before={},
+                    after=_identity(system),
+                    reason="Tracked",
+                )
+            )
+            await session.flush()
     except IntegrityError as error:
         raise _storm_conflict(error) from error
     await session.refresh(system)
@@ -657,6 +668,16 @@ async def update_system(
             status, reason, continued = _closure(system, body)
             if continued is not None and continued != system.continued_as_id:
                 await _check_merge_target(session, system, continued)
+            closing = status == transitions.CLOSED and (
+                transitions.stored_system_state(system.status),
+                system.closed_reason,
+                system.continued_as_id,
+            ) != (status, reason, continued)
+            if closing and body.reason is None:
+                # Closing or merging ends a system's public life: say why.
+                raise ProductValidationError(
+                    ["Give a reason for closing or merging the system"]
+                )
             before = _identity(system)
             if body.name is not None:
                 system.name = body.name

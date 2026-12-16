@@ -1270,6 +1270,18 @@ The two staging legacy containers (`web-hurricaneplan`, `web-spicewx`) were stop
 this way on 8 September 2026; whether any host still holds them is a live fact, so
 run the inventory above before acting.
 
+Removed from compose on 2026-12-15: the `web-hurricaneplan` and `web-spicewx`
+services (and their dormant weather.gd cutover lines) no longer exist in
+`infra/docker/docker-compose.prod.yml` or `docker-compose.staging.yml`, and the
+retired hosts are gone from the example `BACKEND_CORS_ORIGINS`. This changes the
+files only. Containers already running on a host are not touched until someone
+acts: the owner must stop them using the retirement sequence above (inventory
+first, no blanket `--remove-orphans`). Be aware that the deploy's own final
+`up --remove-orphans` (see above) would also remove them on the next deploy of
+that environment, so do the inventory and data review before that deploy.
+`scripts/production/inventory.py` keeps flagging them as legacy until they are
+stopped; drop that entry afterwards.
+
 Retained recovery images:
 
 - Hurricane: `ghcr.io/marcus100/grenmet-web-hurricaneplan@sha256:eba1e7732f398df4ba99168f288302863f1552cd16cb2b5620391169d1e2fada`

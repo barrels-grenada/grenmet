@@ -213,7 +213,9 @@ async def test_disabling_a_webhook_stops_delivery(db_async: AsyncSession) -> Non
         received.append(request)
         return httpx.Response(200)
 
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await publish_webhooks(session=db_async, job=job, http_client=client)
 
@@ -239,7 +241,9 @@ async def test_delivery_refuses_a_row_that_resolves_to_a_private_address(
         received.append(request)
         return httpx.Response(200)
 
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(PublishError) as raised:
             await publish_webhooks(session=db_async, job=job, http_client=client)
@@ -331,7 +335,9 @@ async def test_the_post_goes_to_the_address_that_was_validated(
         "webhook_client_factory",
         lambda: _client_for(handler),
     )
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     result = await publish_webhooks(
         session=db_async, job=job, http_client=_client_for(handler)
     )
@@ -353,7 +359,9 @@ async def test_the_webhook_post_does_not_follow_redirects_or_read_the_environmen
         return _client_for(lambda _r: httpx.Response(302, headers={"Location": "/x"}))
 
     monkeypatch.setattr(publishers, "webhook_client_factory", factory)
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     with pytest.raises(PublishError) as raised:
         await publish_webhooks(
             session=db_async,
@@ -377,7 +385,9 @@ async def test_failure_records_hold_the_class_or_status_never_the_url(
     monkeypatch.setattr(
         publishers, "webhook_client_factory", lambda: _client_for(refuse)
     )
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     with pytest.raises(PublishError) as raised:
         await publish_webhooks(
             session=db_async, job=job, http_client=httpx.AsyncClient()
@@ -398,7 +408,9 @@ async def test_a_5xx_is_recorded_as_its_status(
         "webhook_client_factory",
         lambda: _client_for(lambda _r: httpx.Response(503)),
     )
-    job = CapJobEvent(kind="publish.webhooks", payload={"event": "published"})
+    job = CapJobEvent(
+        id=uuid.uuid4(), kind="publish.webhooks", payload={"event": "published"}
+    )
     with pytest.raises(PublishError) as raised:
         await publish_webhooks(
             session=db_async, job=job, http_client=httpx.AsyncClient()

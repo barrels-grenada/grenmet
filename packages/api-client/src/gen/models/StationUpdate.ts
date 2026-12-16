@@ -11,6 +11,7 @@ import type { StationCreatePropertiesSourceKindEnum } from "./StationCreatePrope
 export type StationUpdate = {
   name?: string | null;
   wigos_id?: string | null;
+  aerodrome_icao?: string | null;
   source_kind?: StationCreatePropertiesSourceKindEnum | null;
   manual_hours_utc?: number[] | null;
   active?: boolean | null;

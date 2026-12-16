@@ -423,3 +423,128 @@ def test_the_0007_migration_is_additive_and_reversible(
         assert connection.execute(index).scalar_one() == 0
         command.upgrade(config, "head")
         assert connection.execute(columns).scalar_one() == 2
+
+
+async def test_aerodrome_is_seeded_for_78958_and_drives_the_expected_metar(
+    staff_client: httpx.AsyncClient,
+) -> None:
+    [station] = (await staff_client.get(URL)).json()["stations"]
+    assert station["aerodrome_icao"] == "TGPY"
+    created = await staff_client.post(
+        URL, json={**AWS, "station_id": "78959", "aerodrome_icao": "TFFR"}
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["aerodrome_icao"] == "TFFR"
+    validate = "/api/v1/eregister/observations/validate-synop"
+    row = {**base.PAPER_ROW, "station_id": "78959"}
+    checked = await staff_client.post(validate, json={"workbook": row})
+    assert checked.status_code == 200, checked.text
+    assert checked.json()["expected_metar"].startswith("METAR TFFR ")
+    # A station with no aerodrome set keeps the default.
+    await staff_client.post(
+        URL, json={**AWS, "station_id": "78960", "wigos_id": "0-20000-0-99002"}
+    )
+    row = {**base.PAPER_ROW, "station_id": "78960"}
+    checked = await staff_client.post(validate, json={"workbook": row})
+    assert checked.json()["expected_metar"].startswith("METAR TGPY ")
+
+
+async def test_aerodrome_format_is_validated_and_can_be_changed(
+    staff_client: httpx.AsyncClient,
+) -> None:
+    bad = await staff_client.post(URL, json={**AWS, "aerodrome_icao": "tg"})
+    assert bad.status_code == 422
+    await staff_client.post(URL, json=AWS)
+    changed = await staff_client.patch(f"{URL}/AWS-1", json={"aerodrome_icao": "TGPY"})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["aerodrome_icao"] == "TGPY"
+
+
+async def test_78958_aerodrome_cannot_be_changed_or_cleared_only_renamed(
+    staff_client: httpx.AsyncClient,
+) -> None:
+    for body in ({"aerodrome_icao": "TFFR"}, {"aerodrome_icao": None}):
+        refused = await staff_client.patch(f"{URL}/78958", json=body)
+        assert refused.status_code == 422, refused.text
+        assert registry.PROTECTED_MESSAGE in refused.text
+    same = await staff_client.patch(
+        f"{URL}/78958", json={"name": "MBIA", "aerodrome_icao": "TGPY"}
+    )
+    assert same.status_code == 200, same.text
+    assert same.json()["aerodrome_icao"] == "TGPY"
+    assert same.json()["name"] == "MBIA"
+
+
+def test_the_0010_migration_adds_a_checked_aerodrome_and_is_reversible(
+    fresh_weather_engine: Engine,
+) -> None:
+    from pathlib import Path
+
+    from alembic.config import Config
+    from sqlalchemy.exc import IntegrityError
+
+    from alembic import command
+
+    config = Config(
+        str(Path(__file__).resolve().parents[1] / "src/eregister/alembic.ini")
+    )
+    config.attributes["expected_database"] = fresh_weather_engine.url.database
+    column = text(
+        "SELECT count(*) FROM information_schema.columns WHERE"
+        " table_schema = 'observations' AND table_name = 'stations'"
+        " AND column_name = 'aerodrome_icao'"
+    )
+    with fresh_weather_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "eregister_0009")
+        assert connection.execute(column).scalar_one() == 0
+        command.upgrade(config, "eregister_0010")
+        assert connection.execute(column).scalar_one() == 1
+        seeded = connection.execute(
+            text(
+                "SELECT aerodrome_icao FROM observations.stations"
+                " WHERE station_id = '78958'"
+            )
+        ).scalar_one()
+        assert seeded == "TGPY"
+        for bad in ("tg", "TGP", "TGPYX", "T1PY"):
+            with pytest.raises(IntegrityError) as caught, connection.begin_nested():
+                connection.execute(
+                    text(
+                        "UPDATE observations.stations SET aerodrome_icao = :icao"
+                        " WHERE station_id = '78958'"
+                    ),
+                    {"icao": bad},
+                )
+            assert "stations_aerodrome_icao_format" in str(caught.value.orig)
+        command.downgrade(config, "eregister_0009")
+        assert connection.execute(column).scalar_one() == 0
+        command.upgrade(config, "head")
+        assert connection.execute(column).scalar_one() == 1
+
+
+def test_a_check_violation_is_not_reported_as_already_exists() -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    error = IntegrityError("INSERT", {}, _Orig("stations_aerodrome_icao_format"))
+    refusal = registry._conflict_after(error, "S1")
+    assert isinstance(refusal, registry.StationRuleError)
+    assert "already exists" not in refusal.message
+    assert registry.AERODROME_FORMAT_MESSAGE in refusal.message
+    other = registry._conflict_after(IntegrityError("X", {}, _Orig("other")), "S1")
+    assert "already exists" not in other.message
+
+
+async def test_validate_synop_needs_an_eregister_permission(
+    staff_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    validate = "/api/v1/eregister/observations/validate-synop"
+    body = {"workbook": base.PAPER_ROW}
+    outsider = await make_user(db_async)
+    app.dependency_overrides[get_browser_or_token_user] = lambda: outsider
+    assert (await staff_client.post(validate, json=body)).status_code == 403
+    observer = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "eregister.observe")
+    await assign_role(db_async, user=observer, role=role)
+    app.dependency_overrides[get_browser_or_token_user] = lambda: observer
+    assert (await staff_client.post(validate, json=body)).status_code == 200

@@ -567,8 +567,8 @@ Staff routes need product access to the `outlook` kind (403 otherwise):
 | Endpoint | Contract |
 | --- | --- |
 | `GET /api/v1/wxproducts/tropical-systems` | `TropicalSystemList`; optional `status` (`active`, `closed`), `season` (2000–2100), `limit` (1–200, default 100), `offset` (0–10000); newest season and sequence first |
-| `POST /api/v1/wxproducts/tropical-systems` | Body `TropicalSystemCreate` (`name`, `feature_type`, optional `season`, `nhc_storm_id`, `nhc_invest_id`); 201 `TropicalSystemRead`; 409 when the NHC storm identifier is already linked |
-| `PATCH /api/v1/wxproducts/tropical-systems/{system_id}` | Body `TropicalSystemUpdate`; rename, link identifiers, close with `closed_reason` (`dissipated`, `merged`, `out_of_area`, `duplicate`; `merged` needs `continued_as_id`) or reopen with `status: active` |
+| `POST /api/v1/wxproducts/tropical-systems` | Body `TropicalSystemCreate` (`name`, `feature_type`, optional `season`, `nhc_storm_id`, `nhc_invest_id`); 201 `TropicalSystemRead` (creation is the first row of the change trail); 409 when the NHC storm identifier is already linked |
+| `PATCH /api/v1/wxproducts/tropical-systems/{system_id}` | Body `TropicalSystemUpdate`; rename, link identifiers, close with `closed_reason` (`dissipated`, `merged`, `out_of_area`, `duplicate`; `merged` needs `continued_as_id`) or reopen with `status: active`; closing or merging needs `reason` (422 without it) |
 | `GET /api/v1/wxproducts/tropical-systems/{system_id}/history` | `TropicalSystemHistory`; every entry oldest first, drafts included |
 
 Public routes are anonymous and `no-store` (like every wxproducts public route), and only ever show published issues:
@@ -2906,7 +2906,7 @@ Structured forecast parameters (flat string values, no contract change): `windDi
 ### eRegister structured SYNOP workbook
 
 `POST /api/v1/eregister/observations/validate-synop` accepts the structured
-FM-12 workbook model used by GAA Admin. Observers key coded groups as on the
+FM-12 workbook model used by GAA Admin. It needs `eregister.observe`, `eregister.qc` or `eregister.send` (403 otherwise: it reads the station's settings and earlier observations). Observers key coded groups as on the
 paper register (dd=07, TTT=254, PPPP=0149, VV=65, ww=05). The endpoint checks
 each entry against the FM-12 code tables and the WMO-No. 306 Vol. I.2 B/C1
 regulations and returns `valid`, field-level `issues`, the normalized workbook
@@ -3038,7 +3038,9 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   and after). The WIS2 publish gate refuses an inactive station. 78958 stays the
   manual station; the automatic station is added here once GMS confirms its WIGOS
   identifier (migration `eregister_0007`, additive). A `wigos_id` is set once and never
-  changed; 78958 can only be renamed.
+  changed; 78958 can only be renamed. An optional `aerodrome_icao` (four capital letters,
+  null allowed; migration `eregister_0010`, 78958 seeded `TGPY`) is the aerodrome in the
+  METAR `validate-synop` returns as `expected_metar`; unset uses `TGPY`.
 - *Special groups and listings.* Typed `s3_special_phenomena` groups are sent in the
   order keyed, after the gust and `s3_group_909` built from their own fields; a typed
   group with the same 9SpSp prefix as one of those is dropped and warns

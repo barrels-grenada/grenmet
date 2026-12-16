@@ -91,6 +91,19 @@ Environment URLs:
 
 Deployment requires FastAPI liveness and the health checks for every routed web container (`/api/health`). External web-root checks are logged but non-fatal. FastAPI readiness (`/utils/ready/`) gates traffic: the API container's Compose healthcheck and Traefik's load-balancer check both use it, so a container that is not ready leaves rotation. It answers 503 when the database is unreachable or its schema is behind the release, and 200 when the schema is current or ahead (an older image during a deploy or a rollback, which additive migrations keep working).
 
+### Weather stack on marcus100
+
+SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (owner decision 15 Dec 2026, #4083; not yet running). Both bind loopback only and the tunnel connects locally. Run the local checks first, then the public ones; steps in [weather-marcus100](operations/weather-marcus100.md).
+
+| Service | Local check | Public check | Expected |
+| --- | --- | --- | --- |
+| SURFACE | `http://127.0.0.1:8081/health/ready/` (Host `surface.barrels.gd`) | `https://surface.barrels.gd/health/ready/` | `{"status":"ready"}`; sign-in required for data |
+| wis2box | `http://127.0.0.1:8082/oapi/collections` | `https://wis2box.barrels.gd/oapi/collections` | JSON collections list |
+| wis2box Elasticsearch | `docker inspect -f '{{.State.Health.Status}}' elasticsearch` | none | `healthy` |
+| Memory | `docker stats --no-stream` | none | every service under its cap (about 3.1 GiB in total) |
+
+Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are used during bring-up.
+
 ### Staging browser gate on the Pages hosts
 
 `janitor`, `salesbus`, `shopkeeper` and `scan` (`.staging.barrels.gd`) are Cloudflare Pages, not Traefik. Their staging builds carry a `_worker.js` that asks for basic auth (realm "GrenMet staging") using the Pages variable `STAGING_BASIC_AUTH`, and send `X-Robots-Tag: noindex, nofollow`. Production builds have neither. Unset variable: 503. Setup and secret name: `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".

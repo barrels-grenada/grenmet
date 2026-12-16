@@ -213,6 +213,9 @@ the Status says so.
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
 | `status.barrels.gd` | Status page | — | Live 8 Dec 2026, hosted by Better Stack (DNS-only CNAME, not on the droplet); `docs/operations/status-page.md` |
+| `surface.barrels.gd` | SURFACE, the observation network (vendored `surface/`), on the home server marcus100 behind a Cloudflare Tunnel (#4083); sign-in required, plus Cloudflare Access on the whole host; tunnel connects to `127.0.0.1:8081`; staging name `surface.staging.barrels.gd` | 8081 | Prepared, not routed; `docs/operations/weather-marcus100.md` |
+| `wis2box.barrels.gd` | Local wis2box (vendored `wis2box/`), same host and tunnel; tunnel connects to `127.0.0.1:8082`; staging name `wis2box.staging.barrels.gd`; global WIS2 stays off | 8082 | Prepared, not routed; `docs/operations/weather-marcus100.md` |
+| `wis2box-incoming.barrels.gd` | Write-only MinIO S3 endpoint for eRegister on the production droplet, same host and tunnel (to `127.0.0.1:9000`), behind a Cloudflare Access service-token policy (#4083) | 9000 | Prepared, not routed; `docs/operations/weather-marcus100.md` |
 | `mail.barrels.gd` | Reserved mail name, no app | — | Reserved; redirects to the homepage (#1657) |
 | `janitor.barrels.gd` | Janitor: the cleaners' app (ADR-0079), a Barrels product for any cleaning organisation, browser-only, `apps/pwa/janitor`; the organisation is a path (`janitor.barrels.gd/<org>`) | 3061 | Live on Cloudflare Pages: staging (`janitor.staging.barrels.gd`) since 11 Dec 2026, production since 15 Dec 2026; both are on the Cloudflare allowlist (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2891) |
 
@@ -300,7 +303,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, csp-report, developers.
-- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
+- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor, surface, wis2box, wis2box-incoming.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.

@@ -25,7 +25,10 @@ export default async function DeskLayout({
       <DeskApiClient />
       <header className="bg-card border-b">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link className="font-semibold" href="/desk">
+          <Link
+            className="inline-flex min-h-11 items-center font-semibold"
+            href="/desk"
+          >
             GMS warning desk
           </Link>
           {gate.status === "staff" ? (

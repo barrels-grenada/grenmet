@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 
 Audience: partners that receive CAP alert webhooks (#3396, #3245).
 
@@ -22,13 +22,29 @@ The new headers are additive. You do not need to change anything today.
 
 ## Planned change (not yet in effect)
 
-After the CAP desk cutover (#918) and at least 30 days of notice from Barrels, V1 (`X-Cap-Signature`) will be removed on a set date, and we expect receivers to verify `X-Cap-Signature-V2`, reject timestamps more than 5 minutes old and ignore repeated event ids. Secret rotation with two overlapping secrets will arrive in the same change. None of this is enforced yet: the date will be announced to partners.
+After the CAP desk cutover (#918) and at least 30 days of notice from Barrels, V1 (`X-Cap-Signature`) will be removed on a set date. The date will be announced to partners. Until then V1 keeps working unchanged.
 
-Until strict replay rejection ships after the CAP desk cutover, a captured request can be replayed indefinitely unless the receiver checks `t` and the event id, and nothing on our side stops it. V1 has no timestamp binding at all.
+Barrels does not reject replays for you: the receiver does. Until you check `t` and the event id, a captured request can be replayed. V1 has no timestamp binding at all, so move to V2.
+
+## Receiver replay window
+
+- Accept a delivery only if `abs(now - t) <= 300` seconds (five minutes). Keep your clock in sync (NTP).
+- Remember every `X-Cap-Event-Id` you have processed for at least 10 minutes (the window plus margin; longer is fine) and ignore a repeat. A retry of the same delivery has the same event id and a new `t`, so a repeated id is a duplicate, not a new alert.
+- Reject a missing or malformed `X-Cap-Signature-V2`, or an `X-Cap-Event-Id` that does not match the one you verified.
+
+## Secret rotation
+
+A CAP admin (`cap.webhooks.manage`) rotates a hook's secret with `POST /api/v1/cap/webhooks/{id}/rotate-secret` (optional `overlap_hours`, default 72, at most 720). The new secret is shown once. For the overlap, two secrets are active:
+
+- `X-Cap-Signature-V2` carries one `v1=` per secret: `t=<unix>,v1=<new>,v1=<previous>`. Accept the delivery if **any** `v1=` matches your secret.
+- `X-Cap-Signature` (V1) stays signed with the **previous** secret, so receivers that have not changed anything keep working until V1 is removed.
+- After the overlap ends, only the new secret signs and V2 has a single `v1=`.
+
+Steps: rotate, store the new secret next to the old one, accept either, then drop the old one. A second rotation during an overlap replaces the previous secret, so only two secrets are ever active.
 
 ## Verifying V2
 
 1. Read `t` and `v1` from `X-Cap-Signature-V2`.
-2. Compute HMAC-SHA256 over `"<t>.<event id>." + raw body` (the event id from `X-Cap-Event-Id`) with your secret and compare with `v1` in constant time.
+2. Compute HMAC-SHA256 over `"<t>.<event id>." + raw body` (the event id from `X-Cap-Event-Id`) with your secret and compare with each `v1` (during a rotation there are two) in constant time.
 3. Check `abs(now - t) <= 300` seconds.
 4. Skip the event if you have already processed its `X-Cap-Event-Id`.

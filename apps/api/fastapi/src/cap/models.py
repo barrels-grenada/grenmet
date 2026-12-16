@@ -438,6 +438,9 @@ class CapWebhook(Base):
     status: Mapped[CapIntegrationStatus] = column(default=CapIntegrationStatus.ACTIVE)
     created_at: Mapped[datetime] = column(default_factory=utc_now)
     updated_at: Mapped[datetime] = column(default_factory=utc_now)
+    # Rotation (#3396): the secret before the last rotation stays valid until this time.
+    previous_secret_ref: Mapped[str | None] = column(default=None, max_length=255)
+    previous_secret_expires_at: Mapped[datetime | None] = column(default=None)
 
 
 class CapMqttBroker(Base):

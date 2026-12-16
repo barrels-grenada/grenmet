@@ -11,6 +11,7 @@ batch re-seals plain rows; it is idempotent and never logs a value.
 """
 
 import logging
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy import select
@@ -41,6 +42,17 @@ def read_signing_secret(stored: str) -> str:
     if not secret_box.is_encrypted(stored):
         return stored
     return secret_box.decrypt(stored, organisations_settings.ORG_SECRET_ENCRYPTION_KEYS)
+
+
+def active_previous_secret(hook: CapWebhook, *, now: datetime) -> str | None:
+    """The stored previous secret while its rotation overlap is still running, else None."""
+    if (
+        hook.previous_secret_ref
+        and hook.previous_secret_expires_at is not None
+        and hook.previous_secret_expires_at > now
+    ):
+        return hook.previous_secret_ref
+    return None
 
 
 async def backfill_batch(session: AsyncSession, *, limit: int) -> int:

@@ -312,6 +312,7 @@ export { capImportAlert } from "./clients/capImportAlert.js";
 export { capIssueAlertUpdate } from "./clients/capIssueAlertUpdate.js";
 export { capPublishAlert } from "./clients/capPublishAlert.js";
 export { capRecordAlertReview } from "./clients/capRecordAlertReview.js";
+export { capRotateWebhookSecret } from "./clients/capRotateWebhookSecret.js";
 export { capSaveHazardProfile } from "./clients/capSaveHazardProfile.js";
 export { capSubmitAlert } from "./clients/capSubmitAlert.js";
 export { capSuggestIbf } from "./clients/capSuggestIbf.js";
@@ -2695,6 +2696,11 @@ export {
   capRecordAlertReviewMutationOptions,
   useCapRecordAlertReview,
 } from "./hooks/useCapRecordAlertReview.js";
+export {
+  capRotateWebhookSecretMutationKey,
+  capRotateWebhookSecretMutationOptions,
+  useCapRotateWebhookSecret,
+} from "./hooks/useCapRotateWebhookSecret.js";
 export {
   capSaveHazardProfileMutationKey,
   capSaveHazardProfileMutationOptions,
@@ -7303,6 +7309,8 @@ export type { CapValidationResult } from "./models/CapValidationResult.js";
 export type { CapWebhookCreate } from "./models/CapWebhookCreate.js";
 export type { CapWebhookCreated } from "./models/CapWebhookCreated.js";
 export type { CapWebhookPublic } from "./models/CapWebhookPublic.js";
+export type { CapWebhookRotate } from "./models/CapWebhookRotate.js";
+export type { CapWebhookRotated } from "./models/CapWebhookRotated.js";
 export type { CapWebhookUpdate } from "./models/CapWebhookUpdate.js";
 export type { CaseActionCreate } from "./models/CaseActionCreate.js";
 export type { CaseActionPublic } from "./models/CaseActionPublic.js";
@@ -12685,6 +12693,18 @@ export { capResourcePublicSchema } from "./zod/capResourcePublicSchema.js";
 export { capReviewRecordPropertiesOutcomeEnumSchema } from "./zod/capReviewRecordPropertiesOutcomeEnumSchema.js";
 export { capReviewRecordSchema } from "./zod/capReviewRecordSchema.js";
 export {
+  capRotateWebhookSecretBodySchema,
+  capRotateWebhookSecretErrorSchema,
+  capRotateWebhookSecretPathSchema,
+  capRotateWebhookSecretPathWebhookIdSchema,
+  capRotateWebhookSecretResponseSchema,
+  capRotateWebhookSecretStatus200Schema,
+  capRotateWebhookSecretStatus401Schema,
+  capRotateWebhookSecretStatus403Schema,
+  capRotateWebhookSecretStatus404Schema,
+  capRotateWebhookSecretStatus422Schema,
+} from "./zod/capRotateWebhookSecretSchema.js";
+export {
   capSaveHazardProfileBodySchema,
   capSaveHazardProfileErrorSchema,
   capSaveHazardProfilePathKeySchema,
@@ -12803,6 +12823,8 @@ export { capValidationResultSchema } from "./zod/capValidationResultSchema.js";
 export { capWebhookCreatedSchema } from "./zod/capWebhookCreatedSchema.js";
 export { capWebhookCreateSchema } from "./zod/capWebhookCreateSchema.js";
 export { capWebhookPublicSchema } from "./zod/capWebhookPublicSchema.js";
+export { capWebhookRotatedSchema } from "./zod/capWebhookRotatedSchema.js";
+export { capWebhookRotateSchema } from "./zod/capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./zod/capWebhookUpdateSchema.js";
 export { caseActionCreateSchema } from "./zod/caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./zod/caseActionPublicSchema.js";

@@ -49,6 +49,8 @@ from src.cap.schemas import (
     CapWebhookCreate,
     CapWebhookCreated,
     CapWebhookPublic,
+    CapWebhookRotate,
+    CapWebhookRotated,
     CapWebhookUpdate,
     GmsCataloguePublic,
     PublicWarnings,
@@ -614,6 +616,33 @@ async def update_webhook(
         current_user=current_user,
         webhook_id=webhook_id,
         payload=payload,
+    )
+
+
+@router.post(
+    "/webhooks/{webhook_id}/rotate-secret",
+    response_model=CapWebhookRotated,
+    summary="Rotate a CAP webhook signing secret",
+    description=(
+        "Issues a new signing secret, returned once. The previous secret keeps working "
+        "for `overlap_hours` (default 72, at most 720): `X-Cap-Signature-V2` then carries "
+        "a signature for each secret and `X-Cap-Signature` stays signed with the previous "
+        "one. Needs `cap.webhooks.manage`."
+    ),
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def rotate_webhook_secret(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    webhook_id: uuid.UUID,
+    payload: CapWebhookRotate | None = None,
+) -> CapWebhookRotated:
+    return await service.rotate_webhook_secret(
+        session=session,
+        current_user=current_user,
+        webhook_id=webhook_id,
+        payload=payload or CapWebhookRotate(),
     )
 
 

@@ -51598,6 +51598,102 @@
         }
       }
     },
+    "/api/v1/cap/webhooks/{webhook_id}/rotate-secret": {
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Rotate a CAP webhook signing secret",
+        "description": "Issues a new signing secret, returned once. The previous secret keeps working for `overlap_hours` (default 72, at most 720): `X-Cap-Signature-V2` then carries a signature for each secret and `X-Cap-Signature` stays signed with the previous one. Needs `cap.webhooks.manage`.",
+        "operationId": "capRotateWebhookSecret",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "webhook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CapWebhookRotate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapWebhookRotated"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/areas/predefined/{area_id}": {
       "patch": {
         "tags": [
@@ -120561,6 +120657,18 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
+          },
           "signing_secret": {
             "type": "string",
             "title": "Signing Secret"
@@ -120606,6 +120714,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
           }
         },
         "type": "object",
@@ -120619,6 +120739,78 @@
         ],
         "title": "CapWebhookPublic",
         "description": "A webhook as staff see it. The signing secret is not part of this shape."
+      },
+      "CapWebhookRotate": {
+        "properties": {
+          "overlap_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Overlap Hours",
+            "default": 72
+          }
+        },
+        "type": "object",
+        "title": "CapWebhookRotate",
+        "description": "How long the previous secret keeps working after a rotation."
+      },
+      "CapWebhookRotated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapIntegrationStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "previous_secret_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Secret Expires At"
+          },
+          "signing_secret": {
+            "type": "string",
+            "title": "Signing Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "status",
+          "created_at",
+          "updated_at",
+          "signing_secret"
+        ],
+        "title": "CapWebhookRotated",
+        "description": "Returned once by rotate. ``signing_secret`` is the new secret, shown then and never again."
       },
       "CapWebhookUpdate": {
         "properties": {

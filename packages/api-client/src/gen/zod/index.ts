@@ -3880,6 +3880,18 @@ export { capResourcePublicSchema } from "./capResourcePublicSchema.js";
 export { capReviewRecordPropertiesOutcomeEnumSchema } from "./capReviewRecordPropertiesOutcomeEnumSchema.js";
 export { capReviewRecordSchema } from "./capReviewRecordSchema.js";
 export {
+  capRotateWebhookSecretBodySchema,
+  capRotateWebhookSecretErrorSchema,
+  capRotateWebhookSecretPathSchema,
+  capRotateWebhookSecretPathWebhookIdSchema,
+  capRotateWebhookSecretResponseSchema,
+  capRotateWebhookSecretStatus200Schema,
+  capRotateWebhookSecretStatus401Schema,
+  capRotateWebhookSecretStatus403Schema,
+  capRotateWebhookSecretStatus404Schema,
+  capRotateWebhookSecretStatus422Schema,
+} from "./capRotateWebhookSecretSchema.js";
+export {
   capSaveHazardProfileBodySchema,
   capSaveHazardProfileErrorSchema,
   capSaveHazardProfilePathKeySchema,
@@ -3998,6 +4010,8 @@ export { capValidationResultSchema } from "./capValidationResultSchema.js";
 export { capWebhookCreatedSchema } from "./capWebhookCreatedSchema.js";
 export { capWebhookCreateSchema } from "./capWebhookCreateSchema.js";
 export { capWebhookPublicSchema } from "./capWebhookPublicSchema.js";
+export { capWebhookRotatedSchema } from "./capWebhookRotatedSchema.js";
+export { capWebhookRotateSchema } from "./capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 export { caseActionCreateSchema } from "./caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./caseActionPublicSchema.js";

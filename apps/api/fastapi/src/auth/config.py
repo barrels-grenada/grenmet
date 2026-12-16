@@ -12,6 +12,7 @@ SSO_CLIENT_SECRET_FIELDS: dict[str, str] = {
     "gaa-admin": "GAA_ADMIN_SSO_CLIENT_SECRET",
     "barrels-admin": "BARRELS_ADMIN_SSO_CLIENT_SECRET",
     "cap": "CAP_SSO_CLIENT_SECRET",
+    "ops": "OPS_SSO_CLIENT_SECRET",
     "hr": "HR_SSO_CLIENT_SECRET",
     "cms": "CMS_SSO_CLIENT_SECRET",
     "weather": "WEATHER_SSO_CLIENT_SECRET",
@@ -78,6 +79,9 @@ class AuthConfig(BaseSettings):
     # ordinary staff tokens, so the /api/v1/cap/* permission checks apply.
     CAP_APP_URL: str = "http://localhost:3010"
     CAP_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
+    # Operations picture desk (apps/web/ops, #3783): a staff-scope app.
+    OPS_APP_URL: str = "http://localhost:3044"
+    OPS_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     HR_APP_URL: str = "http://localhost:3016"
     HR_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     CMS_APP_URL: str = "http://localhost:3006"

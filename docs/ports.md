@@ -58,6 +58,7 @@ is allocated by category.
 | account | `@barrelsgd/web-account` | 3018 |
 | commit | `@barrelsgd/web-commit` | 3019 |
 | hr | `@barrelsgd/web-hr` | 3016 |
+| ops | `@barrelsgd/web-ops` | 3044 |
 
 ### Reserved and planned
 

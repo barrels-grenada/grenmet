@@ -1,0 +1,31 @@
+# ops (`@barrelsgd/web-ops`) — agent context
+
+Last verified against the code: 2026-12-16.
+
+Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a read-only, wide-screen Now view of one organisation. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. **Not deployed yet**: no compose service, Dockerfile, DNS, release scope or GitHub secret (a later slice).
+
+## Boundary
+
+- Read only. No write action, no cross-module import: the picture comes from `GET /opspicture/org/picture` (organisation from `X-Barrels-Organisation`; `src/lib/api.ts` sets the header itself because `authApiFetch` cannot). Backend logic stays in FastAPI; this app validates, proxies and renders, parsing with Zod schemas from `@barrelsgd/api-client`.
+- Every page needs a Barrels account: no guest path. `src/proxy.ts` sends a missing cookie to `/signin`; the polling route answers 401 instead of redirecting.
+- `/` lists the person's organisations (`/organisations/mine`; one organisation redirects to its page). `/<org>` is the Now view; `<org>` is the organisation slug, and a slug the person does not belong to is a plain 404 (never confirms it exists). `/api/picture/<org>` is the same read for the 15 s poll (`POLL_MS` in `src/components/now-view.tsx`, half the 30 s acceptance); a failed poll keeps the last picture and says so.
+- Active met warnings (section `aviationmet`) are the banner; other sections are cards. A section the organisation has not switched on says "Not switched on", never "empty".
+
+## Auth (ADR-0016/0017)
+
+- Registry key `ops` in `apps/api/fastapi/src/auth/apps.py`: **staff scope**, on purpose. The org routes this app reads refuse an app-scoped token (only Events is admitted, `organisations/dependencies.py`), so there is no `app.ops.access` key or `ops-member` role: access is decided by the organisation (membership, `opspicture` entitlement, `opspicture.read`), re-checked by FastAPI on every call. Adding a self-service key would need the org dependency to admit an `ops` token first.
+- Flow: `/signin` -> `/auth/start` -> auth.barrels.gd -> `/auth/callback` (redeems the code with `OPS_SSO_CLIENT_SECRET`; without it the callback returns 503). Session cookie `ops_session`, host-only. `src/lib/session.ts` exchanges it for the access token on every request.
+
+## Env and tests
+
+Typed env in `src/lib/env.ts` (`docs/env.md`). A per-request nonce CSP is set in `proxy.ts` (`ops` is in `NONCE_APPS`; Report-Only until a clean report window, reports go to `/csp-report`). Tests run in jsdom with fixed values from `vitest.config.ts`. `pnpm --filter @barrelsgd/web-ops test | type-check | build`. Not yet: Sentry, Cloudflare Workers and Docker, e2e journeys.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

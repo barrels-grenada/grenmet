@@ -1,0 +1,14 @@
+@import "tailwindcss";
+/* Native-app touch behaviour shared by every app (no PWA features). */
+@import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/ui/styles/globals";
+
+/* Ops is a GAA/GMS client surface: GMS palette, then the brand layer that
+   rebrands the shared primitives (docs/design/ops.md). Order matters. */
+@import "@barrelsgd/gms/styles/foundation";
+@import "@barrelsgd/gms/styles/brand";
+
+/* Tailwind v4 only auto-scans this app's own source; scan the shared packages
+   so the reused primitives' utilities are generated (docs/design-system.md). */
+@source "../../node_modules/@barrelsgd/ui/src";
+@source "../../node_modules/@barrelsgd/gms/src";

@@ -233,6 +233,7 @@ the API image and the local source mount contain the same migration assets.
 | `PASSKEY_RP_NAME` | Relying party name shown by the browser or device when it asks for a passkey (default `Barrels`) |
 | `BROWSER_SESSION_COOKIE_NAME` | GAA Admin's session cookie, read by the cookie-authenticated routes (default `admin_session`); must match gaa-admin's `ADMIN_SESSION_COOKIE_NAME` |
 | `GAA_ADMIN_APP_URL` / `CMS_APP_URL` | Public URLs of the staff apps for single sign-on callbacks (ADR-0017). Defaults `http://localhost:3001` / `http://localhost:3006`. The HR web app (`apps/web/hr`) also reads `GAA_ADMIN_APP_URL` for its Advanced page links: set it to the portal origin on the deployed HR service, never the localhost default |
+| `OPS_APP_URL` / `OPS_SSO_CLIENT_SECRET` | Operations picture desk (`apps/web/ops`, registry key `ops`, staff scope: it reads organisation routes, which refuse app-scoped tokens). Default URL `http://localhost:3044`. Empty secret (the default) keeps the desk's sign-in off. Not deployed yet: the GitHub environment secret and `scripts/production/render-env.py` entry wait for the deployment slice (#3783 follow-up) |
 | `CAP_APP_URL` / `CAP_SSO_CLIENT_SECRET` | CAP warning desk (`apps/web/cap`, pages under `/desk`, registry key `cap`, staff scope: ordinary staff tokens, so `/api/v1/cap/*` permissions apply). Default URL `http://localhost:3010`. Empty secret (the default) keeps the desk's sign-in off; the public alert pages are unaffected. Deployment sets the URL to `https://cap.${BASE_DOMAIN}` and passes the GitHub environment secret `CAP_SSO_CLIENT_SECRET` |
 | `HR_APP_URL` / `HR_SSO_CLIENT_SECRET` | Barrels HR (registry key `hr`, staff scope). Default URL `http://localhost:3016`. Set the deployed origin to `https://hr.${BASE_DOMAIN}` and configure the matching secret on the API and HR web server. An empty secret disables handoff and redeem with HTTP 503 |
 | `BARRELS_ADMIN_APP_URL` / `BARRELS_ADMIN_SSO_CLIENT_SECRET` | Barrels control plane (`apps/web/admin`, registry key `barrels-admin`, superusers only). Default URL `http://localhost:3012`. Empty secret (the default) leaves the app out of single sign-on; deployment sets the URL to `https://admin.${BASE_DOMAIN}` and passes the GitHub environment secret `BARRELS_ADMIN_SSO_CLIENT_SECRET` (docs/deployment.md, "Admin host move") |
@@ -526,6 +527,7 @@ listed here.
 | account | `account` | `ACCOUNT_SSO_CLIENT_SECRET` | `account_session` |
 | events | `events` | `EVENTS_SSO_CLIENT_SECRET` | `events_session` |
 | cap (desk) | `cap` | `CAP_SSO_CLIENT_SECRET` | `cap_desk_session` |
+| ops | `ops` | `OPS_SSO_CLIENT_SECRET` | `ops_session` |
 | admin | `barrels-admin` | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | `barrels_admin_session` |
 | gaa-admin | `gaa-admin` | `GAA_ADMIN_SSO_CLIENT_SECRET` | `admin_session` |
 | cms | `cms` | `CMS_SSO_CLIENT_SECRET` | `cms_session` |
@@ -619,6 +621,17 @@ The public CAP alert hub plus the staff warning desk under `/desk`. No database.
 | `CAP_SSO_CLIENT_SECRET` | Desk only: same value as the API's; without it desk sign-in says it is switched off and `/auth/callback` returns 503 |
 | `NEXT_PUBLIC_SITE_URL` | Canonical address for absolute links (run time; default `http://localhost:3010`) |
 | `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` / `NEXT_PUBLIC_RELEASE` | Optional server-side error reporting. No client SDK and no analytics, to keep pages light |
+
+### ops (`apps/web/ops/.env.local`)
+
+Operations picture desk (staff scope; sign-in through the Barrels auth app). No database; it calls the `/org/*` routes with the person's token. Not yet in the Docker release set.
+
+| Variable | Purpose |
+|---|---|
+| `AUTH_API_URL` / `AUTH_API_V1_STR` / `AUTH_APP_URL` | FastAPI base URL, API prefix and the Barrels sign-in app |
+| `OPS_SESSION_COOKIE_NAME` | Host-only session cookie (default `ops_session`) |
+| `OPS_SSO_CLIENT_SECRET` | Same value as the API's (32+ characters, different from every other app's); without it `/auth/callback` returns 503 and nobody can sign in |
+| `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | Worker only: the visitor-address pair, so the API keys the sign-in hand-off limit on the visitor and not on shared proxy addresses |
 
 ### gmsdash (`apps/web/gmsdash/.env.local`)
 

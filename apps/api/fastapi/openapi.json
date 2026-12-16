@@ -103796,6 +103796,107 @@
         }
       }
     },
+    "/api/v1/forecast-verification/org/mbia": {
+      "get": {
+        "tags": [
+          "forecast-verification"
+        ],
+        "summary": "Forecast scores at MBIA",
+        "description": "Daily scores of the published forecast against the approved eRegister record at MBIA (78958), newest day first, with a summary over the same days: mean absolute error of the maximum and minimum temperature, and the rain hit rate, false alarm ratio and critical success index. The window ends yesterday (Grenada). A rate is null when nothing was scored.",
+        "operationId": "forecastVerificationOrgMbia",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "description": "How many days to read, ending yesterday",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "How many days to read, ending yesterday"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastVerification"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/briefings": {
       "post": {
         "tags": [
@@ -130213,6 +130314,48 @@
         ],
         "title": "ForecastSource"
       },
+      "ForecastVerification": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/VerificationSummary"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationDay"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "start",
+          "end",
+          "basis",
+          "summary",
+          "days"
+        ],
+        "title": "ForecastVerification"
+      },
       "Frequency": {
         "properties": {
           "count": {
@@ -152443,6 +152586,17 @@
         "type": "object",
         "title": "QcDecisionRequest"
       },
+      "RainOutcome": {
+        "type": "string",
+        "enum": [
+          "hit",
+          "miss",
+          "false_alarm",
+          "correct_negative"
+        ],
+        "title": "RainOutcome",
+        "description": "The rain yes/no result of a day (a 2x2 contingency cell)."
+      },
       "RateKind": {
         "type": "string",
         "enum": [
@@ -174224,6 +174378,139 @@
         ],
         "title": "VerificationCaseOwner"
       },
+      "VerificationDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "forecast_published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Forecast Published At"
+          },
+          "forecast_revision": {
+            "type": "integer",
+            "title": "Forecast Revision"
+          },
+          "forecast_max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Max C"
+          },
+          "forecast_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Min C"
+          },
+          "forecast_rain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Rain"
+          },
+          "observed_max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Max C"
+          },
+          "observed_min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Min C"
+          },
+          "observed_rain_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Rain Mm"
+          },
+          "max_abs_error_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Abs Error C"
+          },
+          "min_abs_error_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Abs Error C"
+          },
+          "rain_outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RainOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "forecast_published_at",
+          "forecast_revision",
+          "forecast_max_c",
+          "forecast_min_c",
+          "forecast_rain",
+          "observed_max_c",
+          "observed_min_c",
+          "observed_rain_mm",
+          "max_abs_error_c",
+          "min_abs_error_c",
+          "rain_outcome"
+        ],
+        "title": "VerificationDay",
+        "description": "One day: the forecast matched, the approved observation and the errors.\n\nA field is null when it was not forecast, not recorded or not yet approved; a\nmissing observation is never scored as zero or as a correct forecast."
+      },
       "VerificationDecision": {
         "properties": {
           "reason": {
@@ -174280,6 +174567,115 @@
           "rejected"
         ],
         "title": "VerificationStatus"
+      },
+      "VerificationSummary": {
+        "properties": {
+          "days_with_forecast": {
+            "type": "integer",
+            "title": "Days With Forecast"
+          },
+          "max_scored_days": {
+            "type": "integer",
+            "title": "Max Scored Days"
+          },
+          "max_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Mae C"
+          },
+          "min_scored_days": {
+            "type": "integer",
+            "title": "Min Scored Days"
+          },
+          "min_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Mae C"
+          },
+          "rain_scored_days": {
+            "type": "integer",
+            "title": "Rain Scored Days"
+          },
+          "hits": {
+            "type": "integer",
+            "title": "Hits"
+          },
+          "misses": {
+            "type": "integer",
+            "title": "Misses"
+          },
+          "false_alarms": {
+            "type": "integer",
+            "title": "False Alarms"
+          },
+          "correct_negatives": {
+            "type": "integer",
+            "title": "Correct Negatives"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "false_alarm_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "False Alarm Ratio"
+          },
+          "csi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days_with_forecast",
+          "max_scored_days",
+          "max_mae_c",
+          "min_scored_days",
+          "min_mae_c",
+          "rain_scored_days",
+          "hits",
+          "misses",
+          "false_alarms",
+          "correct_negatives",
+          "hit_rate",
+          "false_alarm_ratio",
+          "csi"
+        ],
+        "title": "VerificationSummary",
+        "description": "Scores over the days asked for; a rate is null when its denominator is zero."
       },
       "VisitOutcome": {
         "type": "string",
@@ -178582,6 +178978,10 @@
     {
       "name": "analytics",
       "description": "Analytics: an organisation's own daily totals and CSV export, counts only (analytics entitlement, organisation-bound key, ADR-0075)."
+    },
+    {
+      "name": "forecast-verification",
+      "description": "Forecast verification: published forecasts scored against approved MBIA observations, daily rows and a summary (gaa-admin entitlement, organisation-bound key)."
     },
     {
       "name": "opslog",

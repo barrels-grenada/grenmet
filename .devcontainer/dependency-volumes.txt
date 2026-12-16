@@ -19,6 +19,7 @@ apps/web/gms/node_modules
 apps/web/gmsdash/node_modules
 apps/web/hr/node_modules
 apps/web/mbia/node_modules
+apps/web/ops/node_modules
 apps/web/signal/node_modules
 packages/cms-migrations/node_modules
 packages/admin-kit/node_modules
@@ -53,5 +54,6 @@ apps/web/gms/.next
 apps/web/gmsdash/.next
 apps/web/hr/.next
 apps/web/mbia/.next
+apps/web/ops/.next
 apps/web/signal/.next
 .venv

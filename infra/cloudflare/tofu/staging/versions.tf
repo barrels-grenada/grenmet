@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.8.0"
+  required_version = ">= 1.10.0"
 
   required_providers {
     cloudflare = {
@@ -23,6 +23,21 @@ terraform {
     skip_metadata_api_check     = true
     skip_s3_checksum            = true
     use_path_style              = true
+    # S3 conditional writes: lock file next to the state (R2 supports If-None-Match).
+    use_lockfile = true
+  }
+}
+
+# Refuse to run unencrypted: TF_ENCRYPTION must supply the key provider and
+# method (README), and plain state or plans are rejected.
+terraform {
+  encryption {
+    state {
+      enforced = true
+    }
+    plan {
+      enforced = true
+    }
   }
 }
 

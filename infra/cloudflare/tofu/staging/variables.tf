@@ -11,7 +11,11 @@ variable "zone_id" {
 variable "gaa_admin_access_emails" {
   type        = list(string)
   description = "Emails allowed through the Access application for gms.staging.barrels.gd. Set in an untracked tfvars file or TF_VAR_; staff addresses stay out of the public repo."
-  default     = []
+  # No default: a plan without the emails errors instead of dropping the app.
+  validation {
+    condition     = length(var.gaa_admin_access_emails) > 0
+    error_message = "gaa_admin_access_emails must list at least one email (Access must never be removed by omission)."
+  }
 }
 
 variable "gmsdash_target" {

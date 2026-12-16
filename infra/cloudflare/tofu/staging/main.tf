@@ -27,12 +27,15 @@ module "gaa_admin" {
   zone_id            = var.zone_id
   hostname           = "gms.staging.barrels.gd"
   target             = var.gaa_admin_target
+  require_access     = true
   worker_service     = "gaa-admin-web-staging"
   worker_environment = null
 
   # The Worker has no password gate, so Access replaces Traefik's basic auth.
+  # Always enabled: an empty email list fails validation in the module instead
+  # of planning to destroy the Access application.
   access = {
-    enabled        = length(var.gaa_admin_access_emails) > 0
+    enabled        = true
     allowed_emails = var.gaa_admin_access_emails
   }
 }

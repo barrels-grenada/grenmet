@@ -60,6 +60,12 @@ variable "access" {
   }
 }
 
+variable "require_access" {
+  type        = bool
+  default     = false
+  description = "When true, target = worker needs an enabled Access application (hosts without their own gate)."
+}
+
 locals {
   worker_domain = var.target == "worker"
 }
@@ -77,6 +83,10 @@ resource "cloudflare_workers_custom_domain" "this" {
     precondition {
       condition     = var.worker_service != null
       error_message = "worker_service is required when target = worker."
+    }
+    precondition {
+      condition     = !var.require_access || var.access.enabled
+      error_message = "This host must not be served by a Worker without an Access application."
     }
   }
 }

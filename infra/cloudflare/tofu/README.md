@@ -26,6 +26,20 @@ or an untracked `*.auto.tfvars`. State and plans are encrypted client-side with
 the `TF_ENCRYPTION` environment variable (OpenTofu state encryption, `pbkdf2`
 key provider plus `aes_gcm`; the passphrase is the owner's secret).
 
+## Tokens (ADR-0083 item 7, created by the owner)
+
+Account-owned, 180-day expiry, one set per environment. Create at
+https://dash.cloudflare.com/profile/api-tokens (account tokens: Manage Account, Account API Tokens).
+
+| Token | Scopes |
+| --- | --- |
+| Plan token (read-only) | Account: Workers Scripts Read, Access: Apps and Policies Read, Zone: Read, DNS Read |
+| Staging apply token | the above with Edit for Workers Scripts, Access: Apps and Policies, plus Workers Custom Domains edit |
+| State key | R2 API token with Object Read and Write on the state bucket only: https://dash.cloudflare.com/?to=/:account/r2/api-tokens |
+
+The plan token also needs the state bucket key (read). The R2 bucket is made at https://dash.cloudflare.com/?to=/:account/r2/overview.
+State locking uses `use_lockfile` (needs OpenTofu 1.10 or newer; `required_version` is set accordingly). Encryption is enforced: `init`, `plan` and `apply` fail without `TF_ENCRYPTION`.
+
 ## Format and validate (no credentials needed)
 
 ```bash
@@ -61,8 +75,9 @@ no add, change or destroy. Do these in order, one host at a time.
 1. Find out what exists (dashboard, read only):
    - Custom domains: [Workers and Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages), the Worker, Settings, Domains and Routes. Per the runbooks the staging Worker domains may not be attached yet.
    - Access: [Zero Trust, Access, Applications](https://one.dash.cloudflare.com/?to=/:account/access/apps). Expect one for `gms.staging.barrels.gd` only; the runbook says to delete any for gmsdash.
-2. **Already attached** (target must then be `worker`): set the target, then add an `import` block in `staging/imports.tf` for each existing resource, with the ids from the API (`GET /accounts/{account_id}/workers/domains`, `GET /accounts/{account_id}/access/apps`, `.../access/policies`). Import id formats are in the provider docs for the pinned version; check them against `tofu plan` output rather than guessing. Use `tofu plan -generate-config-out=generated.tf` to see drift against the module, then adjust the module until the plan is imports only.
-3. **Not attached yet**: leave `target = "none"`. The Access application for `gms.staging.barrels.gd` is created by apply when emails are set (additive; nothing serves through it until the domain exists). Attaching the domain is then the cutover PR.
+2. **A hand-made Access app for `gms.staging.barrels.gd` already exists** (the runbook asked for one): import it and its policy first, before anything else, so apply updates it instead of creating a second app. Same rule for any existing custom domain.
+2b. **Already attached** (target must then be `worker`): set the target, then add an `import` block in `staging/imports.tf` for each existing resource, with the ids from the API (`GET /accounts/{account_id}/workers/domains`, `GET /accounts/{account_id}/access/apps`, `.../access/policies`). Import id formats are in the provider docs for the pinned version; check them against `tofu plan` output rather than guessing. Use `tofu plan -generate-config-out=generated.tf` to see drift against the module, then adjust the module until the plan is imports only.
+3. **Not attached yet**: leave `target = "none"`. The Access application for `gms.staging.barrels.gd` is created by apply (additive; nothing serves through it until the domain exists). `gaa_admin_access_emails` is required: leaving it empty fails validation, and a Worker target without Access fails a precondition. Attaching the domain is then the cutover PR.
 4. A DNS record already exists for each staging host (Traefik). Attaching a Workers custom domain makes Cloudflare replace it, which is the cutover (runbook step "add the Custom Domain"). The DNS records themselves belong to the `zone` root (slice 4); until then do not manage them here, so this root cannot plan a record destroy.
 
 ## Open and design notes

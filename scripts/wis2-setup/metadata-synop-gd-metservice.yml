@@ -68,17 +68,14 @@ contact:
     host:
         organization: Grenada Meteorological Service
         url: https://weather.gd
-        # TODO(#4100): replace the placeholder name, position and email with the
-        # real GMS duty contact before global registration (ADR-0010 gate).
-        individualname: Duty Forecaster
-        positionname: Digital Transformation Officer
-        phone: null
+        # Owner-supplied (#4100): organisation contact mailbox and phone.
+        phone: "+14734444142"
         fax: null
         address: null
         city: null
         administrativearea: null
         postalcode: null
         country: Grenada
-        email: info@weather.gd
+        email: meteorology@gaa.gd
         hoursofservice: 24 hours
         contactinstructions: email

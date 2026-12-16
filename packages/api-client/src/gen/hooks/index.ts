@@ -5871,6 +5871,11 @@ export {
   wxwatchReadyQueryOptions,
 } from "./useWxwatchReady.js";
 export {
+  useWxwatchReceiverAlert,
+  wxwatchReceiverAlertMutationKey,
+  wxwatchReceiverAlertMutationOptions,
+} from "./useWxwatchReceiverAlert.js";
+export {
   useWxwatchRegisterDerivation,
   wxwatchRegisterDerivationMutationKey,
   wxwatchRegisterDerivationMutationOptions,

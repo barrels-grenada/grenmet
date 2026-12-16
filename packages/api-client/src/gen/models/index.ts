@@ -1334,6 +1334,8 @@ export { rateKind } from "./RateKind.js";
 export type { ReadinessUnavailable } from "./ReadinessUnavailable.js";
 export type { ReceivableRowPublic } from "./ReceivableRowPublic.js";
 export type { ReceivablesPublic } from "./ReceivablesPublic.js";
+export type { ReceiverAlert } from "./ReceiverAlert.js";
+export type { ReceiverAlertResult } from "./ReceiverAlertResult.js";
 export type { RecoveryCodesPublic } from "./RecoveryCodesPublic.js";
 export type { RedemptionConfirm } from "./RedemptionConfirm.js";
 export type { RedemptionConfirmed } from "./RedemptionConfirmed.js";

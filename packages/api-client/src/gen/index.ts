@@ -1095,6 +1095,7 @@ export { wxwatchPoint } from "./clients/wxwatchPoint.js";
 export { wxwatchPropose } from "./clients/wxwatchPropose.js";
 export { wxwatchPull } from "./clients/wxwatchPull.js";
 export { wxwatchReady } from "./clients/wxwatchReady.js";
+export { wxwatchReceiverAlert } from "./clients/wxwatchReceiverAlert.js";
 export { wxwatchRegisterDerivation } from "./clients/wxwatchRegisterDerivation.js";
 export { wxwatchRequestStatus } from "./clients/wxwatchRequestStatus.js";
 export { wxwatchRetrievals } from "./clients/wxwatchRetrievals.js";
@@ -6974,6 +6975,11 @@ export {
   wxwatchReadyQueryOptions,
 } from "./hooks/useWxwatchReady.js";
 export {
+  useWxwatchReceiverAlert,
+  wxwatchReceiverAlertMutationKey,
+  wxwatchReceiverAlertMutationOptions,
+} from "./hooks/useWxwatchReceiverAlert.js";
+export {
   useWxwatchRegisterDerivation,
   wxwatchRegisterDerivationMutationKey,
   wxwatchRegisterDerivationMutationOptions,
@@ -8343,6 +8349,8 @@ export { rateKind } from "./models/RateKind.js";
 export type { ReadinessUnavailable } from "./models/ReadinessUnavailable.js";
 export type { ReceivableRowPublic } from "./models/ReceivableRowPublic.js";
 export type { ReceivablesPublic } from "./models/ReceivablesPublic.js";
+export type { ReceiverAlert } from "./models/ReceiverAlert.js";
+export type { ReceiverAlertResult } from "./models/ReceiverAlertResult.js";
 export type { RecoveryCodesPublic } from "./models/RecoveryCodesPublic.js";
 export type { RedemptionConfirm } from "./models/RedemptionConfirm.js";
 export type { RedemptionConfirmed } from "./models/RedemptionConfirmed.js";
@@ -21249,6 +21257,8 @@ export { rateKindSchema } from "./zod/rateKindSchema.js";
 export { readinessUnavailableSchema } from "./zod/readinessUnavailableSchema.js";
 export { receivableRowPublicSchema } from "./zod/receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./zod/receivablesPublicSchema.js";
+export { receiverAlertResultSchema } from "./zod/receiverAlertResultSchema.js";
+export { receiverAlertSchema } from "./zod/receiverAlertSchema.js";
 export { recoveryCodesPublicSchema } from "./zod/recoveryCodesPublicSchema.js";
 export { redemptionConfirmedSchema } from "./zod/redemptionConfirmedSchema.js";
 export { redemptionConfirmSchema } from "./zod/redemptionConfirmSchema.js";
@@ -24121,6 +24131,16 @@ export {
   wxwatchReadyStatus204Schema,
   wxwatchReadyStatus422Schema,
 } from "./zod/wxwatchReadySchema.js";
+export {
+  wxwatchReceiverAlertBodySchema,
+  wxwatchReceiverAlertErrorSchema,
+  wxwatchReceiverAlertHeaderAuthorizationSchema,
+  wxwatchReceiverAlertHeadersSchema,
+  wxwatchReceiverAlertResponseSchema,
+  wxwatchReceiverAlertStatus200Schema,
+  wxwatchReceiverAlertStatus401Schema,
+  wxwatchReceiverAlertStatus422Schema,
+} from "./zod/wxwatchReceiverAlertSchema.js";
 export {
   wxwatchRegisterDerivationBodySchema,
   wxwatchRegisterDerivationErrorSchema,

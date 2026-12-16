@@ -9,23 +9,28 @@ others are returned with a ``null`` value and the reason, never estimated.
 * ``archive_completeness`` (target 100%): hours (00 to 23 UTC) of station 78958 whose
   hour has ended and that hold an accepted or historical register record, from the
   separate register database. It covers the SYNOP archive only.
-* ``metar_availability``, ``website_availability``, ``cap_feed_availability``: nothing
-  stores a history to compute them from, so they are ``null``.
+* ``website_availability``, ``cap_feed_availability``: share of passing uptime probes
+  in the range, from the monitoring history (``monitoring.uptime``; eRegister is a
+  product module and may import the platform module). No probe in the range gives
+  ``null`` and "no data", never 100%.
+* ``metar_availability``: nothing records a METAR issue, so it is ``null``.
 
 All days and hours are UTC; the range is whole UTC days. Pure functions take plain
 data; the two reads at the bottom fetch it.
 """
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Final
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.monitoring import uptime
+
 from . import deliveries
-from .schemas import QmsMetric, QmsMetricStatus
+from .schemas import QmsMetric, QmsMetricStatus, QmsMetricUnit
 
 STATION_ID: Final = "78958"
 MAX_DAYS: Final = 366
@@ -41,6 +46,10 @@ WEBSITE_AVAILABILITY_TARGET: Final = 99.5
 CAP_FEED_AVAILABILITY_TARGET: Final = 99.9
 
 NOTHING_DUE: Final = "No hour in the range has come due yet."
+NO_PROBES: Final = (
+    "No uptime probe ran in this range (probes are not configured here, or began "
+    "after it), so there is no data to report."
+)
 
 
 def _percent(part: int, whole: int) -> float:
@@ -57,6 +66,7 @@ def _metric(
     part: int | None = None,
     whole: int | None = None,
     reason: str | None = None,
+    unit: QmsMetricUnit = "hours",
 ) -> QmsMetric:
     measured = part is not None and whole is not None and whole > 0
     status: QmsMetricStatus = "unmeasured"
@@ -76,6 +86,7 @@ def _metric(
         numerator=part if measured else None,
         denominator=whole if measured else None,
         scope=scope,
+        unit=unit,
         unmeasured_reason=reason,
     )
 
@@ -143,27 +154,56 @@ def unmeasured_targets() -> list[QmsMetric]:
                 "only as an advisory; neither records whether a METAR went out."
             ),
         ),
-        _metric(
-            key="website_availability",
-            label="Website availability",
-            target=WEBSITE_AVAILABILITY_TARGET,
-            scope="The public GMS website.",
-            reason=(
-                "Uptime probes report to Better Stack; no availability history is "
-                "stored here to compute a percentage from."
-            ),
-        ),
-        _metric(
-            key="cap_feed_availability",
-            label="CAP feed availability",
-            target=CAP_FEED_AVAILABILITY_TARGET,
-            scope="The public CAP alert feed.",
-            reason=(
-                "Uptime probes report to Better Stack; no availability history is "
-                "stored here to compute a percentage from."
-            ),
-        ),
     ]
+
+
+#: (monitoring target, key, label, goal, scope)
+_UPTIME_TARGETS: Final = (
+    (
+        uptime.WEBSITE,
+        "website_availability",
+        "Website availability",
+        WEBSITE_AVAILABILITY_TARGET,
+        "Share of scheduled probes of the public GMS website that passed, in the range.",
+    ),
+    (
+        uptime.CAP_FEED,
+        "cap_feed_availability",
+        "CAP feed availability",
+        CAP_FEED_AVAILABILITY_TARGET,
+        "Share of scheduled probes of the public CAP alert feed that passed, in the range.",
+    ),
+)
+
+
+def uptime_metrics(figures: Mapping[str, tuple[int, int]]) -> list[QmsMetric]:
+    """Availability from ``{target: (checks, passing checks)}``; no checks is no data."""
+    return [
+        _metric(
+            key=key,
+            label=label,
+            target=goal,
+            scope=scope,
+            part=figures.get(name, (0, 0))[1],
+            whole=figures.get(name, (0, 0))[0],
+            reason=NO_PROBES,
+            unit="checks",
+        )
+        for name, key, label, goal, scope in _UPTIME_TARGETS
+    ]
+
+
+async def uptime_figures(
+    session: AsyncSession, *, first: date, last: date
+) -> dict[str, tuple[int, int]]:
+    """Probe counts per target for the whole UTC days ``first`` to ``last``."""
+    start = datetime.combine(first, time(0))
+    end = datetime.combine(last + timedelta(days=1), time(0))
+    figures: dict[str, tuple[int, int]] = {}
+    for name, *_ in _UPTIME_TARGETS:
+        found = await uptime.availability(session, target=name, start=start, end=end)
+        figures[name] = (found.checks, found.ok_checks)
+    return figures
 
 
 async def archived_hours(

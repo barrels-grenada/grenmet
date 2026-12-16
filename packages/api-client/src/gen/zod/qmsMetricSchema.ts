@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { qmsMetricPropertiesStatusEnumSchema } from "./qmsMetricPropertiesStatusEnumSchema.js";
+import { qmsMetricPropertiesUnitEnumSchema } from "./qmsMetricPropertiesUnitEnumSchema.js";
 
 /**
  * QmsMetric
@@ -32,14 +33,18 @@ export const qmsMetricSchema = z.object({
   status: qmsMetricPropertiesStatusEnumSchema,
   /**
    * Numerator
-   * Hours that met the measure.
+   * Units that met the measure.
    */
   numerator: z.union([z.int(), z.null().nullable()]),
   /**
    * Denominator
-   * Hours counted.
+   * Units counted.
    */
   denominator: z.union([z.int(), z.null().nullable()]),
+  /**
+   * What numerator and denominator count: hours or uptime checks.
+   */
+  unit: qmsMetricPropertiesUnitEnumSchema,
   /**
    * Scope
    * Exactly what is counted, and what is not.

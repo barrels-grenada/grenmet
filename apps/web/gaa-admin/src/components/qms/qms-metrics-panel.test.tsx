@@ -5,6 +5,7 @@ import { QmsMetricsPanel } from "./qms-metrics-panel";
 
 const ON_TIME_ROW = /Products issued on time/u;
 const WEBSITE_ROW = /Website availability/u;
+const CAP_ROW = /CAP feed availability/u;
 
 const report: QmsMetrics = {
   end: "2026-12-15",
@@ -18,6 +19,7 @@ const report: QmsMetrics = {
       scope: "Hourly SYNOP of station 78958.",
       status: "not_met",
       target_percent: 95,
+      unit: "hours",
       unmeasured_reason: null,
       value_percent: 83.33,
     },
@@ -29,8 +31,21 @@ const report: QmsMetrics = {
       scope: "The public GMS website.",
       status: "unmeasured",
       target_percent: 99.5,
+      unit: "checks",
       unmeasured_reason: "No availability history is stored.",
       value_percent: null,
+    },
+    {
+      denominator: 2016,
+      key: "cap_feed_availability",
+      label: "CAP feed availability",
+      numerator: 2015,
+      scope: "The public CAP alert feed.",
+      status: "not_met",
+      target_percent: 99.9,
+      unit: "checks",
+      unmeasured_reason: null,
+      value_percent: 99.95,
     },
   ],
   start: "2026-12-15",
@@ -53,4 +68,12 @@ it("prints the reason, not a number, for a target that is not measured", () => {
   expect(row).toHaveTextContent("Not measured");
   expect(row).toHaveTextContent("No availability history is stored.");
   expect(row).not.toHaveTextContent("0%");
+});
+
+it("counts uptime in checks, not hours", () => {
+  render(<QmsMetricsPanel report={report} />);
+  const row = screen.getByRole("row", { name: CAP_ROW });
+  expect(row).toHaveTextContent("99.95%");
+  expect(row).toHaveTextContent("2015 of 2016 checks");
+  expect(row).not.toHaveTextContent("hours");
 });

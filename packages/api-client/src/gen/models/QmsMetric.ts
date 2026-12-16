@@ -4,6 +4,7 @@
  */
 
 import type { QmsMetricPropertiesStatusEnum } from "./QmsMetricPropertiesStatusEnum.js";
+import type { QmsMetricPropertiesUnitEnum } from "./QmsMetricPropertiesUnitEnum.js";
 
 /**
  * @description One GMS quality target and what the system could measure against it.
@@ -21,13 +22,17 @@ export type QmsMetric = {
   value_percent: number | null;
   status: QmsMetricPropertiesStatusEnum;
   /**
-   * @description Hours that met the measure.
+   * @description Units that met the measure.
    */
   numerator: number | null;
   /**
-   * @description Hours counted.
+   * @description Units counted.
    */
   denominator: number | null;
+  /**
+   * @description What numerator and denominator count: hours or uptime checks.
+   */
+  unit: QmsMetricPropertiesUnitEnum;
   /**
    * @description Exactly what is counted, and what is not.
    */

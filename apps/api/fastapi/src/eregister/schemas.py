@@ -637,6 +637,7 @@ class WmoDeliveries(BaseModel):
 
 
 QmsMetricStatus = Literal["met", "not_met", "unmeasured"]
+QmsMetricUnit = Literal["hours", "checks"]
 
 
 class QmsMetric(BaseModel):
@@ -649,8 +650,11 @@ class QmsMetric(BaseModel):
         description="Measured percent, rounded down to two places; null when unmeasured."
     )
     status: QmsMetricStatus
-    numerator: int | None = Field(description="Hours that met the measure.")
-    denominator: int | None = Field(description="Hours counted.")
+    numerator: int | None = Field(description="Units that met the measure.")
+    denominator: int | None = Field(description="Units counted.")
+    unit: QmsMetricUnit = Field(
+        description="What numerator and denominator count: hours or uptime checks."
+    )
     scope: str = Field(description="Exactly what is counted, and what is not.")
     unmeasured_reason: str | None = Field(
         description="Why value_percent is null; null when measured."

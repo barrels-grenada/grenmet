@@ -805,8 +805,9 @@ async def get_wmo_deliveries(
     description=(
         "For a range of UTC days (`start` to `end`, inclusive, at most 366, default "
         "the last 30), the GMS quality targets with their value: SYNOP of station "
-        "78958 sent on time, and archive completeness of its hourly SYNOP. A target "
-        "the system keeps no record of has a null value and its reason. Read-only; "
+        "78958 sent on time, and archive completeness of its hourly SYNOP, and website and CAP feed "
+        "availability as the share of passing uptime probes. A target with no record "
+        "or no probe in the range has a null value and its reason, never 100%. Read-only; "
         "needs `eregister.qms.read`."
     ),
     responses={
@@ -852,6 +853,7 @@ async def get_qms_metrics(
     archived = await qms.archived_hours(
         register, station_id=qms.STATION_ID, first=first, last=last
     )
+    uptime_figures = await qms.uptime_figures(session, first=first, last=last)
     return QmsMetrics(
         station_id=qms.STATION_ID,
         start=first,
@@ -860,6 +862,7 @@ async def get_qms_metrics(
         metrics=[
             qms.products_on_time(rows, now=now, first=first, last=last),
             qms.archive_completeness(archived, now=now, first=first, last=last),
+            *qms.uptime_metrics(uptime_figures),
             *qms.unmeasured_targets(),
         ],
     )

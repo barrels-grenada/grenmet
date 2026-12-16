@@ -26,3 +26,9 @@ PASSKEYS = "passkeys"
 #: registration with the session user): privileged staff plus the flag's ``user_ids``.
 #: Hyphenated because ``KEY_PATTERN`` allows hyphens only.
 PASSKEYS_PILOT = "passkeys-pilot"
+
+#: OASIS CAP Event Terms (OETv1.2, #1308): while on, a published CAP message carries an
+#: ``eventCode`` (``valueName`` ``OET:v1.2``) per info block, mapped from the event name
+#: in ``src/cap/event_term_map.py``. Off by default: GMS reviews on staging first (owner
+#: decision 2026-11-13). The owner creates the row by hand; no migration does.
+CAP_OASIS_EVENT_TERMS = "cap-oasis-event-terms"

@@ -14,7 +14,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
+from src.auth.models import (
+    Role,
+    RoleAssignmentScope,
+    User,
+    UserRoleAssignment,
+    UserRoleLink,
+)
 from src.auth.permissions import EMPLOYMENT_SPLIT_KEYS
 from src.auth.policy import STAFF_ROLE, _active_assignments
 from src.baseline import service as baseline_service
@@ -559,3 +565,79 @@ async def test_department_admin_changes_status_without_organisation_wide_roles(
 
     await db_async.refresh(record)
     assert record.status == EmploymentStatus.INACTIVE
+
+
+@pytest.mark.parametrize(
+    ("start", "target"),
+    [
+        (EmploymentStatus.ACTIVE, EmploymentStatus.INACTIVE),
+        (EmploymentStatus.ACTIVE, EmploymentStatus.TERMINATED),
+        (EmploymentStatus.INACTIVE, EmploymentStatus.ACTIVE),
+    ],
+)
+async def test_department_admin_cannot_pause_or_restore_global_role_links(
+    db_async: AsyncSession, start: EmploymentStatus, target: EmploymentStatus
+) -> None:
+    """#3627: a plain global user_role link is organisation-wide too; refused, unchanged."""
+    origin, _ = await _two_departments(
+        db_async, f"status_link_{start.value}_{target.value}"
+    )
+    admin = await _hr_admin(
+        db_async, scope=RoleAssignmentScope.DEPARTMENT, departments=[origin]
+    )
+    user = await make_user(db_async)
+    record = await make_employee(db_async, user=user, department_id=origin.id)
+    record.status = start
+    db_async.add(record)
+    role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    db_async.add(UserRoleLink(user_id=user.id, role_id=role.id))
+    await db_async.commit()
+
+    with pytest.raises(AuthorizationError) as raised:
+        await _status_update(db_async, admin, user, target)
+
+    assert raised.value.status_code == 403
+    assert "organisation-wide" in raised.value.message
+    await db_async.refresh(record)
+    assert record.status == start
+
+
+async def test_organisation_wide_admin_may_change_status_of_global_link_holder(
+    db_async: AsyncSession,
+) -> None:
+    origin, _ = await _two_departments(db_async, "status_link_allowed")
+    admin = await _hr_admin(
+        db_async, scope=RoleAssignmentScope.ALL, departments=[origin]
+    )
+    user = await make_user(db_async)
+    record = await make_employee(db_async, user=user, department_id=origin.id)
+    role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    db_async.add(UserRoleLink(user_id=user.id, role_id=role.id))
+    await db_async.commit()
+
+    await _status_update(db_async, admin, user, EmploymentStatus.INACTIVE)
+
+    await db_async.refresh(record)
+    assert record.status == EmploymentStatus.INACTIVE
+
+
+async def test_department_admin_may_move_between_non_live_statuses_with_links(
+    db_async: AsyncSession,
+) -> None:
+    """INACTIVE to TERMINATED changes nothing the links see, so it is not refused."""
+    origin, _ = await _two_departments(db_async, "status_link_nonlive")
+    admin = await _hr_admin(
+        db_async, scope=RoleAssignmentScope.DEPARTMENT, departments=[origin]
+    )
+    user = await make_user(db_async)
+    record = await make_employee(db_async, user=user, department_id=origin.id)
+    record.status = EmploymentStatus.INACTIVE
+    db_async.add(record)
+    role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    db_async.add(UserRoleLink(user_id=user.id, role_id=role.id))
+    await db_async.commit()
+
+    await _status_update(db_async, admin, user, EmploymentStatus.TERMINATED)
+
+    await db_async.refresh(record)
+    assert record.status == EmploymentStatus.TERMINATED

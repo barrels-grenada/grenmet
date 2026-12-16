@@ -17,6 +17,13 @@ from src.utils.datetime import utc_now
 from .exceptions import SecondPersonError, WarningConflictError
 from .models import AviationWarning, Taf, TafMessageType, TafStatus, WarningStatus
 
+# Expand step of #4115: the two_person check constraints stay until the contract
+# migration drops them, so the database still refuses an issuer who also checked.
+_SELF_ISSUE_PENDING = (
+    "Issuing your own check is not available yet: it becomes available after "
+    "the follow-up database migration. Ask another forecaster to issue it."
+)
+
 WARNING_TRANSITIONS: dict[str, frozenset[str]] = {
     WarningStatus.DRAFT.value: frozenset(
         {WarningStatus.CHECKED.value, WarningStatus.DISCARDED.value}
@@ -82,6 +89,8 @@ def issue_warning(
         raise SecondPersonError(
             "A warning must be issued by someone who did not check it"
         )
+    if actor_id == warning.checked_by:
+        raise WarningConflictError(_SELF_ISSUE_PENDING)
     warning.issued_by = actor_id
     warning.issued_at = utc_now()
     warning.status = WarningStatus.ISSUED.value
@@ -166,6 +175,8 @@ def issue_taf(
         raise WarningConflictError("A TAF cannot be issued without a check")
     if require_second_person and actor_id == taf.checked_by:
         raise SecondPersonError("A TAF must be issued by someone who did not check it")
+    if actor_id == taf.checked_by:
+        raise WarningConflictError(_SELF_ISSUE_PENDING)
     now = utc_now()
     taf.issued_by = actor_id
     taf.issued_at = now

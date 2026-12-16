@@ -1,9 +1,9 @@
 """Aviation met: organisation settings, second-person rule off by default (#4115).
 
-Adds ``aviationmet.settings`` (one row per organisation, made on first change) and
-drops the ``two_person`` check on ``warning`` and ``taf``: the rule is now a setting
-the service enforces, so the database cannot refuse a self-issued record. Each row
-still names its drafter, checker and issuer. Nothing is deleted.
+Adds ``aviationmet.settings`` (one row per organisation, made on first change). The
+rule is now a setting the service enforces. The ``two_person`` checks on ``warning``
+and ``taf`` stay until the contract migration drops them (expand then contract), so
+until then the service refuses an issuer who also checked. Nothing is deleted.
 
 Revision ID: aviationmetsettings20261225
 Revises: aviationmettaf20261224
@@ -19,7 +19,6 @@ branch_labels = None
 depends_on = None
 
 SCHEMA = "aviationmet"
-_TWO_PERSON = "issued_by IS NULL OR issued_by <> checked_by"
 
 
 def upgrade() -> None:
@@ -42,16 +41,7 @@ def upgrade() -> None:
         ),
         schema=SCHEMA,
     )
-    op.drop_constraint("warning_two_person_check", "warning", schema=SCHEMA)
-    op.drop_constraint("taf_two_person_check", "taf", schema=SCHEMA)
 
 
 def downgrade() -> None:
-    # NOT VALID: rows self-checked and self-issued while the setting was off
-    # would otherwise block the rollback; new rows are still checked.
-    for table in ("warning", "taf"):
-        op.execute(
-            f"ALTER TABLE {SCHEMA}.{table} ADD CONSTRAINT {table}_two_person_check "
-            f"CHECK ({_TWO_PERSON}) NOT VALID"
-        )
     op.drop_table("settings", schema=SCHEMA)

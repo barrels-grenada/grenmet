@@ -126,9 +126,12 @@ async def name_forecasters(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         try:
             async with async_session_factory() as main_session:
                 found = await _shown_names(main_session, ids.values())
-        except SQLAlchemyError, OSError, TimeoutError:
+        except (SQLAlchemyError, OSError, TimeoutError) as exc:
             # A name lookup must not take the weather read down; no personal data.
-            logger.warning("Forecaster names unavailable; showing a neutral byline")
+            logger.warning(
+                "Forecaster names unavailable (%s); showing a neutral byline",
+                type(exc).__name__,
+            )
             found = dict.fromkeys(ids, NEUTRAL_BYLINE)
     named: list[dict[str, Any]] = []
     for row in rows:
@@ -343,11 +346,33 @@ async def actor_names(
             ids[row.actor_id] = UUID(row.actor_id)
         except ValueError:
             continue
-    found = await _shown_names(main_session, ids.values())
+    try:
+        found = await _shown_names(main_session, ids.values())
+    except (SQLAlchemyError, OSError, TimeoutError) as exc:
+        # The main database is down: show a neutral name rather than fail the
+        # desk route. Log the error class only, never a name (#4084).
+        logger.warning(
+            "Actor names unavailable (%s); showing a neutral name", type(exc).__name__
+        )
+        return {row.actor_id: NEUTRAL_BYLINE for row in rows}
     return {
         row.actor_id: found.get(row.actor_id) or row.actor_name or FORMER_STAFF
         for row in rows
     }
+
+
+async def _actor_names_own_session(
+    rows: list[ProductRevision] | list[AviationDraftRevision] | list[AviationDraft],
+) -> dict[str, str]:
+    """``actor_names`` on a short main-database session; a down database is neutral."""
+    try:
+        async with async_session_factory() as main_session:
+            return await actor_names(main_session, rows)
+    except (SQLAlchemyError, OSError, TimeoutError) as exc:
+        logger.warning(
+            "Actor names unavailable (%s); showing a neutral name", type(exc).__name__
+        )
+        return {row.actor_id: NEUTRAL_BYLINE for row in rows}
 
 
 @dataclass(frozen=True)
@@ -378,8 +403,7 @@ async def product_history_rows(
     The trails live in the weather database and keep only the user id, so a short
     main-database session is opened here and the result is detached from the ORM.
     """
-    async with async_session_factory() as main_session:
-        names = await actor_names(main_session, rows)
+    names = await _actor_names_own_session(rows)
     return [
         ProductHistoryRow(
             row.revision,
@@ -396,15 +420,13 @@ async def product_history_rows(
 
 async def aviation_draft_names(rows: list[AviationDraft]) -> dict[str, str]:
     """Names for the actors of aviation drafts, looked up in the main database."""
-    async with async_session_factory() as main_session:
-        return await actor_names(main_session, rows)
+    return await _actor_names_own_session(rows)
 
 
 async def aviation_history_rows(
     rows: list[AviationDraftRevision],
 ) -> list[AviationHistoryRow]:
-    async with async_session_factory() as main_session:
-        names = await actor_names(main_session, rows)
+    names = await _actor_names_own_session(rows)
     return [
         AviationHistoryRow(
             row.revision,

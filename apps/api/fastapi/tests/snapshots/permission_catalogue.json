@@ -1512,6 +1512,14 @@
       "audit_reads": false,
       "description": "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)"
     },
+    "hr.employment.grade": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change a staff member's grade within their department in the organisation you administer (a move to another department needs hr.employment.transfer)"
+    },
     "hr.employment.manage": {
       "binding": "global",
       "entitlement": "hr",
@@ -3137,6 +3145,7 @@
         "hr.document.read.department",
         "hr.document.read.restricted",
         "hr.employment.end",
+        "hr.employment.grade",
         "hr.employment.manage",
         "hr.employment.transfer",
         "hr.setup.manage",

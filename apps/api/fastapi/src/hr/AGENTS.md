@@ -106,7 +106,15 @@ payslips for it, and a reconciliation trail.
   base hours are covered by the BASIC line. Reversals take the negated recorded
   amount. A retroactive basic change is not adjusted automatically.
 - `hr.payroll.read.amounts` (organisation-wide only) is the only way to see money:
-  `PayLinePublic` has no money fields (tested). `hr.payroll.rates.manage` writes
+  `PayLinePublic` has no money fields (tested). Every organisation-wide read of
+  pay amounts also needs a fresh step-up (owner, 16 Dec 2026, #3934):
+  `/periods/{id}/amounts`, `/pay-summary`, `/rates`, `/basic-pay`,
+  `/statutory-tables`, `/employee-deductions`, another person's payslip list
+  and PDF, and the bank and GL exports. `access.require_step_up` runs after the permission check (a person
+  without the key is not asked to step up) and on the session's own app
+  (`hr`, `/auth/sessions/me/step-up`); own payslips and deductions need
+  two-step sign-in only. Tests `tests/hr/test_payroll_step_up.py`
+  (`real_step_up`). Passkey-only staff cannot step up in `hr` yet. `hr.payroll.rates.manage` writes
   need MFA; nobody sets their own basic pay.
 - Hourly-paid staff on a calendar longer than fortnightly need an override
   reason (Employment Act wage periods, secondary source).

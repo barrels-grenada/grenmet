@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { describePayrollFailure, isMfaRequired } from "./payroll-failure";
+import {
+  describePayrollFailure,
+  isMfaRequired,
+  isStepUpRequired,
+} from "./payroll-failure";
 
 function apiError(status: number, detail: string) {
   return Object.assign(new Error(detail), { status, data: { detail } });
@@ -41,5 +45,34 @@ describe("describePayrollFailure", () => {
     expect(describePayrollFailure(new Error("network")).kind).toBe(
       "unexpected"
     );
+  });
+});
+
+describe("step-up refusals (#3934)", () => {
+  const body = {
+    detail: "Enter a current authenticator code",
+    code: "step_up_required",
+  };
+
+  it("recognises a JSON body and a text (CSV or PDF) body", () => {
+    const json = Object.assign(new Error("x"), { status: 403, data: body });
+    const text = Object.assign(new Error("x"), {
+      status: 403,
+      data: JSON.stringify(body),
+    });
+    for (const error of [json, text]) {
+      expect(isStepUpRequired(error)).toBe(true);
+      expect(isMfaRequired(error)).toBe(false);
+      expect(describePayrollFailure(error).kind).toBe("step_up");
+    }
+  });
+
+  it("is not a step-up when the status or code differs", () => {
+    expect(
+      isStepUpRequired(
+        Object.assign(new Error("x"), { status: 404, data: body })
+      )
+    ).toBe(false);
+    expect(describePayrollFailure(apiError(403, "No")).kind).toBe("forbidden");
   });
 });

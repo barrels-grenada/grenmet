@@ -581,14 +581,18 @@ async def update_department_setting(
     response_model=PayPeriodAmountsPublic,
     status_code=status.HTTP_200_OK,
     summary="Read a pay period's gross amounts",
-    description="Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money.",
+    description="Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money. Also needs a fresh step-up (403 code step_up_required).",
     operation_id="hrGetPayPeriodAmounts",
     responses=ERRORS,
 )
 async def read_period_amounts(
-    *, session: SessionDep, current_user: CurrentUser, period_id: uuid.UUID
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: TokenDep,
+    period_id: uuid.UUID,
 ) -> PayPeriodAmountsPublic:
-    data = await gross.list_amounts(session, current_user, period_id)
+    data = await gross.list_amounts(session, current_user, period_id, token=token)
     return PayPeriodAmountsPublic.model_validate(data)
 
 
@@ -597,7 +601,7 @@ async def read_period_amounts(
     response_model=PayItemRatesPublic,
     status_code=status.HTTP_200_OK,
     summary="List pay item rates",
-    description="Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+    description="Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
     operation_id="hrListPayItemRates",
     responses=ERRORS,
 )
@@ -605,9 +609,10 @@ async def list_rates(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    token: TokenDep,
     organisation_id: Annotated[str, Query(max_length=100)],
 ) -> PayItemRatesPublic:
-    rows = await gross.list_rates(session, current_user, organisation_id)
+    rows = await gross.list_rates(session, current_user, organisation_id, token=token)
     return PayItemRatesPublic(
         data=[PayItemRatePublic.model_validate(r, from_attributes=True) for r in rows]
     )
@@ -651,7 +656,7 @@ def _basic_public(row: Any, name: str) -> EmployeeBasicPayPublic:
     response_model=EmployeeBasicPaysPublic,
     status_code=status.HTTP_200_OK,
     summary="List dated basic pay",
-    description="Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+    description="Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
     operation_id="hrListEmployeeBasicPay",
     responses=ERRORS,
 )
@@ -659,10 +664,13 @@ async def list_basic_pay(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    token: TokenDep,
     organisation_id: Annotated[str, Query(max_length=100)],
     user_id: uuid.UUID | None = None,
 ) -> EmployeeBasicPaysPublic:
-    rows = await gross.list_basic_pay(session, current_user, organisation_id, user_id)
+    rows = await gross.list_basic_pay(
+        session, current_user, organisation_id, user_id, token=token
+    )
     return EmployeeBasicPaysPublic(data=[_basic_public(r, n) for r, n in rows])
 
 
@@ -697,15 +705,19 @@ TableKind = Annotated[str, Path(pattern="^(tax|social-insurance|deduction)$")]
     response_model=PaySummaryPublic,
     status_code=status.HTTP_200_OK,
     summary="Preview gross, deductions and net pay",
-    description="Per employee. Needs organisation-wide hr.payroll.read.amounts. Marked 'Provisional figures' while an income tax or social insurance table used is provisional.",
+    description="Per employee. Needs organisation-wide hr.payroll.read.amounts and a fresh step-up (403 code step_up_required). Marked 'Provisional figures' while an income tax or social insurance table used is provisional.",
     operation_id="hrGetPayPeriodSummary",
     responses=ERRORS,
 )
 async def read_pay_summary(
-    *, session: SessionDep, current_user: CurrentUser, period_id: uuid.UUID
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: TokenDep,
+    period_id: uuid.UUID,
 ) -> PaySummaryPublic:
     return PaySummaryPublic.model_validate(
-        await deductions.pay_summary(session, current_user, period_id)
+        await deductions.pay_summary(session, current_user, period_id, token=token)
     )
 
 
@@ -754,7 +766,7 @@ async def refresh_table_state(
     response_model=StatutoryTablesPublic,
     status_code=status.HTTP_200_OK,
     summary="List tax, social insurance and deduction tables",
-    description="Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+    description="Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
     operation_id="hrListStatutoryTables",
     responses=ERRORS,
 )
@@ -762,10 +774,13 @@ async def list_statutory_tables(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    token: TokenDep,
     organisation_id: Annotated[str, Query(max_length=100)],
 ) -> StatutoryTablesPublic:
     return StatutoryTablesPublic.model_validate(
-        await deductions.list_tables(session, current_user, organisation_id)
+        await deductions.list_tables(
+            session, current_user, organisation_id, token=token
+        )
     )
 
 
@@ -788,7 +803,9 @@ async def create_tax_table(
     table = await deductions.create_tax_table(
         session, current_user, payload, token=token
     )
-    data = await deductions.list_tables(session, current_user, table.organisation_id)
+    data = await deductions.tables_after_write(
+        session, current_user, table.organisation_id
+    )
     return TaxTablePublic.model_validate(
         next(t for t in data["tax_tables"] if t["id"] == table.id)
     )
@@ -869,7 +886,7 @@ async def set_table_state(
     response_model=EmployeeDeductionsPublic,
     status_code=status.HTTP_200_OK,
     summary="List employee deduction enrolments",
-    description="Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+    description="Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
     operation_id="hrListEmployeeDeductions",
     responses=ERRORS,
 )
@@ -877,11 +894,12 @@ async def list_employee_deductions(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    token: TokenDep,
     organisation_id: Annotated[str, Query(max_length=100)],
     user_id: uuid.UUID | None = None,
 ) -> EmployeeDeductionsPublic:
     rows = await deductions.list_employee_deductions(
-        session, current_user, organisation_id, user_id
+        session, current_user, organisation_id, user_id, token=token
     )
     return EmployeeDeductionsPublic(
         data=[
@@ -991,7 +1009,7 @@ async def list_my_payslips(
     response_model=PayslipsPublic,
     status_code=status.HTTP_200_OK,
     summary="List a period's payslips",
-    description="Needs organisation-wide hr.payroll.read.amounts and a session verified with two-step verification.",
+    description="Needs organisation-wide hr.payroll.read.amounts, a session verified with two-step verification and a fresh step-up (403 code step_up_required).",
     operation_id="hrListPeriodPayslips",
     responses=ERRORS,
 )
@@ -1011,7 +1029,7 @@ async def list_period_payslips(
     response_class=Response,
     status_code=status.HTTP_200_OK,
     summary="Download a payslip PDF",
-    description="Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification. Rate limited per user. Sent private and never cached or sniffed.",
+    description="Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification, and someone else's payslip also needs a fresh step-up. Rate limited per user. Sent private and never cached or sniffed.",
     operation_id="hrGetPayslipPdf",
     responses={
         **ERRORS,

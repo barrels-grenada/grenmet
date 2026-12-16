@@ -75,11 +75,11 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 
 ## GMS Pro read (slice 2, owner decision 16 Dec)
 
-- `GET /aviationmet/gmspro/tafs/latest` (`gmspro_router.py`, zone `me`): the only non-`org` route.
+- `GET /aviationmet/gmspro/tafs/latest` (`gmspro_router.py`; no zone segment, like the `/models` routes): the only non-`org` route.
   Gate is `models_guidance.dependencies.GuidanceReader` (entitled `gmsdash` organisation
   member, or GMS staff with `gmsdash.guidance.view`); no `aviationmet.*` key.
 - Returns ISSUED TAFs only: status `issued`, type `TAF` or `AMD` (never CNL, draft, checked,
-  cancelled, superseded, discarded), the latest per aerodrome, from the one organisation named by
+  cancelled, superseded, discarded), the current one per aerodrome (valid_to in the future; a newer CNL hides the aerodrome), from the one organisation named by
   `AVIATIONMET_ISSUER_ORGANISATION_ID` (default `gaa`; empty returns nothing, never another tenant's TAFs). Body `GmsProTaf` carries no user ids or notes; keep it narrow.
   Warnings, briefings and METAR are not exposed.
 

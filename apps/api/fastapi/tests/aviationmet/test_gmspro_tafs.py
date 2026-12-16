@@ -1,13 +1,18 @@
 """GMS Pro reads issued TAFs only (slice 2, owner decision 16 Dec)."""
 
+from datetime import timedelta
+
 import httpx
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.aviationmet.config import aviationmet_settings
+from src.aviationmet.models import Taf
 from src.organisations import service as org_service
 from src.organisations.models import MembershipRole
+from src.utils.datetime import utc_now
 from tests.aviationmet.test_taf import TAFS, _check, _draft, _issue, _issued
 from tests.aviationmet.test_warning_routes import World, _world
 from tests.events.roles import user_with_role
@@ -213,3 +218,44 @@ async def test_latest_per_aerodrome_across_stations(
     await _issued(async_client, world, aerodrome="tglb")
     rows = (await _get(async_client, db_async)).json()["data"]
     assert sorted(r["aerodrome"] for r in rows) == ["TGLB", "TGPY"]
+
+
+async def test_an_expired_taf_is_not_returned(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
+    taf_id = await _issued(async_client, world)
+    assert len((await _get(async_client, db_async)).json()["data"]) == 1
+    now = utc_now()
+    await db_async.execute(
+        update(Taf)
+        .where(Taf.id == taf_id)
+        .values(valid_from=now - timedelta(hours=30), valid_to=now - timedelta(hours=1))
+    )
+    await db_async.commit()
+    assert (await _get(async_client, db_async)).json()["data"] == []
+
+
+async def test_a_newer_cnl_hides_an_older_still_valid_taf(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async)
+    _issuer_is(monkeypatch, world)
+    original = await _issued(async_client, world)
+    cancelled = await async_client.post(
+        f"{TAFS}/{original}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Aerodrome closed"},
+    )
+    assert cancelled.status_code == 201, cancelled.text
+    # Even with the original's status left as issued, the newer CNL wins.
+    await db_async.execute(
+        update(Taf).where(Taf.id == original).values(status="issued")
+    )
+    await db_async.commit()
+    assert (await _get(async_client, db_async)).json()["data"] == []

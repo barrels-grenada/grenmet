@@ -8,7 +8,7 @@ write is in ``transitions.py``; the row lock taken here settles concurrent moves
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -294,24 +294,28 @@ def forecast_of(taf: Taf) -> TafForecast | None:
 
 
 async def latest_issued_for_gmspro(session: AsyncSession) -> Sequence[Taf]:
-    """The latest issued TAF or AMD per aerodrome of the issuing organisation.
+    """The current issued TAF or AMD per aerodrome of the issuing organisation.
 
     Only status ``issued`` (never draft, checked, cancelled, superseded or
-    discarded) and never a CNL row. Only the organisation named by
+    discarded). A TAF or AMD whose validity has ended is not current. Per
+    aerodrome the newest issued message wins; when that is a CNL the aerodrome
+    has nothing. Only the organisation named by
     ``AVIATIONMET_ISSUER_ORGANISATION_ID``: another tenant's TAFs are never
     shown as GMS's, and with the setting empty nothing is returned."""
     issuer = aviationmet_settings.AVIATIONMET_ISSUER_ORGANISATION_ID.strip()
     if not issuer:
         return []
+    cnl = TafMessageType.CANCELLATION.value
     query = (
         select(Taf)
         .where(
             Taf.organisation_id == issuer,
             Taf.status == TafStatus.ISSUED.value,
-            Taf.message_type != TafMessageType.CANCELLATION.value,
             Taf.issued_at.is_not(None),
+            or_(Taf.message_type == cnl, Taf.valid_to > utc_now()),
         )
         .distinct(Taf.aerodrome)
         .order_by(Taf.aerodrome, Taf.issued_at.desc(), Taf.id)
     )
-    return (await session.scalars(query)).all()
+    rows = (await session.scalars(query)).all()
+    return [taf for taf in rows if taf.message_type != cnl]

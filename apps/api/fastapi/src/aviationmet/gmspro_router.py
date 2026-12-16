@@ -1,4 +1,4 @@
-"""Issued aviation products for GMS Pro (ADR-0025 zone ``me``, owner decision 16 Dec).
+"""Issued aviation products for GMS Pro (owner decision 16 Dec).
 
 The one place outside the ``org`` zone: a signed-in GMS Pro reader (a member of an
 organisation holding the ``gmsdash`` entitlement, or GMS staff with

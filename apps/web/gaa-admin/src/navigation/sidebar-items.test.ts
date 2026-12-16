@@ -36,6 +36,7 @@ describe("sidebar visibility", () => {
       "cap-composer",
       "cap-administration",
       "climate-data",
+      "quality-metrics",
     ]) {
       expect(shown).toContain(id);
     }

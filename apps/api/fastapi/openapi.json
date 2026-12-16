@@ -61612,6 +61612,106 @@
         }
       }
     },
+    "/api/v1/eregister/org/qms-metrics": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "GMS quality targets measured from the register",
+        "description": "For a range of UTC days (`start` to `end`, inclusive, at most 366, default the last 30), the GMS quality targets with their value: SYNOP of station 78958 sent on time, and archive completeness of its hourly SYNOP. A target the system keeps no record of has a null value and its reason. Read-only; needs `eregister.qms.read`.",
+        "operationId": "eregisterGetQmsMetrics",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First UTC day",
+              "title": "Start"
+            },
+            "description": "First UTC day"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last UTC day, inclusive",
+              "title": "End"
+            },
+            "description": "Last UTC day, inclusive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QmsMetrics"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.qms.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/stations": {
       "get": {
         "tags": [
@@ -153990,6 +154090,134 @@
         "type": "object",
         "title": "QcDecisionRequest"
       },
+      "QmsMetric": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "target_percent": {
+            "type": "number",
+            "title": "Target Percent",
+            "description": "The target; the measure must reach it."
+          },
+          "value_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Percent",
+            "description": "Measured percent, rounded down to two places; null when unmeasured."
+          },
+          "status": {
+            "$ref": "#/components/schemas/QmsMetricPropertiesStatusEnum"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator",
+            "description": "Hours that met the measure."
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator",
+            "description": "Hours counted."
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "description": "Exactly what is counted, and what is not."
+          },
+          "unmeasured_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmeasured Reason",
+            "description": "Why value_percent is null; null when measured."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "target_percent",
+          "value_percent",
+          "status",
+          "numerator",
+          "denominator",
+          "scope",
+          "unmeasured_reason"
+        ],
+        "title": "QmsMetric",
+        "description": "One GMS quality target and what the system could measure against it."
+      },
+      "QmsMetrics": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start",
+            "description": "First UTC day, inclusive."
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End",
+            "description": "Last UTC day, inclusive."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/QmsMetric"
+            },
+            "type": "array",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "start",
+          "end",
+          "generated_at",
+          "metrics"
+        ],
+        "title": "QmsMetrics"
+      },
       "RainOutcome": {
         "type": "string",
         "enum": [
@@ -180507,6 +180735,14 @@
           "yellow",
           "orange",
           "red"
+        ]
+      },
+      "QmsMetricPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "met",
+          "not_met",
+          "unmeasured"
         ]
       },
       "RefundCreatePropertiesMethodEnum": {

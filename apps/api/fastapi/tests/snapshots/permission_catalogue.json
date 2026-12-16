@@ -1224,6 +1224,14 @@
       "audit_reads": false,
       "description": "Read the register and review a whole day at once (QC)"
     },
+    "eregister.qms.read": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the GMS quality targets measured from the register (QMS metrics)"
+    },
     "eregister.send": {
       "binding": "global",
       "entitlement": "eregister",
@@ -3110,6 +3118,7 @@
         "cap.alert.review",
         "cap.library.manage",
         "eregister.observations.export",
+        "eregister.qms.read",
         "wxproducts.products.export",
         "wxproducts.systems.close",
         "wxproducts.systems.manage",
@@ -3426,6 +3435,10 @@
     [
       "gms-lead",
       "eregister.observations.export"
+    ],
+    [
+      "gms-lead",
+      "eregister.qms.read"
     ]
   ],
   "events_ops_keys": [

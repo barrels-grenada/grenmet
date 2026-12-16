@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any
 from uuid import UUID, uuid4
@@ -31,6 +31,7 @@ from . import (
     metar,
     public,
     qc,
+    qms,
     registry,
     rules,
     sends,
@@ -49,6 +50,7 @@ from .schemas import (
     PublicMonthSummaryResponse,
     QcDecisionBody,
     QcDecisionRequest,
+    QmsMetrics,
     RegisterObservationCorrection,
     RegisterObservationCreate,
     RegisterObservationList,
@@ -783,6 +785,62 @@ async def get_wmo_deliveries(
             for item in figures
         ],
         source_note=SOURCE_NOTE,
+    )
+
+
+@router.get(
+    "/org/qms-metrics",
+    response_model=QmsMetrics,
+    summary="GMS quality targets measured from the register",
+    description=(
+        "For a range of UTC days (`start` to `end`, inclusive, at most 366, default "
+        "the last 30), the GMS quality targets with their value: SYNOP of station "
+        "78958 sent on time, and archive completeness of its hourly SYNOP. A target "
+        "the system keeps no record of has a null value and its reason. Read-only; "
+        "needs `eregister.qms.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qms.read`"},
+        422: {"model": ApiError, "description": "Invalid range"},
+    },
+)
+async def get_qms_metrics(
+    user: BrowserUser,
+    session: SessionDep,
+    register: RegisterSession,
+    response: Response,
+    start: Annotated[date | None, Query(description="First UTC day")] = None,
+    end: Annotated[date | None, Query(description="Last UTC day, inclusive")] = None,
+) -> QmsMetrics:
+    require_permission(current_user=user, permission_key="eregister.qms.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    now = datetime.now(UTC)
+    last = end or now.date()
+    first = start or last - timedelta(days=deliveries.DEFAULT_DAYS - 1)
+    if first > last or (last - first).days + 1 > qms.MAX_DAYS:
+        raise AppException(
+            f"Choose a range of 1 to {qms.MAX_DAYS} days, start before end", 422
+        )
+    if first > now.date():
+        raise AppException("The range starts in the future", 422)
+    last = min(last, now.date())
+    rows = await deliveries.sent_rows(
+        session, station_id=qms.STATION_ID, first=first, last=last
+    )
+    archived = await qms.archived_hours(
+        register, station_id=qms.STATION_ID, first=first, last=last
+    )
+    return QmsMetrics(
+        station_id=qms.STATION_ID,
+        start=first,
+        end=last,
+        generated_at=now,
+        metrics=[
+            qms.products_on_time(rows, now=now, first=first, last=last),
+            qms.archive_completeness(archived, now=now, first=first, last=last),
+            *qms.unmeasured_targets(),
+        ],
     )
 
 

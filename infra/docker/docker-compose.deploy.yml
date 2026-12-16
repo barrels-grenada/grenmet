@@ -169,7 +169,6 @@ services:
     environment:
       WXWATCH_LOCAL_ASSET_ROOTS: '{"nhc-local":"/app/nhc-archive"}'
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
-      WXWATCH_RECEIVER_TOKEN: ${WXWATCH_RECEIVER_TOKEN:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
       # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.

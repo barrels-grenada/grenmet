@@ -9,6 +9,12 @@
     // The generated api-client index.ts exceeds the 1 MiB default; Biome skips
     // files over maxSize, which breaks the Repository Drift format check.
     "maxSize": 2097152,
+    // Keep the generated client out of Biome's project scanner. Without this
+    // every package's `biome ci .` indexed the >1 MiB gen file through the
+    // workspace dependency and used ~1.9 GB, so parallel runs were OOM-killed
+    // (exit 137, #4122). The file is still formatted and checked when a run
+    // targets it (api-client `generate` and `check:ci`).
+    "experimentalScannerIgnores": ["gen"],
     "includes": [
       "!.claude",
       "!apps/api/fastapi",

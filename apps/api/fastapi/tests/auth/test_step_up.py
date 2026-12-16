@@ -168,7 +168,7 @@ async def test_a_session_without_two_step_sign_in_is_refused(
     assert await stamp(db_async, admin) is None
 
 
-@pytest.mark.parametrize("app_name", [None, "auth", "gaa-admin"])
+@pytest.mark.parametrize("app_name", [None, "auth"])
 async def test_a_non_admin_session_is_refused(
     async_client, db_async: AsyncSession, app_name: str | None
 ) -> None:
@@ -186,6 +186,18 @@ async def test_an_hr_session_steps_up_with_its_own_code_and_a_stamp_stays_in_its
     """Barrels HR sessions step up where they read pay (#3934); the stamp is the HR
     session's alone, so it never stands for a console session and back."""
     hr = await make_admin(db_async, app_name="hr", superuser=False)
+    portal = await make_admin(db_async, app_name="gaa-admin", superuser=False)
+    assert (
+        await async_client.post(
+            STEP_UP, json={"code": portal.code()}, headers=portal.headers
+        )
+    ).status_code == 200
+    # The portal's stamp never stands for the admin console.
+    with pytest.raises(Exception, match="Sign in again") as portal_caught:
+        await step_up.require_step_up(
+            db_async, portal.user, portal.headers["Authorization"][7:]
+        )
+    assert getattr(portal_caught.value, "status_code", None) == 403
     assert await stamp(db_async, hr) is None
     with pytest.raises(step_up.StepUpRequiredError):
         await step_up.require_step_up(

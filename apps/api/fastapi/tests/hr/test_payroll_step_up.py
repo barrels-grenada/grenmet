@@ -13,7 +13,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
-from tests.factories import assign_role, make_role_with_permission
+from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.hr.payroll_setup import (
     API,
     calendar_and_period,
@@ -161,3 +161,23 @@ async def test_everyone_elses_payslips_need_a_step_up(
     assert refused.json()["code"] == "step_up_required"
     pdf = await async_client.get(f"{API}/payslips/{slip['id']}/pdf", headers=stepped)
     assert pdf.status_code == 200, pdf.text
+
+
+@pytest.mark.parametrize("file", ["bank-transfer.csv", "gl-journal.csv"])
+async def test_payroll_exports_need_a_step_up(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, file: str
+) -> None:
+    _, period_id, _ = await _issued_period(async_client, db_async)
+    exporter = await make_user(db_async, superuser=True)
+    plain = await headers_for(db_async, exporter, mfa=True, step_up=False)
+    refused = await async_client.post(
+        f"{API}/periods/{period_id}/{file}", headers=plain
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["code"] == "step_up_required"
+    stepped = await headers_for(db_async, exporter, mfa=True)
+    allowed = await async_client.post(
+        f"{API}/periods/{period_id}/{file}", headers=stepped
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.headers["content-type"].startswith("text/csv")

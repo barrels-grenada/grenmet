@@ -111,7 +111,7 @@ payslips for it, and a reconciliation trail.
   pay amounts also needs a fresh step-up (owner, 16 Dec 2026, #3934):
   `/periods/{id}/amounts`, `/pay-summary`, `/rates`, `/basic-pay`,
   `/statutory-tables`, `/employee-deductions`, another person's payslip list
-  and PDF. `access.require_step_up` runs after the permission check (a person
+  and PDF, and the bank and GL exports. `access.require_step_up` runs after the permission check (a person
   without the key is not asked to step up) and on the session's own app
   (`hr`, `/auth/sessions/me/step-up`); own payslips and deductions need
   two-step sign-in only. Tests `tests/hr/test_payroll_step_up.py`

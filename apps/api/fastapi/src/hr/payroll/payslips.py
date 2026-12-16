@@ -463,6 +463,7 @@ async def _issued(
         session, actor, period.organisation_id, access.EXPORT
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     if period.issue_approved_at is None:
         raise AppException("Approve the period for issue first", 409)
     slips = list(

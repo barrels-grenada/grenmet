@@ -22,6 +22,7 @@ import {
   PayrollEmpty,
   PayrollMfaRequired,
   PayrollNoAccess,
+  PayrollStepUpRequired,
   RuleStateBadge,
 } from "../payroll-states";
 import {
@@ -161,6 +162,9 @@ export function TablesView({
   if (!(access.canReadAmounts || access.canManageRates)) {
     return <PayrollNoAccess what="Tax tables and deductions" />;
   }
+  if (data.tables.state === "step_up") {
+    return <PayrollStepUpRequired what="Tax tables and deductions" />;
+  }
   if (data.tables.state === "mfa") {
     return (
       <PayrollMfaRequired
@@ -260,6 +264,9 @@ function EnrolmentSection({
   securityUrl: string;
   typeNames: DeductionTypePublic[];
 }) {
+  if (data.enrolments.state === "step_up") {
+    return <PayrollStepUpRequired what="Employee deductions" />;
+  }
   if (data.enrolments.state === "mfa") {
     return (
       <PayrollMfaRequired

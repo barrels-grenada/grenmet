@@ -42,9 +42,11 @@ from src.utils.datetime import utc_now
 STEP_UP_REQUIRED_CODE = "step_up_required"
 STEP_UP_APP_KEY = "barrels-admin"
 #: Apps whose own sessions may be stepped up with an authenticator code besides the
-#: admin console: Barrels HR, so a person reading the whole organisation's pay can
-#: prove it is them where they read it (#3934).
-STEP_UP_APP_KEYS = (STEP_UP_APP_KEY, "hr")
+#: admin console: Barrels HR and the GMS portal (`gaa-admin`, whose payroll screens
+#: read the same pay), so a person reading the whole organisation's pay can prove it
+#: is them where they read it (#3934). Every console check still asks for
+#: ``barrels-admin`` by name, so a stamp here never opens the console.
+STEP_UP_APP_KEYS = (STEP_UP_APP_KEY, "hr", "gaa-admin")
 CONSOLE_ACCESS_KEY = "app.barrels-admin.access"
 CONSOLE_ROLE_PREFIX = "console-"
 AUDIT_STEP_UP = "step_up"
@@ -259,7 +261,7 @@ async def verify_step_up(
 ) -> None:
     """Check an authenticator code and stamp the session. Raises on every failure.
 
-    Order: the session must be a two-step ``barrels-admin`` or ``hr`` session (403), the account
+    Order: the session must be a two-step ``barrels-admin``, ``hr`` or ``gaa-admin`` session (403), the account
     must not be locked (429), then the code is checked. A wrong code counts toward the
     factor lockout and is audited; a right one clears the count and is audited."""
     login_session = await _login_session(session, token)

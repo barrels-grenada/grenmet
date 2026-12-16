@@ -78,13 +78,13 @@ Production stays off until all of these are true (staging may run without 2 and 
 3. Take the first base backup, then check:
 
 ```bash
-docker exec grenmet-db-1 wal-g backup-push /var/lib/postgresql/18/docker   # path is $PGDATA
+docker exec grenmet-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA"'
 docker exec grenmet-db-1 psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select pg_switch_wal()"
 docker exec grenmet-db-1 /opt/grenmet/pitr/pitr-health.sh
 ```
 
 4. Schedule weekly (host cron or systemd timer, Sunday 03:00 UTC):
-   `docker exec grenmet-db-1 sh -c 'wal-g backup-push "$PGDATA" && wal-g delete retain FULL 5 --confirm'`.
+   `docker exec grenmet-db-1 sh -c '. /opt/grenmet/pitr/pitr-env.sh && wal-g backup-push "$PGDATA" && wal-g delete retain FULL 5 --confirm'`.
 
 ## Verify (health check)
 

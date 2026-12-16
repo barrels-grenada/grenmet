@@ -79,8 +79,9 @@ async def probe(
                 continue
             return ProbeResult(200 <= status < 400, status, _ms(started))
         return ProbeResult(False, status, _ms(started))
-    except httpx.HTTPError:
-        return ProbeResult(False, None, None)
+    except httpx.HTTPError, httpx.InvalidURL, ValueError:
+        # A bad Location header or URL fails this target only.
+        return ProbeResult(False, status, None)
 
 
 def _ms(started: float) -> int:

@@ -1408,7 +1408,7 @@ when the value is empty.
 | `MONITORING_PROBE_TOKEN` | secret | API. Bearer secret (32+ characters, `openssl rand -hex 32`) for `GET /api/v1/monitoring/admin/freshness/probe`, sent by Better Stack as an `Authorization: Bearer` request header. Unset or shorter than 32 characters, the route answers 404. Rotate by setting a new value and redeploying the API |
 | `MONITORING_UPTIME_WEBSITE_URL` | variable | Worker. Public GMS website URL the `check_uptime` job (every 5 minutes) probes for the QMS availability target (99.5%). Unset: not checked. Optional; the deploy does not pass it yet |
 | `MONITORING_UPTIME_CAP_FEED_URL` | variable | Worker. Public CAP feed URL probed for the 99.9% target. Unset: `API_BASE_URL` + `/api/cap/latest-active` outside local, nothing locally |
-| `MONITORING_UPTIME_TIMEOUT_SECONDS`, `MONITORING_UPTIME_RETENTION_DAYS` | variable | Worker. Probe timeout (default `10`) and days of history kept by `purge_uptime_checks` (default `400`) |
+| `MONITORING_UPTIME_TIMEOUT_SECONDS`, `MONITORING_UPTIME_RETENTION_DAYS` | variable | Worker. Probe timeout (default `10`) and days of history kept by `purge_uptime_checks` (default `400`, minimum `30`) |
 | `AUTH_PRIVILEGED_MFA_MODE`, `AUTH_TOTP_ENCRYPTION_KEYS` | variable, secret | API, worker and prestart. See "Privileged MFA rollout" |
 | `*_SSO_CLIENT_SECRET` (`GAA_ADMIN`, `CMS`, `EVENTS`, `BARRELS_ADMIN`, `CAP`, `MBIA`, `SIGNAL`, `DOCS`, `GMSDASH`, `BOOKINGS`, `ACCOUNT`, `WEATHER`) | secrets | The API and the matching web app. Each 32 or more characters, different per app and different from `TRUSTED_WEB_SECRET` and `SECRET_KEY` |
 | `TRUSTED_WEB_SECRET` | secret | API, `web-events`, `web-gms`, `web-mbia`, `web-bookings`; at least 32 characters |

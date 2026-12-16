@@ -1,4 +1,4 @@
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_PROBE_TOKEN_LENGTH = 32
@@ -24,7 +24,8 @@ class MonitoringConfig(BaseSettings):
     UPTIME_WEBSITE_URL: str | None = None
     UPTIME_CAP_FEED_URL: str | None = None
     UPTIME_TIMEOUT_SECONDS: float = 10.0
-    UPTIME_RETENTION_DAYS: int = 400
+    # At least 30, so a 0 or negative value cannot purge the table.
+    UPTIME_RETENTION_DAYS: int = Field(default=400, ge=30)
 
     def probe_secret(self) -> str | None:
         if self.PROBE_TOKEN is None:

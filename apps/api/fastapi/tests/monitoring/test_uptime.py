@@ -147,3 +147,27 @@ async def test_purge_old_keeps_recent_rows(db_async: AsyncSession) -> None:
     left = (await db_async.scalars(select(UptimeCheck))).all()
     assert len(left) == 1
     assert left[0].checked_at > old
+
+
+async def test_bad_location_header_fails_that_target_only() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "bad.example":
+            return httpx.Response(302, headers={"location": "http://[bad"})
+        return httpx.Response(200)
+
+    async with _client(httpx.MockTransport(handle)) as client:
+        bad = await uptime.probe(client, "https://bad.example/")
+        good = await uptime.probe(client, "https://w.example/")
+    assert bad.ok is False
+    assert good.ok is True
+
+
+async def test_retention_days_below_thirty_is_rejected() -> None:
+    from pydantic import ValidationError
+
+    from src.monitoring.config import MonitoringConfig
+
+    for value in (0, -5, 29):
+        with pytest.raises(ValidationError):
+            MonitoringConfig(UPTIME_RETENTION_DAYS=value)
+    assert MonitoringConfig(UPTIME_RETENTION_DAYS=30).UPTIME_RETENTION_DAYS == 30

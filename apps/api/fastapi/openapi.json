@@ -50639,6 +50639,281 @@
         }
       }
     },
+    "/api/v1/cap/alerts/{alert_id}/dissemination": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Read a warning's dissemination log and review notes",
+        "description": "The channels, times and people recorded for one warning, and the post-event review notes. Requires `cap.alert.read`.",
+        "operationId": "capGetAlertDissemination",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapDisseminationLogPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Record a channel a warning was disseminated on",
+        "description": "Appends one line to the warning's dissemination log: channel, time and recipient. The recorder is the signed-in user. Needs a published, expired or cancelled warning. Requires `cap.dissemination.record`. Audited.",
+        "operationId": "capRecordAlertDissemination",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapDisseminationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapDisseminationEntryPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Warning was never published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cap/alerts/{alert_id}/post-event-reviews": {
+      "post": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Add a post-event review note to a closed warning",
+        "description": "Adds a review note once the warning has expired or been cancelled. Nobody else has to sign it off. Requires `cap.postevent.record`. Audited.",
+        "operationId": "capRecordAlertPostEventReview",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapPostEventReviewCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapPostEventReviewPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Warning has not closed yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/alerts/{alert_id}/approve": {
       "post": {
         "tags": [
@@ -119312,6 +119587,144 @@
         ],
         "title": "CapColourRulePublic"
       },
+      "CapDisseminationCreate": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/CapDisseminationCreatePropertiesChannelEnum"
+          },
+          "disseminated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Disseminated At"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "disseminated_at"
+        ],
+        "title": "CapDisseminationCreate",
+        "description": "One channel the warning went out on, with when and to whom."
+      },
+      "CapDisseminationEntryPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/CapDisseminationCreatePropertiesChannelEnum"
+          },
+          "disseminated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Disseminated At"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recorded_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By User Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "channel",
+          "disseminated_at",
+          "created_at"
+        ],
+        "title": "CapDisseminationEntryPublic"
+      },
+      "CapDisseminationLogPublic": {
+        "properties": {
+          "alert_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Alert Id"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CapDisseminationEntryPublic"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/CapPostEventReviewPublic"
+            },
+            "type": "array",
+            "title": "Reviews"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alert_id",
+          "entries",
+          "reviews"
+        ],
+        "title": "CapDisseminationLogPublic",
+        "description": "The dissemination checklist and post-event review notes of one warning."
+      },
       "CapEmergencyPublish": {
         "properties": {
           "reason": {
@@ -120096,6 +120509,58 @@
           "short_name"
         ],
         "title": "CapParishPublic"
+      },
+      "CapPostEventReviewCreate": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "CapPostEventReviewCreate"
+      },
+      "CapPostEventReviewPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "recorded_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By User Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "body",
+          "created_at"
+        ],
+        "title": "CapPostEventReviewPublic"
       },
       "CapPredefinedAreaCreate": {
         "properties": {
@@ -177177,6 +177642,21 @@
           "xml"
         ],
         "default": "xml"
+      },
+      "CapDisseminationCreatePropertiesChannelEnum": {
+        "type": "string",
+        "enum": [
+          "sms",
+          "email",
+          "radio",
+          "television",
+          "social_media",
+          "phone",
+          "disaster_agency",
+          "airport",
+          "website",
+          "other"
+        ]
       },
       "CapEscalationCreatePropertiesAwarenessLevelEnum": {
         "type": "string",

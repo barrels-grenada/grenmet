@@ -1,6 +1,7 @@
 import { Logo } from "@barrelsgd/gms/components/logo";
 import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
 import Link from "next/link";
+import { AppShell } from "@/components/shell/app-shell";
 import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,12 @@ export default async function SiteLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const session = await getSession();
+
+  // Signed in: the shared dashboard shell. Signed out: only the public
+  // explainer at "/" reaches here (src/proxy.ts), so the plain header stays.
+  if (session) {
+    return <AppShell email={session.email}>{children}</AppShell>;
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -27,38 +34,13 @@ export default async function SiteLayout({
               </span>
             </span>
           </Link>
-          <nav aria-label="Main" className="flex gap-4 text-sm">
-            <Link
-              className="underline-offset-4 hover:underline"
-              href="/meteogram"
-            >
-              {session ? "Meteogram" : "Meteogram (sign in first)"}
-            </Link>
-            <Link className="underline-offset-4 hover:underline" href="/access">
-              Access
-            </Link>
-          </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
-            {session ? (
-              <>
-                <span className="text-muted-foreground">{session.email}</span>
-                <form action="/auth/logout" method="post">
-                  <button
-                    className="hover:bg-muted rounded-md border px-2.5 py-1"
-                    type="submit"
-                  >
-                    Sign out
-                  </button>
-                </form>
-              </>
-            ) : (
-              <a
-                className="hover:bg-muted rounded-md border px-2.5 py-1"
-                href="/auth/start"
-              >
-                Sign in
-              </a>
-            )}
+            <a
+              className="hover:bg-muted rounded-md border px-2.5 py-1"
+              href="/auth/start"
+            >
+              Sign in
+            </a>
           </div>
         </div>
       </header>

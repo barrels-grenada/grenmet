@@ -1,6 +1,6 @@
 # Point-in-time recovery (PITR)
 
-**Status:** Designed, not enabled. Config is committed behind a disabled-by-default overlay; nothing runs until the owner approves the image (step 0) and does the Cloudflare steps below. Issue [#2195](https://github.com/barrels-grenada/grenmet/issues/2195).  
+**Status:** Designed, not enabled (revised 16 Dec after security review). Config is committed behind a disabled-by-default overlay; nothing runs until the owner approves the image (step 0) and does the Cloudflare steps below. Issue [#2195](https://github.com/barrels-grenada/grenmet/issues/2195).  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-16  
 
@@ -16,7 +16,7 @@ age-encrypted dumps stay: they are the logical, per-database fallback.
 | --- | --- |
 | Tool | WAL-G. Already the tool proposed in the [retention table](../infrastructure.md#retention-table); one static binary, S3-compatible, handles WAL and base backups. pgBackRest would need a repository daemon layout the single-container database does not have |
 | Store | Cloudflare R2 (owner, 16 Dec 2026), a bucket separate from the dump bucket. R2 has no egress fee, which matters for restores |
-| Encryption | WAL-G libsodium (`WALG_LIBSODIUM_KEY`), not age: WAL-G cannot use age. **The key must live on the db host to encrypt, so unlike the dump key it cannot be kept only offline.** Keep one offline copy with the owner for disaster recovery. Open point for the owner if "no job can decrypt" must also hold here; the alternative is WAL-G PGP, which has the same limit |
+| Encryption | WAL-G OpenPGP (`WALG_PGP_KEY`), same rule as the dump key: the private key never touches the host, CI or any runner. The WAL-G docs say to set the **public** key for `wal-push` and `backup-push` and the **private** key only for `wal-fetch` and `backup-fetch`, so the db host holds the public key alone. Restores and drills get the private key from the owner for that one run. (WAL-G cannot use age.) Confirm in the first staging drill that `backup-list` and `delete` work with the public key only; they read unencrypted metadata, but this has not been run here |
 | Retention | Weekly base backup (Sunday 03:00 UTC), keep 5 (about 5 weeks), WAL kept from the oldest kept base backup. `wal-g delete` does this; **do not put an R2 lifecycle expiration rule on the `pitr/` prefix**, it would delete WAL a base backup needs |
 | RPO / RTO | RPO at most 5 minutes (`archive_timeout=300`). RTO is not verified until the staging drill below is timed |
 | Scope | The whole cluster (all seven databases) at once; PITR cannot restore one database |
@@ -43,8 +43,8 @@ Variables (names only; values go in the environment's runtime secrets, never in 
 | `PITR_POSTGRES_IMAGE` | Reviewed PostgreSQL 18 + WAL-G image, by digest |
 | `PITR_WALG_S3_PREFIX` | `s3://<bucket>/<environment>/pitr` (separate prefix per environment) |
 | `PITR_R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
-| `PITR_R2_ACCESS_KEY_ID`, `PITR_R2_SECRET_ACCESS_KEY` | R2 API token key pair (secret) |
-| `PITR_WALG_LIBSODIUM_KEY` | 64 hex characters, `openssl rand -hex 32` (secret) |
+| `PITR_R2_ACCESS_KEY_ID`, `PITR_R2_SECRET_ACCESS_KEY` | Key pair of the db host's token (secret) |
+| `PITR_WALG_PGP_PUBLIC_KEY` | Armored PGP **public** key, newlines as `\n` (not secret). The private half stays offline with the owner and is only supplied to a restore or drill |
 
 `core.sh` copies only the existing db scripts to `CORE_DB_SCRIPTS_DIR`
 (`/opt/grenmet/infra/postgres`); until it also copies `pitr/`, copy that folder by
@@ -52,11 +52,23 @@ hand before enabling.
 
 ## Owner steps in Cloudflare
 
-1. Create two R2 buckets, one for staging and one for production, or one bucket with a prefix per environment: [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview) then Create bucket. Suggested names `grenmet-pitr-staging` and `grenmet-pitr-production`, location hint Western North America or the nearest, standard storage class. Leave public access off.
-2. Add **no** lifecycle rules to them (bucket, Settings, Object lifecycle rules).
-3. Create an API token per bucket: [R2 API tokens](https://dash.cloudflare.com/?to=/:account/r2/api-tokens), Create API token, permission **Object Read & Write**, scoped to that one bucket only (not Admin, not all buckets), no IP filter unless the host has a fixed address, no expiry or one you will renew. Cloudflare shows the access key id and secret once.
-4. Give the operator the account id (R2 overview, right sidebar), the key pair and the bucket names through the runtime secrets of the `staging` and `production` environments, never in chat or in Git.
-5. Production only: keep one offline copy of `PITR_WALG_LIBSODIUM_KEY`.
+1. Create the R2 buckets at [R2 overview](https://dash.cloudflare.com/?to=/:account/r2/overview), Create bucket: `grenmet-pitr-staging` and `grenmet-pitr-production`. Public access off. No lifecycle (expiration) rules: an expiry on `pitr/` would delete WAL that base backups need.
+2. Bucket lock (bucket, Settings, Bucket lock rules, Add rule): prefix `<environment>/pitr/`, retain for **28 days**. This stops anyone with the host token from deleting or overwriting archives younger than 28 days. It is a lock, not an expiry: nothing is deleted by it. 28 days is shorter than the 5-week (35-day) base backup window, so `wal-g delete` can still trim the oldest backups. The lock also means a segment pushed twice with different content is refused, which is correct.
+3. Create two tokens per bucket at [R2 API tokens](https://dash.cloudflare.com/?to=/:account/r2/api-tokens), Create API token, each scoped to that one bucket:
+   - `pitr-<env>-host`: **Object Read & Write**. This goes on the db host. R2 has no write-only permission, and `wal-push` needs to read to check for duplicates, so this is the narrowest that works; the bucket lock above is what limits the damage.
+   - `pitr-<env>-restore`: **Object Read only**. Used only by restores and drills; never stored on the host.
+   Cloudflare shows each key id and secret once.
+4. Retention (`wal-g delete retain FULL 5`) runs weekly. Prefer to run it from an operator machine with the restore token upgraded for that run, not from the host; from the host it only succeeds on objects older than the lock anyway.
+5. Generate the PGP key pair offline (`gpg --quick-generate-key`, no expiry or a long one), give the engineer only the armored **public** key (`gpg --armor --export`), and keep the private key and passphrase offline, as with the dump key.
+6. Put the account id, the host token pair and the public key into the environment's runtime secrets, never in chat or Git.
+
+## Preconditions for enabling production
+
+Production stays off until all of these are true (staging may run without 2 and 3 while drilling):
+
+1. A full staging drill has passed and its RTO is recorded.
+2. Alerting is wired on `pitr-health.sh` (every 5 minutes, failure alerts the owner's channel). Alert wiring in a workflow is a `.github` change: owner-merge follow-up, not in this PR. A host timer that posts to the existing alert channel is the alternative.
+3. The disk check is live: a failing archive keeps every WAL segment on disk, a full disk makes PostgreSQL PANIC and stops the whole site. `pitr-health.sh` alerts at 2 GB in `pg_wal` or under 20% free; confirm those limits suit the production volume before enabling.
 
 ## Enable (staging first)
 
@@ -85,12 +97,12 @@ a workflow is a `.github` change and is left as a follow-up for the owner. Also 
 ## Restore to a timestamp (staging test procedure)
 
 Never restore over a live database to test. Use a throwaway container and volume
-from the same image:
+from the same image. Drills use the **read-only restore token** and the private key supplied for the run (`WALG_PGP_KEY` set to the private key, plus `WALG_PGP_KEY_PASSPHRASE` if set), keep **`archive_mode` off** (do not use the overlay; a restored cluster must never push into the production archive), and never get the host token:
 
 ```bash
 T='2026-12-20 14:30:00+00'                       # target time, UTC
 docker volume create pitr-test
-docker run --rm -v pitr-test:/var/lib/postgresql --env-file <pitr secrets> \
+docker run --rm -v pitr-test:/var/lib/postgresql --env-file <restore secrets: read-only R2 token, private PGP key> \
   "$PITR_POSTGRES_IMAGE" sh -c '
     D=/var/lib/postgresql/18/docker; mkdir -p "$D" && chmod 700 "$D"
     wal-g backup-fetch "$D" LATEST
@@ -100,7 +112,7 @@ restore_command = '"'"'wal-g wal-fetch %f %p'"'"'
 recovery_target_time = '"'"'$0'"'"'
 recovery_target_action = promote
 EOF' "$T"
-docker run -d --name pitr-test -v pitr-test:/var/lib/postgresql --env-file <pitr secrets> "$PITR_POSTGRES_IMAGE"
+docker run -d --name pitr-test -v pitr-test:/var/lib/postgresql --env-file <restore secrets: read-only R2 token, private PGP key> "$PITR_POSTGRES_IMAGE"
 docker logs -f pitr-test    # wait for "recovery stopping before/at ... " then "database system is ready"
 ```
 

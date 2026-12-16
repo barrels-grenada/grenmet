@@ -66,12 +66,12 @@ COPY --from=builder /bin/uv /bin/uv
 # date when Debian publishes a fix (scripts/ci/image-patch-dates.mjs bump): BuildKit
 # would otherwise reuse the cached layer and keep shipping the old packages
 # (issue #1142). The version floors below still fail the build if a fix is missing.
-ARG DEBIAN_PATCH_DATE=2026-12-04
+ARG DEBIAN_PATCH_DATE=2026-12-16
 RUN echo "Debian patch date ${DEBIAN_PATCH_DATE}" \
     && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends curl ca-certificates libpcre2-8-0 libexpat1 libbrotli1 zlib1g libssl3t64 openssl perl-base \
-       libzstd1 apt libapt-pkg7.0 \
+       libzstd1 apt libapt-pkg7.0 passwd login.defs \
        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libfontconfig1 \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' apt)" ge '3.0.4' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libapt-pkg7.0)" ge '3.0.4' \
@@ -84,6 +84,8 @@ RUN echo "Debian patch date ${DEBIAN_PATCH_DATE}" \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libssl3t64)" ge '3.5.10-1~deb13u1' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libkrb5-3)" ge '1.21.3-5+deb13u2' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libzstd1)" ge '1.5.7+dfsg-1+deb13u1' \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' passwd)" ge '1:4.17.5-0+deb13u1' \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' login.defs)" ge '1:4.17.5-0+deb13u1' \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

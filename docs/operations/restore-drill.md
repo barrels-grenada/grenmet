@@ -89,6 +89,9 @@ Old plaintext archives (`wis2box-auth`, `mosquitto-config`, `grafana` and the re
 2026-12-11) stay in the bucket for up to 30 days. They may hold credentials: the owner should
 delete those batches or let the 30-day rule rotate them out.
 
+The same old plaintext batches can sit under `staging/weather/`, `staging/objects/` and `staging/sutron/`
+(same 30-day rule), so check the staging prefixes as well as `production/`.
+
 Since #3678 the weather batch's Elasticsearch snapshot and MinIO object copies are also
 archived and encrypted (`elasticsearch.tar.gz.age`, `minio.tar.gz.age`). Decrypt, then untar:
 

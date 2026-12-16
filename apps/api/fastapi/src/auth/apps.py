@@ -321,6 +321,22 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret=auth_settings.CAP_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
+    # Operations picture desk (apps/web/ops, #3783). Staff scope on purpose: the
+    # organisation routes it reads (``/opspicture/org/picture``, ``/organisations/mine``)
+    # refuse an app-scoped token, and take the ordinary token a staff app gets. Who sees
+    # which picture is still decided by FastAPI on every call (organisation membership,
+    # the ``opspicture`` entitlement, ``opspicture.read``).
+    ops = AppDefinition(
+        key="ops",
+        label="Operations picture",
+        url=auth_settings.OPS_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="",
+        google_redirect_uri="",
+        methods=frozenset(),
+        client_secret=auth_settings.OPS_SSO_CLIENT_SECRET.get_secret_value(),
+        scope="staff",
+    )
     hr = AppDefinition(
         key="hr",
         label="Barrels HR",
@@ -473,6 +489,7 @@ def _apps() -> dict[str, AppDefinition]:
             gaa_admin,
             barrels_admin,
             cap_desk,
+            ops,
             hr,
             cms,
             ticketing,

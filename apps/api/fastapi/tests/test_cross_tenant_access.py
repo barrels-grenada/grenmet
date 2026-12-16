@@ -1167,6 +1167,47 @@ async def aviationmet_checked(w: World) -> Params:
     return params
 
 
+def _taf_body() -> dict[str, Any]:
+    start = (datetime.now(UTC) + timedelta(hours=1)).replace(microsecond=0)
+    return {
+        "aerodrome": "TGPY",
+        "valid_from": start.isoformat(),
+        "valid_to": (start + timedelta(hours=24)).isoformat(),
+        "forecast": {"base": {"wind_speed_kt": 10, "visibility_m": 9999}},
+    }
+
+
+async def taf_draft(w: World) -> Params:
+    """A draft TAF of A, drafted by a forecaster (not the owner who acts on it)."""
+    forecaster = await _member_with(w, w.a, "aviationmet-forecaster")
+    taf = await _made(w, "/aviationmet/org/tafs", _taf_body(), by=forecaster)
+    return {"taf_id": taf["id"]}
+
+
+async def taf_owned_draft(w: World) -> Params:
+    """A draft TAF of A drafted by A's owner, who alone may edit or discard it."""
+    taf = await _made(w, "/aviationmet/org/tafs", _taf_body())
+    return {"taf_id": taf["id"]}
+
+
+async def taf_checked(w: World) -> Params:
+    params = await taf_draft(w)
+    checker = await _member_with(w, w.a, "aviationmet-checker")
+    await _made(
+        w,
+        f"/aviationmet/org/tafs/{params['taf_id']}/check",
+        {"revision": 1},
+        by=checker,
+    )
+    return params
+
+
+async def taf_issued(w: World) -> Params:
+    params = await taf_checked(w)
+    await _made(w, f"/aviationmet/org/tafs/{params['taf_id']}/issue")
+    return params
+
+
 async def incidents_draft(w: World) -> Params:
     """A category of A with one checklist item, and a draft incident in it."""
     category_id = (
@@ -1327,6 +1368,7 @@ CS = "/commerce/org/sales/{sale_id}"
 PE = "/ticketing/org/events/{event_id}"
 IN = "/incidents/org/incidents/{incident_id}"
 AW = "/aviationmet/org/warnings/{warning_id}"
+AT = "/aviationmet/org/tafs/{taf_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
@@ -1668,6 +1710,13 @@ CASES: list[Case] = [
     Case("POST", f"{AW}/cancel", aviationmet_issued),
     Case("POST", f"{AW}/amend", aviationmet_issued),
     Case("POST", f"{AW}/discard", aviationmet_owned_draft),
+    Case("GET", AT, taf_draft),
+    Case("PUT", AT, taf_owned_draft, lambda _params: _taf_body()),
+    Case("POST", f"{AT}/check", taf_draft, {"revision": 1}),
+    Case("POST", f"{AT}/issue", taf_checked),
+    Case("POST", f"{AT}/amend", taf_issued, {"reason": "Matrix amendment"}),
+    Case("POST", f"{AT}/cancel", taf_issued, {"reason": "Matrix cancellation"}),
+    Case("POST", f"{AT}/discard", taf_owned_draft),
     Case("GET", "/aviationmet/org/briefings/{briefing_id}", aviationmet_briefing),
     Case(
         "GET",

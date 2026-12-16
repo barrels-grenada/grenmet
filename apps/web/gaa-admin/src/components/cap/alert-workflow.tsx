@@ -15,6 +15,11 @@ import {
   capValidateAlert,
 } from "@barrelsgd/api-client";
 import {
+  EventIcon,
+  EventIconsCredit,
+  eventIconFor,
+} from "@barrelsgd/gms/components/event-icon";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -30,6 +35,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useEventIcons } from "@/components/cap/event-icons";
 import { PageHeader } from "@/components/layout/page-header";
 import { can, canAny } from "@/lib/cap-allowed-actions";
 import { readSourceBulletinLink } from "@/lib/cap-bulletin-link";
@@ -584,6 +590,10 @@ function WithdrawSection({
 }
 
 function SavedAlert({ alert }: { alert: CapAlertPublic }) {
+  const icons = useEventIcons();
+  const showsIcon = (alert.info ?? []).some((info) =>
+    eventIconFor(icons, info.event)
+  );
   return (
     <>
       <dl className="grid gap-2 text-sm">
@@ -614,8 +624,15 @@ function SavedAlert({ alert }: { alert: CapAlertPublic }) {
             <h2 className="font-semibold">
               {info.headline} ({info.language})
             </h2>
-            <p>
-              {info.event} · {info.severity} · {info.urgency} · {info.certainty}
+            <p className="flex items-center gap-2">
+              <EventIcon
+                className="size-6 shrink-0"
+                icon={eventIconFor(icons, info.event)}
+              />
+              <span>
+                {info.event} · {info.severity} · {info.urgency} ·{" "}
+                {info.certainty}
+              </span>
             </p>
             <p>
               Effective: {info.effective ?? "Not specified"} · Onset:{" "}
@@ -649,6 +666,10 @@ function SavedAlert({ alert }: { alert: CapAlertPublic }) {
           {JSON.stringify(alert, null, 2)}
         </pre>
       </details>
+      <EventIconsCredit
+        catalogue={showsIcon ? icons : null}
+        className="text-body-sm text-gm-text-muted"
+      />
     </>
   );
 }

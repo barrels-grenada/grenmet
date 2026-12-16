@@ -11,6 +11,7 @@ from src.cap import (
     cache,
     dissemination,
     escalation,
+    event_icons,
     mapping,
     service,
     warning_statistics,
@@ -37,6 +38,7 @@ from src.cap.schemas import (
     CapEscalationCreate,
     CapEscalationLookup,
     CapEscalationPublic,
+    CapEventIconsPublic,
     CapFeedImportCreate,
     CapFeedImportPublic,
     CapFeedImportUpdate,
@@ -962,6 +964,20 @@ async def read_public_warnings(*, session: SessionDep, response: Response) -> An
         )
     except SQLAlchemyError, OSError, TimeoutError, ValidationError:
         raise AppException("Warning information is unavailable", 503)
+
+
+@public_router.get(
+    "/event-icons",
+    response_model=CapEventIconsPublic,
+    summary="List the OCHA icon of each CAP event",
+    description="Returns each warning event's OASIS event term and OCHA icon, with the credit line to show in the footer. Empty (enabled false) while the cap-oasis-event-terms flag is off.",
+)
+async def read_event_icons(
+    *, session: SessionDep, response: Response
+) -> CapEventIconsPublic:
+    result = await event_icons.event_icon_catalogue(session)
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
+    return result
 
 
 @public_router.get(

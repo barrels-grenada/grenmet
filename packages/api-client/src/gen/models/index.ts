@@ -380,6 +380,12 @@ export { capEscalationCreatePropertiesAwarenessLevelEnum } from "./CapEscalation
 export type { CapEscalationLookup } from "./CapEscalationLookup.js";
 export type { CapEscalationPublic } from "./CapEscalationPublic.js";
 export type { CapEscalationSource } from "./CapEscalationSource.js";
+export type { CapEventIcon } from "./CapEventIcon.js";
+export type { CapEventIconItem } from "./CapEventIconItem.js";
+export type { CapEventIconShape } from "./CapEventIconShape.js";
+export type { CapEventIconShapePropertiesTagEnum } from "./CapEventIconShapePropertiesTagEnum.js";
+export { capEventIconShapePropertiesTagEnum } from "./CapEventIconShapePropertiesTagEnum.js";
+export type { CapEventIconsPublic } from "./CapEventIconsPublic.js";
 export type { CapFeedImportCreate } from "./CapFeedImportCreate.js";
 export type { CapFeedImportPublic } from "./CapFeedImportPublic.js";
 export type { CapFeedImportUpdate } from "./CapFeedImportUpdate.js";

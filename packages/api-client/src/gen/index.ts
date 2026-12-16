@@ -311,6 +311,7 @@ export { capGetCapSettings } from "./clients/capGetCapSettings.js";
 export { capGetCapXml } from "./clients/capGetCapXml.js";
 export { capGetCatalogs } from "./clients/capGetCatalogs.js";
 export { capGetEscalation } from "./clients/capGetEscalation.js";
+export { capGetEventIcons } from "./clients/capGetEventIcons.js";
 export { capGetFeeds } from "./clients/capGetFeeds.js";
 export { capGetGmsCatalogue } from "./clients/capGetGmsCatalogue.js";
 export { capGetHazardProfiles } from "./clients/capGetHazardProfiles.js";
@@ -2704,6 +2705,12 @@ export {
   capGetEscalationQueryOptions,
   useCapGetEscalation,
 } from "./hooks/useCapGetEscalation.js";
+export type { CapGetEventIconsQueryKey } from "./hooks/useCapGetEventIcons.js";
+export {
+  capGetEventIconsQueryKey,
+  capGetEventIconsQueryOptions,
+  useCapGetEventIcons,
+} from "./hooks/useCapGetEventIcons.js";
 export type { CapGetFeedsQueryKey } from "./hooks/useCapGetFeeds.js";
 export {
   capGetFeedsQueryKey,
@@ -7376,6 +7383,12 @@ export { capEscalationCreatePropertiesAwarenessLevelEnum } from "./models/CapEsc
 export type { CapEscalationLookup } from "./models/CapEscalationLookup.js";
 export type { CapEscalationPublic } from "./models/CapEscalationPublic.js";
 export type { CapEscalationSource } from "./models/CapEscalationSource.js";
+export type { CapEventIcon } from "./models/CapEventIcon.js";
+export type { CapEventIconItem } from "./models/CapEventIconItem.js";
+export type { CapEventIconShape } from "./models/CapEventIconShape.js";
+export type { CapEventIconShapePropertiesTagEnum } from "./models/CapEventIconShapePropertiesTagEnum.js";
+export { capEventIconShapePropertiesTagEnum } from "./models/CapEventIconShapePropertiesTagEnum.js";
+export type { CapEventIconsPublic } from "./models/CapEventIconsPublic.js";
 export type { CapFeedImportCreate } from "./models/CapFeedImportCreate.js";
 export type { CapFeedImportPublic } from "./models/CapFeedImportPublic.js";
 export type { CapFeedImportUpdate } from "./models/CapFeedImportUpdate.js";
@@ -12792,6 +12805,11 @@ export { capEscalationCreateSchema } from "./zod/capEscalationCreateSchema.js";
 export { capEscalationLookupSchema } from "./zod/capEscalationLookupSchema.js";
 export { capEscalationPublicSchema } from "./zod/capEscalationPublicSchema.js";
 export { capEscalationSourceSchema } from "./zod/capEscalationSourceSchema.js";
+export { capEventIconItemSchema } from "./zod/capEventIconItemSchema.js";
+export { capEventIconSchema } from "./zod/capEventIconSchema.js";
+export { capEventIconShapePropertiesTagEnumSchema } from "./zod/capEventIconShapePropertiesTagEnumSchema.js";
+export { capEventIconShapeSchema } from "./zod/capEventIconShapeSchema.js";
+export { capEventIconsPublicSchema } from "./zod/capEventIconsPublicSchema.js";
 export {
   capExpireAlertBodySchema,
   capExpireAlertErrorSchema,
@@ -12923,6 +12941,12 @@ export {
   capGetEscalationStatus403Schema,
   capGetEscalationStatus422Schema,
 } from "./zod/capGetEscalationSchema.js";
+export {
+  capGetEventIconsErrorSchema,
+  capGetEventIconsResponseSchema,
+  capGetEventIconsStatus200Schema,
+  capGetEventIconsStatus422Schema,
+} from "./zod/capGetEventIconsSchema.js";
 export {
   capGetFeedsErrorSchema,
   capGetFeedsResponseSchema,

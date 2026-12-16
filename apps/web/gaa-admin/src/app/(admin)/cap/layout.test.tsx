@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock("@/db/cap/queries", () => ({ loadGmsCatalogue: load }));
+vi.mock("@/lib/cap-api", () => ({ getEventIcons: async () => null }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 import { reportError } from "@/lib/report-error";

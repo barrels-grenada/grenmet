@@ -10,6 +10,7 @@ import {
   capAlertListPublicSchema,
   capAlertListPublicViewSchema,
   capAlertPublicViewSchema,
+  capEventIconsPublicSchema,
 } from "@barrelsgd/api-client";
 import { notFound } from "next/navigation";
 import { getAuthApiPrefix, getCapApiBaseUrl } from "@/lib/auth-config";
@@ -81,6 +82,17 @@ export type CapFeed<T> = { status: "ok"; value: T } | { status: "unavailable" };
 
 export function capPublicUrl(path: string): string {
   return new URL(path, getCapApiBaseUrl()).toString();
+}
+
+/**
+ * The OCHA event icons (#1308), or null while the `cap-oasis-event-terms` flag is off
+ * or the service cannot be read: icons are decoration and never block the desk.
+ */
+export async function getEventIcons() {
+  const feed = await fetchCapJson("/api/cap/event-icons", (payload) =>
+    capEventIconsPublicSchema.parse(payload)
+  );
+  return feed.status === "ok" && feed.value.enabled ? feed.value : null;
 }
 
 export function getLatestActiveAlerts(): Promise<CapFeed<CapPublicAlertList>> {

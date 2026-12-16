@@ -1,6 +1,11 @@
 "use client";
 
 import type { CapCategory } from "@barrelsgd/api-client";
+import {
+  EventIcon,
+  EventIconsCredit,
+  eventIconFor,
+} from "@barrelsgd/gms/components/event-icon";
 import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
@@ -12,6 +17,7 @@ import {
   SelectValue,
 } from "@barrelsgd/ui/components/ui/select";
 import { useId, useState } from "react";
+import { useEventIcons } from "@/components/cap/event-icons";
 import { useGmsCatalogue } from "@/components/cap/gms-catalogue";
 import {
   categoryKeys,
@@ -34,6 +40,8 @@ export function HazardClassification({
   onEventChange,
 }: HazardClassificationProps) {
   const catalogue = useGmsCatalogue();
+  const icons = useEventIcons();
+  const eventIcon = event.trim() ? eventIconFor(icons, event) : null;
   const [family, setFamily] = useState("");
   const id = useId();
   const groups = family
@@ -83,16 +91,19 @@ export function HazardClassification({
       </div>
       <div className="space-y-2">
         <Label htmlFor={`${id}-event`}>Specific event *</Label>
-        <Input
-          aria-describedby={`${id}-help`}
-          aria-label="Event"
-          aria-required="true"
-          id={`${id}-event`}
-          list={`${id}-events`}
-          onChange={(e) => changeEvent(e.target.value)}
-          placeholder="e.g. Tropical Storm"
-          value={event}
-        />
+        <div className="flex items-center gap-3">
+          <EventIcon className="size-8 shrink-0" icon={eventIcon} />
+          <Input
+            aria-describedby={`${id}-help`}
+            aria-label="Event"
+            aria-required="true"
+            id={`${id}-event`}
+            list={`${id}-events`}
+            onChange={(e) => changeEvent(e.target.value)}
+            placeholder="e.g. Tropical Storm"
+            value={event}
+          />
+        </div>
         <datalist id={`${id}-events`}>
           {groups.flatMap((group) =>
             group.events.map((name) => (
@@ -105,6 +116,10 @@ export function HazardClassification({
           Changing family clears the previous event. Assess the risk separately
           below.
         </p>
+        <EventIconsCredit
+          catalogue={eventIcon ? icons : null}
+          className="text-body-sm text-gm-text-muted"
+        />
       </div>
       <p aria-live="polite" className="text-body-sm text-gm-text-muted">
         {categories.length

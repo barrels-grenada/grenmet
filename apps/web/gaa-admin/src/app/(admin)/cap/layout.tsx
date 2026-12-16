@@ -1,7 +1,9 @@
 import type { GmsCataloguePublic } from "@barrelsgd/api-client";
 import type { ReactNode } from "react";
+import { EventIconsProvider } from "@/components/cap/event-icons";
 import { GmsCatalogueProvider } from "@/components/cap/gms-catalogue";
 import { loadGmsCatalogue } from "@/db/cap/queries";
+import { getEventIcons } from "@/lib/cap-api";
 import { reportError } from "@/lib/report-error";
 
 /**
@@ -15,9 +17,10 @@ export default async function CapLayout({ children }: { children: ReactNode }) {
   } catch (error) {
     reportError(error, "gms-catalogue-layout");
   }
+  const icons = await getEventIcons();
   return (
     <GmsCatalogueProvider catalogue={catalogue}>
-      {children}
+      <EventIconsProvider catalogue={icons}>{children}</EventIconsProvider>
     </GmsCatalogueProvider>
   );
 }

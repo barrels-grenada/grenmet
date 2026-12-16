@@ -109,6 +109,7 @@ INVENTORY: dict[str, str] = {
     # Fixed providers or settings only operators set.
     "auth/modern_service.py": CONFIG,  # Google sign-in
     "turnstile.py": CONFIG,  # Cloudflare Turnstile
+    "monitoring/uptime.py": CONFIG,  # uptime probes of operator-set URLs; redirects stay on the same host
     "email.py": CONFIG,  # EMAIL_RENDER_URL (the auth web app)
     "operational_metrics.py": CONFIG,  # WORKER_HEARTBEAT_URL
     # Host api.pwnedpasswords.com, GET /range/{5 hex chars} of a new password's SHA-1

@@ -152,6 +152,11 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "aviationmet.warnings.issue",
                 "aviationmet.warnings.cancel",
                 "aviationmet.warnings.amend",
+                "aviationmet.tafs.read",
+                "aviationmet.tafs.write",
+                "aviationmet.tafs.issue",
+                "aviationmet.tafs.cancel",
+                "aviationmet.tafs.amend",
                 "aviationmet.briefings.read",
                 "aviationmet.briefings.write",
                 "aviationmet.sigmet_log.read",
@@ -162,6 +167,8 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
             {
                 "aviationmet.warnings.read",
                 "aviationmet.warnings.check",
+                "aviationmet.tafs.read",
+                "aviationmet.tafs.check",
                 "aviationmet.briefings.read",
                 "aviationmet.sigmet_log.read",
             }
@@ -456,11 +463,11 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "aviationmet-forecaster": (
             "Met forecaster",
-            "Draft, edit, issue and cancel aerodrome and wind-shear warnings.",
+            "Draft, edit, issue and cancel aerodrome and wind-shear warnings, and draft, issue, amend and cancel TAFs.",
         ),
         "aviationmet-checker": (
             "Met checker",
-            "Read warnings and give the second-person check on another person's draft.",
+            "Read warnings and TAFs and give the second-person check on another person's draft.",
         ),
         "opspicture-reader": (
             "Ops picture reader",

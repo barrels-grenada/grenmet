@@ -83,6 +83,42 @@ DOMAIN = Domain(
             entitlement=_ENTITLEMENT,
         ),
         PermissionDef(
+            "aviationmet.tafs.read",
+            "Aviation met: read TAFs and their archive",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.tafs.write",
+            "Aviation met: draft, edit and discard TAFs",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.tafs.check",
+            "Aviation met: check another person's draft TAF (second-person check)",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.tafs.issue",
+            "Aviation met: issue checked TAFs",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.tafs.amend",
+            "Aviation met: start an amendment (AMD) of an issued TAF",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.tafs.cancel",
+            "Aviation met: cancel (CNL) an issued TAF",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
             "aviationmet.briefings.read",
             "Aviation met: read the aviation briefing record",
             binding="organisation",

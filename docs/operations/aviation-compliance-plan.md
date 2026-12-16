@@ -98,7 +98,7 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Lead time record | Time between forecast valid start and issuance time recorded for verification |
 | Public API | Current and recent TAFs available via structured API |
 
-**Current status (2026-12-16):** Partial. Drafts with coding checks exist in wxproducts, and a first IWXXM TAF encoder exists (no route calls it). The approval and amendment workflow is not built.
+**Current status (2026-12-16):** Partial. The API lifecycle is built (#4101: draft, second-person check, issue, AMD, CNL, archive, lead time) in `src/aviationmet`, drafts with coding checks exist in wxproducts, and a first IWXXM TAF encoder exists (no route calls it). The gaa-admin screens, the wxproducts composer link and IWXXM output are not yet built.
 
 **Gap closure plan:**
 

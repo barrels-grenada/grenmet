@@ -1694,6 +1694,22 @@ export { aviationHistorySchema } from "./aviationHistorySchema.js";
 export { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 export { aviationIssueSchema } from "./aviationIssueSchema.js";
 export {
+  aviationmetAmendTafBodySchema,
+  aviationmetAmendTafErrorSchema,
+  aviationmetAmendTafHeadersSchema,
+  aviationmetAmendTafHeaderXBarrelsOrganisationSchema,
+  aviationmetAmendTafPathSchema,
+  aviationmetAmendTafPathTafIdSchema,
+  aviationmetAmendTafResponseSchema,
+  aviationmetAmendTafStatus201Schema,
+  aviationmetAmendTafStatus400Schema,
+  aviationmetAmendTafStatus401Schema,
+  aviationmetAmendTafStatus403Schema,
+  aviationmetAmendTafStatus404Schema,
+  aviationmetAmendTafStatus409Schema,
+  aviationmetAmendTafStatus422Schema,
+} from "./aviationmetAmendTafSchema.js";
+export {
   aviationmetAmendWarningErrorSchema,
   aviationmetAmendWarningHeadersSchema,
   aviationmetAmendWarningHeaderXBarrelsOrganisationSchema,
@@ -1708,6 +1724,22 @@ export {
   aviationmetAmendWarningStatus409Schema,
   aviationmetAmendWarningStatus422Schema,
 } from "./aviationmetAmendWarningSchema.js";
+export {
+  aviationmetCancelTafBodySchema,
+  aviationmetCancelTafErrorSchema,
+  aviationmetCancelTafHeadersSchema,
+  aviationmetCancelTafHeaderXBarrelsOrganisationSchema,
+  aviationmetCancelTafPathSchema,
+  aviationmetCancelTafPathTafIdSchema,
+  aviationmetCancelTafResponseSchema,
+  aviationmetCancelTafStatus201Schema,
+  aviationmetCancelTafStatus400Schema,
+  aviationmetCancelTafStatus401Schema,
+  aviationmetCancelTafStatus403Schema,
+  aviationmetCancelTafStatus404Schema,
+  aviationmetCancelTafStatus409Schema,
+  aviationmetCancelTafStatus422Schema,
+} from "./aviationmetCancelTafSchema.js";
 export {
   aviationmetCancelWarningBodySchema,
   aviationmetCancelWarningErrorSchema,
@@ -1724,6 +1756,22 @@ export {
   aviationmetCancelWarningStatus409Schema,
   aviationmetCancelWarningStatus422Schema,
 } from "./aviationmetCancelWarningSchema.js";
+export {
+  aviationmetCheckTafBodySchema,
+  aviationmetCheckTafErrorSchema,
+  aviationmetCheckTafHeadersSchema,
+  aviationmetCheckTafHeaderXBarrelsOrganisationSchema,
+  aviationmetCheckTafPathSchema,
+  aviationmetCheckTafPathTafIdSchema,
+  aviationmetCheckTafResponseSchema,
+  aviationmetCheckTafStatus200Schema,
+  aviationmetCheckTafStatus400Schema,
+  aviationmetCheckTafStatus401Schema,
+  aviationmetCheckTafStatus403Schema,
+  aviationmetCheckTafStatus404Schema,
+  aviationmetCheckTafStatus409Schema,
+  aviationmetCheckTafStatus422Schema,
+} from "./aviationmetCheckTafSchema.js";
 export {
   aviationmetCheckWarningBodySchema,
   aviationmetCheckWarningErrorSchema,
@@ -1767,6 +1815,19 @@ export {
   aviationmetCreateSigmetCoordinationStatus422Schema,
 } from "./aviationmetCreateSigmetCoordinationSchema.js";
 export {
+  aviationmetCreateTafBodySchema,
+  aviationmetCreateTafErrorSchema,
+  aviationmetCreateTafHeadersSchema,
+  aviationmetCreateTafHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateTafResponseSchema,
+  aviationmetCreateTafStatus201Schema,
+  aviationmetCreateTafStatus400Schema,
+  aviationmetCreateTafStatus401Schema,
+  aviationmetCreateTafStatus403Schema,
+  aviationmetCreateTafStatus404Schema,
+  aviationmetCreateTafStatus422Schema,
+} from "./aviationmetCreateTafSchema.js";
+export {
   aviationmetCreateWarningBodySchema,
   aviationmetCreateWarningErrorSchema,
   aviationmetCreateWarningHeadersSchema,
@@ -1779,6 +1840,21 @@ export {
   aviationmetCreateWarningStatus404Schema,
   aviationmetCreateWarningStatus422Schema,
 } from "./aviationmetCreateWarningSchema.js";
+export {
+  aviationmetDiscardTafErrorSchema,
+  aviationmetDiscardTafHeadersSchema,
+  aviationmetDiscardTafHeaderXBarrelsOrganisationSchema,
+  aviationmetDiscardTafPathSchema,
+  aviationmetDiscardTafPathTafIdSchema,
+  aviationmetDiscardTafResponseSchema,
+  aviationmetDiscardTafStatus200Schema,
+  aviationmetDiscardTafStatus400Schema,
+  aviationmetDiscardTafStatus401Schema,
+  aviationmetDiscardTafStatus403Schema,
+  aviationmetDiscardTafStatus404Schema,
+  aviationmetDiscardTafStatus409Schema,
+  aviationmetDiscardTafStatus422Schema,
+} from "./aviationmetDiscardTafSchema.js";
 export {
   aviationmetDiscardWarningErrorSchema,
   aviationmetDiscardWarningHeadersSchema,
@@ -1835,6 +1911,20 @@ export {
   aviationmetGetSigmetCoordinationStatus422Schema,
 } from "./aviationmetGetSigmetCoordinationSchema.js";
 export {
+  aviationmetGetTafErrorSchema,
+  aviationmetGetTafHeadersSchema,
+  aviationmetGetTafHeaderXBarrelsOrganisationSchema,
+  aviationmetGetTafPathSchema,
+  aviationmetGetTafPathTafIdSchema,
+  aviationmetGetTafResponseSchema,
+  aviationmetGetTafStatus200Schema,
+  aviationmetGetTafStatus400Schema,
+  aviationmetGetTafStatus401Schema,
+  aviationmetGetTafStatus403Schema,
+  aviationmetGetTafStatus404Schema,
+  aviationmetGetTafStatus422Schema,
+} from "./aviationmetGetTafSchema.js";
+export {
   aviationmetGetWarningErrorSchema,
   aviationmetGetWarningHeadersSchema,
   aviationmetGetWarningHeaderXBarrelsOrganisationSchema,
@@ -1848,6 +1938,21 @@ export {
   aviationmetGetWarningStatus404Schema,
   aviationmetGetWarningStatus422Schema,
 } from "./aviationmetGetWarningSchema.js";
+export {
+  aviationmetIssueTafErrorSchema,
+  aviationmetIssueTafHeadersSchema,
+  aviationmetIssueTafHeaderXBarrelsOrganisationSchema,
+  aviationmetIssueTafPathSchema,
+  aviationmetIssueTafPathTafIdSchema,
+  aviationmetIssueTafResponseSchema,
+  aviationmetIssueTafStatus200Schema,
+  aviationmetIssueTafStatus400Schema,
+  aviationmetIssueTafStatus401Schema,
+  aviationmetIssueTafStatus403Schema,
+  aviationmetIssueTafStatus404Schema,
+  aviationmetIssueTafStatus409Schema,
+  aviationmetIssueTafStatus422Schema,
+} from "./aviationmetIssueTafSchema.js";
 export {
   aviationmetIssueWarningErrorSchema,
   aviationmetIssueWarningHeadersSchema,
@@ -1899,6 +2004,24 @@ export {
   aviationmetListSigmetCoordinationStatus422Schema,
 } from "./aviationmetListSigmetCoordinationSchema.js";
 export {
+  aviationmetListTafsErrorSchema,
+  aviationmetListTafsHeadersSchema,
+  aviationmetListTafsHeaderXBarrelsOrganisationSchema,
+  aviationmetListTafsQueryAerodromeSchema,
+  aviationmetListTafsQueryMessageTypeSchema,
+  aviationmetListTafsQueryPageSchema,
+  aviationmetListTafsQuerySchema,
+  aviationmetListTafsQuerySizeSchema,
+  aviationmetListTafsQueryStatusSchema,
+  aviationmetListTafsResponseSchema,
+  aviationmetListTafsStatus200Schema,
+  aviationmetListTafsStatus400Schema,
+  aviationmetListTafsStatus401Schema,
+  aviationmetListTafsStatus403Schema,
+  aviationmetListTafsStatus404Schema,
+  aviationmetListTafsStatus422Schema,
+} from "./aviationmetListTafsSchema.js";
+export {
   aviationmetListWarningsErrorSchema,
   aviationmetListWarningsHeadersSchema,
   aviationmetListWarningsHeaderXBarrelsOrganisationSchema,
@@ -1917,6 +2040,22 @@ export {
   aviationmetListWarningsStatus404Schema,
   aviationmetListWarningsStatus422Schema,
 } from "./aviationmetListWarningsSchema.js";
+export {
+  aviationmetUpdateTafBodySchema,
+  aviationmetUpdateTafErrorSchema,
+  aviationmetUpdateTafHeadersSchema,
+  aviationmetUpdateTafHeaderXBarrelsOrganisationSchema,
+  aviationmetUpdateTafPathSchema,
+  aviationmetUpdateTafPathTafIdSchema,
+  aviationmetUpdateTafResponseSchema,
+  aviationmetUpdateTafStatus200Schema,
+  aviationmetUpdateTafStatus400Schema,
+  aviationmetUpdateTafStatus401Schema,
+  aviationmetUpdateTafStatus403Schema,
+  aviationmetUpdateTafStatus404Schema,
+  aviationmetUpdateTafStatus409Schema,
+  aviationmetUpdateTafStatus422Schema,
+} from "./aviationmetUpdateTafSchema.js";
 export {
   aviationmetUpdateWarningBodySchema,
   aviationmetUpdateWarningErrorSchema,
@@ -4510,6 +4649,7 @@ export { catalogueApplySchema } from "./catalogueApplySchema.js";
 export { cataloguePreviewSchema } from "./cataloguePreviewSchema.js";
 export { challengeMetricSchema } from "./challengeMetricSchema.js";
 export { challengeStatusSchema } from "./challengeStatusSchema.js";
+export { changeIndicatorSchema } from "./changeIndicatorSchema.js";
 export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInPublicSchema } from "./checkInPublicSchema.js";
 export { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
@@ -4539,6 +4679,9 @@ export { clockSiteCreateSchema } from "./clockSiteCreateSchema.js";
 export { clockSiteIssuedSchema } from "./clockSiteIssuedSchema.js";
 export { clockSitePublicSchema } from "./clockSitePublicSchema.js";
 export { clockSitesPublicSchema } from "./clockSitesPublicSchema.js";
+export { cloudAmountSchema } from "./cloudAmountSchema.js";
+export { cloudLayerSchema } from "./cloudLayerSchema.js";
+export { cloudTypeSchema } from "./cloudTypeSchema.js";
 export {
   commerceListMyOrganisationsErrorSchema,
   commerceListMyOrganisationsResponseSchema,
@@ -13384,6 +13527,18 @@ export { synopWorkbookSchema } from "./synopWorkbookSchema.js";
 export { tableStatePublicSchema } from "./tableStatePublicSchema.js";
 export { tableStateSchema } from "./tableStateSchema.js";
 export { tableStateUpdateSchema } from "./tableStateUpdateSchema.js";
+export { tafAmendSchema } from "./tafAmendSchema.js";
+export { tafCancelSchema } from "./tafCancelSchema.js";
+export { tafChangeSchema } from "./tafChangeSchema.js";
+export { tafCheckSchema } from "./tafCheckSchema.js";
+export { tafCreateSchema } from "./tafCreateSchema.js";
+export { tafForecastSchema } from "./tafForecastSchema.js";
+export { tafGroupSchema } from "./tafGroupSchema.js";
+export { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
+export { tafPageSchema } from "./tafPageSchema.js";
+export { tafPublicSchema } from "./tafPublicSchema.js";
+export { tafStatusSchema } from "./tafStatusSchema.js";
+export { tafUpdateSchema } from "./tafUpdateSchema.js";
 export { taskCreateSchema } from "./taskCreateSchema.js";
 export { taskUpdateSchema } from "./taskUpdateSchema.js";
 export { taskViewSchema } from "./taskViewSchema.js";

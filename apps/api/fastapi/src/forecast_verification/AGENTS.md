@@ -1,0 +1,25 @@
+# forecast_verification AGENTS.md
+
+Published forecasts scored against approved observations at MBIA (78958), issue
+#4102. GMS owns the data (ADR-0033); Barrels processes it. Notes and limits:
+`__init__.py`; definitions and what is not yet agreed:
+`docs/operations/forecast-quality.md`.
+
+## Owners and scope
+
+- Product module, tier `high`, schema `forecast_verification` (main database, table `daily_score`), entitlement `gaa-admin`.
+- One read route in the `org` zone, `GET /forecast-verification/org/mbia`, behind `gaa-admin.forecast-verification.read` (declared in `register.py`). No superuser bypass, read only.
+- Worker job `score_forecasts` (06:20 UTC = 02:20 Grenada, `jobs.py`) rescores the last seven days with `service.score_recent`; upserts on `(station_id, day)`, so it is safe to rerun and a late approval fills in its day.
+- Imports no other product (ADR-0077): wxproducts (`wxproducts/verification_source.py`) and eRegister (`eregister/verification_source.py`) register their sources with `src/verification_sources.py` from their manifests.
+
+## Invariants
+
+- The forecast matched is the evening outlook of the day before, newest revision saved before the day began (Grenada midnight); a late revision or a withdrawn product never counts.
+- Approved (`accepted`) SYNOP readings only; recorded section 3 extremes only (an hourly air temperature never stands in); a missing value is `null`, never zero and never a correct forecast.
+- The forecast is national, the observation one station: say so (`BASIS`), never present it as national accuracy.
+- Rain definitions are provisional until GMS approves them (`scoring.RAIN_DAY_MM`, `wxproducts/verification_source.RAIN_EXPECTED`); change them there only, with the doc.
+- Not built yet: the gaa-admin screen, more stations, other lead times and products, probability scores.
+
+## Tests
+
+`tests/forecast_verification/` (`test_scoring.py` pure, `test_sources.py` real weather and register databases, `test_service_and_route.py`).

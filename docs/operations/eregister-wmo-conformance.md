@@ -407,7 +407,9 @@ so empty: soil, radiation, snow, wind gust direction. The ground state E fills `
 - **BUFR for METAR and SPECI:** not built. SYNOP BUFR is built and checked (see the
   BUFR section). wis2box still converts the CSV for WIS2 (see Send actions).
 - **IWXXM:** METAR and SPECI first slice is built (see the IWXXM section above).
-  Still open: TAF (FM 51), the agreed
+  A first TAF encoder (`src/eregister/iwxxm_taf.py`, #1492, from TAC text) is on dev;
+  no route or worker calls it yet, and it is not stored on any record. Still open:
+  TAF (FM 51) lifecycle (#4111, in review), the agreed
   exchange profile and transport decision with CMO and ROC. The external converter
   evaluation is in `docs/archive/aviation-converter-evaluation.md`; no converter was adopted.
 - **Annex 3 conformance of a whole SPECI decision** and **TAF forecast quality**.

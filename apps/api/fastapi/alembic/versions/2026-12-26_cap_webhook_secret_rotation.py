@@ -3,7 +3,7 @@
 Additive and nullable: existing rows have no previous secret and sign exactly as before.
 
 Revision ID: capwebhookrotation20261224
-Revises: capdissemination20261226
+Revises: forecastverification20261224
 """
 
 import sqlalchemy as sa
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "capwebhookrotation20261224"
-down_revision = "capdissemination20261226"
+down_revision = "forecastverification20261224"
 branch_labels = None
 depends_on = None
 

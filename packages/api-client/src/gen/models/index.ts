@@ -718,6 +718,8 @@ export { gender } from "./Gender.js";
 export type { GmsCataloguePublic } from "./GmsCataloguePublic.js";
 export type { GmsColour } from "./GmsColour.js";
 export { gmsColour } from "./GmsColour.js";
+export type { GmsProTaf } from "./GmsProTaf.js";
+export type { GmsProTafList } from "./GmsProTafList.js";
 export type { GoogleChallengePublic } from "./GoogleChallengePublic.js";
 export type { GoogleComplete } from "./GoogleComplete.js";
 export type { GoogleFinish } from "./GoogleFinish.js";

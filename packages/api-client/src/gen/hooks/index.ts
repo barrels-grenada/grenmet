@@ -854,6 +854,12 @@ export {
   aviationmetGetWarningQueryOptions,
   useAviationmetGetWarning,
 } from "./useAviationmetGetWarning.js";
+export type { AviationmetGmsProLatestTafsQueryKey } from "./useAviationmetGmsProLatestTafs.js";
+export {
+  aviationmetGmsProLatestTafsQueryKey,
+  aviationmetGmsProLatestTafsQueryOptions,
+  useAviationmetGmsProLatestTafs,
+} from "./useAviationmetGmsProLatestTafs.js";
 export {
   aviationmetIssueTafMutationKey,
   aviationmetIssueTafMutationOptions,

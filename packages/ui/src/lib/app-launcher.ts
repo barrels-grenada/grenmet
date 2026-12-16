@@ -97,13 +97,13 @@ export const LAUNCHER_APPS = {
   "gaa-admin": {
     colour: "bg-primary text-primary-foreground",
     icon: Briefcase,
-    label: "GAA Admin",
+    label: "GMS Admin",
     staff: true,
   },
   gmsdash: {
     colour: "bg-info text-info-foreground",
     icon: LayoutDashboard,
-    label: "GMS",
+    label: "GMS Pro",
     staff: true,
   },
   cms: {

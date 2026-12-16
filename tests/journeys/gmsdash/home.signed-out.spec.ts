@@ -6,7 +6,7 @@ test("a visitor sees the dashboard page and the sign-in link", {
 }, async ({ page }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { level: 1, name: "GMS Dashboard" })
+    page.getByRole("heading", { level: 1, name: "GMS Pro" })
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Sign in to get started" })

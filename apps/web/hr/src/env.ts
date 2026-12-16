@@ -13,7 +13,7 @@ export const env = createEnv({
     // cookie; the secret redeems single sign-on codes (unset switches sign-in
     // off). The API reads the same secret as HR_SSO_CLIENT_SECRET.
     AUTH_APP_URL: z.string().url().optional().default("http://localhost:3000"),
-    // The GMS/GAA staff portal, where the advanced HR screens still live
+    // GMS Admin, where the advanced HR screens still live
     // (#2273). The Advanced page links there.
     GAA_ADMIN_APP_URL: z
       .string()

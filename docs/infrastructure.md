@@ -91,6 +91,12 @@ Environment URLs:
 
 Deployment requires FastAPI liveness and the health checks for every routed web container (`/api/health`). External web-root checks are logged but non-fatal. FastAPI readiness (`/utils/ready/`) gates traffic: the API container's Compose healthcheck and Traefik's load-balancer check both use it, so a container that is not ready leaves rotation. It answers 503 when the database is unreachable or its schema is behind the release, and 200 when the schema is current or ahead (an older image during a deploy or a rollback, which additive migrations keep working).
 
+### Database PITR (once enabled)
+
+| Check | Command | Expected |
+| --- | --- | --- |
+| WAL archiving and base backup age | `docker exec grenmet-db-1 /opt/grenmet/pitr/pitr-health.sh` | `PITR healthy: ...`, exit 0 ([runbook](operations/pitr.md)) |
+
 ### Weather stack on marcus100
 
 SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (owner decision 15 Dec 2026, #4083). Both are running on staging (`surface.staging.barrels.gd`, `wis2box.staging.barrels.gd`), served from the marcus100 home server through the tunnel; the production names below are not live yet. Both bind loopback only and the tunnel connects locally. Run the local checks first, then the public ones; steps in [weather-marcus100](operations/weather-marcus100.md).
@@ -186,12 +192,12 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 | Core backup sets (`backup-core.py`) | `production/core/<batch>/` with a `success.json` per set. The script refuses to run unless an enabled 30-day expiration rule covers the prefix, so 30 days. Runs only when started by hand (`core.sh backup`, or a manual monitoring-maintenance dispatch) | `staging/core/<batch>/`, 30 days, enforced the same way. Daily at 02:17 UTC by monitoring-maintenance, only once `MONITORING_MAINTENANCE_ENABLED=true` in `staging-backup` | Replaced by base backups |
 | Core set files on the host | 30 days under `/var/backups/grenmet/production/` | 30 days under `/var/backups/grenmet/staging/` | Same |
 | Object, Sutron and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/` and `production/weather/`; each script refuses to run without a 30-day expiration rule, so 30 days. Objects with `core.sh backup` (by hand); Sutron with its `grenmet-files-backup@sutron` timer; weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). The weather Elasticsearch snapshot and MinIO copies are archived and encrypted too (#3678). Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
-| Weekly full base backup (WAL-G) | Not built | Not built | Keep 5 weeks |
-| Continuous write-ahead logs | Not built | Not built | Keep from the oldest kept base backup to now |
+| Weekly full base backup (WAL-G) | Designed, not enabled ([PITR runbook](operations/pitr.md), R2) | Same | Keep 5 weeks |
+| Continuous write-ahead logs | Designed, not enabled ([PITR runbook](operations/pitr.md)) | Same | Keep from the oldest kept base backup to now |
 | Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |
 | Restore drill, oldest kept copy | 15th of the month (`restore-drill.yml`, `pick: oldest`) | Dispatch `restore-drill.yml` with `environment: staging` and `pick: oldest` | Restore the oldest base backup plus its logs |
 
-The WAL-G rows stay proposals.
+The WAL-G rows are designed and configured behind a disabled overlay; they are enabled per the [PITR runbook](operations/pitr.md) once the owner approves the image and the R2 buckets.
 Retention values are a policy choice and stay proposals until the owner confirms them. The 30-day rules are checked by the scripts each time they run; the daily dump prefix has no such check. Its coverage rests on the single bucket rule `production-30-days` (prefix `production/`, 30 days, set 9 Dec 2026), which also covers the core, objects, sutron and weather prefixes; if the rule is ever changed, re-read it in the Spaces console.
 
 Until a shorter schedule is implemented, the practical RPO is at most 24 hours for data covered by this workflow. RTO must be proven by restore drills; the internal programme target is under 2 hours, but that should not be treated as verified until a timed restore has passed.

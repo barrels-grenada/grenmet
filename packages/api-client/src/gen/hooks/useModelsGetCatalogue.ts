@@ -68,7 +68,7 @@ export function modelsGetCatalogueQueryOptions(
 
 /**
  * `GET /api/v1/models/catalogue`
- * @description Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to the GMS Dashboard (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.
+ * @description Raw model guidance, not an official GMS forecast. Caller is a member of an organisation entitled to GMS Pro (`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`.
  * @summary Forecast points and models with their latest stored run
  */
 export function useModelsGetCatalogue<

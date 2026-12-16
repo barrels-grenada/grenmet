@@ -156,7 +156,7 @@ it("explains MFA setup separately from verification at sign-in", async () => {
         apps: [
           {
             app: "gaa-admin",
-            label: "GAA Admin",
+            label: "GMS Admin",
             available: false,
             blockers: ["mfa_enrolment"],
             requires_mfa_sign_in: true,
@@ -363,7 +363,7 @@ it("gives a next step with a link to HR Setup when staff approval is needed", as
         apps: [
           {
             app: "gaa-admin",
-            label: "GAA Admin",
+            label: "GMS Admin",
             available: false,
             blockers: ["staff_approval"],
           },
@@ -373,7 +373,7 @@ it("gives a next step with a link to HR Setup when staff approval is needed", as
   );
   mount();
   expect(
-    await screen.findByText("GAA Admin: Setup needed")
+    await screen.findByText("GMS Admin: Setup needed")
   ).toBeInTheDocument();
   expect(
     screen.getByText("Staff approval is still required.")

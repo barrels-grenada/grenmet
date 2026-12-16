@@ -28,7 +28,7 @@ from .schemas import (
 router = APIRouter(prefix="/models", tags=["models-guidance"])
 
 _READER = (
-    "Caller is a member of an organisation entitled to the GMS Dashboard "
+    "Caller is a member of an organisation entitled to GMS Pro "
     "(`X-Barrels-Organisation`), or GMS staff with `gmsdash.guidance.view`."
 )
 
@@ -70,9 +70,9 @@ async def get_meteogram(
 @router.get(
     "/organisations",
     response_model=list[GuidanceOrganisationPublic],
-    summary="The caller's organisations and their GMS Dashboard standing",
+    summary="The caller's organisations and their GMS Pro standing",
     description=(
-        "Active memberships of the signed-in account (GMS Dashboard or account "
+        "Active memberships of the signed-in account (GMS Pro or account "
         "session) with entitlement and the latest access-request status."
     ),
     responses=AUTHENTICATED,
@@ -84,7 +84,7 @@ async def list_organisations(*, session: SessionDep, user: GuidanceMember) -> An
 @router.get(
     "/access",
     response_model=AccessStatusPublic,
-    summary="Whether the organisation has GMS Dashboard access, and its latest request",
+    summary="Whether the organisation has GMS Pro access, and its latest request",
     description="Any active member of the organisation named in `X-Barrels-Organisation`.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
@@ -96,7 +96,7 @@ async def get_access_status(*, session: SessionDep, org: GuidanceOrgMember) -> A
     "/access-requests",
     response_model=AccessRequestPublic,
     status_code=status.HTTP_201_CREATED,
-    summary="Ask GMS to enable the GMS Dashboard for the organisation",
+    summary="Ask GMS to enable GMS Pro for the organisation",
     description=(
         "Admins and owners of the organisation named in `X-Barrels-Organisation`. "
         "Staff with `gmsdash.access.review` decide the request."

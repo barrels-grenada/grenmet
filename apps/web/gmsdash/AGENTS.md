@@ -1,8 +1,10 @@
 # gmsdash (`@barrelsgd/web-gmsdash`) — agent context
 
+User-visible name: **GMS Pro**, the detailed weather app for internal and external users (owner, 16 Dec 2026). The directory, package, host and keys keep `gmsdash` until the single rename PR.
+
 Last verified against the code: 2026-12-09.
 
-Port **3013** (`docs/ports.md`), host `gmsdash.${BASE_DOMAIN}` on the DigitalOcean stack (production `gmsdash.barrels.gd`, staging `gmsdash.staging.barrels.gd`); health `/api/health`. The GMS Dashboard: a Grenada Meteorological Service client service, built and operated by Barrels, that gives entitled organisations point meteograms from raw ECMWF IFS, ECMWF AIFS and NOAA GFS runs. Plan: `docs/exec-plans/barrels-foundations-plan.md` (gmsdash). Backend: `apps/api/fastapi/src/models_guidance/AGENTS.md`.
+Port **3013** (`docs/ports.md`), host `gmsdash.${BASE_DOMAIN}` on the DigitalOcean stack (production `gmsdash.barrels.gd`, staging `gmsdash.staging.barrels.gd`); health `/api/health`. GMS Pro: a Grenada Meteorological Service client service, built and operated by Barrels, that gives entitled organisations point meteograms from raw ECMWF IFS, ECMWF AIFS and NOAA GFS runs. Plan: `docs/exec-plans/barrels-foundations-plan.md` (gmsdash). Backend: `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
 ## Boundary
 

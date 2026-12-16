@@ -39,6 +39,11 @@ A duty controller or a supervisor with the screen in the corner of their eye. So
    lists several, and says "No organisation yet" for none. Signed-out visitors go
    to sign-in (a Barrels account is required, no guest view).
 
+3. **Wall screen (`/<org>?wall=1`):** the same picture for a screen on the wall,
+   read at 3 m on 1080p: body text 30 px and up (`text-3xl`), titles larger, two
+   columns, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
+   shown. Escape or the "Exit wall screen" link returns to the desk view.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

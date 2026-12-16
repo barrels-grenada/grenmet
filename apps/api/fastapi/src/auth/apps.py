@@ -3,7 +3,7 @@
 Two scopes:
 
 - ``app`` (self-service, e.g. Events): described below.
-- ``staff`` (GAA Admin, Barrels admin, the CAP warning desk, Barrels HR): sessions come only from the auth.barrels.gd
+- ``staff`` (GMS Admin, Barrels admin, the CAP warning desk, Barrels HR): sessions come only from the auth.barrels.gd
   handoff, require an approved staff account, and mint ordinary staff tokens
   so existing staff routes keep working. "Join" asks for staff access; an
   administrator approves it.
@@ -269,7 +269,7 @@ def _apps() -> dict[str, AppDefinition]:
     # Staff apps: no sign-in methods of their own; access is staff approval.
     gaa_admin = AppDefinition(
         key="gaa-admin",
-        label="GAA Admin",
+        label="GMS Admin",
         url=auth_settings.GAA_ADMIN_APP_URL.rstrip("/"),
         self_signup=False,
         default_role="",
@@ -464,7 +464,7 @@ def _apps() -> dict[str, AppDefinition]:
             ),
             (
                 "gmsdash",
-                "GMS Dashboard",
+                "GMS Pro",
                 auth_settings.GMSDASH_APP_URL,
                 auth_settings.GMSDASH_SSO_CLIENT_SECRET.get_secret_value(),
             ),

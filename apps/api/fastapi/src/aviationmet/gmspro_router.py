@@ -12,10 +12,10 @@ from typing import Any
 from fastapi import APIRouter
 
 from src.dependencies import SessionDep
-from src.models_guidance.dependencies import GuidanceReader
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 
 from . import service_taf
+from .gmspro_access import GmsProReader
 from .models import TafMessageType
 from .schemas_gmspro import GmsProTaf, GmsProTafList
 
@@ -34,7 +34,7 @@ router = APIRouter()
     operation_id="aviationmetGmsProLatestTafs",
     responses={**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND},
 )
-async def latest_tafs(*, session: SessionDep, caller: GuidanceReader) -> Any:
+async def latest_tafs(*, session: SessionDep, caller: GmsProReader) -> Any:
     del caller
     rows = await service_taf.latest_issued_for_gmspro(session)
     return GmsProTafList(

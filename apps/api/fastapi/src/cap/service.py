@@ -266,6 +266,9 @@ async def get_alert(
 # The whole fetch of a CAP document (host lookup included), not each read: a server sending a byte at a
 # time could otherwise hold an import until the proxy cuts it at 120 s (#3045).
 FETCH_DEADLINE_SECONDS = 30.0
+#: Client-level timeout for the CAP import and feed clients this module creates (httpx's
+#: implicit default was 5 s per phase). ``fetch_pinned`` sets its own per request.
+IMPORT_CLIENT_TIMEOUT = httpx.Timeout(connect=5.0, read=5.0, write=5.0, pool=5.0)
 
 
 async def _fetch_document(
@@ -292,7 +295,7 @@ async def _fetch_document(
     if remaining <= 0:
         raise CapImportError("source did not finish within the deadline")
     owns_client = http_client is None
-    client = http_client or httpx.AsyncClient(trust_env=False)
+    client = http_client or httpx.AsyncClient(trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT)
     try:
         fetched = await fetch_pinned(
             client,
@@ -1757,7 +1760,7 @@ async def ingest_all_active_feeds(
     )
     feeds = list(result.scalars().all())
     owns_client = http_client is None
-    client = http_client or httpx.AsyncClient(trust_env=False)
+    client = http_client or httpx.AsyncClient(trust_env=False, timeout=IMPORT_CLIENT_TIMEOUT)
     try:
         for feed in feeds:
             try:

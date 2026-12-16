@@ -7119,8 +7119,6 @@ export type { AppPhoneCodeStartPropertiesChannelEnum } from "./models/AppPhoneCo
 export { appPhoneCodeStartPropertiesChannelEnum } from "./models/AppPhoneCodeStartPropertiesChannelEnum.js";
 export type { AppPhoneCodeVerify } from "./models/AppPhoneCodeVerify.js";
 export type { AppPublic } from "./models/AppPublic.js";
-export type { ApprovalAuthorityPublic } from "./models/ApprovalAuthorityPublic.js";
-export type { ApprovalAuthorityUpdate } from "./models/ApprovalAuthorityUpdate.js";
 export type { ApprovalLine } from "./models/ApprovalLine.js";
 export type { AppSubscriptionChannel } from "./models/AppSubscriptionChannel.js";
 export { appSubscriptionChannel } from "./models/AppSubscriptionChannel.js";
@@ -9168,8 +9166,6 @@ export { appPhoneCodeStartPropertiesChannelEnumSchema } from "./zod/appPhoneCode
 export { appPhoneCodeStartSchema } from "./zod/appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./zod/appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./zod/appPublicSchema.js";
-export { approvalAuthorityPublicSchema } from "./zod/approvalAuthorityPublicSchema.js";
-export { approvalAuthorityUpdateSchema } from "./zod/approvalAuthorityUpdateSchema.js";
 export { approvalLineSchema } from "./zod/approvalLineSchema.js";
 export { appSubscriptionChannelSchema } from "./zod/appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./zod/appSubscriptionCheckoutCreateSchema.js";

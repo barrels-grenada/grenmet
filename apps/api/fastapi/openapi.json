@@ -61618,7 +61618,7 @@
           "eregister"
         ],
         "summary": "GMS quality targets measured from the register",
-        "description": "For a range of UTC days (`start` to `end`, inclusive, at most 366, default the last 30), the GMS quality targets with their value: SYNOP of station 78958 sent on time, and archive completeness of its hourly SYNOP. A target the system keeps no record of has a null value and its reason. Read-only; needs `eregister.qms.read`.",
+        "description": "For a range of UTC days (`start` to `end`, inclusive, at most 366, default the last 30), the GMS quality targets with their value: SYNOP of station 78958 sent on time, and archive completeness of its hourly SYNOP, and website and CAP feed availability as the share of passing uptime probes. A target with no record or no probe in the range has a null value and its reason, never 100%. Read-only; needs `eregister.qms.read`.",
         "operationId": "eregisterGetQmsMetrics",
         "security": [
           {
@@ -154244,7 +154244,7 @@
               }
             ],
             "title": "Numerator",
-            "description": "Hours that met the measure."
+            "description": "Units that met the measure."
           },
           "denominator": {
             "anyOf": [
@@ -154256,7 +154256,10 @@
               }
             ],
             "title": "Denominator",
-            "description": "Hours counted."
+            "description": "Units counted."
+          },
+          "unit": {
+            "$ref": "#/components/schemas/QmsMetricPropertiesUnitEnum"
           },
           "scope": {
             "type": "string",
@@ -154285,6 +154288,7 @@
           "status",
           "numerator",
           "denominator",
+          "unit",
           "scope",
           "unmeasured_reason"
         ],
@@ -180858,6 +180862,14 @@
           "not_met",
           "unmeasured"
         ]
+      },
+      "QmsMetricPropertiesUnitEnum": {
+        "type": "string",
+        "enum": [
+          "hours",
+          "checks"
+        ],
+        "description": "What numerator and denominator count: hours or uptime checks."
       },
       "RefundCreatePropertiesMethodEnum": {
         "type": "string",

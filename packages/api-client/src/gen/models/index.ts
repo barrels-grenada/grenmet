@@ -1330,6 +1330,8 @@ export type { QcDecisionRequest } from "./QcDecisionRequest.js";
 export type { QmsMetric } from "./QmsMetric.js";
 export type { QmsMetricPropertiesStatusEnum } from "./QmsMetricPropertiesStatusEnum.js";
 export { qmsMetricPropertiesStatusEnum } from "./QmsMetricPropertiesStatusEnum.js";
+export type { QmsMetricPropertiesUnitEnum } from "./QmsMetricPropertiesUnitEnum.js";
+export { qmsMetricPropertiesUnitEnum } from "./QmsMetricPropertiesUnitEnum.js";
 export type { QmsMetrics } from "./QmsMetrics.js";
 export type { RainOutcome } from "./RainOutcome.js";
 export { rainOutcome } from "./RainOutcome.js";

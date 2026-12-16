@@ -22,7 +22,7 @@ type EregisterGetQmsMetricsResponses = {
 
 /**
  * `GET /api/v1/eregister/org/qms-metrics`
- * @description For a range of UTC days (`start` to `end`, inclusive, at most 366, default the last 30), the GMS quality targets with their value: SYNOP of station 78958 sent on time, and archive completeness of its hourly SYNOP. A target the system keeps no record of has a null value and its reason. Read-only; needs `eregister.qms.read`.
+ * @description For a range of UTC days (`start` to `end`, inclusive, at most 366, default the last 30), the GMS quality targets with their value: SYNOP of station 78958 sent on time, and archive completeness of its hourly SYNOP, and website and CAP feed availability as the share of passing uptime probes. A target with no record or no probe in the range has a null value and its reason, never 100%. Read-only; needs `eregister.qms.read`.
  * @summary GMS quality targets measured from the register
  */
 export function eregisterGetQmsMetrics<ThrowOnError extends boolean = true>(

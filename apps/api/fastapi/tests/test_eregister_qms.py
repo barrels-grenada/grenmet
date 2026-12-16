@@ -15,6 +15,7 @@ from src.eregister import qms
 from src.eregister.models import ERegisterSend
 from src.eregister.schemas import QmsMetric
 from src.main import app
+from src.monitoring.models import UptimeCheck
 from tests import test_eregister_send as send_tests
 from tests.factories import make_role_with_permission, make_user
 from tests.test_eregister_send import register_exec
@@ -94,18 +95,48 @@ def test_archive_completeness_ignores_the_running_hour() -> None:
 
 def test_unmeasurable_targets_are_null_with_a_reason() -> None:
     metrics = by_key(qms.unmeasured_targets())
-    assert set(metrics) == {
-        "metar_availability",
-        "website_availability",
-        "cap_feed_availability",
-    }
-    for metric in metrics.values():
+    assert set(metrics) == {"metar_availability"}
+    metric = metrics["metar_availability"]
+    assert metric.value_percent is None
+    assert metric.status == "unmeasured"
+    assert metric.unmeasured_reason
+    assert metric.target_percent == 98.0
+
+
+def test_uptime_metrics_are_percent_of_passing_probes() -> None:
+    metrics = by_key(
+        qms.uptime_metrics({"gms_website": (200, 199), "cap_feed": (10, 10)})
+    )
+    assert list(metrics) == ["website_availability", "cap_feed_availability"]
+    website = metrics["website_availability"]
+    assert (website.numerator, website.denominator, website.unit) == (
+        199,
+        200,
+        "checks",
+    )
+    assert website.value_percent == 99.5
+    assert website.status == "met"
+    assert website.target_percent == 99.5
+    assert metrics["cap_feed_availability"].value_percent == 100.0
+    assert metrics["cap_feed_availability"].target_percent == 99.9
+
+
+def test_uptime_below_target_is_not_met() -> None:
+    metrics = by_key(
+        qms.uptime_metrics({"gms_website": (1000, 994), "cap_feed": (1000, 998)})
+    )
+    assert metrics["website_availability"].status == "not_met"
+    assert metrics["cap_feed_availability"].status == "not_met"
+
+
+def test_uptime_with_no_probe_data_is_no_data_not_one_hundred() -> None:
+    metrics = qms.uptime_metrics({"gms_website": (0, 0)})
+    assert len(metrics) == 2  # a target with no row at all is also reported
+    for metric in metrics:
         assert metric.value_percent is None
         assert metric.status == "unmeasured"
-        assert metric.unmeasured_reason
-    assert metrics["metar_availability"].target_percent == 98.0
-    assert metrics["website_availability"].target_percent == 99.5
-    assert metrics["cap_feed_availability"].target_percent == 99.9
+        assert metric.numerator is None
+        assert metric.unmeasured_reason == qms.NO_PROBES
 
 
 async def _grant(db: AsyncSession, *keys: str) -> dict[str, str]:
@@ -182,8 +213,57 @@ async def test_route_reads_the_send_log_and_the_register(
         metrics["archive_completeness"]["denominator"],
     ) == (13, 24)
     assert metrics["archive_completeness"]["status"] == "not_met"
+    assert metrics["metar_availability"]["value_percent"] is None
+    # No probe ran in the range: no data, never 100%.
     assert metrics["website_availability"]["value_percent"] is None
-    assert metrics["website_availability"]["unmeasured_reason"]
+    assert metrics["website_availability"]["status"] == "unmeasured"
+    assert metrics["website_availability"]["unmeasured_reason"] == qms.NO_PROBES
+    assert metrics["cap_feed_availability"]["value_percent"] is None
+
+
+async def test_route_reports_uptime_over_the_range(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    headers = await _grant(db_async, "eregister.qms.read")
+    day = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    yesterday = (day - timedelta(days=1)).replace(tzinfo=None)
+
+    def probe(target: str, minutes: int, ok: bool) -> UptimeCheck:
+        return UptimeCheck(
+            target=target,
+            checked_at=yesterday + timedelta(minutes=minutes),
+            ok=ok,
+            status=200 if ok else 500,
+            latency_ms=5,
+        )
+
+    db_async.add_all(
+        [probe("gms_website", m, m != 10) for m in range(0, 100, 5)]  # 19 of 20
+        + [probe("cap_feed", 0, True)]
+        # Outside the requested day: must not count.
+        + [probe("cap_feed", -5, False), probe("gms_website", 24 * 60, False)]
+    )
+    await db_async.commit()
+
+    response = await client.get(
+        URL,
+        params={
+            "start": yesterday.date().isoformat(),
+            "end": yesterday.date().isoformat(),
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    metrics = {m["key"]: m for m in response.json()["metrics"]}
+    website = metrics["website_availability"]
+    assert (website["numerator"], website["denominator"]) == (19, 20)
+    assert website["unit"] == "checks"
+    assert website["value_percent"] == 95.0
+    assert website["status"] == "not_met"
+    assert metrics["cap_feed_availability"]["value_percent"] == 100.0
+    assert metrics["cap_feed_availability"]["status"] == "met"
 
 
 async def test_route_needs_the_qms_key(

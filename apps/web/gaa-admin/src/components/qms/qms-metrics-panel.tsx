@@ -67,7 +67,7 @@ export function QmsMetricsPanel({ report }: { report: QmsMetrics }) {
                   {percent(metric.value_percent)}
                   {metric.denominator ? (
                     <span className="text-muted-foreground block text-xs">
-                      {metric.numerator} of {metric.denominator} hours
+                      {metric.numerator} of {metric.denominator} {metric.unit}
                     </span>
                   ) : null}
                 </td>

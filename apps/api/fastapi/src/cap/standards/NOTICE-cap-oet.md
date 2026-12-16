@@ -57,8 +57,26 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 United Nations Office for the Coordination of Humanitarian Affairs (OCHA)
 (https://www.unocha.org)
 --------------------------------------------------------------------------------
-(Upstream also carries OCHA and Font Awesome icon licences. No icon is copied here,
-so those sections are left out; see the upstream LICENSE if icons are added later.)
+# OCHA Humanitarian Icons (the SVG files in src/cap/event_icons/)
+Icon library: https://brand.unocha.org/d/xEPytAUjC3sH/icons
+
+The OCHA Humanitarian Icons are published by OCHA (https://www.unocha.org) and are
+licensed under Creative Commons Attribution 3.0 IGO (CC BY 3.0 IGO,
+https://creativecommons.org/licenses/by/3.0/igo/). The 69 files in event_icons/ are
+the OCHA-sourced icons of wmo-raf/cap-oet (commit a01f5cf2546f731c8843c92988dd37e24ac34a30,
+src/cap_oet/templates/cap_oet/icons/OET-nnn.svg) for the OASIS terms that
+event_term_map.py uses, copied unchanged (upstream recoloured them to
+fill="currentColor"). Credit, shown in the footer of every page that shows an icon:
+
+    Source: OCHA
+
+Questions and additional formats: ochavisual@un.org
+
+This is NOT an official or standardised set of icons for the OASIS Event Terms; no
+standards body, OCHA included, has endorsed the choice of icon for each term.
+
+No Font Awesome icon is copied here. A term whose upstream icon is Font Awesome has no
+icon in this repository and the desk and public pages show none for it.
 
 # OASIS Event Terms List (OET v1.2)
 The event codes, terms, groupings and CAP categories in

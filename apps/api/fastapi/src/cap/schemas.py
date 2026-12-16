@@ -612,6 +612,43 @@ class GmsCataloguePublic(BaseModel):
     geocode_name: str
 
 
+class CapEventIconShape(BaseModel):
+    """One drawing element of an OCHA event icon; every attribute is a plain string."""
+
+    tag: Literal["path", "circle", "rect"]
+    attributes: dict[str, str]
+
+
+class CapEventIcon(BaseModel):
+    """An OCHA Humanitarian Icon as data. Draw it with ``fill="currentColor"``."""
+
+    view_box: str
+    shapes: list[CapEventIconShape]
+
+
+class CapEventIconItem(BaseModel):
+    """The OASIS event term of one warning event and its icon, when it has one."""
+
+    event: str = Field(description="Event name in lower case, as in the GMS catalogue")
+    code: str = Field(description="OET code, e.g. OET-042")
+    term: str
+    icon: CapEventIcon | None = Field(
+        default=None, description="Null when no OCHA icon exists for the term"
+    )
+
+
+class CapEventIconsPublic(BaseModel):
+    """Event icons for the desk and public pages; empty while the flag is off."""
+
+    enabled: bool
+    credit: str
+    credit_url: str
+    items: list[CapEventIconItem]
+    fallback: CapEventIconItem | None = Field(
+        default=None, description="Used for an event that is not in the catalogue"
+    )
+
+
 class CapPredefinedAreaCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     area_desc: str = Field(min_length=1, max_length=1000)

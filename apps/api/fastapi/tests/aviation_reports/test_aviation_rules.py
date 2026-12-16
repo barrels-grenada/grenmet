@@ -8,10 +8,12 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.aviation_reports import dependencies
 from src.aviation_reports.aviation_rules import Kind, validate_aviation
 from src.aviation_reports.dependencies import require_aviation_author
+from src.dependencies import get_db
 from src.exceptions import AuthorizationError
 from src.main import app
 
@@ -389,6 +391,40 @@ async def test_validate_endpoint_needs_aviation_access(
         await require_aviation_author(user, no_session)
     granted = ["aviation"]
     assert await require_aviation_author(user, no_session) is None
+
+
+async def test_validate_endpoint_refuses_without_aviation_kind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Real dependency (not overridden): a desk without `aviation` gets 403."""
+    user = User(
+        id=uuid4(),
+        email="marine@example.test",
+        is_active=True,
+        registration_pending=False,
+    )
+
+    async def kinds(_session: object, _user: User) -> list[str]:
+        return ["marine"]
+
+    async def no_session():
+        yield None
+
+    monkeypatch.setattr(dependencies.product_access, "allowed_kinds", kinds)
+    app.dependency_overrides[get_browser_or_token_user] = lambda: user
+    app.dependency_overrides[get_db] = no_session
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/v1/wxproducts/aviation/drafts/validate",
+                json={"kind": "METAR", "station": "TGPY", "message": METAR},
+            )
+        assert response.status_code == 403, response.text
+    finally:
+        app.dependency_overrides.pop(get_browser_or_token_user, None)
+        app.dependency_overrides.pop(get_db, None)
 
 
 def test_taf_nsw_only_in_change_groups() -> None:

@@ -686,7 +686,8 @@ class CapWebhookPublic(BaseModel):
 class CapWebhookRotate(BaseModel):
     """How long the previous secret keeps working after a rotation."""
 
-    overlap_hours: int = Field(default=72, ge=1, le=720)
+    # 0 cuts the previous secret off at once (a leaked secret).
+    overlap_hours: int = Field(default=72, ge=0, le=720)
 
 
 class CapWebhookRotated(CapWebhookPublic):

@@ -8,7 +8,7 @@
  */
 export type CapWebhookRotate = {
   /**
-   * @minimum 1
+   * @minimum 0
    * @maximum 720
    * @default 72
    */

@@ -625,7 +625,7 @@ async def update_webhook(
     summary="Rotate a CAP webhook signing secret",
     description=(
         "Issues a new signing secret, returned once. The previous secret keeps working "
-        "for `overlap_hours` (default 72, at most 720): `X-Cap-Signature-V2` then carries "
+        "for `overlap_hours` (default 72, 0 to 720; 0 cuts it off at once): `X-Cap-Signature-V2` then carries "
         "a signature for each secret and `X-Cap-Signature` stays signed with the previous "
         "one. Needs `cap.webhooks.manage`."
     ),

@@ -34,13 +34,13 @@ Barrels does not reject replays for you: the receiver does. Until you check `t` 
 
 ## Secret rotation
 
-A CAP admin (`cap.webhooks.manage`) rotates a hook's secret with `POST /api/v1/cap/webhooks/{id}/rotate-secret` (optional `overlap_hours`, default 72, at most 720). The new secret is shown once. For the overlap, two secrets are active:
+A CAP admin (`cap.webhooks.manage`) rotates a hook's secret with `POST /api/v1/cap/webhooks/{id}/rotate-secret` (optional `overlap_hours`, default 72, 0 to 720; `0` cuts the old secret off at once, for a leaked secret). The new secret is shown once. For the overlap, two secrets are active:
 
 - `X-Cap-Signature-V2` carries one `v1=` per secret: `t=<unix>,v1=<new>,v1=<previous>`. Accept the delivery if **any** `v1=` matches your secret.
 - `X-Cap-Signature` (V1) stays signed with the **previous** secret, so receivers that have not changed anything keep working until V1 is removed.
 - After the overlap ends, only the new secret signs and V2 has a single `v1=`.
 
-Steps: rotate, store the new secret next to the old one, accept either, then drop the old one. A second rotation during an overlap replaces the previous secret, so only two secrets are ever active.
+Steps: rotate, store the new secret next to the old one, accept either, then drop the old one. A second rotation during an overlap drops the original (oldest) secret at once: only the secret before that rotation and the newest one are active, so a receiver that still holds only the original secret stops verifying.
 
 ## Verifying V2
 

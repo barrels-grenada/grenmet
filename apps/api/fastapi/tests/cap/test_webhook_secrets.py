@@ -372,3 +372,70 @@ async def test_an_unreadable_previous_secret_skips_the_hook_rather_than_sending_
     with pytest.raises(PublishError) as raised:
         await _deliver(db_async, monkeypatch)
     assert "signing secret unreadable" in str(raised.value)
+
+
+async def test_rotating_a_legacy_plain_secret_seals_the_previous_one(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    su = await make_user(db_async, superuser=True)
+    hook = await _hook(db_async, PLAIN)
+    await cap_service.rotate_webhook_secret(
+        session=db_async,
+        current_user=su,
+        webhook_id=hook.id,
+        payload=CapWebhookRotate(overlap_hours=24),
+    )
+    await db_async.refresh(hook)
+    assert hook.previous_secret_ref is not None
+    assert secret_box.is_encrypted(hook.previous_secret_ref)
+    assert secret_box.decrypt(hook.previous_secret_ref, keys) == PLAIN
+
+
+async def test_rotate_with_zero_overlap_cuts_the_old_secret_off_at_once(
+    db_async: AsyncSession, keys: list[str]
+) -> None:
+    su = await make_user(db_async, superuser=True)
+    created = await cap_service.create_webhook(
+        session=db_async,
+        current_user=su,
+        payload=CapWebhookCreate(name="Partner", url=HOOK_URL),
+    )
+    rotated = await cap_service.rotate_webhook_secret(
+        session=db_async,
+        current_user=su,
+        webhook_id=created.id,
+        payload=CapWebhookRotate(overlap_hours=0),
+    )
+    assert rotated.previous_secret_expires_at is None
+    stored = await db_async.get(CapWebhook, created.id)
+    assert stored is not None
+    assert stored.previous_secret_ref is None
+    assert secret_box.decrypt(stored.secret_ref or "", keys) == rotated.signing_secret
+
+
+def test_overlap_hours_zero_is_valid_and_negative_is_not() -> None:
+    assert CapWebhookRotate(overlap_hours=0).overlap_hours == 0
+    with pytest.raises(ValueError, match="greater than or equal"):
+        CapWebhookRotate(overlap_hours=-1)
+
+
+@pytest.mark.usefixtures("keys")
+async def test_backfill_clears_an_expired_previous_secret_and_keeps_a_live_one(
+    db_async: AsyncSession,
+) -> None:
+    expired = await _hook(db_async, "new-secret-0123456789")
+    expired.previous_secret_ref = "old-secret-0123456789"
+    expired.previous_secret_expires_at = utc_now() - timedelta(seconds=1)
+    live = await _hook(db_async, "new-secret-0123456789", url="https://b.hooks.test/x")
+    live.previous_secret_ref = "old-secret-0123456789"
+    live.previous_secret_expires_at = utc_now() + timedelta(hours=1)
+    await db_async.commit()
+
+    await webhook_secrets.backfill_batch(db_async, limit=50)
+    await db_async.commit()
+
+    await db_async.refresh(expired)
+    await db_async.refresh(live)
+    assert expired.previous_secret_ref is None
+    assert expired.previous_secret_expires_at is None
+    assert live.previous_secret_ref == "old-secret-0123456789"

@@ -13,5 +13,5 @@ export const capWebhookRotateSchema = z.object({
   /**
    * Overlap Hours
    */
-  overlap_hours: z.int().min(1).max(720).optional().default(72),
+  overlap_hours: z.int().min(0).max(720).optional().default(72),
 });

@@ -266,14 +266,17 @@ function CoApproverField({
   );
 }
 
-function SignatureField({
+export function SignatureField({
   href,
   id,
   signature,
+  subject = "leave request",
 }: {
   href: string | undefined;
   id: string;
   signature: SignatureChoice;
+  /** What is being signed, in lower case: "leave request", "absentee report". */
+  subject?: string;
 }) {
   if (signature.state === "unavailable") {
     return (
@@ -288,7 +291,7 @@ function SignatureField({
       <div className="space-y-1">
         <p className="text-sm font-medium">Signature</p>
         <p className="text-muted-foreground text-sm">
-          Save your signature before you send a leave request.{" "}
+          Save your signature before you send this {subject}.{" "}
           {href ? (
             <a
               className="font-medium underline-offset-4 hover:underline"
@@ -326,7 +329,7 @@ function SignatureField({
           required
           type="checkbox"
         />
-        I sign this leave request with my saved signature.
+        I sign this {subject} with my saved signature.
       </label>
     </fieldset>
   );

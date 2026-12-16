@@ -800,6 +800,14 @@
       "audit_reads": false,
       "description": "Manage the saved CAP predefined areas"
     },
+    "cap.dissemination.record": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a channel a CAP warning was disseminated on (#4104)"
+    },
     "cap.feed.delete": {
       "binding": "global",
       "entitlement": "cap",
@@ -839,6 +847,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve"
+    },
+    "cap.postevent.record": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a post-event review note to a closed CAP warning (#4104)"
     },
     "cap.settings.manage": {
       "binding": "global",
@@ -2781,11 +2797,13 @@
         "cap.alert.review",
         "cap.alert.submit",
         "cap.areas.manage",
+        "cap.dissemination.record",
         "cap.feed.delete",
         "cap.feed.manage",
         "cap.integrations.manage",
         "cap.integrations.read",
         "cap.library.manage",
+        "cap.postevent.record",
         "cap.settings.manage",
         "cap.webhooks.manage"
       ]
@@ -2821,7 +2839,9 @@
         "cap.alert.publish",
         "cap.alert.publish_emergency",
         "cap.alert.read",
-        "cap.alert.submit"
+        "cap.alert.submit",
+        "cap.dissemination.record",
+        "cap.postevent.record"
       ]
     },
     "cap-publisher": {
@@ -2830,7 +2850,9 @@
         "cap.alert.cancel",
         "cap.alert.expire",
         "cap.alert.publish",
-        "cap.alert.read"
+        "cap.alert.read",
+        "cap.dissemination.record",
+        "cap.postevent.record"
       ]
     },
     "console-admin": {

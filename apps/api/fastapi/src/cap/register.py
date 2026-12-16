@@ -79,6 +79,14 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef("cap.alert.read", "Read CAP alerts"),
+        PermissionDef(
+            "cap.dissemination.record",
+            "Record a channel a CAP warning was disseminated on (#4104)",
+        ),
+        PermissionDef(
+            "cap.postevent.record",
+            "Add a post-event review note to a closed CAP warning (#4104)",
+        ),
         # CAP — administration
         PermissionDef("cap.integrations.manage", "Manage CAP integrations"),
         PermissionDef("cap.integrations.read", "Read the CAP integrations status page"),

@@ -5,3 +5,5 @@
 *.auto.tfvars
 terraform.tfvars
 crash.log
+generated.tf
+*.generated.tf

@@ -13,6 +13,7 @@ from src.auth.assignments import (
     end_assignments_for_employment,
     has_organisation_wide_hr_authority,
     holds_live_organisation_wide_assignment,
+    legacy_link_role_ids_ended_by_employment_end,
 )
 from src.auth.models import (
     Role,
@@ -1068,13 +1069,30 @@ async def update_employment_for_user(
         # A status change pauses (INACTIVE) or ends (any change, reinstatement
         # included) the person's organisation-wide roles, so it needs the same
         # authority as a transfer (#3352).
+        # Plain global ``user_role`` links are organisation-wide as well: they stop
+        # working while the record is not live and work again on reinstatement, so a
+        # change that flips liveness is refused to a department admin too (#3627).
+        liveness_flips = status_changed and (
+            (employment.status == EmploymentStatus.ACTIVE)
+            != (employment_update.status == EmploymentStatus.ACTIVE)
+        )
         if (
             status_changed
             and not organisation_wide
-            and await holds_live_organisation_wide_assignment(
-                session,
-                user_id=target_user_id,
-                organisation_id=employment.organisation_id,
+            and (
+                await holds_live_organisation_wide_assignment(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                )
+                or (
+                    liveness_flips
+                    and bool(
+                        await legacy_link_role_ids_ended_by_employment_end(
+                            session, user_id=target_user_id
+                        )
+                    )
+                )
             )
         ):
             raise HRPermissionDeniedError(
@@ -1083,13 +1101,22 @@ async def update_employment_for_user(
         # Setting, moving or clearing an end date changes when the person's roles
         # end, so it needs the same authority as a transfer when they hold
         # organisation-wide roles (#794, #797). Clearing one is covered too.
+        # Plain global links stop and return with liveness, so any end-date edit
+        # (past, future or clearing) is refused the same way (#3627).
         if (
             end_date_changed
             and not organisation_wide
-            and await holds_live_organisation_wide_assignment(
-                session,
-                user_id=target_user_id,
-                organisation_id=employment.organisation_id,
+            and (
+                await holds_live_organisation_wide_assignment(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                )
+                or bool(
+                    await legacy_link_role_ids_ended_by_employment_end(
+                        session, user_id=target_user_id
+                    )
+                )
             )
         ):
             raise HRPermissionDeniedError(

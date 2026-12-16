@@ -41,9 +41,11 @@ it("asks for 30 days of 78958 with the session cookie only", async () => {
   expect(result?.days[0]?.expected).toBe(24);
 });
 
-it("returns null when the account has no register key", async () => {
+it("gives one generic message for any 403, not a guess at the cause", async () => {
   mocks.fetch.mockResolvedValue(new Response("{}", { status: 403 }));
-  expect(await loadWmoDeliveries()).toBeNull();
+  await expect(loadWmoDeliveries()).rejects.toThrow(
+    "Your account cannot view WMO deliveries."
+  );
 });
 
 it("fails clearly when signed out, expired or the API is down", async () => {

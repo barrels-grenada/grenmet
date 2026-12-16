@@ -761,7 +761,7 @@ async def get_wmo_deliveries(
     user: BrowserUser,
     session: SessionDep,
     response: Response,
-    station_id: Annotated[str, Query(min_length=1, max_length=64)] = "78958",
+    station_id: Annotated[SqlText, Query(min_length=1, max_length=64)] = "78958",
     days: Annotated[int, Query(ge=1, le=deliveries.MAX_DAYS)] = deliveries.DEFAULT_DAYS,
 ) -> WmoDeliveries:
     _require_register_access(user)

@@ -50,7 +50,8 @@ def _sent_at_by_hour(
     """Earliest send per observation hour (a failed hand-off may be queued again)."""
     first: dict[datetime, datetime] = {}
     for observed_at, sent_at in rows:
-        observed = _utc(observed_at)
+        # The publish gate keys a report by its valid hour (``gate.valid_hour``).
+        observed = _utc(observed_at).replace(minute=0, second=0, microsecond=0)
         sent = _utc(sent_at)
         if observed.hour not in EXPECTED_HOURS_UTC:
             continue

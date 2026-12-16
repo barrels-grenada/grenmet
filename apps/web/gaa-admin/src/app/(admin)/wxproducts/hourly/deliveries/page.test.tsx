@@ -9,7 +9,6 @@ vi.mock("@/lib/wxproducts/wmo-deliveries", () => ({
 import WmoDeliveriesPage from "./page";
 
 const SOURCE_NOTE = /Counts the eRegister send log\./u;
-const NO_ACCESS = /need register access/u;
 
 beforeEach(() => {
   mocks.load.mockReset();
@@ -30,11 +29,4 @@ it("shows the delivery table with the source note", async () => {
   ).toBeInTheDocument();
   expect(screen.getByText(SOURCE_NOTE)).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeInTheDocument();
-});
-
-it("says so, with no table, when the account has no register access", async () => {
-  mocks.load.mockResolvedValue(null);
-  render(await WmoDeliveriesPage());
-  expect(screen.getByText(NO_ACCESS)).toBeInTheDocument();
-  expect(screen.queryByRole("table")).toBeNull();
 });

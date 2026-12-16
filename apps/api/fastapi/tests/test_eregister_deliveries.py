@@ -82,6 +82,16 @@ def test_a_late_send_counts_for_its_observation_hour_not_the_send_day() -> None:
     assert (eleventh.on_time, eleventh.late) == (0, 0)
 
 
+def test_observation_time_is_rounded_down_to_its_hour() -> None:
+    # 11:50 belongs to the 11:00 hour, and 12:00:30 to the 12:00 hour.
+    rows = [
+        (at(10, 11, 50), at(10, 11, 20)),
+        (datetime(2026, 12, 10, 12, 0, 30, tzinfo=UTC), at(10, 12, 10)),
+    ]
+    day = figures_for(rows, at(11, 12))[date(2026, 12, 10)]
+    assert (day.on_time, day.late) == (2, 0)
+
+
 def test_day_boundary_is_utc() -> None:
     # 21:00 UTC on the 10th is the 10th's last report even when sent after midnight
     # (late), and 00:00 UTC on the 11th belongs to the 11th.
@@ -147,20 +157,27 @@ async def test_loader_counts_only_sent_wis2_rows_for_the_station(
     assert result[0].missing == 11  # 01 to 11 are due; 12:00 is not past its grace
 
 
-@pytest.fixture
-async def reader(db_async: AsyncSession) -> User:
+async def _holder(db_async: AsyncSession, key: str) -> User:
     user = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "eregister.observe")
+    role, _ = await make_role_with_permission(db_async, key)
     await assign_role(db_async, user=user, role=role)
     return user
 
 
-async def _get(user: User | None, query: str = "") -> httpx.Response:
+@pytest.fixture
+async def reader(db_async: AsyncSession) -> User:
+    return await _holder(db_async, "eregister.observe")
+
+
+async def _get(
+    user: User | None, query: str = "", *, app_key: str | None = None
+) -> httpx.Response:
     headers = {}
     if user is not None:
         token = create_access_token(
             user.id,
             expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+            app=app_key,
         )
         headers = {"Authorization": f"Bearer {token}"}
     async with httpx.AsyncClient(
@@ -198,3 +215,17 @@ async def test_route_needs_sign_in() -> None:
 async def test_route_rejects_out_of_range_days(reader: User) -> None:
     assert (await _get(reader, "?days=0")).status_code == 422
     assert (await _get(reader, "?days=91")).status_code == 422
+
+
+@pytest.mark.parametrize("key", ["eregister.qc", "eregister.send"])
+async def test_route_accepts_each_register_key(
+    db_async: AsyncSession, key: str
+) -> None:
+    holder = await _holder(db_async, key)
+    assert (await _get(holder, "?days=1")).status_code == 200
+
+
+async def test_route_refuses_an_app_scoped_token(reader: User) -> None:
+    # A gmsdash session token must not reach the register, key or no key.
+    response = await _get(reader, app_key="gmsdash")
+    assert response.status_code == 401

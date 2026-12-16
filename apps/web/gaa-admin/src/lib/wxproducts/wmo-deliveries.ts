@@ -14,7 +14,8 @@ export const DAYS = 30;
 /**
  * Daily WMO delivery figures from FastAPI (`GET /eregister/wmo-deliveries`),
  * called with the signed-in session cookie like the other register reads.
- * `null` means the account holds no register key (403): the page says so.
+ * A 403 can be a missing key or a fresh-login or two-step requirement, so it gets
+ * the same generic message as the imported-observations read.
  */
 export async function loadWmoDeliveries() {
   const secret = await readSessionCookie();
@@ -39,7 +40,8 @@ export async function loadWmoDeliveries() {
   );
   if (response.status === 401)
     throw new Error("Sign in again to view WMO deliveries.");
-  if (response.status === 403) return null;
+  if (response.status === 403)
+    throw new Error("Your account cannot view WMO deliveries.");
   if (!response.ok)
     throw new Error("WMO deliveries are unavailable. Try again later.");
   return wmoDeliveriesSchema.parse(await response.json());

@@ -23,17 +23,7 @@ export default async function WmoDeliveriesPage() {
       >
         Back to the register
       </Link>
-      {deliveries ? (
-        <WmoDeliveriesPanel deliveries={deliveries} />
-      ) : (
-        <p
-          className="max-w-2xl rounded-md border px-4 py-3 text-sm"
-          role="note"
-        >
-          These figures need register access (the observe, QC or send role).
-          Your account does not have it.
-        </p>
-      )}
+      <WmoDeliveriesPanel deliveries={deliveries} />
     </div>
   );
 }

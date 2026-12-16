@@ -1,7 +1,7 @@
 import type { WmoDeliveries } from "@barrelsgd/api-client";
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { WmoDeliveriesPanel } from "@/components/wmo-deliveries-panel";
+import { WmoDeliveriesPanel } from "@/components/wxproducts/wmo-deliveries-panel";
 
 const deliveries: WmoDeliveries = {
   days: [

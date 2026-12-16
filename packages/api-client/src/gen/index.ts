@@ -173,6 +173,7 @@ export { aviationmetGetMyAccess } from "./clients/aviationmetGetMyAccess.js";
 export { aviationmetGetSigmetCoordination } from "./clients/aviationmetGetSigmetCoordination.js";
 export { aviationmetGetTaf } from "./clients/aviationmetGetTaf.js";
 export { aviationmetGetWarning } from "./clients/aviationmetGetWarning.js";
+export { aviationmetGmsProLatestTafs } from "./clients/aviationmetGmsProLatestTafs.js";
 export { aviationmetIssueTaf } from "./clients/aviationmetIssueTaf.js";
 export { aviationmetIssueWarning } from "./clients/aviationmetIssueWarning.js";
 export { aviationmetListBriefings } from "./clients/aviationmetListBriefings.js";
@@ -1959,6 +1960,12 @@ export {
   aviationmetGetWarningQueryOptions,
   useAviationmetGetWarning,
 } from "./hooks/useAviationmetGetWarning.js";
+export type { AviationmetGmsProLatestTafsQueryKey } from "./hooks/useAviationmetGmsProLatestTafs.js";
+export {
+  aviationmetGmsProLatestTafsQueryKey,
+  aviationmetGmsProLatestTafsQueryOptions,
+  useAviationmetGmsProLatestTafs,
+} from "./hooks/useAviationmetGmsProLatestTafs.js";
 export {
   aviationmetIssueTafMutationKey,
   aviationmetIssueTafMutationOptions,
@@ -7740,6 +7747,8 @@ export { gender } from "./models/Gender.js";
 export type { GmsCataloguePublic } from "./models/GmsCataloguePublic.js";
 export type { GmsColour } from "./models/GmsColour.js";
 export { gmsColour } from "./models/GmsColour.js";
+export type { GmsProTaf } from "./models/GmsProTaf.js";
+export type { GmsProTafList } from "./models/GmsProTafList.js";
 export type { GoogleChallengePublic } from "./models/GoogleChallengePublic.js";
 export type { GoogleComplete } from "./models/GoogleComplete.js";
 export type { GoogleFinish } from "./models/GoogleFinish.js";
@@ -10959,6 +10968,18 @@ export {
   aviationmetGetWarningStatus404Schema,
   aviationmetGetWarningStatus422Schema,
 } from "./zod/aviationmetGetWarningSchema.js";
+export {
+  aviationmetGmsProLatestTafsErrorSchema,
+  aviationmetGmsProLatestTafsHeadersSchema,
+  aviationmetGmsProLatestTafsHeaderXBarrelsOrganisationSchema,
+  aviationmetGmsProLatestTafsResponseSchema,
+  aviationmetGmsProLatestTafsStatus200Schema,
+  aviationmetGmsProLatestTafsStatus400Schema,
+  aviationmetGmsProLatestTafsStatus401Schema,
+  aviationmetGmsProLatestTafsStatus403Schema,
+  aviationmetGmsProLatestTafsStatus404Schema,
+  aviationmetGmsProLatestTafsStatus422Schema,
+} from "./zod/aviationmetGmsProLatestTafsSchema.js";
 export {
   aviationmetIssueTafErrorSchema,
   aviationmetIssueTafHeadersSchema,
@@ -16008,6 +16029,8 @@ export { freshnessReportSchema } from "./zod/freshnessReportSchema.js";
 export { genderSchema } from "./zod/genderSchema.js";
 export { gmsCataloguePublicSchema } from "./zod/gmsCataloguePublicSchema.js";
 export { gmsColourSchema } from "./zod/gmsColourSchema.js";
+export { gmsProTafListSchema } from "./zod/gmsProTafListSchema.js";
+export { gmsProTafSchema } from "./zod/gmsProTafSchema.js";
 export { googleChallengePublicSchema } from "./zod/googleChallengePublicSchema.js";
 export { googleCompleteSchema } from "./zod/googleCompleteSchema.js";
 export { googleFinishSchema } from "./zod/googleFinishSchema.js";

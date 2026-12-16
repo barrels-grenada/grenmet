@@ -1939,6 +1939,18 @@ export {
   aviationmetGetWarningStatus422Schema,
 } from "./aviationmetGetWarningSchema.js";
 export {
+  aviationmetGmsProLatestTafsErrorSchema,
+  aviationmetGmsProLatestTafsHeadersSchema,
+  aviationmetGmsProLatestTafsHeaderXBarrelsOrganisationSchema,
+  aviationmetGmsProLatestTafsResponseSchema,
+  aviationmetGmsProLatestTafsStatus200Schema,
+  aviationmetGmsProLatestTafsStatus400Schema,
+  aviationmetGmsProLatestTafsStatus401Schema,
+  aviationmetGmsProLatestTafsStatus403Schema,
+  aviationmetGmsProLatestTafsStatus404Schema,
+  aviationmetGmsProLatestTafsStatus422Schema,
+} from "./aviationmetGmsProLatestTafsSchema.js";
+export {
   aviationmetIssueTafErrorSchema,
   aviationmetIssueTafHeadersSchema,
   aviationmetIssueTafHeaderXBarrelsOrganisationSchema,
@@ -6987,6 +6999,8 @@ export { freshnessReportSchema } from "./freshnessReportSchema.js";
 export { genderSchema } from "./genderSchema.js";
 export { gmsCataloguePublicSchema } from "./gmsCataloguePublicSchema.js";
 export { gmsColourSchema } from "./gmsColourSchema.js";
+export { gmsProTafListSchema } from "./gmsProTafListSchema.js";
+export { gmsProTafSchema } from "./gmsProTafSchema.js";
 export { googleChallengePublicSchema } from "./googleChallengePublicSchema.js";
 export { googleCompleteSchema } from "./googleCompleteSchema.js";
 export { googleFinishSchema } from "./googleFinishSchema.js";

@@ -42,8 +42,8 @@ export function PayrollReadProblem({
   if (reason === "step-up") {
     return (
       <p className="text-muted-foreground" role="alert">
-        {what} needs a sign-in that passed two-step verification. Set it up in
-        your Barrels account security, sign out of Barrels HR and sign in again.
+        {what} needs a fresh confirmation of your sign-in. Enter a code from
+        your authenticator app in the form at the top of this page.
       </p>
     );
   }

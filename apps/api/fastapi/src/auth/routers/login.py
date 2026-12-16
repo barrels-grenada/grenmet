@@ -374,10 +374,11 @@ async def exchange_session_for_access_token(
     "/sessions/me/step-up",
     response_model=StepUpPublic,
     status_code=status.HTTP_200_OK,
-    summary="Step up this admin session",
+    summary="Step up this admin or HR session",
     description=(
-        "Verify a current authenticator code on a barrels-admin session that already "
-        "passed two-step sign-in. Recovery codes are refused. On success the session "
+        "Verify a current authenticator code on a barrels-admin or hr session that "
+        "already passed two-step sign-in (an hr session reads the whole organisation's "
+        "pay with it, #3934). Recovery codes are refused. On success the session "
         "may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). "
         "A wrong code counts on the sign-in factor lockout (429 when locked). Every "
         "success and failure is audited."

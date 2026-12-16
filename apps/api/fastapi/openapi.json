@@ -204,8 +204,8 @@
         "tags": [
           "login"
         ],
-        "summary": "Step up this admin session",
-        "description": "Verify a current authenticator code on a barrels-admin session that already passed two-step sign-in. Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
+        "summary": "Step up this admin or HR session",
+        "description": "Verify a current authenticator code on a barrels-admin or hr session that already passed two-step sign-in (an hr session reads the whole organisation's pay with it, #3934). Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
         "operationId": "authStepUpSession",
         "requestBody": {
           "content": {
@@ -32846,7 +32846,7 @@
           "hr-payroll"
         ],
         "summary": "Read a pay period's gross amounts",
-        "description": "Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money.",
+        "description": "Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money. Also needs a fresh step-up (403 code step_up_required).",
         "operationId": "hrGetPayPeriodAmounts",
         "security": [
           {
@@ -32945,7 +32945,7 @@
           "hr-payroll"
         ],
         "summary": "List pay item rates",
-        "description": "Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+        "description": "Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListPayItemRates",
         "security": [
           {
@@ -33139,7 +33139,7 @@
           "hr-payroll"
         ],
         "summary": "List dated basic pay",
-        "description": "Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+        "description": "Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListEmployeeBasicPay",
         "security": [
           {
@@ -33350,7 +33350,7 @@
           "hr-payroll"
         ],
         "summary": "Preview gross, deductions and net pay",
-        "description": "Per employee. Needs organisation-wide hr.payroll.read.amounts. Marked 'Provisional figures' while an income tax or social insurance table used is provisional.",
+        "description": "Per employee. Needs organisation-wide hr.payroll.read.amounts and a fresh step-up (403 code step_up_required). Marked 'Provisional figures' while an income tax or social insurance table used is provisional.",
         "operationId": "hrGetPayPeriodSummary",
         "security": [
           {
@@ -33647,7 +33647,7 @@
           "hr-payroll"
         ],
         "summary": "List tax, social insurance and deduction tables",
-        "description": "Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+        "description": "Dated tables with their rule state and source. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListStatutoryTables",
         "security": [
           {
@@ -34156,7 +34156,7 @@
           "hr-payroll"
         ],
         "summary": "List employee deduction enrolments",
-        "description": "Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.",
+        "description": "Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage, and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListEmployeeDeductions",
         "security": [
           {
@@ -34640,7 +34640,7 @@
           "hr-payroll"
         ],
         "summary": "List a period's payslips",
-        "description": "Needs organisation-wide hr.payroll.read.amounts and a session verified with two-step verification.",
+        "description": "Needs organisation-wide hr.payroll.read.amounts, a session verified with two-step verification and a fresh step-up (403 code step_up_required).",
         "operationId": "hrListPeriodPayslips",
         "security": [
           {
@@ -34739,7 +34739,7 @@
           "hr-payroll"
         ],
         "summary": "Download a payslip PDF",
-        "description": "Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification. Rate limited per user. Sent private and never cached or sniffed.",
+        "description": "Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification, and someone else's payslip also needs a fresh step-up. Rate limited per user. Sent private and never cached or sniffed.",
         "operationId": "hrGetPayslipPdf",
         "security": [
           {

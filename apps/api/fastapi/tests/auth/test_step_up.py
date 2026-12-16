@@ -180,6 +180,32 @@ async def test_a_non_admin_session_is_refused(
     assert await stamp(db_async, admin) is None
 
 
+async def test_an_hr_session_steps_up_with_its_own_code_and_a_stamp_stays_in_its_app(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Barrels HR sessions step up where they read pay (#3934); the stamp is the HR
+    session's alone, so it never stands for a console session and back."""
+    hr = await make_admin(db_async, app_name="hr", superuser=False)
+    assert await stamp(db_async, hr) is None
+    with pytest.raises(step_up.StepUpRequiredError):
+        await step_up.require_step_up(
+            db_async, hr.user, hr.headers["Authorization"][7:], app_key="hr"
+        )
+    response = await async_client.post(
+        STEP_UP, json={"code": hr.code()}, headers=hr.headers
+    )
+    assert response.status_code == 200, response.text
+    assert await stamp(db_async, hr) is not None
+    await step_up.require_step_up(
+        db_async, hr.user, hr.headers["Authorization"][7:], app_key="hr"
+    )
+    with pytest.raises(Exception, match="Sign in again") as caught:
+        await step_up.require_step_up(
+            db_async, hr.user, hr.headers["Authorization"][7:]
+        )
+    assert getattr(caught.value, "status_code", None) == 403
+
+
 async def test_the_endpoint_needs_a_sign_in(async_client) -> None:
     response = await async_client.post(STEP_UP, json={"code": "123456"})
     assert response.status_code == 401

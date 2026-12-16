@@ -1,0 +1,58 @@
+import { confirmPayStepUpAction } from "@/app/[orgSlug]/payroll/step-up-action";
+import type { StepUpSection } from "@/lib/hr-step-up";
+import { STEP_UP_MESSAGES, type StepUpResult } from "@/lib/hr-step-up";
+
+/**
+ * Asked when a payroll read was refused with `step_up_required` (#3934): the
+ * whole organisation's pay needs a fresh authenticator code. A plain form that
+ * posts to a Server Action, so it works with scripts off; it never repeats a
+ * read, the page reads again after it.
+ */
+export function PayStepUpForm({
+  notice,
+  orgSlug,
+  section,
+}: {
+  notice: Exclude<StepUpResult, "verified"> | null;
+  orgSlug: string;
+  section: StepUpSection;
+}) {
+  return (
+    <section
+      aria-labelledby="step-up-heading"
+      className="grid max-w-md gap-2 rounded-md border p-3 text-sm"
+    >
+      <h2 className="font-semibold" id="step-up-heading">
+        Confirm it's you
+      </h2>
+      <p className="text-muted-foreground" id="step-up-hint">
+        Pay for the whole organisation needs a current code from your
+        authenticator app. It stays open for a few minutes.
+      </p>
+      <form
+        action={confirmPayStepUpAction.bind(null, orgSlug, section)}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <label className="grid gap-1">
+          Authenticator code
+          <input
+            aria-describedby="step-up-hint"
+            autoComplete="one-time-code"
+            className="bg-background rounded-md border px-2.5 py-1.5 font-mono tracking-widest"
+            inputMode="numeric"
+            name="code"
+            required
+            type="text"
+          />
+        </label>
+        <button
+          className="hover:bg-muted min-h-11 rounded-md border px-3 py-1.5 text-sm"
+          type="submit"
+        >
+          Verify code
+        </button>
+      </form>
+      {notice ? <p role="alert">Problem: {STEP_UP_MESSAGES[notice]}</p> : null}
+    </section>
+  );
+}

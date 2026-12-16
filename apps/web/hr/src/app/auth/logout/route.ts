@@ -1,5 +1,6 @@
 import {
   clearSessionCookieOnResponse,
+  isSameOrigin,
   logoutSession,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
@@ -7,7 +8,14 @@ import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/auth-config";
 
 /** Ends this app's session only; the Barrels account and other apps stay signed in. */
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: Request): Promise<NextResponse> {
+  // A page on another *.barrels.gd host must not be able to sign a user out.
+  if (!isSameOrigin(request.headers)) {
+    return new NextResponse("This request did not come from this app.", {
+      status: 403,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   const config = getAuthConfig();
   const sessionToken = await readSessionCookie(config);
 

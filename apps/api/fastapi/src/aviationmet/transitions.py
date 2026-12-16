@@ -178,7 +178,7 @@ def cancel_taf(taf: Taf, *, actor_id: uuid.UUID, reason: str) -> Taf:
         drafted_by=actor_id,
         issued_by=actor_id,
         issued_at=now,
-        lead_time_minutes=int((taf.valid_from - now).total_seconds() // 60),
+        lead_time_minutes=None,
     )
 
 

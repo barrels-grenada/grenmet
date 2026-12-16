@@ -138,6 +138,14 @@ async def update_taf(
         raise AppValidationError(
             "An amendment keeps the aerodrome of the TAF it amends"
         )
+    if taf.supersedes_id:
+        original = await get_taf(
+            session, organisation_id=organisation_id, taf_id=taf.supersedes_id
+        )
+        if naive_utc(payload.valid_to) > original.valid_to:
+            raise AppValidationError(
+                "An amendment cannot extend past the end of the TAF it amends"
+            )
     _apply(taf, payload)
     if (
         taf.message_type == TafMessageType.ORIGINAL.value
@@ -225,6 +233,8 @@ async def amend_taf(
     )
     if old.status != TafStatus.ISSUED.value:
         raise WarningConflictError("Only an issued TAF can be amended")
+    if old.message_type == TafMessageType.CANCELLATION.value:
+        raise WarningConflictError("A cancellation cannot be amended")
     _require_not_ended(old)
     open_one = await session.scalar(
         select(Taf.id).where(
@@ -266,6 +276,8 @@ async def cancel_taf(
     old = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
+    if old.message_type == TafMessageType.CANCELLATION.value:
+        raise WarningConflictError("A cancellation cannot be cancelled")
     if old.status == TafStatus.ISSUED.value:
         _require_not_ended(old)
     cnl = transitions.cancel_taf(old, actor_id=actor.id, reason=reason)

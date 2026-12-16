@@ -82,6 +82,10 @@ def upgrade() -> None:
             "issued_by IS NULL OR issued_by <> checked_by",
             name=op.f("taf_two_person_check"),
         ),
+        sa.CheckConstraint(
+            "message_type = 'CNL' OR status NOT IN ('checked', 'issued', 'superseded', 'cancelled') OR checked_by IS NOT NULL",
+            name=op.f("taf_checked_signed_check"),
+        ),
         schema=SCHEMA,
     )
     op.create_index(

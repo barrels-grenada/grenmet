@@ -262,6 +262,10 @@ class Taf(Base):
         sa.CheckConstraint(
             "issued_by IS NULL OR issued_by <> checked_by", name="two_person"
         ),
+        sa.CheckConstraint(
+            "message_type = 'CNL' OR status NOT IN ('checked', 'issued', 'superseded', 'cancelled') OR checked_by IS NOT NULL",
+            name="checked_signed",
+        ),
         sa.Index("taf_organisation_status_idx", "organisation_id", "status"),
         sa.Index(
             "taf_aerodrome_issued_idx", "organisation_id", "aerodrome", "issued_at"

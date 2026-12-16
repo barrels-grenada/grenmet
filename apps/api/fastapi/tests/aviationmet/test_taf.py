@@ -1,6 +1,6 @@
 """TAF lifecycle: draft, check, issue, AMD, CNL, two-person rule, archive (#4101)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -499,3 +499,61 @@ def test_every_bundle_that_can_issue_a_taf_can_cancel_and_amend() -> None:
             assert "aviationmet.tafs.amend" in bundle, key
         if "aviationmet.tafs.check" in bundle:
             assert "aviationmet.tafs.issue" not in bundle, key
+
+
+async def test_a_cnl_can_be_neither_amended_nor_cancelled_and_has_no_lead_time(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    cnl = (
+        await async_client.post(
+            f"{TAFS}/{original}/cancel",
+            headers=world.h(world.forecaster),
+            json={"reason": "Withdrawn"},
+        )
+    ).json()
+    assert cnl["lead_time_minutes"] is None
+    for step in ("amend", "cancel"):
+        refused = await async_client.post(
+            f"{TAFS}/{cnl['id']}/{step}",
+            headers=world.h(world.forecaster),
+            json={"reason": "x"},
+        )
+        assert refused.status_code == 409, refused.text
+
+
+async def test_an_amendment_cannot_extend_past_the_original(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    original = await _issued(async_client, world)
+    amd = (
+        await async_client.post(
+            f"{TAFS}/{original}/amend",
+            headers=world.h(world.forecaster),
+            json={"reason": "Extend"},
+        )
+    ).json()
+    longer = _body()
+    longer["valid_from"] = amd["valid_from"]
+    longer["valid_to"] = (
+        datetime.fromisoformat(amd["valid_to"]) + timedelta(hours=1)
+    ).isoformat()
+    refused = await async_client.put(
+        f"{TAFS}/{amd['id']}", headers=world.h(world.forecaster), json=longer
+    )
+    assert refused.status_code == 422, refused.text
+
+
+async def test_database_refuses_a_checked_taf_without_a_checker(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    row = await db_async.scalar(select(Taf).where(Taf.id == draft["id"]))
+    assert row is not None
+    row.status = TafStatus.ISSUED.value
+    with pytest.raises(IntegrityError):
+        await db_async.flush()
+    await db_async.rollback()

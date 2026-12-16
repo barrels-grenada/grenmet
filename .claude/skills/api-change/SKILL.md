@@ -55,7 +55,23 @@ in `AGENTS.md`; do not request existing session authorization again.
    operation ID). This is the Blast-Radius Gate step; `pnpm guardrails:staged`
    only checks that the contract-file change and a client regen both happened,
    not that every consumer was updated.
-7. **Commit `openapi.json` and the generated client changes together** (per
+7. **Run the fast CI-only checks locally** (seconds, no Docker) so they do not
+   fail only in CI:
+   - Any `schemas.py` edit: from `apps/api/fastapi`,
+     `uv run --frozen --package fast-back pytest tests/test_schema_datetime_guard.py -q`.
+     A new `dict[str, Any]` or `dict[str, str]` field fails it; prefer a typed
+     model, and add a `MAP_TYPE_EXEMPTIONS` entry only for genuinely opaque data.
+   - A new `GET` route: from `scripts/monitoring`,
+     `python3 -m unittest test_contract`. It fails until the path is in
+     `sweep.approved` (read-only, no side effects) or `sweep.skip` in
+     `scripts/monitoring/contract-checks.json`. That is an enforcement file, so
+     the PR becomes owner-merge: say so in the PR body.
+8. **On a merge conflict in `packages/api-client/src/gen/`** (usually `index.ts`),
+   never hand-merge: take dev's side, then regenerate:
+   `git checkout --theirs packages/api-client/src/gen && pnpm generate:api-client && git add packages/api-client/src/gen`
+   (`--theirs` is dev when you are merging dev into your branch; in a rebase it
+   is your side, so use `--ours`). Regenerate `openapi.json` first if it conflicted too.
+9. **Commit `openapi.json` and the generated client changes together** (per
    `docs/api/contracts.md`) — never split them across commits.
 
 ## Verification

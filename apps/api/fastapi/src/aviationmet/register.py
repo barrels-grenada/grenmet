@@ -30,7 +30,10 @@ EVENTS = tuple(
 
 DOMAIN = Domain(
     name="aviationmet",
-    mounts=(Mount("aviationmet.org", "src.aviationmet.router:router"),),
+    mounts=(
+        Mount("aviationmet.org", "src.aviationmet.router:router"),
+        Mount("aviationmet.briefing_org", "src.aviationmet.briefing_router:router"),
+    ),
     events=EVENTS,
     schemas=("aviationmet",),
     model_modules=("src.aviationmet.models",),
@@ -112,6 +115,30 @@ DOMAIN = Domain(
         PermissionDef(
             "aviationmet.tafs.cancel",
             "Aviation met: cancel (CNL) an issued TAF",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.briefings.read",
+            "Aviation met: read the aviation briefing record",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.briefings.write",
+            "Aviation met: record an aviation briefing",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.sigmet_log.read",
+            "Aviation met: read the SIGMET coordination log",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.sigmet_log.write",
+            "Aviation met: log a SIGMET coordination step",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

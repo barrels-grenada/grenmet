@@ -25,3 +25,8 @@ class SecondPersonError(AppException):
 class TafNotFoundError(AppException):
     def __init__(self) -> None:
         super().__init__("TAF not found", status.HTTP_404_NOT_FOUND)
+
+
+class RecordNotFoundError(AppException):
+    def __init__(self, what: str) -> None:
+        super().__init__(f"{what} not found", status.HTTP_404_NOT_FOUND)

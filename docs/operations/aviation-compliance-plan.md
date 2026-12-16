@@ -119,13 +119,13 @@ Aviation MET is not a secondary function. Digital modernisation of these product
 | Notification | Warning delivered to ATC, GAA operations, airlines, and ground handlers with timestamp |
 | Archive | All aerodrome warnings archived permanently with lifecycle history |
 
-**Current status:** Gap. No aerodrome warning workflow implemented. This is a compliance gap.
+**Current status:** Partial. The aerodrome warning workflow is built in `src/aviationmet` (draft, second-person check, issue, amendment, cancel, expiry, transmission log), with a gaa-admin desk at `/wxproducts/warnings` (#2884, #2885). Not built: notification recipients and real transmission channels, threshold rules in the tool, and CAP rendering of warnings.
 
 **Gap closure plan:**
 
 | Action | Owner | Target |
 |---|---|---|
-| Aerodrome warning module in gaa-admin (linked to CAP lifecycle) | DTO / Developer | H2 2026 |
+| Aerodrome warning module in gaa-admin: module and desk built (`src/aviationmet`); CAP lifecycle link not built | DTO / Developer | H2 2026 |
 | Threshold table documented in SOP | Aviation MET lead | Q3 2026 |
 | Notification list configured (ATC, GAA ops, airline duty contacts) | Aviation MET lead | Q3 2026 |
 | ICAO verification that aerodrome warning gap is closed | Aviation MET lead | Q4 2026 |
@@ -200,12 +200,12 @@ Backup procedures are documented in full in the Aviation SOP (see [SOP Index](./
 | METAR/SPECI archive | Partial | High |
 | TAF drafting and amendment | Gap | High |
 | TAF archive | Gap | High |
-| Aerodrome warnings | Gap | Critical |
-| Wind shear alerts | Gap | High |
+| Aerodrome warnings | Partial | Critical |
+| Wind shear alerts | Partial | High |
 | Aviation briefing records | Gap | Medium |
 | Aviation dashboard | Gap | Medium |
 | QMS audit trail | Partial (CAP domain only) | High |
-| IWXXM output | Gap | Low (Year 2) |
+| IWXXM output | Partial (METAR/SPECI only) | Low (Year 2) |
 | Contingency procedures | Gap — SOP not documented | High |
 
 ---

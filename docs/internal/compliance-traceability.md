@@ -2,7 +2,7 @@
 
 **Status:** Draft  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-16
 
 | Field | Detail |
 |---|---|
@@ -42,9 +42,9 @@
 | Routine aerodrome observations (METAR) | Issue METAR at scheduled intervals | METAR composition, validation, transmission, and archive | Aviation MET lead | Partial | Archive records, timestamp logs |
 | Special observations (SPECI) | Issue SPECI when defined thresholds are met | SPECI trigger rules, composition, and archive | Aviation MET lead | Partial | SPECI archive, threshold documentation |
 | Aerodrome forecasts (TAF) | Issue TAF for MBIA at scheduled intervals; amend when conditions change | TAF drafting, review, approval, amendment, and archive workflow | Aviation MET lead | Partial | TAF archive, amendment records |
-| Aerodrome warnings | Issue aerodrome warnings for hazardous conditions | Aerodrome warning lifecycle: draft, approve, publish, cancel, archive | Aviation MET lead | Gap | Warning records, audit trail |
+| Aerodrome warnings | Issue aerodrome warnings for hazardous conditions | Aerodrome warning lifecycle: draft, approve, publish, cancel, archive | Aviation MET lead | Partial | Built in `src/aviationmet` (draft, second-person check, issue, amend, cancel, expiry, transmission log; desk at `/wxproducts/warnings`); recipients and channels not built |
 | Trend forecasts (TREND) | Issue trend forecasts when applicable | Trend forecast module (if operationally required) | Aviation MET lead | Gap | Operational assessment |
-| Low-level wind shear alerts | Issue alerts when wind shear is observed or forecast | Wind shear alert product; LLWS documentation | Aviation MET lead | Gap | Alert records |
+| Low-level wind shear alerts | Issue alerts when wind shear is observed or forecast | Wind shear alert product; LLWS documentation | Aviation MET lead | Partial | Wind-shear warnings built in `src/aviationmet` on the same lifecycle as aerodrome warnings; LLWS documentation and channels not built |
 | Pilot briefings | Provide pre-flight meteorological briefings | Aviation briefing dashboard; briefing record | Aviation MET lead | Gap | Briefing log |
 | SIGMET coordination | Coordinate SIGMET issuance with VAAC/TCAC as applicable | SIGMET coordination procedure and record | Aviation MET lead | Gap | Coordination log |
 | Contingency procedures | Maintain backup procedures if primary system fails | Fallback SOP; offline backup checklist | Aviation MET lead + DTO | Gap | SOP document |
@@ -130,7 +130,7 @@
 | Standard | Requirement | GMS implication | Digital feature | Owner | Status |
 |---|---|---|---|---|---|
 | BUFR (Binary Universal Form for Representation) | Standard format for meteorological observations | SURFACE WMO CSV → wis2box csv2bufr; BUFR records in wxproducts schema | Observations lead | Partial | Sandbox csv2bufr conversion verified; production and global-exchange evidence pending |
-| IWXXM (ICAO Weather Information Exchange Model) | XML/GML format for aviation MET products | IWXXM primitives in wxproducts; IWXXM output pipeline | Aviation MET lead | Gap | Schema foundations only |
+| IWXXM (ICAO Weather Information Exchange Model) | XML/GML format for aviation MET products | IWXXM primitives in wxproducts; IWXXM output pipeline | Aviation MET lead | Partial | METAR/SPECI IWXXM 2025-2 encoder in `src/eregister/iwxxm.py`, stored at acceptance; TAF encoder (`iwxxm_taf.py`) not yet wired to a route; warnings not encoded |
 | GeoJSON | Geospatial product dissemination | CAP GeoJSON endpoint active | DTO | Implemented | `/api/cap/alerts.geojson` |
 | RSS 2.0 | Syndicated alert feed | CAP RSS feed active | DTO | Implemented | `/api/cap/rss.xml` |
 | JSON / REST API | Machine-readable data access | FastAPI public endpoints | DTO | Partial | API contracts doc |

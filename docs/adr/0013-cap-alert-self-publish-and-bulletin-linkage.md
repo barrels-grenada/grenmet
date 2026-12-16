@@ -96,7 +96,8 @@ live, or the reverse).
   Volcanic Activity) that CAP already has vocabulary for but GMS has no
   bulletin kind for. That decision gates whether any of those become new
   Hazard Bulletin kinds at all.
-- Not yet implemented: FastAPI's CAP submit/approve/publish endpoints, the
-  `/cap/admin/[id]` alert-workflow UI, and `CapForecastPicker`'s
-  `isForecastKind` gate all require code changes before this ADR reflects
-  the running system.
+- Built: FastAPI's CAP submit/approve/publish endpoints (`src/cap`, under
+  `/alerts/{alert_id}`), the `/cap/admin/[id]` alert-workflow UI, and the
+  `CapForecastPicker` insert targets, which `capInsertTargets` in
+  `packages/gms/src/products.ts` now extends beyond `isForecastKind` to marine,
+  outlook and bulletin kinds.

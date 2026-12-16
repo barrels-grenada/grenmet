@@ -29,5 +29,7 @@ transmission log. The airport forecast lifecycle follows.
   superseded id. Kind and aerodrome stay fixed. The check and issue rules are unchanged.
 - Not built yet: recipients and real channels (GMS has
   not given thresholds or recipients), the eRegister observation lookup,
-  forecast verification, IWXXM and CAP rendering, web screens (#2885).
+  forecast verification, IWXXM and CAP rendering. The web desk (#2885) is built:
+  `apps/web/gaa-admin/src/components/aviationmet/warnings-desk.tsx`, served at
+  `/wxproducts/warnings`.
 """

@@ -11,14 +11,19 @@ export interface NavGroup {
 }
 
 /**
- * The signed-in sidebar. Slice 1 lists the pages that exist; later slices add
- * Now, Aviation, Models and Satellite groups here (GMS Pro spec).
+ * The signed-in sidebar. Lists the pages that exist; later slices add
+ * Now, Models and Satellite groups here (GMS Pro spec).
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
     id: "dashboard",
     label: "Dashboard",
     items: [{ id: "overview", title: "Overview", href: "/" }],
+  },
+  {
+    id: "aviation",
+    label: "Aviation",
+    items: [{ id: "tafs", title: "TAFs", href: "/aviation" }],
   },
   {
     id: "guidance",

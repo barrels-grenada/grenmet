@@ -7,7 +7,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 ## Owners and scope
 
 - Product module, tier `high`, schema `aviationmet`, entitlement `aviationmet`.
-- Routes in the `org` zone only (`/aviationmet/org/warnings`; `/aviationmet/org/access/me` lists the caller's own `aviationmet.*` keys for the desk), each behind one
+- Routes in the `org` zone only, with one documented exception (GMS Pro, below) (`/aviationmet/org/warnings`; `/aviationmet/org/access/me` lists the caller's own `aviationmet.*` keys for the desk), each behind one
   `aviationmet.warnings.*` organisation key declared in `register.py`. No
   superuser bypass, no API keys: the product is in `entitlements.NO_API_KEY_PRODUCTS`.
 - Cooperates by eight integration events (`aviationmet.{aerodrome,wind_shear}_warning_{issued,cancelled,expired,amended}`,
@@ -73,7 +73,17 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
   and archives the CNL row. No expiry job, no integration events, no IWXXM yet.
 
+## GMS Pro read (slice 2, owner decision 16 Dec)
+
+- `GET /aviationmet/gmspro/tafs/latest` (`gmspro_router.py`, zone `me`): the only non-`org` route.
+  Gate is `models_guidance.dependencies.GuidanceReader` (entitled `gmsdash` organisation
+  member, or GMS staff with `gmsdash.guidance.view`); no `aviationmet.*` key.
+- Returns ISSUED TAFs only: status `issued`, type `TAF` or `AMD` (never CNL, draft, checked,
+  cancelled, superseded, discarded), the latest per aerodrome, from organisations holding the
+  `aviationmet` entitlement. Body `GmsProTaf` carries no user ids or notes; keep it narrow.
+  Warnings, briefings and METAR are not exposed.
+
 ## Tests
 
-`tests/aviationmet/` (`test_taf.py`, transitions, rendering, routes, validity), the cross-tenant
+`tests/aviationmet/` (`test_taf.py`, `test_gmspro_tafs.py`, transitions, rendering, routes, validity), the cross-tenant
 matrix, the state-machine inventory row, `tests/organisations/test_api_keys.py`.

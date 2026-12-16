@@ -11,6 +11,7 @@ const find = (id: string) => {
 it("lists the existing pages with unique ids and absolute hrefs", () => {
   expect(items.map((item) => item.href)).toEqual([
     "/",
+    "/aviation",
     "/meteogram",
     "/access",
   ]);

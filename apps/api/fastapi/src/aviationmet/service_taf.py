@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.exceptions import AppValidationError
+from src.organisations.models import OrganisationApp
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
@@ -290,3 +291,28 @@ async def cancel_taf(
 
 def forecast_of(taf: Taf) -> TafForecast | None:
     return TafForecast.model_validate(taf.forecast) if taf.forecast else None
+
+
+async def latest_issued_for_gmspro(session: AsyncSession) -> Sequence[Taf]:
+    """The latest issued TAF or AMD per aerodrome, for GMS Pro readers.
+
+    Only status ``issued`` (never draft, checked, cancelled, superseded or
+    discarded) and never a CNL row. Only messages of organisations holding the
+    ``aviationmet`` entitlement, so no other tenant's rows can appear."""
+    query = (
+        select(Taf)
+        .join(
+            OrganisationApp,
+            (OrganisationApp.organisation_id == Taf.organisation_id)
+            & (OrganisationApp.app_key == "aviationmet")
+            & OrganisationApp.enabled.is_(True),
+        )
+        .where(
+            Taf.status == TafStatus.ISSUED.value,
+            Taf.message_type != TafMessageType.CANCELLATION.value,
+            Taf.issued_at.is_not(None),
+        )
+        .distinct(Taf.aerodrome)
+        .order_by(Taf.aerodrome, Taf.issued_at.desc(), Taf.id)
+    )
+    return (await session.scalars(query)).all()

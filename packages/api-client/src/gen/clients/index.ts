@@ -160,6 +160,7 @@ export { aviationmetGetMyAccess } from "./aviationmetGetMyAccess.js";
 export { aviationmetGetSigmetCoordination } from "./aviationmetGetSigmetCoordination.js";
 export { aviationmetGetTaf } from "./aviationmetGetTaf.js";
 export { aviationmetGetWarning } from "./aviationmetGetWarning.js";
+export { aviationmetGmsProLatestTafs } from "./aviationmetGmsProLatestTafs.js";
 export { aviationmetIssueTaf } from "./aviationmetIssueTaf.js";
 export { aviationmetIssueWarning } from "./aviationmetIssueWarning.js";
 export { aviationmetListBriefings } from "./aviationmetListBriefings.js";

@@ -87,7 +87,7 @@ function Grid({ view }: { view: MatrixView }) {
 
 /**
  * The impact-based matrix for one hazard, read only. The matrix is edited in
- * the hazard profile (GAA Admin for now); this desk shows it and offers advice.
+ * the hazard profile (GMS Admin for now); this desk shows it and offers advice.
  */
 export default async function MatrixPage({
   searchParams,

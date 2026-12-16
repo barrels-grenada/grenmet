@@ -21,7 +21,7 @@ export default async function SiteLayout({
               variant="monogram"
             />
             <span>
-              <span className="block font-semibold">GMS Dashboard</span>
+              <span className="block font-semibold">GMS Pro</span>
               <span className="text-muted-foreground block text-xs">
                 Grenada Meteorological Service
               </span>

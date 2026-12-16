@@ -9,7 +9,7 @@ test("a signed-in person opens the dashboard and sees the guidance notice and th
   await expect(page).toHaveURL(DASH_HOME);
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "GMS Dashboard" })
+    page.getByRole("heading", { level: 1, name: "GMS Pro" })
   ).toBeVisible();
   await expect(page.getByText("not an official GMS forecast")).toBeVisible();
   await expect(

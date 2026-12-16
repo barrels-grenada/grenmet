@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { accountPool } from "../../kit";
 
-// Browser journeys for the GMS Dashboard: single sign-on from the auth app, then the
+// Browser journeys for GMS Pro: single sign-on from the auth app, then the
 // app's own pages. They run on the journey stack (the API seeded by
 // scripts/verification/e2e-api.sh prepare), with the auth app on :3000 and the
 // app on :3013. They live beside tests/staging, so they use the root's

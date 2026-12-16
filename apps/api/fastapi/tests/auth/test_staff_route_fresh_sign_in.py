@@ -168,7 +168,7 @@ async def test_the_browser_cookie_path_applies_the_same_rule(
     async_client, db_async, app_name, minutes, status
 ):
     """A copied account secret sent as the browser cookie is refused once its
-    sign-in is old; GAA Admin's cookie holds its own staff session and keeps
+    sign-in is old; GMS Admin's cookie holds its own staff session and keeps
     working for the session's normal length."""
     _, secret = await _session(
         db_async, app_name=app_name, signed_in_minutes_ago=minutes

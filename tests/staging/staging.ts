@@ -156,7 +156,7 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   // only in the journeys that opt in (eventsAccess). The request
   // is made with Node's fetch, not a Playwright request, so no Playwright log can
   // hold the headers; see routeAccessRequest for the redirect and error rules.
-  // The GMS Dashboard keeps its Set-Cookie values (the signed-in journey needs
+  // GMS Pro keeps its Set-Cookie values (the signed-in journey needs
   // its session); they are stored on the context, never printed.
   accessHeaders: [
     async (

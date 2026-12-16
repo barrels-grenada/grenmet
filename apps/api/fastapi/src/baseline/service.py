@@ -40,6 +40,8 @@ HR_SETUP_KEY = "hr.setup.manage"
 HR_OFFBOARD_KEY = "hr.staff.offboard"
 HR_APPROVE_REGISTRATION_KEY = "hr.staff.approve_registration"
 HR_CATALOGUE_APPLY_KEY = "hr.catalogue.apply"
+# A same-department grade change on an existing record (#4134).
+HR_GRADE_KEY = "hr.employment.grade"
 
 
 async def setup_organisation_ids(
@@ -473,6 +475,15 @@ async def save_staff(
             user_id=user_id,
             organisation_id=employment.organisation_id,
             organisation_wide=True,
+        )
+    elif employment.grade_id is not None and employment.grade_id != body.grade_id:
+        # Same department, another grade: its own key (#4134), at the department.
+        await require_organisation_permission(
+            session,
+            actor,
+            employment.organisation_id,
+            HR_GRADE_KEY,
+            body.department_id,
         )
     employment.department_id = body.department_id
     employment.grade_id = body.grade_id

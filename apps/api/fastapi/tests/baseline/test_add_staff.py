@@ -486,7 +486,8 @@ async def test_a_grade_change_in_the_same_department_notifies_once(
         )
     )
     await db_async.commit()
-    admin = await _admin(db_async, *ALL_KEYS)
+    # A rerun that changes the grade needs the grade key too (#4134).
+    admin = await _admin(db_async, *ALL_KEYS, "hr.employment.grade")
     await async_client.post(
         URL, json=_body("grade@example.com"), headers=_headers(admin)
     )

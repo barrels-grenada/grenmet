@@ -82,8 +82,11 @@ export function changeEmploymentStatus(
 
 /**
  * Move a person to another department or grade (`PUT /hr/setup/staff/{user_id}`).
- * Everything else comes from the record the API just returned, so only the
- * department and grade change. A supervisor of another department cannot stay
+ * Only the department, grade and supervisor are sent. The API leaves an
+ * omitted service fact, employee number or mailbox flag as it is, so a
+ * concurrent edit of those is never overwritten with a stale copy (#4134). The
+ * supervisor is still sent (the API reads an omitted one as "none"), so a
+ * same-department grade change keeps the one just read. A supervisor of another department cannot stay
  * (the API refuses it), so a move to a new department clears the supervisor.
  * The department is the grade's own, never typed.
  */
@@ -99,14 +102,6 @@ export function moveStaff(
     department_id: target.departmentId,
     grade_id: target.gradeId,
     supervisor_id: sameDepartment ? (current.supervisor_id ?? null) : null,
-    mailbox_ready: current.mailbox_ready,
-    employee_number: current.employee_number ?? null,
-    employment_type: current.employment_type ?? null,
-    start_date: current.start_date ?? null,
-    continuous_service_date: current.continuous_service_date ?? null,
-    probation_end_date: current.probation_end_date ?? null,
-    probation_completed_date: current.probation_completed_date ?? null,
-    service_details_source: current.service_details_source ?? null,
   });
   if (!parsed.success) {
     return Promise.resolve({ ok: false, reason: "invalid" });

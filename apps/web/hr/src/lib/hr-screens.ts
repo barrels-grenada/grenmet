@@ -21,7 +21,7 @@ export const FORM_LINKS: readonly HubLink[] = [
   {
     label: "Shift exchange",
     description: "Swap a duty with a colleague. Submitted for approval.",
-    portalPath: "/hr/shift",
+    ownPath: "/forms/shift-exchange",
   },
   {
     label: "Absentee report",

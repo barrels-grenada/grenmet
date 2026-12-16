@@ -152,10 +152,19 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "aviationmet.warnings.issue",
                 "aviationmet.warnings.cancel",
                 "aviationmet.warnings.amend",
+                "aviationmet.briefings.read",
+                "aviationmet.briefings.write",
+                "aviationmet.sigmet_log.read",
+                "aviationmet.sigmet_log.write",
             }
         ),
         "aviationmet-checker": frozenset(
-            {"aviationmet.warnings.read", "aviationmet.warnings.check"}
+            {
+                "aviationmet.warnings.read",
+                "aviationmet.warnings.check",
+                "aviationmet.briefings.read",
+                "aviationmet.sigmet_log.read",
+            }
         ),
         # Ops picture (ADR-0079). Readers see the organisation's current picture.
         "opspicture-reader": frozenset({"opspicture.read"}),

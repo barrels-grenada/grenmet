@@ -1105,6 +1105,40 @@ async def aviationmet_draft(w: World) -> Params:
     return {"warning_id": warning["id"]}
 
 
+async def aviationmet_briefing(w: World) -> Params:
+    """A briefing record of A."""
+    made = await _made(
+        w,
+        "/aviationmet/org/briefings",
+        {
+            "recipient_type": "pilot",
+            "recipient_name": "Captain Example",
+            "channel": "phone",
+            "briefed_at": (datetime.now(UTC) - timedelta(minutes=5)).isoformat(),
+            "summary": "Thunderstorms after 1800Z.",
+        },
+    )
+    return {"briefing_id": made["id"]}
+
+
+async def aviationmet_coordination(w: World) -> Params:
+    """A SIGMET coordination entry of A."""
+    made = await _made(
+        w,
+        "/aviationmet/org/sigmet-coordination",
+        {
+            "fir": "TTZP",
+            "sigmet_ref": "SIGMET 3",
+            "counterpart": "Piarco ACC",
+            "direction": "outbound",
+            "channel": "phone",
+            "coordinated_at": (datetime.now(UTC) - timedelta(minutes=5)).isoformat(),
+            "note": "Coordinated area and validity.",
+        },
+    )
+    return {"coordination_id": made["id"]}
+
+
 async def aviationmet_owned_draft(w: World) -> Params:
     """A draft warning of A drafted by A's owner, who alone may edit it."""
     warning = await _made(w, "/aviationmet/org/warnings", _warning_body())
@@ -1683,6 +1717,12 @@ CASES: list[Case] = [
     Case("POST", f"{AT}/amend", taf_issued, {"reason": "Matrix amendment"}),
     Case("POST", f"{AT}/cancel", taf_issued, {"reason": "Matrix cancellation"}),
     Case("POST", f"{AT}/discard", taf_owned_draft),
+    Case("GET", "/aviationmet/org/briefings/{briefing_id}", aviationmet_briefing),
+    Case(
+        "GET",
+        "/aviationmet/org/sigmet-coordination/{coordination_id}",
+        aviationmet_coordination,
+    ),
     # incidents
     Case(
         "PATCH",

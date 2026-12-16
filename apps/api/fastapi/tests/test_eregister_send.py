@@ -828,7 +828,7 @@ async def test_accept_stores_the_iwxxm_metar_on_the_row(
     require_schemas()
     stored = accepted.json()["iwxxm"]
     assert stored["version"] == "2025-2"
-    assert stored["schematron"] == "not_run"
+    assert stored["schematron"] == "passed"
     assert "<iwxxm:METAR" in stored["xml"]
     assert stored["valid"] is True, stored["errors"]
 

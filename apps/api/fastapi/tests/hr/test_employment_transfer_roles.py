@@ -641,3 +641,114 @@ async def test_department_admin_may_move_between_non_live_statuses_with_links(
 
     await db_async.refresh(record)
     assert record.status == EmploymentStatus.TERMINATED
+
+
+async def _link_holder(db: AsyncSession, prefix: str, status=EmploymentStatus.ACTIVE):
+    origin, _ = await _two_departments(db, prefix)
+    user = await make_user(db)
+    record = await make_employee(db, user=user, department_id=origin.id)
+    record.status = status
+    role, _ = await make_role_with_permission(db, "cap.alert.approve")
+    db.add(record)
+    db.add(UserRoleLink(user_id=user.id, role_id=role.id))
+    await db.commit()
+    return origin, user, record
+
+
+async def _dept_admin(db: AsyncSession, origin: Department) -> User:
+    return await _hr_admin(
+        db, scope=RoleAssignmentScope.DEPARTMENT, departments=[origin]
+    )
+
+
+async def _end_update(db: AsyncSession, actor: User, user: User, **fields):
+    return await service.update_employment_for_user(
+        session=db,
+        current_user=actor,
+        target_user_id=user.id,
+        employment_update=EmploymentUpdate(**fields),
+        console_guard=TRUSTED,
+    )
+
+
+@pytest.mark.parametrize("offset_days", [-1, 30])
+async def test_department_admin_cannot_set_end_date_for_global_link_holder(
+    db_async: AsyncSession, offset_days: int
+) -> None:
+    from src.utils.timezones import local_today
+
+    origin, user, record = await _link_holder(db_async, f"endlink_set_{offset_days}")
+    admin = await _dept_admin(db_async, origin)
+    with pytest.raises(AuthorizationError):
+        await _end_update(
+            db_async,
+            admin,
+            user,
+            end_date=local_today() + timedelta(days=offset_days),
+        )
+    await db_async.refresh(record)
+    assert record.end_date is None
+
+
+async def test_department_admin_cannot_clear_end_date_for_global_link_holder(
+    db_async: AsyncSession,
+) -> None:
+    from src.utils.timezones import local_today
+
+    origin, user, record = await _link_holder(db_async, "endlink_clear")
+    record.end_date = local_today() - timedelta(days=1)
+    db_async.add(record)
+    await db_async.commit()
+    admin = await _dept_admin(db_async, origin)
+    with pytest.raises(AuthorizationError):
+        await _end_update(db_async, admin, user, end_date=None)
+    await db_async.refresh(record)
+    assert record.end_date is not None
+
+
+async def test_status_and_end_date_together_refused_for_global_link_holder(
+    db_async: AsyncSession,
+) -> None:
+    from src.utils.timezones import local_today
+
+    origin, user, record = await _link_holder(db_async, "endlink_both")
+    admin = await _dept_admin(db_async, origin)
+    with pytest.raises(AuthorizationError):
+        await _end_update(
+            db_async,
+            admin,
+            user,
+            status=EmploymentStatus.INACTIVE,
+            end_date=local_today() + timedelta(days=5),
+        )
+    await db_async.refresh(record)
+    assert record.status == EmploymentStatus.ACTIVE
+    assert record.end_date is None
+
+
+async def test_active_record_with_past_end_date_cannot_go_inactive_via_dept_admin(
+    db_async: AsyncSession,
+) -> None:
+    from src.utils.timezones import local_today
+
+    origin, user, record = await _link_holder(db_async, "endlink_past_active")
+    record.end_date = local_today() - timedelta(days=1)
+    db_async.add(record)
+    await db_async.commit()
+    admin = await _dept_admin(db_async, origin)
+    with pytest.raises(AuthorizationError):
+        await _status_update(db_async, admin, user, EmploymentStatus.INACTIVE)
+
+
+async def test_organisation_wide_admin_may_set_end_date_for_global_link_holder(
+    db_async: AsyncSession,
+) -> None:
+    from src.utils.timezones import local_today
+
+    origin, user, record = await _link_holder(db_async, "endlink_orgwide")
+    admin = await _hr_admin(
+        db_async, scope=RoleAssignmentScope.ALL, departments=[origin]
+    )
+    await _end_update(db_async, admin, user, end_date=local_today() + timedelta(days=5))
+    await db_async.refresh(record)
+    assert record.end_date == local_today() + timedelta(days=5)

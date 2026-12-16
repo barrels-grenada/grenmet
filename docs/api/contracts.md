@@ -3127,9 +3127,12 @@ updates it in place (`200`, same `id`); otherwise `409`.
 replacement that supersedes the observation (`supersedes_id`); the old row
 becomes `superseded` and stays listed (the UI shows it struck through). `409` when
 it is rejected or already superseded. Accepting a replacement of an hour already
-sent to WIS2 sends a correction (`ObservationSend.is_correction`; the email is
-marked `CORRECTION` with a `CCA` line). `POST .../validate-synop` also takes an
-optional `observed_at` to run the same time check. `.../publish` (WIS2) answers
+sent to WIS2 sends a correction (`ObservationSend.is_correction`; the email
+subject starts `COR` and the text carries the BBB indicator, `CCA` for the first
+correction, `CCB` for the next, as `ObservationSend.correction_indicator`). Each
+correction is audited on both rows (`correct`). `POST .../validate-synop` also takes an
+optional `observed_at` to run the same time check, and `is_correction` to get
+`expected_metar` with the `COR` modifier. `.../publish` (WIS2) answers
 `409` unless the observation is `accepted`; `.../email` also answers `409` unless the
 observation is `accepted` (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true; false lets a validated
 draft be emailed). Every decision and review

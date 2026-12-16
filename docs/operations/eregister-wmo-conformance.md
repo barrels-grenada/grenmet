@@ -159,15 +159,24 @@ through unchanged.
 - When the superseded observation was already queued or sent to WIS2, accepting
   the correction queues the corrected file: the publish gate hands the station
   hour over to the correction, the send row is flagged `correction` and the
-  email is marked `CORRECTION` with a `CCA` line (the TAC correction indicator
-  of the bulletin header).
+  email subject starts `COR` and its text carries the BBB indicator line.
+- **COR labelling (owner decision, 16 Dec 2026, #4107).** A corrected observation
+  is labelled `COR`, as in WMO/ICAO practice: the METAR/SPECI report modifier
+  (`METAR COR TGPY ...`; `POST /observations/validate-synop` with
+  `is_correction` returns the expected METAR with it) and, where a bulletin
+  heading exists, the BBB indicator `CCA` for the first correction, `CCB` for the
+  next, up to `CCZ` (`corrections.bbb_indicator`; WMO-No. 386). The sequence is the
+  number of rows the correction replaces. The send log keeps it as
+  `correction_indicator` (API `ObservationSend`) and the email shows it. The
+  original row is kept (`superseded`, linked by `supersedes_id`) and each
+  correction is audited on both rows (`correct`).
 - **Gap (open).** The csv2bufr template `Surface-RA-IV-100` has no correction
-  or update-sequence column, so the CSV itself cannot carry the flag and the
+  or update-sequence column, so the CSV and BUFR cannot carry the flag and the
   corrected file reuses the original file name. TODO: confirm with GMS and
-  wis2box how a corrected BUFR must be marked (BUFR section 1 update sequence
-  number, or a `CCA` bulletin header) and whether wis2box overwrites or
-  republishes a file with the same name; until then the correction is flagged
-  only in the send log and the email.
+  wis2box whether a corrected BUFR is marked by the BUFR section 1 update
+  sequence number or a `CCA` bulletin header, and whether wis2box overwrites or
+  republishes a file with the same name; until then the correction is flagged in
+  the send log (`correction`, `correction_indicator`) and the email.
 - One live observation exists per station, time and kind; re-keying the same
   hour updates the observer's own unsent draft instead of adding a row.
 - Open point for GMS: WMO-No. 306 rounds a wind direction ending in 5 degrees to

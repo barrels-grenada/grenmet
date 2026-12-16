@@ -1,6 +1,7 @@
 import { readPublicEnv } from "@barrelsgd/ui/lib/public-env";
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
+import { usableCapDeskUrl } from "@/lib/cap-desk-paths";
 
 export const env = createEnv({
   server: {
@@ -85,6 +86,6 @@ export const env = createEnv({
 });
 
 /** Where the retired /cap pages and every CAP link in this portal point. */
-export function getCapDeskUrl(): string {
-  return env.CAP_DESK_URL;
+export function getCapDeskUrl(): string | undefined {
+  return usableCapDeskUrl(env.CAP_DESK_URL, env.NODE_ENV);
 }

@@ -12,7 +12,7 @@ import {
   getAuthConfig,
   getSessionCookieName,
 } from "@/lib/auth-config";
-import { capDeskDestination } from "@/lib/cap-desk-paths";
+import { capDeskDestination, isCapPortalPath } from "@/lib/cap-desk-paths";
 import { env, getCapDeskUrl } from "@/lib/env";
 
 /** Request header the proxy sets so server layouts know where to return to. */
@@ -136,6 +136,17 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   if (desk) {
     desk.search = search;
     return NextResponse.redirect(desk, 307);
+  }
+  // No usable desk address (unset in production): the pages are gone, so say so
+  // rather than redirect to localhost or ask for sign-in.
+  if (isCapPortalPath(path)) {
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+    });
   }
 
   // Runtime routing only: FastAPI validates cookies and CSRF. This avoids

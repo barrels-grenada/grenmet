@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { capDeskDestination, capDeskHref } from "./cap-desk-paths";
+import {
+  capDeskDestination,
+  capDeskHref,
+  usableCapDeskUrl,
+} from "./cap-desk-paths";
 
 const DESK = "https://cap.test/desk";
 const ALERT_ID = "7f3c2a1e-9b4d-4c8e-8a2f-1d2e3f4a5b6c";
@@ -129,5 +133,30 @@ describe("capDeskHref", () => {
 
   it("leaves non-cap links untouched even with a desk URL", () => {
     expect(capDeskHref("/wxproducts/alerts", DESK)).toBe("/wxproducts/alerts");
+  });
+});
+
+describe("usableCapDeskUrl", () => {
+  it.each(["http://localhost:3010/desk", "http://127.0.0.1:3010/desk"])(
+    "drops the localhost default %s outside development",
+    (url) => {
+      expect(usableCapDeskUrl(url, "production")).toBeUndefined();
+      expect(usableCapDeskUrl(url, "test")).toBeUndefined();
+    }
+  );
+
+  it("keeps the localhost default in development", () => {
+    expect(usableCapDeskUrl("http://localhost:3010/desk", "development")).toBe(
+      "http://localhost:3010/desk"
+    );
+  });
+
+  it("keeps a real desk address in production", () => {
+    expect(usableCapDeskUrl("https://cap.barrels.gd/desk", "production")).toBe(
+      "https://cap.barrels.gd/desk"
+    );
+    expect(
+      usableCapDeskUrl("https://localhost.example.com/desk", "production")
+    ).toBe("https://localhost.example.com/desk");
   });
 });

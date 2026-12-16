@@ -17,8 +17,11 @@ vi.mock("@/lib/auth-config", () => ({
 // startAppSignIn is server-only; the proxy test runs in node, not the RSC layer.
 vi.mock("server-only", () => ({}));
 
+const desk = vi.hoisted(() => ({
+  url: "https://cap.test/desk/" as string | undefined,
+}));
 vi.mock("@/lib/env", () => ({
-  getCapDeskUrl: () => "https://cap.test/desk/",
+  getCapDeskUrl: () => desk.url,
   env: {
     NODE_ENV: "test",
     NEXT_PUBLIC_SENTRY_DSN: undefined,
@@ -153,6 +156,20 @@ describe("retired /cap pages redirect to the CAP desk (#2277)", () => {
     expect(response.headers.get("location")).toBe(
       `${CAP_ORIGIN}/desk/audit${query}`
     );
+  });
+
+  it("answers 404, never a redirect to localhost, when no desk URL is set", () => {
+    desk.url = undefined;
+    try {
+      for (const signedIn of [false, true]) {
+        const response = proxy(adminRequest("/cap/profiles", signedIn));
+        expect(response.status).toBe(404);
+        expect(response.headers.get("location")).toBeNull();
+      }
+      expect(proxy(adminRequest("/capture")).status).not.toBe(404);
+    } finally {
+      desk.url = "https://cap.test/desk/";
+    }
   });
 
   it("redirects a signed-in visitor the same way", () => {

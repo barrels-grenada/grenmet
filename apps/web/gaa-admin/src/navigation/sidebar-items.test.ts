@@ -34,6 +34,7 @@ describe("sidebar visibility", () => {
       "wxwatch",
       "forecasts",
       "climate-data",
+      "quality-metrics",
     ]) {
       expect(shown).toContain(id);
     }

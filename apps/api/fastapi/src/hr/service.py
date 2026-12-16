@@ -13,6 +13,7 @@ from src.auth.assignments import (
     end_assignments_for_employment,
     has_organisation_wide_hr_authority,
     holds_live_organisation_wide_assignment,
+    legacy_link_role_ids_ended_by_employment_end,
 )
 from src.auth.models import (
     Role,
@@ -49,7 +50,6 @@ from .exceptions import (
     HRValidationError,
 )
 from .models import (
-    ApprovalAuthority,
     Department,
     EmploymentRecord,
     EmploymentStatus,
@@ -65,7 +65,6 @@ from .models import (
 )
 from .schemas import (
     AddressPublic,
-    ApprovalAuthorityPublic,
     DepartmentCreate,
     DepartmentPublic,
     DepartmentUpdate,
@@ -437,33 +436,6 @@ async def _get_or_create_roster_preference(
     return preference
 
 
-async def _get_or_create_approval_authority(
-    session: AsyncSession, user_id: uuid.UUID
-) -> ApprovalAuthority:
-    result = await session.execute(
-        select(ApprovalAuthority).where(ApprovalAuthority.user_id == user_id)
-    )
-    authority = result.scalars().first()
-    if authority:
-        return authority
-    try:
-        async with session.begin_nested():
-            authority = ApprovalAuthority(user_id=user_id)
-            session.add(authority)
-            await session.flush()
-    except IntegrityError:
-        result = await session.execute(
-            select(ApprovalAuthority).where(ApprovalAuthority.user_id == user_id)
-        )
-        authority = result.scalars().first()
-        if authority is None:
-            raise
-        return authority
-    await session.commit()
-    await session.refresh(authority)
-    return authority
-
-
 async def _get_employment_record(
     session: AsyncSession, user_id: uuid.UUID, *, for_update: bool = False
 ) -> EmploymentRecord | None:
@@ -480,7 +452,6 @@ async def _build_profile_response(
     profile: UserProfile,
     address: UserAddress,
     roster_preference: RosterPreference,
-    approval_authority: ApprovalAuthority,
 ) -> UserProfilePublic:
     employment_record = await _get_employment_record(session=session, user_id=user.id)
     department = (
@@ -626,12 +597,6 @@ async def _build_profile_response(
             balances=leave_balances,
             unverified_carry_over={row.leave_type: row.days for row in carry_over},
         ),
-        approval_authority=ApprovalAuthorityPublic(
-            can_approve_leave=approval_authority.can_approve_leave,
-            can_approve_shift_swap=approval_authority.can_approve_shift_swap,
-            can_approve_timesheets=approval_authority.can_approve_timesheets,
-            can_approve_absentee_reports=approval_authority.can_approve_absentee_reports,
-        ),
         audit=ProfileAuditPublic(
             created_at=profile.created_at,
             created_by=profile.created_by,
@@ -648,16 +613,12 @@ async def read_profile_for_user(
     roster_preference = await _get_or_create_roster_preference(
         session=session, user_id=current_user.id
     )
-    approval_authority = await _get_or_create_approval_authority(
-        session=session, user_id=current_user.id
-    )
     return await _build_profile_response(
         session=session,
         user=current_user,
         profile=profile,
         address=address,
         roster_preference=roster_preference,
-        approval_authority=approval_authority,
     )
 
 
@@ -1068,13 +1029,30 @@ async def update_employment_for_user(
         # A status change pauses (INACTIVE) or ends (any change, reinstatement
         # included) the person's organisation-wide roles, so it needs the same
         # authority as a transfer (#3352).
+        # Plain global ``user_role`` links are organisation-wide as well: they stop
+        # working while the record is not live and work again on reinstatement, so a
+        # change that flips liveness is refused to a department admin too (#3627).
+        liveness_flips = status_changed and (
+            (employment.status == EmploymentStatus.ACTIVE)
+            != (employment_update.status == EmploymentStatus.ACTIVE)
+        )
         if (
             status_changed
             and not organisation_wide
-            and await holds_live_organisation_wide_assignment(
-                session,
-                user_id=target_user_id,
-                organisation_id=employment.organisation_id,
+            and (
+                await holds_live_organisation_wide_assignment(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                )
+                or (
+                    liveness_flips
+                    and bool(
+                        await legacy_link_role_ids_ended_by_employment_end(
+                            session, user_id=target_user_id
+                        )
+                    )
+                )
             )
         ):
             raise HRPermissionDeniedError(
@@ -1083,13 +1061,22 @@ async def update_employment_for_user(
         # Setting, moving or clearing an end date changes when the person's roles
         # end, so it needs the same authority as a transfer when they hold
         # organisation-wide roles (#794, #797). Clearing one is covered too.
+        # Plain global links stop and return with liveness, so any end-date edit
+        # (past, future or clearing) is refused the same way (#3627).
         if (
             end_date_changed
             and not organisation_wide
-            and await holds_live_organisation_wide_assignment(
-                session,
-                user_id=target_user_id,
-                organisation_id=employment.organisation_id,
+            and (
+                await holds_live_organisation_wide_assignment(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                )
+                or bool(
+                    await legacy_link_role_ids_ended_by_employment_end(
+                        session, user_id=target_user_id
+                    )
+                )
             )
         ):
             raise HRPermissionDeniedError(

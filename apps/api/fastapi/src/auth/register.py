@@ -93,6 +93,11 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef(
+            "auth.access_reviews.decide",
+            "Retain or revoke a staff role assignment in an access review (needs two-step sign-in; revoking also needs a fresh step-up)",
+            risk="elevated",
+        ),
+        PermissionDef(
             "auth.permissions.create",
             "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)",
             risk="elevated",

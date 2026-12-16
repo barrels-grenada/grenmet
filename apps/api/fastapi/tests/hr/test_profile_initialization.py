@@ -12,7 +12,6 @@ from src.audit.models import AuditEntry
 from src.database import engine
 from src.hr import service
 from src.hr.models import (
-    ApprovalAuthority,
     RosterPreference,
     UserAddress,
     UserProfile,
@@ -20,12 +19,10 @@ from src.hr.models import (
 from tests.factories import make_user
 
 
-@pytest.mark.parametrize(
-    "record_type", [UserProfile, UserAddress, RosterPreference, ApprovalAuthority]
-)
+@pytest.mark.parametrize("record_type", [UserProfile, UserAddress, RosterPreference])
 async def test_profile_read_survives_concurrent_record_creation(
     db_async: AsyncSession,
-    record_type: type[UserProfile | UserAddress | RosterPreference | ApprovalAuthority],
+    record_type: type[UserProfile | UserAddress | RosterPreference],
 ) -> None:
     user = await make_user(db_async)
     user_id = user.id
@@ -53,7 +50,7 @@ async def test_profile_read_survives_concurrent_record_creation(
     assert raced
     assert profile.id == user_id
     assert profile.identity.email == user.email
-    for model in (UserProfile, UserAddress, RosterPreference, ApprovalAuthority):
+    for model in (UserProfile, UserAddress, RosterPreference):
         rows = await db_async.scalars(select(model).where(model.user_id == user_id))
         assert len(rows.all()) == 1
 
@@ -73,7 +70,6 @@ async def test_profile_initialization_preserves_create_history(
         )
     ).all()
     assert sorted((row.record_type, row.action) for row in entries) == [
-        ("approval_authority", "create"),
         ("user_address", "create"),
         ("user_profile", "create"),
     ]

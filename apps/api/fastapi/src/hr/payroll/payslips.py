@@ -286,6 +286,7 @@ async def period_payslips(
         session, actor, period.organisation_id, access.READ_AMOUNTS
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     return list(
         (
             await session.execute(select(Payslip).where(Payslip.period_id == period.id))
@@ -298,7 +299,8 @@ async def readable_payslip(
 ) -> Payslip:
     """Own payslip with hr.payroll.read.self, or any with organisation-wide amounts.
 
-    Both need a session that passed two-step verification.
+    Both need a session that passed two-step verification; reading someone else's
+    also needs a fresh step-up (#3934).
     """
     from src.auth.policy import has_permission
 
@@ -318,6 +320,7 @@ async def readable_payslip(
         except AppException:
             pass
         else:
+            await access.require_step_up(session, actor, token)
             return payslip
     raise NotFoundError("Payslip not found")
 
@@ -460,6 +463,7 @@ async def _issued(
         session, actor, period.organisation_id, access.EXPORT
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     if period.issue_approved_at is None:
         raise AppException("Approve the period for issue first", 409)
     slips = list(

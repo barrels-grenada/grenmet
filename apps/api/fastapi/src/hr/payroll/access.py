@@ -168,6 +168,17 @@ async def require_mfa(session: AsyncSession, actor: User, token: str) -> None:
     )
 
 
+async def require_step_up(session: AsyncSession, actor: User, token: str) -> None:
+    """A fresh step-up on top of two-step sign-in, for reading other people's pay.
+
+    Called after the permission check, so a person without the key is refused as
+    before and never asked to step up for something they could not see (#3934)."""
+    from src.auth import step_up
+    from src.dependencies import _token_app
+
+    await step_up.require_step_up(session, actor, token, app_key=_token_app(token))
+
+
 async def period_approvers(session: AsyncSession, period: PayPeriod) -> set[uuid.UUID]:
     """Everyone who approved this period, across ALL of its workflow instances.
 

@@ -112,6 +112,10 @@ class SynopValidationRequest(BaseModel):
         default=None,
         description="When given, the keyed day and hour must match this UTC time.",
     )
+    is_correction: bool = Field(
+        default=False,
+        description="True when the entry corrects an earlier one: `expected_metar` then carries the `COR` modifier.",
+    )
 
 
 class SynopValidationIssue(BaseModel):
@@ -602,6 +606,13 @@ class ObservationSend(BaseModel):
     queued_at: UtcDateTime
     sent_at: UtcDateTime | None = None
     is_correction: bool = False
+    correction_indicator: str | None = Field(
+        default=None,
+        description=(
+            "BBB indicator of a corrected send: `CCA` for the first correction of "
+            "a report, `CCB` for the next (WMO-No. 386). Null for an original."
+        ),
+    )
 
 
 class ObservationSendList(BaseModel):
@@ -623,6 +634,35 @@ class WmoDeliveries(BaseModel):
     on_time_minutes: int
     days: list[WmoDeliveryDay] = Field(description="Oldest first, ending today (UTC).")
     source_note: str
+
+
+QmsMetricStatus = Literal["met", "not_met", "unmeasured"]
+
+
+class QmsMetric(BaseModel):
+    """One GMS quality target and what the system could measure against it."""
+
+    key: str
+    label: str
+    target_percent: float = Field(description="The target; the measure must reach it.")
+    value_percent: float | None = Field(
+        description="Measured percent, rounded down to two places; null when unmeasured."
+    )
+    status: QmsMetricStatus
+    numerator: int | None = Field(description="Hours that met the measure.")
+    denominator: int | None = Field(description="Hours counted.")
+    scope: str = Field(description="Exactly what is counted, and what is not.")
+    unmeasured_reason: str | None = Field(
+        description="Why value_percent is null; null when measured."
+    )
+
+
+class QmsMetrics(BaseModel):
+    station_id: str
+    start: CalendarDate = Field(description="First UTC day, inclusive.")
+    end: CalendarDate = Field(description="Last UTC day, inclusive.")
+    generated_at: UtcDateTime
+    metrics: list[QmsMetric]
 
 
 class SendObservationBody(RootModel[SendObservationRequest | None]):

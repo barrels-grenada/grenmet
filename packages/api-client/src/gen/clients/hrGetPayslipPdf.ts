@@ -26,7 +26,7 @@ type HrGetPayslipPdfResponses = {
 
 /**
  * `GET /api/v1/hr/payroll/payslips/{payslip_id}/pdf`
- * @description Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification. Rate limited per user. Sent private and never cached or sniffed.
+ * @description Rendered by WeasyPrint from the frozen snapshot after its SHA-256 is checked. Own payslip with hr.payroll.read.self, or organisation-wide hr.payroll.read.amounts; both need two-step verification, and someone else's payslip also needs a fresh step-up. Rate limited per user. Sent private and never cached or sniffed.
  * @summary Download a payslip PDF
  */
 export function hrGetPayslipPdf<ThrowOnError extends boolean = true>(

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Any
 from uuid import UUID, uuid4
@@ -28,9 +28,11 @@ from . import (
     derive,
     entries,
     export,
+    gate,
     metar,
     public,
     qc,
+    qms,
     registry,
     rules,
     sends,
@@ -49,6 +51,7 @@ from .schemas import (
     PublicMonthSummaryResponse,
     QcDecisionBody,
     QcDecisionRequest,
+    QmsMetrics,
     RegisterObservationCorrection,
     RegisterObservationCreate,
     RegisterObservationList,
@@ -229,7 +232,7 @@ async def list_register_observations(
     "/observations/validate-synop",
     response_model=SynopValidationResponse,
     summary="Validate a SYNOP observation",
-    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies; a METAR typed in `metar_text` is compared with it (warnings on that field).",
+    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field).",
     responses={**REGISTER_RESPONSES},
 )
 async def validate_synop_observation(
@@ -268,6 +271,7 @@ async def validate_synop_observation(
                     register, body.workbook.station_id
                 ),
                 want=want,
+                correction=body.is_correction,
             )
         ),
     )
@@ -371,6 +375,14 @@ async def correct_register_observation(
         station_id=str(saved["station_id"]),
         observed_at=saved["observed_at"],
         superseded_id=observation_id,
+    )
+    await qc.audit_correction(
+        app_session,
+        user=user,
+        original_id=observation_id,
+        correction=saved,
+        reason=body.reason,
+        sequence=len(await gate.ancestors(session, UUID(str(saved["id"])))),
     )
     return _read(saved)
 
@@ -783,6 +795,73 @@ async def get_wmo_deliveries(
             for item in figures
         ],
         source_note=SOURCE_NOTE,
+    )
+
+
+@router.get(
+    "/org/qms-metrics",
+    response_model=QmsMetrics,
+    summary="GMS quality targets measured from the register",
+    description=(
+        "For a range of UTC days (`start` to `end`, inclusive, at most 366, default "
+        "the last 30), the GMS quality targets with their value: SYNOP of station "
+        "78958 sent on time, and archive completeness of its hourly SYNOP. A target "
+        "the system keeps no record of has a null value and its reason. Read-only; "
+        "needs `eregister.qms.read`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.qms.read`"},
+        422: {"model": ApiError, "description": "Invalid range"},
+    },
+)
+async def get_qms_metrics(
+    user: BrowserUser,
+    session: SessionDep,
+    register: RegisterSession,
+    response: Response,
+    start: Annotated[
+        date | None, Query(ge=qms.EARLIEST_DAY, description="First UTC day")
+    ] = None,
+    end: Annotated[
+        date | None,
+        Query(ge=qms.EARLIEST_DAY, description="Last UTC day, inclusive"),
+    ] = None,
+) -> QmsMetrics:
+    """GMS quality targets for a UTC day range.
+
+    Under ``/org`` for the audience (ADR-0025) but not organisation-scoped: the key
+    is global and there is one GMS register, so there is no ``OrgContext``, like
+    every other eRegister route.
+    """
+    require_permission(current_user=user, permission_key="eregister.qms.read")
+    response.headers["Cache-Control"] = "private, no-store"
+    now = datetime.now(UTC)
+    last = end or now.date()
+    first = start or last - timedelta(days=deliveries.DEFAULT_DAYS - 1)
+    if first > last or (last - first).days + 1 > qms.MAX_DAYS:
+        raise AppException(
+            f"Choose a range of 1 to {qms.MAX_DAYS} days, start before end", 422
+        )
+    if first > now.date():
+        raise AppException("The range starts in the future", 422)
+    last = min(last, now.date())
+    rows = await deliveries.sent_rows(
+        session, station_id=qms.STATION_ID, first=first, last=last
+    )
+    archived = await qms.archived_hours(
+        register, station_id=qms.STATION_ID, first=first, last=last
+    )
+    return QmsMetrics(
+        station_id=qms.STATION_ID,
+        start=first,
+        end=last,
+        generated_at=now,
+        metrics=[
+            qms.products_on_time(rows, now=now, first=first, last=last),
+            qms.archive_completeness(archived, now=now, first=first, last=last),
+            *qms.unmeasured_targets(),
+        ],
     )
 
 

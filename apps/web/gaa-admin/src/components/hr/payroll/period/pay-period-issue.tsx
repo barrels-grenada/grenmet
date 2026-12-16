@@ -2,7 +2,11 @@ import "server-only";
 import { hrGetPayPeriod, hrGetPayPeriodSummary } from "@barrelsgd/api-client";
 import { loadPayroll } from "../load-payroll";
 import type { PayrollAccess } from "../payroll-access";
-import { PayrollMfaRequired, PayrollNoAccess } from "../payroll-states";
+import {
+  PayrollMfaRequired,
+  PayrollNoAccess,
+  PayrollStepUpRequired,
+} from "../payroll-states";
 import { PayPeriodIssueView } from "./pay-period-issue-view";
 
 /** Server section: loads the summary and period, then renders the issue view. */
@@ -23,6 +27,9 @@ export async function PayPeriodIssue({
     loadPayroll((client) => hrGetPayPeriod({ client, path }).unwrap()),
     loadPayroll((client) => hrGetPayPeriodSummary({ client, path }).unwrap()),
   ]);
+  if (summary.state === "step_up" || detail.state === "step_up") {
+    return <PayrollStepUpRequired what="The pay summary" />;
+  }
   if (summary.state === "mfa" || detail.state === "mfa") {
     return (
       <PayrollMfaRequired securityUrl={securityUrl} what="The pay summary" />

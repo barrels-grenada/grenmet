@@ -66,6 +66,10 @@ DOMAIN = Domain(
             "eregister.observations.export",
             "Download register observations as CSV or JSON for a date range (no observer initials)",
         ),
+        PermissionDef(
+            "eregister.qms.read",
+            "Read the GMS quality targets measured from the register (QMS metrics)",
+        ),
     ),
     # Its feed in the staff freshness report (monitoring imports no eRegister code).
     registrations=(

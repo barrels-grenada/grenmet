@@ -24,6 +24,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 const BASE = "http://localhost";
 const MFA_TEXT = /Two-step verification is needed for this/u;
 const AMOUNT_TEXT = /2,500\.00/u;
+const SIX_DIGIT_TEXT = /6-digit/u;
+const NOT_RIGHT_TEXT = /not right/u;
 const API = `${BASE}/api/v1/hr/payroll`;
 const SECURITY = "https://auth.example/security";
 const MFA_DETAIL =
@@ -156,6 +158,46 @@ describe("PayRatesView states", () => {
         .getByRole("link", { name: "Open account security" })
         .getAttribute("href")
     ).toBe(SECURITY);
+  });
+
+  it("shows the code form, and never money, for a read that needs a step-up", async () => {
+    let body: unknown;
+    server.use(
+      http.post(
+        `${BASE}/api/v1/auth/sessions/me/step-up`,
+        async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json({
+            step_up_verified_at: "2026-12-16T10:00:00Z",
+            expires_at: "2026-12-16T10:10:00Z",
+          });
+        }
+      )
+    );
+    renderView(ALL, data({ basicPay: { state: "step_up" } }));
+    expect(screen.queryByText(AMOUNT_TEXT)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Authenticator code"), {
+      target: { value: "123 456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
+    expect(body).toEqual({ code: "123456" });
+  });
+
+  it("explains a wrong code and sends nothing for a malformed one", async () => {
+    server.use(
+      http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ detail: "Invalid" }, { status: 400 })
+      )
+    );
+    renderView(ALL, data({ rates: { state: "step_up" } }));
+    const input = screen.getByLabelText("Authenticator code");
+    fireEvent.change(input, { target: { value: "12ab" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    expect(screen.getByText(SIX_DIGIT_TEXT)).toBeTruthy();
+    fireEvent.change(input, { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() => expect(screen.getByText(NOT_RIGHT_TEXT)).toBeTruthy());
   });
 
   it("shows saved basic pay in XCD and the provisional rate badge", () => {

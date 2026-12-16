@@ -583,6 +583,8 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     # Data exports (#2906): GMS leads only; everyone else needs a grant.
     ("gms-lead", "wxproducts.products.export"),
     ("gms-lead", "eregister.observations.export"),
+    # QMS metrics: GMS leads only; everyone else needs a grant.
+    ("gms-lead", "eregister.qms.read"),
 )
 
 

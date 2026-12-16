@@ -1395,8 +1395,17 @@ async def test_correction_after_wis2_is_sent_again_marked_as_a_correction(
     )
     assert [str(r["observation_id"]) for r in holders] == [replacement["id"]]
     mails = (await db_async.scalars(select(OutboundEmail))).all()
-    assert any("CORRECTION" in mail.subject for mail in mails)
+    assert any(mail.subject.startswith("COR SYNOP") for mail in mails)
     assert any(m.html and "CCA" in m.html for m in mails)
+    assert {s["correction_indicator"] for s in wis2 + email} == {"CCA"}
+    stored = (
+        await db_async.scalars(
+            select(ERegisterSend).where(ERegisterSend.target == "wis2")
+        )
+    ).all()
+    assert [
+        r.detail["correction_indicator"] for r in stored if r.detail.get("correction")
+    ] == ["CCA"]
     # The same hour cannot be sent a second time as a plain publish.
     assert (await client.post(publish_url(replacement["id"]))).status_code == 409
 
@@ -2934,3 +2943,70 @@ async def test_send_whose_mail_record_expired_settles_as_unknown(db_async) -> No
     assert await _sends._settle_email(db_async, whole) is True
     assert whole.status == _sends.STATUS_SENT
     await db_async.rollback()
+
+
+async def test_every_correction_is_audited_and_the_original_is_kept(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, user = send_client
+    original = await save(client)
+    fixed_body = {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+    fixed = await client.post(
+        qc_url(original, "correct"),
+        json={"body": fixed_body, "reason": "typo in air temp"},
+    )
+    assert fixed.status_code == 201, fixed.text
+    replacement = fixed.json()["id"]
+    # The original row is still there, unchanged apart from its state.
+    rows = await register_rows(
+        "SELECT id, state, body FROM register_observations WHERE id = :i", i=original
+    )
+    assert rows[0]["state"] == "superseded"
+    assert rows[0]["body"]["air_temp"] == FULL_ROW["air_temp"]
+    entries = (
+        await db_async.scalars(select(AuditEntry).where(AuditEntry.action == "correct"))
+    ).all()
+    assert {e.entity_id for e in entries} == {original, replacement}
+    assert {e.actor_user_id for e in entries} == {user.id}
+    by_entity = {
+        e.entity_id: {c["field"]: c["new"] for c in e.changes} for e in entries
+    }
+    assert by_entity[original]["state"] == "superseded"
+    assert by_entity[original]["superseded_by"] == replacement
+    assert by_entity[replacement]["supersedes_id"] == original
+    assert by_entity[replacement]["reason"] == "typo in air temp"
+    assert by_entity[replacement]["correction_indicator"] == "CCA"
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_second_correction_is_marked_ccb(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    original = await save(client)
+    assert (await client.post(qc_url(original, "accept"))).status_code == 200
+    await publisher.process_due_publications(
+        session=db_async, config=sends.wis2box_settings
+    )
+    first = (
+        await client.post(
+            qc_url(original, "correct"),
+            json={
+                "body": {**FULL_ROW, "air_temp": "0290", "source": "eregister-workbook"}
+            },
+        )
+    ).json()["id"]
+    assert (await client.post(qc_url(first, "accept"))).status_code == 200
+    second = (
+        await client.post(
+            qc_url(first, "correct"),
+            json={
+                "body": {**FULL_ROW, "air_temp": "0291", "source": "eregister-workbook"}
+            },
+        )
+    ).json()["id"]
+    assert (await client.post(qc_url(second, "accept"))).status_code == 200
+    sent = (await client.get(qc_url(second, "sends"))).json()["sends"]
+    assert {s["correction_indicator"] for s in sent} == {"CCB"}
+    mails = (await db_async.scalars(select(OutboundEmail))).all()
+    assert any(m.html and "CCB" in m.html for m in mails)

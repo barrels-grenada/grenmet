@@ -5,7 +5,6 @@
 
 import * as z from "zod";
 import { addressPublicSchema } from "./addressPublicSchema.js";
-import { approvalAuthorityPublicSchema } from "./approvalAuthorityPublicSchema.js";
 import { emergencyContactPublicSchema } from "./emergencyContactPublicSchema.js";
 import { employmentPublicSchema } from "./employmentPublicSchema.js";
 import { hrRolePublicSchema } from "./hrRolePublicSchema.js";
@@ -59,12 +58,6 @@ export const userProfilePublicSchema = z.object({
    * LeavePublic
    */
   leave: leavePublicSchema,
-  /**
-   * ApprovalAuthorityPublic
-   * Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed.
-   * @deprecated
-   */
-  approval_authority: approvalAuthorityPublicSchema,
   /**
    * ProfileAuditPublic
    */

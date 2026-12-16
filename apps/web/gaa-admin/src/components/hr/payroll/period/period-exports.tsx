@@ -26,9 +26,11 @@ export function PeriodExports({
 }) {
   const bank = useHrExportBankTransferCsv();
   const gl = useHrExportGlJournalCsv();
-  const [problem, setProblem] = useState<{ text: string; mfa: boolean } | null>(
-    null
-  );
+  const [problem, setProblem] = useState<{
+    text: string;
+    mfa: boolean;
+    stepUp: boolean;
+  } | null>(null);
   const busy = bank.isPending || gl.isPending;
 
   async function save(kind: "bank" | "gl") {
@@ -47,7 +49,11 @@ export function PeriodExports({
       const failure = describePayrollFailure(error);
       if (failure.kind === "unexpected")
         reportError(error, "hr-payroll-export");
-      setProblem({ text: failure.message, mfa: failure.kind === "mfa" });
+      setProblem({
+        text: failure.message,
+        mfa: failure.kind === "mfa",
+        stepUp: failure.kind === "step_up",
+      });
     }
   }
 
@@ -77,7 +83,10 @@ export function PeriodExports({
         </Button>
       </div>
       {problem ? (
-        <PayrollProblem securityUrl={problem.mfa ? securityUrl : undefined}>
+        <PayrollProblem
+          securityUrl={problem.mfa ? securityUrl : undefined}
+          stepUp={problem.stepUp}
+        >
           {problem.text}
         </PayrollProblem>
       ) : null}

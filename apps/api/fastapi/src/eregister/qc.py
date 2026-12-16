@@ -39,7 +39,18 @@ from src.exceptions import AppException, AppValidationError, AuthorizationError
 from src.utils.datetime import utc_now
 from src.utils.text import clean_reason
 
-from . import bufr, encodings, entries, gate, iwxxm, metar, sends, stations, transitions
+from . import (
+    bufr,
+    corrections,
+    encodings,
+    entries,
+    gate,
+    iwxxm,
+    metar,
+    sends,
+    stations,
+    transitions,
+)
 from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
 from .public import GRENADA_OFFSET
 from .schemas import RegisterObservationRead
@@ -109,6 +120,40 @@ async def _audit(
         changes=changes,
     )
     await app_session.commit()
+
+
+async def audit_correction(
+    app_session: AsyncSession,
+    *,
+    user: User,
+    original_id: UUID,
+    correction: dict[str, Any],
+    reason: str | None,
+    sequence: int,
+) -> None:
+    """Audit a saved correction on both rows (the original is kept, never edited)."""
+    correction_id = UUID(str(correction["id"]))
+    await _audit(
+        app_session,
+        user=user,
+        observation_id=original_id,
+        action="correct",
+        changes={
+            "state": (None, "superseded"),
+            "superseded_by": (None, str(correction_id)),
+        },
+    )
+    await _audit(
+        app_session,
+        user=user,
+        observation_id=correction_id,
+        action="correct",
+        changes={
+            "supersedes_id": (None, str(original_id)),
+            "reason": (None, (reason or "").strip() or None),
+            "correction_indicator": (None, corrections.bbb_indicator(sequence)),
+        },
+    )
 
 
 _STORE_ENCODINGS = text(

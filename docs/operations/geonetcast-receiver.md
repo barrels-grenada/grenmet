@@ -119,14 +119,14 @@ Nothing breaks if you do this in any order, because the API accepts
 `WXWATCH_INGEST_TOKEN` on `receiver-alerts` until `WXWATCH_RECEIVER_TOKEN` is set.
 
 1. Make a token: `openssl rand -hex 32`.
-2. Server: set `WXWATCH_RECEIVER_TOKEN` in the API environment and restart the API.
-   **Staging and production wait:** `render-env.py` rewrites both envs on each
-   deploy and would drop it, so do this only on a hand-managed API (local or
-   devcontainer) until
-   the owner-merge follow-up to `deploy.yml` and `render-env.py` lands.
+2. Server: add `WXWATCH_RECEIVER_TOKEN` as a secret to the staging and the
+   production GitHub environments (the same value or one each), then deploy.
+   `deploy.yml` passes it to `render-env.py`, which keeps it on every deploy. On a
+   hand-managed API (local or devcontainer) set it in the API environment and
+   restart the API instead.
    From this moment the ingest token no longer opens `receiver-alerts`, so finish
    step 3 straight away or the stall alert is silent (the unit still fails).
-3. Receiver PC: write `/etc/gnc-collector/check-env` (mode 600, owner root) with
+3. Receiver PC (after the deploy): write `/etc/gnc-collector/check-env` (mode 600, owner root) with
    `WXWATCH_API_URL` and `WXWATCH_RECEIVER_TOKEN=<token>`, then copy the updated
    `gnc-collector-check.service` to `/etc/systemd/system/` and run
    `systemctl daemon-reload`. Test with a tiny `--max-age-minutes`.

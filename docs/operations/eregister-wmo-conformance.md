@@ -7,9 +7,9 @@
 What the eRegister (SYNOP workbook) and the aviation composer (METAR, SPECI,
 TAF) check against WMO-No. 306 (Manual on Codes, Vol. I.1 and I.2) and ICAO
 Annex 3 / WMO-No. 49 Vol. II. Code: `apps/api/fastapi/src/eregister/rules.py`
-(SYNOP), `apps/api/fastapi/src/wxproducts/aviation_rules.py` (METAR/SPECI/TAF).
+(SYNOP), `apps/api/fastapi/src/aviation_reports/aviation_rules.py` (METAR/SPECI/TAF).
 Tests: `tests/test_eregister_validation.py`, `tests/test_eregister_public.py`,
-`tests/wxproducts/test_aviation_rules.py`, and gaa-admin
+`tests/aviation_reports/test_aviation_rules.py`, and gaa-admin
 `eregister-metar.test.ts`, `eregister-readings.test.ts`.
 
 Severity: `error` is a code violation (SYNOP: blocks saving); `warning` is
@@ -159,15 +159,24 @@ through unchanged.
 - When the superseded observation was already queued or sent to WIS2, accepting
   the correction queues the corrected file: the publish gate hands the station
   hour over to the correction, the send row is flagged `correction` and the
-  email is marked `CORRECTION` with a `CCA` line (the TAC correction indicator
-  of the bulletin header).
+  email subject starts `COR` and its text carries the BBB indicator line.
+- **COR labelling (owner decision, 16 Dec 2026, #4107).** A corrected observation
+  is labelled `COR`, as in WMO/ICAO practice: the METAR/SPECI report modifier
+  (`METAR COR TGPY ...`; `POST /observations/validate-synop` with
+  `is_correction` returns the expected METAR with it) and, where a bulletin
+  heading exists, the BBB indicator `CCA` for the first correction, `CCB` for the
+  next, up to `CCZ` (`corrections.bbb_indicator`; WMO-No. 386). The sequence is the
+  number of rows the correction replaces. The send log keeps it as
+  `correction_indicator` (API `ObservationSend`) and the email shows it. The
+  original row is kept (`superseded`, linked by `supersedes_id`) and each
+  correction is audited on both rows (`correct`).
 - **Gap (open).** The csv2bufr template `Surface-RA-IV-100` has no correction
-  or update-sequence column, so the CSV itself cannot carry the flag and the
+  or update-sequence column, so the CSV and BUFR cannot carry the flag and the
   corrected file reuses the original file name. TODO: confirm with GMS and
-  wis2box how a corrected BUFR must be marked (BUFR section 1 update sequence
-  number, or a `CCA` bulletin header) and whether wis2box overwrites or
-  republishes a file with the same name; until then the correction is flagged
-  only in the send log and the email.
+  wis2box whether a corrected BUFR is marked by the BUFR section 1 update
+  sequence number or a `CCA` bulletin header, and whether wis2box overwrites or
+  republishes a file with the same name; until then the correction is flagged in
+  the send log (`correction`, `correction_indicator`) and the email.
 - One live observation exists per station, time and kind; re-keying the same
   hour updates the observer's own unsent draft instead of adding a row.
 - Open point for GMS: WMO-No. 306 rounds a wind direction ending in 5 degrees to
@@ -208,7 +217,7 @@ The register builds the METAR the observation implies (`expected_metar` in the v
 | Temperature, dew point | Whole degrees, 0.5 rounds up; observed below zero but rounded to zero is written M00 (00 also accepted). The dew point is the decoded value, so a 2 9UUU humidity group gives the calculated dew point |
 | QNH | Whole hPa, rounded down |
 
-The token parser here duplicates some of `wxproducts/aviation_rules.py` (wind, visibility, cloud and temperature groups); it is kept separate because it compares values with the observation rather than checking coding grammar, and the two should be merged later. The aerodrome identifier is fixed to TGPY.
+The token parser here duplicates some of `aviation_reports/aviation_rules.py` (wind, visibility, cloud and temperature groups); it is kept separate because it compares values with the observation rather than checking coding grammar, and the two should be merged later. The aerodrome identifier is fixed to TGPY.
 
 ## METAR / SPECI (FM 15/16), `POST /api/v1/wxproducts/aviation/drafts/validate`
 
@@ -252,7 +261,7 @@ skipped rather than guessed.
 Not covered: half-period limits for TEMPO, maximum/minimum temperature windows
 against the validity, aerodrome-specific criteria (wind through runway limits,
 minimum-sector altitude for CAVOK), and national remarks. The change criteria
-and SPECI comparison live in `wxproducts/aviation_changes.py`; the thresholds
+and SPECI comparison live in `aviation_reports/aviation_changes.py`; the thresholds
 are Annex 3 values written from memory of the 2020s editions, so confirm them
 against the edition GMS works to.
 

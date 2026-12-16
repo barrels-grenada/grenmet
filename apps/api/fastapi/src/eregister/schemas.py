@@ -636,6 +636,35 @@ class WmoDeliveries(BaseModel):
     source_note: str
 
 
+QmsMetricStatus = Literal["met", "not_met", "unmeasured"]
+
+
+class QmsMetric(BaseModel):
+    """One GMS quality target and what the system could measure against it."""
+
+    key: str
+    label: str
+    target_percent: float = Field(description="The target; the measure must reach it.")
+    value_percent: float | None = Field(
+        description="Measured percent, rounded down to two places; null when unmeasured."
+    )
+    status: QmsMetricStatus
+    numerator: int | None = Field(description="Hours that met the measure.")
+    denominator: int | None = Field(description="Hours counted.")
+    scope: str = Field(description="Exactly what is counted, and what is not.")
+    unmeasured_reason: str | None = Field(
+        description="Why value_percent is null; null when measured."
+    )
+
+
+class QmsMetrics(BaseModel):
+    station_id: str
+    start: CalendarDate = Field(description="First UTC day, inclusive.")
+    end: CalendarDate = Field(description="Last UTC day, inclusive.")
+    generated_at: UtcDateTime
+    metrics: list[QmsMetric]
+
+
 class SendObservationBody(RootModel[SendObservationRequest | None]):
     """Optional send options. An absent body and null are both accepted."""
 

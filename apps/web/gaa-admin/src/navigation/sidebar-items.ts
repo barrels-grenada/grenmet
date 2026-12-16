@@ -218,6 +218,12 @@ const allSidebarItems: NavGroup[] = [
         url: "/climate",
         icon: Thermometer,
       },
+      {
+        id: "quality-metrics",
+        title: "Quality metrics",
+        url: "/quality-metrics",
+        icon: Gauge,
+      },
     ],
   },
   {

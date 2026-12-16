@@ -1181,7 +1181,7 @@ Configure `WXWATCH_DATABASE_URL` in the FastAPI environment with access to the s
 | `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY` | wis2box MinIO endpoint and credentials; the bucket defaults to `WIS2BOX_S3_BUCKET=wis2box-incoming` |
 | `WIS2BOX_TOPIC_HIERARCHY` | Object key prefix; must equal the wis2box dataset topic (default `origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop`) |
 | `WIS2BOX_WIGOS_ID` | Station WIGOS identifier (default `0-20000-0-78958`); only this station can be published |
-| `WIS2BOX_STATION_LATITUDE`, `WIS2BOX_STATION_LONGITUDE`, `WIS2BOX_STATION_HEIGHT_M`, `WIS2BOX_BAROMETER_HEIGHT_M`, `WIS2BOX_THERMOMETER_HEIGHT_M`, `WIS2BOX_ANEMOMETER_HEIGHT_M` | Station metadata for the CSV (MBIA defaults: 12.0042, -61.7862, 12.0 m, 13.7 m, 1.7 m, 10.0 m) |
+| `WIS2BOX_STATION_LATITUDE`, `WIS2BOX_STATION_LONGITUDE`, `WIS2BOX_STATION_HEIGHT_M`, `WIS2BOX_BAROMETER_HEIGHT_M`, `WIS2BOX_THERMOMETER_HEIGHT_M`, `WIS2BOX_ANEMOMETER_HEIGHT_M` | Station metadata for the CSV (MBIA defaults: 12.0042, -61.7862, 12.0 m, 12.2 m, 1.7 m, 10.0 m) |
 | `WIS2BOX_MAX_ATTEMPTS` | Transfer attempts before the send is marked failed (default 5, backoff 1 min doubling to 1 h) |
 
 With none of the drop variables set, publish answers 409 "WIS2 publication is not configured". Grant the `eregister.send` permission (role `eregister-sender`) to people allowed to send, and `eregister.qc` (role `eregister-qc`, which also carries `eregister.send`) to the duty or senior forecasters who accept observations.

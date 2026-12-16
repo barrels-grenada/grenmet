@@ -21,7 +21,7 @@ from .exceptions import SecondPersonError, TafNotFoundError, WarningConflictErro
 from .models import Taf, TafMessageType, TafStatus
 from .schemas import MAX_LEAD, PAST_TOLERANCE
 from .schemas_taf import MIN_VALIDITY, TafCreate, TafForecast, TafUpdate
-from .service import naive_utc
+from .service import naive_utc, second_person_required
 from .taf_schedule import require_amendment_validity, require_routine_validity
 
 
@@ -204,7 +204,11 @@ async def check_taf(
         if revision != taf.revision:
             raise WarningConflictError("The draft changed since you read it")
         await _require_schedule(session, organisation_id, taf)
-    transitions.check_taf(taf, actor_id=actor.id)
+    transitions.check_taf(
+        taf,
+        actor_id=actor.id,
+        require_second_person=await second_person_required(session, organisation_id),
+    )
     await session.flush()
     return taf
 
@@ -229,7 +233,11 @@ async def issue_taf(
             if superseded.status != TafStatus.ISSUED.value:
                 raise WarningConflictError("The TAF this amends is no longer issued")
             _require_not_ended(superseded)
-    transitions.issue_taf(taf, actor_id=actor.id)
+    transitions.issue_taf(
+        taf,
+        actor_id=actor.id,
+        require_second_person=await second_person_required(session, organisation_id),
+    )
     if superseded is not None:
         transitions.supersede_taf(superseded)
         taf.delta = delta_against(superseded, taf)

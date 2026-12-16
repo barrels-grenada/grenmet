@@ -111,9 +111,6 @@ class AviationWarning(Base):
             "status <> 'draft' OR (checked_by IS NULL AND issued_by IS NULL)",
             name="draft_unsigned",
         ),
-        sa.CheckConstraint(
-            "issued_by IS NULL OR issued_by <> checked_by", name="two_person"
-        ),
         sa.UniqueConstraint(
             "organisation_id",
             "aerodrome",
@@ -260,9 +257,6 @@ class Taf(Base):
             name="draft_unsigned",
         ),
         sa.CheckConstraint(
-            "issued_by IS NULL OR issued_by <> checked_by", name="two_person"
-        ),
-        sa.CheckConstraint(
             "message_type = 'CNL' OR status NOT IN ('checked', 'issued', 'superseded', 'cancelled') OR checked_by IS NOT NULL",
             name="checked_signed",
         ),
@@ -315,4 +309,24 @@ class Taf(Base):
     #: The text as issued, kept.
     issued_text: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class AviationSettings(Base):
+    """One row per organisation, made on first change (#4115). Absent means every
+    default: the second-person rule is off. Datetimes are naive UTC."""
+
+    __tablename__ = "settings"
+    __table_args__ = ({"schema": SCHEMA},)
+
+    organisation_id: Mapped[str] = mapped_column(
+        String(100),
+        ForeignKey("org.organisation.id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    #: When true, the drafter never checks and the checker never issues.
+    require_second_person: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
+    updated_by: Mapped[uuid.UUID | None]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)

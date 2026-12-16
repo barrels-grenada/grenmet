@@ -116,6 +116,12 @@ DOMAIN = Domain(
             entitlement=_ENTITLEMENT,
         ),
         PermissionDef(
+            "aviationmet.settings.manage",
+            "Aviation met: turn the organisation's second-person check and issue rule on or off",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
             "aviationmet.team.manage",
             "Give organisation members aviation met roles you hold yourself",
             binding="organisation",

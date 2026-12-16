@@ -130,6 +130,7 @@
       "/api/v1/auth/users/me/terms",
       "/api/v1/auth/users/me/username",
       "/api/v1/aviationmet/org/access/me",
+      "/api/v1/aviationmet/org/settings",
       "/api/v1/aviationmet/org/tafs",
       "/api/v1/aviationmet/org/warnings",
       "/api/v1/billing/customers",

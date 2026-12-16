@@ -192,6 +192,14 @@
       "audit_reads": false,
       "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
     },
+    "aviationmet.settings.manage": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: turn the organisation's second-person check and issue rule on or off"
+    },
     "aviationmet.tafs.amend": {
       "binding": "organisation",
       "entitlement": "aviationmet",

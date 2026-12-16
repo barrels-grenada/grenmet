@@ -7,7 +7,7 @@ nothing is excluded.
 
 from src.audit import registry
 
-from .models import AviationWarning, Taf, Transmission
+from .models import AviationSettings, AviationWarning, Taf, Transmission
 
 SUBJECT = "platform_organisation"
 
@@ -17,6 +17,7 @@ def register() -> None:
         (AviationWarning, "aviationmet_warning", "Aviation warning"),
         (Taf, "aviationmet_taf", "TAF message"),
         (Transmission, "aviationmet_transmission", "Warning transmission"),
+        (AviationSettings, "aviationmet_settings", "Aviation met settings"),
     ):
         registry.track(
             model,

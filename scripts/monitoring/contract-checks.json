@@ -102,6 +102,7 @@
       "/api/cap/active-map",
       "/api/cap/alerts",
       "/api/cap/alerts.geojson",
+      "/api/cap/event-icons",
       "/api/cap/latest-active",
       "/api/cap/past",
       "/api/cap/rss.xml",

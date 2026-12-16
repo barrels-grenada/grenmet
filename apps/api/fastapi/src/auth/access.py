@@ -250,6 +250,10 @@ async def _require_revoke_step_up(
         return
     from src.auth import step_up
 
+    if not actor.is_superuser:
+        # ``require_step_up_on_console`` skips anyone who is not a superuser, so a
+        # holder of the decide key would revoke with no step-up at all (#3424 B3).
+        await step_up.require_step_up(session, actor, token)
     await step_up.require_step_up_on_console(session, actor, token)
     await step_up.require_step_up_for_console_roles(
         session, actor, token, role_ids=[role_id]

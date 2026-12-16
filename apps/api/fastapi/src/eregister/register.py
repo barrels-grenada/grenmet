@@ -68,7 +68,11 @@ DOMAIN = Domain(
         ),
     ),
     # Its feed in the staff freshness report (monitoring imports no eRegister code).
-    registrations=("src.eregister.monitoring_feed",),
+    registrations=(
+        "src.eregister.monitoring_feed",
+        # Approved MBIA days for forecast verification (#4102).
+        "src.eregister.verification_source",
+    ),
     # Imported at worker startup so a broken publisher stops the worker early.
     worker_modules=("src.eregister.publisher",),
     jobs=(

@@ -74,7 +74,7 @@ export interface NavGroup {
 // surface) sit ungrouped up top, then "Products" (every forecaster-facing
 // product and composer), then "Services" (Climate & Data), then station
 // "Operations".
-export const sidebarItems: NavGroup[] = [
+const allSidebarItems: NavGroup[] = [
   {
     id: 1,
     items: [
@@ -296,6 +296,37 @@ export const sidebarItems: NavGroup[] = [
     ],
   },
 ];
+
+/**
+ * Items hidden from the sidebar (and the search dialog, which reads it) while
+ * the owner's focus is GMS-only (15 Dec 2026). The entries above stay as they
+ * are; delete an id from this list to bring its item back.
+ */
+export const HIDDEN_SIDEBAR_ITEM_IDS: ReadonlySet<string> = new Set([
+  "calendar",
+  "hr",
+  "bus",
+  "janitor",
+  "stores",
+  "it-tickets",
+  "resources",
+  "docs",
+]);
+
+/** Drops hidden items, and any group left with no items. */
+export function visibleSidebarGroups(
+  groups: readonly NavGroup[],
+  hidden: ReadonlySet<string> = HIDDEN_SIDEBAR_ITEM_IDS
+): NavGroup[] {
+  return groups.flatMap((group) => {
+    const items = group.items.filter((item) => !hidden.has(item.id));
+    return items.length > 0 ? [{ ...group, items }] : [];
+  });
+}
+
+export const sidebarItems: NavGroup[] = visibleSidebarGroups(allSidebarItems);
+
+export { allSidebarItems };
 
 export function sidebarItemsForCapDesk(
   deskUrl: string | undefined

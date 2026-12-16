@@ -21,9 +21,9 @@ import {
 } from "@/lib/cap-alerts";
 import {
   isComing,
-  NAV_SECTIONS,
   type NavFeature,
   type NavSection,
+  PUBLIC_NAV_SECTIONS,
 } from "@/lib/nav-sections";
 import { cn } from "@/lib/utils";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
@@ -230,7 +230,7 @@ export function DesktopNav({ alerts, anchor, green }: DesktopNavProps) {
   return (
     <NavigationMenuPrimitive.Root aria-label="Main" className="hidden lg:block">
       <NavigationMenuPrimitive.List className="flex items-center">
-        {NAV_SECTIONS.map((section) => {
+        {PUBLIC_NAV_SECTIONS.map((section) => {
           const current =
             pathname === section.href ||
             pathname.startsWith(`${section.href}/`);

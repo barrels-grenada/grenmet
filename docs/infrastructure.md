@@ -99,7 +99,7 @@ Deployment requires FastAPI liveness and the health checks for every routed web 
 
 ### Weather stack on marcus100
 
-SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (owner decision 15 Dec 2026, #4083; not yet running). Both bind loopback only and the tunnel connects locally. Run the local checks first, then the public ones; steps in [weather-marcus100](operations/weather-marcus100.md).
+SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (owner decision 15 Dec 2026, #4083). Both are running on staging (`surface.staging.barrels.gd`, `wis2box.staging.barrels.gd`), served from the marcus100 home server through the tunnel; the production names below are not live yet. Both bind loopback only and the tunnel connects locally. Run the local checks first, then the public ones; steps in [weather-marcus100](operations/weather-marcus100.md).
 
 | Service | Local check | Public check | Expected |
 | --- | --- | --- | --- |
@@ -108,7 +108,7 @@ SURFACE and a local wis2box run on the home server behind a Cloudflare Tunnel (o
 | wis2box Elasticsearch | `docker inspect -f '{{.State.Health.Status}}' elasticsearch` | none | `healthy` |
 | Memory | `docker stats --no-stream` | none | every service under its cap (about 3.1 GiB in total) |
 
-Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are used during bring-up.
+Staging names `surface.staging.barrels.gd` and `wis2box.staging.barrels.gd` are the running staging copies.
 
 ### Staging browser gate on the Pages hosts
 

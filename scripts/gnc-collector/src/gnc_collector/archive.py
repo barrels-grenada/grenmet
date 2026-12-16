@@ -60,13 +60,14 @@ def require_https(name: str, url: str) -> None:
 
 
 class ArchiveClient:
-    def __init__(self, base_url: str, token: str) -> None:
+    def __init__(
+        self, base_url: str, token: str, token_name: str = "WXWATCH_INGEST_TOKEN"
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         require_https("WXWATCH_API_URL", self.base_url)
         if len(token) < 32:
             raise ConfigurationError(
-                "WXWATCH_INGEST_TOKEN must contain at least 32 characters"
-                " and match FastAPI"
+                f"{token_name} must contain at least 32 characters and match FastAPI"
             )
         self.token = token
         self.opener = build_opener(NoRedirect())
@@ -169,3 +170,16 @@ def client_from_env(environ: Mapping[str, str] = os.environ) -> ArchiveClient:
         environ.get("WXWATCH_API_URL", "http://127.0.0.1:8000/api/v1/wxwatch"),
         environ.get("WXWATCH_INGEST_TOKEN", ""),
     )
+
+
+def receiver_client_from_env(environ: Mapping[str, str] = os.environ) -> ArchiveClient:
+    """Client for the stall check: the receiver-only token, never the ingest one.
+
+    Falls back to WXWATCH_INGEST_TOKEN only while the receiver token is unset,
+    so a receiver PC keeps alerting until the new token is rolled out.
+    """
+    url = environ.get("WXWATCH_API_URL", "http://127.0.0.1:8000/api/v1/wxwatch")
+    receiver = environ.get("WXWATCH_RECEIVER_TOKEN", "")
+    if receiver:
+        return ArchiveClient(url, receiver, "WXWATCH_RECEIVER_TOKEN")
+    return ArchiveClient(url, environ.get("WXWATCH_INGEST_TOKEN", ""))

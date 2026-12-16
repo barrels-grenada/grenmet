@@ -102,13 +102,36 @@ storage, so the receiver never needs to accept connections for it.
    read that folder). `gnc-collector check --input-dir <folder>` prints the newest file
    per band and exits 1 if either band has not arrived for `--max-age-minutes`
    (default 45). A stalled receiver then shows in `systemctl --failed` and the
-   journal. The unit also reads `/etc/gnc-collector/env` and, when the check
-   fails, posts to `POST /api/v1/wxwatch/receiver-alerts` (outbound HTTPS, same
-   token). The API raises the `wxwatch.receiver_stalled` notification to the
+   journal. The unit reads only `/etc/gnc-collector/check-env` (mode 600, owned
+   by root: `WXWATCH_API_URL` and `WXWATCH_RECEIVER_TOKEN`) and, when the check
+   fails, posts to `POST /api/v1/wxwatch/receiver-alerts` (outbound HTTPS). That
+   token opens this route and nothing else, so a leak of `check-env` cannot
+   write to the archive (the PC still holds the collector env, so a full PC
+   compromise is not covered). The API raises the `wxwatch.receiver_stalled` notification to the
    `cap-admin` and `management` roles by default (an admin changes the roles in
    notification settings; the organisation is `WXWATCH_ALERT_ORGANISATION_ID`),
    at most once every six hours while the stall lasts. If the post fails the
    check still exits 1 and the journal says `could not alert the archive API`.
+
+### Rolling out the receiver token (#4142)
+
+Nothing breaks if you do this in any order, because the API accepts
+`WXWATCH_INGEST_TOKEN` on `receiver-alerts` until `WXWATCH_RECEIVER_TOKEN` is set.
+
+1. Make a token: `openssl rand -hex 32`.
+2. Server: set `WXWATCH_RECEIVER_TOKEN` in the API environment and restart the API.
+   **Staging and production wait:** `render-env.py` rewrites both envs on each
+   deploy and would drop it, so do this only on a hand-managed API (local or
+   devcontainer) until
+   the owner-merge follow-up to `deploy.yml` and `render-env.py` lands.
+   From this moment the ingest token no longer opens `receiver-alerts`, so finish
+   step 3 straight away or the stall alert is silent (the unit still fails).
+3. Receiver PC: write `/etc/gnc-collector/check-env` (mode 600, owner root) with
+   `WXWATCH_API_URL` and `WXWATCH_RECEIVER_TOKEN=<token>`, then copy the updated
+   `gnc-collector-check.service` to `/etc/systemd/system/` and run
+   `systemctl daemon-reload`. Test with a tiny `--max-age-minutes`.
+4. The check unit no longer loads `/etc/gnc-collector/env`, so the ingest token and
+   `STORAGE_*` keys stay with the collector unit only.
 
 ## Housekeeping
 

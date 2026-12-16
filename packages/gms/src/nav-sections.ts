@@ -974,6 +974,27 @@ export function isComing(link: NavLink): boolean {
   return Boolean(link.planned || link.coming);
 }
 
+/**
+ * The sections the public menus (desktop mega menu, mobile drawer) render:
+ * every Coming or planned link is hidden, and a group or section left empty
+ * goes with them. The pages and routes stay; the sitemap, breadcrumbs, search
+ * and CMS link picker keep reading the full `NAV_SECTIONS`.
+ */
+export function visibleNavSections(
+  sections: readonly NavSection[]
+): NavSection[] {
+  return sections.flatMap((section) => {
+    const groups = section.groups.flatMap((group) => {
+      const links = group.links.filter((link) => !isComing(link));
+      return links.length > 0 ? [{ ...group, links }] : [];
+    });
+    return groups.length > 0 ? [{ ...section, groups }] : [];
+  });
+}
+
+export const PUBLIC_NAV_SECTIONS: NavSection[] =
+  visibleNavSections(NAV_SECTIONS);
+
 /** Every planned (not yet built) link, keyed by path, with its section. */
 export function plannedPage(
   path: string

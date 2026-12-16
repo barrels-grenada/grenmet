@@ -374,3 +374,4 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `WXWATCH_LOCAL_ASSET_ROOTS` | api: wxwatch | no | no | computed |
 | `WXWATCH_LOCAL_IMAGES_DIR` | api: wxwatch | no | no | unset |
 | `WXWATCH_NHC_ROOT` | api: wxwatch | no | no | unset |
+| `WXWATCH_RECEIVER_TOKEN` | api: wxwatch | yes | no | hidden (secret) |

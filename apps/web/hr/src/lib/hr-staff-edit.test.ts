@@ -110,7 +110,7 @@ describe("changeEmploymentStatus", () => {
 });
 
 describe("moveStaff", () => {
-  it("changes the grade in the same department and keeps the rest of the record", async () => {
+  it("sends only the department, grade and supervisor, so other facts are never overwritten", async () => {
     reply("put", URL_PUT, () => HttpResponse.json({ message: "ok" }));
     const outcome = await moveStaff("tok-1", ORG, RECORD, {
       departmentId: "dep-1",
@@ -118,15 +118,11 @@ describe("moveStaff", () => {
     });
     expect(outcome).toEqual({ ok: true, value: { message: "Grade saved." } });
     expect(tokens).toEqual(["Bearer tok-1"]);
-    expect(bodies[0]).toMatchObject({
+    expect(bodies[0]).toEqual({
       organisation_id: ORG,
       department_id: "dep-1",
       grade_id: "grade-2",
       supervisor_id: SUPERVISOR,
-      employee_number: "E-100",
-      employment_type: "FULL_TIME",
-      start_date: "2019-03-04",
-      service_details_source: "Personnel file, 2019",
     });
   });
 

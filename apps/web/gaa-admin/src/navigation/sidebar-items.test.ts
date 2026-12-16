@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import {
+  allSidebarItems,
+  HIDDEN_SIDEBAR_ITEM_IDS,
+  sidebarItems,
+  visibleSidebarGroups,
+} from "./sidebar-items";
+
+const ids = (groups: typeof sidebarItems) =>
+  groups.flatMap((group) => group.items.map((item) => item.id));
+
+describe("sidebar visibility", () => {
+  it("hides the non-GMS items from the sidebar", () => {
+    const shown = ids(sidebarItems);
+    for (const id of [
+      "calendar",
+      "hr",
+      "bus",
+      "janitor",
+      "stores",
+      "it-tickets",
+      "resources",
+      "docs",
+    ]) {
+      expect(shown).not.toContain(id);
+    }
+  });
+
+  it("keeps the GMS items", () => {
+    const shown = ids(sidebarItems);
+    for (const id of [
+      "home",
+      "eregister",
+      "wxwatch",
+      "forecasts",
+      "cap-composer",
+      "cap-administration",
+      "climate-data",
+    ]) {
+      expect(shown).toContain(id);
+    }
+  });
+
+  it("drops a group left empty and keeps the hidden items defined", () => {
+    expect(sidebarItems.some((group) => group.label === "Operations")).toBe(
+      false
+    );
+    expect(ids(allSidebarItems)).toEqual(
+      expect.arrayContaining([...HIDDEN_SIDEBAR_ITEM_IDS])
+    );
+  });
+
+  it("shows everything when nothing is hidden", () => {
+    expect(visibleSidebarGroups(allSidebarItems, new Set())).toEqual(
+      allSidebarItems
+    );
+  });
+});

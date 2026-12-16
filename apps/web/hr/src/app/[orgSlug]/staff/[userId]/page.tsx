@@ -1,4 +1,8 @@
-import type { GradeSetup, StaffRecord } from "@barrelsgd/api-client";
+import type {
+  DepartmentSetup,
+  GradeSetup,
+  StaffRecord,
+} from "@barrelsgd/api-client";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { NoAccess } from "@/components/no-access";
@@ -9,6 +13,7 @@ import {
 } from "@/components/organisation-page";
 import { StaffEdit } from "@/components/staff-edit";
 import { StaffFact, StaffStatusBadge } from "@/components/staff-status";
+import { loadSetupDepartments } from "@/lib/hr-setup";
 import {
   loadOrganisationGrades,
   loadStaffRecord,
@@ -80,9 +85,13 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
   );
   const member = load.ok ? load.record : undefined;
   // Grades feed the move form only; a failed read leaves that form out.
-  const grades = member
-    ? await loadOrganisationGrades(session.accessToken, organisation.id)
-    : undefined;
+  const [grades, departments] = member
+    ? await Promise.all([
+        loadOrganisationGrades(session.accessToken, organisation.id),
+        // Names for the grade list; a failed read leaves the grade labels alone.
+        loadSetupDepartments(session.accessToken, organisation.id),
+      ])
+    : [undefined, undefined];
 
   return (
     <OrganisationPage>
@@ -101,6 +110,7 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
         </h1>
       </header>
       <StaffRecordState
+        departments={departments?.ok ? departments.departments : []}
         grades={grades?.ok ? grades.grades : []}
         load={load}
         member={member}
@@ -111,11 +121,13 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
 }
 
 function StaffRecordState({
+  departments,
   grades,
   load,
   member,
   orgSlug,
 }: {
+  departments: DepartmentSetup[];
   grades: GradeSetup[];
   load: StaffRecordLoad;
   member: StaffRecord | undefined;
@@ -234,7 +246,12 @@ function StaffRecordState({
           />
         </dl>
       </section>
-      <StaffEdit grades={grades} member={member} orgSlug={orgSlug} />
+      <StaffEdit
+        departments={departments}
+        grades={grades}
+        member={member}
+        orgSlug={orgSlug}
+      />
     </>
   );
 }

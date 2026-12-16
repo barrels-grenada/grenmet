@@ -17,7 +17,7 @@ import {
   WithStatus,
 } from "@/components/with-alerts";
 import { alertsDisplayLevel, alertsSummary } from "@/lib/cap-alerts";
-import { isComing, NAV_SECTIONS } from "@/lib/nav-sections";
+import { isComing, PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
 import { cn } from "@/lib/utils";
 import { WARNING_LEVEL_SURFACE } from "@/lib/warning-level";
 
@@ -162,7 +162,7 @@ export function NavDrawer({
         {/* Nav body */}
         <nav aria-label="Site sections" className="flex-1 overflow-y-auto pb-9">
           <Accordion.Root>
-            {NAV_SECTIONS.map((section, i) => (
+            {PUBLIC_NAV_SECTIONS.map((section, i) => (
               <div key={section.label}>
                 <Accordion.Item value={section.label}>
                   <Accordion.Header className="flex">

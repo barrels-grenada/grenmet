@@ -209,3 +209,108 @@ class Transmission(Base):
     sent_at: Mapped[datetime] = mapped_column(default=utc_now)
     result: Mapped[str] = mapped_column(String(20))
     detail: Mapped[str | None] = mapped_column(String(300))
+
+
+class BriefingRecipient(str, Enum):
+    PILOT = "pilot"
+    AIRLINE = "airline"
+    ATC = "atc"
+    AIRPORT = "airport"
+    OTHER = "other"
+
+
+class BriefingChannel(str, Enum):
+    IN_PERSON = "in_person"
+    PHONE = "phone"
+    RADIO = "radio"
+    EMAIL = "email"
+
+
+class CoordinationDirection(str, Enum):
+    OUTBOUND = "outbound"
+    INBOUND = "inbound"
+
+
+def new_briefing_id() -> str:
+    return f"avb_{secrets.token_hex(8)}"
+
+
+def new_coordination_id() -> str:
+    return f"avc_{secrets.token_hex(8)}"
+
+
+class Briefing(Base):
+    """One formal aviation briefing (PANS-MET, GMS-AV-BRIEF): who was briefed, when
+    and a summary of what was said. Insert only; the database refuses UPDATE and
+    refuses DELETE until ``retain_until`` (two years after the briefing)."""
+
+    __tablename__ = "briefing"
+    __table_args__ = (
+        sa.CheckConstraint(
+            f"recipient_type IN ({_values(BriefingRecipient)})", name="recipient_type"
+        ),
+        sa.CheckConstraint(f"channel IN ({_values(BriefingChannel)})", name="channel"),
+        sa.CheckConstraint(
+            "aerodrome IS NULL OR char_length(aerodrome) = 4", name="aerodrome"
+        ),
+        sa.CheckConstraint("retain_until > briefed_at", name="retention"),
+        sa.Index("briefing_organisation_time_idx", "organisation_id", "briefed_at"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_briefing_id
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    recipient_type: Mapped[str] = mapped_column(String(20))
+    #: Who was briefed (a person or unit name); personal data, GMS-owned.
+    recipient_name: Mapped[str] = mapped_column(String(120))
+    aerodrome: Mapped[str | None] = mapped_column(String(4))
+    channel: Mapped[str] = mapped_column(String(20))
+    briefed_at: Mapped[datetime]
+    summary: Mapped[str] = mapped_column(Text)
+    briefed_by: Mapped[uuid.UUID]
+    retain_until: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class SigmetCoordination(Base):
+    """One coordination step on a SIGMET (with the ACC, adjacent MWO or the airport).
+    Insert only, with the same retention rule as ``briefing``."""
+
+    __tablename__ = "sigmet_coordination"
+    __table_args__ = (
+        sa.CheckConstraint(
+            f"direction IN ({_values(CoordinationDirection)})", name="direction"
+        ),
+        sa.CheckConstraint(f"channel IN ({_values(BriefingChannel)})", name="channel"),
+        sa.CheckConstraint("char_length(fir) = 4", name="fir"),
+        sa.CheckConstraint("retain_until > coordinated_at", name="retention"),
+        sa.Index(
+            "sigmet_coordination_organisation_time_idx",
+            "organisation_id",
+            "coordinated_at",
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_coordination_id
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    #: ICAO indicator of the flight information region (``TTZP``).
+    fir: Mapped[str] = mapped_column(String(4))
+    #: The SIGMET's own designator as the issuing office numbers it (``SIGMET 3``).
+    sigmet_ref: Mapped[str] = mapped_column(String(40))
+    counterpart: Mapped[str] = mapped_column(String(120))
+    direction: Mapped[str] = mapped_column(String(20))
+    channel: Mapped[str] = mapped_column(String(20))
+    coordinated_at: Mapped[datetime]
+    note: Mapped[str] = mapped_column(Text)
+    logged_by: Mapped[uuid.UUID]
+    retain_until: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)

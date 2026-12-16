@@ -192,6 +192,38 @@
       "audit_reads": false,
       "description": "Rename or re-describe a role definition in the admin console (needs two-step sign-in and a fresh step-up)"
     },
+    "aviationmet.briefings.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read the aviation briefing record"
+    },
+    "aviationmet.briefings.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: record an aviation briefing"
+    },
+    "aviationmet.sigmet_log.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read the SIGMET coordination log"
+    },
+    "aviationmet.sigmet_log.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: log a SIGMET coordination step"
+    },
     "aviationmet.team.manage": {
       "binding": "organisation",
       "entitlement": "aviationmet",

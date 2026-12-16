@@ -58,6 +58,8 @@ dependencies = [
     "limits>=5.8.0,<6.0.0",
     # Passkeys (ADR-0082): server side of WebAuthn registration and sign-in.
     "webauthn>=3.0.1,<4.0.0",
+    # IWXXM Schematron (XSLT 2.0 engine; free Home Edition, no licence key).
+    "saxonche>=13.1.1,<14.0.0",
 ]
 
 [dependency-groups]
@@ -96,6 +98,7 @@ exclude = ["venv", ".venv", "alembic"]
 # Third-party libraries that ship no type information (or, for gms_ingest, no
 # py.typed marker). Importing them is fine; state it once instead of per import.
 module = [
+    "saxonche.*",
     "asyncpg.*",
     "boto3",
     "cdsapi.*",

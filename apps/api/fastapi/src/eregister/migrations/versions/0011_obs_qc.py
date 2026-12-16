@@ -39,7 +39,7 @@ def upgrade() -> None:
             (spike_window IS NULL) = (spike_sigma IS NULL))
         )
     """)
-    op.execute(
+    op.execute(  # migration-safety: qc_limits is created empty in this migration
         "CREATE UNIQUE INDEX qc_limits_station_element_idx ON observations.qc_limits"
         " (coalesce(station_id, ''), element)"
     )

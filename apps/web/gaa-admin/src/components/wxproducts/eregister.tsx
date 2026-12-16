@@ -17,7 +17,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { useEregisterCan } from "./eregister-access";
+import { useEregisterCan, useRegisterAccess } from "./eregister-access";
 import { type StationSettings, withDerived } from "./eregister-derived";
 import { holdsValues } from "./eregister-held";
 import { REGISTER_KEYS, REGISTER_SECTIONS } from "./eregister-layout";
@@ -139,6 +139,7 @@ const REGISTER_DEFAULTS: Record<string, string> = Object.fromEntries(
 export function ERegister() {
   const sessionUser = useSessionUser();
   const can = useEregisterCan();
+  const canReadRegister = useRegisterAccess();
   const observer =
     sessionUser.full_name || sessionUser.email || "Signed-in user";
   const station = { ...STATION, observer };
@@ -778,6 +779,15 @@ export function ERegister() {
           >
             Month workbook
           </Button>
+          {canReadRegister ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/wxproducts/hourly/deliveries" />}
+              variant="outline"
+            >
+              WMO deliveries
+            </Button>
+          ) : null}
         </div>
       </div>
 

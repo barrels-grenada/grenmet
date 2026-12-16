@@ -4,14 +4,15 @@ The XML is built from the decoded values of the coded SYNOP (``rules.validate_sy
 and ``metar.expected``), not by re-parsing a TAC. It follows the WMO IWXXM schema
 2025-2, which implements ICAO Annex 3 Amendment 82, and is checked against the
 XSD bundle that ``scripts/fetch_iwxxm_schemas.py`` installs into ``iwxxm_xsd/2025-2``
-(gitignored; each file checked against ``iwxxm_schema_manifest.json``). Schematron is
-not run yet (it needs an XSLT 2.0 engine; see
-docs/operations/eregister-wmo-conformance.md).
+(gitignored; each file checked against ``iwxxm_schema_manifest.json``). The bundle's
+Schematron rules (``iwxxm_schematron.py``, SaxonC-HE) run after the XSD check.
 
 Storage contract (the register's ``iwxxm`` column): ``{"version", "xml", "valid",
 "errors", "note", "schematron"}``. ``valid`` means no gap was found and the XML passes
-the XSD; it is null when the schemas are not installed. It does not mean Schematron
-passed. Nothing here sends anything.
+the XSD and the Schematron rules; it is null when the schemas are not installed.
+``schematron`` is ``passed``, ``failed`` or ``not_run`` (no schemas, an XSD failure or an
+engine error, which is logged and added to ``errors``; a missing rules file is ``failed``). Nothing here sends
+anything.
 
 Gaps are never dropped silently: an element that cannot be encoded is written as a
 nil with a reason, and the gap is listed in ``errors``.
@@ -29,7 +30,7 @@ from typing import Any, Literal
 import xmlschema
 from defusedxml import ElementTree as safe_et
 
-from . import aerodromes, derive, encode, metar, rules
+from . import aerodromes, derive, encode, iwxxm_schematron, metar, rules
 from .schemas import SynopDecoded, SynopWorkbook
 
 logger = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ SCHEMA_ENTRY = SCHEMA_DIR / "IWXXM" / "iwxxm.xsd"
 SCHEMA_LOCATION = (
     f"{IWXXM_NAMESPACE} http://schemas.wmo.int/iwxxm/{IWXXM_VERSION}/iwxxm.xsd"
 )
-SCHEMATRON_STATUS = "not_run"
+SCHEMATRON_NOT_RUN = "not_run"
 SCHEMAS_MISSING_NOTE = (
     "IWXXM XSD schemas not installed; run `python -m scripts.fetch_iwxxm_schemas` "
     "in apps/api/fastapi. Validity is unknown until they are."
@@ -171,6 +172,8 @@ def preload_schema_in_background() -> threading.Thread | None:
         target=_load_schema, name="iwxxm-schema-preload", daemon=True
     )
     thread.start()
+    if iwxxm_schematron.rules_installed():
+        iwxxm_schematron.warm_in_background()
     return thread
 
 
@@ -435,7 +438,8 @@ def _observation(
     else:
         _sub(report, IWXXM_NAMESPACE, "qnh", str(want.qnh), uom="hPa")
     _surface_wind(report, want, gaps)
-    _visibility(report, metres, gaps)
+    if not cavok:  # WMO rule METAR_SPECI.MeteorologicalAerodromeObservation-1
+        _visibility(report, metres, gaps)
     if weather is not None:
         _href(
             _sub(report, IWXXM_NAMESPACE, "presentWeather"),
@@ -486,6 +490,25 @@ def schemas_installed() -> bool:
     return SCHEMA_ENTRY.is_file()
 
 
+def run_schematron(xml_text: str) -> tuple[str, list[str]]:
+    """Run the WMO Schematron rules; the status and the failures found.
+
+    A missing rules file or an engine failure is never a pass: it is reported as an
+    error, so the record is not valid.
+    """
+    if not iwxxm_schematron.rules_installed():
+        return "failed", [
+            "Schematron rules (IWXXM/rule/iwxxm.sch) are missing from the installed "
+            "schema bundle; run `python -m scripts.fetch_iwxxm_schemas`"
+        ]
+    try:
+        failures = iwxxm_schematron.schematron_errors(xml_text)
+    except Exception:
+        logger.exception("eRegister IWXXM Schematron run failed")
+        return SCHEMATRON_NOT_RUN, ["Schematron could not be run (see the API log)"]
+    return ("failed" if failures else "passed"), failures
+
+
 def stored_record(encoded: Encoded) -> dict[str, Any]:
     """The register's ``iwxxm`` value: the document, its verdict and every error found.
 
@@ -493,12 +516,17 @@ def stored_record(encoded: Encoded) -> dict[str, Any]:
     then null (unknown), or false when a gap is already known, and ``note`` says why.
     """
     errors = list(encoded.gaps)
+    schematron = SCHEMATRON_NOT_RUN
     xml_text: str | None = None
     note: str | None = None
     if encoded.xml is not None:
         xml_text = XML_DECLARATION + encoded.xml
         if schemas_installed():
-            errors.extend(schema_errors(xml_text))
+            xsd_found = schema_errors(xml_text)
+            errors.extend(xsd_found)
+            if not xsd_found:
+                schematron, schematron_found = run_schematron(xml_text)
+                errors.extend(schematron_found)
         else:
             note = SCHEMAS_MISSING_NOTE
     valid: bool | None
@@ -509,7 +537,7 @@ def stored_record(encoded: Encoded) -> dict[str, Any]:
         "valid": valid,
         "errors": errors,
         "note": note,
-        "schematron": SCHEMATRON_STATUS,
+        "schematron": schematron,
     }
 
 
@@ -521,7 +549,7 @@ def failed_record(message: str) -> dict[str, Any]:
         "valid": False,
         "errors": [message],
         "note": None,
-        "schematron": SCHEMATRON_STATUS,
+        "schematron": SCHEMATRON_NOT_RUN,
     }
 
 

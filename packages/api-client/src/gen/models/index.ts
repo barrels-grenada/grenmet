@@ -97,8 +97,6 @@ export type { AppPhoneCodeStartPropertiesChannelEnum } from "./AppPhoneCodeStart
 export { appPhoneCodeStartPropertiesChannelEnum } from "./AppPhoneCodeStartPropertiesChannelEnum.js";
 export type { AppPhoneCodeVerify } from "./AppPhoneCodeVerify.js";
 export type { AppPublic } from "./AppPublic.js";
-export type { ApprovalAuthorityPublic } from "./ApprovalAuthorityPublic.js";
-export type { ApprovalAuthorityUpdate } from "./ApprovalAuthorityUpdate.js";
 export type { ApprovalLine } from "./ApprovalLine.js";
 export type { AppSubscriptionChannel } from "./AppSubscriptionChannel.js";
 export { appSubscriptionChannel } from "./AppSubscriptionChannel.js";

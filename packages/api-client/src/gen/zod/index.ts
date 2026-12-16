@@ -149,8 +149,6 @@ export { appPhoneCodeStartPropertiesChannelEnumSchema } from "./appPhoneCodeStar
 export { appPhoneCodeStartSchema } from "./appPhoneCodeStartSchema.js";
 export { appPhoneCodeVerifySchema } from "./appPhoneCodeVerifySchema.js";
 export { appPublicSchema } from "./appPublicSchema.js";
-export { approvalAuthorityPublicSchema } from "./approvalAuthorityPublicSchema.js";
-export { approvalAuthorityUpdateSchema } from "./approvalAuthorityUpdateSchema.js";
 export { approvalLineSchema } from "./approvalLineSchema.js";
 export { appSubscriptionChannelSchema } from "./appSubscriptionChannelSchema.js";
 export { appSubscriptionCheckoutCreateSchema } from "./appSubscriptionCheckoutCreateSchema.js";

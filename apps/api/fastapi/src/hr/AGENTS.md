@@ -20,7 +20,6 @@ All tables live in the `hr` schema of the main database (main Alembic history).
 - **GMS duty roster for notifications:** `roster/duty.py` (`gms_duty_roster`) tells staff notifications who is on shift now in a GMS department (published or closed periods; work shifts only; a shift with no printed hours covers its day, one ending at or before its start ends the next day). It is installed into `notifications.gms` through `registrations` in `src/hr/register.py` (#2873). Tests: `tests/notifications/test_gms_sweeps.py`.
 - Permission keys (`roster.*`, `timesheet.*`, `leave.*`, `calendar.*`, …) are declared in `src/hr/register.py`; default roles stay in `src/auth/permissions.py`.
 
-- **`ApprovalAuthority.can_approve_*` flags are deprecated (#3244).** No approval reads them (permission keys and named approvers decide). Fields stay in the API marked `deprecated`; writes via `PATCH /hr/employment/{user_id}` `approval_authority` are accepted and ignored; no screen shows them. Test `tests/hr/test_approval_authority_deprecated.py` fails if any other module reads them. Column and fields are dropped after one release (owner approval).
 
 ## Adding a form module
 Follow `docs/hr/adding-a-form-module.md`; map paper forms with `docs/hr/forms-inventory.md`.

@@ -89,7 +89,7 @@ params. Delegate to `service`; never put business logic in the route.
 
 - `src/hr/register.py`: add `Mount("hr.<form>", "src.hr.<form>.router:router")` to `mounts`; add the same key to `MOUNT_ORDER` in `src/domains.py` where the route should appear in `openapi.json` (ADR-0031).
 - `src/hr/workflow/models.py`: add `WorkflowType.<FORM>`.
-- Approval gates are permission keys and named approvers (`workflow/`). Do not add a `can_approve_<form>` flag: `ApprovalAuthority` flags are deprecated and read by nothing (#3244).
+- Approval gates are permission keys and named approvers (`workflow/`). Do not add a `can_approve_<form>` flag: the `ApprovalAuthority` flags were read by nothing and are removed (#3244, #3257).
 - `src/hr/constants.py`: add `ERROR_<FORM>_NOT_FOUND` (+ any rule messages).
 - `src/model_registry.py`: add `"src.hr.<form>.models"` to `LEGACY_MODEL_MODULES`; `alembic/env.py` and the schema-drift test both read that list, so autogenerate sees the new tables.
 

@@ -1,7 +1,9 @@
+# cap-oet notice
+
 cap-oet
 Copyright (c) 2026 WMO RAF
 --------------------------------------------------------------------------------
-# Disclaimer
+## Disclaimer
 This is NOT an official or standardised set of icons for the OASIS Event Terms. No
 standards body -- OASIS, OCHA, WMO or any other -- has endorsed these mappings, and the
 choice of icon for each event code is a judgement call, not a specification.
@@ -31,7 +33,7 @@ Which license applies to what:
   * Icons listed in mapping.py::FA_SOURCED  ("fa:<name>")        -> CC BY 4.0 (below)
 
 --------------------------------------------------------------------------------
-# cap-oet code: MIT License (https://opensource.org/licenses/MIT)
+## cap-oet code: MIT License (https://opensource.org/licenses/MIT)
 In cap-oet, the MIT license applies to all non-icon files.
 
 Copyright (c) 2026 WMO RAF
@@ -60,7 +62,7 @@ United Nations Office for the Coordination of Humanitarian Affairs (OCHA)
 (Upstream also carries OCHA and Font Awesome icon licences. No icon is copied here,
 so those sections are left out; see the upstream LICENSE if icons are added later.)
 
-# OASIS Event Terms List (OET v1.2)
+## OASIS Event Terms List (OET v1.2)
 The event codes, terms, groupings and CAP categories in
 src/cap_oet/data/oet_v1_2.py are adapted from the OASIS Common Alerting Protocol
 Event Terms List, Version 1.2:

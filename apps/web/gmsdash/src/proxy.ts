@@ -104,7 +104,11 @@ function route(
     }
     return withCsp(startAppSignIn(getAuthConfig(), request));
   }
-  if (isPublicPath(pathname) || pathname === "/auth/logout") {
+  if (
+    isPublicPath(pathname) ||
+    pathname === "/auth/logout" ||
+    pathname === "/auth/logout-all"
+  ) {
     return next();
   }
   if (!request.cookies.get(env.GMSDASH_SESSION_COOKIE_NAME)?.value) {

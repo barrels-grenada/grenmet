@@ -39,9 +39,10 @@ entry, the Compose service, the Traefik route and the Cloudflare origin rule.
   address to `@barrelsgd/auth`.
 - Build: `pnpm --filter @barrelsgd/web-hr build:cf` needs no placeholder secret, unlike
   gaa-admin (`RESEND_API_KEY`); every server variable in `src/env.ts` has a default.
-- Observability is on, as gaa-admin. HR URLs carry organisation slugs and
-  `returnTo` paths, not names or emails. Check the Workers logs on staging before
-  attaching a production domain (step 4 below).
+- Observability is off in both environments, as in ops (#4272). Workers logs record
+  request URLs, and HR URLs and query strings carry the sign-in callback code, staff
+  names in the training search, clock site tokens and staff IDs. Do not turn it on
+  without a review of what the logs would hold.
 - The `/api/health` route answers `{"service":"web-hr","status":"ok"}`, and every other
   route without a session redirects to `/signin` (307).
 
@@ -64,11 +65,9 @@ entry, the Compose service, the Traefik route and the Cloudflare origin rule.
    `apps/web/hr` with `pnpm run deploy:cf -- --env staging`. Then create a Cloudflare
    Access application for `hr.staging.barrels.gd` (Zero Trust:
    https://one.dash.cloudflare.com/) before attaching the domain.
-4. Pre-cutover check on staging: open the Workers logs (Worker `hr-web-staging`,
-   Logs) after visiting the organisation pages, staff and roster, and confirm no
-   personal data (names, employee ids, HR details) appears in request URLs, query
-   strings or logged messages. If it does, set `"observability": { "enabled": false }`
-   for both environments in `wrangler.jsonc` before attaching a domain.
+4. Observability stays off (see Differences). Before attaching a domain, check on
+   staging that the Worker's dashboard shows no request logs, so nothing personal is
+   recorded. Confirm `wrangler.jsonc` has `"enabled": false` in both environments.
 5. Attach the custom domain `hr.staging.barrels.gd` to `hr-web-staging` (Worker, Settings,
    Domains and Routes). Check `/api/health`, `/signin`, signing in, the organisation
    picker and one organisation's staff page.

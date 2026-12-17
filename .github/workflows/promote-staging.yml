@@ -43,6 +43,30 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # A red Staging Smoke blocks the cut (owner, 17 Dec 2026): staging stays
+      # on the failing commit until its smoke is re-run green. To unblock when
+      # the fix has to ship through a promotion, set the repository variable
+      # PROMOTE_STAGING_SMOKE_GATE to "off" (remove it to restore the gate).
+      - name: Staging smoke gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SMOKE_GATE: ${{ vars.PROMOTE_STAGING_SMOKE_GATE }}
+        run: |
+          if [ "$SMOKE_GATE" = "off" ]; then
+            echo "Staging smoke gate is off (PROMOTE_STAGING_SMOKE_GATE=off)."
+            exit 0
+          fi
+          # Staging Smoke is a workflow_run run: it reports main as its branch.
+          conclusion=$(gh run list --workflow staging-smoke.yml --branch main \
+            --event workflow_run --status completed --limit 1 \
+            --json conclusion --jq '.[0].conclusion // "none"')
+          if [ "$conclusion" = "failure" ]; then
+            echo "::error::Promotion blocked: the latest Staging Smoke run failed. Fix it and re-run it green (gh run rerun <run> --failed), or set PROMOTE_STAGING_SMOKE_GATE=off to let a fix through."
+            exit 1
+          fi
+          echo "Latest completed Staging Smoke: ${conclusion}."
+
       # GITHUB_TOKEN cannot do this job: a PR it creates does not trigger the
       # CI workflows, so the staging ruleset's required checks would never run
       # and auto-merge would wait forever. A fine-grained token or app token

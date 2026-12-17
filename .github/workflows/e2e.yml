@@ -339,6 +339,12 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm exec playwright test -c tests/journeys/account/playwright.config.ts
 
+      - name: Journeys - ops (Operations Center desk)
+        # Needs the ops seed of scripts/verification/e2e-api.sh prepare
+        # (seed_e2e_ops.py, #4324). Playwright starts the app on :3044 (dev server).
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm exec playwright test -c tests/journeys/ops/playwright.config.ts
+
       - name: Journeys - janitor (Today)
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         # The app has no production preview (static export), so Playwright starts

@@ -9,8 +9,9 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import update
 
+from src import climate_labels as climate
 from src.main import app
-from src.wxproducts import climate, forecast_pdf, pdf, service, validation
+from src.wxproducts import forecast_pdf, pdf, service, validation
 from src.wxproducts.dependencies import ProductAuthor, get_author
 from src.wxproducts.models import AuthoredProduct
 from src.wxproducts.schemas import ProductPdfSourceAdapter, ProductPreviewInputAdapter

@@ -1,0 +1,19 @@
+@import "tailwindcss";
+/* Native-app touch behaviour shared by every app (no PWA features). */
+@import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/ui/styles/globals";
+
+/* Tailwind v4 only auto-scans this app's own source; scan the shared package
+   so the reused primitives' utilities are generated (docs/design-system.md). */
+@source "../../node_modules/@barrelsgd/ui/src";
+
+/* Games follows the Barrels "Plain" family (ADR-0087, docs/design/barrels.md):
+   the shared semantic tokens as they are, light by default and dark by
+   `prefers-color-scheme`. The Bingo projector and operator views carry their
+   own stage styling in CSS modules, because a theatrical projector screen is
+   the game's content, not app chrome. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+  }
+}

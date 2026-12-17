@@ -407,7 +407,7 @@ class StationSettings(BaseModel):
         default=True,
         description=(
             "Whether approving an observation queues its WIS2 file and email. "
-            "While false, a hand WIS2 send is refused too."
+            "While false, hand WIS2 and email sends are refused too."
         ),
     )
     updated_at: UtcDateTime | None = None

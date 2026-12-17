@@ -112,6 +112,33 @@ async def test_a_hand_wis2_send_is_refused_with_the_switch_off(
 
 
 @pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_hand_email_send_is_refused_with_the_switch_off(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    await client.put(URL, json={"enabled": False})
+    observation = await send_tests.save(client, accepted=True)
+    refused = await client.post(f"/api/v1/eregister/observations/{observation}/email")
+    assert refused.status_code == 409, refused.text
+    assert "switched off" in refused.text
+    assert [
+        s for s in await _sends(client, observation) if s["target"] == "email"
+    ] == []
+    rows = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.entity_type == "eregister_send_refused",
+                AuditEntry.entity_id == observation,
+            )
+        )
+    ).all()
+    assert len(rows) == 1
+    await client.put(URL, json={"enabled": True})
+    again = await client.post(f"/api/v1/eregister/observations/{observation}/email")
+    assert again.status_code in (200, 201, 202), again.text
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
 async def test_a_hand_wis2_send_works_again_when_the_switch_is_back_on(
     send_client: tuple[httpx.AsyncClient, User],
 ) -> None:

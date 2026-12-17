@@ -118,8 +118,9 @@ eRegister, by the observer on duty.
    `eregister.stations.sending` (`eregister-qc`) sets `PUT /stations/78958/sending`
    with `{"enabled": false}`, so approving records the hour without queuing WIS2 or
    email (no duplicate reports to WMO while the old route still sends). At cutover
-   the same call with `{"enabled": true}` turns sending on. The default is on; hand
-   sends (`.../publish`, `.../email`, for resends) still work with it off. With it
+   the same call with `{"enabled": true}` turns sending on. The default is on; with it
+   off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
+   `eregister_send_refused`): 78958 is record only until it is turned on. With it
    on, `.../accept` queues WIS2 (once per hour, by the publish gate) and email for
    every role, observers included.
 4. Daily, the reviewer reads the day: `GET /observations`, `POST

@@ -415,6 +415,7 @@ export { eregisterCreateRegisterObservation } from "./clients/eregisterCreateReg
 export { eregisterEditStation } from "./clients/eregisterEditStation.js";
 export { eregisterEmailRegisterObservation } from "./clients/eregisterEmailRegisterObservation.js";
 export { eregisterExportRegisterObservations } from "./clients/eregisterExportRegisterObservations.js";
+export { eregisterGetMissingHours } from "./clients/eregisterGetMissingHours.js";
 export { eregisterGetQmsMetrics } from "./clients/eregisterGetQmsMetrics.js";
 export { eregisterGetRegistryStation } from "./clients/eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./clients/eregisterGetStationSettings.js";
@@ -3280,6 +3281,12 @@ export {
   eregisterExportRegisterObservationsQueryOptions,
   useEregisterExportRegisterObservations,
 } from "./hooks/useEregisterExportRegisterObservations.js";
+export type { EregisterGetMissingHoursQueryKey } from "./hooks/useEregisterGetMissingHours.js";
+export {
+  eregisterGetMissingHoursQueryKey,
+  eregisterGetMissingHoursQueryOptions,
+  useEregisterGetMissingHours,
+} from "./hooks/useEregisterGetMissingHours.js";
 export type { EregisterGetQmsMetricsQueryKey } from "./hooks/useEregisterGetQmsMetrics.js";
 export {
   eregisterGetQmsMetricsQueryKey,
@@ -8024,6 +8031,11 @@ export type { MessagePublic } from "./models/MessagePublic.js";
 export type { MeteogramPublic } from "./models/MeteogramPublic.js";
 export type { MeteogramSeries } from "./models/MeteogramSeries.js";
 export type { MeteogramUnits } from "./models/MeteogramUnits.js";
+export type { MissingHour } from "./models/MissingHour.js";
+export type { MissingHourPropertiesStatusEnum } from "./models/MissingHourPropertiesStatusEnum.js";
+export { missingHourPropertiesStatusEnum } from "./models/MissingHourPropertiesStatusEnum.js";
+export type { MissingHours } from "./models/MissingHours.js";
+export type { MissingHoursCounts } from "./models/MissingHoursCounts.js";
 export type { MovementKind } from "./models/MovementKind.js";
 export { movementKind } from "./models/MovementKind.js";
 export type { MyDeductionPublic } from "./models/MyDeductionPublic.js";
@@ -8660,7 +8672,6 @@ export type { SignInSetupIssue } from "./models/SignInSetupIssue.js";
 export type { SiteClientSet } from "./models/SiteClientSet.js";
 export type { SiteContractorSet } from "./models/SiteContractorSet.js";
 export type { SiteSubscribeRequest } from "./models/SiteSubscribeRequest.js";
-export type { SnoozeRefusalBody } from "./models/SnoozeRefusalBody.js";
 export type { SocialInsuranceSchemeCreate } from "./models/SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./models/SocialInsuranceSchemePublic.js";
 export type { StaffAddInput } from "./models/StaffAddInput.js";
@@ -14625,6 +14636,19 @@ export {
   eregisterExportRegisterObservationsStatus429Schema,
 } from "./zod/eregisterExportRegisterObservationsSchema.js";
 export {
+  eregisterGetMissingHoursErrorSchema,
+  eregisterGetMissingHoursQueryEndSchema,
+  eregisterGetMissingHoursQuerySchema,
+  eregisterGetMissingHoursQueryStartSchema,
+  eregisterGetMissingHoursQueryStationIdSchema,
+  eregisterGetMissingHoursResponseSchema,
+  eregisterGetMissingHoursStatus200Schema,
+  eregisterGetMissingHoursStatus401Schema,
+  eregisterGetMissingHoursStatus403Schema,
+  eregisterGetMissingHoursStatus404Schema,
+  eregisterGetMissingHoursStatus422Schema,
+} from "./zod/eregisterGetMissingHoursSchema.js";
+export {
   eregisterGetQmsMetricsErrorSchema,
   eregisterGetQmsMetricsQueryEndSchema,
   eregisterGetQmsMetricsQuerySchema,
@@ -19710,6 +19734,10 @@ export { messageSchema } from "./zod/messageSchema.js";
 export { meteogramPublicSchema } from "./zod/meteogramPublicSchema.js";
 export { meteogramSeriesSchema } from "./zod/meteogramSeriesSchema.js";
 export { meteogramUnitsSchema } from "./zod/meteogramUnitsSchema.js";
+export { missingHourPropertiesStatusEnumSchema } from "./zod/missingHourPropertiesStatusEnumSchema.js";
+export { missingHourSchema } from "./zod/missingHourSchema.js";
+export { missingHoursCountsSchema } from "./zod/missingHoursCountsSchema.js";
+export { missingHoursSchema } from "./zod/missingHoursSchema.js";
 export {
   modelsCreateAccessRequestBodySchema,
   modelsCreateAccessRequestErrorSchema,
@@ -22208,7 +22236,6 @@ export { signInSetupIssueSchema } from "./zod/signInSetupIssueSchema.js";
 export { siteClientSetSchema } from "./zod/siteClientSetSchema.js";
 export { siteContractorSetSchema } from "./zod/siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./zod/siteSubscribeRequestSchema.js";
-export { snoozeRefusalBodySchema } from "./zod/snoozeRefusalBodySchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./zod/socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./zod/socialInsuranceSchemePublicSchema.js";
 export { staffAddInputSchema } from "./zod/staffAddInputSchema.js";

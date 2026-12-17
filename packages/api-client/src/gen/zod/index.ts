@@ -5548,6 +5548,19 @@ export {
   eregisterExportRegisterObservationsStatus429Schema,
 } from "./eregisterExportRegisterObservationsSchema.js";
 export {
+  eregisterGetMissingHoursErrorSchema,
+  eregisterGetMissingHoursQueryEndSchema,
+  eregisterGetMissingHoursQuerySchema,
+  eregisterGetMissingHoursQueryStartSchema,
+  eregisterGetMissingHoursQueryStationIdSchema,
+  eregisterGetMissingHoursResponseSchema,
+  eregisterGetMissingHoursStatus200Schema,
+  eregisterGetMissingHoursStatus401Schema,
+  eregisterGetMissingHoursStatus403Schema,
+  eregisterGetMissingHoursStatus404Schema,
+  eregisterGetMissingHoursStatus422Schema,
+} from "./eregisterGetMissingHoursSchema.js";
+export {
   eregisterGetQmsMetricsErrorSchema,
   eregisterGetQmsMetricsQueryEndSchema,
   eregisterGetQmsMetricsQuerySchema,
@@ -10633,6 +10646,10 @@ export { messageSchema } from "./messageSchema.js";
 export { meteogramPublicSchema } from "./meteogramPublicSchema.js";
 export { meteogramSeriesSchema } from "./meteogramSeriesSchema.js";
 export { meteogramUnitsSchema } from "./meteogramUnitsSchema.js";
+export { missingHourPropertiesStatusEnumSchema } from "./missingHourPropertiesStatusEnumSchema.js";
+export { missingHourSchema } from "./missingHourSchema.js";
+export { missingHoursCountsSchema } from "./missingHoursCountsSchema.js";
+export { missingHoursSchema } from "./missingHoursSchema.js";
 export {
   modelsCreateAccessRequestBodySchema,
   modelsCreateAccessRequestErrorSchema,
@@ -13131,7 +13148,6 @@ export { signInSetupIssueSchema } from "./signInSetupIssueSchema.js";
 export { siteClientSetSchema } from "./siteClientSetSchema.js";
 export { siteContractorSetSchema } from "./siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./siteSubscribeRequestSchema.js";
-export { snoozeRefusalBodySchema } from "./snoozeRefusalBodySchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./socialInsuranceSchemePublicSchema.js";
 export { staffAddInputSchema } from "./staffAddInputSchema.js";

@@ -1930,7 +1930,7 @@ attachment consumer and its access policy are implemented.
 | `POST /api/v1/hr/documents` | `hr.document.create` for self; filing for another employee also requires scoped `hr.document.manage` |
 | `GET /api/v1/hr/documents` | Own documents by default; explicit employee/department filters can only narrow access |
 | `GET /api/v1/hr/documents/{document_id}` | Same category and scope policy as listing |
-| `GET /api/v1/hr/documents/{document_id}/download` | Rechecks access; private, no-store 307 redirect to a 120-second signed URL |
+| `GET /api/v1/hr/documents/{document_id}/download` | Rechecks access and audits each download (`download`, ids only); private, no-store 307 redirect to a 120-second signed URL; the protection is the signed `attachment` disposition (encoded safe filename) and stored content type, not the `nosniff` header on the redirect itself. Uploads are refused (400) when the bytes or file extension do not match the declared type (#2922) |
 | `PATCH /api/v1/hr/documents/{document_id}` | Subject who uploaded it, or scoped document manager; metadata only |
 | `POST /api/v1/hr/documents/{document_id}/archive` | Same management check; retains both metadata and stored file |
 
@@ -2331,6 +2331,7 @@ product kinds. Superusers can GET /setup/product-access and PUT
 or non-GMS grades return 400; policy writes require administrator access and a recent step-up (403 `step_up_required`; the console or GMS portal session, #4203). `POST /api/v1/auth/access-reviews/{id}` needs a real step-up on an admin console session when `decision` is `REVOKE` (a GMS portal session is refused whatever the role); `RETAIN` does not.
 An empty policy permits only superusers. Policies use ingested employment grades,
 are evaluated on each request and are audited. CAP permissions remain independent.
+Since #3424 (B1) the grade policy decides which kinds a person may author and each action also needs its own global key, both required (a superuser holds every key): `POST /wxproducts/products` needs `wxproducts.products.draft`, `.publish` or `.withdraw` for the body's `action`, `POST /wxproducts/aviation/drafts` needs `.draft`, `POST /wxproducts/tropical-systems` needs `wxproducts.systems.create`, `POST /wxwatch/nhc/pulls` needs `nhc.pulls.create` and `POST /wxwatch/nhc/points` needs `nhc.points.sample` (403 without the key; reads and previews are unchanged; each route's OpenAPI description names its key). The keys sit in the default role `gms-forecast-author` (and `gms-lead`), which the migration assigned only to people who could author that day, so nobody gained or lost access.
 See [GMS authored products](../operations/gms-products.md) for publication behavior.
 
 

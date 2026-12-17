@@ -7,7 +7,6 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationSettingPublicSchema } from "./notificationSettingPublicSchema.js";
 import { notificationSettingUpdateSchema } from "./notificationSettingUpdateSchema.js";
-import { snoozeRefusalBodySchema } from "./snoozeRefusalBodySchema.js";
 
 /**
  * Event Key
@@ -56,12 +55,8 @@ export const notificationsUpdateNotificationSettingStatus403Schema =
 export const notificationsUpdateNotificationSettingStatus404Schema =
   apiErrorSchema;
 
-/**
- * SnoozeRefusalBody
- * A 422 from the snooze route: the readable ``detail`` plus a stable code.
- */
 export const notificationsUpdateNotificationSettingStatus422Schema =
-  snoozeRefusalBodySchema;
+  z.unknown();
 
 export const notificationsUpdateNotificationSettingResponseSchema =
   notificationsUpdateNotificationSettingStatus200Schema;

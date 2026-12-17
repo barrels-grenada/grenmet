@@ -17,7 +17,6 @@ from .schemas import (
     NotificationSettingUpdate,
     NotificationSnoozeCreate,
     NotificationSnoozePublic,
-    SnoozeRefusalBody,
     UnreadCountPublic,
 )
 
@@ -166,7 +165,6 @@ async def read_notification_settings(
         },
         404: {"model": ApiError, "description": "Unknown notification"},
         422: {
-            "model": SnoozeRefusalBody,
             "description": (
                 "An urgent event cannot be turned off or left with no recipient "
                 "role (code urgent_event_not_snoozable)"
@@ -232,7 +230,6 @@ async def read_notification_snoozes(
         },
         404: {"model": ApiError, "description": "Unknown notification"},
         422: {
-            "model": SnoozeRefusalBody,
             "description": (
                 "An urgent event cannot be snoozed (code urgent_event_not_snoozable)"
             ),

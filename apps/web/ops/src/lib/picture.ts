@@ -42,3 +42,26 @@ export function formatTime(iso: string): string {
     minute: "2-digit",
   });
 }
+
+/**
+ * The picture for a wall screen: the ops log keeps its entry count but loses
+ * every title and id, so entry text never reaches the wall browser. Real
+ * separation also needs a wall-only account without `opslog.entries.read`.
+ */
+export function redactForWall(picture: OpsPicture): OpsPicture {
+  return {
+    ...picture,
+    sections: picture.sections.map((section) =>
+      section.key === "opslog"
+        ? {
+            ...section,
+            items: section.items.map((item, index) => ({
+              ...item,
+              id: `entry-${index}`,
+              title: "",
+            })),
+          }
+        : section
+    ),
+  };
+}

@@ -14,7 +14,6 @@ import { notificationsUpdateNotificationSetting } from "../clients/notifications
 import type { ApiError } from "../models/ApiError.js";
 import type { NotificationSettingPublic } from "../models/NotificationSettingPublic.js";
 import type { NotificationSettingUpdate } from "../models/NotificationSettingUpdate.js";
-import type { SnoozeRefusalBody } from "../models/SnoozeRefusalBody.js";
 
 type NotificationsUpdateNotificationSettingOptions = {
   body: NotificationSettingUpdate;
@@ -43,9 +42,7 @@ export function notificationsUpdateNotificationSettingMutationOptions<
   const mutationKey = notificationsUpdateNotificationSettingMutationKey();
   return mutationOptions<
     NotificationSettingPublic,
-    ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     NotificationsUpdateNotificationSettingOptions,
     TContext
   >({
@@ -71,9 +68,7 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
   options: {
     mutation?: UseMutationOptions<
       NotificationSettingPublic,
-      ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
-      >,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
       NotificationsUpdateNotificationSettingOptions,
       TContext
     > & { client?: QueryClient };
@@ -101,18 +96,14 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
     config
   ) as UseMutationOptions<
     NotificationSettingPublic,
-    ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     NotificationsUpdateNotificationSettingOptions,
     TContext
   >;
 
   return useMutation<
     NotificationSettingPublic,
-    ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     NotificationsUpdateNotificationSettingOptions,
     TContext
   >(
@@ -124,9 +115,7 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
     queryClient
   ) as UseMutationResult<
     NotificationSettingPublic,
-    ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | SnoozeRefusalBody
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     NotificationsUpdateNotificationSettingOptions,
     TContext
   >;

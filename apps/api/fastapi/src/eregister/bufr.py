@@ -133,6 +133,7 @@ def decode(message: bytes) -> dict[str, Any]:
         values: dict[str, Any] = {
             "edition": int(ec.codes_get(handle, "edition")),
             "subsets": int(ec.codes_get(handle, "numberOfSubsets")),
+            "update_sequence": int(ec.codes_get(handle, "updateSequenceNumber")),
             "descriptors": tuple(
                 int(item)
                 for item in ec.codes_get_array(handle, "unexpandedDescriptors")

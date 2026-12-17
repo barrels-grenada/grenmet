@@ -1406,6 +1406,14 @@ async def test_correction_after_wis2_is_sent_again_marked_as_a_correction(
     assert [
         r.detail["correction_indicator"] for r in stored if r.detail.get("correction")
     ] == ["CCA"]
+
+    # The queued CSV carries the correction count as the BUFR update sequence number.
+    def update_sequence(content: str) -> str:
+        head, values = list(csv.reader(io.StringIO(content)))
+        return values[head.index("update_sequence_number")]
+
+    queued = [r for r in stored if r.detail.get("correction")]
+    assert [update_sequence(r.detail["content"]) for r in queued] == ["1"]
     # The same hour cannot be sent a second time as a plain publish.
     assert (await client.post(publish_url(replacement["id"]))).status_code == 409
 

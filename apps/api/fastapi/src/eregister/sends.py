@@ -534,7 +534,15 @@ async def queue_wis2(
             )
         raise
     observed = item.observed_at.astimezone(UTC)
-    row = encode.wis2_row(item.workbook, item.decoded, observed, wis2box_settings)
+    # The correction count is also the BUFR update sequence number, so a corrected
+    # file differs from the original even when its values match.
+    row = encode.wis2_row(
+        item.workbook,
+        item.decoded,
+        observed,
+        wis2box_settings,
+        update_sequence=item.correction_sequence if correction else 0,
+    )
     filename = encode.wis2_filename(wis2box_settings, observed)
     key = f"{wis2box_settings.WIS2BOX_TOPIC_HIERARCHY.strip('/')}/{filename}"
     log = ERegisterSend(
@@ -547,9 +555,9 @@ async def queue_wis2(
             "key": key,
             "filename": filename,
             "content": encode.wis2_csv(row),
-            # The Surface-RA-IV-100 CSV has no correction column (see the
-            # conformance doc), so the COR flag and BBB indicator live here and
-            # in the email.
+            # The CSV carries the correction count as update_sequence_number
+            # (BUFR Section 1); the COR flag and BBB indicator also live here
+            # and in the email.
             "correction": correction,
             "correction_indicator": item.correction_indicator if correction else None,
         },

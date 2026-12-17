@@ -1,7 +1,7 @@
 """cap alert signing status (#914, ADR-0089)
 
 Revision ID: capsigningstatus20270103
-Revises: spaceweather20270102
+Revises: stepupaction20261231
 Create Date: 2026-12-17
 
 Additive: two booleans on cap.alert. ``signed`` is true when the published XML
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "capsigningstatus20270103"
-down_revision = "spaceweather20270102"
+down_revision = "stepupaction20261231"
 branch_labels = None
 depends_on = None
 

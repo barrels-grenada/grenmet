@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { StepUpRequestPropertiesActionAnyOfEnum } from "./StepUpRequestPropertiesActionAnyOfEnum.js";
+
 /**
  * @description An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070).
  */
@@ -12,4 +14,8 @@ export type StepUpRequest = {
    * @maxLength 10
    */
   code: string;
+  /**
+   * @description What this step-up approves (#4247). `view_pay` opens only the organisation-wide pay reads; `other_admin` every other high-impact action. Left out, the stamp stays session-wide.
+   */
+  action?: StepUpRequestPropertiesActionAnyOfEnum | null;
 };

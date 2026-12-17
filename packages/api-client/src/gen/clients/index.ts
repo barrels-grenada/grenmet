@@ -417,6 +417,7 @@ export { eregisterListQcLimits } from "./eregisterListQcLimits.js";
 export { eregisterListRegisterObservations } from "./eregisterListRegisterObservations.js";
 export { eregisterListRegistryStations } from "./eregisterListRegistryStations.js";
 export { eregisterOverrideRegisterObservationBufr } from "./eregisterOverrideRegisterObservationBufr.js";
+export { eregisterPublicClimateIndices } from "./eregisterPublicClimateIndices.js";
 export { eregisterPublicCurrentConditions } from "./eregisterPublicCurrentConditions.js";
 export { eregisterPublicMonthSummary } from "./eregisterPublicMonthSummary.js";
 export { eregisterPublishRegisterObservation } from "./eregisterPublishRegisterObservation.js";

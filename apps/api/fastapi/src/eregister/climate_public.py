@@ -8,7 +8,7 @@ readings are ignored; historical archive records count.
 """
 
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import text
@@ -99,9 +99,11 @@ async def climate_year(
     session: AsyncSession, year: int, now: datetime
 ) -> ClimateIndicesYear | None:
     start = datetime(year, 1, 1, tzinfo=UTC)
-    stop = datetime(year + 1, 1, 1, tzinfo=UTC)
+    now = now.astimezone(UTC)
     if start > now:
         return None
+    # A reading timed in the future is a typo (same guard as the month summary).
+    stop = min(datetime(year + 1, 1, 1, tzinfo=UTC), now + timedelta(minutes=15))
     result = await session.execute(
         _ROWS_SQL, {"station": public.MBIA_STATION, "start": start, "stop": stop}
     )

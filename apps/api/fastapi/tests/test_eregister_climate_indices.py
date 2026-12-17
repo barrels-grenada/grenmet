@@ -104,6 +104,13 @@ async def test_year_route(register_db):
         s3_max_temp="450",
     )
     await put(register_db, datetime(2025, 3, 7, 12, tzinfo=UTC), s3_max_temp="400")
+    # A reading timed in the future is a typo and never counts.
+    await put(
+        register_db,
+        datetime.now(UTC) + timedelta(days=2),
+        state="draft",
+        s3_max_temp="499",
+    )
 
     async def override():
         yield register_db
@@ -144,3 +151,16 @@ async def test_year_route(register_db):
             assert down.headers["cache-control"] == "no-store"
     finally:
         app.dependency_overrides.pop(get_public_session, None)
+
+
+async def test_future_timed_reading_is_excluded(register_db):
+    now = datetime(2026, 6, 10, 12, tzinfo=UTC)
+    await public_tests.put(
+        register_db, datetime(2026, 6, 9, 12, tzinfo=UTC), s3_max_temp="310"
+    )
+    await public_tests.put(
+        register_db, datetime(2026, 6, 20, 12, tzinfo=UTC), s3_max_temp="499"
+    )
+    result = await climate_public.climate_year(register_db, 2026, now)
+    assert result is not None
+    assert result.annual.txx == 31.0

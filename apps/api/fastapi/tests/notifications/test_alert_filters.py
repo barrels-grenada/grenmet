@@ -456,3 +456,25 @@ async def test_list_leaves_out_snoozes_on_urgent_events(
     listed = await async_client.get(SNOOZES, headers=superuser_token_headers_async)
 
     assert [s["event_key"] for s in listed.json()] == [EVENT]
+
+
+async def test_urgent_event_ignores_saved_off_and_keeps_default_roles(
+    db_async: AsyncSession,
+) -> None:
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key="wxwatch.receiver_stalled",
+            enabled=False,
+            email_enabled=True,
+            recipient_roles=["role-nobody-holds"],
+        )
+    )
+    await db_async.commit()
+
+    setting = await notification_service.effective_setting(
+        db_async, "gaa", "wxwatch.receiver_stalled"
+    )
+
+    assert setting.enabled
+    assert {"cap-admin", "management", "role-nobody-holds"} <= set(setting.roles)

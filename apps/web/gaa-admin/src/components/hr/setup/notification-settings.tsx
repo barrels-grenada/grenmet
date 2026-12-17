@@ -53,7 +53,8 @@ function toUpdate(
   patch: Partial<NotificationSettingUpdate> = {}
 ): NotificationSettingUpdate {
   return {
-    enabled: setting.enabled,
+    // An urgent notification is always on; never send it as off (#4207).
+    enabled: setting.enabled || !setting.snoozable,
     email_enabled: setting.email_enabled,
     recipient_roles: setting.recipient_roles,
     title_template: setting.title_template,

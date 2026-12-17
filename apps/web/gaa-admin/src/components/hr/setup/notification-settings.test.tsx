@@ -137,6 +137,38 @@ describe("NotificationSettings", () => {
     expect(screen.getByText("Urgent: always on.")).toBeInTheDocument();
   });
 
+  it("saves an urgent notification as on even if it was stored off", async () => {
+    const saved: Record<string, unknown>[] = [];
+    server.use(
+      http.get(`${BASE}/api/v1/notifications/settings`, () =>
+        HttpResponse.json({
+          ...SETTINGS,
+          events: [{ ...overdue, enabled: false, snoozable: false }],
+        })
+      ),
+      http.put(
+        `${BASE}/api/v1/notifications/settings/:key`,
+        async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          saved.push(body);
+          return HttpResponse.json({ ...overdue, ...body, snoozable: false });
+        }
+      )
+    );
+    renderSettings();
+
+    await screen.findByText(overdue.description);
+    fireEvent.click(screen.getByRole("button", { name: EDIT_REMINDER }));
+    fireEvent.change(
+      await screen.findByLabelText("Remind the approver after (days)"),
+      { target: { value: "3" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ enabled: true });
+  });
+
   it("flips a switch before the save answers", async () => {
     let answer: () => void = () => undefined;
     const answered = new Promise<void>((resolve) => {

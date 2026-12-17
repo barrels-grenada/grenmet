@@ -79,10 +79,15 @@ def _effective(
             body=event.body,
             params=dict(event.default_params),
         )
+    # An urgent event is always on and always reaches its default roles, whatever
+    # was saved (#4207); the saved roles only add to them.
+    roles = tuple(row.recipient_roles)
+    if event.urgent:
+        roles = tuple(dict.fromkeys((*event.default_roles, *roles)))
     return EffectiveSetting(
-        enabled=row.enabled,
+        enabled=row.enabled or event.urgent,
         email_enabled=row.email_enabled,
-        roles=tuple(row.recipient_roles),
+        roles=roles,
         title=row.title_template or event.title,
         body=row.body_template or event.body,
         params={**event.default_params, **(row.params or {})},

@@ -12,8 +12,9 @@ element, both values and the reason.
 
 ## Steps
 
-1. Save the old sheet as CSV (same sheet as `eregister-csv-import.md`). Keep it in the
-   gitignored `temp-files/` folder or in `/private/`; never commit a real sheet.
+1. Save the old sheet as CSV (same sheet as `eregister-csv-import.md`). Keep it outside
+   the repository (for example `/home/<you>/private/78958/`); never keep station
+   sheets or exports inside the repo, and never commit a real sheet.
 2. Save eRegister's accepted hours of the same days: sign in as a user who may export
    and open `/api/v1/eregister/export?station_id=78958&format=json&start=...&end=...`
    (dates in UTC, at most 366 days), then save the answer as a `.json` file.
@@ -21,8 +22,8 @@ element, both values and the reason.
 
 ```bash
 uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
-  --old temp-files/january.csv --export temp-files/export.json \
-  --report temp-files/differences.csv \
+  --old /home/<you>/private/78958/january.csv --export /home/<you>/private/78958/export.json \
+  --report /home/<you>/private/78958/differences.csv \
   --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 ```
 
@@ -34,13 +35,14 @@ standard time (UTC-4); `--utc-offset-hours` changes that.
 
 The first line counts hours compared, identical hours and differences. The exit status
 is 0 when everything matches, 1 when any hour differs or an old row cannot be read, and
-2 when a file cannot be read. Reasons:
+2 when a file cannot be read, a sheet row is short or the export holds another station (export `station_id=78958` only). Reasons:
 
 | Reason | Meaning |
 | --- | --- |
 | `recorded in the old system, not accepted in eRegister` | The hour is missing in eRegister, or is not accepted yet (drafts, awaiting, rejected rows are not in the export). Cross-check `missing-hours`. |
 | `accepted in eRegister, not recorded in the old system` | The old sheet has no row for this hour, or the row is all zeros (hour not observed). |
 | `values differ` | Both recorded the element and the values differ. Coded elements match exactly (leading zeros ignored); dew point (0.3 degrees) and humidity (3 percent) are calculated by each system and allowed the importer's tolerance. |
+| `more than one record for this hour (first one used)` | Two sheet rows or two accepted eRegister rows share one UTC hour; fix the source. |
 | `old record has no value` / `eRegister has no value` | One side left the element empty. |
 
 Compared: wind indicator, direction and speed, visibility, total cloud, dry and wet bulb,

@@ -122,3 +122,46 @@ def test_script_exit_status_and_report(
     assert "old='0140' eregister='0150'" in capsys.readouterr().out
     export.write_text("{}", encoding="utf-8")
     assert compare_parallel_run.main(args) == 2
+
+
+def test_duplicate_hours_are_their_own_difference() -> None:
+    old_dup: list[datetime] = []
+    new_dup: list[datetime] = []
+    old, _ = parallel_compare.old_hours(sheet(row(), row()), duplicates=old_dup)
+    new = parallel_compare.new_hours(
+        [export_row(matching_fields()), export_row(matching_fields())], new_dup
+    )
+    result = parallel_compare.compare(
+        old, new, old_duplicates=old_dup, new_duplicates=new_dup
+    )
+    assert [d.reason for d in result.differences] == [parallel_compare.DUPLICATE] * 2
+    assert result.hours_matching == 0
+
+
+def test_an_export_of_another_station_is_refused() -> None:
+    other = export_row(matching_fields()) | {"station_id": "78954"}
+    with pytest.raises(ValueError, match="78954"):
+        parallel_compare.new_hours([other])
+
+
+def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
+    old = tmp_path / "old.csv"
+    old.write_text(sheet(row()[:10]), encoding="utf-8")
+    export = tmp_path / "export.json"
+    export.write_text("[]", encoding="utf-8")
+    assert compare_parallel_run.main(["--old", str(old), "--export", str(export)]) == 2
+
+
+def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None:
+    assert compare_parallel_run._safe("=1+1") == "'=1+1"
+    assert compare_parallel_run._safe("-5") == "'-5"
+    assert compare_parallel_run._safe("0140") == "0140"
+    old = tmp_path / "old.csv"
+    old.write_text(sheet(row()), encoding="utf-8")
+    export = tmp_path / "export.json"
+    fields = matching_fields() | {"present_wx": "=cmd"}
+    export.write_text(json.dumps([export_row(fields)]), encoding="utf-8")
+    report = tmp_path / "r.csv"
+    args = ["--old", str(old), "--export", str(export), "--report", str(report)]
+    assert compare_parallel_run.main(args) == 1
+    assert "'=cmd" in report.read_text(encoding="utf-8")

@@ -60,6 +60,7 @@ ELEMENTS = (*EXACT_ELEMENTS, *TOLERANCES)
 ONLY_OLD = "recorded in the old system, not accepted in eRegister"
 ONLY_NEW = "accepted in eRegister, not recorded in the old system"
 DIFFERENT = "values differ"
+DUPLICATE = "more than one record for this hour (first one used)"
 BLANK_OLD = "old record has no value"
 BLANK_NEW = "eRegister has no value"
 
@@ -132,9 +133,14 @@ def _hour(value: object) -> datetime | None:
 
 
 def old_hours(
-    sheet: str, utc_offset_hours: int = cl1_import.UTC_OFFSET_HOURS
+    sheet: str,
+    utc_offset_hours: int = cl1_import.UTC_OFFSET_HOURS,
+    duplicates: list[datetime] | None = None,
 ) -> tuple[dict[datetime, dict[str, str]], list[str]]:
     """The old record by UTC hour, and a line for every sheet row that cannot be read.
+
+    A short row raises ``Cl1FormatError``. An hour with two rows keeps the first and is
+    appended to ``duplicates``.
 
     A row of zeros (hour not observed) is neither: it is absent from the hours.
     """
@@ -142,8 +148,15 @@ def old_hours(
     hours: dict[datetime, dict[str, str]] = {}
     unreadable: list[str] = []
     for number, cells in cl1_import.read_sheet(sheet):
+        if len(cells) < cl1_import.MIN_COLUMNS:
+            raise cl1_import.Cl1FormatError(
+                f"Sheet row {number} has {len(cells)} columns; "
+                f"expected {cl1_import.MIN_COLUMNS}."
+            )
         report = cl1_import.convert_row(number, cells, zone)
-        if report.workbook is not None and report.observed_at is not None:
+        if report.observed_at in hours and duplicates is not None:
+            duplicates.append(report.observed_at)
+        elif report.workbook is not None and report.observed_at is not None:
             hours[report.observed_at] = {
                 k: _clean(v) for k, v in report.workbook.model_dump().items()
             }
@@ -152,14 +165,29 @@ def old_hours(
     return hours, unreadable
 
 
-def new_hours(rows: Sequence[Mapping[str, Any]]) -> dict[datetime, dict[str, str]]:
-    """eRegister's accepted SYNOP rows (the export) by UTC hour."""
+def new_hours(
+    rows: Sequence[Mapping[str, Any]],
+    duplicates: list[datetime] | None = None,
+    station: str = cl1_import.STATION_ID,
+) -> dict[datetime, dict[str, str]]:
+    """eRegister's accepted SYNOP rows (the export) by UTC hour.
+
+    A row of another station raises ``ValueError``. An hour with two rows keeps the
+    first and is appended to ``duplicates``.
+    """
     hours: dict[datetime, dict[str, str]] = {}
     for row in rows:
+        if _clean(row.get("station_id", station)) != station:
+            raise ValueError(
+                f"The export holds station {row.get('station_id')!r}; "
+                f"export station_id={station} only."
+            )
         if row.get("kind", "SYNOP") != "SYNOP":
             continue
         hour = _hour(row.get("observed_at"))
-        if hour is not None:
+        if hour in hours and duplicates is not None:
+            duplicates.append(hour)
+        elif hour is not None:
             hours[hour] = {k: _clean(v) for k, v in _fields(row).items()}
     return hours
 
@@ -189,6 +217,8 @@ def compare(
     *,
     start: datetime | None = None,
     end: datetime | None = None,
+    old_duplicates: Sequence[datetime] = (),
+    new_duplicates: Sequence[datetime] = (),
 ) -> Comparison:
     """Differences for every hour in either record, oldest first.
 
@@ -199,9 +229,21 @@ def compare(
     def inside(hour: datetime) -> bool:
         return (start is None or hour >= start) and (end is None or hour < end)
 
-    differences: list[Difference] = []
+    differences: list[Difference] = [
+        Difference(
+            hour,
+            "-",
+            "duplicate" if side == "old" else "",
+            "duplicate" if side == "new" else "",
+            DUPLICATE,
+        )
+        for side, found in (("old", old_duplicates), ("new", new_duplicates))
+        for hour in sorted(set(found))
+        if inside(hour)
+    ]
     hours = sorted(h for h in set(old) | set(new) if inside(h))
     matching = 0
+    flagged = {d.hour for d in differences}
     for hour in hours:
         before = len(differences)
         if hour not in new:
@@ -218,6 +260,6 @@ def compare(
                 )
                 if found is not None:
                     differences.append(found)
-        if len(differences) == before:
+        if len(differences) == before and hour not in flagged:
             matching += 1
     return Comparison(differences, len(hours), matching)

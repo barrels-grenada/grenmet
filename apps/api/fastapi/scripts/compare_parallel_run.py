@@ -29,6 +29,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.eregister import cl1_import, parallel_compare
 
 
+def _safe(cell: str) -> str:
+    """A leading apostrophe stops a spreadsheet reading the cell as a formula."""
+    return "'" + cell if cell[:1] in ("=", "+", "-", "@") else cell
+
+
 def _moment(value: str) -> datetime:
     moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
@@ -47,18 +52,26 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        old_dup: list[datetime] = []
+        new_dup: list[datetime] = []
         old, unreadable = parallel_compare.old_hours(
-            args.old.read_text(encoding="utf-8"), args.utc_offset_hours
+            args.old.read_text(encoding="utf-8"), args.utc_offset_hours, old_dup
         )
         rows = json.loads(args.export.read_text(encoding="utf-8"))
+        if not isinstance(rows, list):
+            print("The export must be the JSON list from /eregister/export.")
+            return 2
+        new = parallel_compare.new_hours(rows, new_dup)
     except (OSError, ValueError) as exc:
         print(f"Cannot read the files: {exc}")
         return 2
-    if not isinstance(rows, list):
-        print("The export must be the JSON list from /eregister/export.")
-        return 2
     result = parallel_compare.compare(
-        old, parallel_compare.new_hours(rows), start=args.start, end=args.end
+        old,
+        new,
+        start=args.start,
+        end=args.end,
+        old_duplicates=old_dup,
+        new_duplicates=new_dup,
     )
     print(
         f"Hours compared: {result.hours_compared}; identical: {result.hours_matching}; "
@@ -73,7 +86,9 @@ def main(argv: list[str] | None = None) -> int:
         with args.report.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             writer.writerow(parallel_compare.REPORT_HEADER)
-            writer.writerows(d.as_row() for d in result.differences)
+            writer.writerows(
+                [_safe(cell) for cell in d.as_row()] for d in result.differences
+            )
     return 1 if result.differences or unreadable else 0
 
 

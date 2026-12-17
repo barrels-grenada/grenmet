@@ -106,19 +106,22 @@ a gate to being listed, which is why the 16 Dec deferral is reasonable.
   a deployment secret (PEM text, preferred over a file path), separate keys for
   staging and production, and staging signs with a staging-only certificate so a
   staging leak cannot forge production. Only the API and worker processes
-  that publish need it. `sign.py` reads the key (`_load`) on every signing call, so a
-  changed secret takes effect without a restart; it never logs it. Setting or changing the secret is
+  that publish need it. `cap_config = CapConfig()` is built once at import, so a changed
+  PEM-text secret needs the api and worker containers recreated; only a file
+  path whose file is replaced in place is re-read (`_load`, on every signing
+  call). `sign.py` never logs the key. Setting or changing the secret is
   owner action.
 - **Who can change it:** only the owner, never through the CAP desk;
   `signing_certificate_ref` stays a label.
 - **Rotation:** plan 12 months or the CA's lifetime. Steps: issue the new
   certificate, publish its public part on a stable GMS URL beside the old one,
-  switch `CAP_SIGNING_CERT`/`CAP_SIGNING_KEY` at a quiet time, change
+  switch `CAP_SIGNING_CERT`/`CAP_SIGNING_KEY` at a quiet time and restart or recreate the api and worker, change
   `CAP_SIGNING_KEY_REF` (so each snapshot records which key signed it), keep the
   old certificate published until the longest-lived alert signed with it has
   expired. Old snapshots keep their old signature and stay valid against the old
   certificate; we never re-sign history.
-- **Compromise:** switch the key at once, record an audit entry, and tell every
+- **Compromise:** switch the key at once and restart or recreate the api and
+  worker so the new key is live, record an audit entry, and only then tell every
   verifying party (partners, aggregators, the WMO register contact) directly
   that the old certificate is revoked and from when; a leaked key can sign false
   warnings, so this is a security incident (`docs/security.md`). Receivers must

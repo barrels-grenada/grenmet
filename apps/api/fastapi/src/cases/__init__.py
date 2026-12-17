@@ -43,7 +43,13 @@ superuser bypass.
 - A case may name the record it came from (``source``, ``(kind, id)``); the
   reporter must be able to see it (``src/organisations/record_links.py``). ``cases.case`` is
   registered for other domains.
+- Overdue reminders (``overdue.py``, job ``remind_overdue_case_actions`` in ``jobs.py``,
+  11:30 UTC daily): the owner of each open action past its due date is notified through
+  ``notifications`` (``cases.action_overdue``), and holders of ``<programme>.actions.verify``
+  too once it is 3 days overdue (``cases.action_overdue_approvers``). One notification per
+  action, person and day (dedupe key), so reruns are silent. Done and verified actions,
+  closed cases and suspended organisations are skipped; each organisation commits alone.
 - Not built yet: confidential cases and reporter protection (grant-only confidential
-  keys, ADR-0069 decisions 2 and 9), overdue reminders, the hazard register,
+  keys, ADR-0069 decisions 2 and 9), the hazard register,
   indicators, audits, the other three programmes, operations log posts.
 """

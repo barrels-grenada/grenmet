@@ -4044,3 +4044,7 @@ New in this branch, not yet on dev, so no client depends on it. The cancel route
 ## eRegister WMO delivery figures (#1311)
 
 `GET /api/v1/eregister/wmo-deliveries[?station_id=78958&days=30]` is new in this branch, so no client depends on it. It takes an account session (`BrowserUser`, like the other eRegister routes; an app-scoped token is refused) holding `eregister.observe`, `eregister.qc` or `eregister.send`, and is `no-store`. Per UTC day it returns `expected` (every hour already due, 24 for 78958), `on_time` (sent within `on_time_minutes` of the observation hour), `late` and `missing`. A send counts for the observation hour of the report, whenever it left; the figures come from the eRegister send log, not from WMO. The gaa-admin page `/wxproducts/hourly/deliveries` reads it with the session cookie.
+
+## eRegister publish age window (#4285)
+
+`POST /api/v1/eregister/observations/{observation_id}/publish` now answers 422 for an observation older than 31 days (the missing-hours window), as `POST /api/v1/eregister/org/missing-hours/recover` already does for its hour. Newer observations behave as before; the request and response shapes are unchanged, only the 422 description is added.

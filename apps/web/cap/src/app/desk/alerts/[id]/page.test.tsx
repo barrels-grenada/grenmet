@@ -16,6 +16,9 @@ vi.mock("@/lib/report-error", () => report);
 vi.mock("@/components/desk/alert-actions", () => ({
   AlertActions: () => null,
 }));
+vi.mock("@/components/desk/retry-delivery-button", () => ({
+  RetryDeliveryButton: () => <button type="button">Retry channel</button>,
+}));
 vi.mock("@/components/desk/duplicate-alert-button", () => ({
   DuplicateAlertButton: () => null,
 }));
@@ -43,6 +46,31 @@ beforeEach(() => {
 });
 
 describe("/desk/alerts/[id] delivery", () => {
+  const FAILED = {
+    alert_id: ID,
+    channels: [
+      { attempts: 5, key: "push", label: "Browser push", status: "failed" },
+    ],
+  };
+
+  it("offers Retry on a failed channel only while the alert is published", async () => {
+    api.getAlertDelivery.mockResolvedValue(FAILED);
+    api.getAlert.mockResolvedValue(
+      deskAlert({ id: ID, lifecycle_state: "PUBLISHED" })
+    );
+    const { unmount } = render(await page());
+    expect(screen.getByText("Retry channel")).toBeTruthy();
+    unmount();
+    for (const state of ["CANCELLED", "EXPIRED"] as const) {
+      api.getAlert.mockResolvedValue(
+        deskAlert({ id: ID, lifecycle_state: state })
+      );
+      const view = render(await page());
+      expect(screen.queryByText("Retry channel")).toBeNull();
+      view.unmount();
+    }
+  });
+
   it("still loads, with a plain notice, when the delivery read fails", async () => {
     api.getAlert.mockResolvedValue(deskAlert({ id: ID }));
     api.getAlertDelivery.mockRejectedValue(new Error("down"));

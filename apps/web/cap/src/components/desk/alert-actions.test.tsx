@@ -42,6 +42,7 @@ const ALL: DeskPermissions = {
   areasManage: true,
   cancel: true,
   create: true,
+  deliveryRetry: true,
   edit: true,
   emergencyPublish: true,
   escalate: true,

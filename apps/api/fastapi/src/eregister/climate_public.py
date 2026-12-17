@@ -7,7 +7,6 @@ used: they would understate TXx and overstate TNn. Rejected and superseded
 readings are ignored; historical archive records count.
 """
 
-import json
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -22,9 +21,14 @@ from .schemas import ClimateIndices, ClimateIndicesYear
 _ROWS_SQL = text(
     """
     SELECT o.observed_at, o.state,
-           CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
-                THEN o.body -> 'workbook' ELSE o.body END AS wb
+           wb ->> 's3_max_temp' AS s3_max_temp,
+           wb ->> 's3_min_temp' AS s3_min_temp,
+           wb ->> 's3_rainfall_24h' AS s3_rainfall_24h
     FROM register_observations o
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
+                  THEN o.body -> 'workbook' ELSE o.body END AS wb
+    ) w
     WHERE o.kind = 'SYNOP'
       AND o.station_id = :station
       AND o.state NOT IN ('rejected', 'superseded')
@@ -41,15 +45,6 @@ _ROWS_SQL = text(
 def _field(workbook: dict[str, Any], key: str) -> str:
     value = workbook.get(key)
     return str(value).strip() if value is not None else ""
-
-
-def _as_dict(value: Any) -> dict[str, Any]:
-    if isinstance(value, str):
-        try:
-            value = json.loads(value)
-        except ValueError:
-            return {}
-    return value if isinstance(value, dict) else {}
 
 
 # The same ranges the month summary SQL accepts.
@@ -110,7 +105,15 @@ async def climate_year(
     records = result.mappings().all()
     if not records:
         return None
-    days = daily_values([(r["observed_at"], _as_dict(r["wb"])) for r in records])
+    days = daily_values(
+        [
+            (
+                r["observed_at"],
+                {k: r[k] for k in ("s3_max_temp", "s3_min_temp", "s3_rainfall_24h")},
+            )
+            for r in records
+        ]
+    )
     provisional = any(r["state"] not in ("accepted", "historical") for r in records)
     months = [
         _read(f"{year:04d}-{m:02d}", compute([d for d in days if d.day.month == m]))

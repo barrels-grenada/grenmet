@@ -14,12 +14,20 @@ from src import provider_health
 from src.db_io import end_transaction
 from src.utils.datetime import utc_now
 
-from . import nasa_power, parsing, providers, usgs_quakes
+from . import eonet_events, nasa_power, parsing, providers, usgs_quakes
 from .config import EnvironmentalConfig, environmental_settings
-from .models import ClimateDaily, Earthquake, EnvironmentSeries, QuakeFetch
+from .models import (
+    ClimateDaily,
+    Earthquake,
+    EnvironmentSeries,
+    EonetFetch,
+    NaturalEvent,
+    QuakeFetch,
+)
 from .points import (
     ATTRIBUTION_AIR,
     ATTRIBUTION_CLIMATE,
+    ATTRIBUTION_EONET,
     ATTRIBUTION_MARINE,
     ATTRIBUTION_QUAKES,
     POINTS,
@@ -34,12 +42,16 @@ from .schemas import (
     EarthquakesResponse,
     MarineResponse,
     MarineRow,
+    NaturalEventItem,
+    NaturalEventsResponse,
     Provenance,
 )
 
 logger = logging.getLogger(__name__)
 
 MARINE_SOURCE = "Copernicus Marine Service (Global Ocean analysis and forecast)"
+EONET_FEED = "nasa_eonet"
+EONET_SOURCE = "NASA EONET (Earth Observatory Natural Event Tracker, v3 events)"
 QUAKES_FEED = "usgs_quakes"
 QUAKES_SOURCE = "USGS Earthquake Hazards Program (FDSN event service, GeoJSON)"
 CLIMATE_SOURCE = "NASA POWER (daily point data, community RE)"
@@ -447,6 +459,116 @@ async def refresh_earthquakes(
         await session.commit()
         return 0
     statement = insert(Earthquake).values(
+        [{**event, "fetched_at": fetched_at} for event in events]
+    )
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["event_id"],
+            set_={
+                column: getattr(statement.excluded, column)
+                for column in (*events[0], "fetched_at")
+                if column != "event_id"
+            },
+        )
+    )
+    await session.commit()
+    return len(events)
+
+
+async def get_natural_events(
+    session: AsyncSession,
+    *,
+    days: int,
+    category: str | None,
+    limit: int,
+    config: EnvironmentalConfig = environmental_settings,
+    now: datetime | None = None,
+) -> NaturalEventsResponse:
+    """Stored events of the last ``days`` days, optionally one category, newest first."""
+    now = now or datetime.now(UTC)
+    base: dict[str, Any] = {
+        "radius_km": config.EONET_RADIUS_KM,
+        "attribution": ATTRIBUTION_EONET,
+    }
+    if not config.EONET_ENABLED:
+        return NaturalEventsResponse(available=False, **base)
+    state = await session.get(EonetFetch, EONET_FEED)
+    if state is None:
+        return NaturalEventsResponse(available=False, **base)
+    fetched = _aware(state.fetched_at)
+    stale = now - fetched > timedelta(hours=config.EONET_STALE_AFTER_HOURS)
+    since = (now - timedelta(days=days)).replace(tzinfo=None)
+    query = select(NaturalEvent).where(NaturalEvent.event_date >= since)
+    if category:
+        query = query.where(NaturalEvent.category_id == category)
+    result = await session.execute(
+        query.order_by(NaturalEvent.event_date.desc(), NaturalEvent.event_id).limit(
+            limit
+        )
+    )
+    return NaturalEventsResponse(
+        available=True,
+        provenance=Provenance(source=EONET_SOURCE, fetched_at=fetched),
+        stale=stale,
+        events=[
+            NaturalEventItem(
+                id=r.event_id,
+                title=r.title,
+                category=r.category_id,
+                category_title=r.category_title,
+                time=_aware(r.event_date),
+                lat=r.latitude,
+                lon=r.longitude,
+                distance_km=r.distance_km,
+                closed_at=_aware(r.closed_at) if r.closed_at else None,
+                magnitude_value=r.magnitude_value,
+                magnitude_unit=r.magnitude_unit,
+                source_id=r.source_id,
+                url=eonet_events.safe_url(r.url),
+            )
+            for r in result.scalars()
+        ],
+        **base,
+    )
+
+
+async def refresh_natural_events(
+    session: AsyncSession,
+    *,
+    config: EnvironmentalConfig = environmental_settings,
+    client: httpx.AsyncClient | None = None,
+) -> int:
+    """Fetch recent EONET events near Grenada and upsert them by event id.
+
+    Returns rows stored; 0 when disabled or when EONET reports no events. A failed
+    request raises ProviderError before anything is written, so the stored rows
+    stay as they were. Re-running over the same window overwrites revisions."""
+    if not config.EONET_ENABLED:
+        return 0
+    # No external call inside an open transaction (#2596).
+    await end_transaction(session)
+    owned = client is None
+    http = client or eonet_events.make_client(config)
+    try:
+        with provider_health.watch(
+            "nasa_eonet", "events", errors=(eonet_events.ProviderError,)
+        ):
+            events = await eonet_events.fetch_events(http, config)
+    finally:
+        if owned:
+            await http.aclose()
+    fetched_at = utc_now()
+    # Record the success first so a quiet window still reads as fresh.
+    marker = insert(EonetFetch).values(feed=EONET_FEED, fetched_at=fetched_at)
+    await session.execute(
+        marker.on_conflict_do_update(
+            index_elements=["feed"], set_={"fetched_at": marker.excluded.fetched_at}
+        )
+    )
+    if not events:
+        await session.commit()
+        return 0
+    statement = insert(NaturalEvent).values(
         [{**event, "fetched_at": fetched_at} for event in events]
     )
     await session.execute(

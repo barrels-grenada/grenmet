@@ -136,6 +136,11 @@ INVENTORY: dict[str, str] = {
         "hour): fixed host, no user input in the URL, redirects never followed, "
         "environment proxies ignored, explicit timeouts (#2430)"
     ),
+    "environmental/eonet_events.py": (
+        "eonet.gsfc.nasa.gov events API (EONET_BASE_URL, one request every three "
+        "hours): fixed host, no user input in the URL, redirects never followed, "
+        "environment proxies ignored, explicit timeouts (#2430)"
+    ),
     "subscriptions/newsletter.py": CONFIG,  # NEWSLETTER_POSTS_FEED_URL
     "storage/service.py": CONFIG,  # S3 client: STORAGE_ENDPOINT_URL, server-chosen keys
     "cap/publish/dispatch.py": (

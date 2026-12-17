@@ -52,6 +52,13 @@ ATTRIBUTION_QUAKES = (
     "revised. Not a GMS product and never a replacement for official warnings."
 )
 
+ATTRIBUTION_EONET = (
+    "Natural event data from NASA's Earth Observatory Natural Event Tracker "
+    "(EONET), compiled from public sources such as the Smithsonian Global "
+    "Volcanism Program. Locations are approximate and events can be revised or "
+    "closed. Not a GMS product and never a replacement for official warnings."
+)
+
 
 PointId = Literal["st-georges", "grenada-east", "grenada-south", "carriacou"]
 

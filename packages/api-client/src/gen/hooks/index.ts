@@ -2133,6 +2133,12 @@ export {
   environmentGetMarineQueryOptions,
   useEnvironmentGetMarine,
 } from "./useEnvironmentGetMarine.js";
+export type { EnvironmentGetNaturalEventsQueryKey } from "./useEnvironmentGetNaturalEvents.js";
+export {
+  environmentGetNaturalEventsQueryKey,
+  environmentGetNaturalEventsQueryOptions,
+  useEnvironmentGetNaturalEvents,
+} from "./useEnvironmentGetNaturalEvents.js";
 export {
   eregisterAcceptRegisterObservationMutationKey,
   eregisterAcceptRegisterObservationMutationOptions,

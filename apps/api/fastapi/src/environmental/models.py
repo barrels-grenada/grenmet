@@ -70,6 +70,41 @@ class QuakeFetch(Base):
     fetched_at: Mapped[datetime]
 
 
+class NaturalEvent(Base):
+    """One NASA EONET event near Grenada (#2430). Re-fetching an event overwrites it."""
+
+    __tablename__ = "natural_event"
+    __table_args__ = (
+        sa.Index("ix_natural_event_event_date", "event_date"),
+        {"schema": "environment"},
+    )
+
+    event_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    category_id: Mapped[str] = mapped_column(String(40))
+    category_title: Mapped[str] = mapped_column(String(80))
+    event_date: Mapped[datetime]
+    latitude: Mapped[float]
+    longitude: Mapped[float]
+    distance_km: Mapped[float]
+    closed_at: Mapped[datetime | None]
+    magnitude_value: Mapped[float | None]
+    magnitude_unit: Mapped[str | None] = mapped_column(String(30))
+    source_id: Mapped[str | None] = mapped_column(String(40))
+    url: Mapped[str | None] = mapped_column(String(500))
+    fetched_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class EonetFetch(Base):
+    """When the EONET fetch last succeeded (#2430), even when it found no events."""
+
+    __tablename__ = "eonet_fetch"
+    __table_args__ = {"schema": "environment"}
+
+    feed: Mapped[str] = mapped_column(String(30), primary_key=True)
+    fetched_at: Mapped[datetime]
+
+
 class ClimateDaily(Base):
     """One NASA POWER day per point (#2425). Re-fetching a day overwrites it."""
 

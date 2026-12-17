@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 PROVIDERS = frozenset(
     {
         "copernicus",
+        "nasa_eonet",
         "nasa_power",
         "nhc",
         "opensky",

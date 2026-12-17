@@ -330,6 +330,7 @@ FEEDS = frozenset(
         "copernicus_cams",
         "nasa_power",
         "usgs_quakes",
+        "nasa_eonet",
         "model_guidance",
         "wis2box_publications",
     }

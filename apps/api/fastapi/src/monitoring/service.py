@@ -74,6 +74,11 @@ def feed_rules() -> tuple[FeedRule, ...]:
             lambda: environmental_settings.NASA_POWER_ENABLED,
         ),
         FeedRule(
+            "nasa_eonet",
+            timedelta(hours=8),
+            lambda: environmental_settings.EONET_ENABLED,
+        ),
+        FeedRule(
             "usgs_quakes",
             timedelta(hours=3),
             lambda: environmental_settings.USGS_QUAKES_ENABLED,

@@ -391,6 +391,19 @@ returns the stored USGS earthquakes within 500 km of Grenada, newest first
 the USGS flag, not a warning. `available` is false while `USGS_QUAKES_ENABLED` is
 off or no fetch has succeeded yet; a quiet window after a fresh fetch is `available: true` with an empty list. Cached for Cloudflare (`s-maxage` 5 min).
 
+`GET /api/v1/environment/public/natural-events?days=&category=&limit=` (#2430;
+`days` 1 to 365, default 30; `category` optional EONET category id such as
+`volcanoes`, `wildfires` or `severeStorms`; `limit` 1 to 200, default 50) is
+anonymous and rate-limited (60/min per IP). It returns the stored NASA EONET events
+within 1000 km of Grenada, newest first (`id`, `title`, `category`,
+`category_title`, `time`, `lat`, `lon`, `distance_km`, `closed_at`,
+`magnitude_value`, `magnitude_unit`, `source_id`, `url`), with `provenance`
+(`status: external`), the NASA credit in `attribution` (clients must show it),
+`stale` (over 8 h since the last fetch) and `is_gms_product: false`. Never a
+replacement for official warnings. `available` is false while `EONET_ENABLED` is
+off or no fetch has succeeded yet; a quiet window after a fresh fetch is
+`available: true` with an empty list. Cached for Cloudflare (`s-maxage` 10 min).
+
 `GET /api/v1/almanac/public/astronomy?location=&from=&to=` (`location` is `mbia`
 or `lauriston`; `from`/`to` are Grenada local dates, inclusive, at most 366 days)
 and `GET /api/v1/almanac/public/tides?station=&from=&to=` (`station` is `pric`)

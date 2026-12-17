@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-364 variables.
+371 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -141,6 +141,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `ENVIRONMENT_FORECAST_HOURS` | api: environmental | no | no | `120` |
 | `ENVIRONMENT_REQUEST_TIMEOUT_SECONDS` | api: environmental | no | no | `600` |
 | `ENVIRONMENT_STALE_AFTER_HOURS` | api: environmental | no | no | `12` |
+| `EONET_BASE_URL` | api: environmental | no | no | `"https://eonet.gsfc.nasa.gov/api/v3/events"` |
+| `EONET_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `EONET_ENABLED` | api: environmental | no | no | `false` |
+| `EONET_LOOKBACK_DAYS` | api: environmental | no | no | `30` |
+| `EONET_RADIUS_KM` | api: environmental | no | no | `1000.0` |
+| `EONET_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `30.0` |
+| `EONET_STALE_AFTER_HOURS` | api: environmental | no | no | `8` |
 | `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |

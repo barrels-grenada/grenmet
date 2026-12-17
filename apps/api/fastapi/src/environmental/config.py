@@ -55,6 +55,18 @@ class EnvironmentalConfig(BaseSettings):
     # The job runs hourly; stale after this many hours since the last fetch.
     USGS_QUAKES_STALE_AFTER_HOURS: int = Field(default=3, ge=1)
 
+    # NASA EONET natural events (volcanoes, wildfires, storms) within
+    # EONET_RADIUS_KM of Grenada (no key). Off until the owner turns it on (#2430).
+    EONET_ENABLED: bool = False
+    EONET_BASE_URL: str = "https://eonet.gsfc.nasa.gov/api/v3/events"
+    EONET_RADIUS_KM: float = Field(default=1000.0, gt=0, le=2000)
+    # Each run re-fetches this many days back so closures and revisions overwrite.
+    EONET_LOOKBACK_DAYS: int = Field(default=30, ge=1, le=365)
+    EONET_CONNECT_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=60)
+    EONET_READ_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=120)
+    # The job runs every 3 hours; stale after this many hours since the last fetch.
+    EONET_STALE_AFTER_HOURS: int = Field(default=8, ge=1)
+
     @property
     def marine_enabled(self) -> bool:
         return bool(

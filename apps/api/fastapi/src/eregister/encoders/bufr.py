@@ -23,9 +23,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from . import derive, encode, rules
-from .config import Wis2boxConfig, wis2box_settings
-from .schemas import SynopDecoded, SynopWorkbook
+from ..config import Wis2boxConfig, wis2box_settings
+from ..schemas import SynopDecoded, SynopWorkbook
+from .encode import wis2_csv, wis2_row
 
 TEMPLATE_NAME = "Surface-RA-IV-100"
 TEMPLATE_DIR = Path(__file__).resolve().parent / "bufr_template"
@@ -376,18 +376,14 @@ def _describe(check: Check) -> str:
 
 def record_for_row(
     *,
-    body: dict[str, Any],
-    station: derive.PressureSettings | None,
+    workbook: SynopWorkbook,
+    decoded: SynopDecoded,
     observed_at: datetime,
 ) -> dict[str, Any]:
     """The stored ``bufr`` record for a saved SYNOP body (CPU-bound; run it off the loop)."""
-    workbook = encode.workbook_from_body(body)
-    _issues, decoded = rules.validate_synop(workbook, station, None, recompute=False)
     try:
-        row = encode.wis2_row(
-            workbook, decoded, observed_at.astimezone(UTC), wis2box_settings
-        )
-        message = to_bufr(encode.wis2_csv(row))
+        row = wis2_row(workbook, decoded, observed_at.astimezone(UTC), wis2box_settings)
+        message = to_bufr(wis2_csv(row))
         values = decode(message)
         descriptors = template_descriptors()
     except (ConversionError, ValueError, KeyError, TypeError, LookupError) as error:

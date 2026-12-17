@@ -1,3 +1,7 @@
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import { type NextRequest, NextResponse } from "next/server";
 import { eventExists } from "@/lib/event-exists";
 
@@ -9,6 +13,9 @@ export const NOT_FOUND_PATH = "/_not-found";
  * folders on disk, so a new page there is never answered with a 404.
  */
 export const EVENTS_PAGES: readonly string[] = ["suggest"];
+
+/** Addresses that redirect to the Barrels sign-in host. */
+const SIGN_IN_PATHS: readonly string[] = ["/sign-in", "/auth/start"];
 
 /** The API's event slug pattern (events `SLUG_PATTERN`). */
 const EVENT_SLUG = /^[a-z0-9][a-z0-9-]{1,79}$/u;
@@ -49,6 +56,16 @@ async function isMissingEventPage(request: NextRequest): Promise<boolean> {
  * FastAPI on every call.
  */
 export async function proxy(request: NextRequest) {
+  // A server redirect to /sign-in (a signed-out soft navigation or prefetch)
+  // ends at the Barrels sign-in host. A client fetch must not follow it:
+  // connect-src is enforced here, so the fetch is blocked and the page breaks.
+  // A plain 200 makes Next load the address as a full page instead.
+  if (
+    isClientFetch(request) &&
+    SIGN_IN_PATHS.includes(request.nextUrl.pathname)
+  ) {
+    return fullPageOnlyResponse();
+  }
   if (await isMissingEventPage(request)) {
     return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url), {
       status: 404,
@@ -57,7 +74,7 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-/** Only the event pages; every other request skips the proxy. */
+/** The event pages and the sign-in addresses; every other request skips the proxy. */
 export const config = {
-  matcher: ["/events/:slug"],
+  matcher: ["/events/:slug", "/sign-in", "/auth/start"],
 };

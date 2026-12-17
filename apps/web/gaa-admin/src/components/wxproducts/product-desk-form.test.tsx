@@ -24,6 +24,12 @@ const actions = vi.hoisted(() => ({
   previewProductPdfAction: vi.fn(),
   downloadProductPdfAction: vi.fn(),
 }));
+vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  useAuthGetEffectiveAccess: () => ({
+    data: { is_superuser: false, all_scope_permission_keys: [] },
+  }),
+}));
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
 vi.mock("@barrelsgd/gms/components/product-content", () => ({
   ProductContentView: ({

@@ -62,7 +62,7 @@ carry a fix is the one approved on Friday 1 January. Rehearse on staging first
 
 - [ ] Accounts and roles as in section 2 are granted and each observer has signed in
       once on a work device.
-- [ ] Observer guide written (#4226) and the hands-on session held. The owner agrees
+- [ ] Observer guide (`eregister-observer-quick-guide.md`, #4226) handed out and the hands-on session held. The owner agrees
       the date with GMS; the session is before Monday 4 January.
 
 ### 1.4 Alerts and checks
@@ -225,7 +225,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 
 | Item | Issue |
 | --- | --- |
-| Observer quick guide and hands-on session | #4226 |
+| Hands-on session (guide written: `eregister-observer-quick-guide.md`) | #4226 |
 | Hour-by-hour comparison against the old system | #4227 |
 | What is transmitted during the run | #4228 |
 | Production send monitoring configuration | #645 |

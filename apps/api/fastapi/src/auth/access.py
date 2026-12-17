@@ -384,7 +384,7 @@ async def review_legacy(
         raise AppException("Assignment no longer exists; refresh the review", 409)
     if link.user_id == actor.id:
         raise AppException("Another administrator must review your access", 403)
-    await _require_revoke_step_up(session, actor, token, body, link.role_id)
+    await _require_revoke_step_up(session, actor, token, body)
     if len(body.reason.strip()) < 5:
         raise AppException("Provide a meaningful review reason", 422)
     role = (

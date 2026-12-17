@@ -17,6 +17,10 @@ import { GmsCatalogueProvider } from "@/components/cap/gms-catalogue";
 import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
 import { ProductDesk } from "./product-desk";
 
+vi.mock("./eregister-access", () => ({
+  useEregisterCan: () => () => true,
+}));
+
 const PUBLICATION_CONFIRMATION = /checked the content/u;
 
 const OPEN_MARINE = /^Open Marine/u;

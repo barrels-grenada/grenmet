@@ -608,6 +608,7 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     ("gms-lead", "eregister.qc_limits.set"),
     # Missing-hour view (#1309): GMS leads only; everyone else needs a grant.
     ("gms-lead", "eregister.missing_hours.read"),
+    ("gms-lead", "eregister.missing_hours.recover"),
 )
 
 

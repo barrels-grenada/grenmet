@@ -314,8 +314,6 @@ async def tell(
     group_key: str | None = None,
 ) -> int:
     """Queue a GMS event in the caller's transaction (the caller commits)."""
-    if not recipients:
-        return 0
     return await notification_service.notify(
         session,
         event_key=event_key,

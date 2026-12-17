@@ -70,6 +70,50 @@ class QuakeFetch(Base):
     fetched_at: Mapped[datetime]
 
 
+class SpaceWeatherScale(Base):
+    """The current NOAA SWPC scales (#2430): one row, replaced on each fetch."""
+
+    __tablename__ = "space_weather_scale"
+    __table_args__ = {"schema": "environment"}
+
+    scope: Mapped[str] = mapped_column(String(20), primary_key=True)
+    observed_at: Mapped[datetime | None]
+    geomagnetic: Mapped[int | None]
+    geomagnetic_text: Mapped[str | None] = mapped_column(String(40))
+    solar_radiation: Mapped[int | None]
+    solar_radiation_text: Mapped[str | None] = mapped_column(String(40))
+    radio_blackout: Mapped[int | None]
+    radio_blackout_text: Mapped[str | None] = mapped_column(String(40))
+    fetched_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class SpaceWeatherAlert(Base):
+    """One NOAA SWPC alert, watch or warning (#2430). Re-fetching overwrites it."""
+
+    __tablename__ = "space_weather_alert"
+    __table_args__ = (
+        sa.Index("ix_space_weather_alert_issued_at", "issued_at"),
+        {"schema": "environment"},
+    )
+
+    alert_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    product_id: Mapped[str] = mapped_column(String(20))
+    issued_at: Mapped[datetime]
+    headline: Mapped[str | None] = mapped_column(String(200))
+    message: Mapped[str] = mapped_column(String(2000))
+    fetched_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class SpaceWeatherFetch(Base):
+    """When the SWPC fetch last succeeded (#2430), even when no alert is active."""
+
+    __tablename__ = "space_weather_fetch"
+    __table_args__ = {"schema": "environment"}
+
+    feed: Mapped[str] = mapped_column(String(30), primary_key=True)
+    fetched_at: Mapped[datetime]
+
+
 class ClimateDaily(Base):
     """One NASA POWER day per point (#2425). Re-fetching a day overwrites it."""
 

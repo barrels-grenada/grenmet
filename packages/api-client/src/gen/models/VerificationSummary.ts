@@ -23,4 +23,5 @@ export type VerificationSummary = {
   false_alarm_ratio: number | null;
   csi: number | null;
   reference?: ReferenceSummary | null;
+  ecmwf_reference?: ReferenceSummary | null;
 };

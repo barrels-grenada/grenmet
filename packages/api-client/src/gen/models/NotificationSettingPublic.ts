@@ -24,4 +24,5 @@ export type NotificationSettingPublic = {
    */
   params: NotificationParams;
   customised: boolean;
+  snoozable: boolean;
 };

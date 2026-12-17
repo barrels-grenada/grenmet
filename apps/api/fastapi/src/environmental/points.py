@@ -60,6 +60,14 @@ ATTRIBUTION_EONET = (
 )
 
 
+ATTRIBUTION_SWPC = (
+    "Space weather scales and alerts from the NOAA Space Weather Prediction Center "
+    "(SWPC), U.S. public domain. Scales run 0 (none) to 5 (extreme): G geomagnetic "
+    "storms, S solar radiation storms, R radio blackouts. Not a GMS product and "
+    "never a replacement for official warnings."
+)
+
+
 PointId = Literal["st-georges", "grenada-east", "grenada-south", "carriacou"]
 
 

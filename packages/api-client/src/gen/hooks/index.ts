@@ -2151,6 +2151,12 @@ export {
   environmentGetNaturalEventsQueryOptions,
   useEnvironmentGetNaturalEvents,
 } from "./useEnvironmentGetNaturalEvents.js";
+export type { EnvironmentGetSpaceWeatherQueryKey } from "./useEnvironmentGetSpaceWeather.js";
+export {
+  environmentGetSpaceWeatherQueryKey,
+  environmentGetSpaceWeatherQueryOptions,
+  useEnvironmentGetSpaceWeather,
+} from "./useEnvironmentGetSpaceWeather.js";
 export {
   eregisterAcceptRegisterObservationMutationKey,
   eregisterAcceptRegisterObservationMutationOptions,

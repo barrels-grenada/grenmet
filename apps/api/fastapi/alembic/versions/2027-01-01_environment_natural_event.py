@@ -4,7 +4,7 @@ Additive: two tables in the ``environment`` schema: one row per EONET event, and
 the time of the last successful fetch.
 
 Revision ID: naturalevent20270101
-Revises: forecastreference20261231
+Revises: spaceweather20270102
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "naturalevent20270101"
-down_revision = "forecastreference20261231"
+down_revision = "spaceweather20270102"
 branch_labels = None
 depends_on = None
 

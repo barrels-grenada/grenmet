@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +14,14 @@ from src import provider_health
 from src.db_io import end_transaction
 from src.utils.datetime import utc_now
 
-from . import eonet_events, nasa_power, parsing, providers, usgs_quakes
+from . import (
+    eonet_events,
+    nasa_power,
+    parsing,
+    providers,
+    swpc_space_weather,
+    usgs_quakes,
+)
 from .config import EnvironmentalConfig, environmental_settings
 from .models import (
     ClimateDaily,
@@ -23,6 +30,13 @@ from .models import (
     EonetFetch,
     NaturalEvent,
     QuakeFetch,
+    SpaceWeatherFetch,
+)
+from .models import (
+    SpaceWeatherAlert as SpaceWeatherAlertRow,
+)
+from .models import (
+    SpaceWeatherScale as SpaceWeatherScaleRow,
 )
 from .points import (
     ATTRIBUTION_AIR,
@@ -30,6 +44,7 @@ from .points import (
     ATTRIBUTION_EONET,
     ATTRIBUTION_MARINE,
     ATTRIBUTION_QUAKES,
+    ATTRIBUTION_SWPC,
     POINTS,
     Point,
 )
@@ -45,6 +60,9 @@ from .schemas import (
     NaturalEventItem,
     NaturalEventsResponse,
     Provenance,
+    SpaceWeatherAlert,
+    SpaceWeatherResponse,
+    SpaceWeatherScaleLevel,
 )
 
 logger = logging.getLogger(__name__)
@@ -54,6 +72,10 @@ EONET_FEED = "nasa_eonet"
 EONET_SOURCE = "NASA EONET (Earth Observatory Natural Event Tracker, v3 events)"
 QUAKES_FEED = "usgs_quakes"
 QUAKES_SOURCE = "USGS Earthquake Hazards Program (FDSN event service, GeoJSON)"
+SWPC_FEED = "noaa_swpc"
+SWPC_SOURCE = "NOAA Space Weather Prediction Center (products service, JSON)"
+# Alerts older than this are deleted on each successful fetch.
+SWPC_ALERT_KEEP = timedelta(days=7)
 CLIMATE_SOURCE = "NASA POWER (daily point data, community RE)"
 AIR_SOURCE = "Copernicus Atmosphere Monitoring Service (CAMS global forecast)"
 # Marine series start a few hours back so the current sea state is included.
@@ -473,6 +495,138 @@ async def refresh_earthquakes(
     )
     await session.commit()
     return len(events)
+
+
+def _level(scale: int | None, text: str | None) -> SpaceWeatherScaleLevel | None:
+    return None if scale is None else SpaceWeatherScaleLevel(scale=scale, text=text)
+
+
+async def get_space_weather(
+    session: AsyncSession,
+    *,
+    hours: int,
+    limit: int,
+    config: EnvironmentalConfig = environmental_settings,
+    now: datetime | None = None,
+) -> SpaceWeatherResponse:
+    """Stored current scales and the alerts issued in the last ``hours`` hours."""
+    now = now or datetime.now(UTC)
+    base: dict[str, Any] = {
+        "attribution": ATTRIBUTION_SWPC,
+        "source_url": swpc_space_weather.SITE_URL,
+    }
+    if not config.SWPC_ENABLED:
+        return SpaceWeatherResponse(available=False, **base)
+    state = await session.get(SpaceWeatherFetch, SWPC_FEED)
+    if state is None:
+        return SpaceWeatherResponse(available=False, **base)
+    fetched = _aware(state.fetched_at)
+    stale = now - fetched > timedelta(hours=config.SWPC_STALE_AFTER_HOURS)
+    scales = await session.get(SpaceWeatherScaleRow, swpc_space_weather.SCOPE)
+    since = (now - timedelta(hours=hours)).replace(tzinfo=None)
+    result = await session.execute(
+        select(SpaceWeatherAlertRow)
+        .where(SpaceWeatherAlertRow.issued_at >= since)
+        .order_by(SpaceWeatherAlertRow.issued_at.desc(), SpaceWeatherAlertRow.alert_id)
+        .limit(limit)
+    )
+    return SpaceWeatherResponse(
+        available=True,
+        provenance=Provenance(source=SWPC_SOURCE, fetched_at=fetched),
+        stale=stale,
+        observed_at=_aware(scales.observed_at)
+        if scales is not None and scales.observed_at is not None
+        else None,
+        geomagnetic=_level(scales.geomagnetic, scales.geomagnetic_text)
+        if scales
+        else None,
+        solar_radiation=_level(scales.solar_radiation, scales.solar_radiation_text)
+        if scales
+        else None,
+        radio_blackout=_level(scales.radio_blackout, scales.radio_blackout_text)
+        if scales
+        else None,
+        alerts=[
+            SpaceWeatherAlert(
+                id=r.alert_id,
+                product_id=r.product_id,
+                issued_at=_aware(r.issued_at),
+                headline=r.headline,
+                message=r.message,
+            )
+            for r in result.scalars()
+        ],
+        **base,
+    )
+
+
+async def refresh_space_weather(
+    session: AsyncSession,
+    *,
+    config: EnvironmentalConfig = environmental_settings,
+    client: httpx.AsyncClient | None = None,
+    now: datetime | None = None,
+) -> int:
+    """Fetch the current SWPC scales and alerts and store them.
+
+    Returns alerts stored; 0 when disabled. A failed request raises ProviderError
+    before anything is written, so the stored rows stay as they were."""
+    if not config.SWPC_ENABLED:
+        return 0
+    # No external call inside an open transaction (#2596).
+    await end_transaction(session)
+    owned = client is None
+    http = client or swpc_space_weather.make_client(config)
+    try:
+        with provider_health.watch(
+            "swpc", "space-weather", errors=(swpc_space_weather.ProviderError,)
+        ):
+            scales, alerts = await swpc_space_weather.fetch_space_weather(http, config)
+    finally:
+        if owned:
+            await http.aclose()
+    fetched_at = utc_now()
+    # Record the success first so a quiet window still reads as fresh.
+    marker = insert(SpaceWeatherFetch).values(feed=SWPC_FEED, fetched_at=fetched_at)
+    await session.execute(
+        marker.on_conflict_do_update(
+            index_elements=["feed"], set_={"fetched_at": marker.excluded.fetched_at}
+        )
+    )
+    scale_row = insert(SpaceWeatherScaleRow).values(
+        {**scales, "fetched_at": fetched_at}
+    )
+    await session.execute(
+        scale_row.on_conflict_do_update(
+            index_elements=["scope"],
+            set_={
+                column: getattr(scale_row.excluded, column)
+                for column in (*scales, "fetched_at")
+                if column != "scope"
+            },
+        )
+    )
+    keep_from = ((now or datetime.now(UTC)) - SWPC_ALERT_KEEP).replace(tzinfo=None)
+    await session.execute(
+        delete(SpaceWeatherAlertRow).where(SpaceWeatherAlertRow.issued_at < keep_from)
+    )
+    alerts = [alert for alert in alerts if alert["issued_at"] >= keep_from]
+    if alerts:
+        statement = insert(SpaceWeatherAlertRow).values(
+            [{**alert, "fetched_at": fetched_at} for alert in alerts]
+        )
+        await session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["alert_id"],
+                set_={
+                    column: getattr(statement.excluded, column)
+                    for column in (*alerts[0], "fetched_at")
+                    if column != "alert_id"
+                },
+            )
+        )
+    await session.commit()
+    return len(alerts)
 
 
 async def get_natural_events(

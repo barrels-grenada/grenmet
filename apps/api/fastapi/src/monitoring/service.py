@@ -83,6 +83,11 @@ def feed_rules() -> tuple[FeedRule, ...]:
             timedelta(hours=3),
             lambda: environmental_settings.USGS_QUAKES_ENABLED,
         ),
+        FeedRule(
+            "noaa_swpc",
+            timedelta(hours=1),
+            lambda: environmental_settings.SWPC_ENABLED,
+        ),
         # Product feeds (model guidance, wis2box publications) come from their
         # manifests (``feeds.register_feed``, #2873).
         *product_feeds(),

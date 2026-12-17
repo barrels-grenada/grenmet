@@ -411,6 +411,7 @@ export { environmentGetClimateDaily } from "./clients/environmentGetClimateDaily
 export { environmentGetEarthquakes } from "./clients/environmentGetEarthquakes.js";
 export { environmentGetMarine } from "./clients/environmentGetMarine.js";
 export { environmentGetNaturalEvents } from "./clients/environmentGetNaturalEvents.js";
+export { environmentGetSpaceWeather } from "./clients/environmentGetSpaceWeather.js";
 export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
 export { eregisterCorrectRegisterObservation } from "./clients/eregisterCorrectRegisterObservation.js";
@@ -3266,6 +3267,12 @@ export {
   environmentGetNaturalEventsQueryOptions,
   useEnvironmentGetNaturalEvents,
 } from "./hooks/useEnvironmentGetNaturalEvents.js";
+export type { EnvironmentGetSpaceWeatherQueryKey } from "./hooks/useEnvironmentGetSpaceWeather.js";
+export {
+  environmentGetSpaceWeatherQueryKey,
+  environmentGetSpaceWeatherQueryOptions,
+  useEnvironmentGetSpaceWeather,
+} from "./hooks/useEnvironmentGetSpaceWeather.js";
 export {
   eregisterAcceptRegisterObservationMutationKey,
   eregisterAcceptRegisterObservationMutationOptions,
@@ -8703,6 +8710,9 @@ export type { SiteContractorSet } from "./models/SiteContractorSet.js";
 export type { SiteSubscribeRequest } from "./models/SiteSubscribeRequest.js";
 export type { SocialInsuranceSchemeCreate } from "./models/SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./models/SocialInsuranceSchemePublic.js";
+export type { SpaceWeatherAlert } from "./models/SpaceWeatherAlert.js";
+export type { SpaceWeatherResponse } from "./models/SpaceWeatherResponse.js";
+export type { SpaceWeatherScaleLevel } from "./models/SpaceWeatherScaleLevel.js";
 export type { StaffAddInput } from "./models/StaffAddInput.js";
 export type { StaffAddResult } from "./models/StaffAddResult.js";
 export type { StaffCard } from "./models/StaffCard.js";
@@ -14609,6 +14619,15 @@ export {
   environmentGetNaturalEventsStatus200Schema,
   environmentGetNaturalEventsStatus422Schema,
 } from "./zod/environmentGetNaturalEventsSchema.js";
+export {
+  environmentGetSpaceWeatherErrorSchema,
+  environmentGetSpaceWeatherQueryHoursSchema,
+  environmentGetSpaceWeatherQueryLimitSchema,
+  environmentGetSpaceWeatherQuerySchema,
+  environmentGetSpaceWeatherResponseSchema,
+  environmentGetSpaceWeatherStatus200Schema,
+  environmentGetSpaceWeatherStatus422Schema,
+} from "./zod/environmentGetSpaceWeatherSchema.js";
 export { environmentSchema } from "./zod/environmentSchema.js";
 export {
   eregisterAcceptRegisterObservationBodySchema,
@@ -22308,6 +22327,9 @@ export { siteContractorSetSchema } from "./zod/siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./zod/siteSubscribeRequestSchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./zod/socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./zod/socialInsuranceSchemePublicSchema.js";
+export { spaceWeatherAlertSchema } from "./zod/spaceWeatherAlertSchema.js";
+export { spaceWeatherResponseSchema } from "./zod/spaceWeatherResponseSchema.js";
+export { spaceWeatherScaleLevelSchema } from "./zod/spaceWeatherScaleLevelSchema.js";
 export { staffAddInputSchema } from "./zod/staffAddInputSchema.js";
 export { staffAddResultSchema } from "./zod/staffAddResultSchema.js";
 export { staffCardSchema } from "./zod/staffCardSchema.js";

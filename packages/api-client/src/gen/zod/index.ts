@@ -5491,6 +5491,15 @@ export {
   environmentGetNaturalEventsStatus200Schema,
   environmentGetNaturalEventsStatus422Schema,
 } from "./environmentGetNaturalEventsSchema.js";
+export {
+  environmentGetSpaceWeatherErrorSchema,
+  environmentGetSpaceWeatherQueryHoursSchema,
+  environmentGetSpaceWeatherQueryLimitSchema,
+  environmentGetSpaceWeatherQuerySchema,
+  environmentGetSpaceWeatherResponseSchema,
+  environmentGetSpaceWeatherStatus200Schema,
+  environmentGetSpaceWeatherStatus422Schema,
+} from "./environmentGetSpaceWeatherSchema.js";
 export { environmentSchema } from "./environmentSchema.js";
 export {
   eregisterAcceptRegisterObservationBodySchema,
@@ -13190,6 +13199,9 @@ export { siteContractorSetSchema } from "./siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./siteSubscribeRequestSchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./socialInsuranceSchemePublicSchema.js";
+export { spaceWeatherAlertSchema } from "./spaceWeatherAlertSchema.js";
+export { spaceWeatherResponseSchema } from "./spaceWeatherResponseSchema.js";
+export { spaceWeatherScaleLevelSchema } from "./spaceWeatherScaleLevelSchema.js";
 export { staffAddInputSchema } from "./staffAddInputSchema.js";
 export { staffAddResultSchema } from "./staffAddResultSchema.js";
 export { staffCardSchema } from "./staffCardSchema.js";

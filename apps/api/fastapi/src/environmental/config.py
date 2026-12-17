@@ -67,6 +67,15 @@ class EnvironmentalConfig(BaseSettings):
     # The job runs every 3 hours; stale after this many hours since the last fetch.
     EONET_STALE_AFTER_HOURS: int = Field(default=8, ge=1)
 
+    # NOAA SWPC space-weather scales (G, S, R) and alerts (no key). Off until the
+    # owner turns it on (#2430). The base URL must stay on a SWPC host.
+    SWPC_ENABLED: bool = False
+    SWPC_BASE_URL: str = "https://services.swpc.noaa.gov/products/"
+    SWPC_CONNECT_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=60)
+    SWPC_READ_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0, le=120)
+    # The job runs every 15 minutes; stale after this many hours since the last fetch.
+    SWPC_STALE_AFTER_HOURS: int = Field(default=1, ge=1)
+
     @property
     def marine_enabled(self) -> bool:
         return bool(

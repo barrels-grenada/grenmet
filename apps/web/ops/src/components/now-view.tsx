@@ -18,6 +18,9 @@ export const POLL_MS = 15_000;
 export const FETCH_TIMEOUT_MS = 10_000;
 /** No good answer for this long marks the picture stale, even if no poll has failed (#1887). */
 export const STALE_MS = 60_000;
+/** A picture the API generated longer ago than this is old, however recently it arrived (a cached answer). */
+export const DATA_STALE_MS = 300_000;
+const OPSLOG_SECTION = "opslog";
 const CLOCK_TICK_MS = 5000;
 
 interface NowViewProps {
@@ -47,6 +50,14 @@ const SIZE = {
 } as const;
 
 type Size = (typeof SIZE)[keyof typeof SIZE];
+
+/** A signal that aborts after `ms`; older TV browsers lack `AbortSignal.timeout`. */
+export function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
 
 /** Keeps a wall screen awake where the browser allows it; quietly nothing elsewhere. */
 function useWakeLock(active: boolean) {
@@ -112,11 +123,14 @@ function Banner({
 }
 
 function Section({
+  countOnly = false,
   enabled,
   items,
   size,
   title,
 }: {
+  /** Wall mode shows how many entries, never their text: the room reads the wall. */
+  countOnly?: boolean;
   enabled: boolean;
   items: readonly PictureItemPublic[];
   size: Size;
@@ -131,7 +145,12 @@ function Section({
       {enabled && items.length === 0 ? (
         <p className={`text-muted-foreground ${size.item}`}>Nothing open</p>
       ) : null}
-      {enabled && items.length > 0 ? (
+      {enabled && countOnly && items.length > 0 ? (
+        <p className={size.item}>
+          {items.length} {items.length === 1 ? "entry" : "entries"}
+        </p>
+      ) : null}
+      {enabled && !countOnly && items.length > 0 ? (
         <ul className={`space-y-1 ${size.item}`}>
           {newestFirst(items).map((item) => (
             <li className="flex gap-3" key={item.id}>
@@ -171,7 +190,7 @@ export function NowView({
     try {
       const response = await fetch(`/api/picture/${encodeURIComponent(org)}`, {
         cache: "no-store",
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        signal: timeoutSignal(FETCH_TIMEOUT_MS),
       });
       if (response.status === 401) {
         window.location.assign("/signin");
@@ -191,11 +210,20 @@ export function NowView({
     return () => clearInterval(timer);
   }, [refresh, pollMs]);
 
-  // A clock tick, so age is judged even when a poll never returns.
+  // A clock tick, so age is judged even when a poll never returns; also on waking.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
-    return () => clearInterval(timer);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setNow(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
+  const generated = Date.parse(picture.generated_at);
+  const dataOld = Number.isFinite(generated) && now - generated > DATA_STALE_MS;
 
   useWakeLock(wall);
 
@@ -228,7 +256,7 @@ export function NowView({
           {wall ? "Exit wall screen (Esc)" : "Wall screen"}
         </a>
       </div>
-      {failed || now - lastGood.getTime() > staleMs ? (
+      {failed || dataOld || now - lastGood.getTime() > staleMs ? (
         <p
           className={`border-warning rounded-md border px-4 py-2 ${size.body}`}
           role="alert"
@@ -249,6 +277,7 @@ export function NowView({
           .filter((s) => s.key !== WARNINGS_SECTION)
           .map((s) => (
             <Section
+              countOnly={wall && s.key === OPSLOG_SECTION}
               enabled={s.enabled}
               items={s.items}
               key={s.key}

@@ -1,7 +1,7 @@
 import type { OpsPicture } from "@barrelsgd/api-client";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NowView } from "@/components/now-view";
+import { NowView, timeoutSignal } from "@/components/now-view";
 
 function picture(overrides: Partial<OpsPicture> = {}): OpsPicture {
   return {
@@ -26,6 +26,7 @@ const warning = {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-16T12:00:30Z"));
 });
 
 afterEach(() => {
@@ -36,6 +37,7 @@ afterEach(() => {
 
 const EXIT_WALL = /Exit wall screen/u;
 const UPDATED = /^Updated /u;
+const SMITH = /J\. Smith/u;
 
 describe("NowView", () => {
   it("says there are no warnings, and marks a switched-off section", () => {
@@ -108,6 +110,60 @@ describe("NowView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Could not refresh, showing the picture from"
     );
+  });
+
+  it("wall mode shows only a count for the ops log, desk mode shows the text", () => {
+    const entry = (id: string) => ({
+      id,
+      title: "Spoke to J. Smith about the gate",
+      severity: "info",
+      occurred_at: "2026-12-16T11:00:00Z",
+      valid_until: null,
+    });
+    const initial = picture({
+      sections: [
+        { key: "aviationmet", enabled: true, items: [] },
+        { key: "opslog", enabled: true, items: [entry("a"), entry("b")] },
+      ],
+    });
+    const { unmount } = render(
+      <NowView initialPicture={initial} org="gaa" wall />
+    );
+    expect(screen.getByText("2 entries")).toBeInTheDocument();
+    expect(screen.queryByText(SMITH)).toBeNull();
+    unmount();
+    render(<NowView initialPicture={initial} org="gaa" />);
+    expect(screen.getAllByText(SMITH)).toHaveLength(2);
+  });
+
+  it("marks a picture the API generated long ago as stale even when it just arrived", () => {
+    vi.setSystemTime(new Date("2026-12-16T12:20:00Z"));
+    render(<NowView initialPicture={picture()} org="gaa" />);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
+  it("checks staleness at once when the page becomes visible again", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => undefined))
+    );
+    render(<NowView initialPicture={picture()} org="gaa" pollMs={1_000_000} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The device slept: time jumped but no timer ran.
+    vi.setSystemTime(Date.now() + 120_000);
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
+  it("falls back to an AbortController when AbortSignal.timeout is missing", () => {
+    vi.stubGlobal("AbortSignal", class extends EventTarget {});
+    const signal = timeoutSignal(1000);
+    expect(signal.aborted).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(signal.aborted).toBe(true);
   });
 
   it("wall mode uses large type and hides the forms", () => {

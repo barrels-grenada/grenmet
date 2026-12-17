@@ -410,7 +410,7 @@ def register() -> None:
         label="Document",
         # Title and file name can name a person or a case: keep them out of history.
         exclude=("object_key", "title", "original_filename"),
-        sensitive=("description",),
+        sensitive=("description", "reference_number"),
     )
 
     # Employer registration is platform-admin owned; no membership is inferred.

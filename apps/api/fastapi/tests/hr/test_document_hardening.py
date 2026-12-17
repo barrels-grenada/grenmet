@@ -99,6 +99,36 @@ def test_sniff_refuses_zip_with_too_many_entries() -> None:
     assert not sniff.matches_content_type(sniff.DOCX, many)
 
 
+def test_sniff_refuses_a_forged_low_entry_count() -> None:
+    many = bytearray(_zip("word/document.xml", *(f"p/{i}.xml" for i in range(2100))))
+    at = bytes(many).rfind(b"PK\x05\x06")
+    many[at + 8 : at + 12] = (3).to_bytes(2, "little") * 2  # claims 3 entries
+    assert not sniff.matches_content_type(sniff.DOCX, bytes(many))
+
+
+def test_sniff_refuses_a_directory_over_budget_and_zip64() -> None:
+    long_names = _zip(
+        "word/document.xml", *(f"{i:04d}" + "a" * 2000 for i in range(1100))
+    )
+    assert not sniff.matches_content_type(sniff.DOCX, long_names)
+
+    good = _zip("word/document.xml")
+    at = good.rfind(b"PK\x05\x06")
+    zip64 = good[:at] + b"PK\x06\x07" + bytes(16) + good[at:]
+    assert not sniff.matches_content_type(sniff.DOCX, zip64)
+
+
+def test_pdf_marker_must_be_first() -> None:
+    assert not sniff.matches_content_type("application/pdf", b"\x00\x00%PDF-1.4")
+
+
+def test_reference_number_is_sensitive_in_history() -> None:
+    from src.audit import registry
+
+    assert "reference_number" in registry.sensitive_fields("employee_document")
+    assert "description" in registry.sensitive_fields("employee_document")
+
+
 def test_extension_must_fit_the_type() -> None:
     assert sniff.extension_matches("image/jpeg", "scan.JPG")
     assert sniff.extension_matches("application/pdf", "no-extension")

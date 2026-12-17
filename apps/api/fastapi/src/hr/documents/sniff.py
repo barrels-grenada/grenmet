@@ -35,19 +35,33 @@ _EOCD = b"PK\x05\x06"
 _PNG_END = b"\x00\x00\x00\x00IEND\xaeB`\x82"
 
 
-def _declared_entries(data: bytes) -> int | None:
-    """Entry count from the end-of-central-directory record, without parsing."""
+#: Budget for the central directory: 2000 entries of a 46-byte header plus a
+#: name, extra field and comment of up to 1024 bytes. A directory larger than
+#: this cannot be honest, whatever entry count it declares (the count is a
+#: claim an attacker can forge low).
+MAX_CENTRAL_DIRECTORY_BYTES = MAX_ZIP_ENTRIES * (46 + 1024)
+_ZIP64_LOCATOR = b"PK\x06\x07"
+
+
+def _zip_within_budget(data: bytes) -> bool:
+    """Cheap checks on the end-of-central-directory record, before parsing."""
     at = data.rfind(_EOCD)
-    if at < 0 or len(data) < at + 12:
-        return None
-    return int.from_bytes(data[at + 10 : at + 12], "little")
+    if at < 0 or len(data) < at + 22:
+        return False
+    # Zip64 lifts the 65,535-entry and 4 GB limits; Office files do not need it.
+    if data[max(at - 20, 0) : max(at - 16, 0)] == _ZIP64_LOCATOR:
+        return False
+    entries = int.from_bytes(data[at + 10 : at + 12], "little")
+    directory_size = int.from_bytes(data[at + 12 : at + 16], "little")
+    if entries == 0xFFFF or directory_size == 0xFFFFFFFF:
+        return False
+    return entries <= MAX_ZIP_ENTRIES and directory_size <= MAX_CENTRAL_DIRECTORY_BYTES
 
 
 def _zip_members(data: bytes) -> frozenset[str]:
     """Names in the zip directory; any failure or oversized archive gives none,
     so the caller refuses the file (a 400, never a 500)."""
-    declared = _declared_entries(data)
-    if declared is None or declared > MAX_ZIP_ENTRIES:
+    if not _zip_within_budget(data):
         return frozenset()
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -61,7 +75,7 @@ def _zip_members(data: bytes) -> frozenset[str]:
 def matches_content_type(content_type: str, data: bytes) -> bool:
     """True when ``data`` starts like a file of the claimed ``content_type``."""
     if content_type == "application/pdf":
-        return b"%PDF-" in data[:8]
+        return data.startswith(b"%PDF-")
     if content_type == "image/png":
         # Must end with the IEND chunk, so no HTML or SVG rides after the image.
         return data.startswith(_PNG) and data.endswith(_PNG_END)

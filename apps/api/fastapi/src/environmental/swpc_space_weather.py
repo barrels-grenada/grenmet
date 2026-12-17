@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import math
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -28,6 +28,7 @@ MAX_BYTES = 2_000_000
 MAX_ALERTS = 200
 MESSAGE_LIMIT = 2000
 HEADLINE_LIMIT = 200
+FUTURE_TOLERANCE = timedelta(minutes=5)
 SCALES_PATH = "noaa-scales.json"
 ALERTS_PATH = "alerts.json"
 SITE_URL = "https://www.swpc.noaa.gov/"
@@ -70,25 +71,38 @@ def make_client(config: EnvironmentalConfig) -> httpx.AsyncClient:
     )
 
 
+def is_clean(text: str) -> bool:
+    """False for a NUL or a lone surrogate: PostgreSQL text cannot store either."""
+    if "\x00" in text:
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _text(raw: Any, limit: int) -> str | None:
-    return raw[:limit] if isinstance(raw, str) and raw else None
+    if not isinstance(raw, str) or not raw or not is_clean(raw):
+        return None
+    return raw[:limit]
 
 
 def _level(raw: Any) -> int | None:
     """A scale level 0 to 5 from the string or number SWPC sends, else None."""
     if isinstance(raw, bool):
         return None
-    if isinstance(raw, str):
-        try:
+    try:
+        if isinstance(raw, str):
             raw = float(raw.strip())
-        except ValueError:
+        if not isinstance(raw, int | float):
             return None
-    if not isinstance(raw, int | float):
+        value = float(raw)
+        if not math.isfinite(value) or value != int(value) or not 0 <= value <= 5:
+            return None
+        return int(value)
+    except OverflowError, ValueError:
         return None
-    value = float(raw)
-    if not math.isfinite(value) or value != int(value) or not 0 <= value <= 5:
-        return None
-    return int(value)
 
 
 def _utc_naive(text: str) -> datetime:
@@ -143,7 +157,7 @@ def _headline(message: str) -> str | None:
     return None
 
 
-def _alert(item: Any) -> dict[str, Any] | None:
+def _alert(item: Any, latest: datetime) -> dict[str, Any] | None:
     if not isinstance(item, dict):
         return None
     product_id, issued, message = (
@@ -155,9 +169,14 @@ def _alert(item: Any) -> dict[str, Any] | None:
         return None
     if not isinstance(issued, str) or not isinstance(message, str) or not message:
         return None
+    if not is_clean(product_id) or not is_clean(message):
+        return None
     try:
         issued_at = _utc_naive(issued[:19])
     except ValueError:
+        return None
+    # An alert from the future is a clock or feed fault: never show it as current.
+    if issued_at > latest:
         return None
     return {
         "alert_id": f"{product_id}-{issued_at:%Y%m%dT%H%M%S}",
@@ -168,11 +187,17 @@ def _alert(item: Any) -> dict[str, Any] | None:
     }
 
 
-def parse_alerts(payload: Any) -> list[dict[str, Any]]:
-    """Rows for every usable alert, newest first. Bad items are skipped."""
+def parse_alerts(payload: Any, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Rows for every usable alert, newest first. Bad items are skipped.
+
+    An alert issued more than ``FUTURE_TOLERANCE`` after ``now`` (naive UTC,
+    default the clock) is skipped."""
     if not isinstance(payload, list):
         raise ProviderError("unexpected SWPC alerts payload shape")
-    rows = {r["alert_id"]: r for item in payload if (r := _alert(item)) is not None}
+    latest = (now or datetime.now(UTC).replace(tzinfo=None)) + FUTURE_TOLERANCE
+    rows = {
+        r["alert_id"]: r for item in payload if (r := _alert(item, latest)) is not None
+    }
     skipped = len(payload) - len(rows)
     if skipped:
         logger.info("SWPC alerts: skipped %d unusable or repeated items", skipped)
@@ -196,7 +221,7 @@ async def _get_json(client: httpx.AsyncClient, url: str) -> Any:
         raise ProviderError(f"SWPC request failed: {type(exc).__name__}") from exc
     try:
         return json.loads(bytes(body))
-    except ValueError as exc:
+    except (RecursionError, OverflowError, ValueError, TypeError) as exc:
         raise ProviderError("SWPC answered invalid JSON") from exc
 
 

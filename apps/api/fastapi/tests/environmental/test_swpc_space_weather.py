@@ -399,3 +399,58 @@ async def test_endpoint_validates_query(async_client: httpx.AsyncClient) -> None
     assert (await async_client.get(f"{base}?hours=9999")).status_code == 422
     assert (await async_client.get(f"{base}?limit=0")).status_code == 422
     assert (await async_client.get(f"{base}?limit=5000")).status_code == 422
+
+
+def test_huge_integer_scale_is_skipped_not_an_overflow() -> None:
+    row = swpc_space_weather.parse_scales(_scales(g=10**400, s="1" * 400, r="1"))
+    assert row["geomagnetic"] is None
+    assert row["solar_radiation"] is None
+    assert row["radio_blackout"] == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    ["[" * 200_000, "1" * 5000, '{"0": ' * 50_000],
+    ids=["deep", "digits", "nest"],
+)
+async def test_hostile_json_raises_provider_error(body: str) -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, text=body))
+    ) as client:
+        with pytest.raises(swpc_space_weather.ProviderError):
+            await swpc_space_weather.fetch_space_weather(client, _config())
+
+
+def test_alert_with_nul_or_lone_surrogate_is_skipped_and_others_kept() -> None:
+    bad_message = _alert("NUL1", "2026-12-17 09:00:00") | {"message": "ALERT: a\x00b"}
+    bad_surrogate = _alert("SUR1", "2026-12-17 09:01:00") | {
+        "message": "ALERT: \ud800 broken"
+    }
+    bad_product = _alert("P\x00", "2026-12-17 09:02:00")
+    rows = swpc_space_weather.parse_alerts(
+        [bad_message, bad_surrogate, bad_product, _alert("OK1", "2026-12-17 09:03:00")]
+    )
+    assert [r["product_id"] for r in rows] == ["OK1"]
+    for row in rows:
+        row["message"].encode("utf-8")
+
+
+def test_scale_text_with_nul_is_dropped() -> None:
+    payload = _scales()
+    payload["0"]["G"]["Text"] = "mod\x00erate"
+    row = swpc_space_weather.parse_scales(payload)
+    assert row["geomagnetic"] == 2
+    assert row["geomagnetic_text"] is None
+
+
+def test_alert_issued_more_than_five_minutes_ahead_is_skipped() -> None:
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC).replace(tzinfo=None)
+    rows = swpc_space_weather.parse_alerts(
+        [
+            _alert("SOON", "2026-12-17 12:04:00"),
+            _alert("FAR", "2026-12-17 12:06:00"),
+            _alert("DAY", "2026-12-18 12:00:00"),
+        ],
+        now=now,
+    )
+    assert [r["product_id"] for r in rows] == ["SOON"]

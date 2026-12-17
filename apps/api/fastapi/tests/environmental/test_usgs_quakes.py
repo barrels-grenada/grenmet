@@ -379,3 +379,27 @@ async def test_stored_foreign_url_is_not_returned(db_async: AsyncSession) -> Non
         for e in result.events
     )
     assert any(e.id == "us7000aaaa" and e.url is None for e in result.events)
+
+
+def test_huge_integer_number_is_not_an_overflow() -> None:
+    payload = _payload(_feature("us1", mag=10**400), _feature("us2"))
+    rows = usgs_quakes.parse_events(payload, _config())
+    assert [r["event_id"] for r in rows] == ["us2"]
+
+
+@pytest.mark.parametrize("body", ["[" * 200_000, "1" * 5000], ids=["deep", "digits"])
+async def test_hostile_json_raises_provider_error(body: str) -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, text=body))
+    ) as client:
+        with pytest.raises(usgs_quakes.ProviderError):
+            await usgs_quakes.fetch_events(client, _config(), start=NOW)
+
+
+def test_place_with_nul_or_lone_surrogate_is_dropped() -> None:
+    nul = _feature("us1")
+    nul["properties"]["place"] = "near\x00here"
+    sur = _feature("us2")
+    sur["properties"]["place"] = "near \ud800 here"
+    rows = usgs_quakes.parse_events(_payload(nul, sur), _config())
+    assert [r["place"] for r in rows] == [None, None]

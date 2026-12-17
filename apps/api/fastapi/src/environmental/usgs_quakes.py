@@ -61,7 +61,10 @@ def distance_km(lat: float, lon: float) -> float:
 def _number(raw: Any) -> float | None:
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    value = float(raw)
+    try:
+        value = float(raw)
+    except OverflowError:
+        return None
     return value if math.isfinite(value) else None
 
 
@@ -76,7 +79,14 @@ def safe_url(raw: Any) -> str | None:
 
 
 def _text(raw: Any, limit: int) -> str | None:
-    return raw[:limit] if isinstance(raw, str) and raw else None
+    """Text for storage, or None when empty or holding a NUL or lone surrogate."""
+    if not isinstance(raw, str) or not raw or "\x00" in raw:
+        return None
+    try:
+        raw.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return raw[:limit]
 
 
 def _event(feature: Any, config: EnvironmentalConfig) -> dict[str, Any] | None:
@@ -172,6 +182,6 @@ async def fetch_events(
         raise ProviderError(f"USGS request failed: {type(exc).__name__}") from exc
     try:
         payload = json.loads(bytes(body))
-    except ValueError as exc:
+    except (RecursionError, OverflowError, ValueError, TypeError) as exc:
         raise ProviderError("USGS answered invalid JSON") from exc
     return parse_events(payload, config)

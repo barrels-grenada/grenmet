@@ -16,10 +16,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
+from src import climate_labels as climate
 from src.nhc.schemas import ProductGuidance
 from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, WMO_MATRIX
 
-from . import advisories, climate, units
+from . import advisories, units
 from .exceptions import UnsupportedSheetKind
 from .presentation import conditions as _conditions
 from .presentation import weather_text
@@ -466,7 +467,7 @@ def climate_bulletin_context(
     """Grenada National Climate Bulletin: two pages from the owner's examples.
 
     Period labels come from the month reviewed and the issue date
-    (`climate.py`); the intro, disclaimer and closing statement are fixed
+    (`src/climate_labels.py`); the intro, disclaimer and closing statement are fixed
     template text. Optional parts (temperature table, sector table, general
     implications, trivia) print only when filled in. The precipitation and mean
     temperature maps are not stored yet, so the sheet marks where they go.

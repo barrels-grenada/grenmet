@@ -4,6 +4,7 @@ Service functions flush and never commit; the caller owns the transaction.
 """
 
 import logging
+import math
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -188,17 +189,31 @@ def _error(forecast: Decimal | None, observed: Decimal | None) -> float | None:
     return float(abs(forecast - observed))
 
 
+def _signed(forecast: Decimal | None, observed: Decimal | None) -> float | None:
+    """Forecast minus observed: positive means the forecast ran warm."""
+    if forecast is None or observed is None:
+        return None
+    return float(forecast - observed)
+
+
 def _mean(values: list[float]) -> float | None:
     return round(sum(values) / len(values), 3) if values else None
+
+
+def _rmse(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return round(math.sqrt(sum(v * v for v in values) / len(values)), 3)
 
 
 def _reference_summary(
     rows: list[DailyScore], reference: dict[date, ReferenceForecast]
 ) -> ReferenceSummary | None:
-    """Mean errors of both forecasts over the days where both have one."""
+    """Bias, MAE and RMSE of both forecasts over the days where both have one."""
     if not reference:
         return None
-    pairs: dict[str, tuple[list[float], list[float]]] = {
+    # Signed errors (forecast minus observed) per element: ours, then the reference.
+    errors: dict[str, tuple[list[float], list[float]]] = {
         "max": ([], []),
         "min": ([], []),
     }
@@ -207,21 +222,34 @@ def _reference_summary(
         if ref is None:
             continue
         for name, ours, theirs, seen in (
-            ("max", row.max_abs_error_c, ref.max_c, row.observed_max_c),
-            ("min", row.min_abs_error_c, ref.min_c, row.observed_min_c),
+            ("max", row.forecast_max_c, ref.max_c, row.observed_max_c),
+            ("min", row.forecast_min_c, ref.min_c, row.observed_min_c),
         ):
-            error = _error(theirs, seen)
-            if ours is not None and error is not None:
-                pairs[name][0].append(float(ours))
-                pairs[name][1].append(error)
+            ours_error = _signed(ours, seen)
+            their_error = _signed(theirs, seen)
+            if ours_error is not None and their_error is not None:
+                errors[name][0].append(ours_error)
+                errors[name][1].append(their_error)
+
+    def absolute(values: list[float]) -> list[float]:
+        return [abs(v) for v in values]
+
     return ReferenceSummary(
         source=open_meteo.SOURCE,
-        max_compared_days=len(pairs["max"][0]),
-        published_max_mae_c=_mean(pairs["max"][0]),
-        reference_max_mae_c=_mean(pairs["max"][1]),
-        min_compared_days=len(pairs["min"][0]),
-        published_min_mae_c=_mean(pairs["min"][0]),
-        reference_min_mae_c=_mean(pairs["min"][1]),
+        max_compared_days=len(errors["max"][0]),
+        published_max_mae_c=_mean(absolute(errors["max"][0])),
+        reference_max_mae_c=_mean(absolute(errors["max"][1])),
+        published_max_bias_c=_mean(errors["max"][0]),
+        reference_max_bias_c=_mean(errors["max"][1]),
+        published_max_rmse_c=_rmse(errors["max"][0]),
+        reference_max_rmse_c=_rmse(errors["max"][1]),
+        min_compared_days=len(errors["min"][0]),
+        published_min_mae_c=_mean(absolute(errors["min"][0])),
+        reference_min_mae_c=_mean(absolute(errors["min"][1])),
+        published_min_bias_c=_mean(errors["min"][0]),
+        reference_min_bias_c=_mean(errors["min"][1]),
+        published_min_rmse_c=_rmse(errors["min"][0]),
+        reference_min_rmse_c=_rmse(errors["min"][1]),
     )
 
 

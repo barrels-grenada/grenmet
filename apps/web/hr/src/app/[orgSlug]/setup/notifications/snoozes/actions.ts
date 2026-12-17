@@ -20,6 +20,7 @@ import {
 const NO_ACCESS = "You cannot change notifications in this organisation.";
 const UNAVAILABLE = "We could not check this just now. Try again.";
 const NOT_FOUND = "This notification is not in this organisation.";
+const URGENT = "This notification is urgent and cannot be snoozed.";
 const SNOOZE_NOT_FOUND = "This snooze is not in this organisation.";
 const SNOOZE_FAILED = "We could not snooze this notification. Try again.";
 const END_FAILED = "We could not end this snooze. Try again.";
@@ -82,6 +83,9 @@ export async function createSnoozeAction(
   const event = load.settings.find((item) => item.event_key === eventKey);
   if (!event) {
     return error(NOT_FOUND);
+  }
+  if (!event.snoozable) {
+    return error(URGENT);
   }
   const outcome = await createNotificationSnooze(
     session.accessToken,

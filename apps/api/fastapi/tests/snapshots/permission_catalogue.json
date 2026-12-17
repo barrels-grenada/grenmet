@@ -1160,6 +1160,14 @@
       "audit_reads": false,
       "description": "Read which hours of a station are recorded, sent, late or missing"
     },
+    "eregister.missing_hours.recover": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Check a missing hour of a station and queue its accepted SYNOP for WIS2"
+    },
     "eregister.observations.accept": {
       "binding": "global",
       "entitlement": "eregister",
@@ -1944,6 +1952,14 @@
       "audit_reads": false,
       "description": "Send a notice to a department or role of an organisation"
     },
+    "opslog.entries.edit": {
+      "binding": "organisation",
+      "entitlement": "opslog",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Operations log: edit your own entries under the log's rule (split from write, #3424)"
+    },
     "opslog.entries.private": {
       "binding": "organisation",
       "entitlement": "opslog",
@@ -1966,7 +1982,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Operations log: write entries, edit your own under the log's rule and add comments"
+      "description": "Operations log: write entries and add comments"
     },
     "opslog.read": {
       "binding": "organisation",
@@ -3225,6 +3241,7 @@
         "cap.alert.review",
         "cap.library.manage",
         "eregister.missing_hours.read",
+        "eregister.missing_hours.recover",
         "eregister.observations.export",
         "eregister.qc_limits.read",
         "eregister.qc_limits.set",
@@ -3567,6 +3584,10 @@
     [
       "gms-lead",
       "eregister.missing_hours.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.missing_hours.recover"
     ]
   ],
   "events_ops_keys": [

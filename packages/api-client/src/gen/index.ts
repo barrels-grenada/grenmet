@@ -435,6 +435,7 @@ export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSumma
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./clients/eregisterPutQcLimits.js";
 export { eregisterPutStationSettings } from "./clients/eregisterPutStationSettings.js";
+export { eregisterRecoverMissingHour } from "./clients/eregisterRecoverMissingHour.js";
 export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectRegisterObservation.js";
 export { eregisterReopenRegisterObservation } from "./clients/eregisterReopenRegisterObservation.js";
 export { eregisterReviewRegisterDay } from "./clients/eregisterReviewRegisterDay.js";
@@ -3401,6 +3402,11 @@ export {
   eregisterPutStationSettingsMutationOptions,
   useEregisterPutStationSettings,
 } from "./hooks/useEregisterPutStationSettings.js";
+export {
+  eregisterRecoverMissingHourMutationKey,
+  eregisterRecoverMissingHourMutationOptions,
+  useEregisterRecoverMissingHour,
+} from "./hooks/useEregisterRecoverMissingHour.js";
 export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,
@@ -8462,6 +8468,10 @@ export type { ReceivableRowPublic } from "./models/ReceivableRowPublic.js";
 export type { ReceivablesPublic } from "./models/ReceivablesPublic.js";
 export type { ReceiverAlert } from "./models/ReceiverAlert.js";
 export type { ReceiverAlertResult } from "./models/ReceiverAlertResult.js";
+export type { RecoverHourRequest } from "./models/RecoverHourRequest.js";
+export type { RecoverHourResult } from "./models/RecoverHourResult.js";
+export type { RecoverHourResultPropertiesOutcomeEnum } from "./models/RecoverHourResultPropertiesOutcomeEnum.js";
+export { recoverHourResultPropertiesOutcomeEnum } from "./models/RecoverHourResultPropertiesOutcomeEnum.js";
 export type { RecoveryCodesPublic } from "./models/RecoveryCodesPublic.js";
 export type { RedemptionConfirm } from "./models/RedemptionConfirm.js";
 export type { RedemptionConfirmed } from "./models/RedemptionConfirmed.js";
@@ -8707,6 +8717,7 @@ export type { SignInSetupIssue } from "./models/SignInSetupIssue.js";
 export type { SiteClientSet } from "./models/SiteClientSet.js";
 export type { SiteContractorSet } from "./models/SiteContractorSet.js";
 export type { SiteSubscribeRequest } from "./models/SiteSubscribeRequest.js";
+export type { SnoozeRefusalBody } from "./models/SnoozeRefusalBody.js";
 export type { SocialInsuranceSchemeCreate } from "./models/SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./models/SocialInsuranceSchemePublic.js";
 export type { SpaceWeatherAlert } from "./models/SpaceWeatherAlert.js";
@@ -14908,6 +14919,17 @@ export {
   eregisterPutStationSettingsStatus422Schema,
 } from "./zod/eregisterPutStationSettingsSchema.js";
 export {
+  eregisterRecoverMissingHourBodySchema,
+  eregisterRecoverMissingHourErrorSchema,
+  eregisterRecoverMissingHourResponseSchema,
+  eregisterRecoverMissingHourStatus200Schema,
+  eregisterRecoverMissingHourStatus401Schema,
+  eregisterRecoverMissingHourStatus403Schema,
+  eregisterRecoverMissingHourStatus404Schema,
+  eregisterRecoverMissingHourStatus409Schema,
+  eregisterRecoverMissingHourStatus422Schema,
+} from "./zod/eregisterRecoverMissingHourSchema.js";
+export {
   eregisterRejectRegisterObservationBodySchema,
   eregisterRejectRegisterObservationErrorSchema,
   eregisterRejectRegisterObservationPathObservationIdSchema,
@@ -19982,6 +20004,7 @@ export {
   notificationsCreateNotificationSnoozeStatus401Schema,
   notificationsCreateNotificationSnoozeStatus403Schema,
   notificationsCreateNotificationSnoozeStatus404Schema,
+  notificationsCreateNotificationSnoozeStatus409Schema,
   notificationsCreateNotificationSnoozeStatus422Schema,
 } from "./zod/notificationsCreateNotificationSnoozeSchema.js";
 export {
@@ -20101,6 +20124,7 @@ export {
   notificationsUpdateNotificationSettingStatus401Schema,
   notificationsUpdateNotificationSettingStatus403Schema,
   notificationsUpdateNotificationSettingStatus404Schema,
+  notificationsUpdateNotificationSettingStatus409Schema,
   notificationsUpdateNotificationSettingStatus422Schema,
 } from "./zod/notificationsUpdateNotificationSettingSchema.js";
 export { observationListSchema } from "./zod/observationListSchema.js";
@@ -21539,6 +21563,9 @@ export { receivableRowPublicSchema } from "./zod/receivableRowPublicSchema.js";
 export { receivablesPublicSchema } from "./zod/receivablesPublicSchema.js";
 export { receiverAlertResultSchema } from "./zod/receiverAlertResultSchema.js";
 export { receiverAlertSchema } from "./zod/receiverAlertSchema.js";
+export { recoverHourRequestSchema } from "./zod/recoverHourRequestSchema.js";
+export { recoverHourResultPropertiesOutcomeEnumSchema } from "./zod/recoverHourResultPropertiesOutcomeEnumSchema.js";
+export { recoverHourResultSchema } from "./zod/recoverHourResultSchema.js";
 export { recoveryCodesPublicSchema } from "./zod/recoveryCodesPublicSchema.js";
 export { redemptionConfirmedSchema } from "./zod/redemptionConfirmedSchema.js";
 export { redemptionConfirmSchema } from "./zod/redemptionConfirmSchema.js";
@@ -22328,6 +22355,7 @@ export { signInSetupIssueSchema } from "./zod/signInSetupIssueSchema.js";
 export { siteClientSetSchema } from "./zod/siteClientSetSchema.js";
 export { siteContractorSetSchema } from "./zod/siteContractorSetSchema.js";
 export { siteSubscribeRequestSchema } from "./zod/siteSubscribeRequestSchema.js";
+export { snoozeRefusalBodySchema } from "./zod/snoozeRefusalBodySchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./zod/socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./zod/socialInsuranceSchemePublicSchema.js";
 export { spaceWeatherAlertSchema } from "./zod/spaceWeatherAlertSchema.js";

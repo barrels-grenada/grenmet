@@ -29,6 +29,8 @@ export function AddSnoozeForm({
   orgSlug: string;
 }) {
   const id = useId();
+  // Urgent notifications can never be snoozed (#4207).
+  const choices = events.filter((event) => event.snoozable);
   const [state, action, pending] = useActionState<SetupFormState, FormData>(
     createSnoozeAction.bind(null, orgSlug),
     SETUP_FORM_IDLE
@@ -43,7 +45,7 @@ export function AddSnoozeForm({
           name="event_key"
           required
         >
-          {events.map((event) => (
+          {choices.map((event) => (
             <option key={event.event_key} value={event.event_key}>
               {event.label}
             </option>
@@ -104,7 +106,7 @@ export function AddSnoozeForm({
         </div>
       </details>
       <div>
-        <Button disabled={pending || events.length === 0} type="submit">
+        <Button disabled={pending || choices.length === 0} type="submit">
           {pending ? "Snoozing…" : "Snooze"}
         </Button>
       </div>

@@ -33,14 +33,25 @@ describe("sidebar visibility", () => {
       "eregister",
       "wxwatch",
       "forecasts",
-      "cap-composer",
-      "cap-administration",
       "climate-data",
       "quality-metrics",
       "quality-limits",
     ]) {
       expect(shown).toContain(id);
     }
+  });
+
+  it("has no CAP entries: warnings are issued in the CAP desk (#2277)", () => {
+    const urls = sidebarItems.flatMap((group) =>
+      group.items.flatMap((item) => [
+        ...("url" in item ? [item.url] : []),
+        ...(item.subItems ?? []).map((sub) => sub.url),
+      ])
+    );
+    expect(urls.filter((url) => url.startsWith("/cap"))).toEqual([]);
+    expect(ids(allSidebarItems).filter((id) => id.startsWith("cap-"))).toEqual(
+      []
+    );
   });
 
   it("drops a group left empty and keeps the hidden items defined", () => {

@@ -911,38 +911,19 @@ Rollback: roll the project back to an earlier deployment in the Pages dashboard.
 host down, remove its custom domain from the Pages project and the host from the redirect
 allowlist; the name then redirects to the homepage again.
 
-## CAP desk cutover
+## CAP desk cutover (done)
 
-The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054). The GMS/GAA staff
-portal (`gms.<domain>`) still serves its own `/cap/*` pages until the cutover
-switch is on. With it on, those pages answer HTTP 307 to the desk, and the
-portal's CAP links go straight to the desk.
+The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054) and is the only
+place warnings are issued. The cutover was confirmed on 16 Dec 2026 and the
+GMS/GAA portal's own `/cap` pages are gone (#2277). Every `https://gms.<domain>/cap`
+URL, with its query string, answers HTTP 307 to the matching page on
+`cap.<domain>/desk` (`apps/web/gaa-admin/src/lib/cap-desk-paths.ts`), so old
+bookmarks still work. The destination is `CAP_DESK_URL`, set by Compose.
 
-The switch is the `CAP_DESK_CUTOVER` variable (`true` or `false`). Set it under
-**Settings → Environments → \<environment\> → Environment variables**, not as a
-secret. Unset means `false`. The gaa-admin container reads it at deploy time, so
-a change takes effect on the next deploy of that environment; it is not a live
-toggle.
-
-Turn it on in this order:
-
-1. **Staging.** Set `CAP_DESK_CUTOVER` to `true` on the `staging` environment,
-   then deploy staging. Check that `/cap` on `gms.staging.<domain>` answers 307 to
-   `cap.staging.<domain>/desk`. The staging gate needs its basic-auth credentials,
-   so pass them to `curl -u`. Then check that a staff user reaches the desk board,
-   opens an alert, an area and the settings, and that the sidebar CAP links open
-   the desk with no redirect.
-2. **Production.** After the staging check passes, set `CAP_DESK_CUTOVER` to
-   `true` on the `production` environment and deploy with the release (Part 4).
-   Check that `https://gms.<domain>/cap` answers 307 to `https://cap.<domain>/desk`.
-
-To roll back, set `CAP_DESK_CUTOVER` to `false` on the affected environment
-and deploy that environment again. Do not delete the variable: the daily
-environment settings check expects it in both environments. The portal's own CAP pages return.
-Nothing is lost, because the switch only changes routing.
-
-Removing the portal's CAP pages is a separate follow-up. It waits until the
-cutover has run in production.
+The `CAP_DESK_CUTOVER` environment variable no longer does anything: the
+redirect is always on and there is no rollback switch. It stays in Compose,
+`render-env` and the deploy workflow only because those are owner-merge files
+and the daily environment settings check still expects it; a follow-up removes it.
 
 ## Manual deploy (fallback — no CI)
 

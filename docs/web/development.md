@@ -228,11 +228,9 @@ the drop must be a real directory you own. Export the same `POSTGRES_*` values i
 the terminal that runs Playwright as in the one that runs the API. Run it with `--project=signed-in`, and
 set `E2E_API_URL` (and `AUTH_API_URL`) when the API is not on :8000.
 
-The CAP publish journey (`apps/web/gaa-admin/e2e/cap-publish.signed-in.spec.ts`)
-also runs in the gaa-admin suite (the CAP desk there). It signs the seeded first
-superuser in through the API (`cap.setup.ts`); `prepare` seeds the `cap` approval
-policy (`scripts/seed_e2e_cap.py`). It needs the same `--project=signed-in` and
-`E2E_API_URL` settings.
+The gaa-admin CAP publish journey is retired with the portal's `/cap` pages
+(#2277). The CAP desk journeys are in `apps/web/cap/e2e/`. `prepare` still seeds
+the `cap` approval policy (`scripts/seed_e2e_cap.py`) for them.
 
 The passkey journey (`apps/web/auth/e2e/passkey.spec.ts`) uses Chromium's virtual
 authenticator (`tests/kit/virtual-authenticator.ts`), so it needs no real device and

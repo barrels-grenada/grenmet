@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-357 variables.
+356 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -92,7 +92,6 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `CAP_API_URL` | web: cap, gaa-admin, gms | no | no | web cap, web gms: `"http://localhost:8000"`; web gaa-admin: unset |
 | `CAP_APP_URL` | api: auth | no | no | `"http://localhost:3010"` |
 | `CAP_DELIVERY_FAILURE_RECIPIENTS` | api: worker | no | no | `""` |
-| `CAP_DESK_CUTOVER` | web: gaa-admin | no | no | `"false"` |
 | `CAP_DESK_URL` | web: gaa-admin | no | no | `"http://localhost:3010/desk"` |
 | `CAP_JOB_BATCH_SIZE` | api: worker | no | no | `20` |
 | `CAP_JOB_MAX_ATTEMPTS` | api: worker | no | no | `5` |

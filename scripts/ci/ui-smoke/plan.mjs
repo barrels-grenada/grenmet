@@ -1,5 +1,8 @@
 // Which web apps and routes a pull request's UI smoke should open (#2760).
 // Pure functions plus a small CLI: changed file names on stdin, JSON plan out.
+// The CLI skips files the checkout no longer has (a deleted page has no route to open).
+
+import { existsSync } from "node:fs";
 
 // Apps that already have a Playwright setup (the "Browser journeys" workflow
 // builds exactly these) and the port each one's `pnpm start` serves.
@@ -73,7 +76,12 @@ export function buildPlan(files) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   let input = "";
   for await (const chunk of process.stdin) input += chunk;
-  const plan = buildPlan(input.split("\n").filter(Boolean));
+  const plan = buildPlan(
+    input
+      .split("\n")
+      .filter(Boolean)
+      .filter((file) => existsSync(file))
+  );
   process.stdout.write(
     `${JSON.stringify({ ...plan, any: plan.apps.length + plan.unsupported.length })}\n`
   );

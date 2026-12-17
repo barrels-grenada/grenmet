@@ -32,6 +32,7 @@ PROVIDERS = frozenset(
         "storage",
         "stripe",
         "turnstile",
+        "usgs",
         "wis2box",
     }
 )

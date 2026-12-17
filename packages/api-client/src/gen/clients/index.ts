@@ -393,6 +393,7 @@ export { contentListPosts } from "./contentListPosts.js";
 export { contentSavePost } from "./contentSavePost.js";
 export { environmentGetAir } from "./environmentGetAir.js";
 export { environmentGetClimateDaily } from "./environmentGetClimateDaily.js";
+export { environmentGetEarthquakes } from "./environmentGetEarthquakes.js";
 export { environmentGetMarine } from "./environmentGetMarine.js";
 export { eregisterAcceptRegisterObservation } from "./eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./eregisterAddStation.js";

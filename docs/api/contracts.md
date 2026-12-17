@@ -380,6 +380,17 @@ returns the newest stored NASA POWER days for the point, oldest first
 `available` is false while `NASA_POWER_ENABLED` is off or nothing is stored.
 Cached for Cloudflare (`s-maxage` 6 h).
 
+`GET /api/v1/environment/public/earthquakes?days=&min_magnitude=&limit=` (#2430;
+`days` 1 to 365, default 30; `min_magnitude` default 4.0, never below the stored 4.0;
+`limit` 1 to 200, default 50) is anonymous and rate-limited (60/min per IP). It
+returns the stored USGS earthquakes within 500 km of Grenada, newest first
+(`id`, `time`, `magnitude`, `place`, `lat`, `lon`, `depth_km`, `distance_km`,
+`url`, `tsunami`), with `provenance` (`status: external`), the USGS credit in
+`attribution` (clients must show it), `stale` (over 3 h since the last fetch) and
+`is_gms_product: false`. Never a replacement for official warnings; `tsunami` is
+the USGS flag, not a warning. `available` is false while `USGS_QUAKES_ENABLED` is
+off or nothing is stored. Cached for Cloudflare (`s-maxage` 5 min).
+
 `GET /api/v1/almanac/public/astronomy?location=&from=&to=` (`location` is `mbia`
 or `lauriston`; `from`/`to` are Grenada local dates, inclusive, at most 366 days)
 and `GET /api/v1/almanac/public/tides?station=&from=&to=` (`station` is `pric`)

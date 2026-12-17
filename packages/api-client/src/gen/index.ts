@@ -406,6 +406,7 @@ export { contentListPosts } from "./clients/contentListPosts.js";
 export { contentSavePost } from "./clients/contentSavePost.js";
 export { environmentGetAir } from "./clients/environmentGetAir.js";
 export { environmentGetClimateDaily } from "./clients/environmentGetClimateDaily.js";
+export { environmentGetEarthquakes } from "./clients/environmentGetEarthquakes.js";
 export { environmentGetMarine } from "./clients/environmentGetMarine.js";
 export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
@@ -3231,6 +3232,12 @@ export {
   environmentGetClimateDailyQueryOptions,
   useEnvironmentGetClimateDaily,
 } from "./hooks/useEnvironmentGetClimateDaily.js";
+export type { EnvironmentGetEarthquakesQueryKey } from "./hooks/useEnvironmentGetEarthquakes.js";
+export {
+  environmentGetEarthquakesQueryKey,
+  environmentGetEarthquakesQueryOptions,
+  useEnvironmentGetEarthquakes,
+} from "./hooks/useEnvironmentGetEarthquakes.js";
 export type { EnvironmentGetMarineQueryKey } from "./hooks/useEnvironmentGetMarine.js";
 export {
   environmentGetMarineQueryKey,
@@ -7680,6 +7687,8 @@ export type { DocumentEmployeeListPublic } from "./models/DocumentEmployeeListPu
 export type { DocumentEmployeePublic } from "./models/DocumentEmployeePublic.js";
 export type { DocumentSensitivity } from "./models/DocumentSensitivity.js";
 export { documentSensitivity } from "./models/DocumentSensitivity.js";
+export type { EarthquakeEvent } from "./models/EarthquakeEvent.js";
+export type { EarthquakesResponse } from "./models/EarthquakesResponse.js";
 export type { EditionAsset } from "./models/EditionAsset.js";
 export type { EffectiveAccess } from "./models/EffectiveAccess.js";
 export type { EmailChangeCodeRequest } from "./models/EmailChangeCodeRequest.js";
@@ -14447,6 +14456,8 @@ export { documentCategorySchema } from "./zod/documentCategorySchema.js";
 export { documentEmployeeListPublicSchema } from "./zod/documentEmployeeListPublicSchema.js";
 export { documentEmployeePublicSchema } from "./zod/documentEmployeePublicSchema.js";
 export { documentSensitivitySchema } from "./zod/documentSensitivitySchema.js";
+export { earthquakeEventSchema } from "./zod/earthquakeEventSchema.js";
+export { earthquakesResponseSchema } from "./zod/earthquakesResponseSchema.js";
 export { editionAssetSchema } from "./zod/editionAssetSchema.js";
 export { effectiveAccessSchema } from "./zod/effectiveAccessSchema.js";
 export { emailChangeCodeRequestSchema } from "./zod/emailChangeCodeRequestSchema.js";
@@ -14496,6 +14507,16 @@ export {
   environmentGetClimateDailyStatus200Schema,
   environmentGetClimateDailyStatus422Schema,
 } from "./zod/environmentGetClimateDailySchema.js";
+export {
+  environmentGetEarthquakesErrorSchema,
+  environmentGetEarthquakesQueryDaysSchema,
+  environmentGetEarthquakesQueryLimitSchema,
+  environmentGetEarthquakesQueryMinMagnitudeSchema,
+  environmentGetEarthquakesQuerySchema,
+  environmentGetEarthquakesResponseSchema,
+  environmentGetEarthquakesStatus200Schema,
+  environmentGetEarthquakesStatus422Schema,
+} from "./zod/environmentGetEarthquakesSchema.js";
 export { environmentGetMarineParametersSchemaEnumSchema } from "./zod/environmentGetMarineParametersSchemaEnumSchema.js";
 export {
   environmentGetMarineErrorSchema,

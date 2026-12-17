@@ -5383,6 +5383,8 @@ export { documentCategorySchema } from "./documentCategorySchema.js";
 export { documentEmployeeListPublicSchema } from "./documentEmployeeListPublicSchema.js";
 export { documentEmployeePublicSchema } from "./documentEmployeePublicSchema.js";
 export { documentSensitivitySchema } from "./documentSensitivitySchema.js";
+export { earthquakeEventSchema } from "./earthquakeEventSchema.js";
+export { earthquakesResponseSchema } from "./earthquakesResponseSchema.js";
 export { editionAssetSchema } from "./editionAssetSchema.js";
 export { effectiveAccessSchema } from "./effectiveAccessSchema.js";
 export { emailChangeCodeRequestSchema } from "./emailChangeCodeRequestSchema.js";
@@ -5432,6 +5434,16 @@ export {
   environmentGetClimateDailyStatus200Schema,
   environmentGetClimateDailyStatus422Schema,
 } from "./environmentGetClimateDailySchema.js";
+export {
+  environmentGetEarthquakesErrorSchema,
+  environmentGetEarthquakesQueryDaysSchema,
+  environmentGetEarthquakesQueryLimitSchema,
+  environmentGetEarthquakesQueryMinMagnitudeSchema,
+  environmentGetEarthquakesQuerySchema,
+  environmentGetEarthquakesResponseSchema,
+  environmentGetEarthquakesStatus200Schema,
+  environmentGetEarthquakesStatus422Schema,
+} from "./environmentGetEarthquakesSchema.js";
 export { environmentGetMarineParametersSchemaEnumSchema } from "./environmentGetMarineParametersSchemaEnumSchema.js";
 export {
   environmentGetMarineErrorSchema,

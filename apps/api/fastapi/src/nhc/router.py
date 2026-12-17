@@ -128,7 +128,7 @@ async def edition(
     response_model=NhcJob,
     status_code=202,
     summary="Pull latest NHC guidance",
-    description="Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed.",
+    description="Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed. Needs tropical or marine product access and `nhc.pulls.create`.",
     responses=ERRORS,
 )
 async def pull(
@@ -166,7 +166,7 @@ async def request_status(
     response_model=NhcJob,
     status_code=202,
     summary="Sample an NHC grid",
-    description="Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference.",
+    description="Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference. Needs tropical or marine product access and `nhc.points.sample`.",
     responses=ERRORS,
 )
 async def point(

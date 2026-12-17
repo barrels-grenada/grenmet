@@ -367,7 +367,7 @@ async def load_products(
     response_model=StoredProduct,
     status_code=200,
     summary="Save, publish or withdraw a weather product",
-    description="Checks live product access and expected revision; commits the product and actor history atomically.",
+    description="Checks live product access, the key for the action (`wxproducts.products.draft`, `.publish` or `.withdraw`) and the expected revision; commits the product and actor history atomically.",
     tags=["wxproducts"],
     responses={
         401: {"model": AuthoringError, "description": "Sign-in required"},
@@ -805,7 +805,7 @@ async def list_tropical_systems(
     response_model=TropicalSystemRead,
     status_code=status.HTTP_201_CREATED,
     summary="Start tracking a tropical system",
-    description="Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.",
+    description="Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'. Needs outlook access and `wxproducts.systems.create`.",
     tags=["wxproducts"],
     responses={
         **STAFF_ERRORS,

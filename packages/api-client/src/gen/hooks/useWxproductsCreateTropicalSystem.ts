@@ -61,7 +61,7 @@ export function wxproductsCreateTropicalSystemMutationOptions<
 
 /**
  * `POST /api/v1/wxproducts/tropical-systems`
- * @description Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.
+ * @description Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'. Needs outlook access and `wxproducts.systems.create`.
  * @summary Start tracking a tropical system
  */
 export function useWxproductsCreateTropicalSystem<TContext>(

@@ -832,6 +832,14 @@
       "audit_reads": false,
       "description": "Manage external CAP feed sources"
     },
+    "cap.feed.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List external CAP feed sources"
+    },
     "cap.integrations.manage": {
       "binding": "global",
       "entitlement": "cap",
@@ -871,6 +879,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage CAP settings"
+    },
+    "cap.settings.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read CAP sender settings"
     },
     "cap.webhooks.manage": {
       "binding": "global",
@@ -2912,11 +2928,13 @@
         "cap.dissemination.record",
         "cap.feed.delete",
         "cap.feed.manage",
+        "cap.feed.read",
         "cap.integrations.manage",
         "cap.integrations.read",
         "cap.library.manage",
         "cap.postevent.record",
         "cap.settings.manage",
+        "cap.settings.read",
         "cap.webhooks.manage"
       ]
     },

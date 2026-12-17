@@ -100,13 +100,23 @@ def upgrade() -> None:
                 sa.text(
                     """
                     INSERT INTO role_permission (role_id, permission_id)
-                    SELECT DISTINCT step.required_role_id, new_permission.id
-                    FROM hr.workflow_step_template AS step
-                    JOIN hr.workflow_template AS template
-                        ON template.id = step.workflow_template_id
+                    SELECT DISTINCT stage.role_id, new_permission.id
+                    FROM (
+                        SELECT step.required_role_id AS role_id
+                        FROM hr.workflow_step_template AS step
+                        JOIN hr.workflow_template AS template
+                            ON template.id = step.workflow_template_id
+                        WHERE template.workflow_type::text = 'TIMESHEET'
+                        UNION
+                        SELECT inflight_step.required_role_id AS role_id
+                        FROM hr.workflow_step_instance AS inflight_step
+                        JOIN hr.workflow_instance AS inflight
+                            ON inflight.id = inflight_step.workflow_instance_id
+                        WHERE inflight.workflow_type::text = 'TIMESHEET'
+                            AND inflight.status::text = 'PENDING'
+                    ) AS stage
                     CROSS JOIN permission AS new_permission
-                    WHERE template.workflow_type::text = 'TIMESHEET'
-                        AND step.required_role_id IS NOT NULL
+                    WHERE stage.role_id IS NOT NULL
                         AND new_permission.key = :key
                     ON CONFLICT DO NOTHING
                     """

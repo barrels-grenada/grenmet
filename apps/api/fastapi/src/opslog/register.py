@@ -7,11 +7,15 @@ from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJo
 
 PUBLISHER = "opslog"
 ENTRY_POSTED = f"{PUBLISHER}.entry_posted"
+ENTRY_UPDATED = f"{PUBLISHER}.entry_updated"
 
 DOMAIN = Domain(
     name="opslog",
     mounts=(Mount("opslog.org", "src.opslog.router:router"),),
-    events=(EventDef(ENTRY_POSTED, "src.opslog.events:OpsLogEntryEvent"),),
+    events=(
+        EventDef(ENTRY_POSTED, "src.opslog.events:OpsLogEntryEvent"),
+        EventDef(ENTRY_UPDATED, "src.opslog.events:OpsLogEntryEvent"),
+    ),
     schemas=("opslog",),
     model_modules=("src.opslog.models",),
     registrations=("src.opslog.audit", "src.opslog.summary"),

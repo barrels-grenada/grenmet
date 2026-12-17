@@ -65,7 +65,6 @@ GET /api/v1/hr/rosters/shifts
 POST /api/v1/hr/rosters/shifts
 PATCH /api/v1/hr/rosters/shifts/{code}
 POST /api/v1/hr/setup/organisation
-PUT /api/v1/hr/setup/workflows/{template_id}
 POST /api/v1/hr/shift-swaps
 GET /api/v1/hr/shift-swaps/me
 DELETE /api/v1/hr/shift-swaps/{shift_swap_id}
@@ -94,5 +93,4 @@ PATCH /api/v1/janitorial/sections/{section_id}
 PATCH /api/v1/janitorial/shift-patterns/{pattern_id}
 POST /api/v1/notifications/read-all
 PUT /api/v1/notifications/settings/{event_key}
-POST /api/v1/wxwatch/nhc/points
 GET /api/v1/wxwatch/nhc/source-checks

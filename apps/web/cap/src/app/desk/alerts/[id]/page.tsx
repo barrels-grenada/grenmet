@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertActions } from "@/components/desk/alert-actions";
 import { AlertAuditTrail } from "@/components/desk/alert-audit-trail";
+import { AlertDelivery } from "@/components/desk/alert-delivery";
 import {
   AlertBadges,
   DeskRefused,
@@ -13,7 +14,7 @@ import {
   SavedAlert,
 } from "@/components/desk/desk-panels";
 import { DuplicateAlertButton } from "@/components/desk/duplicate-alert-button";
-import { getAlert, getAlertAudit } from "@/lib/desk/api";
+import { getAlert, getAlertAudit, getAlertDelivery } from "@/lib/desk/api";
 import { capXmlPath } from "@/lib/desk/cap/cap-xml-link";
 import { requireDeskGate } from "@/lib/desk/gate";
 import { reportError } from "@/lib/report-error";
@@ -49,6 +50,15 @@ export default async function DeskAlertPage({
     return null;
   });
 
+  // The delivery table is a second, independent read: if it fails the page
+  // still loads and the panel says so.
+  const delivery = await getAlertDelivery(gate.accessToken, id).catch(
+    (error) => {
+      reportError(error, "cap-desk-delivery");
+      return null;
+    }
+  );
+
   return (
     <div className="space-y-6">
       <Link className="text-body-sm text-info underline" href="/desk">
@@ -74,6 +84,7 @@ export default async function DeskAlertPage({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div className="space-y-6">
           <SavedAlert alert={alert} />
+          <AlertDelivery channels={delivery ? delivery.channels : null} />
           <AlertAuditTrail
             alertId={alert.id}
             events={audit ? audit.data : null}

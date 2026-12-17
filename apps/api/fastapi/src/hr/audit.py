@@ -408,8 +408,9 @@ def register() -> None:
         EmployeeDocument,
         record_type="employee_document",
         label="Document",
-        exclude=("object_key",),
-        sensitive=("description",),
+        # Title and file name can name a person or a case: keep them out of history.
+        exclude=("object_key", "title", "original_filename"),
+        sensitive=("description", "reference_number"),
     )
 
     # Employer registration is platform-admin owned; no membership is inferred.

@@ -291,6 +291,7 @@ export { capExportStatisticsCsv } from "./capExportStatisticsCsv.js";
 export { capGetActiveMap } from "./capGetActiveMap.js";
 export { capGetAlert } from "./capGetAlert.js";
 export { capGetAlertByIdentifier } from "./capGetAlertByIdentifier.js";
+export { capGetAlertDelivery } from "./capGetAlertDelivery.js";
 export { capGetAlertDissemination } from "./capGetAlertDissemination.js";
 export { capGetAlerts } from "./capGetAlerts.js";
 export { capGetAlertsGeojson } from "./capGetAlertsGeojson.js";
@@ -402,6 +403,7 @@ export { eregisterCreateRegisterObservation } from "./eregisterCreateRegisterObs
 export { eregisterEditStation } from "./eregisterEditStation.js";
 export { eregisterEmailRegisterObservation } from "./eregisterEmailRegisterObservation.js";
 export { eregisterExportRegisterObservations } from "./eregisterExportRegisterObservations.js";
+export { eregisterGetMissingHours } from "./eregisterGetMissingHours.js";
 export { eregisterGetQmsMetrics } from "./eregisterGetQmsMetrics.js";
 export { eregisterGetRegistryStation } from "./eregisterGetRegistryStation.js";
 export { eregisterGetStationSettings } from "./eregisterGetStationSettings.js";

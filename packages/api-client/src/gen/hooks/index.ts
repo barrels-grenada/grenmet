@@ -1561,6 +1561,12 @@ export {
   capGetAlertByIdentifierQueryOptions,
   useCapGetAlertByIdentifier,
 } from "./useCapGetAlertByIdentifier.js";
+export type { CapGetAlertDeliveryQueryKey } from "./useCapGetAlertDelivery.js";
+export {
+  capGetAlertDeliveryQueryKey,
+  capGetAlertDeliveryQueryOptions,
+  useCapGetAlertDelivery,
+} from "./useCapGetAlertDelivery.js";
 export type { CapGetAlertDisseminationQueryKey } from "./useCapGetAlertDissemination.js";
 export {
   capGetAlertDisseminationQueryKey,
@@ -2169,6 +2175,12 @@ export {
   eregisterExportRegisterObservationsQueryOptions,
   useEregisterExportRegisterObservations,
 } from "./useEregisterExportRegisterObservations.js";
+export type { EregisterGetMissingHoursQueryKey } from "./useEregisterGetMissingHours.js";
+export {
+  eregisterGetMissingHoursQueryKey,
+  eregisterGetMissingHoursQueryOptions,
+  useEregisterGetMissingHours,
+} from "./useEregisterGetMissingHours.js";
 export type { EregisterGetQmsMetricsQueryKey } from "./useEregisterGetQmsMetrics.js";
 export {
   eregisterGetQmsMetricsQueryKey,

@@ -4,6 +4,7 @@
  */
 
 import type { RainOutcome } from "./RainOutcome.js";
+import type { ReferenceDay } from "./ReferenceDay.js";
 
 /**
  * @description One day: the forecast matched, the approved observation and the errors.
@@ -29,4 +30,5 @@ export type VerificationDay = {
   max_abs_error_c: number | null;
   min_abs_error_c: number | null;
   rain_outcome: RainOutcome | null;
+  reference?: ReferenceDay | null;
 };

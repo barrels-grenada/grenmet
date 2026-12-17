@@ -128,6 +128,7 @@ export function HazardClassification({
             {categoryKeys(catalogue).map((category) => (
               <Label className="flex items-center gap-2" key={category}>
                 <Checkbox
+                  aria-label={categoryLabel(catalogue, category)}
                   checked={categories.includes(category)}
                   onCheckedChange={(checked) =>
                     onCategoriesChange(

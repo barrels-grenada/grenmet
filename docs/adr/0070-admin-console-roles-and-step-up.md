@@ -160,7 +160,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | Route | Why |
 | --- | --- |
 | `PUT /organisations/{id}/apps/{key}` | An app entitlement decides which apps the organisation's people can use (owner: yes). |
-| `POST /auth/access-reviews/{id}` with `decision` REVOKE | Revoking removes a role assignment, which decides who has access. RETAIN stays ungated. The GMS portal's own session is exempt like the legacy role routes (#2274), never for a console role. |
+| `POST /auth/access-reviews/{id}` with `decision` REVOKE | Revoking removes a role assignment, which decides who has access. RETAIN stays ungated. No session is exempt: the GMS portal screen moved to the admin console (#2274). |
 | `PUT /hr/setup/product-access/{kind}` | Sets which GMS grades may open an authored product. The GMS portal's own session is exempt until step 6 (#2274). |
 | `PATCH /organisations/{id}` that sends `status` | Suspending or reactivating decides who can sign in to the organisation. A name, slug or kind edit stays ungated. |
 | `POST /organisations/{id}/verify` and `/unverify` | Verification gives an organiser publishing rights and tells its owners. |

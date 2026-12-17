@@ -3,7 +3,7 @@
  * one tab strip of eleven panels with no order; here the work is a short list
  * in the order a new organisation needs it. Every section is built in this app.
  * The remaining portal-only tools (approval policies, opening-balance import,
- * union coverage, notification snoozes) are listed on the Advanced page.
+ * union coverage) are listed on the Advanced page.
  */
 export interface SetupSection {
   description: string;

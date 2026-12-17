@@ -3,6 +3,9 @@ import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security
 import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import type { NextConfig } from "next";
 
+/** `MAX_BODY_BYTES` (64 KB, src/lib/inputs.ts) plus 1 KB; a test keeps them in step. */
+export const PROXY_BODY_LIMIT_BYTES = 65 * 1024;
+
 const nextConfig: NextConfig = {
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
@@ -10,6 +13,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactCompiler: true,
   output: "standalone",
+  // With a proxy.ts, Next buffers each request body in memory (default 10 MB)
+  // before any route handler runs, so the handlers' 64 KB cap (MAX_BODY_BYTES in
+  // src/lib/inputs.ts) alone would not bound memory (#4148). Buffer one KB more
+  // than the cap: past that Next keeps only the first bytes and the handler's
+  // byte counter still sees more than 64 KB and answers 413.
+  experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES },
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   // The CSP is set per request by src/proxy.ts (nonce, Report-Only until a
   // clean report window, docs/security.md). The second rule keeps only the

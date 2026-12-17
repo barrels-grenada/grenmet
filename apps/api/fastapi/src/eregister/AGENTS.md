@@ -132,3 +132,5 @@ Every check group depends on the constants and the framework, so move those two 
 - Failure rows (`awc_fetch_failure`) are pruned after 30 days by the cross-check job (`FAILURE_RETENTION_DAYS`).
 - Tests: `tests/test_eregister_awc_crosscheck.py` (HTTP mocked).
 
+
+- **Climate indices (#992, slice 1):** `climate_indices.py` (pure TXx, TNn, Rx1day, R10mm, CDD, CWD over `DailyValue`; a missing total or calendar gap ends a CDD/CWD run; nothing reported is `None`, never 0) and `climate_public.py` (daily values per UTC date from the register: highest Tx, lowest Tn, highest 24 h rainfall; spot air temperature is not used). `GET /eregister/public/climate-indices?year=` anonymous (public zone; same station data as `/public/month-summary`), 60/min, cached 15 min, per month and annual, `provisional` until all readings are accepted; `year` is required so no `sweep.approved` entry. No 1991-2020 baseline or percentile indices yet. Tests `tests/test_eregister_climate_indices.py`.

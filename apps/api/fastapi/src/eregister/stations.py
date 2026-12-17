@@ -109,7 +109,8 @@ async def update(
         _UPDATE, {"station": station_id, "actor": actor, **data.model_dump()}
     )
     row = result.mappings().first()
-    await register.commit()
+    # Not committed: the caller writes the audit row first, then commits (#4263).
+    await register.flush()
     return before, None if row is None else _settings(dict(row))
 
 
@@ -162,7 +163,8 @@ async def set_sending(
         _SET_SENDING, {"station": station_id, "actor": actor, "enabled": enabled}
     )
     row = result.mappings().first()
-    await register.commit()
+    # Not committed: the caller writes the audit row first, then commits (#4263).
+    await register.flush()
     return before, None if row is None else _settings(dict(row))
 
 

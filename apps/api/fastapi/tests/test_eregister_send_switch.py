@@ -13,6 +13,7 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.auth.permissions import DEFAULT_ROLES
+from src.eregister import stations
 from src.eregister.register import DOMAIN
 from src.main import app
 from tests import test_eregister_send as send_tests
@@ -122,3 +123,36 @@ async def test_an_unknown_station_is_404(
         "/api/v1/eregister/stations/NOPE/sending", json={"enabled": False}
     )
     assert response.status_code == 404
+
+
+async def _audit_fails(*_args: object, **_kwargs: object) -> None:
+    raise RuntimeError("audit store unavailable")
+
+
+async def test_a_failed_audit_leaves_the_sending_switch_unchanged(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Audit first: no register change may exist without its audit row (#4263)."""
+    client, _ = send_client
+    monkeypatch.setattr(stations, "record_sending_change", _audit_fails)
+    with pytest.raises(RuntimeError, match="audit store"):
+        await client.put(URL, json={"enabled": False})
+    assert (await client.get(SETTINGS)).json()["sends_enabled"] is True
+
+
+async def test_a_failed_audit_leaves_the_station_amounts_unchanged(
+    send_client: tuple[httpx.AsyncClient, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    before = (await client.get(SETTINGS)).json()
+    monkeypatch.setattr(stations, "record_change", _audit_fails)
+    body = {
+        "total_correction_hpa": 9.9,
+        "qfe_offset_hpa": 1.1,
+        "sea_level_offset_hpa": 2.2,
+        "qnh_offset_hpa": 3.3,
+    }
+    with pytest.raises(RuntimeError, match="audit store"):
+        await client.put(SETTINGS, json=body)
+    after = (await client.get(SETTINGS)).json()
+    assert after["total_correction_hpa"] == before["total_correction_hpa"]

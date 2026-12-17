@@ -1275,10 +1275,12 @@ async def put_station_settings(
     station = station_id.strip()
     before, saved = await stations.update(session, station, body, actor=str(user.id))
     if before is None or saved is None:
+        await session.rollback()
         raise StationNotFoundError()
     await stations.record_change(
         app_session, user=user, station_id=station, before=before, after=saved
     )
+    await session.commit()
     return saved
 
 
@@ -1314,10 +1316,12 @@ async def put_station_sending(
         session, station, enabled=body.enabled, actor=str(user.id)
     )
     if before is None or saved is None:
+        await session.rollback()
         raise StationNotFoundError()
     await stations.record_sending_change(
         app_session, user=user, station_id=station, before=before, after=saved
     )
+    await session.commit()
     return saved
 
 

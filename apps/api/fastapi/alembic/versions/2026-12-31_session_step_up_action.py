@@ -5,7 +5,7 @@ Additive: one nullable column on ``session``. ``step_up_action`` is ``view_pay``
 (every existing row), which keeps its session-wide scope.
 
 Revision ID: stepupaction20261231
-Revises: forecastreference20261231
+Revises: spaceweather20270102
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "stepupaction20261231"
-down_revision = "forecastreference20261231"
+down_revision = "spaceweather20270102"
 branch_labels = None
 depends_on = None
 

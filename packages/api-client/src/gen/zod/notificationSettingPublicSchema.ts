@@ -47,6 +47,14 @@ export const notificationSettingPublicSchema = z.object({
    */
   recipient_roles: z.array(z.string()),
   /**
+   * Default Roles
+   */
+  default_roles: z.array(z.string()),
+  /**
+   * Urgent
+   */
+  urgent: z.boolean(),
+  /**
    * Title Template
    */
   title_template: z.string(),

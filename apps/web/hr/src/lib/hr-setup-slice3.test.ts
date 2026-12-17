@@ -54,6 +54,8 @@ const NOTIFICATION = {
   enabled: true,
   email_enabled: true,
   recipient_roles: ["HR_ADMIN"],
+  default_roles: ["HR_ADMIN"],
+  urgent: false,
   title_template: "t",
   body_template: "b",
   default_title_template: "t",

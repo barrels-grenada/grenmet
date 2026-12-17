@@ -143215,6 +143215,17 @@
             "type": "array",
             "title": "Recipient Roles"
           },
+          "default_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Default Roles"
+          },
+          "urgent": {
+            "type": "boolean",
+            "title": "Urgent"
+          },
           "title_template": {
             "type": "string",
             "title": "Title Template"
@@ -143250,6 +143261,8 @@
           "enabled",
           "email_enabled",
           "recipient_roles",
+          "default_roles",
+          "urgent",
           "title_template",
           "body_template",
           "default_title_template",

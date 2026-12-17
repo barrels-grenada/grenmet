@@ -33,6 +33,8 @@ const setting = (event_key: string, label: string) => ({
   enabled: true,
   email_enabled: true,
   recipient_roles: [],
+  default_roles: [],
+  urgent: false,
   title_template: "",
   body_template: "",
   default_title_template: "",

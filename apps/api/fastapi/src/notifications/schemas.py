@@ -67,6 +67,9 @@ class NotificationSettingPublic(BaseModel):
     enabled: bool
     email_enabled: bool
     recipient_roles: list[str]
+    # Urgent events always tell their default roles; the roles cannot be removed.
+    default_roles: list[str]
+    urgent: bool
     title_template: str
     body_template: str
     default_title_template: str

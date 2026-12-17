@@ -90,6 +90,8 @@ const SETTING = {
   enabled: true,
   email_enabled: true,
   recipient_roles: ["HR_ADMIN"],
+  default_roles: [],
+  urgent: false,
   title_template: "Leave waiting",
   body_template: "Please look.",
   default_title_template: "Leave waiting",

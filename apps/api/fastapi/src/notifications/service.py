@@ -77,10 +77,14 @@ def _effective(
             body=event.body,
             params=dict(event.default_params),
         )
+    roles = tuple(row.recipient_roles)
+    if event.urgent:
+        # Urgent events always tell their default roles; HR can only add roles.
+        roles = tuple(sorted({*event.default_roles, *roles}))
     return EffectiveSetting(
         enabled=row.enabled,
         email_enabled=row.email_enabled,
-        roles=tuple(row.recipient_roles),
+        roles=roles,
         title=row.title_template or event.title,
         body=row.body_template or event.body,
         params={**event.default_params, **(row.params or {})},
@@ -718,6 +722,8 @@ def _setting_public(
         enabled=effective.enabled,
         email_enabled=effective.email_enabled,
         recipient_roles=list(effective.roles),
+        default_roles=list(event.default_roles),
+        urgent=event.urgent,
         title_template=effective.title,
         body_template=effective.body,
         default_title_template=event.title,

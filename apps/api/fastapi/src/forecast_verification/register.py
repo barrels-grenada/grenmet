@@ -18,6 +18,12 @@ DOMAIN = Domain(
             "src.forecast_verification.jobs:score_forecasts",
             cron={"hour": {6}, "minute": {20}},
         ),
+        # Open-Meteo reference forecast, 22:00 UTC (18:00 Grenada); no-op unless
+        # OPEN_METEO_ENABLED is set (#2426).
+        WorkerJob(
+            "src.forecast_verification.jobs:fetch_reference_forecast",
+            cron={"hour": {22}, "minute": {0}},
+        ),
     ),
     permissions=(
         PermissionDef(

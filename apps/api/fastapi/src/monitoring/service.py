@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import operational_metrics
 from src.environmental.config import environmental_settings
 from src.flights.config import flights_settings
+from src.forecast_verification.config import reference_settings
 from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
@@ -72,6 +73,11 @@ def feed_rules() -> tuple[FeedRule, ...]:
             "nasa_power",
             timedelta(hours=50),
             lambda: environmental_settings.NASA_POWER_ENABLED,
+        ),
+        FeedRule(
+            "open_meteo",
+            timedelta(hours=reference_settings.OPEN_METEO_STALE_AFTER_HOURS),
+            lambda: reference_settings.OPEN_METEO_ENABLED,
         ),
         FeedRule(
             "usgs_quakes",

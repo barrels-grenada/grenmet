@@ -1359,6 +1359,8 @@ export type { RedemptionConfirm } from "./RedemptionConfirm.js";
 export type { RedemptionConfirmed } from "./RedemptionConfirmed.js";
 export type { RedemptionPublic } from "./RedemptionPublic.js";
 export type { RedemptionRequest } from "./RedemptionRequest.js";
+export type { ReferenceDay } from "./ReferenceDay.js";
+export type { ReferenceSummary } from "./ReferenceSummary.js";
 export type { RefundCreate } from "./RefundCreate.js";
 export type { RefundCreatePropertiesMethodEnum } from "./RefundCreatePropertiesMethodEnum.js";
 export { refundCreatePropertiesMethodEnum } from "./RefundCreatePropertiesMethodEnum.js";

@@ -19,6 +19,7 @@ const OUTCOME_TEXT: Record<RecoverHourResult["outcome"], string> = {
   not_accepted:
     "A report exists but is not accepted. Accept it in the register.",
   nothing_found: "Nothing found: the register has no report for this hour.",
+  too_old: "More than 7 days back: not recovered here.",
   queued: "Found an accepted report and queued it for WIS2.",
 };
 

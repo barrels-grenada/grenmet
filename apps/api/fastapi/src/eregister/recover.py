@@ -16,7 +16,7 @@ Every outcome is audited (entity ``eregister_missing_hour``).
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
@@ -34,7 +34,13 @@ from .models import STATUS_QUEUED, STATUS_SENT, TARGET_WIS2, ERegisterSend
 AUDIT_ENTITY: Final = "eregister_missing_hour"
 BUSY_MESSAGE: Final = "A check for this station is already running. Try again shortly."
 
-RecoverOutcome = Literal["queued", "already_sent", "not_accepted", "nothing_found"]
+#: Hours older than this are not recovered here: a late WIS2 file that old is no
+#: longer a live observation, and the window bounds what one click can queue.
+MAX_AGE: Final = timedelta(days=7)
+
+RecoverOutcome = Literal[
+    "queued", "already_sent", "not_accepted", "nothing_found", "too_old"
+]
 
 
 @dataclass(frozen=True)
@@ -103,12 +109,43 @@ async def check_and_recover(
     station_id: str,
     hour: datetime,
 ) -> RecoverResult:
-    """Check the hour and queue it for WIS2 when a sendable record exists."""
-    await take_station_lock(session, station_id)
-    result = await _decide(
-        session=session, register=register, user=user, station_id=station_id, hour=hour
+    """Check the hour and queue it for WIS2 when a sendable record exists.
+
+    Every attempt is audited, refused ones too (outcome ``busy`` or ``refused``, in a
+    commit of their own after the failed work was rolled back), then re-raised.
+    """
+    # Read before any rollback: a rollback expires the loaded user.
+    actor_id = user.id
+    try:
+        await take_station_lock(session, station_id)
+        result = await _decide(
+            session=session,
+            register=register,
+            user=user,
+            station_id=station_id,
+            hour=hour,
+        )
+    except AppException as error:
+        await session.rollback()
+        outcome = "busy" if error.message == BUSY_MESSAGE else "refused"
+        await _audit(
+            session,
+            actor_id=actor_id,
+            station_id=station_id,
+            hour=hour,
+            outcome=outcome,
+            detail=error.message,
+        )
+        raise
+    await _audit(
+        session,
+        actor_id=actor_id,
+        station_id=station_id,
+        hour=hour,
+        outcome=result.outcome,
+        observation_id=result.observation_id,
+        send_id=result.send_id,
     )
-    await _audit(session, user=user, station_id=station_id, hour=hour, result=result)
     return result
 
 
@@ -120,6 +157,11 @@ async def _decide(
     station_id: str,
     hour: datetime,
 ) -> RecoverResult:
+    if hour < datetime.now(UTC) - MAX_AGE:
+        return RecoverResult(
+            "too_old",
+            f"Hours older than {MAX_AGE.days} days are not recovered here.",
+        )
     existing = await _wis2_send_status(session, station_id, hour)
     if existing is not None:
         return RecoverResult(
@@ -166,13 +208,16 @@ async def _decide(
 async def _audit(
     session: AsyncSession,
     *,
-    user: User,
+    actor_id: UUID,
     station_id: str,
     hour: datetime,
-    result: RecoverResult,
+    outcome: str,
+    observation_id: UUID | None = None,
+    send_id: UUID | None = None,
+    detail: str | None = None,
 ) -> None:
     key = f"{station_id}:{hour.astimezone(UTC):%Y-%m-%dT%H:00Z}"
-    audit_service.set_actor(session, user.id)
+    audit_service.set_actor(session, actor_id)
     await audit_service.record_change(
         session,
         entity_type=AUDIT_ENTITY,
@@ -181,12 +226,10 @@ async def _audit(
         record_id=key,
         action="recover",
         changes={
-            "outcome": (None, result.outcome),
-            "observation_id": (
-                None,
-                str(result.observation_id) if result.observation_id else None,
-            ),
-            "send_id": (None, str(result.send_id) if result.send_id else None),
+            "outcome": (None, outcome),
+            "observation_id": (None, str(observation_id) if observation_id else None),
+            "send_id": (None, str(send_id) if send_id else None),
+            "detail": (None, detail),
         },
     )
     await session.commit()

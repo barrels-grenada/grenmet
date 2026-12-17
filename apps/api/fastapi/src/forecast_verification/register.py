@@ -27,6 +27,12 @@ DOMAIN = Domain(
             "src.forecast_verification.jobs:fetch_reference_forecast",
             cron={"hour": {22}, "minute": {0}},
         ),
+        # ECMWF IFS through the same endpoint, 22:05 UTC; no-op unless ECMWF_ENABLED
+        # and OPEN_METEO_ENABLED are set (#2426).
+        WorkerJob(
+            "src.forecast_verification.jobs:fetch_ecmwf_reference_forecast",
+            cron={"hour": {22}, "minute": {5}},
+        ),
     ),
     permissions=(
         PermissionDef(

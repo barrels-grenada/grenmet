@@ -42,6 +42,8 @@ class VerificationDay(BaseModel):
     rain_outcome: RainOutcome | None
     #: The reference model for the same day; null when none was stored.
     reference: ReferenceDay | None = None
+    #: ECMWF IFS for the same day, issued the day before; null when none was stored.
+    ecmwf_reference: ReferenceDay | None = None
 
 
 class ReferenceSummary(BaseModel):
@@ -86,6 +88,8 @@ class VerificationSummary(BaseModel):
     csi: float | None
     #: Null while no reference forecast is stored for the window.
     reference: ReferenceSummary | None = None
+    #: The same comparison against ECMWF IFS; null while none is stored.
+    ecmwf_reference: ReferenceSummary | None = None
 
 
 class ForecastVerification(BaseModel):

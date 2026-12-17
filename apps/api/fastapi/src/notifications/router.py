@@ -7,8 +7,10 @@ from src.dependencies import CurrentUser, OwnAccountUser, SessionDep
 from src.models import ApiError
 from src.pagination import PaginatedResponse, PaginationDep
 
-from . import service
+from . import notices, service
 from .schemas import (
+    NoticeCreate,
+    NoticeSentPublic,
     NotificationPreferencePublic,
     NotificationPreferenceUpdateList,
     NotificationPublic,
@@ -277,4 +279,35 @@ async def delete_notification_snooze(
         actor=current_user,
         organisation_id=organisation_id,
         snooze_id=snooze_id,
+    )
+
+
+@router.post(
+    "/notices",
+    response_model=NoticeSentPublic,
+    status_code=201,
+    summary="Send a notice to a department or role",
+    description="Sends at most ten notices an hour per sender. Puts a short notice in the inbox of everyone in a department, holding a role, or both. Each person's own bell and email choice applies; the sender is not told. Requires notifications.notice.send in the organisation.",
+    responses={
+        400: {"model": ApiError, "description": "No department or role named"},
+        403: {
+            "model": ApiError,
+            "description": "Insufficient scope for this organisation",
+        },
+        404: {"model": ApiError, "description": "Unknown department or role"},
+        429: {"model": ApiError, "description": "Ten notices an hour per sender"},
+    },
+)
+async def send_notification_notice(
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: NoticeCreate,
+    organisation_id: str | None = None,
+) -> Any:
+    return await notices.send_notice(
+        session=session,
+        actor=current_user,
+        organisation_id=organisation_id,
+        payload=payload,
     )

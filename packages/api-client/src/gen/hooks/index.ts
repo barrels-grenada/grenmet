@@ -4431,6 +4431,11 @@ export {
   useNotificationsMarkNotificationRead,
 } from "./useNotificationsMarkNotificationRead.js";
 export {
+  notificationsSendNotificationNoticeMutationKey,
+  notificationsSendNotificationNoticeMutationOptions,
+  useNotificationsSendNotificationNotice,
+} from "./useNotificationsSendNotificationNotice.js";
+export {
   notificationsUpdateNotificationPreferencesMutationKey,
   notificationsUpdateNotificationPreferencesMutationOptions,
   useNotificationsUpdateNotificationPreferences,

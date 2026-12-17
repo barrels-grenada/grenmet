@@ -284,6 +284,7 @@
       "/api/v1/opspicture/org/picture",
       "/api/v1/organisations",
       "/api/v1/organisations/admin/api-keys",
+      "/api/v1/organisations/admin/push-agents",
       "/api/v1/organisations/admin/sites",
       "/api/v1/organisations/current",
       "/api/v1/organisations/mine",

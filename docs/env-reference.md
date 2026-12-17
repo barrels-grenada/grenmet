@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-374 variables.
+375 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -255,6 +255,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OPS_APP_URL` | api: auth | no | no | `"http://localhost:3044"` |
 | `OPS_SESSION_COOKIE_NAME` | web: ops | no | no | `"ops_session"` |
 | `OPS_SSO_CLIENT_SECRET` | api: auth; web: ops | yes | no | hidden (secret) |
+| `ORG_PUSH_AGENTS_ENABLED` | api: organisations | no | no | `false` |
 | `ORG_SECRET_ENCRYPTION_KEYS` | api: organisations | yes | no | hidden (secret) |
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |

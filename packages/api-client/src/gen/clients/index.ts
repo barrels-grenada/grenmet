@@ -840,6 +840,7 @@ export { organisationsCreateAdminSite } from "./organisationsCreateAdminSite.js"
 export { organisationsCreateApiKey } from "./organisationsCreateApiKey.js";
 export { organisationsCreateInvitation } from "./organisationsCreateInvitation.js";
 export { organisationsCreateOne } from "./organisationsCreateOne.js";
+export { organisationsCreatePushAgentPairingCode } from "./organisationsCreatePushAgentPairingCode.js";
 export { organisationsDeleteMember } from "./organisationsDeleteMember.js";
 export { organisationsDeleteMemberAdmin } from "./organisationsDeleteMemberAdmin.js";
 export { organisationsGetCurrent } from "./organisationsGetCurrent.js";
@@ -859,13 +860,17 @@ export { organisationsListMembersAdmin } from "./organisationsListMembersAdmin.j
 export { organisationsListMine } from "./organisationsListMine.js";
 export { organisationsListOrgApiKeys } from "./organisationsListOrgApiKeys.js";
 export { organisationsListOrgSites } from "./organisationsListOrgSites.js";
+export { organisationsListPushAgentDevices } from "./organisationsListPushAgentDevices.js";
 export { organisationsListRoleBundles } from "./organisationsListRoleBundles.js";
 export { organisationsListTeamMembers } from "./organisationsListTeamMembers.js";
 export { organisationsMyTeamCapabilities } from "./organisationsMyTeamCapabilities.js";
+export { organisationsPairPushAgent } from "./organisationsPairPushAgent.js";
+export { organisationsPushAgentHeartbeat } from "./organisationsPushAgentHeartbeat.js";
 export { organisationsRevokeAdminApiKey } from "./organisationsRevokeAdminApiKey.js";
 export { organisationsRevokeInvitation } from "./organisationsRevokeInvitation.js";
 export { organisationsRevokeMemberGrant } from "./organisationsRevokeMemberGrant.js";
 export { organisationsRevokeOrgApiKey } from "./organisationsRevokeOrgApiKey.js";
+export { organisationsRevokePushAgentDevice } from "./organisationsRevokePushAgentDevice.js";
 export { organisationsRotateApiKey } from "./organisationsRotateApiKey.js";
 export { organisationsSetApp } from "./organisationsSetApp.js";
 export { organisationsUnverifyOne } from "./organisationsUnverifyOne.js";

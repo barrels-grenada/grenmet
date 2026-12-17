@@ -1305,6 +1305,18 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `POST /rewards/redemptions/confirm` (`rewards.write`). A key acts on its own
   organisation only (the organisation header is ignored), needs the scope and the
   organisation's entitlement (403), and a revoked or expired key is 401.
+- **On-site push agents** (#1314, slice 1; off until `ORG_PUSH_AGENTS_ENABLED`):
+  admin `POST /organisations/admin/push-agents/pairing-codes` (one-time `bpc_…`
+  code for one organisation, default one hour, at most 48 hours; step-up),
+  `GET /organisations/admin/push-agents` (devices with `last_heartbeat_at`, never
+  the token) and `POST /organisations/admin/push-agents/{device_id}/revoke`
+  (step-up; idempotent). Public `POST /organisations/public/push-agents/pairings`
+  exchanges the code for a device token `bdt_<prefix>_<random>` shown once (only
+  SHA-256 stored; 401 unknown, 409 used, 410 expired, 403 suspended organisation;
+  10 a minute per address) and `POST /organisations/public/push-agents/heartbeats`
+  takes `Authorization: Bearer bdt_…` (one 401 for missing, unknown, expired or
+  revoked, after which the agent stops). While off, everything but list and
+  revoke answers 404.
 - **Membership grants** (ADR-0044 S3, `organisations/team.py`): org-zone routes under
   `/organisations/org`: `GET /role-bundles` (entitled products; `grantable` for the
   caller), `GET`/`POST /members/{membership_id}/grants` (live grants; grant with

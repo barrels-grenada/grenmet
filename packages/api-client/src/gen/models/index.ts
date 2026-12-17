@@ -1338,6 +1338,14 @@ export { publicWarningPropertiesColourAnyOfEnum } from "./PublicWarningPropertie
 export type { PublicWarnings } from "./PublicWarnings.js";
 export type { PublishedProducts } from "./PublishedProducts.js";
 export type { PushAccepted } from "./PushAccepted.js";
+export type { PushAgentDeviceListPublic } from "./PushAgentDeviceListPublic.js";
+export type { PushAgentDevicePublic } from "./PushAgentDevicePublic.js";
+export type { PushAgentHeartbeatPublic } from "./PushAgentHeartbeatPublic.js";
+export type { PushAgentHeartbeatRequest } from "./PushAgentHeartbeatRequest.js";
+export type { PushAgentPaired } from "./PushAgentPaired.js";
+export type { PushAgentPairingCodeCreate } from "./PushAgentPairingCodeCreate.js";
+export type { PushAgentPairingCodeCreated } from "./PushAgentPairingCodeCreated.js";
+export type { PushAgentPairingRequest } from "./PushAgentPairingRequest.js";
 export type { PushKeys } from "./PushKeys.js";
 export type { PushSubscribeRequest } from "./PushSubscribeRequest.js";
 export type { PushUnsubscribeRequest } from "./PushUnsubscribeRequest.js";

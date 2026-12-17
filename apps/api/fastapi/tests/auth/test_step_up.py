@@ -349,6 +349,12 @@ ROUTES = [
     ("POST", f"/api/v1/organisations/admin/api-keys/{ID}/revoke", None),
     (
         "POST",
+        "/api/v1/organisations/admin/push-agents/pairing-codes",
+        {"organisation_id": "o", "label": "Terminal"},
+    ),
+    ("POST", f"/api/v1/organisations/admin/push-agents/{ID}/revoke", None),
+    (
+        "POST",
         "/api/v1/organisations/admin/sites",
         {"organisation_id": "o", "key": "k", "name": "N", "turnstile_secret": "s"},
     ),

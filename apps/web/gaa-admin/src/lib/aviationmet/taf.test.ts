@@ -1,0 +1,371 @@
+import type { TafPublic } from "@barrelsgd/api-client";
+import { describe, expect, it } from "vitest";
+import {
+  amendRule,
+  cancelRule,
+  checkRule,
+  EMPTY_TAF_FORM,
+  issueRule,
+  leadTimeText,
+  parseClouds,
+  routineWindowError,
+  sectionOf,
+  type TafFormValues,
+  tafAccess,
+  tafActionError,
+  validateTafForm,
+} from "./taf";
+
+const RE_BKN20 = /BKN20/u;
+const RE_START = /00, 06, 12 or 18Z/u;
+const RE_24 = /24 hours/u;
+const RE_WIND = /needs a wind speed/u;
+const RE_CAVOK = /CAVOK/u;
+const RE_INSIDE = /inside the TAF/u;
+const RE_LATE = /late/u;
+
+const NOW = new Date("2026-12-17T09:00:00Z");
+const GOOD: TafFormValues = {
+  ...EMPTY_TAF_FORM,
+  aerodrome: "tgpy",
+  base: {
+    ...EMPTY_TAF_FORM.base,
+    clouds: "SCT020 BKN030CB",
+    direction: "090",
+    speed: "12",
+    visibility: "9999",
+    weather: "-SHRA",
+  },
+  validFrom: "2026-12-17T12:00",
+  validTo: "2026-12-18T12:00",
+};
+
+function taf(over: Partial<TafPublic> = {}): TafPublic {
+  return {
+    aerodrome: "TGPY",
+    checked_at: null,
+    checked_by: null,
+    created_at: "2026-12-17T08:00:00Z",
+    delta: null,
+    drafted_by: "alice",
+    forecast: null,
+    id: "t1",
+    issued_at: null,
+    issued_by: null,
+    lead_time_minutes: null,
+    message_type: "TAF",
+    reason: null,
+    revision: 2,
+    status: "draft",
+    supersedes_id: null,
+    text: "TAF TGPY",
+    valid_from: "2026-12-17T12:00:00Z",
+    valid_to: "2026-12-18T12:00:00Z",
+    ...over,
+  };
+}
+
+describe("routineWindowError", () => {
+  it("accepts 24 h from 00, 06, 12 and 18Z", () => {
+    for (const h of ["00", "06", "12", "18"]) {
+      const from = new Date(`2026-12-17T${h}:00:00Z`);
+      const to = new Date(from.getTime() + 24 * 3_600_000);
+      expect(routineWindowError(from, to)).toBeNull();
+    }
+  });
+  it("refuses another start hour or minute", () => {
+    const to = new Date("2026-12-18T13:00:00Z");
+    expect(routineWindowError(new Date("2026-12-17T13:00:00Z"), to)).toMatch(
+      RE_START
+    );
+    expect(
+      routineWindowError(
+        new Date("2026-12-17T12:30:00Z"),
+        new Date("2026-12-18T12:30:00Z")
+      )
+    ).toMatch(RE_START);
+  });
+  it("refuses a validity that is not 24 hours", () => {
+    expect(
+      routineWindowError(
+        new Date("2026-12-17T12:00:00Z"),
+        new Date("2026-12-18T00:00:00Z")
+      )
+    ).toMatch(RE_24);
+  });
+});
+
+describe("validateTafForm", () => {
+  it("builds the payload: upper-case ICAO, UTC times, coded groups", () => {
+    const r = validateTafForm(GOOD, { kind: "new" }, NOW);
+    expect(r.errors).toEqual({});
+    expect(r.payload).toMatchObject({
+      aerodrome: "TGPY",
+      forecast: {
+        base: {
+          clouds: [
+            { amount: "SCT", cloud_type: null, height_ft: 2000 },
+            { amount: "BKN", cloud_type: "CB", height_ft: 3000 },
+          ],
+          visibility_m: 9999,
+          weather: ["-SHRA"],
+          wind_direction_deg: 90,
+          wind_speed_kt: 12,
+        },
+        changes: [],
+      },
+      valid_from: "2026-12-17T12:00:00.000Z",
+      valid_to: "2026-12-18T12:00:00.000Z",
+    });
+  });
+
+  it("refuses a new TAF that is not a routine window", () => {
+    const r = validateTafForm(
+      { ...GOOD, validFrom: "2026-12-17T13:00", validTo: "2026-12-18T13:00" },
+      { kind: "new" },
+      NOW
+    );
+    expect(r.payload).toBeUndefined();
+    expect(r.errors.validFrom).toMatch(RE_START);
+  });
+
+  it("does not apply the routine rule to an amendment, but keeps its end", () => {
+    const original = taf({ status: "issued" });
+    const amd = {
+      ...GOOD,
+      validFrom: "2026-12-17T14:00",
+      validTo: "2026-12-18T12:00",
+    };
+    expect(
+      validateTafForm(amd, { kind: "amend", original }, NOW).payload
+    ).toBeDefined();
+    const moved = validateTafForm(
+      { ...amd, validTo: "2026-12-18T13:00" },
+      { kind: "amend", original },
+      NOW
+    );
+    expect(moved.errors.validTo).toBeTruthy();
+  });
+
+  it("needs a wind, and a visibility or CAVOK, in the base group", () => {
+    const r = validateTafForm(
+      { ...GOOD, base: { ...GOOD.base, speed: "", direction: "090" } },
+      { kind: "new" },
+      NOW
+    );
+    expect(r.errors.base?.speed).toMatch(RE_WIND);
+    const v = validateTafForm(
+      { ...GOOD, base: { ...GOOD.base, visibility: "" } },
+      { kind: "new" },
+      NOW
+    );
+    expect(v.errors.base?.visibility).toBeTruthy();
+  });
+
+  it("CAVOK excludes visibility, weather and cloud", () => {
+    const r = validateTafForm(
+      { ...GOOD, base: { ...GOOD.base, cavok: true } },
+      { kind: "new" },
+      NOW
+    );
+    expect(r.errors.base?.cavok).toMatch(RE_CAVOK);
+    const ok = validateTafForm(
+      {
+        ...GOOD,
+        base: { ...EMPTY_TAF_FORM.base, cavok: true, speed: "5" },
+      },
+      { kind: "new" },
+      NOW
+    );
+    expect(ok.errors).toEqual({});
+  });
+
+  it("refuses a gust lighter than the wind and a bad weather code", () => {
+    const r = validateTafForm(
+      { ...GOOD, base: { ...GOOD.base, gust: "8", weather: "r4in" } },
+      { kind: "new" },
+      NOW
+    );
+    expect(r.errors.base?.gust).toBeTruthy();
+    expect(r.errors.base?.weather).toBeTruthy();
+  });
+
+  it("checks change groups lie inside the validity", () => {
+    const r = validateTafForm(
+      {
+        ...GOOD,
+        changes: [
+          {
+            ...EMPTY_TAF_FORM.base,
+            fromTime: "2026-12-19T00:00",
+            indicator: "TEMPO",
+            speed: "20",
+            toTime: "2026-12-19T02:00",
+          },
+        ],
+      },
+      { kind: "new" },
+      NOW
+    );
+    expect(r.errors.changes?.[0]?.fromTime).toMatch(RE_INSIDE);
+  });
+
+  it("FM takes no end time, others need one", () => {
+    const change = {
+      ...EMPTY_TAF_FORM.base,
+      fromTime: "2026-12-17T15:00",
+      speed: "20",
+    };
+    const fm = validateTafForm(
+      {
+        ...GOOD,
+        changes: [{ ...change, indicator: "FM", toTime: "2026-12-17T16:00" }],
+      },
+      { kind: "new" },
+      NOW
+    );
+    expect(fm.errors.changes?.[0]?.toTime).toBeTruthy();
+    const becmg = validateTafForm(
+      { ...GOOD, changes: [{ ...change, indicator: "BECMG", toTime: "" }] },
+      { kind: "new" },
+      NOW
+    );
+    expect(becmg.errors.changes?.[0]?.toTime).toBeTruthy();
+    const okFm = validateTafForm(
+      { ...GOOD, changes: [{ ...change, indicator: "FM", toTime: "" }] },
+      { kind: "new" },
+      NOW
+    );
+    expect(okFm.payload?.forecast.changes?.[0]).toMatchObject({
+      indicator: "FM",
+      to_time: null,
+    });
+  });
+
+  it("refuses a start more than 24 hours ahead", () => {
+    const r = validateTafForm(
+      { ...GOOD, validFrom: "2026-12-19T00:00", validTo: "2026-12-20T00:00" },
+      { kind: "new" },
+      NOW
+    );
+    expect(r.errors.validFrom).toBeTruthy();
+  });
+});
+
+describe("parseClouds", () => {
+  it("reads coded layers", () => {
+    expect(parseClouds("FEW015, BKN020TCU")).toEqual({
+      layers: [
+        { amount: "FEW", cloud_type: null, height_ft: 1500 },
+        { amount: "BKN", cloud_type: "TCU", height_ft: 2000 },
+      ],
+    });
+  });
+  it("names the group it cannot read", () => {
+    expect(parseClouds("BKN20")).toEqual({
+      error: expect.stringMatching(RE_BKN20),
+    });
+    expect(parseClouds("")).toEqual({ layers: [] });
+    expect(parseClouds("FEW010 FEW020 FEW030 FEW040 FEW050")).toHaveProperty(
+      "error"
+    );
+  });
+});
+
+describe("rules", () => {
+  it("the drafter cannot check; another person can", () => {
+    expect(checkRule(taf(), "alice", NOW).allowed).toBe(false);
+    expect(checkRule(taf(), "bob", NOW).allowed).toBe(true);
+    expect(checkRule(taf(), null, NOW).allowed).toBe(false);
+    expect(checkRule(taf({ status: "checked" }), "bob", NOW).allowed).toBe(
+      false
+    );
+  });
+  it("a TAF that has ended cannot be checked or issued", () => {
+    const old = taf({ valid_to: "2026-12-17T08:00:00Z" });
+    expect(checkRule(old, "bob", NOW).allowed).toBe(false);
+    expect(issueRule({ ...old, status: "checked" }, "carol", NOW).allowed).toBe(
+      false
+    );
+  });
+  it("the checker cannot issue", () => {
+    const checked = taf({ checked_by: "bob", status: "checked" });
+    expect(issueRule(checked, "bob", NOW).allowed).toBe(false);
+    expect(issueRule(checked, "carol", NOW).allowed).toBe(true);
+    expect(issueRule(taf(), "carol", NOW).reason).toBeTruthy();
+  });
+  it("amend and cancel need an issued TAF that has not ended", () => {
+    const issued = taf({ status: "issued" });
+    expect(amendRule(issued, NOW)).toBe(true);
+    expect(cancelRule(issued, NOW)).toBe(true);
+    expect(
+      cancelRule(taf({ status: "issued", message_type: "CNL" }), NOW)
+    ).toBe(false);
+    expect(
+      amendRule(
+        taf({ status: "issued", valid_to: "2026-12-17T08:00:00Z" }),
+        NOW
+      )
+    ).toBe(false);
+    expect(cancelRule(taf({ status: "cancelled" }), NOW)).toBe(false);
+  });
+});
+
+describe("tafAccess", () => {
+  it("maps each action to its own key; unknown shows nothing", () => {
+    expect(tafAccess(undefined)).toEqual({
+      canAmend: false,
+      canCancel: false,
+      canCheck: false,
+      canIssue: false,
+      canRead: false,
+      canWrite: false,
+    });
+    expect(
+      tafAccess(["aviationmet.tafs.read", "aviationmet.tafs.check"])
+    ).toMatchObject({ canCheck: true, canIssue: false, canRead: true });
+    expect(tafAccess(["AVIATIONMET.TAFS.AMEND"]).canAmend).toBe(true);
+  });
+});
+
+describe("display", () => {
+  it("states the lead time and flags a late issue", () => {
+    expect(leadTimeText(120)).toBe("issued 2 h 00 min before validity");
+    expect(leadTimeText(-15)).toMatch(RE_LATE);
+    expect(leadTimeText(null)).toBe("");
+  });
+  it("sorts a TAF into one section", () => {
+    expect(sectionOf(taf(), NOW)).toBe("waiting");
+    expect(sectionOf(taf({ status: "checked" }), NOW)).toBe("waiting");
+    expect(sectionOf(taf({ status: "issued" }), NOW)).toBe("issued");
+    expect(
+      sectionOf(
+        taf({ status: "issued", valid_to: "2026-12-17T08:00:00Z" }),
+        NOW
+      )
+    ).toBe("recent");
+    expect(sectionOf(taf({ status: "superseded" }), NOW)).toBe("recent");
+  });
+});
+
+describe("tafActionError", () => {
+  const refusal = (status: number, detail?: string) => ({
+    data: detail === undefined ? {} : { detail },
+    status,
+  });
+  it("shows the API's own 403 message, whatever the rule", () => {
+    expect(
+      tafActionError(
+        refusal(403, "A TAF must be checked by someone who did not draft it")
+      )
+    ).toBe("A TAF must be checked by someone who did not draft it");
+    expect(
+      tafActionError(refusal(403, "Missing permission aviationmet.tafs.issue"))
+    ).toBe("Missing permission aviationmet.tafs.issue");
+  });
+  it("does not blame the two-person rule when the API gave no reason", () => {
+    expect(tafActionError(refusal(403))).toBe(
+      "You are not allowed to do that."
+    );
+  });
+});

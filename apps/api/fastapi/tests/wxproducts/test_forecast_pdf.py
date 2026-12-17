@@ -8,6 +8,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import advisory_sources
+from src.advisory_sources import ActiveWarning
 from src.main import app
 from src.wxproducts import advisories, forecast_pdf, presentation, validation
 from src.wxproducts.dependencies import ProductAuthor, get_author
@@ -158,8 +160,9 @@ def test_context_escapes_and_marks_matrix():
 
 
 async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
-    info = SimpleNamespace(
-        language="en-GB",
+    warning = ActiveWarning(
+        identifier="gms-1",
+        sent=None,
         event="Heavy rain",
         certainty="Likely",
         severity="Moderate",
@@ -168,15 +171,11 @@ async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
         onset=None,
         effective=None,
         expires=None,
-        parameters=[
-            SimpleNamespace(value_name="awareness_level", value="3; orange; Severe"),
-            SimpleNamespace(value_name="GMS:product", value="Watch"),
-        ],
+        parameters={"awareness_level": "3; orange; Severe", "GMS:product": "Watch"},
     )
-    alert = SimpleNamespace(info=[info], sent=None, identifier="gms-1")
 
-    async def active(**_):
-        return SimpleNamespace(data=[alert])
+    async def active(*_):
+        return [warning]
 
     async def published(*_):
         return [
@@ -195,7 +194,7 @@ async def test_snapshot_maps_cap_and_bulletins(monkeypatch):
             SimpleNamespace(kind="morning", revision=1, values={}),
         ]
 
-    monkeypatch.setattr(advisories.cap_service, "public_latest_active", active)
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
     monkeypatch.setattr(advisories.service, "list_published_products", published)
     session = SimpleNamespace(in_transaction=lambda: False)
     data = json.loads(await advisories.snapshot(session, session))  # type: ignore[arg-type]
@@ -311,13 +310,13 @@ async def test_snapshot_keeps_all_clear_out_of_the_advisory_limit(monkeypatch):
     in_force = [bulletin(kind, "Advisory") for kind in kinds[: advisories.ITEM_LIMIT]]
     cleared = bulletin(kinds[advisories.ITEM_LIMIT], " All clear ")
 
-    async def active(**_):
-        return SimpleNamespace(data=[])
+    async def active(*_):
+        return []
 
     async def published(*_):
         return [cleared, *in_force]
 
-    monkeypatch.setattr(advisories.cap_service, "public_latest_active", active)
+    monkeypatch.setattr(advisory_sources, "active_warnings", active)
     monkeypatch.setattr(advisories.service, "list_published_products", published)
     session = cast("AsyncSession", SimpleNamespace(in_transaction=lambda: False))
     data = json.loads(await advisories.snapshot(session, session))

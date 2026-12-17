@@ -1882,3 +1882,76 @@ async def test_an_ended_console_assignment_does_not_need_step_up_to_reactivate(
     )
     assert response.status_code == 200, response.text
     assert await _is_active(db_async, target) is True
+
+
+# --- the stamp names the action it approved (#4247) --------------------------------
+
+
+async def _step_up_with(
+    async_client, db_async: AsyncSession, action: str | None
+) -> tuple[Admin, str]:
+    admin = await make_admin(db_async, app_name="hr", superuser=False)
+    body: dict[str, str] = {"code": admin.code()}
+    if action is not None:
+        body["action"] = action
+    response = await async_client.post(STEP_UP, json=body, headers=admin.headers)
+    assert response.status_code == 200, response.text
+    await db_async.refresh(admin.row)
+    return admin, admin.headers["Authorization"][7:]
+
+
+async def test_a_view_pay_code_stamp_does_not_open_other_admin_actions(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin, token = await _step_up_with(async_client, db_async, "view_pay")
+    assert admin.row.step_up_action == "view_pay"
+    await step_up.require_step_up(
+        db_async, admin.user, token, app_key="hr", action="view_pay"
+    )
+    with pytest.raises(step_up.StepUpRequiredError):
+        await step_up.require_step_up(db_async, admin.user, token, app_key="hr")
+
+
+async def test_an_other_admin_code_stamp_does_not_open_pay_reads(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin, token = await _step_up_with(async_client, db_async, "other_admin")
+    assert admin.row.step_up_action == "other_admin"
+    await step_up.require_step_up(db_async, admin.user, token, app_key="hr")
+    with pytest.raises(step_up.StepUpRequiredError):
+        await step_up.require_step_up(
+            db_async, admin.user, token, app_key="hr", action="view_pay"
+        )
+
+
+async def test_a_code_stamp_with_no_action_keeps_its_session_wide_scope(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin, token = await _step_up_with(async_client, db_async, None)
+    assert admin.row.step_up_action is None
+    await step_up.require_step_up(db_async, admin.user, token, app_key="hr")
+    await step_up.require_step_up(
+        db_async, admin.user, token, app_key="hr", action="view_pay"
+    )
+
+
+async def test_a_rotated_session_keeps_the_stamp_action(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin, _ = await _step_up_with(async_client, db_async, "view_pay")
+    new_row, _ = await service.rotate_session(
+        session=db_async, db_session=admin.row, user=admin.user
+    )
+    assert new_row.step_up_action == "view_pay"
+
+
+async def test_an_unknown_step_up_action_is_refused(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async)
+    response = await async_client.post(
+        STEP_UP,
+        json={"code": admin.code(), "action": "move_money"},
+        headers=admin.headers,
+    )
+    assert response.status_code == 422

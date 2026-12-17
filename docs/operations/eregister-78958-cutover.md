@@ -123,10 +123,10 @@ eRegister, by the observer on duty.
 4. Daily, the reviewer reads the day: `GET /observations`, `POST
    /observations/review-day`, and `GET /eregister/wmo-deliveries` (expected, on time,
    late, missing per UTC day).
-5. Daily comparison of each hour with the old method's record. No tool does this
-   today: use `GET /eregister/export` (accepted rows, CSV or JSON, at most 366 days)
-   by hand until #4227 is built. Every difference is logged as a line with hour,
-   element, both values and the reason.
+5. Daily comparison of each hour with the old method's record. Follow
+   `eregister-parallel-run-comparison.md` (`scripts/compare_parallel_run.py`,
+   #4227): it compares the old sheet with `GET /eregister/export` and lists every
+   difference as a line with hour, element, both values and the reason.
 6. The automatic checks run without the observer: the AWC cross-check against the
    TGPY METAR (`GET /eregister/awc-crosscheck`, worker `crosscheck_awc_metars` at :07
    and :37) and the QC flags (`GET /eregister/org/qc-flags`). Both are advisory.
@@ -185,7 +185,7 @@ flag with no subject. The worker picks it up within 30 seconds. Switch off with
 | Delivery view | `GET /eregister/wmo-deliveries`, `GET /eregister/org/missing-hours` |
 | Quality | `GET /eregister/org/qms-metrics`, `/org/qc-flags`, `/org/qc-limits`, `PUT /org/qc-limits/{element}` |
 | Cross-check | `GET /eregister/awc-crosscheck`; job `crosscheck_awc_metars` |
-| Comparison | `GET /eregister/export` (by hand until #4227) |
+| Comparison | `GET /eregister/export`, then `scripts/compare_parallel_run.py` (#4227) |
 | Alert | flag `eregister-observation-alerts`; `/feature-flags/admin` |
 | Public | `GET /eregister/public/current`, `/public/month-summary` (accepted rows only; provisional until accepted) |
 
@@ -229,7 +229,7 @@ Roles only. Each signs in the issue as a comment, or the owner records it on the
 | Item | Issue |
 | --- | --- |
 | Hands-on session (guide written: `eregister-observer-quick-guide.md`) | #4226 |
-| Hour-by-hour comparison against the old system | #4227 |
+| Hour-by-hour comparison against the old system (built; runbook `eregister-parallel-run-comparison.md`) | #4227 |
 | What is transmitted during the run | #4228 |
 | Production send monitoring configuration | #645 |
 | Weather stack and wis2box on the home server | #4083 |

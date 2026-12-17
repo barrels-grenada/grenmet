@@ -131,23 +131,65 @@ async def refresh_reference(
     issue and an earlier issue is never rewritten. Commits."""
     if not config.OPEN_METEO_ENABLED:
         return 0
+    return await _refresh(
+        session,
+        today=today,
+        config=config,
+        client=client,
+        source=open_meteo.SOURCE,
+        provider="open_meteo",
+        model=None,
+    )
+
+
+async def refresh_ecmwf(
+    session: AsyncSession,
+    *,
+    today: date,
+    config: ReferenceConfig = reference_settings,
+    client: httpx.AsyncClient | None = None,
+) -> int:
+    """Store ECMWF IFS's forecast (as served by Open-Meteo) the same way.
+
+    0 unless both ``ECMWF_ENABLED`` and ``OPEN_METEO_ENABLED`` are set. Commits."""
+    if not (config.ECMWF_ENABLED and config.OPEN_METEO_ENABLED):
+        return 0
+    return await _refresh(
+        session,
+        today=today,
+        config=config,
+        client=client,
+        source=open_meteo.ECMWF_SOURCE,
+        provider="ecmwf_ifs",
+        model=open_meteo.ECMWF_MODEL,
+    )
+
+
+async def _refresh(
+    session: AsyncSession,
+    *,
+    today: date,
+    config: ReferenceConfig,
+    client: httpx.AsyncClient | None,
+    source: str,
+    provider: str,
+    model: str | None,
+) -> int:
     # No external call inside an open transaction (#2596).
     await end_transaction(session)
     owned = client is None
     http = client or open_meteo.make_client(config)
     try:
         with provider_health.watch(
-            "open_meteo", "daily", errors=(open_meteo.ProviderError,)
+            provider, "daily", errors=(open_meteo.ProviderError,)
         ):
-            rows = await open_meteo.fetch_daily(http, config)
+            rows = await open_meteo.fetch_daily(http, config, model=model)
     finally:
         if owned:
             await http.aclose()
     fetched_at = utc_now()
     # Record the success first so a quiet window still reads as fresh.
-    marker = insert(ReferenceFetch).values(
-        feed=open_meteo.SOURCE, fetched_at=fetched_at
-    )
+    marker = insert(ReferenceFetch).values(feed=source, fetched_at=fetched_at)
     await session.execute(
         marker.on_conflict_do_update(
             index_elements=["feed"], set_={"fetched_at": marker.excluded.fetched_at}
@@ -156,7 +198,7 @@ async def refresh_reference(
     # Only days still ahead: today's own value is not a forecast made the day before.
     values = [
         {
-            "source": open_meteo.SOURCE,
+            "source": source,
             "station_id": MBIA_STATION,
             "issued_on": today,
             "fetched_at": fetched_at,
@@ -207,7 +249,7 @@ def _rmse(values: list[float]) -> float | None:
 
 
 def _reference_summary(
-    rows: list[DailyScore], reference: dict[date, ReferenceForecast]
+    rows: list[DailyScore], reference: dict[date, ReferenceForecast], source: str
 ) -> ReferenceSummary | None:
     """Bias, MAE and RMSE of both forecasts over the days where both have one."""
     if not reference:
@@ -235,7 +277,7 @@ def _reference_summary(
         return [abs(v) for v in values]
 
     return ReferenceSummary(
-        source=open_meteo.SOURCE,
+        source=source,
         max_compared_days=len(errors["max"][0]),
         published_max_mae_c=_mean(absolute(errors["max"][0])),
         reference_max_mae_c=_mean(absolute(errors["max"][1])),
@@ -293,19 +335,23 @@ async def verification(
     # The reference issued the Grenada day before its target: the same lead as the
     # published evening outlook. A later issue never stands in for it.
     one_day = timedelta(days=1)
-    reference = {
-        row.day: row
-        for row in (
-            await session.execute(
-                select(ReferenceForecast).where(
-                    ReferenceForecast.source == open_meteo.SOURCE,
-                    ReferenceForecast.station_id == MBIA_STATION,
-                    ReferenceForecast.day.between(start, end),
-                )
-            )
-        ).scalars()
-        if row.issued_on == row.day - one_day
+    by_source: dict[str, dict[date, ReferenceForecast]] = {
+        open_meteo.SOURCE: {},
+        open_meteo.ECMWF_SOURCE: {},
     }
+    for row in (
+        await session.execute(
+            select(ReferenceForecast).where(
+                ReferenceForecast.source.in_(list(by_source)),
+                ReferenceForecast.station_id == MBIA_STATION,
+                ReferenceForecast.day.between(start, end),
+            )
+        )
+    ).scalars():
+        if row.issued_on == row.day - one_day:
+            by_source[row.source][row.day] = row
+    reference = by_source[open_meteo.SOURCE]
+    ecmwf = by_source[open_meteo.ECMWF_SOURCE]
     listed = [
         VerificationDay(
             day=row.day,
@@ -321,6 +367,7 @@ async def verification(
             min_abs_error_c=_float(row.min_abs_error_c),
             rain_outcome=RainOutcome(row.rain_outcome) if row.rain_outcome else None,
             reference=_reference_day(row, reference.get(row.day)),
+            ecmwf_reference=_reference_day(row, ecmwf.get(row.day)),
         )
         for row in rows
     ]
@@ -361,7 +408,8 @@ async def verification(
         hit_rate=_rounded(scoring.hit_rate(counts)),
         false_alarm_ratio=_rounded(scoring.false_alarm_ratio(counts)),
         csi=_rounded(scoring.csi(counts)),
-        reference=_reference_summary(rows, reference),
+        reference=_reference_summary(rows, reference, open_meteo.SOURCE),
+        ecmwf_reference=_reference_summary(rows, ecmwf, open_meteo.ECMWF_SOURCE),
     )
     return ForecastVerification(
         station_id=MBIA_STATION,

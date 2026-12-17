@@ -36,7 +36,11 @@ describe("fetchClimateDaily", () => {
     expect(String(url)).toBe(
       "http://api.example.test/api/v1/environment/public/climate-daily?point=st-georges&days=7"
     );
-    expect(init).toMatchObject({ credentials: "omit", cache: "no-store" });
+    expect(init).toMatchObject({
+      credentials: "omit",
+      next: { revalidate: 3600 },
+    });
+    expect(init).not.toHaveProperty("cache");
   });
 
   it("is unavailable when the API says available:false", async () => {

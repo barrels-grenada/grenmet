@@ -10,6 +10,7 @@ import { reportError } from "@/lib/report-error";
 /** The point the public pages use: St George's, the capital. */
 export const CLIMATE_POINT = "st-georges";
 export const CLIMATE_DAYS = 14;
+const CLIMATE_REVALIDATE_SECONDS = 3600;
 
 export type ClimateDailyResult =
   | { status: "ok"; data: ClimateDailyResponse }
@@ -29,7 +30,9 @@ export const fetchClimateDaily = cache(async function fetchClimateDaily(
     url.searchParams.set("point", point);
     url.searchParams.set("days", String(days));
     const response = await fetch(url, {
-      cache: "no-store",
+      // Data Cache, as almanac.ts: a day of rainfall changes slowly, and every
+      // page view must not call the API (60 a minute per visitor, #4222).
+      next: { revalidate: CLIMATE_REVALIDATE_SECONDS },
       credentials: "omit",
       redirect: "error",
       signal: AbortSignal.timeout(5000),

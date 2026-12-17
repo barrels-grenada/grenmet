@@ -76,6 +76,7 @@ describe("NowView", () => {
     });
     expect(fetchMock).toHaveBeenCalledWith("/api/picture/gaa", {
       cache: "no-store",
+      signal: expect.any(AbortSignal),
     });
     expect(
       screen.getByText("Aerodrome warning: thunderstorm")
@@ -92,6 +93,21 @@ describe("NowView", () => {
       "Could not refresh, showing the picture from"
     );
     expect(screen.getByText("No active warnings")).toBeInTheDocument();
+  });
+
+  it("marks the picture stale after 60 s without a good answer, even if no poll fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => undefined))
+    );
+    render(<NowView initialPicture={picture()} org="gaa" pollMs={1000} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(66_000);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not refresh, showing the picture from"
+    );
   });
 
   it("wall mode uses large type and hides the forms", () => {

@@ -14,6 +14,11 @@ import {
 
 /** The warnings banner must show a new warning within 30 s (#3783): poll at half that. */
 export const POLL_MS = 15_000;
+/** A poll that hangs must not pass for a live screen: give up on it after this long. */
+export const FETCH_TIMEOUT_MS = 10_000;
+/** No good answer for this long marks the picture stale, even if no poll has failed (#1887). */
+export const STALE_MS = 60_000;
+const CLOCK_TICK_MS = 5000;
 
 interface NowViewProps {
   /** The writable logs and incident categories the forms offer. */
@@ -26,6 +31,7 @@ interface NowViewProps {
   /** The organisation's address segment, used for the polling route. */
   org: string;
   pollMs?: number;
+  staleMs?: number;
   /** Wall-screen mode (#3785): large type, no forms, no pointer needed. */
   wall?: boolean;
 }
@@ -152,17 +158,20 @@ export function NowView({
   initialPicture,
   org,
   pollMs = POLL_MS,
+  staleMs = STALE_MS,
   wall = false,
 }: NowViewProps) {
   const size = wall ? SIZE.wall : SIZE.desk;
   const [picture, setPicture] = useState(initialPicture);
   const [lastGood, setLastGood] = useState(() => new Date());
   const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   const refresh = useCallback(async () => {
     try {
       const response = await fetch(`/api/picture/${encodeURIComponent(org)}`, {
         cache: "no-store",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       if (response.status === 401) {
         window.location.assign("/signin");
@@ -181,6 +190,12 @@ export function NowView({
     const timer = setInterval(refresh, pollMs);
     return () => clearInterval(timer);
   }, [refresh, pollMs]);
+
+  // A clock tick, so age is judged even when a poll never returns.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   useWakeLock(wall);
 
@@ -213,7 +228,7 @@ export function NowView({
           {wall ? "Exit wall screen (Esc)" : "Wall screen"}
         </a>
       </div>
-      {failed ? (
+      {failed || now - lastGood.getTime() > staleMs ? (
         <p
           className={`border-warning rounded-md border px-4 py-2 ${size.body}`}
           role="alert"

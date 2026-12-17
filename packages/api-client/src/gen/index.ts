@@ -334,6 +334,7 @@ export { capPublishAlert } from "./clients/capPublishAlert.js";
 export { capRecordAlertDissemination } from "./clients/capRecordAlertDissemination.js";
 export { capRecordAlertPostEventReview } from "./clients/capRecordAlertPostEventReview.js";
 export { capRecordAlertReview } from "./clients/capRecordAlertReview.js";
+export { capRetryAlertDelivery } from "./clients/capRetryAlertDelivery.js";
 export { capRotateWebhookSecret } from "./clients/capRotateWebhookSecret.js";
 export { capSaveHazardProfile } from "./clients/capSaveHazardProfile.js";
 export { capSubmitAlert } from "./clients/capSubmitAlert.js";
@@ -2858,6 +2859,11 @@ export {
   capRecordAlertReviewMutationOptions,
   useCapRecordAlertReview,
 } from "./hooks/useCapRecordAlertReview.js";
+export {
+  capRetryAlertDeliveryMutationKey,
+  capRetryAlertDeliveryMutationOptions,
+  useCapRetryAlertDelivery,
+} from "./hooks/useCapRetryAlertDelivery.js";
 export {
   capRotateWebhookSecretMutationKey,
   capRotateWebhookSecretMutationOptions,
@@ -13389,6 +13395,19 @@ export { capReferenceCreateSchema } from "./zod/capReferenceCreateSchema.js";
 export { capReferencePublicSchema } from "./zod/capReferencePublicSchema.js";
 export { capResourceCreateSchema } from "./zod/capResourceCreateSchema.js";
 export { capResourcePublicSchema } from "./zod/capResourcePublicSchema.js";
+export {
+  capRetryAlertDeliveryErrorSchema,
+  capRetryAlertDeliveryPathAlertIdSchema,
+  capRetryAlertDeliveryPathChannelSchema,
+  capRetryAlertDeliveryPathSchema,
+  capRetryAlertDeliveryResponseSchema,
+  capRetryAlertDeliveryStatus200Schema,
+  capRetryAlertDeliveryStatus401Schema,
+  capRetryAlertDeliveryStatus403Schema,
+  capRetryAlertDeliveryStatus404Schema,
+  capRetryAlertDeliveryStatus409Schema,
+  capRetryAlertDeliveryStatus422Schema,
+} from "./zod/capRetryAlertDeliverySchema.js";
 export { capReviewRecordPropertiesOutcomeEnumSchema } from "./zod/capReviewRecordPropertiesOutcomeEnumSchema.js";
 export { capReviewRecordSchema } from "./zod/capReviewRecordSchema.js";
 export {

@@ -25,17 +25,21 @@ const REFUSALS: Record<number, string> = {
   409: "We could not record this punch just now. Reload the page and try again.",
   422: "This clock code is not valid. Ask your supervisor.",
 };
+const ELSEWHERE =
+  "You clocked at another clock point a moment ago. Wait a few seconds and try again.";
 const NO_SHIFT = "You have no rostered shift to clock in to now.";
 
-/** A 409 has three causes; the API has no machine code for them, so read its fixed reasons. */
-function refusalMessage(status: number, detail: string): string | undefined {
+/** A 409 has several causes; the API names each with a stable `code`, never the detail text. */
+function refusalMessage(status: number, code: string | undefined) {
   if (status === 409) {
-    const reason = detail.toLowerCase();
-    if (reason.includes("idempotency key")) {
+    if (code === "key_used_at_other_clock_point") {
       return KEY_REUSED;
     }
-    if (reason.includes("no rostered shift")) {
+    if (code === "no_rostered_shift") {
       return NO_SHIFT;
+    }
+    if (code === "clocked_elsewhere_recently") {
+      return ELSEWHERE;
     }
   }
   return REFUSALS[status];
@@ -71,7 +75,7 @@ export async function clockAtSite(
     return { ok: true, result };
   } catch (error) {
     const message = isAuthApiError(error)
-      ? refusalMessage(error.status, error.detail)
+      ? refusalMessage(error.status, error.code)
       : undefined;
     if (message) {
       return { ok: false, reason: "refused", message };

@@ -4699,6 +4699,8 @@ export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 export { climateDailyResponseSchema } from "./climateDailyResponseSchema.js";
 export { climateDaySchema } from "./climateDaySchema.js";
+export { clockConflictBodyPropertiesCodeEnumSchema } from "./clockConflictBodyPropertiesCodeEnumSchema.js";
+export { clockConflictBodySchema } from "./clockConflictBodySchema.js";
 export { clockInRequestSchema } from "./clockInRequestSchema.js";
 export { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
 export { clockPunchApproveSchema } from "./clockPunchApproveSchema.js";

@@ -28898,11 +28898,11 @@
             }
           },
           "409": {
-            "description": "No rostered shift to clock in to at this time",
+            "description": "Refused, with a stable `code`: no_rostered_shift, key_used_at_other_clock_point, clocked_elsewhere_recently or clock_punch_conflict",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/ClockConflictBody"
                 }
               }
             }
@@ -126046,6 +126046,24 @@
         ],
         "title": "ClimateDay"
       },
+      "ClockConflictBody": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ClockConflictBodyPropertiesCodeEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "ClockConflictBody",
+        "description": "A 409 from the clock route: the readable ``detail`` plus a stable code."
+      },
       "ClockInRequest": {
         "properties": {
           "idempotencyKey": {
@@ -181277,6 +181295,16 @@
           "open",
           "resolved"
         ]
+      },
+      "ClockConflictBodyPropertiesCodeEnum": {
+        "type": "string",
+        "enum": [
+          "no_rostered_shift",
+          "key_used_at_other_clock_point",
+          "clocked_elsewhere_recently",
+          "clock_punch_conflict"
+        ],
+        "description": "Stable reason. Match on this, never on detail."
       },
       "ClockResultPropertiesActionEnum": {
         "type": "string",

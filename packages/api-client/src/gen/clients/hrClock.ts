@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ClockConflictBody } from "../models/ClockConflictBody.js";
 import type { ClockRequest } from "../models/ClockRequest.js";
 import type { ClockResult } from "../models/ClockResult.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,7 +22,7 @@ type HrClockResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": ClockConflictBody;
   "422": ValidationErrorResponse;
 };
 

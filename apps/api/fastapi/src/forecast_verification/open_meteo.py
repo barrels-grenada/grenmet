@@ -24,6 +24,9 @@ from .config import ReferenceConfig
 logger = logging.getLogger(__name__)
 
 SOURCE = "open-meteo"
+#: ECMWF's IFS 0.25 degree model, asked of the same endpoint (JSON, no GRIB).
+ECMWF_SOURCE = "ecmwf-ifs025"
+ECMWF_MODEL = "ecmwf_ifs025"
 #: Maurice Bishop International Airport (78958).
 MBIA_LAT = 12.0042
 MBIA_LON = -61.7862
@@ -100,9 +103,12 @@ def parse_daily(payload: Any) -> list[dict[str, Any]]:
 
 
 async def fetch_daily(
-    client: httpx.AsyncClient, config: ReferenceConfig
+    client: httpx.AsyncClient, config: ReferenceConfig, *, model: str | None = None
 ) -> list[dict[str, Any]]:
-    """The daily forecast for MBIA, from today (Grenada) for ``FORECAST_DAYS``."""
+    """The daily forecast for MBIA, from today (Grenada) for ``FORECAST_DAYS``.
+
+    ``model`` is a fixed constant of ours (``ECMWF_MODEL``), never user input; one
+    model keeps the unsuffixed series names ``parse_daily`` reads."""
     params = {
         "latitude": str(MBIA_LAT),
         "longitude": str(MBIA_LON),
@@ -110,6 +116,8 @@ async def fetch_daily(
         "timezone": TIMEZONE,
         "forecast_days": str(FORECAST_DAYS),
     }
+    if model is not None:
+        params["models"] = model
     body = bytearray()
     try:
         async with client.stream(

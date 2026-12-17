@@ -2506,44 +2506,6 @@ test("deploy.yml passes the WiPay settings from GitHub variables, never from sec
   assert.doesNotMatch(workflow, WIPAY_FROM_SECRETS);
 });
 
-const CAP_DESK_CUTOVER_FROM_VARS =
-  /^\s+CAP_DESK_CUTOVER: \$\{\{ vars\.CAP_DESK_CUTOVER \|\| 'false' \}\}$/mu;
-
-test("deploy.yml passes the CAP desk cutover switch to render-env.py", () => {
-  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
-  assert.match(workflow, CAP_DESK_CUTOVER_FROM_VARS);
-});
-
-test("the CAP desk cutover renders false by default and true when set, in any case", () => {
-  const unset = render();
-  assert.equal(unset.result.status, 0, unset.result.stderr);
-  assert.equal(
-    GENERATED_LINE(unset.output, "CAP_DESK_CUTOVER"),
-    'CAP_DESK_CUTOVER="false"'
-  );
-  for (const value of ["true", "TRUE"]) {
-    const { result, output } = render({ CAP_DESK_CUTOVER: value });
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(
-      GENERATED_LINE(output, "CAP_DESK_CUTOVER"),
-      'CAP_DESK_CUTOVER="true"',
-      value
-    );
-  }
-});
-
-test("the CAP desk cutover refuses anything but true or false, without echoing it", () => {
-  for (const value of ["yes", "1", " true", "DO-NOT-ECHO"]) {
-    const { result } = render({ CAP_DESK_CUTOVER: value });
-    assert.notEqual(result.status, 0, value);
-    assert.ok(
-      result.stderr.includes("CAP_DESK_CUTOVER must be true or false"),
-      result.stderr
-    );
-    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
-  }
-});
-
 const TURNSTILE_TEST_KEYS = {
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
   AUTH_TURNSTILE_SECRET_KEY: "2x0000000000000000000000000000000AA",

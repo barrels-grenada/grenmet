@@ -824,6 +824,8 @@ answers like `email-code/start` (the same generic reply for every address) and
 sends a sign-in code. Its success response changed from 201 UserPublic to 200
 Message (breaking change, #958).
 
+Approval policies (#3905): `PUT /api/v1/hr/setup/policies/{key}` and `PUT /api/v1/hr/setup/workflows/{template_id}` refuse turning `allow_self_approval` on or `require_distinct_approvers` off unless the caller holds `hr.approval_policy.weaken` (organisation-wide, in no default role, implicit for superusers) and has a fresh step-up (403 `step_up_required`). The safe direction needs only `hr.setup.manage`. Each change to either flag is audited (`approval.policy`) with the old and new values.
+
 Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`)
 have no sign-in routes of their own. Since #3081 they join like every
 self-service app: the handoff marks the code and grants their `<key>-member` role

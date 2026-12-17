@@ -260,13 +260,18 @@ async def read_setup_policies(
     response_model=PolicyPublic,
     summary="Configure approval policy for future submissions",
     status_code=200,
-    description="Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Turning self-approval on, or turning distinct approvers off, also needs hr.approval_policy.weaken for the organisation and a fresh step-up (403 step_up_required); the safe direction needs neither. Every change is audited with the old and new values.",
 )
 async def update_setup_policy(
-    *, session: SessionDep, current_user: HrSetupUser, key: str, body: PolicyInput
+    *,
+    session: SessionDep,
+    current_user: HrSetupUser,
+    token: TokenDep,
+    key: str,
+    body: PolicyInput,
 ) -> ApprovalPolicy:
     return await service.update_setup_policy(
-        session=session, current_user=current_user, key=key, body=body
+        session=session, current_user=current_user, key=key, body=body, token=token
     )
 
 

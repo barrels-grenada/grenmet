@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import public
 from .climate_indices import DailyValue, Indices, compute
-from .rules import FOUR_DIGIT_GROUP, THREE_DIGIT_GROUP
+from .code_tables import FOUR_DIGIT_GROUP, THREE_DIGIT_GROUP
 from .schemas import ClimateIndices, ClimateIndicesYear
 
 _ROWS_SQL = text(

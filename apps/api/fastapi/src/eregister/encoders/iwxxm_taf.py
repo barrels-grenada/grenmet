@@ -24,7 +24,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from . import aerodromes, iwxxm
+from .. import aerodromes
+from . import iwxxm
 from .iwxxm import (
     CLOUD_AMOUNT_CODES,
     CUMULONIMBUS_CODE,

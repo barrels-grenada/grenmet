@@ -12,7 +12,7 @@ import {
  * changed.
  */
 
-const DASHBOARD_HEADING = /^gms dashboard$/iu;
+const DASHBOARD_HEADING = /^gms pro$/iu;
 const ORGANISATIONS_HEADING = /^your organisations$/iu;
 const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;

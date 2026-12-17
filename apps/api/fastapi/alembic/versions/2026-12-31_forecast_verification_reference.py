@@ -5,7 +5,7 @@ or column changes. ``reference_forecast`` keeps each reference model's daily val
 by issue day; ``reference_fetch`` is the time of the last successful fetch.
 
 Revision ID: forecastreference20261231
-Revises: earthquake20261231
+Revises: wxproductactions20261217
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "forecastreference20261231"
-down_revision = "earthquake20261231"
+down_revision = "wxproductactions20261217"
 branch_labels = None
 depends_on = None
 

@@ -1,4 +1,6 @@
 import { confirmPayStepUpAction } from "@/app/[orgSlug]/payroll/step-up-action";
+import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
+import { PasskeyStepUpButton } from "@/components/passkey-step-up-button";
 import type { StepUpSection } from "@/lib/hr-step-up";
 import { STEP_UP_MESSAGES, type StepUpResult } from "@/lib/hr-step-up";
 
@@ -27,7 +29,7 @@ export function PayStepUpForm({
       </h2>
       <p className="text-muted-foreground" id="step-up-hint">
         Pay for the whole organisation needs a current code from your
-        authenticator app. It stays open for a few minutes.
+        authenticator app, or your passkey. It stays open for a few minutes.
       </p>
       <form
         action={confirmPayStepUpAction.bind(null, orgSlug, section)}
@@ -52,6 +54,10 @@ export function PayStepUpForm({
           Verify code
         </button>
       </form>
+      <PasskeyStepUpButton
+        action={startPasskeyStepUpAction.bind(null, orgSlug, section)}
+        returnPath={`/${orgSlug}/payroll/${section}`}
+      />
       {notice ? <p role="alert">Problem: {STEP_UP_MESSAGES[notice]}</p> : null}
     </section>
   );

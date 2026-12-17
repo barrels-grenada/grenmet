@@ -331,6 +331,7 @@ FEEDS = frozenset(
         "nasa_power",
         "usgs_quakes",
         "nasa_eonet",
+        "open_meteo",
         "model_guidance",
         "wis2box_publications",
     }

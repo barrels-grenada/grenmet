@@ -28,6 +28,7 @@ PROVIDERS = frozenset(
         "nasa_eonet",
         "nasa_power",
         "nhc",
+        "open_meteo",
         "opensky",
         "resend",
         "storage",

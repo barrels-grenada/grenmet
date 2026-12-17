@@ -1,0 +1,238 @@
+# Station 78958: moving the observers onto eRegister (cutover plan)
+
+**Status:** Plan, not yet run
+**Owner:** GMS (operational content); maintained by Barrels Grenada
+**Last updated:** 2026-12-17
+**Issue:** #3041 (context #3027)
+
+The hourly observations of station 78958 (MBIA, manual, 24 hours a day) are
+recorded in another system today. The owner has decided (14, 15 and 16 Dec 2026):
+
+- The observers run eRegister **alongside the old method from Monday 4 January
+  2027**, with the old method kept as the fallback.
+- If the run is clean for **two weeks** (to Sunday 17 January), eRegister becomes the
+  only method; the decision is taken on Monday 18 January.
+- eRegister is already the source of truth that publishes 78958 to WIS2 (#619, #2221);
+  the old system does not publish under this identifier.
+
+This page is the plan. Code facts are in `apps/api/fastapi/src/eregister/AGENTS.md`;
+the WMO rules are in `docs/operations/eregister-wmo-conformance.md`. It names no
+person and no contact: roles only, because this repository is public.
+
+## 1. Prerequisites (on production by Saturday 2 January 2027)
+
+Production releases need the owner's one approval a day, so the last release that can
+carry a fix is the one approved on Friday 1 January. Rehearse on staging first
+(item 1.1). Tick each box with evidence from the day it was checked.
+
+### 1.1 Rehearsal and build
+
+- [ ] Dress rehearsal on staging by Wednesday 30 December: one observer enters, accepts
+      and publishes a day of test hours and checks each step in section 5. Use the
+      staging WIS2 sink, never production.
+- [ ] Production runs a build that includes everything in section 5 (the routes below
+      are the ones on `dev` today; check `docs/api/routes.md`).
+- [ ] The register database exists in production with its own Alembic head applied
+      (`eregister` chain; station 78958 seeded as manual, 24 hours, `aerodrome_icao`
+      TGPY, migrations `eregister_0006` and `eregister_0010`). Check with
+      `GET /api/v1/eregister/stations/78958`: `source_kind` manual, `active` true, 24 hours.
+- [ ] Station pressure amounts for 78958 are set (`GET` and `PUT
+      /api/v1/eregister/stations/78958/settings`; owner constants: QFE +0.3, sea level
+      +1.0, QNH +0.1 hPa, see the AGENTS.md MetPy section) so the derived groups
+      are right from the first hour.
+
+### 1.2 Sending (WIS2 and email)
+
+- [ ] `WIS2BOX_*` is configured for production (`docs/env.md`: sink, topic
+      `WIS2BOX_TOPIC_HIERARCHY`, `WIS2BOX_WIGOS_ID` default `0-20000-0-78958`) and a
+      test file reaches wis2box. The wis2box that receives production files must be
+      up: the weather stack move is tracked in #4083 (open).
+- [ ] `EREGISTER_OBS_RECIPIENTS` is set (otherwise "Email observation" answers 409) and
+      `EREGISTER_SEND_REQUIRE_ACCEPTED` stays `true`.
+- [ ] The worker is running `send_wis2_publications` (every 30 s), and the
+      freshness feed `wis2box_publications` (15 minute window) reports in the staff
+      freshness report.
+- [ ] Daily send monitoring is configured: `docs/operations/launch-monitoring-inputs.md`
+      covers `eregister-sends` and `wis2-sends`; the production setup is still open
+      (#645). Without it a stuck send is not reported.
+- [ ] The `grenmet_monitor` read of `eregister_send.refused_by_policy` works (#3030);
+      the daily audit says so on stderr if it does not.
+
+### 1.3 People and access
+
+- [ ] Accounts and roles as in section 2 are granted and each observer has signed in
+      once on a work device.
+- [ ] Observer guide (`eregister-observer-quick-guide.md`, #4226) handed out and the hands-on session held. The owner agrees
+      the date with GMS; the session is before Monday 4 January.
+
+### 1.4 Alerts and checks
+
+- [ ] Feature flag `eregister-observation-alerts` created and enabled (section 4.3).
+      The owner decides whether it goes on at the start of the run (recommended, so a
+      missed hour is seen on day one) or at the cutover.
+- [ ] `GET /api/v1/eregister/org/missing-hours` answers for 78958 for a past day
+      (check-and-recover is not built yet, #1309 open).
+- [ ] The QC limits for the elements are decided and set, or the owner accepts that the
+      automatic value checks stay off (nothing is seeded):
+      `PUT /api/v1/eregister/org/qc-limits/{element}`.
+- [ ] Open question answered: what is transmitted during the run (#4228).
+
+## 2. Observer accounts and roles
+
+Roles are the existing ones in `src/auth/permissions.py`; grant them from GMS Admin
+(Users, Manage roles and access; `docs/operations/staff-onboarding.md`). An observer
+needs a Barrels account first; no guest or shared logins (owner rule: every product
+needs an account, and every entry is audited to a person).
+
+| Who | Role | What it allows |
+| --- | --- | --- |
+| Each observer | `eregister-observer` | Create entries, validate, accept, reject, reopen, review and correct their own entries; cannot send or review a whole day |
+| Sender (any observer who also hands off) | `eregister-sender` | Adds email and WIS2 publish (`eregister.observations.email`, `.publish`) |
+| Duty or senior forecaster | `eregister-qc` | Everything above plus the BUFR override, station management and review of a whole day (`eregister.days.review`) |
+| GMS lead | `gms-lead` | Reads missing hours, QMS metrics, QC limits, and the export |
+
+Rules the plan relies on:
+
+- One named account per observer; no shared account. The accepting observer is not
+  the reviewer: review is optional and by someone else, and never blocks sending.
+- At least two people hold `eregister-qc` so a day is never without a reviewer or a
+  BUFR override.
+- Only the owner (or a superuser acting on the owner's word) creates the feature
+  flag; flag admin routes need `feature_flags.flags.read` and `.write`.
+- Remove the role from anyone who leaves the roster the same day; the audit trail
+  (`audit` entity `eregister_observation`) keeps what they did.
+
+## 3. The parallel run (4 to 17 January 2027)
+
+Every hour of 78958 (00 to 23 UTC) is recorded twice: once the old way, once in
+eRegister, by the observer on duty.
+
+1. Observer enters the hour in wxRegister (gaa-admin, `/wxproducts/hourly`, on the
+   sidebar) with the coded groups as on the paper register
+   (`POST /api/v1/eregister/observations`; `POST .../validate-synop` runs the same
+   rules). Errors block the save; warnings are advice.
+2. "Save and approve" accepts in the same step (`.../accept`); a wrong accepted entry
+   is fixed with `.../correct`, never overwritten (a `COR`/CCx label is added to the
+   report, #4107 covers BUFR and CSV not carrying it yet).
+3. Approving queues the sends: `.../accept` (also "Save and approve") calls the
+   send dispatch for every role, observers included, so WIS2 (once per hour, by the
+   publish gate) and email are queued without a separate press. The senders'
+   `.../publish` and `.../email` buttons are for resends. Until #4228 decides what
+   is transmitted, either approvals in eRegister are accepted as sends, or the hour
+   is not approved there during the run.
+4. Daily, the reviewer reads the day: `GET /observations`, `POST
+   /observations/review-day`, and `GET /eregister/wmo-deliveries` (expected, on time,
+   late, missing per UTC day).
+5. Daily comparison of each hour with the old method's record. No tool does this
+   today: use `GET /eregister/export` (accepted rows, CSV or JSON, at most 366 days)
+   by hand until #4227 is built. Every difference is logged as a line with hour,
+   element, both values and the reason.
+6. The automatic checks run without the observer: the AWC cross-check against the
+   TGPY METAR (`GET /eregister/awc-crosscheck`, worker `crosscheck_awc_metars` at :07
+   and :37) and the QC flags (`GET /eregister/org/qc-flags`). Both are advisory.
+7. Weekly (Mon 11 and Mon 18 January) the lead reads
+   `GET /eregister/org/qms-metrics` (SYNOP on time, archive completeness) and
+   `GET /eregister/org/missing-hours`.
+
+## 4. Go / no-go
+
+### 4.1 Daily during the run (the reviewer)
+
+All true, else log the reason:
+
+- Every hour of the UTC day has an accepted SYNOP (`missing-hours`: none `missing`).
+- Every hour's send is `sent` within 30 minutes (`wmo-deliveries`), or the hour is
+  deliberately record-only per #4228.
+- No send is `failed` for a reason other than policy (`GET .../sends`; the failed-send
+  duty alert is the backstop).
+- Every difference against the old method has an explanation.
+
+### 4.2 Go decision, Monday 18 January 2027
+
+Go (eRegister becomes the only method) needs all of:
+
+1. Two consecutive weeks with section 4.1 true on every day, or each exception
+   explained and fixed with no repeat.
+2. `qms-metrics` SYNOP on time meets the GMS target for both weeks.
+3. No unresolved difference against the old method that points to an eRegister fault
+   (a data-entry difference is training, not a fault).
+4. No unreviewed `failed` send and no open incident for eRegister (`incident-runbook.md`).
+5. Observers and the reviewers say they are ready; the GMS lead agrees.
+6. The success metric of the flag holds: every 78958 hour recorded in eRegister for 7 days.
+
+No-go: extend the run another week (decide again the following Monday) or stop
+(section 6). The old method stays the fallback in both cases.
+
+### 4.3 The missing-hour alert
+
+`eregister-observation-alerts` gates the hourly "Observation missing" sweep
+(`src/eregister/gms_sweeps.py`, run by `run_notification_sweeps`). Create it through
+`POST /api/v1/feature-flags/admin`: enabled, audience `everyone: true`,
+environments empty or including production, and a non-blank success metric (outside
+local the API refuses to enable a flag without one). An organisation, user or
+percentage audience leaves the alert silently off, because the sweep evaluates the
+flag with no subject. The worker picks it up within 30 seconds. Switch off with
+`PATCH .../{flag_id}`.
+
+## 5. Routes and jobs this plan uses (all on `dev`)
+
+| Step | Route or job |
+| --- | --- |
+| Station and settings | `GET`/`PATCH /eregister/stations/78958`, `GET`/`PUT .../settings` |
+| Enter, validate | `POST /eregister/observations`, `.../validate-synop` |
+| QC | `.../{id}/accept`, `reject`, `reopen`, `correct`, `review`, `POST .../review-day`, `.../bufr-override` |
+| Send | `.../{id}/publish`, `.../{id}/email`, `GET .../{id}/sends`; job `send_wis2_publications` |
+| Delivery view | `GET /eregister/wmo-deliveries`, `GET /eregister/org/missing-hours` |
+| Quality | `GET /eregister/org/qms-metrics`, `/org/qc-flags`, `/org/qc-limits`, `PUT /org/qc-limits/{element}` |
+| Cross-check | `GET /eregister/awc-crosscheck`; job `crosscheck_awc_metars` |
+| Comparison | `GET /eregister/export` (by hand until #4227) |
+| Alert | flag `eregister-observation-alerts`; `/feature-flags/admin` |
+| Public | `GET /eregister/public/current`, `/public/month-summary` (accepted rows only; provisional until accepted) |
+
+## 6. Rollback
+
+The old method is never switched off during the run, so rollback is a decision, not a
+repair.
+
+1. **During the run:** observers keep the old method as the record; stop entering in
+   eRegister (or continue record-only). Nothing to undo in the old system.
+2. **Stop publishing from eRegister:** do not press publish; remove
+   `eregister.observations.publish` holders by removing `eregister-sender` and
+   `eregister-qc` from the senders. A WIS2 file already sent cannot be unsent: send a
+   correction (`.../correct`, which labels `COR`) and tell the GMS lead.
+3. **Silence the alert:** disable the flag `eregister-observation-alerts`.
+4. **Wrong data kept in the register:** reject it (`.../reject`, reason 3+
+   characters); rejected rows are never public or sent. Do not delete. Imported or
+   archive data is `historical` and is unaffected.
+5. **After the cutover** (after 18 January): the same steps, plus the GMS lead names
+   the date the old method resumes and the gap hours are entered later from the
+   paper record through `POST /eregister/observations` (or the CL1 import,
+   `docs/operations/eregister-csv-import.md`, which saves drafts only on a local
+   machine and needs the owner's go for anything else).
+6. Record the reason in the issue (#3041) and fix before trying again.
+
+## 7. Sign-off
+
+Roles only. Each signs in the issue as a comment, or the owner records it on their behalf.
+
+| Step | Signs |
+| --- | --- |
+| Prerequisites ticked (section 1) | Barrels platform runtime, then the owner |
+| Start of the run (4 January) | GMS lead agrees; owner confirms the flag decision |
+| Weekly review (11 and 18 January) | GMS lead and the duty or senior forecaster |
+| Go to cutover (18 January) | Owner, on the GMS lead's recommendation |
+| What happens to the old method | Owner with the GMS lead |
+| Rollback | The GMS lead may call it at any time; the owner is told the same day |
+
+## 8. Open items
+
+| Item | Issue |
+| --- | --- |
+| Hands-on session (guide written: `eregister-observer-quick-guide.md`) | #4226 |
+| Hour-by-hour comparison against the old system | #4227 |
+| What is transmitted during the run | #4228 |
+| Production send monitoring configuration | #645 |
+| Weather stack and wis2box on the home server | #4083 |
+| Missing-hour view: check-and-recover not built | #1309 |
+| COR in BUFR and CSV | #4107 |
+| Owner's fine-tuning and missing-feature list (each its own issue linked to #3041) | #3041 |

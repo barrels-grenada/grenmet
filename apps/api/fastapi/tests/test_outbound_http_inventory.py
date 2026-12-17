@@ -131,6 +131,12 @@ INVENTORY: dict[str, str] = {
         "once a day): fixed host, no user input in the URL, redirects never "
         "followed, environment proxies ignored, explicit timeouts (#2425)"
     ),
+    "forecast_verification/open_meteo.py": (
+        "api.open-meteo.com forecast API (OPEN_METEO_BASE_URL, one request a day for "
+        "the MBIA point): fixed host, no user input in the URL, redirects never "
+        "followed, environment proxies ignored, explicit timeouts, payload capped "
+        "(#2426)"
+    ),
     "environmental/usgs_quakes.py": (
         "earthquake.usgs.gov FDSN event API (USGS_QUAKES_BASE_URL, one request an "
         "hour): fixed host, no user input in the URL, redirects never followed, "

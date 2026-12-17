@@ -2281,7 +2281,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. The GMS portal's own session is exempt only for is_active, cms_access and names, except that reactivating an account that holds a console role or is a superuser needs a real step-up too. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; global account security, activation and platform/app privileges are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -39944,7 +39944,7 @@
           "hr-documents"
         ],
         "summary": "Download an employee document",
-        "description": "Redirect to a short-lived presigned download URL. The access check runs on every request, so the link cannot be shared as a standing grant.",
+        "description": "Redirect to a short-lived presigned download URL that forces an attachment download under a safe file name. The access check runs on every request, so the link cannot be shared as a standing grant, and each download is audited.",
         "operationId": "hrDownloadDocument",
         "security": [
           {
@@ -50639,6 +50639,85 @@
         }
       }
     },
+    "/api/v1/cap/alerts/{alert_id}/delivery": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Read a warning's per-channel delivery status",
+        "description": "Each delivery channel of one warning (public feed, email, push, webhooks, social image, WIS2) with its status, attempts, last error class and times. Never returns provider messages or recipients. Requires `cap.alert.read`.",
+        "operationId": "capGetAlertDelivery",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapDeliveryViewPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/alerts/{alert_id}/dissemination": {
       "get": {
         "tags": [
@@ -58749,7 +58828,7 @@
           "wxproducts"
         ],
         "summary": "Save, publish or withdraw a weather product",
-        "description": "Checks live product access and expected revision; commits the product and actor history atomically.",
+        "description": "Checks live product access, the key for the action (`wxproducts.products.draft`, `.publish` or `.withdraw`) and the expected revision; commits the product and actor history atomically.",
         "operationId": "wxproductsSaveProduct",
         "security": [
           {
@@ -59788,7 +59867,7 @@
           "wxproducts"
         ],
         "summary": "Start tracking a tropical system",
-        "description": "Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.",
+        "description": "Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'. Needs outlook access and `wxproducts.systems.create`.",
         "operationId": "wxproductsCreateTropicalSystem",
         "security": [
           {
@@ -61901,6 +61980,112 @@
           },
           "403": {
             "description": "Missing `eregister.qms.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/missing-hours": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Missing hours of a station",
+        "description": "For a station and a range of UTC days (`start` to `end`, inclusive, at most 31), each hour the station is expected to report with one status: `sent` to WIS2 on time, `late`, `recorded` in the register but not sent, `missing` or `pending`. From the register and the WIS2 send log only; read-only (re-sending is not part of this view). Needs `eregister.missing_hours.read`.",
+        "operationId": "eregisterGetMissingHours",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First UTC day",
+              "title": "Start"
+            },
+            "description": "First UTC day"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last UTC day, inclusive",
+              "title": "End"
+            },
+            "description": "Last UTC day, inclusive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingHours"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range or no observer hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.missing_hours.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
             "content": {
               "application/json": {
                 "schema": {
@@ -64091,7 +64276,7 @@
           "wxwatch-nhc"
         ],
         "summary": "Pull latest NHC guidance",
-        "description": "Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed.",
+        "description": "Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed. Needs tropical or marine product access and `nhc.pulls.create`.",
         "operationId": "wxwatchPull",
         "requestBody": {
           "content": {
@@ -64259,7 +64444,7 @@
           "wxwatch-nhc"
         ],
         "summary": "Sample an NHC grid",
-        "description": "Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference.",
+        "description": "Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference. Needs tropical or marine product access and `nhc.points.sample`.",
         "operationId": "wxwatchPoint",
         "requestBody": {
           "content": {
@@ -86730,7 +86915,7 @@
           "staff-setup"
         ],
         "summary": "Configure approval policy for future submissions",
-        "description": "Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "description": "Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Turning self-approval on, or turning distinct approvers off, also needs hr.approval_policy.weaken for the organisation and a fresh step-up (403 step_up_required); the safe direction needs neither. Every change is audited with the old and new values.",
         "operationId": "hrUpdateSetupPolicy",
         "security": [
           {
@@ -87557,7 +87742,7 @@
           "staff-setup"
         ],
         "summary": "Configure authored product grade access",
-        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6).",
+        "description": "Replace one product's allowed GMS grades and record an audit event. An empty list permits only superusers. CAP is unchanged. Needs a recent step-up (403 `step_up_required`; the console or GMS portal session).",
         "operationId": "hrUpdateProductPolicy",
         "security": [
           {
@@ -88029,7 +88214,7 @@
           "governance"
         ],
         "summary": "Record access review",
-        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.",
+        "description": "Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; admin console session only, a GMS portal session is refused); retaining does not.",
         "operationId": "authRecordAccessReview",
         "security": [
           {
@@ -88321,7 +88506,7 @@
           "governance"
         ],
         "summary": "Configure future workflows",
-        "description": "Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved.",
+        "description": "Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved. Turning self-approval on, or distinct approvers off, also needs hr.approval_policy.weaken and a fresh step-up (403 step_up_required); the safe direction needs neither. Changes to those flags are audited with the old and new values.",
         "operationId": "hrSaveWorkflowConfiguration",
         "security": [
           {
@@ -104709,7 +104894,7 @@
           "aviationmet"
         ],
         "summary": "Draft a TAF",
-        "description": "Creates a draft from a structured forecast (base group and change groups). Valid for 6 to 30 hours, starting at most 24 hours ahead.",
+        "description": "Creates a draft from a structured forecast (base group and change groups), starting at most 24 hours ahead. A routine TAF is valid for 24 hours from 00, 06, 12 or 18Z; the check refuses any other period.",
         "operationId": "aviationmetCreateTaf",
         "security": [
           {
@@ -104753,6 +104938,103 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TafPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aviationmet/org/tafs/next-window": {
+      "get": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Next routine TAF window",
+        "description": "The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, issued two hours before it starts (22, 04, 10, 16Z).",
+        "operationId": "aviationmetNextTafWindow",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TafNextWindow"
                 }
               }
             }
@@ -121543,6 +121825,103 @@
           "severity"
         ],
         "title": "CapColourRulePublic"
+      },
+      "CapDeliveryChannelPublic": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapDeliveryChannelPublicPropertiesStatusEnum"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts",
+            "default": 0
+          },
+          "last_error_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Class"
+          },
+          "queued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queued At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "status"
+        ],
+        "title": "CapDeliveryChannelPublic",
+        "description": "One delivery channel of one warning. Never carries a provider message,\na URL or a recipient: the last error is its class name only."
+      },
+      "CapDeliveryViewPublic": {
+        "properties": {
+          "alert_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Alert Id"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/CapDeliveryChannelPublic"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alert_id",
+          "channels"
+        ],
+        "title": "CapDeliveryViewPublic"
       },
       "CapDisseminationCreate": {
         "properties": {
@@ -141741,6 +142120,137 @@
         ],
         "title": "MeteogramUnits"
       },
+      "MissingHour": {
+        "properties": {
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hour",
+            "description": "Start of the observation hour, UTC."
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissingHourPropertiesStatusEnum"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At",
+            "description": "When it was sent to WIS2, if it was."
+          },
+          "observation_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation State",
+            "description": "Register state of the recorded SYNOP, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "status"
+        ],
+        "title": "MissingHour"
+      },
+      "MissingHours": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start",
+            "description": "First UTC day, inclusive."
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End",
+            "description": "Last UTC day, inclusive."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "expected_hours_utc": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Expected Hours Utc",
+            "description": "UTC hours of the day the station is expected to report."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/MissingHoursCounts"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/MissingHour"
+            },
+            "type": "array",
+            "title": "Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "start",
+          "end",
+          "generated_at",
+          "expected_hours_utc",
+          "counts",
+          "hours"
+        ],
+        "title": "MissingHours"
+      },
+      "MissingHoursCounts": {
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "late": {
+            "type": "integer",
+            "title": "Late"
+          },
+          "recorded": {
+            "type": "integer",
+            "title": "Recorded"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent",
+          "late",
+          "recorded",
+          "missing",
+          "pending"
+        ],
+        "title": "MissingHoursCounts"
+      },
       "MovementKind": {
         "type": "string",
         "enum": [
@@ -155890,6 +156400,158 @@
         ],
         "title": "RedemptionRequest"
       },
+      "ReferenceDay": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "issued_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Issued On"
+          },
+          "max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max C"
+          },
+          "min_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min C"
+          },
+          "precipitation_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation Mm"
+          },
+          "max_abs_error_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Abs Error C"
+          },
+          "min_abs_error_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Abs Error C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "issued_on",
+          "max_c",
+          "min_c",
+          "precipitation_mm",
+          "max_abs_error_c",
+          "min_abs_error_c"
+        ],
+        "title": "ReferenceDay",
+        "description": "What a free global model said for the day, issued the day before.\n\nShown beside the published forecast, never in place of it. Errors are against\nthe same approved observation; null when either side is missing."
+      },
+      "ReferenceSummary": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "max_compared_days": {
+            "type": "integer",
+            "title": "Max Compared Days"
+          },
+          "published_max_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Max Mae C"
+          },
+          "reference_max_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Max Mae C"
+          },
+          "min_compared_days": {
+            "type": "integer",
+            "title": "Min Compared Days"
+          },
+          "published_min_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Min Mae C"
+          },
+          "reference_min_mae_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Min Mae C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "max_compared_days",
+          "published_max_mae_c",
+          "reference_max_mae_c",
+          "min_compared_days",
+          "published_min_mae_c",
+          "reference_min_mae_c"
+        ],
+        "title": "ReferenceSummary",
+        "description": "Our forecast and the reference over the same days only.\n\nEach pair of mean errors covers the days where both forecasts have an error, so\nthe two are comparable. A mean is null when no such day exists."
+      },
       "RefundCreate": {
         "properties": {
           "amount_minor": {
@@ -169982,6 +170644,33 @@
         ],
         "title": "TafMessageType"
       },
+      "TafNextWindow": {
+        "properties": {
+          "issue_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issue At"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_at",
+          "valid_from",
+          "valid_to"
+        ],
+        "title": "TafNextWindow",
+        "description": "The next routine TAF: issue it by ``issue_at`` for this validity."
+      },
       "TafPage": {
         "properties": {
           "data": {
@@ -178086,6 +178775,16 @@
                 "type": "null"
               }
             ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -178251,6 +178950,16 @@
               }
             ],
             "title": "Csi"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -181425,6 +182134,18 @@
         ],
         "default": "xml"
       },
+      "CapDeliveryChannelPublicPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "not_queued",
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "skipped",
+          "not_configured"
+        ]
+      },
       "CapDisseminationCreatePropertiesChannelEnum": {
         "type": "string",
         "enum": [
@@ -181887,6 +182608,17 @@
         ],
         "default": "online"
       },
+      "MissingHourPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "sent",
+          "late",
+          "recorded",
+          "missing",
+          "pending"
+        ],
+        "description": "`sent` to WIS2 on time, `late` (sent after the window), `recorded` in the register but not sent, `missing` (nothing recorded or sent and the window has passed) or `pending` (not due yet)."
+      },
       "MyProfilePropertiesIntentsItemsEnum": {
         "type": "string",
         "enum": [
@@ -182305,6 +183037,7 @@
           "change_users",
           "change_secrets",
           "move_money",
+          "view_pay",
           "other_admin"
         ],
         "description": "A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused."

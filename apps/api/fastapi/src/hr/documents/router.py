@@ -243,8 +243,9 @@ async def read_document(
     status_code=status.HTTP_307_TEMPORARY_REDIRECT,
     summary="Download an employee document",
     description=(
-        "Redirect to a short-lived presigned download URL. The access check runs on "
-        "every request, so the link cannot be shared as a standing grant."
+        "Redirect to a short-lived presigned download URL that forces an attachment "
+        "download under a safe file name. The access check runs on every request, "
+        "so the link cannot be shared as a standing grant, and each download is audited."
     ),
     responses={
         status.HTTP_307_TEMPORARY_REDIRECT: {"description": "Redirect to storage"},
@@ -273,7 +274,10 @@ async def download_document(
     return RedirectResponse(
         url,
         status_code=status.HTTP_307_TEMPORARY_REDIRECT,
-        headers={"Cache-Control": "private, no-store"},
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

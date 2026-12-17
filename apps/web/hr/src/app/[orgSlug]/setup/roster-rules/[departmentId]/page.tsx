@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
@@ -92,6 +93,14 @@ export default async function SetupDepartmentRulesPage({
         <BackLink href={`/${organisation.slug}/setup/roster-rules`}>
           Back to roster rules
         </BackLink>
+        <Link
+          className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+          href={
+            `/${organisation.slug}/setup/roster-rules/${encodeURIComponent(departmentId)}/union` as Route
+          }
+        >
+          Union coverage
+        </Link>
       </MyScreenHeader>
       {body}
     </OrganisationPage>

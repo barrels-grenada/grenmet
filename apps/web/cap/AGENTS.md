@@ -57,6 +57,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   starter wording and impact-matrix rules in `lib/desk/profile-defaults.ts` and
   `lib/desk/profile-matrix.ts`. Starter text is a working draft with no approved
   thresholds; GMS supplies the wording.
+- **Delivery by channel.** The alert page (`/desk/alerts/[id]`) shows `components/desk/alert-delivery.tsx` from `GET /cap/alerts/{id}/delivery` (server read `getAlertDelivery`, no browser call, so `proxy-rules.ts` is unchanged). Read-only; if the read fails the panel says so and the page still loads. No republish yet.
 - Pages and feed routes only validate, proxy to or render FastAPI's public
   endpoints (`/api/cap/latest-active`, `/past`, `/alerts/{id}`,
   `/alerts.geojson`, `/rss.xml`, `/{id}.xml`). No database access, no warning

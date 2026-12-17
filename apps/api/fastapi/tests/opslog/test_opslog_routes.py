@@ -484,3 +484,49 @@ async def test_a_posted_entry_publishes_one_event_and_a_private_one_none(
     private = await _entry(async_client, world, log["id"], world.owner, private=True)
     assert private.status_code == 201, private.text
     assert await _posted_events(db_async, private.json()["id"]) == []
+
+
+async def _updated_events(db: AsyncSession, entry_id: str) -> list[outbox.Outbox]:
+    found = await db.scalars(
+        select(outbox.Outbox).where(
+            outbox.Outbox.topic.like("event:%:opslog.entry_updated")
+        )
+    )
+    return [r for r in found if r.payload["data"]["entry_id"] == entry_id]
+
+
+async def test_an_edit_publishes_an_updated_event_with_the_new_text(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log = await _log(async_client, world)
+    entry = (await _entry(async_client, world, log["id"], world.writer)).json()
+    assert await _updated_events(db_async, entry["id"]) == []
+    for text in ("First correction", "Second correction"):
+        edited = await async_client.patch(
+            f"{API}/entries/{entry['id']}",
+            headers=world.h(world.writer),
+            json={"text": text},
+        )
+        assert edited.status_code == 200, edited.text
+    rows = await _updated_events(db_async, entry["id"])
+    assert sorted(r.payload["data"]["text"] for r in rows) == [
+        "First correction",
+        "Second correction",
+    ]
+    assert all(r.payload["data"]["private"] is False for r in rows)
+
+
+async def test_an_edit_that_changes_nothing_publishes_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log = await _log(async_client, world)
+    entry = (await _entry(async_client, world, log["id"], world.writer)).json()
+    same = await async_client.patch(
+        f"{API}/entries/{entry['id']}",
+        headers=world.h(world.writer),
+        json={"text": entry["text"]},
+    )
+    assert same.status_code == 200, same.text
+    assert await _updated_events(db_async, entry["id"]) == []

@@ -165,6 +165,13 @@ async def read_notification_settings(
             "description": "Insufficient scope for this organisation",
         },
         404: {"model": ApiError, "description": "Unknown notification"},
+        422: {
+            "model": SnoozeRefusalBody,
+            "description": (
+                "An urgent event cannot be turned off or left with no recipient "
+                "role (code urgent_event_not_snoozable)"
+            ),
+        },
     },
 )
 async def update_notification_setting(

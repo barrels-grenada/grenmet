@@ -118,6 +118,25 @@ describe("NotificationSettings", () => {
     });
   });
 
+  it("keeps an urgent notification switched on", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/notifications/settings`, () =>
+        HttpResponse.json({
+          organisation_id: "gaa",
+          allowed_domains: [],
+          unreachable: [],
+          events: [{ ...overdue, snoozable: false }],
+        })
+      )
+    );
+    renderSettings();
+    const on = await screen.findByRole("switch", {
+      name: `${overdue.label} on`,
+    });
+    expect(on).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Urgent: always on.")).toBeInTheDocument();
+  });
+
   it("flips a switch before the save answers", async () => {
     let answer: () => void = () => undefined;
     const answered = new Promise<void>((resolve) => {

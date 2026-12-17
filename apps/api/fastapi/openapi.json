@@ -42916,14 +42916,14 @@
             }
           },
           "422": {
+            "description": "An urgent event cannot be turned off or left with no recipient role (code urgent_event_not_snoozable)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                  "$ref": "#/components/schemas/SnoozeRefusalBody"
                 }
               }
-            },
-            "description": "Unprocessable Content"
+            }
           },
           "400": {
             "description": "Invalid template, role or timing",

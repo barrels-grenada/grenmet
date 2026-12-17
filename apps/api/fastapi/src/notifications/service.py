@@ -170,14 +170,14 @@ async def is_snoozed(
     only that entity. An urgent event is never snoozed: a snooze stored before
     #4207 is ignored.
     """
-    try:
-        if events.get(event_key).urgent:
-            return False
-    except KeyError:
-        pass
+    if _is_urgent(event_key):
+        return False
     statement = select(NotificationSnooze.id).where(
         NotificationSnooze.event_key == event_key,
         NotificationSnooze.until > utc_now(),
+        # A snooze stored with a far-off `until` stops applying 7 days after it
+        # was made (#4207).
+        NotificationSnooze.created_at > utc_now() - MAX_SNOOZE,
         NotificationSnooze.organisation_id.is_(None)
         if organisation_id is None
         else (
@@ -749,6 +749,10 @@ async def update_setting(
         event = events.get(event_key)
     except KeyError:
         raise NotFoundError("Unknown notification") from None
+    if event.urgent and not payload.enabled:
+        raise SnoozeRefused(
+            f"'{event.label}' is urgent and cannot be turned off", SNOOZE_URGENT
+        )
     for template in (payload.title_template, payload.body_template):
         if template:
             error = events.validate_template(template, event.variables)
@@ -779,6 +783,11 @@ async def update_setting(
             NotificationSetting.event_key == event_key,
         )
     )
+    if event.urgent and not payload.recipient_roles and _effective(event, row).roles:
+        raise SnoozeRefused(
+            f"'{event.label}' is urgent and must keep at least one recipient role",
+            SNOOZE_URGENT,
+        )
     if row is None:
         row = NotificationSetting(organisation_id=organisation_id, event_key=event_key)
         session.add(row)
@@ -868,6 +877,13 @@ async def create_snooze(
     return NotificationSnoozePublic.model_validate(row, from_attributes=True)
 
 
+def _is_urgent(event_key: str) -> bool:
+    try:
+        return events.get(event_key).urgent
+    except KeyError:
+        return False
+
+
 async def list_snoozes(
     *, session: AsyncSession, actor: User, organisation_id: str | None
 ) -> list[NotificationSnoozePublic]:
@@ -887,9 +903,12 @@ async def list_snoozes(
         .scalars()
         .all()
     )
+    # Snoozes stored on an urgent event are ignored when delivering, so they
+    # are not listed as active (#4207).
     return [
         NotificationSnoozePublic.model_validate(row, from_attributes=True)
         for row in rows
+        if not _is_urgent(row.event_key)
     ]
 
 

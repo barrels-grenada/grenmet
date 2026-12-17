@@ -340,11 +340,16 @@ export function NotificationSettings({
                   <Switch
                     aria-label={`${setting.label} on`}
                     checked={setting.enabled}
-                    disabled={update.isPending}
+                    disabled={update.isPending || !setting.snoozable}
                     onCheckedChange={(checked) =>
                       toggle(setting, { enabled: checked })
                     }
                   />
+                  {setting.snoozable ? null : (
+                    <p className="text-muted-foreground mt-1 max-w-32 text-xs whitespace-normal">
+                      Urgent: always on.
+                    </p>
+                  )}
                 </TableCell>
                 <TableCell>
                   <Switch

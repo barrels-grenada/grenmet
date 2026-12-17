@@ -7,7 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { notificationSettingPublicSchema } from "./notificationSettingPublicSchema.js";
 import { notificationSettingUpdateSchema } from "./notificationSettingUpdateSchema.js";
-import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
+import { snoozeRefusalBodySchema } from "./snoozeRefusalBodySchema.js";
 
 /**
  * Event Key
@@ -57,11 +57,11 @@ export const notificationsUpdateNotificationSettingStatus404Schema =
   apiErrorSchema;
 
 /**
- * ValidationErrorResponse
- * Validation error envelope returned for malformed requests.
+ * SnoozeRefusalBody
+ * A 422 from the snooze route: the readable ``detail`` plus a stable code.
  */
 export const notificationsUpdateNotificationSettingStatus422Schema =
-  validationErrorResponseSchema;
+  snoozeRefusalBodySchema;
 
 export const notificationsUpdateNotificationSettingResponseSchema =
   notificationsUpdateNotificationSettingStatus200Schema;

@@ -86,7 +86,8 @@ def _effective(
         roles = tuple(dict.fromkeys((*event.default_roles, *roles)))
     return EffectiveSetting(
         enabled=row.enabled or event.urgent,
-        email_enabled=row.email_enabled,
+        # notify() emails urgent and email_mutable=False events whatever was saved (#4246).
+        email_enabled=row.email_enabled or event.urgent or not event.email_mutable,
         roles=roles,
         title=row.title_template or event.title,
         body=row.body_template or event.body,
@@ -735,6 +736,7 @@ def _setting_public(
         enabled=effective.enabled,
         email_enabled=effective.email_enabled,
         recipient_roles=list(effective.roles),
+        default_roles=list(event.default_roles),
         title_template=effective.title,
         body_template=effective.body,
         default_title_template=event.title,

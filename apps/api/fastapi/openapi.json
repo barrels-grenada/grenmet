@@ -143656,6 +143656,13 @@
             "type": "array",
             "title": "Recipient Roles"
           },
+          "default_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Default Roles"
+          },
           "title_template": {
             "type": "string",
             "title": "Title Template"
@@ -143695,6 +143702,7 @@
           "enabled",
           "email_enabled",
           "recipient_roles",
+          "default_roles",
           "title_template",
           "body_template",
           "default_title_template",

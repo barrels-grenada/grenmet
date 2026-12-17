@@ -804,8 +804,6 @@ route. Only these self-service routes accept unapproved accounts (`AccountUser`)
 HR setup under `/hr/setup/*` (staff, grades, policies, balances, catalogue,
 registration approval) is open to holders of `hr.setup.manage` for the organisation
 they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/hr/org/staff?organisation_id=` and `GET /api/v1/hr/org/staff/{user_id}?organisation_id=` (`hr.staff.read`, #3790) read the staff list and one staff record for hr.barrels.gd under the same per-organisation rule (the list takes `limit`, default 1000, max 2000, and `offset`, ordered by user id; hr.barrels.gd reads every page); a person outside the organisation is a 404. `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
-
-Approval policies (#3905): `PUT /api/v1/hr/setup/policies/{key}` and `PUT /api/v1/hr/setup/workflows/{template_id}` refuse turning `allow_self_approval` on or `require_distinct_approvers` off unless the caller holds `hr.setup.policy.self_approval` (organisation-wide, in no default role, implicit for superusers) and has a fresh step-up (403 `step_up_required`). The safe direction needs only `hr.setup.manage`. Each change to either flag is audited (`approval.policy`) with the old and new values.
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
 Superusers keep every organisation. Role bundles
@@ -825,6 +823,8 @@ an unverified account clears any earlier password and revokes its sessions
 answers like `email-code/start` (the same generic reply for every address) and
 sends a sign-in code. Its success response changed from 201 UserPublic to 200
 Message (breaking change, #958).
+
+Approval policies (#3905): `PUT /api/v1/hr/setup/policies/{key}` and `PUT /api/v1/hr/setup/workflows/{template_id}` refuse turning `allow_self_approval` on or `require_distinct_approvers` off unless the caller holds `hr.setup.policy.self_approval` (organisation-wide, in no default role, implicit for superusers) and has a fresh step-up (403 `step_up_required`). The safe direction needs only `hr.setup.manage`. Each change to either flag is audited (`approval.policy`) with the old and new values.
 
 Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`)
 have no sign-in routes of their own. Since #3081 they join like every

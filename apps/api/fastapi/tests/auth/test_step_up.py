@@ -1465,24 +1465,27 @@ async def test_access_review_revoke_needs_step_up_but_retain_does_not(
     assert revoked.status_code == 201, revoked.text
 
 
-async def test_access_review_revoke_of_a_console_role_has_no_portal_exemption(
+async def test_access_review_revoke_has_no_portal_exemption(
     async_client, db_async: AsyncSession
 ) -> None:
+    """The portal's access-review screen moved to the admin console (#2274): a portal
+    session needs a step-up it cannot give, for an ordinary role and a console role."""
     portal = await make_admin(db_async, app_name="gaa-admin")
     ordinary = await _review_target(db_async)
     console = await _review_target(db_async, "console-staff")
-    allowed = await async_client.post(
+    for held in (ordinary, console):
+        refused = await async_client.post(
+            f"/api/v1/auth/access-reviews/{held.id}",
+            json=_review_body("REVOKE"),
+            headers=portal.headers,
+        )
+        assert _needs_step_up(refused), refused.text
+    retained = await async_client.post(
         f"/api/v1/auth/access-reviews/{ordinary.id}",
-        json=_review_body("REVOKE"),
+        json=_review_body("RETAIN"),
         headers=portal.headers,
     )
-    assert allowed.status_code == 201, allowed.text
-    refused = await async_client.post(
-        f"/api/v1/auth/access-reviews/{console.id}",
-        json=_review_body("REVOKE"),
-        headers=portal.headers,
-    )
-    assert _needs_step_up(refused), refused.text
+    assert retained.status_code == 201, retained.text
 
 
 async def test_product_access_policy_write_needs_step_up(

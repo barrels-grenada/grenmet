@@ -240,12 +240,11 @@ async def _require_revoke_step_up(
     actor: User,
     token: str,
     body: ReviewInput,
-    role_id: uuid.UUID,
 ) -> None:
     """Revoking access needs a recent step-up (ADR-0070 section 3); retaining does not.
 
-    The GMS portal's own session keeps its temporary exemption (#2274), except for a
-    console role, which never has one."""
+    No session is exempt: the GMS portal's access-review screen moved to the admin
+    console (#2274), so a portal session cannot revoke here at all."""
     if body.decision != "REVOKE":
         return
     from src.auth import step_up
@@ -254,9 +253,8 @@ async def _require_revoke_step_up(
         # ``require_step_up_on_console`` skips anyone who is not a superuser, so a
         # holder of the decide key would revoke with no step-up at all (#3424 B3).
         await step_up.require_step_up(session, actor, token)
-    await step_up.require_step_up_on_console(session, actor, token)
-    await step_up.require_step_up_for_console_roles(
-        session, actor, token, role_ids=[role_id]
+    await step_up.require_step_up_on_console(
+        session, actor, token, allow_gms_portal=False
     )
 
 
@@ -284,7 +282,7 @@ async def review(
         return await review_legacy(session, actor, assignment_id, body, token=token)
     if assignment.user_id == actor.id:
         raise AppException("Another administrator must review your access", 403)
-    await _require_revoke_step_up(session, actor, token, body, assignment.role_id)
+    await _require_revoke_step_up(session, actor, token, body)
     reason = body.reason.strip()
     if len(reason) < 5:
         raise AppException("Provide a meaningful review reason", 422)
@@ -386,7 +384,7 @@ async def review_legacy(
         raise AppException("Assignment no longer exists; refresh the review", 409)
     if link.user_id == actor.id:
         raise AppException("Another administrator must review your access", 403)
-    await _require_revoke_step_up(session, actor, token, body, link.role_id)
+    await _require_revoke_step_up(session, actor, token, body)
     if len(body.reason.strip()) < 5:
         raise AppException("Provide a meaningful review reason", 422)
     role = (

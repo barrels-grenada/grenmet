@@ -525,6 +525,8 @@ async def _decide(
         action=action,
         reason=body.reason if body else None,
     )
+    if action == "reject":
+        await ingest.restore_after_reject(register, observation_id)
     if action == "accept":
         await ingest.record_accepted(register, observation_id)
         await sends.dispatch_after_acceptance(

@@ -57427,6 +57427,64 @@
         }
       }
     },
+    "/api/v1/environment/public/space-weather": {
+      "get": {
+        "tags": [
+          "environment"
+        ],
+        "summary": "Current NOAA space-weather scales and alerts",
+        "description": "Public. The current NOAA scales for geomagnetic storms (G), solar radiation storms (S) and radio blackouts (R), each 0 to 5, and recent SWPC alerts, newest first. They matter for HF radio and GNSS. Credit NOAA SWPC (see `attribution`); never a GMS product and never a replacement for official warnings. `available` is false when the fetch is switched off or no fetch has succeeded yet; clients must show an unavailable state, never sample data.",
+        "operationId": "environmentGetSpaceWeather",
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 168,
+              "minimum": 1,
+              "default": 24,
+              "title": "Hours"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceWeatherResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/almanac/public/astronomy": {
       "get": {
         "tags": [
@@ -165280,6 +165338,178 @@
           "id"
         ],
         "title": "SocialInsuranceSchemePublic"
+      },
+      "SpaceWeatherAlert": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "product_id": {
+            "type": "string",
+            "title": "Product Id",
+            "description": "SWPC product code, e.g. ALTK06"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issued At"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "product_id",
+          "issued_at",
+          "message"
+        ],
+        "title": "SpaceWeatherAlert"
+      },
+      "SpaceWeatherResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "description": "SWPC site, for the credit link"
+          },
+          "is_gms_product": {
+            "type": "boolean",
+            "const": false,
+            "title": "Is Gms Product",
+            "default": false
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "geomagnetic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceWeatherScaleLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "G scale: geomagnetic storms (GNSS, HF at high lat)"
+          },
+          "solar_radiation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceWeatherScaleLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "S scale: solar radiation storms"
+          },
+          "radio_blackout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceWeatherScaleLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "R scale: HF radio blackouts"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceWeatherAlert"
+            },
+            "type": "array",
+            "title": "Alerts",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "attribution",
+          "source_url"
+        ],
+        "title": "SpaceWeatherResponse",
+        "description": "Current NOAA space-weather scales and recent alerts. Never an official warning."
+      },
+      "SpaceWeatherScaleLevel": {
+        "properties": {
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale",
+            "description": "NOAA scale level, 0 (none) to 5"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "NOAA word for the level"
+          }
+        },
+        "type": "object",
+        "title": "SpaceWeatherScaleLevel"
       },
       "StaffAddInput": {
         "properties": {

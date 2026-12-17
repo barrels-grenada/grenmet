@@ -1232,6 +1232,22 @@
       "audit_reads": false,
       "description": "Read the register and review a whole day at once (QC)"
     },
+    "eregister.qc_limits.read": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the automatic value-check limits and the values they flagged"
+    },
+    "eregister.qc_limits.set": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set the automatic value-check limits per element and station"
+    },
     "eregister.qms.read": {
       "binding": "global",
       "entitlement": "eregister",
@@ -3126,6 +3142,8 @@
         "cap.alert.review",
         "cap.library.manage",
         "eregister.observations.export",
+        "eregister.qc_limits.read",
+        "eregister.qc_limits.set",
         "eregister.qms.read",
         "wxproducts.products.export",
         "wxproducts.systems.close",
@@ -3447,6 +3465,14 @@
     [
       "gms-lead",
       "eregister.qms.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.qc_limits.read"
+    ],
+    [
+      "gms-lead",
+      "eregister.qc_limits.set"
     ]
   ],
   "events_ops_keys": [

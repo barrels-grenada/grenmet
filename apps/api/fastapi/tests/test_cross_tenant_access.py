@@ -210,6 +210,13 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the parameter is an app name, not a record; the answer is the caller's own "
     "identity in that app",
     (
+        "PUT",
+        "/eregister/org/qc-limits/{element}",
+    ): "the eRegister is one GMS register in a separate database with no "
+    "organisations (the key is global, no OrgContext); the parameter is an element "
+    "name, not a record, and the write is gated by eregister.qc_limits.set alone "
+    "(tests/test_eregister_qc_limits.py::test_each_action_needs_its_own_key)",
+    (
         "POST",
         "/janitorial/me/visits/{visit_id}/complete",
     ): "janitorial is a separate database with no organisations; the visit is "

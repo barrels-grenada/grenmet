@@ -170,13 +170,37 @@ through unchanged.
   `correction_indicator` (API `ObservationSend`) and the email shows it. The
   original row is kept (`superseded`, linked by `supersedes_id`) and each
   correction is audited on both rows (`correct`).
-- **Gap (open).** The csv2bufr template `Surface-RA-IV-100` has no correction
-  or update-sequence column, so the CSV and BUFR cannot carry the flag and the
-  corrected file reuses the original file name. TODO: confirm with GMS and
-  wis2box whether a corrected BUFR is marked by the BUFR section 1 update
-  sequence number or a `CCA` bulletin header, and whether wis2box overwrites or
-  republishes a file with the same name; until then the correction is flagged in
-  the send log (`correction`, `correction_indicator`) and the email.
+- **BUFR update sequence number (#4107).** WMO-No. 306 Vol. I.2 (BUFR edition 4
+  Section 1, octet 11) defines the update sequence number: 0 for the original
+  message, one more for each later update of the same data. The CSV published
+  to wis2box has the column `update_sequence_number`, set to the correction
+  count that also drives `CCA` (1), `CCB` (2) and so on (`encode.wis2_row`,
+  capped at 255, one octet); the vendored template
+  (`scripts/wis2-setup/Surface-RA-IV-100.json` and
+  `src/eregister/bufr_template/`) maps it with `data:update_sequence_number`
+  where the upstream template has `const:0`. The column is last in
+  `WIS2_COLUMNS`, after the upstream header (`WIS2_TEMPLATE_COLUMNS`); the sample
+  CSV in `scripts/wis2-setup/test-data` has it too, and
+  `test_wis2_columns_match_the_vendored_template` pins both.
+- **Republish behaviour (read from wis2box source, `wis2box/data/base.py`
+  `publish_item` and `pubsub/message.py`, main branch, 17 Dec 2026).** The BUFR
+  file name is built by csv2bufr from the station and observation time, so a
+  correction lands on the same storage path and keeps the same data identifier
+  (our CSV file name is also unchanged on purpose). wis2box then compares bytes: an
+  identical file is not published again; a different file overwrites the stored
+  one and is announced with a WIS2 Notification Message whose link relation is
+  `update` instead of `canonical`. A correction therefore gives subscribers a
+  new notification only when the BUFR bytes differ, and the update sequence number
+  guarantees that even when the corrected values equal the old ones.
+- **Still open (TODO, needs GMS and the live wis2box).** (1) The wis2box
+  deployment must load this template: with the upstream `const:0` template the
+  extra CSV column is ignored and the corrected BUFR still differs only by its
+  values. (2) Not confirmed on the running box: that the `update` notification
+  reaches the Global Broker and Global Cache as a replacement (WIS2 Guide on
+  data updates; the guide text could not be matched here). (3) Whether GMS
+  also wants a `CCA` bulletin heading for the BUFR (there is no abbreviated
+  heading on WIS2). The send log (`correction`, `correction_indicator`) and the
+  email keep the flag meanwhile.
 - One live observation exists per station, time and kind; re-keying the same
   hour updates the observer's own unsent draft instead of adding a row.
 - Open point for GMS: WMO-No. 306 rounds a wind direction ending in 5 degrees to

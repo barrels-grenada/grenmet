@@ -47,6 +47,7 @@ src/app/
   (admin)/           ← main authenticated layout (AppSidebar + AppHeader)
     page.tsx         ← GMS operations dashboard (live panels in `_components/`)
     quality-metrics/ ← QMS targets vs measured values (`eregister.qms.read`; GET form for the date range)
+    quality-limits/  ← automatic value-check limits and flagged values (`eregister.qc_limits.read`; edit form needs `.set` and scripts)
     climate/ hr/ hr-setup/ it-tickets/ resources/ roles/ roster/ salesbus/ users/ wxwatch/ wxproducts/   ← GMS routes
     janitor/         ← janitorial admin portal: overview, areas (+[id], labels), shifts, staff, setup; `?site=GND|CRU`; field work is a separate PWA
     bus/             ← staff-bus admin portal (overview, timetable versions + draft editor, stops map); FastAPI `/api/v1/transport/*`; drivers and staff use separate apps

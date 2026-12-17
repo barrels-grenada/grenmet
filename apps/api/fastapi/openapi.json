@@ -61766,6 +61766,292 @@
         }
       }
     },
+    "/api/v1/eregister/org/qc-limits": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Automatic value-check limits",
+        "description": "The thresholds the range, step, stuck and spike checks use, one row per element and station (`station_id` null is the default for every station; a station row overrides it). With `station_id`, only the defaults and that station's rows. A null threshold means that check is off; no row means no check. Needs `eregister.qc_limits.read`.",
+        "operationId": "eregisterListQcLimits",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this station",
+              "title": "Station Id"
+            },
+            "description": "Only this station"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QcLimitsList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.qc_limits.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/qc-limits/{element}": {
+      "put": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Set the value-check limits of an element",
+        "description": "Replaces all seven thresholds of one element, for one station (`station_id`) or, when null, as the default for every station; each key is required and an explicit null switches a check off. Refused with 422 when `range_min` is above `range_max`, a step or window is not positive or out of bounds, or `max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set together. Checks only warn: they never block saving or sending. Recorded in the change history (entity `eregister_qc_limits`) with the values before and after. Needs `eregister.qc_limits.set`.",
+        "operationId": "eregisterPutQcLimits",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "element",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+              "title": "Element"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QcLimitsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QcLimitsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.qc_limits.set`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown station",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/qc-flags": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Station values flagged by the automatic checks",
+        "description": "The newest stored station values (`observations.observations`) that carry `qc_flags` (`out_of_range`, `step`, `stuck`, `spike`), newest first, optionally for one `station_id` or `element`. Flags only warn. Needs `eregister.qc_limits.read`.",
+        "operationId": "eregisterListQcFlags",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this station",
+              "title": "Station Id"
+            },
+            "description": "Only this station"
+          },
+          {
+            "name": "element",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this element",
+              "title": "Element"
+            },
+            "description": "Only this element"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QcFlaggedList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.qc_limits.read`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/stations": {
       "get": {
         "tags": [
@@ -154363,6 +154649,331 @@
         },
         "type": "object",
         "title": "QcDecisionRequest"
+      },
+      "QcFlaggedList": {
+        "properties": {
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/QcFlaggedObservation"
+            },
+            "type": "array",
+            "title": "Observations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observations"
+        ],
+        "title": "QcFlaggedList"
+      },
+      "QcFlaggedObservation": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "element": {
+            "type": "string",
+            "title": "Element"
+          },
+          "valid_time_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid Time Utc"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "qc_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qc Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "element",
+          "valid_time_utc",
+          "source",
+          "qc_flags"
+        ],
+        "title": "QcFlaggedObservation",
+        "description": "A stored station value that failed an automatic check (warn only)."
+      },
+      "QcLimitsList": {
+        "properties": {
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/QcLimitsRead"
+            },
+            "type": "array",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "limits"
+        ],
+        "title": "QcLimitsList"
+      },
+      "QcLimitsRead": {
+        "properties": {
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "element": {
+            "type": "string",
+            "title": "Element"
+          },
+          "range_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Min"
+          },
+          "range_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Max"
+          },
+          "max_step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Step"
+          },
+          "step_window_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Window Minutes"
+          },
+          "stuck_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stuck Count"
+          },
+          "spike_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spike Window"
+          },
+          "spike_sigma": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spike Sigma"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element",
+          "updated_at"
+        ],
+        "title": "QcLimitsRead",
+        "description": "The thresholds of one element for one station (null station: the default)."
+      },
+      "QcLimitsUpdate": {
+        "properties": {
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id",
+            "description": "Set the override for this station; null sets the default for every station."
+          },
+          "range_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": -1000000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Min"
+          },
+          "range_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": -1000000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Max"
+          },
+          "max_step": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Step",
+            "description": "Largest accepted change between two values; pairs with `step_window_minutes`."
+          },
+          "step_window_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Window Minutes",
+            "description": "Step check applies within this gap."
+          },
+          "stuck_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 48.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stuck Count",
+            "description": "Equal values in a row that flag a stuck sensor."
+          },
+          "spike_window": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 3.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spike Window",
+            "description": "Earlier values the spike check reads; pairs with `spike_sigma`."
+          },
+          "spike_sigma": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 20.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spike Sigma"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "range_min",
+          "range_max",
+          "max_step",
+          "step_window_minutes",
+          "stuck_count",
+          "spike_window",
+          "spike_sigma"
+        ],
+        "title": "QcLimitsUpdate",
+        "description": "Every limit is required: send an explicit null to switch one check off."
       },
       "QmsMetric": {
         "properties": {

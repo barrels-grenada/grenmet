@@ -35,6 +35,7 @@ describe("sidebar visibility", () => {
       "forecasts",
       "climate-data",
       "quality-metrics",
+      "quality-limits",
     ]) {
       expect(shown).toContain(id);
     }

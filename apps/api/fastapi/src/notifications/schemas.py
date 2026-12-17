@@ -118,7 +118,7 @@ SNOOZE_URGENT: SnoozeRefusalCode = "urgent_event_not_snoozable"
 
 
 class SnoozeRefusalBody(ApiError):
-    """The 422 body of an urgent-event refusal: the readable ``detail`` plus a code."""
+    """The 409 body of an urgent-event refusal: the readable ``detail`` plus a code."""
 
     code: SnoozeRefusalCode = Field(
         description="Stable reason. Match on this, never on detail."
@@ -126,10 +126,10 @@ class SnoozeRefusalBody(ApiError):
 
 
 class SnoozeRefused(AppException):
-    """A refused snooze (422) that carries a stable machine code beside ``detail``."""
+    """A refused snooze (409 Conflict) that carries a stable machine code beside ``detail``."""
 
     def __init__(self, message: str, code: SnoozeRefusalCode) -> None:
-        super().__init__(message, 422)
+        super().__init__(message, 409)
         self.extra["code"] = code
 
 

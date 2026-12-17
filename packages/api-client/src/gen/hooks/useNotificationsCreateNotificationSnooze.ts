@@ -17,10 +17,6 @@ import type { NotificationSnoozePublic } from "../models/NotificationSnoozePubli
 import type { SnoozeRefusalBody } from "../models/SnoozeRefusalBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-type NotificationsCreateNotificationSnoozeStatus422 =
-  | SnoozeRefusalBody
-  | ValidationErrorResponse;
-
 type NotificationsCreateNotificationSnoozeOptions = {
   body: NotificationSnoozeCreate;
   path?: never;
@@ -51,7 +47,8 @@ export function notificationsCreateNotificationSnoozeMutationOptions<
       | ApiError
       | ApiError
       | ApiError
-      | NotificationsCreateNotificationSnoozeStatus422
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -82,7 +79,8 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | NotificationsCreateNotificationSnoozeStatus422
+        | SnoozeRefusalBody
+        | ValidationErrorResponse
       >,
       NotificationsCreateNotificationSnoozeOptions,
       TContext
@@ -116,7 +114,8 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | NotificationsCreateNotificationSnoozeStatus422
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -129,7 +128,8 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | NotificationsCreateNotificationSnoozeStatus422
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -147,7 +147,8 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | NotificationsCreateNotificationSnoozeStatus422
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext

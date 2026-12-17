@@ -19973,6 +19973,7 @@ export {
   notificationsCreateNotificationSnoozeStatus401Schema,
   notificationsCreateNotificationSnoozeStatus403Schema,
   notificationsCreateNotificationSnoozeStatus404Schema,
+  notificationsCreateNotificationSnoozeStatus409Schema,
   notificationsCreateNotificationSnoozeStatus422Schema,
 } from "./zod/notificationsCreateNotificationSnoozeSchema.js";
 export {
@@ -20078,6 +20079,7 @@ export {
   notificationsUpdateNotificationSettingStatus401Schema,
   notificationsUpdateNotificationSettingStatus403Schema,
   notificationsUpdateNotificationSettingStatus404Schema,
+  notificationsUpdateNotificationSettingStatus409Schema,
   notificationsUpdateNotificationSettingStatus422Schema,
 } from "./zod/notificationsUpdateNotificationSettingSchema.js";
 export { observationListSchema } from "./zod/observationListSchema.js";

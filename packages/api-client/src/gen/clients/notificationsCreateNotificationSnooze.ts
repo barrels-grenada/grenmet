@@ -22,7 +22,8 @@ type NotificationsCreateNotificationSnoozeResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "422": SnoozeRefusalBody | ValidationErrorResponse;
+  "409": SnoozeRefusalBody;
+  "422": ValidationErrorResponse;
 };
 
 /**

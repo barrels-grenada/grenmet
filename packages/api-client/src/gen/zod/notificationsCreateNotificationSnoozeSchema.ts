@@ -52,12 +52,18 @@ export const notificationsCreateNotificationSnoozeStatus404Schema =
   apiErrorSchema;
 
 /**
- * Response 422 Notificationscreatenotificationsnooze
+ * SnoozeRefusalBody
+ * The 409 body of an urgent-event refusal: the readable ``detail`` plus a code.
  */
-export const notificationsCreateNotificationSnoozeStatus422Schema = z.union([
-  snoozeRefusalBodySchema,
-  validationErrorResponseSchema,
-]);
+export const notificationsCreateNotificationSnoozeStatus409Schema =
+  snoozeRefusalBodySchema;
+
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const notificationsCreateNotificationSnoozeStatus422Schema =
+  validationErrorResponseSchema;
 
 export const notificationsCreateNotificationSnoozeResponseSchema =
   notificationsCreateNotificationSnoozeStatus201Schema;
@@ -67,6 +73,7 @@ export const notificationsCreateNotificationSnoozeErrorSchema = z.union([
   notificationsCreateNotificationSnoozeStatus401Schema,
   notificationsCreateNotificationSnoozeStatus403Schema,
   notificationsCreateNotificationSnoozeStatus404Schema,
+  notificationsCreateNotificationSnoozeStatus409Schema,
   notificationsCreateNotificationSnoozeStatus422Schema,
 ]);
 

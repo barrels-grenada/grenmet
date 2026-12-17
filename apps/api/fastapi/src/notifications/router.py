@@ -4,7 +4,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from src.dependencies import CurrentUser, OwnAccountUser, SessionDep
-from src.models import ApiError, ValidationErrorResponse
+from src.models import ApiError
 from src.pagination import PaginatedResponse, PaginationDep
 
 from . import service
@@ -20,11 +20,6 @@ from .schemas import (
     SnoozeRefusalBody,
     UnreadCountPublic,
 )
-
-#: An urgent-event refusal answers ``{"detail", "code"}`` (SnoozeRefusalBody); a
-#: malformed request answers the app's request validation 422. Documented as the
-#: union so neither shape is claimed away.
-SnoozeRefusedBody = SnoozeRefusalBody | ValidationErrorResponse
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -170,11 +165,11 @@ async def read_notification_settings(
             "description": "Insufficient scope for this organisation",
         },
         404: {"model": ApiError, "description": "Unknown notification"},
-        422: {
-            "model": SnoozeRefusedBody,
+        409: {
+            "model": SnoozeRefusalBody,
             "description": (
                 "An urgent event cannot be turned off or left with no recipient "
-                "role (code urgent_event_not_snoozable); a malformed request answers the validation errors"
+                "role (code urgent_event_not_snoozable)"
             ),
         },
     },
@@ -236,11 +231,9 @@ async def read_notification_snoozes(
             "description": "Insufficient scope for this organisation",
         },
         404: {"model": ApiError, "description": "Unknown notification"},
-        422: {
-            "model": SnoozeRefusedBody,
-            "description": (
-                "An urgent event cannot be snoozed (code urgent_event_not_snoozable); a malformed request answers the validation errors"
-            ),
+        409: {
+            "model": SnoozeRefusalBody,
+            "description": "An urgent event cannot be snoozed (code urgent_event_not_snoozable)",
         },
     },
 )

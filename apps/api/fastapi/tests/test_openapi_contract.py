@@ -175,20 +175,19 @@ def test_eregister_observation_422s_name_their_bodies() -> None:
     }
 
 
-def test_urgent_snooze_422s_name_their_bodies() -> None:
-    # The refusal is {"detail", "code"}; a malformed request on the same route
-    # answers the request validation 422.
+def test_urgent_snooze_refusals_are_409_with_their_body() -> None:
+    # The refusal is {"detail", "code"} on 409; the 422 stays the request
+    # validation error alone, so the contract of that status is unchanged.
     operations = {
         "notificationsCreateNotificationSnooze",
         "notificationsUpdateNotificationSetting",
     }
-    seen = {
-        operation["operationId"]: _422_refs(operation)
-        for _path, _method, operation in _operations()
-        if operation["operationId"] in operations
-    }
-    expected = {"SnoozeRefusalBody", "ValidationErrorResponse"}
-    assert seen == dict.fromkeys(operations, expected)
+    for _path, _method, operation in _operations():
+        if operation["operationId"] not in operations:
+            continue
+        refusal = operation["responses"]["409"]["content"]["application/json"]["schema"]
+        assert refusal == {"$ref": "#/components/schemas/SnoozeRefusalBody"}
+        assert _422_refs(operation) == {"ValidationErrorResponse"}
     body = app.openapi()["components"]["schemas"]["SnoozeRefusalBody"]
     assert set(body["required"]) == {"detail", "code"}
 

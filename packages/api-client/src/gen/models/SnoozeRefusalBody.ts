@@ -4,7 +4,7 @@
  */
 
 /**
- * @description The 422 body of an urgent-event refusal: the readable ``detail`` plus a code.
+ * @description The 409 body of an urgent-event refusal: the readable ``detail`` plus a code.
  */
 export type SnoozeRefusalBody = {
   detail: string;

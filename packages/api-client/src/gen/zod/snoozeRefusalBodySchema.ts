@@ -7,7 +7,7 @@ import * as z from "zod";
 
 /**
  * SnoozeRefusalBody
- * The 422 body of an urgent-event refusal: the readable ``detail`` plus a code.
+ * The 409 body of an urgent-event refusal: the readable ``detail`` plus a code.
  */
 export const snoozeRefusalBodySchema = z.object({
   /**

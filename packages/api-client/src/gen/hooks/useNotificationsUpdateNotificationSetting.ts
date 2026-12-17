@@ -17,10 +17,6 @@ import type { NotificationSettingUpdate } from "../models/NotificationSettingUpd
 import type { SnoozeRefusalBody } from "../models/SnoozeRefusalBody.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-type NotificationsUpdateNotificationSettingStatus422 =
-  | SnoozeRefusalBody
-  | ValidationErrorResponse;
-
 type NotificationsUpdateNotificationSettingOptions = {
   body: NotificationSettingUpdate;
   path: {
@@ -53,7 +49,8 @@ export function notificationsUpdateNotificationSettingMutationOptions<
       | ApiError
       | ApiError
       | ApiError
-      | NotificationsUpdateNotificationSettingStatus422
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
@@ -85,7 +82,8 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | NotificationsUpdateNotificationSettingStatus422
+        | SnoozeRefusalBody
+        | ValidationErrorResponse
       >,
       NotificationsUpdateNotificationSettingOptions,
       TContext
@@ -119,7 +117,8 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | NotificationsUpdateNotificationSettingStatus422
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
@@ -132,7 +131,8 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | NotificationsUpdateNotificationSettingStatus422
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
@@ -150,7 +150,8 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | NotificationsUpdateNotificationSettingStatus422
+      | SnoozeRefusalBody
+      | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext

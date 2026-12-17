@@ -277,7 +277,7 @@ async def test_urgent_event_cannot_be_snoozed(
         headers=superuser_token_headers_async,
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 409
     assert response.json()["code"] == "urgent_event_not_snoozable"
     assert "urgent" in response.json()["detail"]
 
@@ -376,7 +376,7 @@ async def test_urgent_event_cannot_be_turned_off(
         headers=superuser_token_headers_async,
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 409
     assert response.json()["code"] == "urgent_event_not_snoozable"
 
 
@@ -401,7 +401,7 @@ async def test_urgent_event_cannot_lose_every_recipient_role(
         headers=superuser_token_headers_async,
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 409
     assert response.json()["code"] == "urgent_event_not_snoozable"
 
 

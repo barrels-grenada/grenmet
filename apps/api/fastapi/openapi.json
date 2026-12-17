@@ -42916,22 +42916,14 @@
             }
           },
           "422": {
-            "description": "An urgent event cannot be turned off or left with no recipient role (code urgent_event_not_snoozable); a malformed request answers the validation errors",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/SnoozeRefusalBody"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    }
-                  ],
-                  "title": "Response 422 Notificationsupdatenotificationsetting"
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "400": {
             "description": "Invalid template, role or timing",
@@ -42959,6 +42951,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An urgent event cannot be turned off or left with no recipient role (code urgent_event_not_snoozable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnoozeRefusalBody"
                 }
               }
             }
@@ -43106,22 +43108,14 @@
             }
           },
           "422": {
-            "description": "An urgent event cannot be snoozed (code urgent_event_not_snoozable); a malformed request answers the validation errors",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/SnoozeRefusalBody"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    }
-                  ],
-                  "title": "Response 422 Notificationscreatenotificationsnooze"
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "400": {
             "description": "Snooze must end in the future, or entity is incomplete",
@@ -43149,6 +43143,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An urgent event cannot be snoozed (code urgent_event_not_snoozable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnoozeRefusalBody"
                 }
               }
             }
@@ -165084,7 +165088,7 @@
           "code"
         ],
         "title": "SnoozeRefusalBody",
-        "description": "The 422 body of an urgent-event refusal: the readable ``detail`` plus a code."
+        "description": "The 409 body of an urgent-event refusal: the readable ``detail`` plus a code."
       },
       "SocialInsuranceSchemeCreate": {
         "properties": {

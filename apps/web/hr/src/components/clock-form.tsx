@@ -53,6 +53,12 @@ function Outcome({ result }: { result: ClockResult }) {
         {what} {(status && HEADLINES[status]) || "received"} at{" "}
         {timeLabel(when)}
       </p>
+      {result.duplicate ? (
+        <p className="font-medium">
+          Already recorded: this punch was sent earlier, so nothing new was
+          added.
+        </p>
+      ) : null}
       {status === "PENDING" ? (
         <p className="text-muted-foreground">
           Your supervisor needs to approve this before it counts as attendance.
@@ -101,7 +107,11 @@ export function ClockForm({
   );
   return (
     <form action={action} className="max-w-md space-y-4">
-      <input name="idempotency_key" type="hidden" value={idempotencyKey} />
+      <input
+        name="idempotency_key"
+        type="hidden"
+        value={state.nextKey ?? idempotencyKey}
+      />
       {initialCode ? (
         <input name="code" type="hidden" value={initialCode} />
       ) : (

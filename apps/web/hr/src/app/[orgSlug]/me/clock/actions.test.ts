@@ -53,6 +53,42 @@ describe("clockAction", () => {
     expect(state.result).toEqual({ action: "ARRIVED" });
   });
 
+  it("sends a different key for each of two consecutive punches", async () => {
+    vi.mocked(clockAtSite).mockResolvedValue({
+      ok: true,
+      result: { action: "ARRIVED" } as never,
+    });
+    const first = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(first.nextKey).toBeDefined();
+    expect(first.nextKey).not.toBe(KEY);
+    await clockAction(
+      "gaa",
+      first,
+      form({ code: "clock-code-1", idempotency_key: first.nextKey as string })
+    );
+    const keys = vi.mocked(clockAtSite).mock.calls.map((call) => call[2]);
+    expect(keys[0]).toBe(KEY);
+    expect(keys[1]).toBe(first.nextKey);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("keeps the same key when the outcome is unknown", async () => {
+    vi.mocked(clockAtSite).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    const state = await clockAction(
+      "gaa",
+      IDLE,
+      form({ code: "clock-code-1", idempotency_key: KEY })
+    );
+    expect(state.nextKey).toBe(KEY);
+  });
+
   it("refuses a foreign slug before any write", async () => {
     vi.mocked(resolveOrganisationAccess).mockResolvedValue({
       state: "not-granted",

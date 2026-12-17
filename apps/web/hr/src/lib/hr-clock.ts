@@ -16,13 +16,30 @@ export type ClockOutcome =
   | { ok: false; reason: "refused"; message: string }
   | { ok: false; reason: "unavailable" };
 
+const KEY_REUSED =
+  "This punch was already used at another clock point. Reload the page and try again.";
 const REFUSALS: Record<number, string> = {
   400: "This clock-in cannot be recorded for your shift.",
   403: "This clock point belongs to another department.",
   404: "This clock code is not valid. Ask your supervisor.",
-  409: "You have no rostered shift to clock in to now.",
+  409: "We could not record this punch just now. Reload the page and try again.",
   422: "This clock code is not valid. Ask your supervisor.",
 };
+const NO_SHIFT = "You have no rostered shift to clock in to now.";
+
+/** A 409 has three causes; the API has no machine code for them, so read its fixed reasons. */
+function refusalMessage(status: number, detail: string): string | undefined {
+  if (status === 409) {
+    const reason = detail.toLowerCase();
+    if (reason.includes("idempotency key")) {
+      return KEY_REUSED;
+    }
+    if (reason.includes("no rostered shift")) {
+      return NO_SHIFT;
+    }
+  }
+  return REFUSALS[status];
+}
 
 /**
  * Clock in or out (`POST /hr/attendance/clock`). The API records a pending
@@ -53,7 +70,9 @@ export async function clockAtSite(
     );
     return { ok: true, result };
   } catch (error) {
-    const message = isAuthApiError(error) ? REFUSALS[error.status] : undefined;
+    const message = isAuthApiError(error)
+      ? refusalMessage(error.status, error.detail)
+      : undefined;
     if (message) {
       return { ok: false, reason: "refused", message };
     }

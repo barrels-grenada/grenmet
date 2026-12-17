@@ -417,6 +417,15 @@ test("staging and production pass integrations to the intended services", () => 
       );
       assert.equal(api.GAA_ADMIN_APP_URL, portalUrl);
       assert.equal(api.BARRELS_ADMIN_APP_URL, `https://admin.${baseDomain}`);
+      // HR and Operations desks (#4265): URLs always set, secrets optional.
+      assert.equal(api.HR_APP_URL, `https://hr.${baseDomain}`);
+      assert.equal(api.OPS_APP_URL, `https://ops.${baseDomain}`);
+      assert.equal(typeof api.HR_SSO_CLIENT_SECRET, "string");
+      assert.equal(typeof api.OPS_SSO_CLIENT_SECRET, "string");
+      assert.equal(
+        model.services["web-gmsadmin"].environment.HR_APP_URL,
+        `https://hr.${baseDomain}`
+      );
       assert.equal(
         api.BARRELS_ADMIN_SSO_CLIENT_SECRET,
         model.services["web-admin"].environment.BARRELS_ADMIN_SSO_CLIENT_SECRET

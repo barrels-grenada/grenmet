@@ -239,6 +239,11 @@ services:
       EVENTS_SSO_CLIENT_SECRET: ${EVENTS_SSO_CLIENT_SECRET:-}
       GMSDASH_APP_URL: https://gmsdash.${BASE_DOMAIN}
       GMSDASH_SSO_CLIENT_SECRET: ${GMSDASH_SSO_CLIENT_SECRET:-}
+      # HR and Operations desks (Cloudflare Workers, #4265). Empty secret keeps
+      # that app's sign-in off.
+      HR_APP_URL: https://hr.${BASE_DOMAIN}
+      HR_SSO_CLIENT_SECRET: ${HR_SSO_CLIENT_SECRET:-}
+      OPS_APP_URL: https://ops.${BASE_DOMAIN}
       OPS_SSO_CLIENT_SECRET: ${OPS_SSO_CLIENT_SECRET:-}
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
       BOOKINGS_SSO_CLIENT_SECRET: ${BOOKINGS_SSO_CLIENT_SECRET:-}
@@ -830,6 +835,8 @@ services:
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
       GAA_ADMIN_SSO_CLIENT_SECRET: ${GAA_ADMIN_SSO_CLIENT_SECRET:?GAA_ADMIN_SSO_CLIENT_SECRET required}
+      # Advanced-page link to the HR desk (apps/web/gaa-admin/src/lib/env.ts).
+      HR_APP_URL: https://hr.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}
       # Browser calls still use the public API hostname.
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}

@@ -150,6 +150,8 @@ Go into each environment and add the following secrets. Staging and production u
 | `GAA_ADMIN_SSO_CLIENT_SECRET` | GMS Admin single sign-on secret    | `openssl rand -base64 32` (different per environment and per app)   |
 | `CAP_SSO_CLIENT_SECRET` | CAP warning desk single sign-on secret (`cap.${BASE_DOMAIN}/desk`; empty keeps its sign-in off, public alert pages unaffected) | `openssl rand -base64 32` (different per environment and per app) |
 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | Barrels staff console single sign-on secret (empty keeps its sign-in off; superusers only) | `openssl rand -base64 32` (different per environment and per app) |
+| `HR_SSO_CLIENT_SECRET` | Barrels HR single sign-on secret (`hr.${BASE_DOMAIN}`; empty keeps its sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
+| `OPS_SSO_CLIENT_SECRET` | Operations picture desk single sign-on secret (`ops.${BASE_DOMAIN}`; empty keeps its sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
 | `CMS_SSO_CLIENT_SECRET`    | CMS single sign-on secret             | `openssl rand -base64 32` (different per environment and per app)   |
 | `GMSDASH_SSO_CLIENT_SECRET` | GMS Pro single sign-on secret (optional; empty keeps sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
 | `BOOKINGS_SSO_CLIENT_SECRET` | Bookings single sign-on secret (optional; empty keeps sign-in off; the API must register `bookings` first) | `openssl rand -base64 32` (different per environment and per app) |

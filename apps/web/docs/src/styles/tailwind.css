@@ -14,7 +14,7 @@
 @source "../../node_modules/@barrelsgd/gms/src";
 
 /* BEGIN BARRELS DESIGN SYSTEM V1 */
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 @layer base {
   :root {
@@ -144,7 +144,7 @@
 
     /* Status semantics. Shared primitives reference these, never a brand
        primitive directly, so each brand can map its own palette onto them.
-       Deliberately not overridden in .dark: these derive from hazard colours,
+       Deliberately not overridden in dark mode: these derive from hazard colours,
        whose meaning must not shift between themes. */
     --success: var(--status-positive);
     --success-foreground: var(--brand-text-inverse);
@@ -192,44 +192,47 @@
 }
 
 /* Dark palette — first pass (V1 was light-only). Tune as desired.
-   Activated when the <html> element carries the `dark` class (theme-boot). */
-.dark {
-  --background: #0b1020;
-  --foreground: #e6eaf2;
-  --card: #11182b;
-  --card-foreground: #e6eaf2;
-  --popover: #11182b;
-  --popover-foreground: #e6eaf2;
-  --primary: #39a9f5;
-  --primary-foreground: #07111f;
-  --secondary: #1b2336;
-  --secondary-foreground: #e6eaf2;
-  --muted: #1b2336;
-  --muted-foreground: #9aa4b8;
-  --accent: #16324a;
-  --accent-foreground: #e6eaf2;
-  --destructive: #ff5a5f;
-  --destructive-foreground: #ffffff;
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: #39a9f5;
+   Follows the device setting (prefers-color-scheme); docs has no theme boot
+   and nothing sets a `.dark` class (#3193). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b1020;
+    --foreground: #e6eaf2;
+    --card: #11182b;
+    --card-foreground: #e6eaf2;
+    --popover: #11182b;
+    --popover-foreground: #e6eaf2;
+    --primary: #39a9f5;
+    --primary-foreground: #07111f;
+    --secondary: #1b2336;
+    --secondary-foreground: #e6eaf2;
+    --muted: #1b2336;
+    --muted-foreground: #9aa4b8;
+    --accent: #16324a;
+    --accent-foreground: #e6eaf2;
+    --destructive: #ff5a5f;
+    --destructive-foreground: #ffffff;
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: #39a9f5;
 
-  --chart-1: #39a9f5;
-  --chart-2: #2478f2;
-  --chart-3: #7aa7ff;
-  --chart-4: #ff981e;
-  --chart-5: #34c77b;
+    --chart-1: #39a9f5;
+    --chart-2: #2478f2;
+    --chart-3: #7aa7ff;
+    --chart-4: #ff981e;
+    --chart-5: #34c77b;
 
-  --sidebar: #0e1424;
-  --sidebar-foreground: #e6eaf2;
-  --sidebar-primary: #39a9f5;
-  --sidebar-primary-foreground: #07111f;
-  --sidebar-accent: #16324a;
-  --sidebar-accent-foreground: #e6eaf2;
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: #39a9f5;
+    --sidebar: #0e1424;
+    --sidebar-foreground: #e6eaf2;
+    --sidebar-primary: #39a9f5;
+    --sidebar-primary-foreground: #07111f;
+    --sidebar-accent: #16324a;
+    --sidebar-accent-foreground: #e6eaf2;
+    --sidebar-border: oklch(1 0 0 / 8%);
+    --sidebar-ring: #39a9f5;
 
-  color-scheme: dark;
+    color-scheme: dark;
+  }
 }
 
 @theme inline {

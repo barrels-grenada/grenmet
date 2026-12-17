@@ -304,6 +304,7 @@ export { capExportStatisticsCsv } from "./clients/capExportStatisticsCsv.js";
 export { capGetActiveMap } from "./clients/capGetActiveMap.js";
 export { capGetAlert } from "./clients/capGetAlert.js";
 export { capGetAlertByIdentifier } from "./clients/capGetAlertByIdentifier.js";
+export { capGetAlertDelivery } from "./clients/capGetAlertDelivery.js";
 export { capGetAlertDissemination } from "./clients/capGetAlertDissemination.js";
 export { capGetAlerts } from "./clients/capGetAlerts.js";
 export { capGetAlertsGeojson } from "./clients/capGetAlertsGeojson.js";
@@ -2673,6 +2674,12 @@ export {
   capGetAlertByIdentifierQueryOptions,
   useCapGetAlertByIdentifier,
 } from "./hooks/useCapGetAlertByIdentifier.js";
+export type { CapGetAlertDeliveryQueryKey } from "./hooks/useCapGetAlertDelivery.js";
+export {
+  capGetAlertDeliveryQueryKey,
+  capGetAlertDeliveryQueryOptions,
+  useCapGetAlertDelivery,
+} from "./hooks/useCapGetAlertDelivery.js";
 export type { CapGetAlertDisseminationQueryKey } from "./hooks/useCapGetAlertDissemination.js";
 export {
   capGetAlertDisseminationQueryKey,
@@ -7434,6 +7441,10 @@ export type { CapCategoryLabelPublic } from "./models/CapCategoryLabelPublic.js"
 export type { CapCertainty } from "./models/CapCertainty.js";
 export { capCertainty } from "./models/CapCertainty.js";
 export type { CapColourRulePublic } from "./models/CapColourRulePublic.js";
+export type { CapDeliveryChannelPublic } from "./models/CapDeliveryChannelPublic.js";
+export type { CapDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
+export { capDeliveryChannelPublicPropertiesStatusEnum } from "./models/CapDeliveryChannelPublicPropertiesStatusEnum.js";
+export type { CapDeliveryViewPublic } from "./models/CapDeliveryViewPublic.js";
 export type { CapDisseminationCreate } from "./models/CapDisseminationCreate.js";
 export type { CapDisseminationCreatePropertiesChannelEnum } from "./models/CapDisseminationCreatePropertiesChannelEnum.js";
 export { capDisseminationCreatePropertiesChannelEnum } from "./models/CapDisseminationCreatePropertiesChannelEnum.js";
@@ -12855,6 +12866,9 @@ export {
   capDeletePredefinedAreaStatus409Schema,
   capDeletePredefinedAreaStatus422Schema,
 } from "./zod/capDeletePredefinedAreaSchema.js";
+export { capDeliveryChannelPublicPropertiesStatusEnumSchema } from "./zod/capDeliveryChannelPublicPropertiesStatusEnumSchema.js";
+export { capDeliveryChannelPublicSchema } from "./zod/capDeliveryChannelPublicSchema.js";
+export { capDeliveryViewPublicSchema } from "./zod/capDeliveryViewPublicSchema.js";
 export { capDisseminationCreatePropertiesChannelEnumSchema } from "./zod/capDisseminationCreatePropertiesChannelEnumSchema.js";
 export { capDisseminationCreateSchema } from "./zod/capDisseminationCreateSchema.js";
 export { capDisseminationEntryPublicSchema } from "./zod/capDisseminationEntryPublicSchema.js";
@@ -12960,6 +12974,17 @@ export {
   capGetAlertByIdentifierStatus404Schema,
   capGetAlertByIdentifierStatus422Schema,
 } from "./zod/capGetAlertByIdentifierSchema.js";
+export {
+  capGetAlertDeliveryErrorSchema,
+  capGetAlertDeliveryPathAlertIdSchema,
+  capGetAlertDeliveryPathSchema,
+  capGetAlertDeliveryResponseSchema,
+  capGetAlertDeliveryStatus200Schema,
+  capGetAlertDeliveryStatus401Schema,
+  capGetAlertDeliveryStatus403Schema,
+  capGetAlertDeliveryStatus404Schema,
+  capGetAlertDeliveryStatus422Schema,
+} from "./zod/capGetAlertDeliverySchema.js";
 export {
   capGetAlertDisseminationErrorSchema,
   capGetAlertDisseminationPathAlertIdSchema,

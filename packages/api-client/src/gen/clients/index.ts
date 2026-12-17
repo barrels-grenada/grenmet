@@ -291,6 +291,7 @@ export { capExportStatisticsCsv } from "./capExportStatisticsCsv.js";
 export { capGetActiveMap } from "./capGetActiveMap.js";
 export { capGetAlert } from "./capGetAlert.js";
 export { capGetAlertByIdentifier } from "./capGetAlertByIdentifier.js";
+export { capGetAlertDelivery } from "./capGetAlertDelivery.js";
 export { capGetAlertDissemination } from "./capGetAlertDissemination.js";
 export { capGetAlerts } from "./capGetAlerts.js";
 export { capGetAlertsGeojson } from "./capGetAlertsGeojson.js";

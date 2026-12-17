@@ -50639,6 +50639,85 @@
         }
       }
     },
+    "/api/v1/cap/alerts/{alert_id}/delivery": {
+      "get": {
+        "tags": [
+          "cap"
+        ],
+        "summary": "Read a warning's per-channel delivery status",
+        "description": "Each delivery channel of one warning (public feed, email, push, webhooks, social image, WIS2) with its status, attempts, last error class and times. Never returns provider messages or recipients. Requires `cap.alert.read`.",
+        "operationId": "capGetAlertDelivery",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapDeliveryViewPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cap/alerts/{alert_id}/dissemination": {
       "get": {
         "tags": [
@@ -121574,6 +121653,103 @@
         ],
         "title": "CapColourRulePublic"
       },
+      "CapDeliveryChannelPublic": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CapDeliveryChannelPublicPropertiesStatusEnum"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts",
+            "default": 0
+          },
+          "last_error_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Class"
+          },
+          "queued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queued At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "status"
+        ],
+        "title": "CapDeliveryChannelPublic",
+        "description": "One delivery channel of one warning. Never carries a provider message,\na URL or a recipient: the last error is its class name only."
+      },
+      "CapDeliveryViewPublic": {
+        "properties": {
+          "alert_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Alert Id"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/CapDeliveryChannelPublic"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alert_id",
+          "channels"
+        ],
+        "title": "CapDeliveryViewPublic"
+      },
       "CapDisseminationCreate": {
         "properties": {
           "channel": {
@@ -181592,6 +181768,18 @@
           "xml"
         ],
         "default": "xml"
+      },
+      "CapDeliveryChannelPublicPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "not_queued",
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "skipped",
+          "not_configured"
+        ]
       },
       "CapDisseminationCreatePropertiesChannelEnum": {
         "type": "string",

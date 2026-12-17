@@ -1457,3 +1457,34 @@ main.store-page h1 {
 }
 /* The store content is the skip link's target: when the link is used it takes
    focus and keeps the focus ring, so keyboard users see where they landed. */
+
+/* GMS forecast card (#2552): GMS data, shown as published and attributed. */
+.gms-forecast-source {
+  margin: 0;
+  color: var(--barrels-muted);
+}
+.gms-forecast-days,
+.gms-forecast-alerts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--barrels-space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.gms-forecast-days[hidden] {
+  display: none;
+}
+.gms-forecast-days li,
+.gms-forecast-alerts li {
+  display: grid;
+  gap: var(--barrels-space-1);
+  padding: var(--barrels-space-3);
+  background: var(--barrels-mist);
+  border: thin solid var(--barrels-line);
+  border-radius: var(--barrels-space-3);
+}
+.gms-forecast-alerts li {
+  font-weight: var(--barrels-weight-semibold);
+  border-color: var(--barrels-negative);
+}

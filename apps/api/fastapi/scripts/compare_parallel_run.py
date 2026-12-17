@@ -8,18 +8,20 @@ Reads two files and writes nothing to any database:
   saved to a file (accepted rows only).
 
     uv run --frozen --package fast-back python scripts/compare_parallel_run.py \
-        --old january.csv --export export.json --report differences.csv \
+        --old /home/<you>/private/78958/january.csv \
+        --export /home/<you>/private/78958/export.json \
+        --report /home/<you>/private/78958/differences.csv \
         --start 2027-01-04T00:00:00Z --end 2027-01-05T00:00:00Z
 
 Every difference is one line: hour, element, both values, reason. Exit status 1 when
 there is any difference or an unreadable old row, so a daily run can be checked at a
-glance. Keep real sheets and exports out of the repository (``temp-files/``,
-``/private/``).
+glance. Keep real sheets and exports outside the repository, never inside it.
 """
 
 import argparse
 import csv
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,9 +30,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.eregister import cl1_import, parallel_compare
 
+PLAIN_NUMBER = re.compile(r"[+-]?\d+(\.\d+)?")
+
 
 def _safe(cell: str) -> str:
     """A leading apostrophe stops a spreadsheet reading the cell as a formula."""
+    if cell == "-" or PLAIN_NUMBER.fullmatch(cell):
+        return cell
     return "'" + cell if cell[:1] in ("=", "+", "-", "@") else cell
 
 
@@ -60,6 +66,9 @@ def main(argv: list[str] | None = None) -> int:
         rows = json.loads(args.export.read_text(encoding="utf-8"))
         if not isinstance(rows, list):
             print("The export must be the JSON list from /eregister/export.")
+            return 2
+        if not all(isinstance(item, dict) for item in rows):
+            print("Every item in the export must be an object (a register row).")
             return 2
         new = parallel_compare.new_hours(rows, new_dup)
     except (OSError, ValueError) as exc:

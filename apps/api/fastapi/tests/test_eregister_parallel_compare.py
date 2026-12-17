@@ -154,7 +154,11 @@ def test_short_sheet_row_exits_with_2(tmp_path: Path) -> None:
 
 def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None:
     assert compare_parallel_run._safe("=1+1") == "'=1+1"
-    assert compare_parallel_run._safe("-5") == "'-5"
+    assert compare_parallel_run._safe("-5") == "-5"
+    assert compare_parallel_run._safe("+1.5") == "+1.5"
+    assert compare_parallel_run._safe("-") == "-"
+    assert compare_parallel_run._safe("-1+2") == "'-1+2"
+    assert compare_parallel_run._safe("@x") == "'@x"
     assert compare_parallel_run._safe("0140") == "0140"
     old = tmp_path / "old.csv"
     old.write_text(sheet(row()), encoding="utf-8")
@@ -165,3 +169,11 @@ def test_report_cells_that_look_like_formulas_are_quoted(tmp_path: Path) -> None
     args = ["--old", str(old), "--export", str(export), "--report", str(report)]
     assert compare_parallel_run.main(args) == 1
     assert "'=cmd" in report.read_text(encoding="utf-8")
+
+
+def test_export_item_that_is_not_an_object_exits_with_2(tmp_path: Path) -> None:
+    old = tmp_path / "old.csv"
+    old.write_text(sheet(row()), encoding="utf-8")
+    export = tmp_path / "export.json"
+    export.write_text("[1]", encoding="utf-8")
+    assert compare_parallel_run.main(["--old", str(old), "--export", str(export)]) == 2

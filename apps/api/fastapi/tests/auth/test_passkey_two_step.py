@@ -1249,3 +1249,53 @@ async def test_step_up_options_lock_the_account_before_the_request(
     done = await approve(async_client, auth_site, device, request_id)
     assert done.status_code == 200, done.text
     assert order[:2] == ["account", "request"]
+
+
+async def _redeemed_session(
+    client: Any, db: AsyncSession, action: str, app_key: str = ADMIN_APP
+) -> tuple[Person, Person, Any]:
+    person, device = await staff_with_passkey(client, db)
+    credential = await stored(db, person.user)
+    admin = await admin_session(db, person.user, credential, app_name=app_key)
+    auth_site = await sign_in(db, person.user, mailbox=True)
+    request_id = await make_request(client, admin, action)
+    done = await approve(client, auth_site, device, request_id)
+    assert done.status_code == 200, done.text
+    assert (await redeem(client, admin, request_id)).status_code == 200
+    await db.refresh(admin.row)
+    return person, admin, credential
+
+
+async def test_a_view_pay_passkey_stamp_does_not_open_other_admin_actions(
+    async_client, db_async: AsyncSession
+) -> None:
+    """#4247: approving the pay read stamps the action, so access and user writes
+    still ask again."""
+    person, admin, _ = await _redeemed_session(
+        async_client, db_async, "view_pay", app_key="hr"
+    )
+    token = admin.headers["Authorization"][7:]
+    assert admin.row.step_up_action == "view_pay"
+    await step_up.require_step_up(
+        db_async, person.user, token, app_key="hr", action="view_pay"
+    )
+    with pytest.raises(step_up.StepUpRequiredError):
+        await step_up.require_step_up(
+            db_async, person.user, token, app_key="hr", action="other_admin"
+        )
+    with pytest.raises(step_up.StepUpRequiredError):
+        await step_up.require_step_up(db_async, person.user, token, app_key="hr")
+
+
+@pytest.mark.parametrize(
+    "action", ["change_access", "change_users", "change_secrets", "move_money"]
+)
+async def test_an_admin_action_passkey_stamp_does_not_open_pay_reads(
+    async_client, db_async: AsyncSession, action: str
+) -> None:
+    person, admin, _ = await _redeemed_session(async_client, db_async, action)
+    token = admin.headers["Authorization"][7:]
+    assert admin.row.step_up_action == "other_admin"
+    await step_up.require_step_up(db_async, person.user, token)
+    with pytest.raises(step_up.StepUpRequiredError):
+        await step_up.require_step_up(db_async, person.user, token, action="view_pay")

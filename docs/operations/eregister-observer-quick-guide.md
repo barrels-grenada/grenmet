@@ -14,8 +14,8 @@ gives you those.
 
 - Sign in with your own Barrels account (no shared logins; every entry is
   recorded against you). Your GMS lead has given you the observer role.
-- Open GMS Admin, then **wxRegister** in the sidebar, then the **hourly** entry
-  (`/wxproducts/hourly`). The page shows the station and the observation hour in
+- Open GMS Admin, then **wxRegister** in the sidebar. It opens the hourly entry
+  (`/wxproducts/hourly`) directly. The page shows the station and the observation hour in
   UTC.
 - Check the hour shown at the top is the hour you are observing. Times are UTC.
 
@@ -29,7 +29,7 @@ gives you those.
    speed) is part of the same column; fill it only when the paper register would.
 3. Fill the time marks and the METAR/SPECI box only when you have them for that
    hour.
-4. The page checks as you go. A red **Error, fix before saving** list blocks the
+4. The page checks as you go. A red **Error · fix before saving** list blocks the
    save: fix each line, then continue. Yellow notes are advice: read them, and
    confirm only if the value really is what you observed.
 
@@ -42,9 +42,13 @@ gives you those.
   recorded.
 - Only approved hours count. Approve every hour before you go off shift.
 - A reviewer may read your day later; that never holds up your hour.
-- What is sent out (WIS2 and email) during the run is decided separately (#4228).
-  Unless your GMS lead tells you otherwise, do not use **Send last obs** or
-  **Email observation**; the page says when a button is not for you.
+- **Save and approve also queues the WIS2 and email sends** for that hour, for
+  every observer, without pressing anything else. What the parallel run should
+  send is not decided yet (#4228). Until it is, your GMS lead tells you whether to
+  approve in eRegister or only record the hour on paper.
+- The **Send last obs** and **Email observation** buttons are hidden if your role
+  does not allow them. Only the email button explains why it is blocked, and only
+  before the hour is approved.
 
 ## Correcting a wrong entry
 
@@ -55,8 +59,10 @@ gives you those.
   carries a correction label.
 - If the hour was recorded by someone else, the same rule applies: your save is a
   correction, the original stays listed.
-- A reviewer or QC person may **Reject** an entry with a reason, or **Reopen**
-  one. Rejected entries are never sent or shown publicly. Nothing is deleted.
+- Observers can also **Reject** and **Reopen** entries. Reject (with a reason)
+  works only on a draft or an entry awaiting QC, not on an approved one; to undo an
+  approved entry, Reopen it first or correct it. Rejected entries are never sent or
+  shown publicly. Nothing is deleted.
 - Never retype an hour to hide a mistake: correct it, so the trail is honest.
 
 ## If something does not work

@@ -14,7 +14,11 @@ import {
   severityLevel,
 } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
-import { formatWarningTime, warningHref } from "@/lib/warning-detail";
+import {
+  formatWarningTime,
+  hasWarningPage,
+  warningHref,
+} from "@/lib/warning-detail";
 import {
   WARNING_LEVEL_SURFACE,
   WARNING_LEVEL_SWATCH,
@@ -36,45 +40,107 @@ function AlertCard({
   const icon = eventIconFor(icons, alert.event);
   const level = severityLevel(alert.severity);
   const until = formatWarningTime(alert.expires);
+  const linked = hasWarningPage(alert.status);
+  const frame =
+    "rounded-gm-card border-gm-border bg-background grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden border";
   return (
     <li>
-      <Link
-        className="group rounded-gm-card border-gm-border bg-background hover:border-gm-blue-ink focus-visible:border-gm-blue-ink grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden border"
-        href={warningHref(alert.identifier) as Route}
-      >
-        <span aria-hidden="true" className={WARNING_LEVEL_SWATCH[level]} />
-        <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
-          <span
-            className={cn(
-              "text-label leading-label w-fit rounded px-2 py-0.5 font-bold tracking-wider uppercase",
-              WARNING_LEVEL_SURFACE[level]
-            )}
-          >
-            {warningLevelHeading(level)}
-          </span>
-          <span className="text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold group-hover:underline">
-            <EventIcon className="size-6 shrink-0" icon={icon} />
-            {alert.event}
-          </span>
-          <span className="text-body-base leading-body-base">
-            {alert.headline}
-          </span>
-          <span className="text-body leading-body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <span className="text-gm-text-secondary font-semibold">Where</span>
-            <span>
-              {alert.areas.length > 0
-                ? alert.areas.join(", ")
-                : "Grenada, Carriacou and Petite Martinique"}
+      {linked ? (
+        <Link
+          className={`group hover:border-gm-blue-ink focus-visible:border-gm-blue-ink ${frame}`}
+          href={warningHref(alert.identifier) as Route}
+        >
+          <span aria-hidden="true" className={WARNING_LEVEL_SWATCH[level]} />
+          <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
+            <span
+              className={cn(
+                "text-label leading-label w-fit rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+                WARNING_LEVEL_SURFACE[level]
+              )}
+            >
+              {warningLevelHeading(level)}
             </span>
-            <span className="text-gm-text-secondary font-semibold">Until</span>
-            <span>{until ?? "Until further notice"}</span>
+            {linked ? null : (
+              <span className="text-label leading-label border-gm-border w-fit rounded border px-2 py-0.5 font-bold tracking-wider uppercase">
+                {alert.status}: not a live warning
+              </span>
+            )}
+            <span className="text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold group-hover:underline">
+              <EventIcon className="size-6 shrink-0" icon={icon} />
+              {alert.event}
+            </span>
+            <span className="text-body-base leading-body-base">
+              {alert.headline}
+            </span>
+            <span className="text-body leading-body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <span className="text-gm-text-secondary font-semibold">
+                Where
+              </span>
+              <span>
+                {alert.areas.length > 0
+                  ? alert.areas.join(", ")
+                  : "Grenada, Carriacou and Petite Martinique"}
+              </span>
+              <span className="text-gm-text-secondary font-semibold">
+                Until
+              </span>
+              <span>{until ?? "Until further notice"}</span>
+            </span>
+            {linked ? (
+              <span className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold">
+                Full warning
+                <ArrowRightIcon aria-hidden="true" className="size-4" />
+              </span>
+            ) : null}
           </span>
-          <span className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold">
-            Full warning
-            <ArrowRightIcon aria-hidden="true" className="size-4" />
+        </Link>
+      ) : (
+        <div className={frame}>
+          <span aria-hidden="true" className={WARNING_LEVEL_SWATCH[level]} />
+          <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
+            <span
+              className={cn(
+                "text-label leading-label w-fit rounded px-2 py-0.5 font-bold tracking-wider uppercase",
+                WARNING_LEVEL_SURFACE[level]
+              )}
+            >
+              {warningLevelHeading(level)}
+            </span>
+            {linked ? null : (
+              <span className="text-label leading-label border-gm-border w-fit rounded border px-2 py-0.5 font-bold tracking-wider uppercase">
+                {alert.status}: not a live warning
+              </span>
+            )}
+            <span className="text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold group-hover:underline">
+              <EventIcon className="size-6 shrink-0" icon={icon} />
+              {alert.event}
+            </span>
+            <span className="text-body-base leading-body-base">
+              {alert.headline}
+            </span>
+            <span className="text-body leading-body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <span className="text-gm-text-secondary font-semibold">
+                Where
+              </span>
+              <span>
+                {alert.areas.length > 0
+                  ? alert.areas.join(", ")
+                  : "Grenada, Carriacou and Petite Martinique"}
+              </span>
+              <span className="text-gm-text-secondary font-semibold">
+                Until
+              </span>
+              <span>{until ?? "Until further notice"}</span>
+            </span>
+            {linked ? (
+              <span className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold">
+                Full warning
+                <ArrowRightIcon aria-hidden="true" className="size-4" />
+              </span>
+            ) : null}
           </span>
-        </span>
-      </Link>
+        </div>
+      )}
     </li>
   );
 }

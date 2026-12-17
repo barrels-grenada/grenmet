@@ -91,6 +91,23 @@ class CapWebhookSecretStorageUnavailableError(AppException):
         )
 
 
+class CapSigningFailedError(AppException):
+    """Signing is configured but the XML could not be signed and verified (503).
+
+    Only a normal publish stops on this; emergency publish and cancellation go
+    out unsigned instead (ADR-0089). The message names the class of problem,
+    never key or certificate material.
+    """
+
+    def __init__(self, problem: str) -> None:
+        super().__init__(
+            f"The alert was not published: CAP XML signing failed ({problem}). "
+            "Nothing was sent. Tell the platform operator, or use emergency "
+            "publish if the warning cannot wait.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
 class CapWebhookNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("CAP webhook not found")

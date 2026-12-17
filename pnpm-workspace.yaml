@@ -72,7 +72,7 @@ catalog:
   # apps/pwa/printix. Brings zxing-wasm; the .wasm file is served from the app.
   barcode-detector: "3.2.5"
   # App-first phone apps (apps/pwa/*) build with Vite, not Next.js (owner, 16 Nov 2026).
-  vite: "^8.3.3"
+  vite: "^8.3.7"
   "@vitejs/plugin-react": "^6.3.1"
   # Offline opening for the phone apps (service worker and precache; owner approved 16 Nov 2026).
   vite-plugin-pwa: "^2.0.0"

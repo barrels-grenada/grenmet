@@ -1633,6 +1633,50 @@ async def test_portal_session_cannot_reactivate_a_console_role_holder(
     assert await _is_active(db_async, target) is False
 
 
+@pytest.mark.parametrize("as_link", [False, True])
+async def test_stepped_up_portal_session_still_cannot_reactivate_a_console_role_holder(
+    async_client, db_async: AsyncSession, as_link: bool
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="gaa-admin", stepped_up=True)
+    target = await _deactivated_holder(db_async, role=console, as_link=as_link)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_stepped_up_portal_session_still_cannot_reactivate_a_superuser(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin", stepped_up=True)
+    target = await _deactivated_holder(db_async, role=None)
+    target.is_superuser = True
+    db_async.add(target)
+    await db_async.commit()
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_stepped_up_portal_session_still_cannot_delete_a_user(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin", stepped_up=True)
+    target = await make_user(db_async)
+    response = await async_client.delete(
+        f"/api/v1/auth/users/{target.id}", headers=admin.headers
+    )
+    assert _needs_step_up(response), response.text
+
+
 async def test_unstepped_console_session_cannot_reactivate_a_console_role_holder(
     async_client, db_async: AsyncSession
 ) -> None:

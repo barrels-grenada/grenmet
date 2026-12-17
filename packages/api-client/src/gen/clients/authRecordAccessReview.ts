@@ -25,7 +25,7 @@ type AuthRecordAccessReviewResponses = {
 
 /**
  * `POST /api/v1/auth/access-reviews/{assignment_id}`
- * @description Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the console or GMS portal session; the console alone for a console role); retaining does not.
+ * @description Retain or revoke one assignment with a reason and immutable snapshot. Needs the auth.access_reviews.decide key (a superuser holds it). Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; admin console session only, a GMS portal session is refused); retaining does not.
  * @summary Record access review
  */
 export function authRecordAccessReview<ThrowOnError extends boolean = true>(

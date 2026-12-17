@@ -7,7 +7,7 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isStepUpRequired } from "../users/superuser-action-error";
 import { useStepUpRetry } from "../users/use-step-up-retry";
 
@@ -21,6 +21,7 @@ function PermissionEditor({
   const client = useQueryClient();
   const [keys, setKeys] = useState(role.permission_keys);
   const stepUp = useStepUpRetry();
+  const retried = useRef(false);
   const save = useMutation({
     mutationFn: () =>
       hrUpdateRoleConfiguration({
@@ -28,10 +29,19 @@ function PermissionEditor({
         body: { permission_keys: keys },
       }).unwrap(),
     onError: (error) => {
-      if (isStepUpRequired(error)) stepUp.ask(() => save.mutate());
+      // One retry after a good code; a second refusal is shown as a failure.
+      const wasRetry = retried.current;
+      retried.current = false;
+      if (!isStepUpRequired(error) || wasRetry) return;
+      stepUp.ask(() => {
+        retried.current = true;
+        save.mutate();
+      });
     },
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: ["permission-bundles"] }),
+    onSuccess: () => {
+      retried.current = false;
+      return client.invalidateQueries({ queryKey: ["permission-bundles"] });
+    },
   });
   return (
     <details className="rounded-lg border p-4">

@@ -31,7 +31,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { invalidateAfterUserOnboard } from "@/lib/hr-invalidation";
 import { rolesToAssign, suggestedRoleForPosition } from "./position-roles";
-import { isStepUpRequired } from "./superuser-action-error";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
 interface CreateUserDialogProps {
@@ -199,14 +202,19 @@ export function CreateUserDialog({ roles }: CreateUserDialogProps) {
 
   async function onboardingFailed(
     error: unknown,
-    createdUserId: string | null
+    createdUserId: string | null,
+    afterStepUp = false
   ) {
+    if (createdUserId && isStepUpRequired(error) && afterStepUp) {
+      toast.error(STEP_UP_AGAIN_MESSAGE);
+      return;
+    }
     if (createdUserId && isStepUpRequired(error)) {
       // The account exists; only the role step was refused. Ask for the code and
       // run that step again, never the account creation.
       stepUp.ask(() => {
         finishOnboarding(createdUserId).catch((retryError) =>
-          onboardingFailed(retryError, createdUserId)
+          onboardingFailed(retryError, createdUserId, true)
         );
       });
       return;

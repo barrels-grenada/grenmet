@@ -124,6 +124,41 @@ describe("Governance panels", () => {
     expect(puts).toBe(2);
   });
 
+  it("stops after one retry when the save is refused again after the code", async () => {
+    let puts = 0;
+    server.use(
+      http.get(`${base}/api/v1/auth/permissions`, () =>
+        HttpResponse.json({
+          data: [
+            { id: "p-1", key: "workflow.instance.action", description: "Act" },
+          ],
+          count: 1,
+        })
+      ),
+      http.put(`${base}/api/v1/hr/setup/roles/role-1`, () => {
+        puts += 1;
+        return HttpResponse.json(
+          { detail: "Step-up required", code: "step_up_required" },
+          { status: 403 }
+        );
+      }),
+      http.post(`${base}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
+      )
+    );
+    show(<PermissionSetsPanel />);
+    fireEvent.click(await screen.findByText(MANAGEMENT_SUMMARY));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save management permissions" })
+    );
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByText("Unable to save permissions.");
+    expect(puts).toBe(2);
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  });
   it("saves an explicitly configured non-blocking named recording stage", async () => {
     let saved: unknown;
     server.use(

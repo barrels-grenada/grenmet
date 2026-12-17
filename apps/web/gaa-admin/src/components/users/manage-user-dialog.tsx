@@ -45,6 +45,7 @@ import { SignInSetup } from "./sign-in-setup";
 import {
   isStepUpRequired,
   REACTIVATE_STEP_UP_MESSAGE,
+  STEP_UP_AGAIN_MESSAGE,
 } from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
@@ -246,7 +247,9 @@ export function ManageUserDialog({
   const updateUserMutation = useAuthUpdateUser();
   const stepUp = useStepUpRetry();
   // A retry after the code runs the latest closure, not the one that was refused.
-  const addRolesRef = useRef<() => Promise<void>>(async () => undefined);
+  const addRolesRef = useRef<(afterStepUp?: boolean) => Promise<void>>(
+    async () => undefined
+  );
 
   const departmentsQuery = useHrListDepartments(
     {},
@@ -337,9 +340,16 @@ export function ManageUserDialog({
     return { outcomes, needsStepUp: false };
   }
 
+  /** A batch refused for step-up: ask once; a retry that is refused again stops. */
+  function askAgain(outcomes: RoleOutcome[], afterStepUp: boolean) {
+    if (outcomes.length > 0) setRoleResults(outcomes);
+    if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
+    else stepUp.ask(retryAddRoles);
+  }
+
   function retryAddRoles() {
     addRolesRef
-      .current()
+      .current(true)
       .catch((error) => reportError(error, "hr-role-assign-retry"));
   }
 
@@ -349,7 +359,7 @@ export function ManageUserDialog({
    * Roles that were assigned leave the selection; refused ones stay ticked so
    * the admin can retry or untick them.
    */
-  async function addRoles(): Promise<void> {
+  async function addRoles(afterStepUp = false): Promise<void> {
     const batch = selectedRoles;
     if (batch.length === 0) return;
     const session = sessionRef.current;
@@ -366,8 +376,7 @@ export function ManageUserDialog({
           current.filter((id) => !assignedIds.includes(id))
         );
         if (needsStepUp) {
-          if (outcomes.length > 0) setRoleResults(outcomes);
-          stepUp.ask(retryAddRoles);
+          askAgain(outcomes, afterStepUp);
         } else if (assignedIds.length === outcomes.length) {
           // Full success: one toast, no inline copy.
           toast.success(
@@ -392,16 +401,22 @@ export function ManageUserDialog({
 
   addRolesRef.current = addRoles;
 
-  async function revoke(assignmentId: string, roleName: string) {
+  async function revoke(
+    assignmentId: string,
+    roleName: string,
+    afterStepUp = false
+  ) {
     try {
       await revokeMutation.mutateAsync({
         path: { assignment_id: assignmentId },
       });
     } catch (error) {
       if (isStepUpRequired(error)) {
-        stepUp.ask(() => {
-          revoke(assignmentId, roleName);
-        });
+        if (afterStepUp) toast.error(STEP_UP_AGAIN_MESSAGE);
+        else
+          stepUp.ask(() => {
+            revoke(assignmentId, roleName, true);
+          });
         return;
       }
       reportError(error, "hr-role-revoke");
@@ -624,7 +639,7 @@ export function ManageUserDialog({
               <Button
                 aria-describedby={assignHint ? "assign-hint" : undefined}
                 disabled={assignHint !== null || assigning}
-                onClick={addRoles}
+                onClick={() => addRoles()}
                 size="sm"
                 type="button"
                 variant="outline"

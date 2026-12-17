@@ -13,7 +13,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { reportError } from "@/lib/report-error";
-import { isStepUpRequired } from "./superuser-action-error";
+import {
+  isStepUpRequired,
+  STEP_UP_AGAIN_MESSAGE,
+} from "./superuser-action-error";
 import { useStepUpRetry } from "./use-step-up-retry";
 
 export function CmsAccessControl({
@@ -38,7 +41,7 @@ export function CmsAccessControl({
     }
   }, [open, user.cms_access]);
 
-  async function saveCmsAccess() {
+  async function saveCmsAccess(afterStepUp = false) {
     setCmsError(null);
     try {
       await updateUserMutation.mutateAsync({
@@ -56,7 +59,8 @@ export function CmsAccessControl({
       toast.success("CMS access updated. The user must sign in to CMS again.");
     } catch (error) {
       if (isStepUpRequired(error)) {
-        stepUp.ask(saveCmsAccess);
+        if (afterStepUp) setCmsError(STEP_UP_AGAIN_MESSAGE);
+        else stepUp.ask(() => saveCmsAccess(true));
         return;
       }
       reportError(error, "cms-access");
@@ -100,7 +104,7 @@ export function CmsAccessControl({
               {stepUp.prompt}
               <Button
                 disabled={updateUserMutation.isPending}
-                onClick={saveCmsAccess}
+                onClick={() => saveCmsAccess()}
                 type="button"
               >
                 Save CMS access

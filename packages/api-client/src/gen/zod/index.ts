@@ -5498,6 +5498,16 @@ export {
   environmentGetMarineStatus422Schema,
 } from "./environmentGetMarineSchema.js";
 export {
+  environmentGetNaturalEventsErrorSchema,
+  environmentGetNaturalEventsQueryCategorySchema,
+  environmentGetNaturalEventsQueryDaysSchema,
+  environmentGetNaturalEventsQueryLimitSchema,
+  environmentGetNaturalEventsQuerySchema,
+  environmentGetNaturalEventsResponseSchema,
+  environmentGetNaturalEventsStatus200Schema,
+  environmentGetNaturalEventsStatus422Schema,
+} from "./environmentGetNaturalEventsSchema.js";
+export {
   environmentGetSpaceWeatherErrorSchema,
   environmentGetSpaceWeatherQueryHoursSchema,
   environmentGetSpaceWeatherQueryLimitSchema,
@@ -10841,6 +10851,8 @@ export { myMembershipPublicSchema } from "./myMembershipPublicSchema.js";
 export { myProfilePropertiesIntentsItemsEnumSchema } from "./myProfilePropertiesIntentsItemsEnumSchema.js";
 export { myProfilePropertiesVisibilityEnumSchema } from "./myProfilePropertiesVisibilityEnumSchema.js";
 export { myProfileSchema } from "./myProfileSchema.js";
+export { naturalEventItemSchema } from "./naturalEventItemSchema.js";
+export { naturalEventsResponseSchema } from "./naturalEventsResponseSchema.js";
 export { networkPublicSchema } from "./networkPublicSchema.js";
 export { newPasswordSchema } from "./newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./newsletterChoiceSchema.js";

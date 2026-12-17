@@ -411,6 +411,7 @@ export { environmentGetAir } from "./clients/environmentGetAir.js";
 export { environmentGetClimateDaily } from "./clients/environmentGetClimateDaily.js";
 export { environmentGetEarthquakes } from "./clients/environmentGetEarthquakes.js";
 export { environmentGetMarine } from "./clients/environmentGetMarine.js";
+export { environmentGetNaturalEvents } from "./clients/environmentGetNaturalEvents.js";
 export { environmentGetSpaceWeather } from "./clients/environmentGetSpaceWeather.js";
 export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
@@ -3274,6 +3275,12 @@ export {
   environmentGetMarineQueryOptions,
   useEnvironmentGetMarine,
 } from "./hooks/useEnvironmentGetMarine.js";
+export type { EnvironmentGetNaturalEventsQueryKey } from "./hooks/useEnvironmentGetNaturalEvents.js";
+export {
+  environmentGetNaturalEventsQueryKey,
+  environmentGetNaturalEventsQueryOptions,
+  useEnvironmentGetNaturalEvents,
+} from "./hooks/useEnvironmentGetNaturalEvents.js";
 export type { EnvironmentGetSpaceWeatherQueryKey } from "./hooks/useEnvironmentGetSpaceWeather.js";
 export {
   environmentGetSpaceWeatherQueryKey,
@@ -8130,6 +8137,8 @@ export type { MyProfilePropertiesIntentsItemsEnum } from "./models/MyProfileProp
 export { myProfilePropertiesIntentsItemsEnum } from "./models/MyProfilePropertiesIntentsItemsEnum.js";
 export type { MyProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
 export { myProfilePropertiesVisibilityEnum } from "./models/MyProfilePropertiesVisibilityEnum.js";
+export type { NaturalEventItem } from "./models/NaturalEventItem.js";
+export type { NaturalEventsResponse } from "./models/NaturalEventsResponse.js";
 export type { NetworkPublic } from "./models/NetworkPublic.js";
 export type { NewPassword } from "./models/NewPassword.js";
 export type { NewsletterChoice } from "./models/NewsletterChoice.js";
@@ -14693,6 +14702,16 @@ export {
   environmentGetMarineStatus422Schema,
 } from "./zod/environmentGetMarineSchema.js";
 export {
+  environmentGetNaturalEventsErrorSchema,
+  environmentGetNaturalEventsQueryCategorySchema,
+  environmentGetNaturalEventsQueryDaysSchema,
+  environmentGetNaturalEventsQueryLimitSchema,
+  environmentGetNaturalEventsQuerySchema,
+  environmentGetNaturalEventsResponseSchema,
+  environmentGetNaturalEventsStatus200Schema,
+  environmentGetNaturalEventsStatus422Schema,
+} from "./zod/environmentGetNaturalEventsSchema.js";
+export {
   environmentGetSpaceWeatherErrorSchema,
   environmentGetSpaceWeatherQueryHoursSchema,
   environmentGetSpaceWeatherQueryLimitSchema,
@@ -20036,6 +20055,8 @@ export { myMembershipPublicSchema } from "./zod/myMembershipPublicSchema.js";
 export { myProfilePropertiesIntentsItemsEnumSchema } from "./zod/myProfilePropertiesIntentsItemsEnumSchema.js";
 export { myProfilePropertiesVisibilityEnumSchema } from "./zod/myProfilePropertiesVisibilityEnumSchema.js";
 export { myProfileSchema } from "./zod/myProfileSchema.js";
+export { naturalEventItemSchema } from "./zod/naturalEventItemSchema.js";
+export { naturalEventsResponseSchema } from "./zod/naturalEventsResponseSchema.js";
 export { networkPublicSchema } from "./zod/networkPublicSchema.js";
 export { newPasswordSchema } from "./zod/newPasswordSchema.js";
 export { newsletterChoiceSchema } from "./zod/newsletterChoiceSchema.js";

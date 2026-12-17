@@ -561,6 +561,21 @@ async def fetch_space_weather_environment(ctx: dict[str, Any]) -> int:
     return stored
 
 
+@monitored(schedule="40 */3 * * *", checkin_margin=20, max_runtime=5)
+async def fetch_eonet_environment(ctx: dict[str, Any]) -> int:
+    """Fetch NASA EONET natural events near Grenada. No-op unless enabled."""
+    from src.database import async_session_factory
+    from src.environmental import service as environmental_service
+    from src.environmental.config import environmental_settings
+
+    if not environmental_settings.EONET_ENABLED:
+        return 0
+    async with async_session_factory() as session:
+        stored = await environmental_service.refresh_natural_events(session)
+    await operational_metrics.record_feed_success(ctx.get("redis"), "nasa_eonet")
+    return stored
+
+
 # Jobs that domain manifests contribute (ADR-0031 step 5), with their schedules.
 _DOMAIN_JOBS = worker_jobs()
 _DOMAIN_SCHEDULES = [
@@ -604,6 +619,7 @@ class WorkerSettings:
         fetch_air_environment,
         fetch_climate_environment,
         fetch_quakes_environment,
+        fetch_eonet_environment,
         fetch_space_weather_environment,
         # Jobs listed in domain manifests (ADR-0031).
         *(function for function, _ in _DOMAIN_JOBS),
@@ -686,6 +702,15 @@ class WorkerSettings:
         cron(
             fetch_quakes_environment,
             minute=10,
+            run_at_startup=False,
+            timeout=300,
+        ),
+        # NASA EONET natural events near Grenada, every 3 hours at :40; no-op
+        # unless EONET_ENABLED is set (#2430).
+        cron(
+            fetch_eonet_environment,
+            hour={0, 3, 6, 9, 12, 15, 18, 21},
+            minute=40,
             run_at_startup=False,
             timeout=300,
         ),

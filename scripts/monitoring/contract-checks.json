@@ -182,6 +182,7 @@
       "/api/v1/environment/air",
       "/api/v1/environment/marine",
       "/api/v1/environment/public/earthquakes",
+      "/api/v1/environment/public/natural-events",
       "/api/v1/environment/public/space-weather",
       "/api/v1/eregister/awc-crosscheck",
       "/api/v1/eregister/observations",

@@ -983,6 +983,8 @@ export type { MyProfilePropertiesIntentsItemsEnum } from "./MyProfilePropertiesI
 export { myProfilePropertiesIntentsItemsEnum } from "./MyProfilePropertiesIntentsItemsEnum.js";
 export type { MyProfilePropertiesVisibilityEnum } from "./MyProfilePropertiesVisibilityEnum.js";
 export { myProfilePropertiesVisibilityEnum } from "./MyProfilePropertiesVisibilityEnum.js";
+export type { NaturalEventItem } from "./NaturalEventItem.js";
+export type { NaturalEventsResponse } from "./NaturalEventsResponse.js";
 export type { NetworkPublic } from "./NetworkPublic.js";
 export type { NewPassword } from "./NewPassword.js";
 export type { NewsletterChoice } from "./NewsletterChoice.js";

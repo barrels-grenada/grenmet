@@ -107,14 +107,18 @@ async def code_session(db: AsyncSession, user: User) -> Person:
 
 
 async def admin_session(
-    db: AsyncSession, user: User, credential: PasskeyCredential | None = None
+    db: AsyncSession,
+    user: User,
+    credential: PasskeyCredential | None = None,
+    app_name: str = ADMIN_APP,
 ) -> Person:
-    """A barrels-admin session that passed two-step by passkey."""
+    """A session of a step-up app (barrels-admin unless named) that passed two-step
+    by passkey."""
     row, _ = await auth_service.create_session(
         session=db,
         user=user,
         client_type="web",
-        app_name=ADMIN_APP,
+        app_name=app_name,
         enforce_approval=False,
         mfa_verified_at=utc_now(),
         mfa_method="passkey",
@@ -513,6 +517,67 @@ async def test_a_passkey_step_up_round_trip_stamps_the_admin_session_once(
     assert "step_up_requested" in actions
     assert "passkey_step_up" in actions
     assert "step_up" in actions
+
+
+@pytest.mark.parametrize("app_key", ["hr", "gaa-admin"])
+async def test_a_passkey_step_up_works_on_an_hr_or_gms_portal_session(
+    async_client, db_async: AsyncSession, app_key: str
+) -> None:
+    """#4185: the same request, ceremony and redeem stamp the session of that app."""
+    person, device = await staff_with_passkey(async_client, db_async)
+    credential = await stored(db_async, person.user)
+    portal = await admin_session(db_async, person.user, credential, app_name=app_key)
+    auth_site = await sign_in(db_async, person.user, mailbox=True)
+    request_id = await make_request(async_client, portal, "view_pay")
+    described = await async_client.post(
+        f"{BASE}/step-up/describe",
+        headers=auth_site.headers,
+        json={"request_id": request_id},
+    )
+    assert described.status_code == 200, described.text
+    assert described.json()["app_label"] == get_app(app_key).label
+    assert described.json()["action"] == two_step.STEP_UP_ACTION_TEXT["view_pay"]
+    done = await approve(async_client, auth_site, device, request_id)
+    assert done.status_code == 200, done.text
+    # The return address is the app the session belongs to, not the admin console.
+    assert done.json()["return_url"] == get_app(app_key).url
+    redeemed = await redeem(async_client, portal, request_id)
+    assert redeemed.status_code == 200, redeemed.text
+    await db_async.refresh(portal.row)
+    assert portal.row.step_up_verified_at is not None
+    assert portal.row.step_up_credential_id == credential.id
+    assert (await redeem(async_client, portal, request_id)).status_code == 400
+
+
+async def test_a_passkey_step_up_is_refused_on_a_session_of_another_app(
+    async_client, db_async: AsyncSession
+) -> None:
+    person, _device = await staff_with_passkey(async_client, db_async)
+    credential = await stored(db_async, person.user)
+    other = await admin_session(db_async, person.user, credential, app_name="cms")
+    refused = await async_client.post(
+        f"{BASE}/step-up/requests",
+        headers=other.headers,
+        json={"action": "view_pay"},
+    )
+    assert refused.status_code == 403
+
+
+async def test_an_hr_request_cannot_be_redeemed_by_the_admin_session_of_the_person(
+    async_client, db_async: AsyncSession
+) -> None:
+    person, device = await staff_with_passkey(async_client, db_async)
+    credential = await stored(db_async, person.user)
+    hr = await admin_session(db_async, person.user, credential, app_name="hr")
+    admin = await admin_session(db_async, person.user, credential)
+    auth_site = await sign_in(db_async, person.user, mailbox=True)
+    request_id = await make_request(async_client, hr, "view_pay")
+    assert (
+        await approve(async_client, auth_site, device, request_id)
+    ).status_code == 200
+    assert (await redeem(async_client, admin, request_id)).status_code == 400
+    await db_async.refresh(admin.row)
+    assert admin.row.step_up_verified_at is None
 
 
 async def test_a_step_up_request_redeemed_by_another_session_fails_and_is_used_up(

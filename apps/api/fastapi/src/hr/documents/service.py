@@ -12,8 +12,10 @@ presigned uploads is a change to this module alone.
 import asyncio
 import logging
 import mimetypes
+import unicodedata
 import uuid
 from datetime import date
+from urllib.parse import quote
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi.concurrency import run_in_threadpool
@@ -21,12 +23,15 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.service import stage_entry
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.db_io import end_transaction
 from src.hr.constants import (
+    ERROR_DOCUMENT_CONTENT_MISMATCH,
     ERROR_DOCUMENT_EMPTY_FILE,
     ERROR_DOCUMENT_EXPIRY_BEFORE_ISSUE,
+    ERROR_DOCUMENT_EXTENSION_MISMATCH,
     ERROR_DOCUMENT_FILE_FOR_USER_NOT_ALLOWED,
     ERROR_DOCUMENT_MANAGE_NOT_ALLOWED,
     ERROR_DOCUMENT_READ_NOT_ALLOWED,
@@ -42,6 +47,7 @@ from src.hr.models import EmploymentRecord
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils.datetime import utc_now
 
+from . import sniff
 from .access import LAUNCH_CATEGORIES, SUPERVISOR_CATEGORIES, resolve_access
 from .models import (
     DocumentCategory,
@@ -110,6 +116,32 @@ def _validate_upload(upload: DocumentUpload) -> None:
                 limit_mb=MAX_DOCUMENT_BYTES // (1024 * 1024)
             )
         )
+
+
+async def _sniff_upload(upload: DocumentUpload) -> None:
+    """Magic-byte and extension checks; zip parsing runs off the event loop."""
+    # The declared type and name are claims: the bytes must agree (#2922).
+    if not await run_in_threadpool(
+        sniff.matches_content_type, upload.content_type, upload.data
+    ):
+        raise HRValidationError(
+            ERROR_DOCUMENT_CONTENT_MISMATCH.format(content_type=upload.content_type)
+        )
+    if not sniff.extension_matches(upload.content_type, upload.filename):
+        raise HRValidationError(
+            ERROR_DOCUMENT_EXTENSION_MISMATCH.format(content_type=upload.content_type)
+        )
+
+
+def safe_download_filename(document: EmployeeDocument) -> str:
+    """The name a browser saves a document under: no path, no control characters.
+
+    Keeps the stored extension, which was checked against the type at upload."""
+    extension = _extension_for(document.content_type, document.original_filename)
+    stem = document.original_filename.replace("\\", "/").rsplit("/", 1)[-1]
+    stem = "".join(ch for ch in stem if ch.isprintable() and ch not in '"<>:*?|')
+    stem = stem.rsplit(".", 1)[0].strip(" .")[:120]
+    return f"{stem or 'document'}{extension}"
 
 
 def _validate_dates(issued_date: date | None, expiry_date: date | None) -> None:
@@ -222,6 +254,7 @@ async def create_document(
         raise HRValidationError("Document title cannot be blank")
     payload.title = payload.title.strip()
     _validate_upload(upload)
+    await _sniff_upload(upload)
     _validate_dates(payload.issued_date, payload.expiry_date)
 
     document_id = uuid.uuid4()
@@ -348,6 +381,17 @@ async def list_documents(
     return list(result.scalars().all()), total or 0
 
 
+def _attachment_header(name: str) -> str:
+    """RFC 6266 attachment header: ASCII fallback plus the UTF-8 encoded name."""
+    stem, dot, extension = name.rpartition(".")
+    folded = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode()
+    folded = "".join(ch for ch in folded if ch.isalnum() or ch in " -_()").strip()
+    fallback = f"{folded or 'document'}{dot}{extension}"
+    return (
+        f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
+    )
+
+
 async def download_url(
     *, session: AsyncSession, current_user: User, document_id: uuid.UUID
 ) -> str:
@@ -355,9 +399,28 @@ async def download_url(
         session=session, current_user=current_user, document_id=document_id
     )
     # Presigning is local signing, no network call — safe to await directly.
+    name = safe_download_filename(document)
+    # Always a download, never rendered inline from the storage origin; the
+    # stored type is signed in so the browser does not guess one (#2922).
     url = storage_service.presigned_download_url(
-        document.object_key, expires_in=DOWNLOAD_URL_EXPIRY_SECONDS
+        document.object_key,
+        expires_in=DOWNLOAD_URL_EXPIRY_SECONDS,
+        content_type=document.content_type,
+        content_disposition=_attachment_header(name),
     )
+    # Ids only: who read which document is the record, not what it says.
+    stage_entry(
+        session,
+        entity_type="employee_document",
+        entity_id=str(document.id),
+        record_type="employee_document",
+        record_id=str(document.id),
+        organisation_id=document.organisation_id,
+        action="download",
+        actor_user_id=current_user.id,
+        changes=[],
+    )
+    await session.commit()
     logger.info(
         "Employee document download issued",
         extra={

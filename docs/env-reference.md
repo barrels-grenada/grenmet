@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-356 variables.
+369 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -247,6 +247,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OPENSKY_CLIENT_SECRET` | api: flights | yes | no | hidden (secret) |
 | `OPENSKY_TIMEOUT_SECONDS` | api: flights | no | no | `20.0` |
 | `OPENSKY_TOKEN_URL` | api: flights | no | no | `"https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"` |
+| `OPEN_METEO_BASE_URL` | api: forecast_verification | no | no | `"https://api.open-meteo.com/v1/forecast"` |
+| `OPEN_METEO_CONNECT_TIMEOUT_SECONDS` | api: forecast_verification | no | no | `10.0` |
+| `OPEN_METEO_ENABLED` | api: forecast_verification | no | no | `false` |
+| `OPEN_METEO_READ_TIMEOUT_SECONDS` | api: forecast_verification | no | no | `30.0` |
+| `OPEN_METEO_STALE_AFTER_HOURS` | api: forecast_verification | no | no | `50` |
 | `OPS_APP_URL` | api: auth | no | no | `"http://localhost:3044"` |
 | `OPS_SESSION_COOKIE_NAME` | web: ops | no | no | `"ops_session"` |
 | `OPS_SSO_CLIENT_SECRET` | api: auth; web: ops | yes | no | hidden (secret) |
@@ -349,6 +354,14 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
+| `USGS_QUAKES_BASE_URL` | api: environmental | no | no | `"https://earthquake.usgs.gov/fdsnws/event/1/query"` |
+| `USGS_QUAKES_CONNECT_TIMEOUT_SECONDS` | api: environmental | no | no | `10.0` |
+| `USGS_QUAKES_ENABLED` | api: environmental | no | no | `false` |
+| `USGS_QUAKES_LOOKBACK_DAYS` | api: environmental | no | no | `30` |
+| `USGS_QUAKES_MIN_MAGNITUDE` | api: environmental | no | no | `4.0` |
+| `USGS_QUAKES_RADIUS_KM` | api: environmental | no | no | `500.0` |
+| `USGS_QUAKES_READ_TIMEOUT_SECONDS` | api: environmental | no | no | `30.0` |
+| `USGS_QUAKES_STALE_AFTER_HOURS` | api: environmental | no | no | `3` |
 | `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash, ops | no | no | `1` |
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `VITE_AUTH_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |

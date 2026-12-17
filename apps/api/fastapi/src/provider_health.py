@@ -27,11 +27,13 @@ PROVIDERS = frozenset(
         "copernicus",
         "nasa_power",
         "nhc",
+        "open_meteo",
         "opensky",
         "resend",
         "storage",
         "stripe",
         "turnstile",
+        "usgs",
         "wis2box",
     }
 )

@@ -15,6 +15,7 @@ _WARNING_EVENTS = tuple(
 
 #: The ops log event the picture follows (``src.opslog.register``).
 _OPSLOG_ENTRY_POSTED = "opslog.entry_posted"
+_OPSLOG_ENTRY_UPDATED = "opslog.entry_updated"
 
 #: The incidents events the picture follows (``src.incidents.register``).
 _INCIDENT_EVENTS = (
@@ -38,6 +39,7 @@ DOMAIN = Domain(
             for event in _INCIDENT_EVENTS
         ),
         EventConsumer(_OPSLOG_ENTRY_POSTED, "src.opspicture.handlers:on_opslog_entry"),
+        EventConsumer(_OPSLOG_ENTRY_UPDATED, "src.opspicture.handlers:on_opslog_entry"),
     ),
     jobs=(
         # Catch-up replay of stored events and 48-hour pruning (#2887 slice 4).

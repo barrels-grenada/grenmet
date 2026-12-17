@@ -894,6 +894,12 @@ export {
   aviationmetListWarningsQueryOptions,
   useAviationmetListWarnings,
 } from "./useAviationmetListWarnings.js";
+export type { AviationmetNextTafWindowQueryKey } from "./useAviationmetNextTafWindow.js";
+export {
+  aviationmetNextTafWindowQueryKey,
+  aviationmetNextTafWindowQueryOptions,
+  useAviationmetNextTafWindow,
+} from "./useAviationmetNextTafWindow.js";
 export {
   aviationmetUpdateTafMutationKey,
   aviationmetUpdateTafMutationOptions,
@@ -1561,6 +1567,12 @@ export {
   capGetAlertByIdentifierQueryOptions,
   useCapGetAlertByIdentifier,
 } from "./useCapGetAlertByIdentifier.js";
+export type { CapGetAlertDeliveryQueryKey } from "./useCapGetAlertDelivery.js";
+export {
+  capGetAlertDeliveryQueryKey,
+  capGetAlertDeliveryQueryOptions,
+  useCapGetAlertDelivery,
+} from "./useCapGetAlertDelivery.js";
 export type { CapGetAlertDisseminationQueryKey } from "./useCapGetAlertDissemination.js";
 export {
   capGetAlertDisseminationQueryKey,
@@ -2121,6 +2133,12 @@ export {
   environmentGetClimateDailyQueryOptions,
   useEnvironmentGetClimateDaily,
 } from "./useEnvironmentGetClimateDaily.js";
+export type { EnvironmentGetEarthquakesQueryKey } from "./useEnvironmentGetEarthquakes.js";
+export {
+  environmentGetEarthquakesQueryKey,
+  environmentGetEarthquakesQueryOptions,
+  useEnvironmentGetEarthquakes,
+} from "./useEnvironmentGetEarthquakes.js";
 export type { EnvironmentGetMarineQueryKey } from "./useEnvironmentGetMarine.js";
 export {
   environmentGetMarineQueryKey,
@@ -2163,6 +2181,12 @@ export {
   eregisterExportRegisterObservationsQueryOptions,
   useEregisterExportRegisterObservations,
 } from "./useEregisterExportRegisterObservations.js";
+export type { EregisterGetMissingHoursQueryKey } from "./useEregisterGetMissingHours.js";
+export {
+  eregisterGetMissingHoursQueryKey,
+  eregisterGetMissingHoursQueryOptions,
+  useEregisterGetMissingHours,
+} from "./useEregisterGetMissingHours.js";
 export type { EregisterGetQmsMetricsQueryKey } from "./useEregisterGetQmsMetrics.js";
 export {
   eregisterGetQmsMetricsQueryKey,

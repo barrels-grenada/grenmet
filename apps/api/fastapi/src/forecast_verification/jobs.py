@@ -22,3 +22,22 @@ async def score_forecasts(_ctx: dict[str, Any]) -> int:
         written = await service.score_recent(session, today=service.grenada_today())
         await session.commit()
         return written
+
+
+@monitored(schedule="0 22 * * *", checkin_margin=30, max_runtime=60)
+async def fetch_reference_forecast(ctx: dict[str, Any]) -> int:
+    """Store Open-Meteo's forecast for MBIA. No-op unless OPEN_METEO_ENABLED.
+
+    22:00 UTC is 18:00 in Grenada, the same calendar day. Safe to rerun."""
+    from src import operational_metrics
+    from src.database import async_session_factory
+
+    from . import service
+    from .config import reference_settings
+
+    if not reference_settings.OPEN_METEO_ENABLED:
+        return 0
+    async with async_session_factory() as session:
+        stored = await service.refresh_reference(session, today=service.grenada_today())
+    await operational_metrics.record_feed_success(ctx.get("redis"), "open_meteo")
+    return stored

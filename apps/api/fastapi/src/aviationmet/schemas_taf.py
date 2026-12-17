@@ -206,6 +206,14 @@ class TafPublic(BaseModel):
     created_at: UtcDateTime
 
 
+class TafNextWindow(BaseModel):
+    """The next routine TAF: issue it by ``issue_at`` for this validity."""
+
+    issue_at: UtcDateTime
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+
+
 class TafPage(BaseModel):
     data: list[TafPublic]
     count: int

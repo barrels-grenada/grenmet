@@ -82,7 +82,7 @@ export function wxproductsSaveProductMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/wxproducts/products`
- * @description Checks live product access and expected revision; commits the product and actor history atomically.
+ * @description Checks live product access, the key for the action (`wxproducts.products.draft`, `.publish` or `.withdraw`) and the expected revision; commits the product and actor history atomically.
  * @summary Save, publish or withdraw a weather product
  */
 export function useWxproductsSaveProduct<TContext>(

@@ -18,7 +18,6 @@ import {
   Package,
   Plane,
   Radar,
-  ShieldCheck,
   SlidersHorizontal,
   SprayCan,
   Thermometer,
@@ -129,7 +128,14 @@ const allSidebarItems: NavGroup[] = [
         ],
       },
       { id: "staff", title: "Staff", url: "/users", icon: Users },
-      { id: "roles", title: "Roles", url: "/roles", icon: ShieldCheck },
+      {
+        // Organisation, workflow and permission-set panels (the roles page moved to
+        // the admin console, #2274, so this is the portal's only way in).
+        id: "organisation-settings",
+        title: "Organisation settings",
+        url: "/roles",
+        icon: SlidersHorizontal,
+      },
     ],
   },
   {

@@ -37,6 +37,39 @@ class EnvironmentSeries(Base):
     rows: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
+class Earthquake(Base):
+    """One USGS event near Grenada (#2430). Re-fetching an event overwrites it."""
+
+    __tablename__ = "earthquake"
+    __table_args__ = (
+        sa.Index("ix_earthquake_occurred_at", "occurred_at"),
+        {"schema": "environment"},
+    )
+
+    event_id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    occurred_at: Mapped[datetime]
+    magnitude: Mapped[float]
+    magnitude_type: Mapped[str | None] = mapped_column(String(20))
+    place: Mapped[str | None] = mapped_column(String(300))
+    latitude: Mapped[float]
+    longitude: Mapped[float]
+    depth_km: Mapped[float | None]
+    distance_km: Mapped[float]
+    url: Mapped[str | None] = mapped_column(String(500))
+    tsunami: Mapped[bool] = mapped_column(default=False)
+    fetched_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class QuakeFetch(Base):
+    """When the USGS fetch last succeeded (#2430), even when it found no events."""
+
+    __tablename__ = "quake_fetch"
+    __table_args__ = {"schema": "environment"}
+
+    feed: Mapped[str] = mapped_column(String(30), primary_key=True)
+    fetched_at: Mapped[datetime]
+
+
 class ClimateDaily(Base):
     """One NASA POWER day per point (#2425). Re-fetching a day overwrites it."""
 

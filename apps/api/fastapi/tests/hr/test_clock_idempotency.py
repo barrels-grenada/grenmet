@@ -243,6 +243,7 @@ async def test_a_reused_key_at_another_clock_point_is_refused(
             idempotency_key=KEY,
         )
     assert raised.value.status_code == 409
+    assert raised.value.extra == {"code": "key_used_at_other_clock_point"}
     assert await _count(db_async) == 1
 
 
@@ -405,5 +406,6 @@ async def test_a_keyed_double_scan_at_another_clock_point_is_refused_and_stores_
                 idempotency_key=KEY,
             )
         assert raised.value.status_code == 409
+        assert raised.value.extra == {"code": "clocked_elsewhere_recently"}
     assert await db_async.scalar(select(func.count()).select_from(ClockPunchKey)) == 0
     assert await _count(db_async) == 1

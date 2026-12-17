@@ -801,6 +801,7 @@ export function LeaveApplicationEditor() {
                           htmlFor={field.name}
                         >
                           <Checkbox
+                            aria-label="Request salary in advance"
                             checked={field.state.value}
                             id={field.name}
                             onCheckedChange={(checked) =>
@@ -885,6 +886,7 @@ export function LeaveApplicationEditor() {
                           htmlFor={field.name}
                         >
                           <Checkbox
+                            aria-label="An acting appointment will be required"
                             checked={field.state.value}
                             id={field.name}
                             onCheckedChange={(checked) =>

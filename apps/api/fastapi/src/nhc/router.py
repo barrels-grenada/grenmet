@@ -28,6 +28,10 @@ from .schemas import (
     NhcSourceCheck,
 )
 
+# One key per operator action (#3424 B1), required on top of the grade policy.
+PULL_KEY = "nhc.pulls.create"
+POINT_KEY = "nhc.points.sample"
+
 router = APIRouter(prefix="/wxwatch/nhc", tags=["wxwatch-nhc"])
 ERRORS: dict[int | str, dict[str, Any]] = {
     401: {"model": ApiError, "description": "Sign-in required"},
@@ -124,7 +128,7 @@ async def edition(
     response_model=NhcJob,
     status_code=202,
     summary="Pull latest NHC guidance",
-    description="Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed.",
+    description="Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed. Needs tropical or marine product access and `nhc.pulls.create`.",
     responses=ERRORS,
 )
 async def pull(
@@ -135,6 +139,7 @@ async def pull(
     response: Response,
 ) -> NhcJob:
     require_operator(author)
+    author.require_key(PULL_KEY)
     response.headers["Cache-Control"] = "private, no-store"
     return await nhc_service.create_job(
         session, "pull", payload.model_dump(), author.user.id
@@ -161,7 +166,7 @@ async def request_status(
     response_model=NhcJob,
     status_code=202,
     summary="Sample an NHC grid",
-    description="Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference.",
+    description="Queue nearest native-cell sampling for a selected grid edition; no interpolation or local forecast inference. Needs tropical or marine product access and `nhc.points.sample`.",
     responses=ERRORS,
 )
 async def point(
@@ -171,8 +176,8 @@ async def point(
     payload: NhcPointRequest,
     response: Response,
 ) -> NhcJob:
-
     require_operator(author)
+    author.require_key(POINT_KEY)
     item = await nhc_service.content(session, payload.edition_id)
     if item.edition.kind != "grid":
         raise ProductValidationError(["Select a grid edition"])

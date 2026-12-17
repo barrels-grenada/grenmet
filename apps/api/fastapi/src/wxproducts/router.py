@@ -35,6 +35,7 @@ from . import (
     validation,
 )
 from .dependencies import (
+    SYSTEM_CREATE_KEY,
     AdvisorySessionDep,
     AuthorDep,
     AuthoringSessionDep,
@@ -366,7 +367,7 @@ async def load_products(
     response_model=StoredProduct,
     status_code=200,
     summary="Save, publish or withdraw a weather product",
-    description="Checks live product access and expected revision; commits the product and actor history atomically.",
+    description="Checks live product access, the key for the action (`wxproducts.products.draft`, `.publish` or `.withdraw`) and the expected revision; commits the product and actor history atomically.",
     tags=["wxproducts"],
     responses={
         401: {"model": AuthoringError, "description": "Sign-in required"},
@@ -387,6 +388,7 @@ async def save_product(
     response.headers.update(NO_STORE)
     body = payload.root
     author.require_kind(body.kind)
+    author.require_action(body.action)
     if body.action != "withdraw":
         body.guidance = await guidance.validate(body.guidance)
     snapshot = (
@@ -541,6 +543,7 @@ async def save_aviation_draft(
 ) -> AviationDraftRead:
     response.headers.update(NO_STORE)
     author.require_kind("aviation")
+    author.require_action("draft")
     try:
         row = await service.save_aviation_draft(session, body, author.user)
         return aviation_view(row, await service.aviation_draft_names([row]))
@@ -802,7 +805,7 @@ async def list_tropical_systems(
     response_model=TropicalSystemRead,
     status_code=status.HTTP_201_CREATED,
     summary="Start tracking a tropical system",
-    description="Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'.",
+    description="Creates a tracked system by hand and assigns its season label, for example 'GMS 2026-07'. Needs outlook access and `wxproducts.systems.create`.",
     tags=["wxproducts"],
     responses={
         **STAFF_ERRORS,
@@ -819,6 +822,7 @@ async def create_tropical_system(
 ) -> TropicalSystemRead:
     response.headers.update(NO_STORE)
     author.require_kind(tropical_systems.TRACKED_KIND)
+    author.require_key(SYSTEM_CREATE_KEY)
     try:
         system = await tropical_systems.create_system(session, body, author.user)
     except SQLAlchemyError, OSError, TimeoutError:

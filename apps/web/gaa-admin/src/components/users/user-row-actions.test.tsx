@@ -25,6 +25,9 @@ import { UserRowActions } from "./user-row-actions";
 vi.mock("@barrelsgd/auth", () => ({
   useSessionUser: () => ({ is_superuser: true }),
 }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("./manage-user-dialog", () => ({ ManageUserDialog: () => null }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -71,16 +74,53 @@ async function reactivate() {
 }
 
 describe("UserRowActions reactivation", () => {
-  it("explains a step_up_required refusal instead of throwing", async () => {
+  it("asks for the authenticator code on step_up_required and retries once", async () => {
+    let patches = 0;
+    server.use(
+      http.patch(`${BASE}/api/v1/auth/users/u-9`, () => {
+        patches += 1;
+        return patches === 1
+          ? HttpResponse.json(
+              { detail: "Step-up required", code: "step_up_required" },
+              { status: 403 }
+            )
+          : HttpResponse.json({ ...INACTIVE, is_active: true });
+      }),
+      http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
+      ),
+      http.get(`${BASE}/api/v1/auth/users`, () =>
+        HttpResponse.json({ data: [], count: 0 })
+      )
+    );
+    await reactivate();
+    const code = await screen.findByLabelText("Authenticator code");
+    expect(toast.error).not.toHaveBeenCalled();
+    fireEvent.change(code, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("holder reactivated")
+    );
+    expect(patches).toBe(2);
+  });
+
+  it("explains a console-only refusal that a good code does not lift", async () => {
     server.use(
       http.patch(`${BASE}/api/v1/auth/users/u-9`, () =>
         HttpResponse.json(
           { detail: "Step-up required", code: "step_up_required" },
           { status: 403 }
         )
+      ),
+      http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
+        HttpResponse.json({ step_up_verified_at: "2026-12-17T10:00:00Z" })
       )
     );
     await reactivate();
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(REACTIVATE_STEP_UP_MESSAGE)
     );

@@ -158,3 +158,41 @@ def test_signature_that_does_not_verify_is_a_signing_failure(
 
     with pytest.raises(sign.CapSigningError, match="signature did not verify"):
         sign.sign_and_verify(_XML)
+
+
+@pytest.mark.parametrize(
+    "cert",
+    [
+        "-----BEGIN CERTIFICATE-----\ncap-test-not-a-certificate\n-----END CERTIFICATE-----\n",
+        "/nonexistent/cap-test-cert.pem",
+    ],
+    ids=["malformed-pem", "missing-file"],
+)
+def test_malformed_certificate_is_a_signing_failure(
+    monkeypatch: pytest.MonkeyPatch, cert: str
+) -> None:
+    _, key_pem = _self_signed()
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", cert)
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_KEY", key_pem)
+
+    with pytest.raises(sign.CapSigningError, match="certificate could not be read"):
+        sign.sign_and_verify(_XML)
+
+
+def test_any_unexpected_error_becomes_a_signing_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cert_pem, key_pem = _self_signed()
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_CERT", cert_pem)
+    monkeypatch.setattr(cap_config, "CAP_SIGNING_KEY", key_pem)
+
+    def explode(_xml: str) -> bool:
+        raise RuntimeError("cap-test-detail-that-must-not-leak")
+
+    monkeypatch.setattr(sign, "verify_xml", explode)
+
+    with pytest.raises(sign.CapSigningError) as raised:
+        sign.sign_and_verify(_XML)
+
+    assert "cap-test-detail" not in str(raised.value)
+    assert raised.value.__cause__ is None

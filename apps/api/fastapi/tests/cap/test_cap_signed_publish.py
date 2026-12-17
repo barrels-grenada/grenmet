@@ -349,3 +349,33 @@ async def test_cancellation_goes_out_unsigned_when_signing_fails(
     payload = await _webhook_payload(db_async, cancellation.id)
     assert payload["signed"] is False
     assert payload["signing_failed"] is True
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_emergency_publish_goes_out_unsigned_with_a_malformed_certificate(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    notices: list[dict[str, Any]],
+) -> None:
+    _, key_pem = _throwaway_pair(
+        not_before=-dt.timedelta(days=1), not_after=dt.timedelta(days=1)
+    )
+    _configure(
+        monkeypatch,
+        "-----BEGIN CERTIFICATE-----\ncap-test-not-a-certificate\n-----END CERTIFICATE-----\n",
+        key_pem,
+    )
+    user = await make_user(db_async, superuser=True)
+    alert = await _create_alert_for_test(db_async, user)
+
+    published, snapshot_public = await cap_service.emergency_publish_alert(
+        session=db_async,
+        current_user=user,
+        alert_id=alert.id,
+        payload=CapEmergencyPublish(reason="Storm surge, approver unreachable"),
+    )
+
+    assert published.lifecycle_state == CapLifecycleState.PUBLISHED
+    assert published.signing_failed is True
+    assert snapshot_public.signing_failed == "certificate could not be read"
+    assert [n["action"] for n in notices] == ["published unsigned"]

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { NoAccess } from "@/components/no-access";
 import { OrganisationList } from "@/components/organisation-list";
+import { PasskeyStepUpReturn } from "@/components/passkey-step-up-return";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { requireSession } from "@/lib/session";
 
@@ -45,6 +46,7 @@ export default async function OrganisationPickerPage() {
         </h1>
       </header>
 
+      <PasskeyStepUpReturn />
       {body}
     </main>
   );

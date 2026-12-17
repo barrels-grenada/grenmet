@@ -4,7 +4,7 @@ Additive: one permission key. Only the ``cap-admin`` default role gets it on dep
 nobody else gains access. Re-running is harmless.
 
 Revision ID: capdeliveryretry20261231
-Revises: earthquake20261231
+Revises: wxproductactions20261217
 """
 
 import uuid
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "capdeliveryretry20261231"
-down_revision = "earthquake20261231"
+down_revision = "wxproductactions20261217"
 branch_labels = None
 depends_on = None
 
